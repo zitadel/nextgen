@@ -5,6 +5,7 @@ import { ZitadelLogin, ZitadelSession, configureZitadel } from "@zitadel/sdk-vue
 
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
   proxyPath: "/__nextgen",
 });
 

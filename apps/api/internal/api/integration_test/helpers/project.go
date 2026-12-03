@@ -101,13 +101,45 @@ func cleanupProject(t testing.TB, stmts service.AllStatements, projectID string)
 // first test that happened to need it ends would break every later test.
 func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 	t.Helper()
+	require.False(t, h.NoPlatformProject, "this harness is a deployment without a platform project")
 	h.platformProject.mutex.Lock()
 	defer h.platformProject.mutex.Unlock()
 
 	if h.platformProject.value == nil {
-		project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true)
-		require.NoError(t, err)
-		h.platformProject.value = project
+		if h.ReservedPlatformProject {
+			h.platformProject.value = h.ensureReservedPlatformProject(t)
+		} else {
+			project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true)
+			require.NoError(t, err)
+			h.platformProject.value = project
+		}
 	}
 	return h.platformProject.value
+}
+
+// ensureReservedPlatformProject creates the reserved platform project for
+// this harness, fully provisioned like EnsurePlatformProject's. Its id is
+// fixed, so one an earlier run left in a database that outlives runs, whose
+// keys an earlier master key encrypts, is deleted first.
+func (h *Harness) ensureReservedPlatformProject(t testing.TB) *domain.Project {
+	t.Helper()
+	project, err := h.ensureProjectService(t).CreateWithID(t.Context(), domain.PlatformProjectID, ProjectName(), nil, true)
+	if err == nil {
+		return project
+	}
+	_, delErr := h.EnsureServiceDB(t).Statements().DeleteProjectByID(t.Context(), domain.PlatformProjectID)
+	require.NoError(t, delErr, "replace the reserved platform project an earlier run left: %v", err)
+	project, err = h.ensureProjectService(t).CreateWithID(t.Context(), domain.PlatformProjectID, ProjectName(), nil, true)
+	require.NoError(t, err)
+	return project
+}
+
+// platformProjectID is the platform project the services and the handler
+// are built with: none on a harness without one.
+func (h *Harness) platformProjectID(t testing.TB) string {
+	t.Helper()
+	if h.NoPlatformProject {
+		return ""
+	}
+	return h.EnsurePlatformProject(t).ID
 }

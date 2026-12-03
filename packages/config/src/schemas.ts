@@ -155,7 +155,24 @@ export function declaredApplicationIssues(document: unknown): DeclaredApplicatio
 }
 
 // The generated publish body's branches, in the spec's order.
-const [passwordSetPolicyBody, userCreatePolicyBody] = PublishPolicyBody.options;
+const [clientAdmitPolicyBody, passwordSetPolicyBody, userCreatePolicyBody] =
+  PublishPolicyBody.options;
+
+/**
+ * A `.zitadel/policies/auth.client.admit.json` file, the client admission
+ * policy: which hosts' client ID metadata documents the issuer admits.
+ */
+export const clientAdmitPolicyFileSchema = z.strictObject({
+  $schema: z.string().optional(),
+  operation: clientAdmitPolicyBody.shape.operation,
+  // The spec's `uniqueItems`, which the generated body does not check.
+  config: z
+    .strictObject(clientAdmitPolicyBody.shape.config.shape)
+    .refine(
+      (config) => new Set(config.document_hosts).size === (config.document_hosts?.length ?? 0),
+      { path: ["document_hosts"], message: "must not list a host twice" },
+    ),
+});
 
 /** A `.zitadel/policies/auth.factor.password.set.json` file, the password policy. */
 export const passwordSetPolicyFileSchema = z.strictObject({
@@ -180,6 +197,7 @@ export const userCreatePolicyFileSchema = z.strictObject({
  * matching `PublishPolicyBody` and the policy tests fail.
  */
 export const policyConfigSchema = z.discriminatedUnion("operation", [
+  clientAdmitPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
 ]);
@@ -213,7 +231,8 @@ const policyTestExpectSchema = z
     "an allowed case names no code or violations",
   );
 
-const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.options;
+const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
+  EvaluatePolicyBody.options;
 
 /**
  * A `.zitadel/policies/<operation>.test.json` file: cases `zitadel policy
@@ -224,6 +243,19 @@ const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.opt
  * `policy-test.json` and this check refuse the same typos.
  */
 export const policyTestFileSchema = z.discriminatedUnion("operation", [
+  z.strictObject({
+    $schema: z.string().optional(),
+    operation: clientAdmitEvaluateBody.shape.operation,
+    cases: z
+      .array(
+        z.strictObject({
+          name: z.string().min(1),
+          input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
+          expect: policyTestExpectSchema,
+        }),
+      )
+      .min(1),
+  }),
   z.strictObject({
     $schema: z.string().optional(),
     operation: passwordSetEvaluateBody.shape.operation,

@@ -8,4 +8,5 @@ const (
 	NameCrypter          = "crypter"
 	NameSigningKey       = "signing_key"
 	NamePublicSigningKey = "public_signing_key"
+	NameClientDocument   = "client_document"
 )

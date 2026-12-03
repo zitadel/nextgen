@@ -1,5 +1,6 @@
 get:
   operationId: getAuthAttempt
+  x-zitadel-plane: app
   summary: Get an authentication attempt by ID
   description: |
     Returns the current state of an authentication attempt, one sign-in round.

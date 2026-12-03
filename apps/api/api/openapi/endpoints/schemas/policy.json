@@ -13,6 +13,9 @@
   },
   "oneOf": [
     {
+      "$ref": "#/$defs/ClientAdmitPolicyInput"
+    },
+    {
       "$ref": "#/$defs/PasswordSetPolicyInput"
     },
     {
@@ -21,6 +24,48 @@
   ],
   "unevaluatedProperties": false,
   "$defs": {
+    "ClientAdmitPolicyInput": {
+      "title": "ClientAdmitPolicyInput",
+      "type": "object",
+      "description": "A publish of the client admission policy, checked before a client that\npresents a client ID metadata document is served.\n",
+      "required": [
+        "operation",
+        "config"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "auth.client.admit"
+          ],
+          "description": "The operation the policy guards."
+        },
+        "config": {
+          "$ref": "#/$defs/ClientAdmitConfig"
+        }
+      }
+    },
+    "ClientAdmitConfig": {
+      "title": "ClientAdmitPolicyConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
+      "properties": {
+        "document_hosts": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$",
+            "x-zitadel-pattern-message": "must be a host in lower case, such as client.example.com, with :port only when its client IDs name one"
+          },
+          "description": "The hosts whose client documents are admitted. A client is admitted\nwhen the host of its client ID is one of them, spelled as the client\nID spells it: lower case, with `:port` when the URL names one, for\nexample `claude.ai`. A host is matched whole: `claude.ai` does not\nadmit `sub.claude.ai`. An empty list admits no such client. A document\non a host not listed is never fetched.\n"
+        }
+      }
+    },
     "PasswordSetPolicyInput": {
       "title": "PasswordSetPolicyInput",
       "type": "object",

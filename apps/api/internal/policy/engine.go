@@ -88,6 +88,11 @@ func compileTemplate(t *Template, limits Limits) (*compiledTemplate, error) {
 				return nil, fmt.Errorf("setting %q: enum value %q is longer than the %d bytes the cost estimate assumes", name, value, limits.MaxListSize)
 			}
 		}
+		// The same for an array: no longer a list and no longer a string
+		// than the estimate assumes of any.
+		if setting.Type == SettingTypeArray && (uint64(*setting.MaxItems) > limits.MaxListSize || uint64(*setting.MaxLength) > limits.MaxListSize) {
+			return nil, fmt.Errorf("setting %q: max_items and max_length may not exceed the %d the cost estimate assumes", name, limits.MaxListSize)
+		}
 	}
 	leaves, err := t.Context.leaves()
 	if err != nil {
@@ -272,13 +277,27 @@ func (b *Bound) Operation() string {
 }
 
 // Settings returns a copy of the instance's settings in their canonical types
-// (int64, bool, string), as the rules see them: what a publish stores, so a
-// number written as 12.0 or 1.2e1 is stored as 12. Nil for an unbound value.
+// (int64, bool, string, []string), as the rules see them: what a publish
+// stores, so a number written as 12.0 or 1.2e1 is stored as 12. Nil for an
+// unbound value.
 func (b *Bound) Settings() map[string]any {
 	if !b.bound() {
 		return nil
 	}
-	return maps.Clone(b.values)
+	out := make(map[string]any, len(b.values))
+	for name := range b.values {
+		out[name] = b.value(name)
+	}
+	return out
+}
+
+// value is a setting's value for a caller to keep. A list is copied, so
+// nothing a caller does to it reaches the rules.
+func (b *Bound) value(name string) any {
+	if list, ok := b.values[name].([]string); ok {
+		return slices.Clone(list)
+	}
+	return b.values[name]
 }
 
 // Active reports whether a rule is switched on. A context builder asks it
@@ -348,7 +367,7 @@ func (b *Bound) Evaluate(ctx context.Context, requestContext map[string]any) (De
 			if violations == nil {
 				violations = make(map[string]any, len(b.active))
 			}
-			violations[rule.Name] = b.values[rule.Name]
+			violations[rule.Name] = b.value(rule.Name)
 		}
 	}
 	return Decision{Allow: len(violations) == 0, Violations: violations}, nil
@@ -370,7 +389,7 @@ func (b *Bound) Constraints() (Constraints, error) {
 	}
 	out := Constraints{Operation: b.ct.Operation, Rules: make(map[string]any, len(b.active))}
 	for _, rule := range b.active {
-		out.Rules[rule.Name] = b.values[rule.Name]
+		out.Rules[rule.Name] = b.value(rule.Name)
 	}
 	return out, nil
 }

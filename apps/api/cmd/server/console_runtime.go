@@ -23,9 +23,10 @@ const consoleRuntimePath = "/console/runtime.json"
 const ConsoleModeStandalone = "standalone"
 
 // consoleRuntime is the payload of GET /console/runtime.json. Every field is
-// public runtime metadata in the root ADR 005 sense — ids and an enum, never
-// secrets or feature inventories (per-surface gating rides effective
-// permissions, Console ADR 0004 §5).
+// public runtime metadata in the root ADR 005 sense — ids, an enum and the
+// one server switch the console cannot learn otherwise, never secrets or
+// feature inventories (per-surface gating rides effective permissions,
+// Console ADR 0004 §5).
 type consoleRuntime struct {
 	// Mode is "standalone" or, in the future, "platform".
 	Mode string `json:"mode"`
@@ -51,6 +52,14 @@ type consoleRuntime struct {
 	// first-created fallback leave it out, so a self-hoster's only project
 	// stays a project.
 	PlatformProjectID string `json:"platform_project_id,omitempty"`
+	// OAuthEnabled is the server's oauth.enabled (ADR 081): whether the OAuth
+	// authorization server's routes are mounted at all. Without them no
+	// issuer answers, whatever a release's OAuth settings say, so the console
+	// shows the server as off instead of issuer URLs that 404 (Console ADR
+	// 0004 §3, amendment 2026-11-30). Always sent: a console reads a missing
+	// field, from a server that predates it, as off. Anyone can probe the
+	// well-known metadata for the same answer.
+	OAuthEnabled bool `json:"oauth_enabled"`
 }
 
 // runtimeResolver produces the current runtime document. Resolved per
@@ -60,19 +69,21 @@ type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
 
 // standaloneRuntimeResolver resolves the standalone runtime document from
 // the deployment's default project (configured pin or first-created),
-// including the project's publishable key derived from its token encryption key.
+// including the project's publishable key derived from its token encryption
+// key, and whether the server runs the OAuth authorization server.
 func standaloneRuntimeResolver(
 	projects service.ProjectService,
 	tokens service.TokenService,
 	keys service.KeyService,
 	cfgProjectID string,
+	oauthEnabled bool,
 ) runtimeResolver {
 	return func(ctx context.Context) (consoleRuntime, error) {
 		project, err := projects.DefaultProject(ctx, cfgProjectID)
 		if err != nil {
 			return consoleRuntime{}, err
 		}
-		meta := consoleRuntime{Mode: ConsoleModeStandalone}
+		meta := consoleRuntime{Mode: ConsoleModeStandalone, OAuthEnabled: oauthEnabled}
 		if project == nil {
 			return meta, nil
 		}

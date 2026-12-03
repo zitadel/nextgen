@@ -109,12 +109,12 @@ func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.F
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	created := createResp.(*api.FlowResponseHeaders)
 
-	resp, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, created.SetCookie)), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + email + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: created.Response.ID, Zflow: mustExtractZflow(t, created.SetCookie)})
+	}, api.SubmitFlowStepParams{FlowID: created.Response.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return created.Response.ID, resp.(*api.FlowResponseHeaders)
@@ -127,12 +127,12 @@ func (f *identifierScopeFixture) signIn(t *testing.T, definition api.FlowDefinit
 	flowID, idOK := f.submitIdentifier(t, definition, email)
 	require.Equal(t, "password", idOK.Response.Step.Name, helpers.MustMarshal(t, idOK))
 
-	resp, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, idOK.SetCookie)), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + identifierScopePassword + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: mustExtractZflow(t, idOK.SetCookie)})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	pwOK := resp.(*api.FlowResponseHeaders)

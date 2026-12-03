@@ -10,6 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/application"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	"github.com/zitadel/nextgen/internal/storage/idpconnection"
 )
 
@@ -123,7 +124,10 @@ func (s applicationStatements) CreateApplication(ctx context.Context, entity *do
 			return err
 		}
 		rsi := newResourceScopeStatements(tx)
-		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID))
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID)); err != nil {
+			return err
+		}
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 
@@ -162,7 +166,8 @@ func (s applicationStatements) ReviseApplication(ctx context.Context, entity *do
 		// Set last: a failed client insert rolls the revision back, so the
 		// entity keeps the revision that is still newest.
 		entity.UpdatedAt, entity.RevisionID, entity.Document = updatedAt, revisionID, document
-		return nil
+		// The revision's name is what search shows from now on.
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 
@@ -202,6 +207,32 @@ func (s applicationStatements) getOne(ctx context.Context, filter database.Filte
 		return nil, wrapError(err)
 	}
 	return entity, nil
+}
+
+// ListApplications implements [service.ApplicationStatements].
+func (s applicationStatements) ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error) {
+	items, nextCursor, err := pagination.Page(opts.Pagination, application.Schema, func(limit uint32) ([]*domain.Application, error) {
+		opts := opts.WithLimit(limit)
+		var compiler statementCompiler
+		// The permission check compares a.id, the application's id. It takes
+		// the alias because the query joins applications as `a`.
+		if err := compileList(ctx, &compiler, applicationQuery, opts, application.Schema, application.TableAlias, application.IDColumn, newestApplicationRevision); err != nil {
+			return nil, err
+		}
+		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		items, err := pgx.CollectRows(rows, scanApplication)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		return items, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &database.ListResult[*domain.Application]{Items: items, NextCursor: nextCursor}, nil
 }
 
 // ListApplicationRevisions implements [service.ApplicationStatements].

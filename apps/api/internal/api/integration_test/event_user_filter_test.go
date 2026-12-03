@@ -83,10 +83,10 @@ func TestListEventsByUser(t *testing.T) {
 		// the same one with its error when the server refused the value.
 		submit := func(field, value string) api.FlowResponseHeaders {
 			t.Helper()
-			resp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+			resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 				Action: "submit",
 				Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{field: jx.Raw(`"` + value + `"`)}),
-			}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+			}, api.SubmitFlowStepParams{FlowID: flowID})
 			require.NoError(t, err)
 			var answer api.FlowResponseHeaders
 			switch r := resp.(type) {

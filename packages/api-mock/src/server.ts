@@ -370,7 +370,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
 
       const setCookie = [
         `${LOOPBACK_SESSION_COOKIE}=${opaqueToken}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`,
-        `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       ];
       res.setHeader("Set-Cookie", setCookie);
       const body: ExchangeHandoff200 = {
@@ -403,9 +402,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
   // platform project, as a deployment that bootstraps one does: the console's
   // session then belongs to it, which is the only session `claim/complete`
   // below accepts. No `publishable_key`: the mock's session exchange asks for
-  // no bearer.
+  // no bearer. `oauth_enabled`, so the console shows the issuers a release
+  // with OAuth on would serve.
   app.get("/console/runtime.json", (_req: express.Request, res: express.Response) => {
-    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID });
+    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID, oauth_enabled: true });
   });
 
   // GET /sessions/me — validate opaque session cookie and return session data.
@@ -475,7 +475,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });
@@ -544,7 +543,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });

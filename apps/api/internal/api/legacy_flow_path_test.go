@@ -175,7 +175,6 @@ func (m *flowMount) serve(method, target, body string) *httptest.ResponseRecorde
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.AddCookie(&http.Cookie{Name: "_zflow", Value: "sealed"})
 	rec := httptest.NewRecorder()
 	m.mux.ServeHTTP(rec, req)
 	return rec

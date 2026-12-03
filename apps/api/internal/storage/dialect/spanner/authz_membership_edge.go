@@ -44,6 +44,14 @@ WHERE project_id = @p1
       )
     )
   )`
+
+	hasActiveTeamMemberStmt = `
+SELECT EXISTS (
+    SELECT 1 FROM authz_membership_edges e
+    JOIN users u ON u.project_id = e.project_id AND u.id = e.member_id
+    WHERE e.project_id = @p1 AND e.set_type = 'team' AND e.set_id = @p2
+      AND e.member_type = 'user' AND u.status = 'active'
+)`
 )
 
 var authzMembershipEdgeColumns = []string{
@@ -129,3 +137,21 @@ func scanAuthzMembershipEdge(row *spanner.Row) (*domain.AuthzMembershipEdge, err
 }
 
 var _ service.AuthzMembershipEdgeStatements = (*authzMembershipEdgeStatements)(nil)
+
+// HasActiveTeamMember implements [service.AuthzMembershipEdgeStatements].
+func (s authzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	var found bool
+	err := s.db.Query(ctx, buildStatement(hasActiveTeamMemberStmt, projectID, teamID).statement(),
+		func(iter *spanner.RowIterator) error {
+			var qErr error
+			found, qErr = collectOneRow(iter, func(row *spanner.Row) (bool, error) {
+				var exists bool
+				return exists, row.Columns(&exists)
+			})
+			return qErr
+		})
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return found, nil
+}

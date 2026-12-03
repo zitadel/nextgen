@@ -1,6 +1,6 @@
 ---
 title: Deploy
-description: Build a release from your local Zitadel configuration, deploy it to your primary origins, check it is live, and roll it back.
+description: Build a release from your local Zitadel configuration, deploy it to your primary origins, check it is live, roll it back, and read the deployment history.
 ---
 
 `.zitadel/schemas/*.json`, `.zitadel/flows/*.json`, `.zitadel/policies/*.json`, `.zitadel/branding/` and `.zitadel/oauth/` are the source of truth for your project's user schemas, login flows, policies, branding and [OAuth authorization server](/docs/guides/enable-oauth) switch. Edit them, then publish with `deploy`. It builds the files into one immutable release, a snapshot of `.zitadel/`, and makes it live on your project's primary origins.
@@ -90,6 +90,30 @@ It prints `Rolled back to <release id>` and the origins it is live on, then a ta
 A rollback restores every origin that deployment froze, including listed ones the live deployment left out, which serve its release again. A primary origin it leaves out refuses sign-in until the next `deploy`. Both `deployment rollback` and the console name these origins first.
 
 A rollback restores configuration, not user data. Users keep the schema revision and attributes they have, including users you migrated to a newer revision. Your files in `.zitadel/` stay as they are, so the next `deploy` builds from them again. With only one deployment, it stops with `E_VALIDATION`: "There is no earlier deployment to roll back to". With none, the message is "There is no deployment to roll back".
+
+## Read the deployment history
+
+List the deployments, newest first, with what made each one and why:
+
+```sh
+npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at
+```
+
+```text
+  reason     message                                       deployed_at
+ ───────────────────────────────────────────────────────────────────────────────
+  rollback   Keep 15 characters until support is briefed   2026-11-30T19:55:09Z
+  deploy     Require 16-character passwords                2026-11-30T19:54:20Z
+  deploy     Initial deployment from setup                 2026-11-30T19:52:06Z
+```
+
+`reason` is the command that made the deployment, and `message` is its `-m` ([Messages](#messages)). To see which commit a change came from, read the deployment's release:
+
+```sh
+npx @zitadel/cli@latest release get <release-id>
+```
+
+Take the release ID from `release_id` in `deployment list --json`. It prints the release's `message`, `git_sha`, the commit it was built from, and `git_dirty`, `true` when `.zitadel/` had uncommitted changes, then the revisions it pins. With `--json` they are under `data.metadata`. A release built with the project secret, as `deploy` does, has `created_by_type` `service` and no `created_by`: `git log` on `git_sha` names who made the change. The project's events record each deploy too ([Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration)).
 
 
 ## Releases, deployments and rollback

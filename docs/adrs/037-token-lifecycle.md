@@ -3,6 +3,20 @@
 > **Status:** Accepted
 > **Date:** 2026-06-30
 > **Context:** Evolution of session security
+>
+> **Amended 2026-11-25** (Personal Access Tokens): personal access tokens are
+> added as a bridge to the management API, on the conditions of
+> [ADR 036](036-api-credential-planes.md#amendment-2026-11-25-the-management-api-accepts-platform-bearers).
+>
+> **Amended 2026-12-01** (Storage, Refresh token Rotation & Replay
+> detection): a grant keeps one row, and the token a rotation replaced is
+> answered once more for a minute.
+>
+> **Amended 2026-12-03, Proposed** (Refresh token Rotation & Replay
+> detection, Revocation propagation): a refresh grant outlives the session
+> it was given in, with an idle and an absolute lifetime of its own, and
+> ends only on the events
+> [ADR 082 lists](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
 
 ## Context
 
@@ -85,6 +99,41 @@ a refresh token is used, it is removed/marked as used/inactive in the database.
 In the token response at the end of its exchange, a new refresh token is
 returned. This token can be used for the next refresh.
 
+**Amended 2026-12-01.** Clients do present a refresh token twice without
+having been robbed: a response is lost and the request retried, or two
+processes of one client share a grant and refresh at the same moment. An
+authorization server that ends the grant on every second use signs those
+people out. So:
+
+- The token a rotation replaced is answered for
+  `RefreshTokenReuseGrace`, one minute, and with the token that replaced
+  it: no second token becomes current, so the grant still has one live
+  token however many callers repeat.
+- Any other token of the grant, one replaced longer ago or replaced twice,
+  is a copy someone should not have. Its use deletes the grant, which ends
+  it for every holder, and writes `auth.token.revoked`.
+- A refused refresh answers `invalid_grant` with one description, whatever
+  ended the grant.
+
+A grant therefore stores one row for all the refresh tokens it issues, not
+one per token: its id, the id of the current token, the id of the one it
+replaced and when, and the client, user and session it is looked up and
+ended by. What the grant is for (issuer, resource, scopes) is sealed in the
+token, as [Storage](#storage) has it. With a row per grant a rotation adds
+no row, and the server tells a replaced token from one that never existed,
+which deleting on use could not. A grant that ends is deleted. One that
+expires without being presented again leaves its row, as an expired session
+does: nothing sweeps either yet.
+
+A refresh token lasts `RefreshTokenTTL`, two weeks, from each rotation, and
+never longer than the session its grant was given in
+([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)).
+
+**Amended 2026-12-03, Proposed.** A grant no longer ends with its session.
+A refresh token lasts 30 days from each rotation (idle), and the grant 90
+days from when it was given (absolute), whichever ends first
+([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
+
 [RFC7009 for token revocation](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)
 states:
 
@@ -111,6 +160,17 @@ via two distinct operational models.
     - Refresh tokens need to be exchanged for access-tokens. So once
       they are revoked they won't be usable anymore and access has been revoked.
 
+**Amended 2026-12-03, Proposed.** These events are not all one class. A
+logout ends the session, the first-party surface, and no refresh grant: an
+agent the person connected keeps working, as OpenID Connect asks of a grant
+with `offline_access`. A password the person changes, or a factor added or
+removed, ends no grant either. A password set for the person by someone
+else or by recovery, an administrative block, a deleted user, a revoked
+consent and a reused refresh token end grants. An access token issued from
+a grant is checked against the grant on every call, so it stops at once
+rather than burning out
+([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
+
 ## Notes
 
 ### Opaque access-tokens
@@ -129,3 +189,9 @@ possible right now.
 
 PATs are out of scope for now as well. They do not provide any extra value yet
 in the MVP.
+
+**Amended 2026-11-25:** PATs are added as a bridge to the management API: a
+remote MCP client presents one until OAuth consent and client registration
+ship. A PAT has a required expiry, can be revoked, makes its
+owner the actor of the events it causes, and is never a client's identity
+([ADR 036](036-api-credential-planes.md#amendment-2026-11-25-the-management-api-accepts-platform-bearers)).

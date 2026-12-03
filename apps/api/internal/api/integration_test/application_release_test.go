@@ -128,7 +128,7 @@ func TestDeclaredApplication(t *testing.T) {
 			}
 			_, err := requests.Create(t.Context(), request)
 			require.NoError(t, err)
-			code, err := requests.IssueCode(t.Context(), f.project, request.ID, userID, session.ID)
+			code, err := requests.IssueCode(t.Context(), f.project, request.ID, userID, session.ID, nil)
 			require.NoError(t, err)
 			return code
 		}

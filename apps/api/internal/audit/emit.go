@@ -25,6 +25,11 @@ type EmitSpec struct {
 	// request presented.
 	ActorID   *string
 	ActorType *domain.EventActorType
+	// ClientID, when set, names the OAuth client the event belongs to in
+	// place of the request's: the client an authorization request names, or
+	// whose code or refresh token it is. The OAuth endpoints authenticate no
+	// bearer, so the request's own is empty there (ADR 048 §5).
+	ClientID string
 }
 
 // Emit builds and inserts a Path B event. Empty ProjectID skips the insert
@@ -49,6 +54,9 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	}
 	if spec.ActorType != nil {
 		ev.ActorType = spec.ActorType
+	}
+	if spec.ClientID != "" {
+		ev.ClientID = spec.ClientID
 	}
 	ev, err := WithPayload(ev, spec.Payload)
 	if err != nil {

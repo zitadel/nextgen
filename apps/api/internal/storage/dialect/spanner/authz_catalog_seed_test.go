@@ -63,6 +63,12 @@ SELECT object_type, relation FROM authz_relations WHERE catalog_id = @p1`, domai
 			// reaches every project through.
 			{"platform", "operator"},
 			{"project", "platform"},
+			// ADR 094: the session, whose project and user are implied by
+			// its row.
+			{"session", "project"},
+			{"session", "user"},
+			{"session", "reader"},
+			{"session", "revoker"},
 		}, relations)
 
 		var identityCount int64
@@ -78,7 +84,7 @@ WHERE catalog_id = @p1
 			})
 		})
 		require.NoError(t, err)
-		assert.Equal(t, int64(7), identityCount)
+		assert.Equal(t, int64(11), identityCount)
 
 		var edgeCount int64
 		err = db.Query(ctx, buildStatement(`
@@ -89,11 +95,13 @@ SELECT COUNT(1) FROM authz_expression_edges WHERE catalog_id = @p1`, domain.Syst
 			})
 		})
 		require.NoError(t, err)
-		// team.member, project.team, platform.operator and project.platform
-		// direct; direct + one rewrite on each of viewer (→ editor) and editor
-		// (→ admin); direct + two on admin (TTU on project.team and on
-		// project.platform).
-		assert.Equal(t, int64(11), edgeCount)
+		// team.member, project.team, platform.operator, project.platform,
+		// session.project and session.user direct; direct + one rewrite on
+		// each of viewer (→ editor) and editor (→ admin); direct + two on
+		// admin (TTU on project.team and on project.platform); and on each of
+		// session.reader and session.revoker, the session's user and admin
+		// from its project.
+		assert.Equal(t, int64(17), edgeCount)
 
 		// Roles are monotonic (ADR 054 §5): admin closes to editor and viewer,
 		// editor to viewer, and nothing closes upward. An exact match of the

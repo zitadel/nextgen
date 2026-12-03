@@ -22,6 +22,7 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "./types.js";
 
 /*

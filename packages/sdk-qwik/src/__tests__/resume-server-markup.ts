@@ -3,24 +3,25 @@ import { commands } from "vitest/browser";
 import type { ServerLoginProps } from "./server-markup";
 
 /**
- * Loads the login's server build in Node and returns its server render: the
- * HTML Qwik's server renderer sends for a login, as the other SDKs' specs get
- * it. Stop the build with {@link closeServerMarkup} once the spec is done.
+ * The HTML Qwik's server renderer sends for a login, as the other SDKs' specs get it.
+ *
+ * The browser project cannot run the server renderer, so this asks Vitest's Node side, which
+ * starts the build on first use and reuses it for every later render.
+ *
+ * @param props - The props to render the server login with.
+ * @returns The server markup for those props.
  */
-export async function loadServerMarkup(): Promise<(props: ServerLoginProps) => Promise<string>> {
-  await commands.loadServerLogin();
-  return (props) => commands.renderServerLogin(props);
-}
-
-/** Stops the server build {@link loadServerMarkup} loaded. */
-export function closeServerMarkup(): Promise<void> {
-  return commands.closeServerLogin();
+export function serverMarkup(props: ServerLoginProps): Promise<string> {
+  return commands.renderServerLogin(props);
 }
 
 /**
- * Resumes the server markup in `host`, as a browser does on load. `innerHTML`
- * does not run scripts, so each one is replaced by a live copy: the browser then
+ * Resumes the server markup in `host`, as a browser does on load.
+ *
+ * `innerHTML` does not run scripts, so each one is replaced by a live copy: the browser then
  * loads the Qwik loader and the loader resumes the container.
+ *
+ * @param host - The element holding the server markup.
  */
 export function resume(host: HTMLElement): void {
   for (const script of host.querySelectorAll("script")) {

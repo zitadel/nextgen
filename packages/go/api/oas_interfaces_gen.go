@@ -129,6 +129,10 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateMyPersonalAccessTokenRes interface {
+	createMyPersonalAccessTokenRes()
+}
+
 type CreateProjectClaimRes interface {
 	createProjectClaimRes()
 }
@@ -143,6 +147,10 @@ type CreateReleaseRes interface {
 
 type CreateSessionRes interface {
 	createSessionRes()
+}
+
+type CreateTeamMembershipRes interface {
+	createTeamMembershipRes()
 }
 
 type CreateTeamRes interface {
@@ -163,6 +171,10 @@ type DeactivateTeamRes interface {
 
 type DeleteGrantRes interface {
 	deleteGrantRes()
+}
+
+type DeleteTeamMembershipRes interface {
+	deleteTeamMembershipRes()
 }
 
 type DeleteUserRes interface {
@@ -389,6 +401,10 @@ type ListInvitationsRes interface {
 	listInvitationsRes()
 }
 
+type ListMyConsentsRes interface {
+	listMyConsentsRes()
+}
+
 type ListMyIdentityLinksRes interface {
 	listMyIdentityLinksRes()
 }
@@ -397,8 +413,16 @@ type ListMyPasskeysRes interface {
 	listMyPasskeysRes()
 }
 
+type ListMyPersonalAccessTokensRes interface {
+	listMyPersonalAccessTokensRes()
+}
+
 type ListMyProjectsRes interface {
 	listMyProjectsRes()
+}
+
+type ListMySessionsRes interface {
+	listMySessionsRes()
 }
 
 type ListMyTeamsRes interface {
@@ -465,6 +489,14 @@ type PolicyCreatedRes interface {
 	policyCreatedRes()
 }
 
+type PolicyEvaluateAllowedRes interface {
+	policyEvaluateAllowedRes()
+}
+
+type PolicyEvaluateDeniedRes interface {
+	policyEvaluateDeniedRes()
+}
+
 type PolicyUpdatedRes interface {
 	policyUpdatedRes()
 }
@@ -507,6 +539,10 @@ type PublishPolicyRes interface {
 
 type PublishSchemaRes interface {
 	publishSchemaRes()
+}
+
+type QueryApplicationsRes interface {
+	queryApplicationsRes()
 }
 
 type QueryGrantsRes interface {
@@ -557,6 +593,18 @@ type RequestApiRes interface {
 	requestApiRes()
 }
 
+type RevokeMyConsentRes interface {
+	revokeMyConsentRes()
+}
+
+type RevokeMyConsentsRes interface {
+	revokeMyConsentsRes()
+}
+
+type RevokeMyPersonalAccessTokenRes interface {
+	revokeMyPersonalAccessTokenRes()
+}
+
 type RevokeMySessionRes interface {
 	revokeMySessionRes()
 }
@@ -571,6 +619,10 @@ type RevokeSessionRes interface {
 
 type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
+}
+
+type RotateApplicationClientSecretRes interface {
+	rotateApplicationClientSecretRes()
 }
 
 type SchemaCreatedRes interface {
@@ -607,6 +659,10 @@ type TeamCreatedRes interface {
 
 type TeamDeactivatedRes interface {
 	teamDeactivatedRes()
+}
+
+type TeamMembershipUpdatedRes interface {
+	teamMembershipUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

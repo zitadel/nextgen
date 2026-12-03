@@ -21,6 +21,42 @@ const searchProjectLimit = 10
 // Projects list does (D28), from idx_projects_created_at.
 const searchProjectOrder = "desc"
 
+// searchReadScopes are the scopes search asks of a token issued for a person,
+// by the type it is to find: the scope that type's own list names. The
+// operation's scope lets a credential search; it does not let a token read
+// resources its scopes leave out, whatever the person behind it may read
+// (ADR 092 §8).
+var searchReadScopes = map[domain.SearchResultType]string{
+	domain.SearchResultTypeUser:           "user.read",
+	domain.SearchResultTypeTeam:           "team.read",
+	domain.SearchResultTypeSchema:         "schema.read",
+	domain.SearchResultTypeFlowDefinition: "flow_definition.read",
+	domain.SearchResultTypeIDP:            "idp.read",
+	domain.SearchResultTypeApplication:    "application.read",
+}
+
+// requireSearchScopes refuses a token issued for a person that asks for a
+// type its scopes do not cover, and names the scope it lacks. Refusing, and
+// not leaving the type out, keeps an agent from reading an empty result as
+// "there is none". A type without an entry is refused too, so a new type is
+// never searched before it has a scope.
+func requireSearchScopes(ctx context.Context, types []api.SearchResultType) error {
+	credential, ok := GetScopeContext(ctx)
+	if !ok || !credential.Limited {
+		return nil
+	}
+	for _, t := range types {
+		scope, known := searchReadScopes[domain.SearchResultType(t)]
+		if !known {
+			return domain.ErrAuthScopeInsufficient().WithMessage("The token cannot search the type " + string(t) + ": no scope covers it yet.")
+		}
+		if !slices.Contains(credential.Ceiling, scope) {
+			return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which searching the type " + string(t) + " needs.")
+		}
+	}
+	return nil
+}
+
 // Search finds the resources that match a text in one project, or in the
 // projects the person behind a session can act on (ADR 087).
 //
@@ -31,15 +67,25 @@ const searchProjectOrder = "desc"
 // text shaped like an id, is read project by project. The reads run one after
 // another, so a search holds one database connection at a time.
 func (h *Handler) Search(ctx context.Context, req *api.SearchRequest, params api.SearchParams) (api.SearchRes, error) {
+	if err := requireSearchScopes(ctx, req.Types); err != nil {
+		return nil, err
+	}
 	gates, moreProjects, err := h.searchGates(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 
+	// The projects whose gate was decided are the ones read, newest first as
+	// they were listed: an agent that finds nothing learns where it looked.
+	searched := make([]api.ProjectID, 0, len(gates))
+	for _, gate := range gates {
+		searched = append(searched, api.ProjectID(gate.projectID))
+	}
 	resp := &api.SearchResponse{
-		Results:         []api.SearchResult{},
-		IncompleteTypes: []api.SearchResultType{},
-		MoreProjects:    moreProjects,
+		Results:            []api.SearchResult{},
+		IncompleteTypes:    []api.SearchResultType{},
+		MoreProjects:       moreProjects,
+		SearchedProjectIds: searched,
 	}
 	query := domain.NormalizeSearchQuery(req.Query)
 	if query == "" {
@@ -114,6 +160,7 @@ var searchEntryKinds = map[domain.SearchResultType]domain.ResourceKind{
 	domain.SearchResultTypeSchema:         domain.ResourceKindSchema,
 	domain.SearchResultTypeFlowDefinition: domain.ResourceKindFlowDefinition,
 	domain.SearchResultTypeIDP:            domain.ResourceKindIDPConnection,
+	domain.SearchResultTypeApplication:    domain.ResourceKindApplication,
 }
 
 // searchIDShaped reports whether query is shaped like the id of a resource of
@@ -130,6 +177,8 @@ func searchIDShaped(resultType domain.SearchResultType, query string) bool {
 		return domain.IsSearchID(domain.PrefixFlowDefinition, query)
 	case domain.SearchResultTypeIDP:
 		return domain.IsSearchID(domain.PrefixIDPConnection, query)
+	case domain.SearchResultTypeApplication:
+		return domain.IsSearchID(domain.PrefixApplication, query)
 	}
 	return false
 }
@@ -313,6 +362,8 @@ func (h *Handler) searchProjectType(ctx context.Context, gate projectListGate, r
 		return h.searchFlowDefinitions(ctx, gate, query, limit)
 	case domain.SearchResultTypeIDP:
 		return h.searchIDPs(ctx, gate, query, limit)
+	case domain.SearchResultTypeApplication:
+		return h.searchApplications(ctx, gate, query, limit)
 	}
 	return nil, false, nil
 }
@@ -529,6 +580,26 @@ func (h *Handler) searchIDPs(ctx context.Context, gate projectListGate, query st
 		}
 	}
 	return h.searchByEntries(ctx, gate, domain.SearchResultTypeIDP, domain.ResourceKindIDPConnection, query, limit)
+}
+
+// searchApplications finds the application whose id the text is, else the
+// applications whose slug or name it starts, or a word in them.
+func (h *Handler) searchApplications(ctx context.Context, gate projectListGate, query string, limit int) ([]domain.SearchResult, bool, error) {
+	if domain.IsSearchID(domain.PrefixApplication, query) {
+		listed, err := h.applicationService.List(gate.listContext(ctx, domain.ResourceKindApplication), service.ListApplicationsInput{
+			ProjectID: gate.projectID,
+			ID:        query,
+			Limit:     1,
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		if len(listed.Items) > 0 {
+			entry := domain.ApplicationSearchEntry(listed.Items[0])
+			return []domain.SearchResult{entryResult(domain.SearchResultTypeApplication, entry)}, false, nil
+		}
+	}
+	return h.searchByEntries(ctx, gate, domain.SearchResultTypeApplication, domain.ResourceKindApplication, query, limit)
 }
 
 // entryResult is the result for a resource found by its id, titled as its

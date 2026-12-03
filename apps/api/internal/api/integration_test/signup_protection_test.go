@@ -3,13 +3,14 @@
 package integration_test
 
 import (
+	"testing"
+
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/crypto/pow/powtest"
 	api "go.zitadel.com/zitadel/v5/api"
-	"testing"
 )
 
 func signupProofs(t *testing.T, step api.FlowStep) api.OptFlowSubmitRequestGateProofs {
@@ -25,7 +26,7 @@ func signupProofs(t *testing.T, step api.FlowStep) api.OptFlowSubmitRequestGateP
 }
 func currentSignupProofs(t *testing.T, client *helpers.ApiClient, id, cookie string) api.OptFlowSubmitRequestGateProofs {
 	t.Helper()
-	resp, err := client.GetFlowStep(t.Context(), api.GetFlowStepParams{FlowID: id, Zflow: cookie})
+	resp, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), cookie), api.GetFlowStepParams{FlowID: id})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return signupProofs(t, resp.(*api.FlowResponseHeaders).Response.Step)
@@ -56,18 +57,19 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	require.False(t, gate.Challenge.IsSet(), "Submit announces the gate; GET issues the puzzle")
 	cookie := mustExtractZflow(t, step.SetCookie)
 	req := &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)})}
-	params := api.SubmitFlowStepParams{FlowID: start.Response.ID, Zflow: cookie}
-	missing, err := client.SubmitFlowStep(t.Context(), req, params)
+	params := api.SubmitFlowStepParams{FlowID: start.Response.ID}
+	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
+	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepErrorResponseStatusCode{}, missing)
 	require.Equal(t, 403, missing.(*api.SubmitFlowStepErrorResponseStatusCode).StatusCode)
 	req.GateProofs = currentSignupProofs(t, client, start.Response.ID, cookie)
-	done, err := client.SubmitFlowStep(t.Context(), req, params)
+	done, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 	require.Equal(t, "done", done.(*api.FlowResponseHeaders).Response.Step.Name)
 	// Replaying the old cookie and proof cannot create a second user or run a KDF.
-	replay, err := client.SubmitFlowStep(t.Context(), req, params)
+	replay, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
 	// The completed auth attempt rejects this even before the proof check.
 	// The portable storage test covers two still-live concurrent consumers.

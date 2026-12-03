@@ -323,6 +323,9 @@ export default class Claim extends Telemetered(ChangeCommand) {
     const started = await claimService.start();
     switch (started.outcome) {
       case "already-claimed": {
+        if (localRecord) {
+          await localRecord.with({ team_id: started.teamId }).write();
+        }
         return this.alreadyClaimed({
           project_id: projectId,
           team_id: started.teamId,

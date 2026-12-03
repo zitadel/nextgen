@@ -1469,7 +1469,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       // (and its pending UI) unmounts and the ceremony is not restarted.
       await waitFor(() => {
         const alert = element.shadowRoot?.querySelector("zl-alert");
-        return alert?.textContent?.includes("closed before completing") ? alert : null;
+        return alert?.textContent?.includes("Passkey authentication failed.") ? alert : null;
       });
       expect(element.shadowRoot?.querySelector("zl-passkey")).toBeNull();
       expect(create).toHaveBeenCalledTimes(1);
@@ -3661,8 +3661,23 @@ describe("<zitadel-login preview-state>", () => {
         ]),
       ),
     ).toContain("validation_error");
-    // An optional field, a must-accept checkbox, or no fields at all: an empty
-    // submit flags nothing, so the state would look like `default`.
+    // A checkbox the user must tick is flagged when left unticked.
+    expect(
+      loginPreviewStatesFor(
+        step([
+          {
+            name: "terms",
+            type: "checkbox",
+            text_key: "profile.field.terms",
+            required: true,
+            validation: { const: true },
+          },
+        ]),
+      ),
+    ).toContain("validation_error");
+    // An optional field, a required checkbox without `const: true`, or no
+    // fields at all: an empty submit flags nothing, so the state would look
+    // like `default`.
     expect(
       loginPreviewStatesFor(
         step([

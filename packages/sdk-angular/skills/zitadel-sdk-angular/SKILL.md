@@ -32,7 +32,7 @@ package and wire the components in manually.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` and `output()` are stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
 
 ## Integrate
 
@@ -105,22 +105,22 @@ The components are **standalone** — import them directly into a component's
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides merged over the builtin dictionaries, keyed by primary language subtag, for example `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | BCP-47 language override. |
 
-Each widget event reaches the callback in the last column, which receives the event's `detail` payload.
+Each widget event reaches the callback input in the last column, which receives the event's `detail` payload.
 
-| Widget event | Fires when | Detail | Widgets | Output |
+| Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `(flowStep)` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `(flowInput)` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `(flowComplete)` |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `(flowRedirect)` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `(flowError)` |
-| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `(signout)` |
+| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
+| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
+| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
+| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" (flowComplete)="track($event)" />
+<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
 ```
 
-The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates.
+The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
 ## Read these, don't guess
 
@@ -133,7 +133,7 @@ exact names, inputs, and props, treat the installed package as authoritative:
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
   `ZitadelSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
-  `output()`. Read them before using an input you are unsure of.
+  `input()`, callbacks included. Read them before using an input you are unsure of.
 
 ## Gotchas
 

@@ -1,5 +1,8 @@
 get:
   operationId: listProjectMembers
+  x-zitadel-agent-note: >-
+    The people who run the deployment, its platform operators, can act on
+    every project and are not listed.
   summary: List the members of a project
   # The owning team is defined in ADR 054 §2. Team membership comes from the
   # same projection the authorization check expands.
@@ -27,10 +30,14 @@ get:
     that strong: `relation=admin` lists the people who can administer the
     project.
 
-    The list follows the authorization check. A person who left a team, or
-    whose team or user was deactivated, is not listed through it. Expired
+    For those two sources the list follows the authorization check. A person
+    who left a team, or whose team or user was deactivated, is not listed
+    through it. Expired
     grants are left out. Like the check, a direct user grant requires an
     active user, so a suspended person's direct grant is not listed.
+
+    The people who run the deployment, its platform operators, can act on
+    every project and are not listed: they hold no role on the project itself.
 
     Every caller who passes the project read check sees every listed person
     and every team name on `sources`. Co-membership no longer filters the

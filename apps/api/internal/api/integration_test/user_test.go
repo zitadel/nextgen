@@ -1398,8 +1398,8 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 
 	read, err := client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, read, helpers.MustMarshal(t, read))
-	assert.Equal(t, "sess.project_mismatch", read.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.GetMyUserForbidden{}, read, helpers.MustMarshal(t, read))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), read.(*api.GetMyUserForbidden).Code)
 
 	patched, err := client.UpdateMyUser(t.Context(), nickname("Intruder"), api.UpdateMyUserParams{ProjectID: other})
 	require.NoError(t, err)
@@ -1408,33 +1408,33 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 
 	listed, err := client.ListMyProjects(t.Context(), api.ListMyProjectsParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, listed, helpers.MustMarshal(t, listed))
-	assert.Equal(t, "sess.project_mismatch", listed.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ListMyProjectsForbidden{}, listed, helpers.MustMarshal(t, listed))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), listed.(*api.ListMyProjectsForbidden).Code)
 
 	schema, err := client.GetMyUserSchema(t.Context(), api.GetMyUserSchemaParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, schema, helpers.MustMarshal(t, schema))
-	assert.Equal(t, "sess.project_mismatch", schema.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ErrorDetails{}, schema, helpers.MustMarshal(t, schema))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), schema.(*api.ErrorDetails).Code)
 
 	teams, err := client.ListMyTeams(t.Context(), api.ListMyTeamsParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, teams, helpers.MustMarshal(t, teams))
-	assert.Equal(t, "sess.project_mismatch", teams.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ListMyTeamsForbidden{}, teams, helpers.MustMarshal(t, teams))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), teams.(*api.ListMyTeamsForbidden).Code)
 
 	passkeys, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, passkeys, helpers.MustMarshal(t, passkeys))
-	assert.Equal(t, "sess.project_mismatch", passkeys.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ListMyPasskeysForbidden{}, passkeys, helpers.MustMarshal(t, passkeys))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), passkeys.(*api.ListMyPasskeysForbidden).Code)
 
 	links, err := client.ListMyIdentityLinks(t.Context(), api.ListMyIdentityLinksParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, links, helpers.MustMarshal(t, links))
-	assert.Equal(t, "sess.project_mismatch", links.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ListMyIdentityLinksForbidden{}, links, helpers.MustMarshal(t, links))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), links.(*api.ListMyIdentityLinksForbidden).Code)
 
 	passwordState, err := client.GetMyPasswordState(t.Context(), api.GetMyPasswordStateParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.SessProjectMismatch{}, passwordState, helpers.MustMarshal(t, passwordState))
-	assert.Equal(t, "sess.project_mismatch", passwordState.(*api.SessProjectMismatch).Code)
+	require.IsType(t, &api.ErrorDetails{}, passwordState, helpers.MustMarshal(t, passwordState))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), passwordState.(*api.ErrorDetails).Code)
 
 	read, err = client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: own})
 	require.NoError(t, err)

@@ -9,6 +9,6 @@ import { Logs } from "lucide-react";
 export const Route = createFileRoute("/_authed/events/")({
   // After Authentication, before Settings: the last of the project's
   // contents, and what the screens above it did.
-  staticData: { scope: "project", nav: { label: "Events", order: 9, icon: Logs } },
+  staticData: { scope: "project", nav: { label: "Events", order: 10, icon: Logs } },
   component: () => null,
 });

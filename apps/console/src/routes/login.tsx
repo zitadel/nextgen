@@ -11,11 +11,19 @@ import { exchangeLinkHandoff, isLoopbackConsole } from "@/features/sign-in/link-
  * `?next=` carries the router-relative path the `_authed` guard intercepted;
  * it is sanitized against open redirects before the screen joins it with the
  * deployment prefix.
+ *
+ * `?auth_request=` is the handle of an OAuth authorization request: the
+ * platform project's authorization endpoint sends the browser here to have
+ * the request answered (root ADR 081 §8). The widget reads the handle from
+ * the page URL itself, so this route only has to keep it there.
  */
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { next?: string; handoff?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { next?: string; handoff?: string; auth_request?: string } => ({
     next: sanitizeNextPath(stringParam(search.next)),
     handoff: stringParam(search.handoff),
+    auth_request: stringParam(search.auth_request),
   }),
   beforeLoad: async ({ search }) => {
     // A sign-in link (`/login?handoff=<token>`) printed by the CLI carries a
@@ -28,6 +36,11 @@ export const Route = createFileRoute("/login")({
     if (search.handoff && isLoopbackConsole()) {
       await exchangeLinkHandoff(search.handoff);
     }
+    // An authorization request is answered by a sign-in on this page, also
+    // for someone the console already knows: the client waits for a redirect
+    // that only the flow gives it, and the server does not answer a request
+    // from a live session yet.
+    if (search.auth_request) return;
     const session = await fetchSession();
     if (session) {
       // Already signed in — skip the widget. `next` is router-relative by
@@ -40,7 +53,16 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginScreen() {
-  const { next } = Route.useSearch();
+  const { next, auth_request: authRequest } = Route.useSearch();
+  if (authRequest) {
+    return (
+      <SignInScreen
+        purpose="login"
+        title="Sign in to Zitadel"
+        description="An app is asking to act for you in Zitadel. After you sign in, you see what it asks for and choose whether to allow it."
+      />
+    );
+  }
   return (
     <SignInScreen
       purpose="login"

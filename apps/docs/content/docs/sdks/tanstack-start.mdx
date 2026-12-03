@@ -60,7 +60,7 @@ Setup installs the SDK. To add it yourself, run:
       <File name="package.json" />
     </Files>
 
-    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`.
+    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
   </Tab>
   <Tab>
     Create `src/start.ts`. Having this file opts the app out of TanStack Start's automatic CSRF protection for server functions, so restore it and run it before auth:

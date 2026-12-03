@@ -5,10 +5,12 @@ description: |
   `id` is shared by every revision of the operation's policy; `revision_id`
   names this revision.
 oneOf:
+  - $ref: client-admit-policy.yaml
   - $ref: password-set-policy.yaml
   - $ref: user-create-policy.yaml
 discriminator:
   propertyName: operation
   mapping:
+    auth.client.admit: client-admit-policy.yaml
     auth.factor.password.set: password-set-policy.yaml
     user.create: user-create-policy.yaml

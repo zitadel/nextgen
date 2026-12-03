@@ -16,11 +16,16 @@
 import type { Liquid } from "liquidjs";
 
 import { MANDATORY_GATES_TAG } from "@zitadel/config/template-tags";
-import type { CreateFlow201Step, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
+import type {
+  CreateFlow201Step,
+  CreateFlow201StepConsentScopesItem,
+  CreateFlow201StepFieldsItem,
+} from "@zitadel/api/generated/model";
 import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
 import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
+import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
 
@@ -105,7 +110,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
   const warnedMissingKeys = new Set<string>();
   engine.registerFilter(
     "t",
-    function tFilter(this: { context: unknown }, key: unknown, ...args: unknown[]) {
+    function tFilter(this: { context?: RenderScope }, key: unknown, ...args: unknown[]) {
       const requested = stringify(key);
       // A step with providers asks for `<step>.description.sso`; when neither it
       // nor the plain description exists, the plain key is the one to add.
@@ -118,7 +123,8 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       let template =
         locale[lookupKey] ??
         injectedKeyFallback(locale, lookupKey) ??
-        fieldLabelFallback(lookupKey);
+        fieldLabelFallback(lookupKey) ??
+        consentScopeFallback(lookupKey);
       if (template === undefined) {
         template = lookupKey;
         if (lookupKey !== "" && !warnedMissingKeys.has(lookupKey)) {
@@ -126,9 +132,33 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
           console.warn(`[zitadel-login] missing text key "${lookupKey}" — rendering the raw key`);
         }
       }
-      return interpolate(template, args.map(stringify));
+      return nameClient(interpolate(template, args.map(stringify)), this.context);
     },
   );
+
+  /**
+   * The lines of a consent step's scopes, worded: each entry's `text_key`
+   * through the locale, or the scope itself where the locale has no line for
+   * it. Piped through `| json` into `<zl-consent>`'s `scopes` attribute.
+   */
+  engine.registerFilter("consentScopes", (scopes: unknown) => {
+    if (!Array.isArray(scopes)) return [];
+    return scopes
+      .map((scope) => {
+        const { name, text_key: key } = (scope ??
+          {}) as Partial<CreateFlow201StepConsentScopesItem>;
+        const lookupKey = stringify(key);
+        return locale[lookupKey] ?? consentScopeFallback(lookupKey) ?? stringify(name);
+      })
+      .filter((line) => line !== "");
+  });
+
+  /**
+   * The consent step's scopes as the visitor's choices, worded
+   * (`consentChoices`). Piped through `| json` into `<zl-consent>`'s
+   * `choices` attribute.
+   */
+  engine.registerFilter("consentChoices", (scopes: unknown) => consentChoices(scopes, locale));
 
   /** Resolves `{text_key}.placeholder` — empty when undefined (not the raw key). */
   engine.registerFilter("fieldPlaceholder", (textKey: unknown) => {
@@ -341,6 +371,39 @@ function fieldLabelFallback(key: string): string | undefined {
   const field = key.slice(index + marker.length);
   if (field === "" || field.includes(".")) return undefined;
   return capitaliseFirst(humaniseFieldName(field));
+}
+
+/** What a render's scope lets a filter read. */
+type RenderScope = { getSync?: (path: string[]) => unknown };
+
+/** Where a text names the client of the consent step. */
+const CLIENT_PLACEHOLDER = "{client}";
+
+/**
+ * Puts the consent step's client in a text that names it (`{client}`, as
+ * `consent.title` does). The name comes from the step and not from an
+ * argument of the template's, so a template written before the consent step
+ * existed, which passes the visitor's name to every title, still shows who
+ * asks. On any other step the placeholder stays as it is.
+ */
+function nameClient(text: string, scope: RenderScope | undefined): string {
+  if (!text.includes(CLIENT_PLACEHOLDER)) return text;
+  const name = scope?.getSync?.(["consent", "client", "name"]);
+  return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, name) : text;
+}
+
+/** The prefix of a consent line's key: `consent.scope.<scope>`. */
+const CONSENT_SCOPE_PREFIX = "consent.scope.";
+
+/**
+ * Fallback for the lines of the consent step (`consent.scope.<scope>`, see
+ * `consentStep` in `internal/flowengine/auth_request.go`). An API defines its
+ * own scopes, so no catalog can enumerate the keys; a miss renders the scope
+ * as the token will carry it rather than the raw key.
+ */
+function consentScopeFallback(key: string): string | undefined {
+  if (!key.startsWith(CONSENT_SCOPE_PREFIX)) return undefined;
+  return key.slice(CONSENT_SCOPE_PREFIX.length) || undefined;
 }
 
 export type FlowErrorKeyContext = {

@@ -18,10 +18,12 @@ import (
 // rows are locked in project id order before the decisive read, so two such
 // removals cannot both commit.
 //
-// Removing a team membership has no API yet. That caller should use this
-// before the write that drops the membership.
-func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID string) error {
-	owned, err := stmts.ListProjectsOwnedThroughMember(ctx, userID)
+// teamID limits the check to the projects that team owns, for a removal from
+// that one team; "" checks every team, for a removal of the user. Call it
+// before the write that drops the membership. For a removal from one team,
+// call it after the read that shows the membership, so it counts that member.
+func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID, teamID string) error {
+	owned, err := stmts.ListProjectsOwnedThroughMember(ctx, userID, teamID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to check project owners")
 	}
@@ -38,7 +40,7 @@ func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID 
 			return domain.ErrInternal(err).WithMessage("failed to check project owners")
 		}
 	}
-	losing, err := stmts.ListProjectsLosingLastOwner(ctx, userID)
+	losing, err := stmts.ListProjectsLosingLastOwner(ctx, userID, teamID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to check project owners")
 	}

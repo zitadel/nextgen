@@ -22,10 +22,10 @@ import (
 )
 
 // TestOAuthToken exchanges a code at the token endpoint of a project whose
-// deployed release enables OAuth. No HTTP path issues a code yet, so the test
-// issues it through the service. What the redemption checks on the database
-// is oauth_code_test.go's to assert: this test covers the client's
-// authentication and the endpoint's answers.
+// deployed release enables OAuth. The sign-in that issues a code over HTTP is
+// oauth_sign_in_test.go's; this test issues it through the service. What the
+// redemption checks on the database is oauth_code_test.go's to assert: this
+// test covers the client's authentication and the endpoint's answers.
 func TestOAuthToken(t *testing.T) {
 	t.Parallel()
 
@@ -77,7 +77,7 @@ func TestOAuthToken(t *testing.T) {
 
 		userID = harness.CreateUserWithTeam(t, project.ID)
 		session := harness.CreateActiveSession(t, project.ID, userID)
-		code, err = requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID)
+		code, err = requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID, nil)
 		require.NoError(t, err)
 		return code, userID
 	}

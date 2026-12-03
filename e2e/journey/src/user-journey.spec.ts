@@ -13,7 +13,7 @@ import {
 } from "@zitadel/testing/playwright";
 
 import {
-  appSessionCookieName,
+  isSessionCookie,
   expectSignedIn,
   expectsProtectedRouteRedirect,
   gotoLogin,
@@ -139,16 +139,14 @@ async function expectProtectedRouteToRedirect(page: Page): Promise<void> {
 }
 
 async function expectSessionCookie(page: Page): Promise<void> {
-  const name = await appSessionCookieName(page.url());
+  const isSession = (cookie: { name: string; value: string }) => {
+    return isSessionCookie(cookie.name) && cookie.value !== "";
+  };
   await expect
-    .poll(
-      async () =>
-        Boolean(
-          (await page.context().cookies()).find((cookie) => cookie.name === name && cookie.value),
-        ),
-      { timeout: 10_000 },
-    )
+    .poll(async () => Boolean((await page.context().cookies()).find(isSession)), {
+      timeout: 10_000,
+    })
     .toBe(true);
-  const sessionCookie = (await page.context().cookies()).find((cookie) => cookie.name === name);
+  const sessionCookie = (await page.context().cookies()).find(isSession);
   expect(sessionCookie?.httpOnly).toBe(true);
 }

@@ -90,18 +90,17 @@ export async function listPrimaryOrigins(projectId: string): Promise<string[]> {
 }
 
 /**
- * The deployment the primary origins serve now, if any: the one a deploy
- * replaces, and the one the server answers with when a deploy changes
- * nothing.
+ * The deployment the primary origins serve now, if any, with its release
+ * embedded: the one a deploy replaces, and the one the server answers with
+ * when a deploy changes nothing.
  */
 export async function livePrimaryDeployment(projectId: string): Promise<Deployment | undefined> {
-  const live = await listAllDeployments({ project_id: projectId, live: true });
+  const live = await listAllDeployments({
+    project_id: projectId,
+    live: true,
+    expand: EXPAND_RELEASE,
+  });
   return live.find((deployment) => deployment.kind === "primary" && deployment.status === "live");
-}
-
-/** The release the primary origins serve now, if any. */
-export async function livePrimaryReleaseId(projectId: string): Promise<string | undefined> {
-  return (await livePrimaryDeployment(projectId))?.release_id;
 }
 
 /**

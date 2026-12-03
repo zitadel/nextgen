@@ -1,6 +1,8 @@
 package server
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -183,4 +185,22 @@ func TestServerConfigValidate(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.wantKey)
 		})
 	}
+}
+
+// Personal access tokens are off unless a deployment switches them on, as
+// the OAuth server is: off, no person's bearer reaches the API through one
+// (ADR 095).
+func TestLoadConfigPersonalAccessTokens(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.PersonalAccessTokens.Enabled, "off by default")
+
+	t.Setenv("NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED", "true")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.True(t, cfg.PersonalAccessTokens.Enabled)
 }

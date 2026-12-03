@@ -25,8 +25,7 @@ import { formatDate } from "@/lib/date";
  * the issuer from the origin a request arrives at, so the API returns no one
  * value for it, and the row is left out until it does (D41).
  *
- * Read-only, and opened by its URL: the API has no applications list yet, so
- * the sidebar has no Applications entry to reach it from.
+ * Read-only: an application is written from the CLI or a release.
  */
 export const Route = createFileRoute("/_authed/applications/$applicationId")({
   staticData: { scope: "project", resource: "application" },

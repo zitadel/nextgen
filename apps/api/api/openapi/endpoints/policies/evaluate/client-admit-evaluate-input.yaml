@@ -1,0 +1,17 @@
+title: ClientAdmitEvaluateInput
+type: object
+additionalProperties: false
+description: |
+  The client as it reaches the OAuth server: the client ID it presents. A
+  dry run fetches nothing: it answers what the policy says of the client ID.
+required:
+  - client_id
+properties:
+  client_id:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: |
+      The client ID the client presents: the `https` URL of its client ID
+      metadata document, for example
+      `https://client.example.com/oauth/client-metadata.json`.

@@ -20,6 +20,7 @@ properties:
       - code_verifier_missing
       - code_verifier_invalid
       - code_verifier_unexpected
+      - resource_mismatch
       - release_revoked
       - session_not_active
       - user_not_active

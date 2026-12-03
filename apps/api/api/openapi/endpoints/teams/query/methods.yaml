@@ -1,6 +1,7 @@
 post:
   operationId: queryTeams
   x-zitadel-cli: team list
+  x-zitadel-read-only: true
   summary: Query teams
   description: |
     Returns a page of a project's teams.

@@ -9,11 +9,13 @@ import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import {
+  CLIENT_ADMIT_POLICY_OPERATION,
   CONFIG_DIRECTORIES,
   DiskStore,
   PASSWORD_POLICY_OPERATION,
   type PolicyCase,
   type PolicyCaseResult,
+  type PolicyConfig,
   type PolicyExpectation,
   type PolicyOperation,
   PolicyTest,
@@ -38,9 +40,10 @@ type PolicySource = { readonly file: string } | { readonly revision_id: string }
  */
 export type PolicyUnderTest = {
   /**
-   * The rules evaluated.
+   * The rules evaluated, as a policy file or a release's revision holds
+   * them.
    */
-  readonly config: PolicyEvaluation["config"];
+  readonly config: PolicyConfig;
 
   /**
    * Where the rules came from.
@@ -324,7 +327,8 @@ The server evaluates every case, so the command needs a connection to it. By def
    *
    * @remarks
    * A case without facts sends none: the key is dropped on the wire. The case
-   * holds its facts read-only, so the request takes its own copy of the list.
+   * holds its facts read-only, and the policy its hosts, so the request takes
+   * its own copy of each list.
    *
    * The rules were read for this operation, which the policies are keyed by,
    * so they hold this operation's settings, and the server checks them as a
@@ -335,13 +339,27 @@ The server evaluates every case, so the command needs a connection to it. By def
    * @param config - The rules of its operation's policy; `{}` when there is none.
    * @returns One run per case, in the file's order.
    */
-  private caseRuns(
-    test: PolicyTest,
-    suite: number,
-    config: PolicyEvaluation["config"],
-  ): readonly CaseRun[] {
+  private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
     const value = test.value;
     switch (value.operation) {
+      case CLIENT_ADMIT_POLICY_OPERATION: {
+        const operation = value.operation;
+        const settings = config as Readonly<EvaluationOf<typeof operation>["config"]>;
+        return value.cases.map((testCase): CaseRun => {
+          return {
+            suite,
+            testCase,
+            request: {
+              operation,
+              config: {
+                ...settings,
+                document_hosts: settings.document_hosts?.slice(),
+              },
+              input: testCase.input,
+            },
+          };
+        });
+      }
       case PASSWORD_POLICY_OPERATION: {
         const operation = value.operation;
         const settings = config as EvaluationOf<typeof operation>["config"];

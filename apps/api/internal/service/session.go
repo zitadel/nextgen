@@ -384,6 +384,9 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 		if err := tx.Statements().DeleteTokensBySessionID(ctx, input.ProjectID, input.SessionID); err != nil {
 			return domain.ErrInternal(err).WithMessage("Failed to revoke session tokens.")
 		}
+		// The refresh grants given in the session outlive it: signing out
+		// does not stop an agent the person connected (ADR 082, amendment
+		// of 2026-12-03).
 		if sessionMissing {
 			return nil
 		}
@@ -445,6 +448,7 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		EntityID:   tokenID,
 		UserID:     stringValue(userID),
 		SessionID:  sessionID,
+		ClientID:   clientID,
 		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: clientID},
 	}
 	if userID != nil && *userID != "" {

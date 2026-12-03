@@ -25,7 +25,7 @@ get:
     - Grants
   security:
     - oauth2:
-        - project.read
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml
@@ -75,7 +75,7 @@ get:
 delete:
   operationId: deleteGrant
   x-zitadel-cli: grant delete
-  summary: Revoke a grant
+  summary: Delete a grant
   description: |
     Revokes a grant this API manages and emits `authz.revoked`.
 
@@ -89,7 +89,7 @@ delete:
     - Grants
   security:
     - oauth2:
-        - project.write
+        - grant.delete
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml

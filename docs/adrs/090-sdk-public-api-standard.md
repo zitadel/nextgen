@@ -146,15 +146,17 @@ Rules that follow:
   every other SDK. Their template selectors are `zitadel-auth-login`,
   `zitadel-auth-logout` and `zitadel-auth-session`, because `zitadel-login` and
   its siblings are the widgets' own element names.
-- **Angular uses signal inputs and outputs, and needs Angular 19 or newer.**
-  The components declare `input()` and `output()`, which are stable from
-  Angular 19, in place of `@Input()` and `@Output()`. Templates do not change
-  (`[project]="project"`, `(flowComplete)="track($event)"`). The widgets' shared
-  config fields are the inputs, one for one, and the shared event handlers are
-  the outputs, so Angular's `ZitadelLoginProps`, `ZitadelLogoutProps` and
-  `ZitadelSessionProps` are the inputs only: Angular has no `onFlowStep`
-  callback prop to put in them. A spec in `sdk-angular` fails when a component's
-  inputs and its Props type differ.
+- **Angular uses signal inputs only, and needs Angular 19 or newer.**
+  The components declare `input()`, stable from Angular 19, in place of
+  `@Input()`. The widgets' events are callback inputs named as every other SDK
+  names them, `[onFlowComplete]="track"` and `[onSignout]="clear"`, and not
+  `output()`: an output hands the detail to its subscribers and drops what they
+  return, so it cannot forward an `async` handler's promise to the event
+  detail's `waitUntil`, which is how every other SDK keeps the widget from
+  navigating too early. Angular's `ZitadelLoginProps`, `ZitadelLogoutProps` and
+  `ZitadelSessionProps` are therefore the shared config fields plus the shared
+  handler props, one for one, like the other SDKs'. A spec in `sdk-angular`
+  fails when a component's inputs and its Props type differ.
 - **Angular uses the shared `configureZitadel`.** `sdk-angular` used to keep a
   local copy, because ng-packagr could not resolve the subpath-only exports of
   `@zitadel/api`. The package now builds with `vite` and `ngc` and imports

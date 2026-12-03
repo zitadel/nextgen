@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -327,4 +328,36 @@ func TestEventToAPI_TimesToTheMillisecond(t *testing.T) {
 			assert.Equal(t, tc.wantCreated, wire.CreatedAt)
 		})
 	}
+}
+
+func TestEventToAPI_RequestAPIInvokedByMCP(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	invokedBy, ok := md.InvokedBy.Get()
+	require.True(t, ok)
+	assert.Equal(t, middleware.InvokedByMCP, invokedBy)
+}
+
+// invoked_by is an open string: a value this server does not record today
+// still maps, so a later surface does not break a reader built from this spec.
+func TestEventToAPI_RequestAPIInvokedByKeepsAnUnknownValue(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: "a2a"})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	invokedBy, ok := md.InvokedBy.Get()
+	require.True(t, ok)
+	assert.Equal(t, "a2a", invokedBy)
 }

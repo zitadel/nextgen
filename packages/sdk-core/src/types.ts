@@ -316,6 +316,34 @@ export interface ZitadelFlowErrorDetail {
 }
 
 /**
+ * Payload of the `zitadel-session-error` event: loading the identity
+ * (`phase: "load"`) or signing out (`phase: "signout"`) failed with something
+ * other than the backend's no-session answer, such as a 5xx, a network error,
+ * a gateway's page or a body that is not a session. The session may well be
+ * fine, so the widget keeps its surface and shows `message`. `status` is set
+ * when a response came back, and `code` when it carried the backend's error
+ * code.
+ */
+export interface ZitadelSessionErrorDetail {
+  /**
+   * The HTTP status of the response, when one came back.
+   */
+  readonly status?: number;
+  /**
+   * The backend's error code, when the response carried one.
+   */
+  readonly code?: string;
+  /**
+   * The message the widget shows for the failure.
+   */
+  readonly message: string;
+  /**
+   * Whether loading the session (`"load"`) or signing out (`"signout"`) failed.
+   */
+  readonly phase: "load" | "signout";
+}
+
+/**
  * The payload of the `zitadel-signout` event.
  *
  * The `<zitadel-logout>` and `<zitadel-session>` widgets fire the event once the session has been
@@ -373,6 +401,7 @@ export interface ZitadelLoginEventMap {
  */
 export interface ZitadelLogoutEventMap {
   "zitadel-signout": ZitadelSignoutDetail;
+  "zitadel-session-error": ZitadelSessionErrorDetail;
 }
 
 /**
@@ -385,6 +414,7 @@ export interface ZitadelLogoutEventMap {
  */
 export interface ZitadelSessionEventMap {
   "zitadel-signout": ZitadelSignoutDetail;
+  "zitadel-session-error": ZitadelSessionErrorDetail;
 }
 
 /**
@@ -411,6 +441,7 @@ export const ZITADEL_LOGIN_EVENT_HANDLERS = {
  */
 export const ZITADEL_LOGOUT_EVENT_HANDLERS = {
   "zitadel-signout": "onSignout",
+  "zitadel-session-error": "onSessionError",
 } as const satisfies Record<keyof ZitadelLogoutEventMap, `on${string}`>;
 
 /**
@@ -420,6 +451,7 @@ export const ZITADEL_LOGOUT_EVENT_HANDLERS = {
  */
 export const ZITADEL_SESSION_EVENT_HANDLERS = {
   "zitadel-signout": "onSignout",
+  "zitadel-session-error": "onSessionError",
 } as const satisfies Record<keyof ZitadelSessionEventMap, `on${string}`>;
 
 /**
@@ -1050,3 +1082,47 @@ export const widgetTags = {
  * @internal
  */
 export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
+
+/**
+ * Hands a widget event's detail to an app callback and registers what the callback returns on the
+ * detail's `waitUntil`.
+ *
+ * Every SDK's wrappers listen for the widget's `zitadel-*` DOM events and forward them to the
+ * callback the app passed. The forward has to happen synchronously inside the listener, because
+ * `waitUntil` only holds the widget back while the event is still being dispatched: a promise
+ * registered after the listener returns arrives too late. The three navigating details
+ * (flow-complete, flow-redirect, signout) carry `waitUntil`; on the others the call is a no-op, so
+ * a promise returned from them is ignored.
+ *
+ * @typeParam Detail - The detail type the event carries.
+ * @param event - The DOM event. Anything that is not a `CustomEvent`, and any event with no
+ *   detail, is ignored, so a bare `dispatchEvent` cannot reach the callback with nothing.
+ * @param handler - The app's callback, or `undefined` when the app bound none.
+ *
+ * It is shared plumbing for the SDK wrappers, not API for an app, so it carries `@internal` like
+ * the event maps above it. The `CustomEvent` global is absent in the edge runtime, so the guard
+ * tests for it before using it: `instanceof` against a missing global throws a `ReferenceError`
+ * where this must simply do nothing.
+ *
+ * @example
+ * ```ts
+ * element.addEventListener("zitadel-signout", (event) => withDetail(event, props.onSignout));
+ * ```
+ *
+ * @internal
+ */
+export function withDetail<Detail>(
+  event: Event,
+  handler: ((detail: Detail) => unknown) | undefined,
+): void {
+  if (
+    typeof CustomEvent === "undefined" ||
+    !(event instanceof CustomEvent) ||
+    !handler ||
+    !event.detail
+  ) {
+    return;
+  }
+  const result = handler(event.detail);
+  event.detail.waitUntil?.(result);
+}

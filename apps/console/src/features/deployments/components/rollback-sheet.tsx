@@ -30,6 +30,15 @@ import {
   rollbackDeployment,
 } from "@/features/deployments/deployment";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
+import {
+  deploymentOAuth,
+  hasOriginIssuers,
+  lostIssuers,
+  type OAuthState,
+  servedIssuers,
+} from "@/features/deployments/oauth";
+import { IssuerLossAlert, lossesOf } from "./issuer-loss-alert";
+import { OAuthLine } from "./oauth-status-badge";
 
 /** The live deployment, as a card that is not a choice: the chosen card's face. */
 const SUMMARY_CARD =
@@ -46,6 +55,11 @@ export const ROLLED_BACK_MESSAGE = "Deployment rolled back";
  * the one rolled back to on its record. The live deployment is sent along as
  * the one the operator saw, so a deployment that landed meanwhile refuses
  * the rollback instead of being rolled over.
+ *
+ * The chosen deployment's card says whether its release has OAuth on or off,
+ * and a warning names each origin that is an issuer now and stops being one:
+ * the restored release has OAuth off, or the restored deployment left the
+ * origin out.
  *
  * `deploymentId` preselects a choice, from a row or a release that named
  * it. Controlled by the caller when opened from a menu.
@@ -90,6 +104,8 @@ function RollbackForm({
   const [selected, setSelected] = useState(deploymentId ?? "");
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
+  // Each read deployment's OAuth state, by id: the live one and the chosen one.
+  const [oauth, setOAuth] = useState<Record<string, OAuthState>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -113,6 +129,29 @@ function RollbackForm({
   }, [projectId, deploymentId]);
 
   const restored = targets?.options.find((option) => option.id === selected);
+  const current = targets?.current;
+  useOAuthOf(current, setOAuth);
+  useOAuthOf(restored, setOAuth);
+
+  // History keeps every origin a deployment froze; one removed since, or no
+  // longer primary, is no issuer now.
+  const served = servedIssuers(current, current && oauth[current.id]);
+  const losses =
+    restored && targets && hasOriginIssuers(projectId)
+      ? lossesOf(
+          lostIssuers(
+            served && {
+              ...served,
+              origins: served.origins.filter((origin) => targets.primaryOrigins.includes(origin)),
+            },
+            servedIssuers(restored, oauth[restored.id]),
+          ),
+          (lost) =>
+            lost.reason === "off"
+              ? "the restored release has OAuth off."
+              : "the earlier deployment did not include this origin.",
+        )
+      : [];
   const dropped = restored && targets ? droppedOrigins(restored, targets.primaryOrigins) : [];
   const returning =
     restored && targets ? returningOrigins(restored, targets.current, targets.primaryOrigins) : [];
@@ -166,7 +205,11 @@ function RollbackForm({
           ) : (
             <RadioGroup value={selected} onValueChange={setSelected} aria-label="Roll back to">
               {targets?.options.map((option) => (
-                <RollbackOption key={option.id} deployment={option} />
+                <RollbackOption
+                  key={option.id}
+                  deployment={option}
+                  oauth={option.id === selected ? oauth[option.id] : null}
+                />
               ))}
             </RadioGroup>
           )}
@@ -180,6 +223,7 @@ function RollbackForm({
               {returning.join(", ")} will serve this release again.
             </p>
           )}
+          <IssuerLossAlert losses={losses} />
         </FieldSet>
 
         <Separator />
@@ -203,14 +247,39 @@ function RollbackForm({
   );
 }
 
+/** Reads the deployment's OAuth state into `known` once it is in hand. */
+function useOAuthOf(
+  deployment: Deployment | undefined,
+  setKnown: (update: (known: Record<string, OAuthState>) => Record<string, OAuthState>) => void,
+) {
+  useEffect(() => {
+    if (deployment === undefined) return;
+    let cancelled = false;
+    void deploymentOAuth(deployment).then((state) => {
+      if (!cancelled) setKnown((known) => ({ ...known, [deployment.id]: state }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [deployment, setKnown]);
+}
+
 /** A superseded deployment as a choice card, its facts beside the radio. */
-function RollbackOption({ deployment }: { deployment: Deployment }) {
+function RollbackOption({
+  deployment,
+  oauth,
+}: {
+  deployment: Deployment;
+  /** The release's OAuth state, `undefined` while read; `null` until the card is chosen. */
+  oauth: OAuthState | undefined | null;
+}) {
   const id = useId();
   return (
     <FieldLabel htmlFor={id} className={SHEET_CHOICE_CARD}>
       <Field orientation="horizontal">
         <FieldContent className="gap-3">
           <DeploymentFacts deployment={deployment} dated />
+          {oauth !== null && <OAuthLine state={oauth} />}
         </FieldContent>
         {/* Named by what tells two choices apart, which is not its id. */}
         <RadioGroupItem

@@ -339,7 +339,7 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 	byOperation := func(operations, classes []string) []database.Filter[domain.EventField] {
 		return each(domain.EventFieldOperationStatus, keys(operations, classes))
 	}
-	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal"}
+	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal", "policy"}
 	everyClass := []string{"1xx", "2xx", "3xx", "4xx", "5xx"}
 	after := time.Date(2026, 11, 3, 8, 0, 0, 0, time.UTC)
 

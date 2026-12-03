@@ -5,7 +5,7 @@
 
   import type { ZitadelSessionProps } from './types';
   import { assignGiven } from './given';
-  import { withDetail } from './events';
+  import { withDetail } from '@zitadel/sdk-core/types';
   import { flag, onClient, proxyPathAttr, serverOnly } from './attributes';
 
   let {
@@ -19,6 +19,7 @@
     theme,
     suppressHeader,
     onSignout,
+    onSessionError,
     ...rest
   }: ZitadelSessionProps = $props();
 
@@ -52,9 +53,14 @@
     const onSignoutEvent = (event: Event): void => {
       withDetail(event, onSignout);
     };
+    const onSessionErrorEvent = (event: Event): void => {
+      withDetail(event, onSessionError);
+    };
     node.addEventListener('zitadel-signout', onSignoutEvent);
+    node.addEventListener('zitadel-session-error', onSessionErrorEvent);
     return () => {
       node.removeEventListener('zitadel-signout', onSignoutEvent);
+      node.removeEventListener('zitadel-session-error', onSessionErrorEvent);
     };
   });
 </script>

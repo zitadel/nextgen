@@ -16,7 +16,7 @@ func (h *Harness) EnsureInvitationService(t testing.TB) *service.InvitationServi
 
 	if h.invitationService.value == nil {
 		db := h.EnsureServiceDB(t)
-		platformID := h.EnsurePlatformProject(t).ID
+		platformID := h.platformProjectID(t)
 		h.invitationService.value = service.NewInvitationService(
 			db,
 			h.EnsureKeyService(t),

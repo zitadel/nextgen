@@ -1,5 +1,6 @@
 post:
   operationId: createProject
+  x-zitadel-returns-secret: true
   summary: Create a project
   description: |
     Creates a project and returns its project secret and preview secret, which no

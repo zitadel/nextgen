@@ -458,3 +458,120 @@ describe("branding design catalog", () => {
     }
   });
 });
+
+/**
+ * Every shipped design places the consent step's summary itself, ahead of
+ * the step's two answers, so none of them leans on the safety net for it.
+ */
+describe("the consent step's summary in the shipped designs", () => {
+  const consentStep = {
+    ...context,
+    step: { name: "consent", texts: { title_key: "consent.title" } },
+    fields: [],
+    actions: [
+      { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
+      { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+    ],
+    consent: {
+      client: {
+        client_id: "client_1",
+        name: "Acme Reports",
+        redirect_host: "reports.acme.example",
+      },
+      resource: "https://zitadel.example/api/v1",
+      scopes: [
+        {
+          name: "user.read",
+          text_key: "consent.scope.user.read",
+          group: "user",
+          access: "read",
+          selected: true,
+        },
+        {
+          name: "user.delete",
+          text_key: "consent.scope.user.delete",
+          group: "user",
+          access: "delete",
+          selected: false,
+        },
+      ],
+    },
+  };
+
+  for (const design of BRANDING_DESIGNS) {
+    it(`${design}: who asks, where the answer goes and what for, before the answers`, async () => {
+      const engine = await createLiquidEngine({
+        locale: { ...en, "consent.scope.user.read": "Read users" },
+      });
+      const doc = document.createElement("template");
+      doc.innerHTML = sanitiser.sanitise(
+        engine.parseAndRenderSync(templateFor(design), consentStep),
+      );
+      const summaries = doc.content.querySelectorAll("zl-consent");
+      expect(summaries).toHaveLength(1);
+      const summary = summaries[0]!;
+
+      expect(summary.getAttribute("client")).toBe("Acme Reports");
+      expect(summary.getAttribute("redirect-host")).toBe("reports.acme.example");
+      expect(summary.getAttribute("resource")).toBe("https://zitadel.example/api/v1");
+      expect(summary.getAttribute("name")).toBe("scopes");
+      expect(
+        (
+          JSON.parse(summary.getAttribute("choices")!) as { label: string; selected: boolean }[]
+        ).map(({ label, selected }) => [label, selected]),
+      ).toEqual([
+        ["Read users", true],
+        ["user.delete", false],
+      ]);
+      expect(summary.getAttribute("view-label")).toBe(en["consent.access.read"]);
+      expect(summary.getAttribute("client-label")).toBe(en["consent.client"]);
+      expect(summary.getAttribute("no-scopes-label")).toBe(en["consent.no_scopes"]);
+      const accept = doc.content.querySelector('zl-button[action="accept"]')!;
+      expect(
+        summary.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(doc.content.querySelector(".zl-card-title")?.textContent).toBe(
+        "Authorize Acme Reports",
+      );
+    });
+  }
+
+  for (const design of BRANDING_DESIGNS) {
+    it(`${design}: who vouches for a client nobody registered, and the warning for this device`, async () => {
+      const engine = await createLiquidEngine({ locale: en });
+      const render = (client: Record<string, unknown>) => {
+        const doc = document.createElement("template");
+        doc.innerHTML = sanitiser.sanitise(
+          engine.parseAndRenderSync(templateFor(design), {
+            ...consentStep,
+            consent: { ...consentStep.consent, client },
+          }),
+        );
+        return doc.content.querySelector("zl-consent")!;
+      };
+
+      const unregistered = render({
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        redirect_host: "127.0.0.1:51004",
+        document_host: "client.example",
+        loopback: true,
+      });
+      expect(unregistered.getAttribute("document-host")).toBe("client.example");
+      expect(unregistered.getAttribute("document-label")).toBe(en["consent.document"]);
+      expect(unregistered.getAttribute("loopback-warning")).toBe(en["consent.loopback_warning"]);
+
+      const registered = render(consentStep.consent.client);
+      expect(registered.hasAttribute("document-host")).toBe(false);
+      expect(registered.hasAttribute("loopback-warning")).toBe(false);
+    });
+  }
+
+  it("no shipped design shows the summary on a step that asks for no consent", async () => {
+    const engine = await createLiquidEngine({ locale });
+    for (const design of BRANDING_DESIGNS) {
+      const html = sanitiser.sanitise(engine.parseAndRenderSync(templateFor(design), context));
+      expect(html, design).not.toContain("zl-consent");
+    }
+  });
+});

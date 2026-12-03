@@ -17,7 +17,7 @@ import (
 )
 
 // systemCatalogModel is what the migrations seed into cat_sys_1, ADR 075's
-// platform operator included.
+// platform operator and ADR 094's session included.
 const systemCatalogModel = `model
   schema 1.1
 
@@ -38,6 +38,13 @@ type project
     define admin: [user, team#member] or member from team or operator from platform
     define editor: [user, team#member] or admin
     define viewer: [user, team#member] or editor
+
+type session
+  relations
+    define project: [project]
+    define user: [user]
+    define reader: user or admin from project
+    define revoker: user or admin from project
 `
 
 // TestAuthzSystemCatalogSeedMatchesModel pins the hand-written seed to the

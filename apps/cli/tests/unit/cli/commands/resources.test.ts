@@ -9,6 +9,7 @@ import {
   type ListSchemas200,
   type ListSchemasParams,
   QueryGrantsBodyFilterItemOperation,
+  QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
@@ -109,11 +110,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release` is the one topic that mixes generated reads (list/get) with
-      // hand-written verbs (create/revoke) under one singular topic, so the
-      // "a write command exists iff the registry declares it" invariant does
-      // not hold for it — the hand-written release create lives in src/index.ts.
-      if (topic === "release") {
+      // `release` and `application` mix generated reads (list/get) with
+      // hand-written create under one singular topic, so the "a write command
+      // exists iff the registry declares it" invariant does not hold — those
+      // creates live in src/index.ts.
+      if (topic === "release" || topic === "application") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));
@@ -261,7 +262,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(6);
+    expect(checked.length).toBe(7);
   });
 });
 
@@ -2433,6 +2434,7 @@ describe("the query resources' filters", () => {
     ["session", QuerySessionsBodyFilterItemOperation],
     ["grant", QueryGrantsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
+    ["application", QueryApplicationsBodyFilterItemOperation],
     ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2879,6 +2881,7 @@ describe("the paged resources' lists", () => {
     ["event", pagedFunctions.listEvents],
     ["grant", pagedFunctions.queryGrants],
     ["idp", pagedFunctions.queryIdps],
+    ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.queryProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {

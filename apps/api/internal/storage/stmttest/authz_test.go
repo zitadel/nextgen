@@ -155,6 +155,45 @@ func TestAuthzAssignmentStatements_RevokeByPrincipal(t *testing.T) {
 	})
 }
 
+func TestAuthzAssignmentStatements_ListActiveByPrincipal(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectA := ensureProject(t, d.stmts)
+		projectB := ensureProject(t, d.stmts)
+		teamID := "team_" + uniqueSuffix(t)
+		scope := domain.NewProjectAssignmentScope()
+
+		onA := newTestAssignment(projectA, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID, "project", "admin", scope)
+		onB := newTestAssignment(projectB, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID, "project", "viewer", scope)
+		alsoOnB := newTestAssignment(projectB, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID, "project", "editor", scope)
+		revoked := newTestAssignment(projectA, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID, "project", "editor", scope)
+		otherTeam := newTestAssignment(projectA, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID+"-other", "project", "admin", scope)
+		userWithSameID := newTestAssignment(projectA, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeUser, teamID, "project", "viewer", scope)
+		for _, a := range []*domain.AuthzAssignment{onA, onB, alsoOnB, revoked, otherTeam, userWithSameID} {
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), a))
+		}
+		require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectA, revoked.ID))
+
+		got, err := d.stmts.ListActiveAuthzAssignmentsByPrincipal(t.Context(), domain.AuthzPrincipalTypeTeam, teamID)
+		require.NoError(t, err)
+		ids := make([]string, 0, len(got))
+		for i, a := range got {
+			ids = append(ids, a.ID)
+			assert.Equal(t, domain.AuthzPrincipalTypeTeam, a.PrincipalType)
+			assert.Equal(t, teamID, a.PrincipalID)
+			assert.Nil(t, a.RevokedAt, a.ID)
+			if i > 0 {
+				assert.LessOrEqual(t, got[i-1].ProjectID, a.ProjectID, "ordered by project")
+			}
+		}
+		assert.ElementsMatch(t, []string{onA.ID, onB.ID, alsoOnB.ID}, ids,
+			"the active grants on every project, not the revoked one, another team's or a user's with the same id")
+
+		none, err := d.stmts.ListActiveAuthzAssignmentsByPrincipal(t.Context(), domain.AuthzPrincipalTypeTeam, teamID+"-unknown")
+		require.NoError(t, err)
+		assert.Empty(t, none)
+	})
+}
+
 func TestAuthzAssignmentStatements_ListManagedGrants(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)

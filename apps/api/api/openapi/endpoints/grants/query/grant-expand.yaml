@@ -13,7 +13,8 @@ description: |
   A project secret of another project never has it, and a session has it
   only with a grant that covers the whole of that project. A caller without
   it gets 403 `user.permission_denied`; extras
-  are never omitted silently. Without `expand`, every caller who may read
+  are never omitted silently. An access token issued for a person also needs
+  the scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without `expand`, every caller who may read
   the grants sees `user_id`, `identifier` and `display`, or the team's
   `name`.
 enum:

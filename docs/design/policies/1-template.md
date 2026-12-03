@@ -34,13 +34,22 @@ all hold, as far as they are active, for the operation to proceed.
 
 ## `config`
 
-One entry per setting: its type (`integer`, `boolean` or `string`) and, for
-an integer, `minimum` and `maximum`, or for a string, `enum`, the values it
-may take. There is nothing else: no default, no recommendation, no marker. A
-string setting must list its values: a free-form string has no size the
-startup cost estimate could bound a rule by, and each value may be no longer
-than the bound the estimate assumes (`Limits.MaxListSize`). The values are
+One entry per setting: its type (`integer`, `boolean`, `string` or `array`)
+and, for an integer, `minimum` and `maximum`, for a string, `enum`, the
+values it may take, or for an array, `max_items` and `max_length`. There is
+nothing else: no default, no recommendation, no marker. A string setting
+must list its values: a free-form string has no size the startup cost
+estimate could bound a rule by, and each value may be no longer than the
+bound the estimate assumes (`Limits.MaxListSize`). The values are
 snake_case, like the names, since they reach clients in `constraints`.
+
+An `array` is a list of distinct strings, for what a project names and the
+server cannot list in advance, such as hosts. Its strings are free-form, so
+the template must bound both the list (`max_items`) and each string
+(`max_length`, in bytes), by no more than `Limits.MaxListSize`. An entry is
+one token: not empty, no whitespace, no control character. An empty list is
+a value: the rule is on and holds for nothing
+([ADR 066](../../adrs/066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)).
 
 - Omitted means off. A setting the instance does not set switches off the
   rule that reads it, and an instance with an empty `config` enforces

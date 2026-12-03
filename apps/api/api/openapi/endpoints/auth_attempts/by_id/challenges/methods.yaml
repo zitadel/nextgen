@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttemptChallenge
+  x-zitadel-plane: app
   summary: Issue a factor challenge
   description: |
     Issues a challenge, a request to prove one factor, within an authentication attempt.

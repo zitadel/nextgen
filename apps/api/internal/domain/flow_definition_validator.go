@@ -224,6 +224,10 @@ func validateRequiredUserSchemaFields(sr SchemaReader, steps []FlowDefinitionSte
 // schema is checked upstream by [resolveAllStepFields].
 func validateSteps(steps []FlowDefinitionStep) error {
 	for _, step := range steps {
+		if _, reserved := reservedStepNames[step.Name]; reserved {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				"step name %q is reserved for a step the engine inserts", step.Name), nil)
+		}
 		isTerminalStep := step.Complete != nil
 		// a terminal step must have no fields/actions/transitions/gates/sso_providers
 		if isTerminalStep {

@@ -53,9 +53,6 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
-  // Registered applications are written through the API by other systems,
-  // not from `.zitadel/`; the CLI has no command for them yet (#2788).
-  applications: "registered applications are written through the API, not the CLI (#2788)",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
@@ -98,6 +95,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   publishFlowDefinition:
     "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
 
+  // Replacing a leaked client secret has no command of its own yet; `zitadel api
+  // rotateApplicationClientSecret` sends it, asking first as it is destructive.
+  rotateApplicationClientSecret:
+    "no command of its own yet; `zitadel api rotateApplicationClientSecret` sends it and asks first",
+
   // End-user self-service, authenticated as that user. The CLI holds an
   // operator credential (ADR 036), so these are not its to call.
   getMyUser: "the end user's own view of themselves, on their own credential",
@@ -107,11 +109,17 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listMyPasskeys: "the end user's own view of themselves, on their own credential",
   listMyIdentityLinks: "the end user's own view of themselves, on their own credential",
   getMyPasswordState: "the end user's own view of themselves, on their own credential",
+  listMySessions: "the end user's own sessions, on their own credential",
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:
     "the session's CSRF token (ADR 053 §5), read on the session's own credential; only the local-admin claim helper, not a command, uses it",
   listMyProjects: "the projects the signed-in user can act on, read on their own credential",
   revokeMySession: "the end user's own session, on their own credential",
+  // A person's own OAuth consents (ADR 082, amendment of 2026-12-02): listed
+  // on their own credential, revoked on their session only.
+  listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
+  revokeMyConsent: "the end user's own consent, revoked on their own session only",
+  revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",
@@ -125,6 +133,13 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
   listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
+  // Declared applications are written under `.zitadel/applications/` by
+  // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
+  // not call `publishApplication`.
+  publishApplication:
+    "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
+  getApplicationRevision:
+    "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
   publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the release bundle",
   listPolicyRevisions: "sub-resource listing; same grammar question as `listIdpRevisions`",
@@ -145,6 +160,9 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   removeProjectOrigin:
     "not yet exposed — `zitadel origin remove` lands with the origins CLI surface (#1578)",
   listProjectMembers: "not yet exposed; a project sub-resource listing, no command reads it yet",
+  createTeamMembership: "not yet exposed; a team sub-resource write, no command adds a member yet",
+  deleteTeamMembership:
+    "not yet exposed; a team sub-resource write, no command removes a member yet",
   // Redeeming a link is the invitee's, in the browser, on their own session.
   lookupInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   acceptInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
@@ -211,6 +229,14 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
+  // A person's own personal access tokens act as the signed-in person, not as
+  // a project, so they take the sign-in `zitadel login` keeps rather than the
+  // registry's project secret (ADR 095).
+  personalAccessTokens: [
+    "personal-access-token/create",
+    "personal-access-token/list",
+    "personal-access-token/revoke",
+  ],
 };
 
 /**
@@ -287,6 +313,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
+    personalAccessTokens: ["services/personal-access-token.ts"],
   };
   return new Map(
     await Promise.all(

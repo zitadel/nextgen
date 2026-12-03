@@ -49,4 +49,5 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-vue";

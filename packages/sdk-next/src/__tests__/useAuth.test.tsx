@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { useState, type ReactNode } from "react";
-import { describe, it, expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { ZitadelAuthResult, ZitadelClientAuthResult, ZitadelAuthSession } from "../types";
 

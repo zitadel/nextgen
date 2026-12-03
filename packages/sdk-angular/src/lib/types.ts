@@ -1,22 +1,25 @@
 import type {
   ZitadelLoginConfig,
+  ZitadelLoginHandlers,
   ZitadelLogoutConfig,
+  ZitadelLogoutHandlers,
   ZitadelSessionConfig,
+  ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
 /**
  * The inputs of the {@link ZitadelLogin} component, spelled as the shared widget configuration.
  *
- * It is the same type as the configuration of the `<zitadel-login>` widget that every SDK of the
- * package family shares, and nothing more. It describes only what you bind on the component tag,
- * because an Angular component has no callback props: the widget's events are outputs, not
- * properties of this type. The outputs are `flowStep`, `flowInput`, `flowComplete`,
- * `flowRedirect` and `flowError`, and each emits the detail of the matching `zitadel-flow-*`
- * event, including its `waitUntil(promise)` where the detail carries one. A unit test fails when
- * the signal inputs of the component and the keys of this type differ.
+ * It is the configuration of the `<zitadel-login>` widget that every SDK of the package family
+ * shares, plus the same `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and
+ * `onFlowError` callback props the other SDKs take. Every one of them is a signal input of the
+ * component, callbacks included, so the type describes exactly what you bind on the component tag.
+ * The callbacks are inputs rather than outputs because the component forwards what a callback
+ * returns to the event detail's `waitUntil`, which an output cannot capture. A unit test fails
+ * when the signal inputs of the component and the keys of this type differ.
  *
- * Use it to type a value that you spread onto several tags or pass between components. Do not use
- * it to type handlers: bind those with `(flowComplete)="..."` in the template.
+ * Use it to type a value that you spread onto several tags or pass between components, handlers
+ * included: bind one with `[onFlowComplete]="options.onFlowComplete"` in the template.
  *
  * @example
  * ```ts
@@ -29,27 +32,31 @@ import type {
  *   template: `<zitadel-auth-login
  *     [project]="options.project"
  *     [variant]="options.variant"
- *     (flowComplete)="onComplete($event)"
+ *     [onFlowComplete]="onComplete"
  *   />`,
  * })
  * export class LoginPage {
  *   readonly options: ZitadelLoginProps = { variant: "page", theme: "light" };
+ *   readonly onComplete = async (): Promise<void> => {
+ *     await this.session.refresh();
+ *   };
  * }
  * ```
  */
-export type ZitadelLoginProps = ZitadelLoginConfig;
+export type ZitadelLoginProps = ZitadelLoginConfig & ZitadelLoginHandlers;
 
 /**
  * The inputs of the {@link ZitadelLogout} component, spelled as the shared widget configuration.
  *
- * It is the same type as the configuration of the `<zitadel-logout>` widget that every SDK of the
- * package family shares, and nothing more. It describes only what you bind on the component tag,
- * because an Angular component has no callback props: the widget's event is the output `signout`,
- * which emits the `zitadel-signout` detail, including its `waitUntil(promise)`. A unit test fails
- * when the signal inputs of the component and the keys of this type differ.
+ * It is the configuration of the `<zitadel-logout>` widget that every SDK of the package family
+ * shares, plus the same `onSignout` callback prop the other SDKs take. Both are signal inputs of
+ * the component, so the type describes exactly what you bind on the component tag. The callback is
+ * an input rather than an output because the component forwards what it returns to the
+ * `zitadel-signout` detail's `waitUntil`, which an output cannot capture. A unit test fails when
+ * the signal inputs of the component and the keys of this type differ.
  *
- * Use it to type a value that you pass between components. Do not use it to type the handler:
- * bind that with `(signout)="..."` in the template.
+ * Use it to type a value that you pass between components, the handler included: bind it with
+ * `[onSignout]="options.onSignout"` in the template.
  *
  * @example
  * ```ts
@@ -61,27 +68,31 @@ export type ZitadelLoginProps = ZitadelLoginConfig;
  *   imports: [ZitadelLogout],
  *   template: `<zitadel-auth-logout
  *     [postSignOutUrl]="options.postSignOutUrl"
- *     (signout)="onSignout($event)"
+ *     [onSignout]="options.onSignout"
  *   />`,
  * })
  * export class Header {
- *   readonly options: ZitadelLogoutProps = { postSignOutUrl: "/login" };
+ *   readonly options: ZitadelLogoutProps = {
+ *     postSignOutUrl: "/login",
+ *     onSignout: () => this.store.clear(),
+ *   };
  * }
  * ```
  */
-export type ZitadelLogoutProps = ZitadelLogoutConfig;
+export type ZitadelLogoutProps = ZitadelLogoutConfig & ZitadelLogoutHandlers;
 
 /**
  * The inputs of the {@link ZitadelSession} component, spelled as the shared widget configuration.
  *
- * It is the same type as the configuration of the `<zitadel-session>` widget that every SDK of the
- * package family shares, and nothing more. It describes only what you bind on the component tag,
- * because an Angular component has no callback props: the widget's event is the output `signout`,
- * which emits the `zitadel-signout` detail, including its `waitUntil(promise)`. A unit test fails
- * when the signal inputs of the component and the keys of this type differ.
+ * It is the configuration of the `<zitadel-session>` widget that every SDK of the package family
+ * shares, plus the same `onSignout` callback prop the other SDKs take. Both are signal inputs of
+ * the component, so the type describes exactly what you bind on the component tag. The callback is
+ * an input rather than an output because the component forwards what it returns to the
+ * `zitadel-signout` detail's `waitUntil`, which an output cannot capture. A unit test fails when
+ * the signal inputs of the component and the keys of this type differ.
  *
- * Use it to type a value that you pass between components. Do not use it to type the handler:
- * bind that with `(signout)="..."` in the template.
+ * Use it to type a value that you pass between components, the handler included: bind it with
+ * `[onSignout]="options.onSignout"` in the template.
  *
  * @example
  * ```ts
@@ -93,12 +104,15 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig;
  *   imports: [ZitadelSession],
  *   template: `<zitadel-auth-session
  *     [heading]="options.heading"
- *     (signout)="onSignout($event)"
+ *     [onSignout]="options.onSignout"
  *   />`,
  * })
  * export class Account {
- *   readonly options: ZitadelSessionProps = { heading: "Current account" };
+ *   readonly options: ZitadelSessionProps = {
+ *     heading: "Current account",
+ *     onSignout: () => this.store.clear(),
+ *   };
  * }
  * ```
  */
-export type ZitadelSessionProps = ZitadelSessionConfig;
+export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;

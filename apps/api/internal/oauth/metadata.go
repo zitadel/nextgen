@@ -12,8 +12,9 @@ import (
 
 // authorizationServerMetadata is the RFC 8414 §2 document of an issuer, with
 // the fields of the profile this server offers: the authorization code grant
-// with PKCE, for confidential clients. It is this server's own type rather
-// than [oidc.DiscoveryConfiguration], which always emits the OIDC-only
+// with PKCE and the refresh token grant, for confidential and public
+// clients. It is this server's own type rather than
+// [oidc.DiscoveryConfiguration], which always emits the OIDC-only
 // request_uri_parameter_supported; every field here is an RFC 8414 one and
 // an empty one is left out.
 type authorizationServerMetadata struct {
@@ -21,11 +22,25 @@ type authorizationServerMetadata struct {
 	AuthorizationEndpoint             string                     `json:"authorization_endpoint,omitempty"`
 	TokenEndpoint                     string                     `json:"token_endpoint,omitempty"`
 	JWKSURI                           string                     `json:"jwks_uri,omitempty"`
+	ScopesSupported                   []string                   `json:"scopes_supported,omitempty"`
 	ResponseTypesSupported            []oidc.ResponseType        `json:"response_types_supported,omitempty"`
 	ResponseModesSupported            []oidc.ResponseMode        `json:"response_modes_supported,omitempty"`
 	GrantTypesSupported               []oidc.GrantType           `json:"grant_types_supported,omitempty"`
 	TokenEndpointAuthMethodsSupported []oidc.AuthMethod          `json:"token_endpoint_auth_methods_supported,omitempty"`
 	CodeChallengeMethodsSupported     []oidc.CodeChallengeMethod `json:"code_challenge_methods_supported,omitempty"`
+	// AuthorizationResponseIssParameterSupported is RFC 9207 §3's: every
+	// answer of the authorization endpoint names the issuer.
+	AuthorizationResponseIssParameterSupported bool `json:"authorization_response_iss_parameter_supported,omitempty"`
+	// ClientIDMetadataDocumentSupported is the client ID metadata document
+	// draft's: a client may present the URL of its document as its client
+	// ID.
+	ClientIDMetadataDocumentSupported bool `json:"client_id_metadata_document_supported,omitempty"`
+}
+
+// ClientDocumentAdmission says whether a project's issuer admits clients that
+// present a client ID metadata document (ADR 082 §9).
+type ClientDocumentAdmission interface {
+	AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error)
 }
 
 // metadataServer answers the well-known metadata paths for every issuer. It
@@ -36,6 +51,12 @@ type metadataServer struct {
 	op.UnimplementedMetadataServer
 	settings  SettingsSource
 	endpoints EndpointFactory
+	// platformAPI is the API the platform project's issuer signs tokens for,
+	// whose scopes that issuer's document lists. Nil, it lists none.
+	platformAPI *ProtectedAPI
+	// clientDocuments says whether the issuer admits client documents. Nil,
+	// none does.
+	clientDocuments ClientDocumentAdmission
 }
 
 func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.Request[op.MetadataRequest]) (*op.Response, error) {
@@ -50,17 +71,40 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 	if !settings.Enabled {
 		return nil, noMetadata()
 	}
+	// offline_access is listed because a client asks for it only when it is
+	// (it is what gives a grant its refresh token), and an issuer's API
+	// scopes because some clients ask for exactly this list.
+	scopes := []string{oidc.ScopeOfflineAccess}
+	if issuer.Platform && m.platformAPI != nil {
+		defined, err := m.platformAPI.Scopes()
+		if err != nil {
+			return nil, metadataError(domain.ErrInternal(err))
+		}
+		scopes = append(scopes, defined...)
+	}
+	// Clients choose their document over registering only when the
+	// metadata says both that it is read and that `none` authenticates.
+	admitsDocuments := false
+	if m.clientDocuments != nil {
+		if admitsDocuments, err = m.clientDocuments.AdmitsClientDocuments(ctx, issuer.ProjectID); err != nil {
+			return nil, metadataError(domain.ErrInternal(err))
+		}
+	}
 	urls := m.endpoints.For(issuer)
 	return op.NewResponse(authorizationServerMetadata{
-		Issuer:                            issuer.URL.String(),
-		AuthorizationEndpoint:             urls.Authorization,
-		TokenEndpoint:                     urls.Token,
-		JWKSURI:                           urls.JWKS,
-		ResponseTypesSupported:            []oidc.ResponseType{oidc.ResponseTypeCode},
-		ResponseModesSupported:            []oidc.ResponseMode{oidc.ResponseModeQuery},
-		GrantTypesSupported:               []oidc.GrantType{oidc.GrantTypeCode},
-		TokenEndpointAuthMethodsSupported: []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost},
-		CodeChallengeMethodsSupported:     []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
+		Issuer:                 issuer.URL.String(),
+		AuthorizationEndpoint:  urls.Authorization,
+		TokenEndpoint:          urls.Token,
+		JWKSURI:                urls.JWKS,
+		ScopesSupported:        scopes,
+		ResponseTypesSupported: []oidc.ResponseType{oidc.ResponseTypeCode},
+		ResponseModesSupported: []oidc.ResponseMode{oidc.ResponseModeQuery},
+		GrantTypesSupported:    []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken},
+		// A public client authenticates with nothing (`none`).
+		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
+		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
+		AuthorizationResponseIssParameterSupported: true,
+		ClientIDMetadataDocumentSupported:          admitsDocuments,
 	}), nil
 }
 

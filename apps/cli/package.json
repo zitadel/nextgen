@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Agent-friendly Zitadel CLI",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/apps/cli#readme",
   "bugs": {
@@ -103,6 +103,9 @@
       "invitation": {
         "description": "Invite people into the project with a link."
       },
+      "personal-access-token": {
+        "description": "Create, list and revoke your personal access tokens."
+      },
       "release": {
         "description": "Build and manage releases."
       },
@@ -123,6 +126,9 @@
       },
       "policy": {
         "description": "View and test policies."
+      },
+      "application": {
+        "description": "Create and view applications."
       },
       "env": {
         "description": "Show and bind environments."

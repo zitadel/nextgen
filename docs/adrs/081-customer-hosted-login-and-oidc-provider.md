@@ -601,3 +601,108 @@ holding at most one descriptor like `.zitadel/branding/`, which
 retired; [ADR 082 §12](082-oauth-and-oidc-server.md)) writes as a local edit:
 `zitadel deploy` ships it as the release's `oauth` resource, and a release
 without it leaves the authorization server off.
+
+## Amendment (2026-12-02): §8, a request's lifetime and a POST from another site
+
+A request stays open 15 minutes from the authorization endpoint's redirect,
+an authentication attempt's lifetime, however long its flow takes. The flow
+cookie is renewed on every step and the request is not, so a sign-in still
+going at minute 15 fails on the step that would answer the request, with
+`flow.auth_request_invalid`, and the client starts again. Sliding the request
+along with its flow would cost a write on every step; a longer fixed window
+would keep a handle open that nobody uses.
+
+A browser sends no `SameSite=Lax` cookie with another site's `POST`, so the
+bound of §8.3 could not count the bindings it holds. The authorization
+endpoint answers such a `POST`, or one whose browser does not say where it
+came from (`Sec-Fetch-Site`), with a `303` to the same request as a `GET`,
+which sends them. A `POST` from the issuer's own site goes on as it is.
+
+## Amendment (2026-12-02): §8.3, a cookie per flow
+
+Each flow has a cookie of its own, `_zflow_{flow_id}`, so two sign-ins in one
+browser no longer end each other. The cookie follows the flow's `id`: a
+response whose `id` changed, after a pivot or a pop, sets the new cookie and
+deletes the old one. A sealed flow state is a few KB, and a browser sends
+every flow cookie with every request to the host, so a browser keeps at most
+three: starting a flow deletes the oldest the request carried beyond that,
+which ends those flows. The name depends on the request, so the cookie is no
+parameter of the spec; `x-zitadel-cookie` names it on the operations that
+read it.
+
+## Amendment (2026-12-02): §8.5, what a request asks of the sign-in
+
+The authorization endpoint stores a request's `prompt` values, its
+`max_age` (`prompt=login` arrives as 0) and its `login_hint`, and ignores a
+`prompt` value it does not know and a hint it cannot store. `POST /flows`
+admits the request before it resolves a definition, so:
+
+- `prompt=create` resolves the project's registration; a project without one
+  signs the user in as the page's `purpose` says, rather than failing.
+- The request's `login_hint` takes the place of the page's
+  `hint.login_name`: the client knows who signs in, the page's markup does
+  not. Either only pre-fills the identifier field.
+- A first-party client whose request says `prompt=consent` gets the consent
+  step (§11) in place of a refusal.
+
+`POST /flows` reads the session cookie the proxy forwards (ADR 073). A
+session of the project answers a sign-in (a flow of purpose `login`) at
+once when its client needs no consent, or the person already gave it for
+every scope the request asks (ADR 082, amendment of 2026-12-02): the
+flow's first step is the terminal `redirect` with the code, for the scopes
+granted, bound to that session, and no handoff. The session must be active,
+and signed in to an active user who last proved a credential within
+`max_age`. The user must also be one the flow's definition would sign in,
+of its user schema, and the one `login_hint` names, when the request names
+one: a session never skips who a sign-in admits. Otherwise:
+
+- A page that starts any other purpose (`register`, `reauth`) gets that
+  flow's step: a session never answers for a registration or a fresh
+  proof.
+- A client that holds no secret and is answered at a loopback address or
+  a custom scheme signs the person in: any program on the device can
+  present it and listen there, so its identity is not assured (RFC 8252
+  §8.6). No such client is the project's own yet; the rule waits for
+  public application clients (ADR 082).
+- `prompt=login` (a `max_age` of 0, which no clock skew meets) and
+  `prompt=select_account` sign the person in, until account choice is a step
+  (§11). `prompt=create` registers a new account.
+- A client that still needs consent signs the person in again before the
+  consent step: showing consent alone on a live session waits for the step to
+  stand without a sign-in in front of it.
+- `prompt=none` is refused at the client's redirect URI with
+  `login_required`, or `consent_required` when the client needs consent
+  (OpenID Connect Core §3.1.2.6). The refusal spends the request, as a
+  denial does: it expires, so a reload of the login page after the person
+  signed in elsewhere sends no code for a `state` the client heard
+  refused. A `prompt=none` request no definition resolves for gets
+  `login_required` too, rather than an error the client never sees.
+
+Not yet: the factors a definition asks for beyond its user schema. The
+engine evaluates no factor requirement or `acr_values` yet, so a session
+from a password sign-in answers a definition whose sign-in wants a passkey.
+That check comes with step-up.
+
+A flow that ends as it starts runs against no session of its own, so a
+client that renews silently leaves no anonymous session behind: the engine
+answers or refuses before the service creates one for a sign-in.
+
+## Amendment (2026-12-02): §8.6, the client on every response
+
+The flow carries the requesting client, not an app: a client that presents
+its metadata document belongs to no application of the project. `POST /flows`
+reads the client when it admits the request, and the flow state keeps it as
+it stood then, so every response, `client`, names the same one: its
+`client_id`, its `application_id` when it has one, its name, the host of its
+redirect URI, the host of its document for one nobody registered, and
+`first_party`. A client that is gone by then refuses the request as an
+unknown one would.
+
+The request's application replaces the page's `hint.app_id` when the
+definition is resolved, and a client of no application hints none. Not yet:
+
+- A logo: an application document has none to carry.
+- The app's branding: branding is the release's, with no app or team level
+  to resolve.
+- The widget's template context and `zitadel-flow-step`: a change to the
+  SDKs' event contract, made on its own.

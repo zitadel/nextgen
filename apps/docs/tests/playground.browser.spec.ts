@@ -107,7 +107,7 @@ test("the session sends no write: a POST and a DELETE", async ({ page, context, 
   const { sent, sessionReads } = await stubSession(context, baseURL!, () => ada);
   const writes = [
     { operation: "teams/createTeam", title: "Create a team" },
-    { operation: "grants/deleteGrant", title: "Revoke a grant" },
+    { operation: "grants/deleteGrant", title: "Delete a grant" },
   ];
   for (const { operation, title } of writes) {
     const { playground, readsOnly, send } = await openPlayground(page, operation, title);

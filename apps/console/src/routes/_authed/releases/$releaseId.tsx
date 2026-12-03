@@ -5,16 +5,19 @@ import {
   DETAIL_BODY,
   DETAIL_STACK,
   DetailHeader,
+  DetailRow,
   DetailRows,
   DetailSection,
 } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { ReleaseDeployments } from "@/features/deployments/components/release-deployments";
+import { OAuthStatusBadge } from "@/features/deployments/components/oauth-status-badge";
 import { ReleaseStatusBadge } from "@/features/deployments/components/release-status-badge";
 import { formatDate } from "@/lib/date";
 import { listReleaseDeployments } from "@/features/deployments/deployment";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { groupPointers, releaseStatus, resolvePointer } from "@/features/deployments/release";
+import { pointersOAuthState } from "@/features/deployments/oauth";
 import {
   PointerGroupSection,
   ReleaseActions,
@@ -24,6 +27,9 @@ import {
 /**
  * Release detail: the header, the configuration the release pins, where it
  * went, and its metadata.
+ *
+ * Release content leads with whether the release turns the OAuth
+ * authorization server on.
  *
  * The header's menu deploys the release, rolls back to it or revokes it; a
  * revoked release has no menu.
@@ -46,13 +52,18 @@ export const Route = createFileRoute("/_authed/releases/$releaseId")({
       Promise.all(release.pointers.map((pointer) => resolvePointer(pointer, projectId))),
       listReleaseDeployments(projectId, release.id),
     ]);
-    return { release, groups: groupPointers(pointers), deployments };
+    return {
+      release,
+      groups: groupPointers(pointers),
+      oauth: pointersOAuthState(pointers),
+      deployments,
+    };
   },
   component: ReleaseDetail,
 });
 
 function ReleaseDetail() {
-  const { release, groups, deployments } = Route.useLoaderData();
+  const { release, groups, oauth, deployments } = Route.useLoaderData();
   const router = useRouter();
   const live = deployments.some((deployment) => deployment.status === "live");
 
@@ -83,6 +94,11 @@ function ReleaseDetail() {
       <div className={`${DETAIL_BODY} ${DETAIL_STACK}`}>
         <DetailSection title="Release content">
           <DetailRows>
+            {/* Read from the pinned settings, so the operator need not open
+                their document; a release that pins none has it off. */}
+            <DetailRow align="center" label="OAuth authorization server">
+              <OAuthStatusBadge state={oauth} />
+            </DetailRow>
             {groups.map((group) => (
               <PointerGroupSection key={group.kind} group={group} />
             ))}

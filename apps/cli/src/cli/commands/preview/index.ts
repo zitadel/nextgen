@@ -212,7 +212,7 @@ export async function refusePrimaryOrigins(
  * hosting platform's own build variables (Vercel, Netlify).
  *
  * It authenticates with the narrower preview credential and never falls back
- * to the project secret. A fork pull-request build has no `ZITADEL_PREVIEW_TOKEN`
+ * to the project secret. A fork pull-request build has no `ZITADEL_PUBLISHABLE_KEY`
  * — the secret is not shared with forks — so a missing one warns and exits
  * cleanly rather than failing the build; `--strict` turns that warning
  * into a failure for a trusted build that expects the token. Outside a preview

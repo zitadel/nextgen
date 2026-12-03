@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -39,6 +40,10 @@ const (
 	// clients that encrypt their sign-in's properties into state, and raising
 	// it later breaks no client.
 	maxStateBytes = 2048
+	// maxLoginHintBytes bounds the login_hint a request stores. An
+	// identifier is an address, a phone number or a name, and none is
+	// longer than an address's 254 bytes.
+	maxLoginHintBytes = 254
 	// temporarilyUnavailable tells the client it may retry (RFC 6749
 	// §4.1.2.1). The library has no constructor for it.
 	temporarilyUnavailable = "temporarily_unavailable"
@@ -56,7 +61,7 @@ const (
 // redeems the code the login issued for a request.
 type AuthRequestStore interface {
 	Create(ctx context.Context, request *domain.AuthRequest) (bindingNonce string, err error)
-	RedeemCode(ctx context.Context, input service.RedeemCodeInput) (accessToken string, expiresIn time.Duration, err error)
+	RedeemCode(ctx context.Context, input service.RedeemCodeInput) (service.IssuedTokens, error)
 }
 
 // answeredErrorKey is the context key of the error an opServer method
@@ -116,6 +121,16 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 		return nil, unknownClient
 	case errors.Is(err, domain.ErrReleaseRevoked()):
 		return nil, noMetadata()
+	// A client that presents a document learns why it cannot be used: the
+	// reason is about the client's own document, in the server's words.
+	case errors.Is(err, domain.ErrClientDocumentInvalid("")):
+		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusBadRequest)
+	// The project's policy does not admit the client. It learns that, and
+	// not which clients the policy does admit.
+	case errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
+		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client metadata document: this server does not admit clients whose document that host serves").WithParent(err), http.StatusBadRequest)
+	case errors.Is(err, domain.ErrClientDocumentUnavailable("")):
+		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusServiceUnavailable)
 	case errors.Is(err, domain.ErrUnavailable()):
 		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
@@ -128,6 +143,7 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	}
 	c := newClient(r.Data.ClientID, doc)
 	c.settings = settings
+	c.requested = slices.DeleteFunc(slices.Clone([]string(r.Data.Scopes)), func(scope string) bool { return scope == noScope })
 	return &op.ClientRequest[oidc.AuthRequest]{Request: r, Client: c}, nil
 }
 
@@ -142,7 +158,21 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		return nil, err
 	}
 	issuer, _ := IssuerFromContext(ctx)
-	login, err := loginURL(issuer, r.Header.Get(LoginPathHeader))
+	resource := r.Form.Get("resource")
+	if issuer.Platform {
+		resource = s.platformAPI.resourceOf(resource)
+	}
+	scopes, err := s.grantedScopes(issuer, resource, c)
+	if err != nil {
+		return nil, err
+	}
+	loginPath := r.Header.Get(LoginPathHeader)
+	if issuer.Platform {
+		// The platform project's login is the Console's, wherever it is
+		// mounted; no proxy stands in front to name it.
+		loginPath = s.platformLogin
+	}
+	login, err := loginURL(issuer, loginPath)
 	if err != nil {
 		return nil, op.NewStatusError(oidc.ErrInvalidRequest().WithDescription("invalid login path").WithParent(err), http.StatusBadRequest)
 	}
@@ -151,12 +181,17 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		ClientID:    c.id,
 		RedirectURI: req.RedirectURI,
 		State:       req.State,
-		// The server does not serve the standard scopes yet, so they are
-		// ignored (ADR 082 §2), and the library drops every other scope.
+		// The scopes of the API the request names, and offline_access. The
+		// server does not serve the other standard scopes yet, so they are
+		// ignored (ADR 082 §2).
 		// TODO(ADR 082 step 3): keep the scopes the server serves once OpenID
 		// Connect ships.
-		Scopes:        []string{},
+		Scopes:        scopes,
+		Resource:      resource,
 		CodeChallenge: req.CodeChallenge,
+		Prompt:        slices.DeleteFunc(slices.Clone([]string(req.Prompt)), func(prompt string) bool { return !slices.Contains(domain.AuthRequestPrompts, prompt) }),
+		MaxAge:        maxAge(req.MaxAge),
+		LoginHint:     loginHint(req.LoginHint),
 		Issuer:        issuer.URL.String(),
 		DeploymentID:  c.settings.DeploymentID,
 		ReleaseID:     c.settings.ReleaseID,
@@ -172,6 +207,95 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	header := http.Header{"Set-Cookie": bindingCookies(issuer, r.Header, request.ID, nonce)}
 	return &op.Redirect{URL: login.String(), Header: header}, nil
 }
+
+// documentReason is why a client's document cannot be used, as the domain
+// error says it for the client.
+func documentReason(err error) string {
+	if documentErr, ok := errors.AsType[domain.Error](err); ok {
+		if reason, ok := documentErr.Details.(string); ok && reason != "" {
+			return reason
+		}
+	}
+	return "the document cannot be used"
+}
+
+// withIssuerInRefusals adds `iss` to the answers the authorization endpoint
+// sends a client itself (RFC 9207 §2): the errors it redirects with. The
+// sign-in's answers, the code and a denied consent, carry it already. With
+// it on every answer the metadata can say so, which is what lets a client
+// of several authorization servers tell their answers apart.
+func withIssuerInRefusals(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		if !ok || !strings.HasSuffix(r.URL.Path, AuthorizePath) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(&refusalWriter{ResponseWriter: w, issuer: issuer.URL.String()}, r)
+	})
+}
+
+// withCrossSitePostAsGet answers an authorization request POSTed from
+// another site, or from a browser that does not say where from, with a 303
+// to the same request as a GET. A browser sends no SameSite=Lax cookie with
+// another site's POST, so the binding cookies it holds would go uncounted
+// and none would expire: maxBindingCookies would not hold. The top-level GET
+// that follows the 303 sends them. A POST from the issuer's own site sends
+// them already, and goes on.
+func withCrossSitePostAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		site := r.Header.Get("Sec-Fetch-Site")
+		if !ok || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, AuthorizePath) ||
+			site == "same-origin" || site == "same-site" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// The library would parse the form again and find it empty, and
+		// answer the query alone.
+		if err := r.ParseForm(); err != nil {
+			err := oidc.ErrInvalidRequest().WithDescription("error parsing form").WithParent(err)
+			keepError(r.Context(), err)
+			op.WriteError(w, r, err, nil)
+			return
+		}
+		// Form holds the query and the body, a parameter sent in both twice,
+		// so the GET refuses it as repeatedParameter does the POST.
+		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		http.Redirect(w, r, target, http.StatusSeeOther)
+	})
+}
+
+// refusalWriter adds the issuer to a redirect that carries an error.
+type refusalWriter struct {
+	http.ResponseWriter
+	issuer string
+}
+
+func (w *refusalWriter) WriteHeader(status int) {
+	if status >= http.StatusMultipleChoices && status < http.StatusBadRequest {
+		location := w.Header().Get("Location")
+		// The library wrote the query; the issuer is appended to it.
+		if target, err := url.Parse(location); err == nil && !strings.Contains(location, "#") {
+			switch query := target.Query(); {
+			case !query.Has("error"):
+			// A redirect URI may carry an `iss` of the client's own, which
+			// must not stand for this server's: it is replaced, as in the
+			// answer that carries a code.
+			case query.Has("iss"):
+				query.Set("iss", w.issuer)
+				target.RawQuery = query.Encode()
+				w.Header().Set("Location", target.String())
+			default:
+				w.Header().Set("Location", location+"&iss="+url.QueryEscape(w.issuer))
+			}
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// Unwrap lets http.ResponseController reach the writer below.
+func (w *refusalWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // keepError hands the error an opServer method returns to withErrorPages.
 func keepError(ctx context.Context, err error) {
@@ -233,15 +357,10 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Until consent ships, a request may not ask for it (ADR 082, step 2).
-	if slices.Contains(req.Prompt, oidc.PromptConsent) {
-		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported yet")
-	}
-	// Silent sign-in does not exist yet, so a request that forbids a page
-	// cannot be answered without one.
-	// TODO(#2795): store prompt and decide this on POST /flow (ADR 081 §8).
-	if slices.Contains(req.Prompt, oidc.PromptNone) {
-		return oidc.ErrInteractionRequired().WithDescription("silent sign-in is not supported yet")
+	// PKCE is required of a public client, which has no secret to prove
+	// itself with, and optional for a confidential one (ADR 082 §2).
+	if c.public && req.CodeChallenge == "" {
+		return oidc.ErrInvalidRequest().WithDescription("code_challenge is required for a public client")
 	}
 	// A method without a challenge is a client whose PKCE is set up wrong.
 	if req.CodeChallenge != "" || req.CodeChallengeMethod != "" {
@@ -256,6 +375,120 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 		}
 	}
 	return nil
+}
+
+// maxAge is the request's max_age as a duration, nil for none. `prompt=login`
+// arrives as 0: the library sets it. A max_age too long to be a duration is
+// no limit.
+func maxAge(seconds *uint) *time.Duration {
+	if seconds == nil || *seconds > uint(math.MaxInt64/int64(time.Second)) {
+		return nil
+	}
+	return new(time.Duration(*seconds) * time.Second)
+}
+
+// loginHint is the request's login_hint, or "" when it is not one the server
+// stores: text every dialect holds, of at most maxLoginHintBytes. A hint
+// leaves the sign-in to the provider (OpenID Connect Core §3.1.2.1), so
+// another one is ignored rather than refused.
+func loginHint(hint string) string {
+	if !storable(hint) || len(hint) > maxLoginHintBytes {
+		return ""
+	}
+	return hint
+}
+
+// ProtectedAPI is an API an issuer's tokens may be issued for (RFC 8707).
+type ProtectedAPI struct {
+	// Identifiers are the values of `resource` that name the API. A token
+	// carries the one its request named as its audience.
+	Identifiers []string
+	// Narrowed are identifiers whose URLs below them name the same API, as
+	// a client connected to one of them names it: the MCP endpoint's
+	// /x/{sets} and /readonly. Such a resource is read as the identifier it
+	// is below, which its token carries as its audience: the URL narrows
+	// what a client is offered, and the scopes what the token allows.
+	Narrowed []string
+	// Scopes reads the scopes the API defines. A request for the API may ask
+	// for these and for no other.
+	Scopes func() ([]string, error)
+}
+
+// resourceOf is the resource a request names, as the issuer reads it: an
+// identifier of the API it names a URL below, or the resource itself. Only a
+// path of lowercase letters, digits, underscores, commas and slashes is
+// below one, which is what the URLs below the MCP endpoint are made of, so
+// no query, fragment or dot segment makes another resource read as the API.
+func (a *ProtectedAPI) resourceOf(requested string) string {
+	if a == nil {
+		return requested
+	}
+	for _, identifier := range a.Narrowed {
+		below, ok := strings.CutPrefix(requested, identifier+"/")
+		if ok && strings.Trim(below, "abcdefghijklmnopqrstuvwxyz0123456789_,/") == "" {
+			return identifier
+		}
+	}
+	return requested
+}
+
+// invalidTarget is RFC 8707 §2's error for a resource the server does not
+// issue tokens for.
+const invalidTarget = "invalid_target"
+
+// standardScopes are OpenID Connect's. The server serves offline_access and
+// none of the others yet, so a request may name those and gets none
+// (ADR 082 §2).
+var standardScopes = []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail, oidc.ScopePhone, oidc.ScopeAddress, oidc.ScopeOfflineAccess}
+
+// grantedScopes are the scopes a request is granted: with a resource the
+// requested scopes of that API, and offline_access when the client asked for
+// it and may refresh, which is what gives the grant a refresh token. Only
+// the platform project's issuer has an API to name, its own. A resource no
+// issuer knows is invalid_target, and a scope the API does not define is
+// invalid_scope: a client that asks for more than exists learns so before
+// anyone signs in.
+func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]string, error) {
+	granted := []string{}
+	if resource != "" {
+		defined, err := s.definedScopes(issuer.Platform, resource)
+		if err != nil {
+			return nil, err
+		}
+		for _, scope := range c.requested {
+			switch {
+			case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
+			case slices.Contains(defined, scope):
+				granted = append(granted, scope)
+			default:
+				// The scope is not echoed: it is the client's own text.
+				return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one of the API's")
+			}
+		}
+	}
+	// A client that may not refresh asked for nothing it can use, so the
+	// scope is ignored, as OpenID Connect Core §11 has it.
+	if slices.Contains(c.requested, oidc.ScopeOfflineAccess) && slices.Contains(c.grantTypes, oidc.GrantTypeRefreshToken) {
+		granted = append(granted, oidc.ScopeOfflineAccess)
+	}
+	return granted, nil
+}
+
+// definedScopes are the scopes the API resource names defines. Only the
+// platform project's issuer has an API, its own; any other resource is
+// invalid_target.
+func (s opServer) definedScopes(platform bool, resource string) ([]string, error) {
+	if resource == "" {
+		return nil, nil
+	}
+	if !platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
+		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
+	}
+	defined, err := s.platformAPI.Scopes()
+	if err != nil {
+		return nil, oidc.ErrServerError().WithParent(err)
+	}
+	return defined, nil
 }
 
 // loginURL is the issuer's login page: its origin and loginPath, or
@@ -281,6 +514,30 @@ func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 	return u, nil
 }
 
+// bindingCookiePrefix is the name of a request's binding cookie before the
+// request's handle. A secure origin's carries the `__Host-` prefix as well.
+const bindingCookiePrefix = "_zauth_"
+
+// BindingNonce is the nonce of the cookie that binds the authorization
+// request with handle to the browser that sent r, or "" when the browser
+// holds none. The flow that answers the request compares its hash with the
+// one the request stores (ADR 081 §8.3). A plain-http loopback origin sets
+// the cookie without the `__Host-` prefix, and only there is that name read.
+func BindingNonce(r *http.Request, handle string) string {
+	if handle == "" {
+		return ""
+	}
+	name := "__Host-" + bindingCookiePrefix + handle
+	if origin := httputil.ForwardedOrigin(r); strings.HasPrefix(origin, "http://") && domain.IsLoopbackOrigin(origin) {
+		name = bindingCookiePrefix + handle
+	}
+	cookie, err := r.Cookie(name)
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
+}
+
 // bindingCookies are the Set-Cookie values of an accepted request. The first
 // binds the request's handle to the browser that started it. Each request has
 // its own cookie, so a second request in the same browser does not end the
@@ -290,7 +547,7 @@ func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 // maxBindingCookies.
 func bindingCookies(issuer Issuer, sent http.Header, handle, nonce string) []string {
 	secure := issuer.URL.Scheme != "http" || !domain.IsLoopbackOrigin(issuer.Origin())
-	prefix := "_zauth_"
+	prefix := bindingCookiePrefix
 	if secure {
 		prefix = "__Host-" + prefix
 	}

@@ -59,34 +59,32 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	)
 
 	// Submit unknown identifier → server flips to register-identifier.
-	flipResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	flipResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, flipResp, helpers.MustMarshal(t, flipResp))
 	flipOK := flipResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "register-identifier", flipOK.Response.Step.Name, "user_not_found must flip to register-identifier")
 	require.Equal(t, api.NewOptFlowStepPurpose(api.FlowStepPurposeRegister), flipOK.Response.Step.Purpose)
-	require.Equal(t, api.NewOptNilString(flowengine.FlowStepNoticeUserNotFound), flipOK.Response.Step.Notice,
+	require.Equal(t, api.NewOptNilString(flowengine.StepNoticeUserNotFound), flipOK.Response.Step.Notice,
 		"the user asked to sign in, so the sign-up says why")
 	zflow = mustExtractZflow(t, flipOK.SetCookie)
 
 	// Complete the register-identifier step. The default schema collects only
 	// email (the minimal use case), so that is all the register step carries.
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -95,7 +93,7 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
 	// Submit the password → create_user fires → done + handoff token.
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, idOK.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -103,7 +101,6 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
@@ -417,9 +414,8 @@ func mustSubmitOK(t *testing.T, client *helpers.ApiClient, flowID, zflow, action
 	if fields != nil {
 		req.Fields = api.NewOptFlowSubmitRequestFields(fields)
 	}
-	resp, err := client.SubmitFlowStep(t.Context(), req, api.SubmitFlowStepParams{
+	resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), req, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))

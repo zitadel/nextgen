@@ -241,7 +241,7 @@ describe("NextPatcher.plan", () => {
       ZITADEL_URL: "https://preview.zitadel.com",
       ZITADEL_PROJECT_ID: "proj-1",
       ZITADEL_PROJECT_SECRET: "sk_proj_full",
-      ZITADEL_PREVIEW_TOKEN: "sk_proj_preview",
+      ZITADEL_PUBLISHABLE_KEY: "sk_proj_preview",
       ZITADEL_ISSUER: "http://localhost:3000",
     });
   });

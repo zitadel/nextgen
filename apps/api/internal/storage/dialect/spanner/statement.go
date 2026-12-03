@@ -34,6 +34,8 @@ type statements struct {
 	variableSetStatements
 	claimStatements
 	authRequestStatements
+	refreshGrantStatements
+	consentStatements
 	invitationStatements
 	resourceScopeStatements
 	searchEntryStatements
@@ -83,6 +85,8 @@ func newStatements(db queryExecutor) statements {
 		variableSetStatements:         newVariableSetStatements(db),
 		claimStatements:               newClaimStatements(db),
 		authRequestStatements:         newAuthRequestStatements(db),
+		refreshGrantStatements:        newRefreshGrantStatements(db),
+		consentStatements:             newConsentStatements(db),
 		invitationStatements:          newInvitationStatements(db),
 		resourceScopeStatements:       newResourceScopeStatements(db),
 		searchEntryStatements:         newSearchEntryStatements(db),

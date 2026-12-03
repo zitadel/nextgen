@@ -1,5 +1,6 @@
 get:
   operationId: listMyIdentityLinks
+  x-zitadel-self: true
   summary: List the provider accounts linked to me
   description: |
     Lists the identity provider accounts a sign-in linked to the signed-in user,
@@ -8,9 +9,15 @@ get:
 
     With `project_id`, the links are listed only when the session belongs to
     that project.
+
+    A token issued for the person reads the links too, when it carries
+    `user.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
   tags:
     - Users
   security:
+    - oauth2:
+        - user.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml
@@ -39,10 +46,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
-      description: The session belongs to a different project than `project_id`.
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `user.read`.
+        Ask the person for it.
       content:
         application/json:
           schema:
-            $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
+            $ref: ../../../../components/error-details.yaml
     default:
       $ref: listMyIdentityLinks-error-response.yaml

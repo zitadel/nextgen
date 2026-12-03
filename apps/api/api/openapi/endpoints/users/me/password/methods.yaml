@@ -1,5 +1,6 @@
 get:
   operationId: getMyPasswordState
+  x-zitadel-self: true
   summary: Get my password state
   description: |
     Returns when the signed-in user's current password was set, and leaves
@@ -8,9 +9,15 @@ get:
 
     With `project_id`, the state is read only when the session belongs to that
     project.
+
+    A token issued for the person reads the state too, when it carries
+    `user.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
   tags:
     - Users
   security:
+    - oauth2:
+        - user.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/session-project-id.yaml
@@ -31,10 +38,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
-      description: The session belongs to a different project than `project_id`.
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `user.read`.
+        Ask the person for it.
       content:
         application/json:
           schema:
-            $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
+            $ref: ../../../../components/error-details.yaml
     default:
       $ref: getMyPasswordState-error-response.yaml

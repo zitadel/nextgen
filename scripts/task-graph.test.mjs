@@ -219,6 +219,113 @@ describe.sequential("task graph cache and ordering contracts", () => {
     }
   });
 
+  // The server embeds the console's build (`//go:embed all:dist`), and turbo
+  // restores a cached console build file by file, each under a temporary name
+  // it then renames. A Go command that compiles the embed beside that lists a
+  // temporary file and fails to open it. The module's own tasks are
+  // @zitadel/server's: the binaries wait for the console, and vet, the
+  // analysis and the tests compile with -tags noconsole, which leaves the
+  // embed out. turbo's built-in `go build ./...` waits for nothing, and a
+  // `dependsOn: ["build"]` reaching the module brings it back though
+  // apps/api/turbo.json drops it.
+  test("nothing compiles the server module beside the console build it embeds", () => {
+    const consoleBuild = "@zitadel/console#build";
+    const embedDir = "apps/api/internal/staticui/console/dist";
+    const after = (taskId, seen = new Set()) => {
+      for (const dependency of baseline.get(taskId).dependencies) {
+        if (!seen.has(dependency)) after(dependency, seen.add(dependency));
+      }
+      return seen;
+    };
+    const ran = [...baseline.values()].filter(({ command }) => command !== "<NONEXISTENT>");
+
+    // One task writes the embed directory.
+    const writers = ran
+      .filter(({ directory, resolvedTaskDefinition }) =>
+        resolvedTaskDefinition.outputs.some((output) =>
+          join(directory, output).startsWith(embedDir),
+        ),
+      )
+      .map(({ taskId }) => taskId);
+    expect(writers).toEqual([consoleBuild]);
+
+    // The Go module itself runs nothing.
+    expect(ran.filter((task) => task.package === "nextgen").map(({ taskId }) => taskId)).toEqual(
+      [],
+    );
+
+    // What compiles the module: the server's build, vet, analysis and tests,
+    // and each platform's binary. The proof-of-work run compiles only its own
+    // package, and the hosted cloud's launcher leaves the console out
+    // (-tags noconsole).
+    const compiles = ran.filter(
+      ({ taskId, command }) =>
+        taskId !== "@zitadel/server#test:pow" &&
+        (/cd \.\.\/api && go (build|vet|test|run) /.test(command) ||
+          /scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(command)),
+    );
+    expect(compiles.map(({ taskId }) => taskId)).toEqual(
+      expect.arrayContaining([
+        "@zitadel/server#build",
+        "@zitadel/server#vet",
+        "@zitadel/server#analyze",
+        "@zitadel/server#test:unit",
+        "@zitadel/server#test:sqlite",
+        "@zitadel/server#test:postgres",
+        ...SERVER_PLATFORM_PACKAGES.map(({ packageName }) => `${packageName}#build-binary`),
+      ]),
+    );
+    // A task leaves the console out only where every step of it that compiles
+    // does: one plain `go test` after a `-tags noconsole` step reads the embed.
+    // go-lint.test.mjs checks that go-lint.mjs passes its tags to every run.
+    const leavesTheConsoleOut = (command) =>
+      command
+        .split("&&")
+        .filter((step) =>
+          /\bgo (build|vet|test|run) |scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(
+            step,
+          ),
+        )
+        .every((step) => /-tags[ =]\S*\bnoconsole\b|go-lint\.mjs \S*\bnoconsole\b/.test(step));
+    for (const { taskId, command } of compiles) {
+      if (!leavesTheConsoleOut(command)) {
+        expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+      }
+    }
+    // The checks and the tests wait for no console build.
+    for (const taskId of [
+      "@zitadel/server#vet",
+      "@zitadel/server#analyze",
+      "@zitadel/server#lint",
+      "@zitadel/server#test:unit",
+      "@zitadel/server#test:sqlite",
+    ]) {
+      expect(after(taskId).has(consoleBuild), taskId).toBe(false);
+    }
+  });
+
+  // `docs:api` is a task of the packages that have the script, not a root
+  // shape: on every package, its `build` edge reached the Go modules too.
+  test("the API reference is a task of the SDKs that build one, after their build", () => {
+    const withScript = execFileSync("git", ["ls-files", "-z", "*package.json"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+      .split("\0")
+      // The root's script of that name is the entry point that runs them.
+      .filter((file) => file && file !== "package.json")
+      .map((file) => JSON.parse(readFileSync(join(root, file), "utf8")))
+      .filter(({ scripts }) => scripts?.["docs:api"])
+      .map(({ name }) => `${name}#docs:api`)
+      .sort();
+    expect(withScript.length).toBeGreaterThan(10);
+    const tasks = [...baseline.values()].filter(({ task }) => task === "docs:api");
+    expect(tasks.map(({ taskId }) => taskId).sort()).toEqual(withScript);
+    for (const task of tasks) {
+      expect(task.dependencies, task.taskId).toContain(`${task.package}#build`);
+    }
+  });
+
   // Generated files are committed: no task writes them during a run, so no
   // task waits for generation. `generate` rewrites them and is never cached;
   // `check-generate` only compares, and caches by its inputs and the Go
@@ -261,6 +368,33 @@ describe.sequential("task graph cache and ordering contracts", () => {
   // Turbo's release graph has no second build: pack, snapshot and publish
   // depend on every public package's own build and on each server platform
   // package's binary, and so wait for no test (tools/release/turbo.json).
+  // A browser project launches the Playwright shell another package's
+  // install may still be writing, and the exec fails with ETXTBSY. The suite
+  // runs the install itself, which waits on Playwright's lock, so a suite
+  // turbo replays from the cache installs nothing.
+  test("every suite that opens a browser installs the browser first", () => {
+    const browserPackages = [...baseline.keys()]
+      .flatMap((taskId) => taskId.match(/^(.+)#test$/)?.slice(1, 2) ?? [])
+      .filter((pkg) => {
+        const dir = join(repo, baseline.get(`${pkg}#test`).directory);
+        const config = readdirSync(dir).find((file) => /^vitest\.config\./.test(file));
+        return config ? readFileSync(join(dir, config), "utf8").includes("browser:") : false;
+      });
+
+    expect(browserPackages.length).toBeGreaterThan(10);
+
+    for (const pkg of browserPackages) {
+      expect(baseline.get(`${pkg}#test`).command, pkg).toMatch(/^playwright install chromium && /);
+      expect(baseline.get(`${pkg}#test`).dependencies, pkg).not.toContain(
+        `${pkg}#install-browsers`,
+      );
+    }
+    // The test kit's integration suite opens one too, under a task name of its own.
+    expect(baseline.get("@zitadel/testing#test:integration").command).toMatch(
+      /^playwright install chromium && /,
+    );
+  });
+
   test("turbo's release entry points pack the graph's builds and wait for no test", () => {
     for (const entry of ["pack", "snapshot", "publish"]) {
       const { tasks } = JSON.parse(

@@ -48,6 +48,11 @@ func (h *Handler) GetGrant(ctx context.Context, params api.GetGrantParams) (api.
 		return nil, err
 	}
 	includePrincipal := slices.Contains(params.Expand, api.GrantExpandPrincipal)
+	if includePrincipal {
+		if err := requireExpandCeiling(ctx, "grant-expand", string(api.GrantExpandPrincipal)); err != nil {
+			return nil, err
+		}
+	}
 	// A literal, not the method value: gen_openapi_errors follows a func
 	// literal argument, so the operation lists user.permission_denied.
 	grant, err := h.grantService.Get(ctx, string(params.ProjectID), params.GrantID, includePrincipal, func(ctx context.Context, home string) error {
@@ -64,6 +69,11 @@ func (h *Handler) QueryGrants(ctx context.Context, req *api.QueryGrantsRequest, 
 		return nil, err
 	}
 	svcReq := mapQueryGrantsToService(string(params.ProjectID), req)
+	if svcReq.IncludePrincipal {
+		if err := requireExpandCeiling(ctx, "grant-expand", string(api.GrantExpandPrincipal)); err != nil {
+			return nil, err
+		}
+	}
 	listed, err := h.grantService.List(ctx, svcReq, func(ctx context.Context, home string) error {
 		return h.requirePrincipalRead(ctx, home)
 	})

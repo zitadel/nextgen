@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cloud",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -10,7 +10,6 @@
     "seed": "cd ../.. && apps/cloud/dist/nextgen-launcher seed",
     "deploy": "sh deploy.sh",
     "schemas": "node ../../scripts/render-builtin-schemas.mjs",
-    "test": "node --test server/*.test.mjs",
     "dev": "node ../../scripts/run-cloud.mjs"
   },
   "dependencies": {

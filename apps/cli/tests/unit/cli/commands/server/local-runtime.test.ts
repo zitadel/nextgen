@@ -16,7 +16,8 @@ import type { Daemons } from "@tests/fixtures/daemon";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { it } from "@tests/fixtures";
 import { type Answer, answering } from "@tests/helpers/keyboard";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 
 /**
  * The three ways a local server is told not to bootstrap the platform project:

@@ -218,18 +218,7 @@ func (s *GrantService) WriteUserGrant(ctx context.Context, stmts AllStatements, 
 		if !isManagedGrant(asgn) || asgn.DelegationID != nil || asgn.Relation != relation {
 			continue
 		}
-		if err := stmts.RevokeAuthzAssignment(ctx, projectID, asgn.ID); err != nil {
-			// An administrator revoked it since the read: already cleared.
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				continue
-			}
-			return err
-		}
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
-			PrincipalType: asgn.PrincipalType.String(),
-			PrincipalID:   asgn.PrincipalID,
-			Relation:      asgn.Relation,
-		}); err != nil {
+		if err := revokeManagedGrant(ctx, stmts, projectID, asgn); err != nil {
 			return err
 		}
 	}
@@ -471,9 +460,26 @@ func (s *GrantService) loadPrincipal(ctx context.Context, stmts AllStatements, h
 	}
 }
 
+// revokeManagedGrant revokes one assignment and writes authz.revoked. An
+// assignment revoked since it was read is already cleared.
+func revokeManagedGrant(ctx context.Context, stmts AllStatements, projectID string, asgn *domain.AuthzAssignment) error {
+	if err := stmts.RevokeAuthzAssignment(ctx, projectID, asgn.ID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil
+		}
+		return err
+	}
+	return emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
+		PrincipalType: asgn.PrincipalType.String(),
+		PrincipalID:   asgn.PrincipalID,
+		Relation:      asgn.Relation,
+	})
+}
+
 // emitManagedGrant writes a grant event on the assignment's project, for the
-// grant API and for the revokes a user delete makes.
-// Project-scoped grants have no team_id; actor home is not copied onto the row.
+// grant API and for the revokes of a user delete and a team member removal.
+// The event's team_id stays empty, also for an assignment limited to a team;
+// actor home is not copied onto the row.
 func emitManagedGrant(ctx context.Context, stmts EventStatements, typ domain.EventType, a *domain.AuthzAssignment, payload any) error {
 	ev := audit.WithEntity(audit.FromContext(ctx, typ, domain.EventCategoryAdmin), "authz_assignment", a.ID)
 	ev.ProjectID = a.ProjectID

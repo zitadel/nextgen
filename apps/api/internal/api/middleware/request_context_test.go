@@ -1,9 +1,11 @@
 package middleware_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -57,4 +59,64 @@ func TestRequestContextMiddlewareRequestID(t *testing.T) {
 			assert.Equal(t, tt.want, rec.Header().Get("X-Request-Id"))
 		})
 	}
+}
+
+// countedID mints a new ID each time it is asked.
+type countedID struct{ minted atomic.Int32 }
+
+func (c *countedID) New(prefix string) (string, error) {
+	return fmt.Sprintf("%s_%d", prefix, c.minted.Add(1)), nil
+}
+
+// A request the server sends itself, on the context of the request it
+// serves, keeps that request's ID: what it logs and records is found by the
+// ID of the request that caused it. The MCP endpoint sends a tool call's
+// request to the API so.
+func TestRequestContextMiddlewareKeepsTheIDOfTheRequestItServes(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		idHeader string
+		sent     string
+		want     string
+	}{
+		"an ID the server minted": {want: "req_1"},
+		"an ID a proxy gave":      {idHeader: "x-vercel-id", sent: "fra1::2vxlh-1792820352212-3ce3eb4ad630", want: "req_2vxlh-1792820352212-3ce3eb4ad630"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ids := &countedID{}
+			var inner string
+			api := middleware.WithRequestContextMiddleware(ids, tt.idHeader, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				inner, _ = middleware.GetRequestIDContext(r.Context())
+			}))
+			var outer string
+			endpoint := middleware.WithRequestContextMiddleware(ids, tt.idHeader, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				outer, _ = middleware.GetRequestIDContext(r.Context())
+				// The request it sends carries no header of the proxy's.
+				sent := httptest.NewRequest(http.MethodDelete, "/users/user_1", nil).WithContext(r.Context())
+				api.ServeHTTP(httptest.NewRecorder(), sent)
+			}))
+			r := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+			if tt.sent != "" {
+				r.Header.Set("X-Vercel-Id", tt.sent)
+			}
+
+			endpoint.ServeHTTP(httptest.NewRecorder(), r)
+
+			assert.Equal(t, tt.want, outer)
+			assert.Equal(t, outer, inner)
+		})
+	}
+
+	// Two requests from the network are two requests.
+	ids := &countedID{}
+	var seen []string
+	handler := middleware.WithRequestContextMiddleware(ids, "", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		id, _ := middleware.GetRequestIDContext(r.Context())
+		seen = append(seen, id)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	assert.Equal(t, []string{"req_1", "req_2"}, seen)
 }

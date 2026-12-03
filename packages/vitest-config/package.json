@@ -11,6 +11,10 @@
     ".": {
       "types": "./src/vitest.shared.d.mts",
       "default": "./src/vitest.shared.mjs"
+    },
+    "./server-build": {
+      "types": "./src/server-build.d.mts",
+      "default": "./src/server-build.mjs"
     }
   },
   "scripts": {

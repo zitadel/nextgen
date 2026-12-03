@@ -142,8 +142,15 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 			}
 			if isFactor {
 				if !isChallenge {
-					verifiedAt = &now
-					factor.SetLastVerifiedAt(now)
+					// A factor a step-up attempt inherits from its session
+					// keeps the time it was verified at: stamping it as
+					// verified now would let whoever holds the session make
+					// an old sign-in look recent without proving anything.
+					if factor.GetLastVerifiedAt().IsZero() {
+						factor.SetLastVerifiedAt(now)
+					}
+					inherited := factor.GetLastVerifiedAt().UTC()
+					verifiedAt = &inherited
 				}
 				factorPayload, err = authattempt.MarshalPayloadString(factor.Payload())
 				if err != nil {
