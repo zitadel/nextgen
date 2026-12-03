@@ -4,14 +4,15 @@ import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
-
-type BoundResource<S> = S & {
-  refresh: () => Promise<S>;
-};
 
 /**
  * Binds one store to Solid: its fields as reactive getters, and `refresh`.
+ *
+ * Solid's lifecycle starts the binding's connection once the component is mounted, so a hydrating
+ * render matches the server's markup, and stops it when the owner is cleaned up. An owner cleaned up
+ * before it mounts leaves the connection stopped, so the late mount connects nothing.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -20,23 +21,18 @@ type BoundResource<S> = S & {
 export function bindResource<S extends object>(
   hook: string,
   store: BindableStore<S>,
-): BoundResource<S> {
-  requireHookContext(hook, getOwner() !== null);
+): ZitadelResourceResult<S> {
+  const insideComponent = getOwner() !== null;
+  requireHookContext(hook, insideComponent);
   const binding = createResourceBinding(store);
-  const [state, setState] = createStore<S>({ ...binding.initial });
-  const link: { disconnect?: () => void } = {};
-  onMount(() => {
-    const update = (snapshot: S): void => {
-      setState(reconcile<S, S>({ ...snapshot }));
-    };
-    link.disconnect = binding.connect(update);
-    update(binding.snapshot());
+  const [state, setState] = createStore<S>({ ...binding.first(insideComponent) });
+  const connection = binding.open((snapshot) => {
+    setState(reconcile<S, S>({ ...snapshot }));
   });
-  onCleanup(() => {
-    link.disconnect?.();
-  });
-  const result = { refresh: binding.refresh } as BoundResource<S>;
-  for (const key of Object.keys(binding.initial) as (keyof S)[]) {
+  onMount(connection.start);
+  onCleanup(connection.stop);
+  const result = { refresh: binding.refresh } as ZitadelResourceResult<S>;
+  for (const key of binding.fields) {
     Object.defineProperty(result, key, {
       enumerable: true,
       get: () => state[key],

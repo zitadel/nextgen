@@ -6,22 +6,27 @@ import {
   type Ref,
   shallowReactive,
   shallowReadonly,
-  toRefs,
+  toRef,
 } from "vue";
 import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
 
+/**
+ * What the Vue binding returns: each snapshot field as a read-only ref, and `refresh`.
+ */
 type BoundResource<S> = {
   readonly [K in keyof S]: Readonly<Ref<S[K]>>;
-} & {
-  refresh: () => Promise<S>;
-};
+} & ZitadelResourceRefresh<S>;
 
 /**
  * Binds one store to Vue: each field as a ref, and `refresh`.
+ *
+ * Vue's lifecycle starts the binding's connection once the component is mounted, or at once in an
+ * effect scope outside a component, and stops it when the scope is disposed.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -32,23 +37,25 @@ export function bindResource<S extends object>(
   store: BindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, getCurrentScope() !== undefined);
+  const insideComponent = getCurrentInstance() !== null;
   const binding = createResourceBinding(store);
-  const state = shallowReactive<S>({ ...binding.initial });
-  const link: { disconnect?: () => void } = {};
-  const update = (snapshot: S): void => {
+  const state = shallowReactive<S>({ ...binding.first(insideComponent) });
+  const connection = binding.open((snapshot) => {
     Object.assign(state, snapshot);
-  };
-  const connect = (): void => {
-    link.disconnect = binding.connect(update);
-    update(binding.snapshot());
-  };
-  if (getCurrentInstance()) {
-    onMounted(connect);
-  } else {
-    connect();
-  }
-  onScopeDispose(() => {
-    link.disconnect?.();
   });
-  return { ...toRefs(shallowReadonly(state)), refresh: binding.refresh } as BoundResource<S>;
+  if (insideComponent) {
+    onMounted(connection.start);
+  } else {
+    connection.start();
+  }
+  onScopeDispose(connection.stop);
+  const fields = shallowReadonly(state);
+  const result = { refresh: binding.refresh } as BoundResource<S>;
+  for (const key of binding.fields) {
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      value: toRef(fields, key),
+    });
+  }
+  return result;
 }

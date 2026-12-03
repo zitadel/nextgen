@@ -1,9 +1,10 @@
 import * as React from "react";
-import { useId, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
 
 /**
@@ -73,6 +74,10 @@ function insideComponent(): boolean {
 /**
  * Binds one store to React: its snapshot, and `refresh`.
  *
+ * React's `useSyncExternalStore` is the framework's lifecycle here: it starts the binding's
+ * connection when it subscribes and stops it when it unsubscribes, and it shows the binding's first
+ * value while it hydrates.
+ *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields and `refresh`.
@@ -80,9 +85,19 @@ function insideComponent(): boolean {
 export function useBindResource<S extends object>(
   hook: string,
   store: BindableStore<S>,
-): S & { refresh: () => Promise<S> } {
+): ZitadelResourceResult<S> {
   requireHookContext(hook, insideComponent());
   const binding = useMemo(() => createResourceBinding(store), [store]);
-  const state = useSyncExternalStore(binding.connect, binding.snapshot, () => binding.initial);
-  return useMemo(() => ({ ...state, refresh: binding.refresh }), [state, binding]);
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const connection = binding.open(() => {
+        notify();
+      });
+      connection.start();
+      return connection.stop;
+    },
+    [binding],
+  );
+  const state = useSyncExternalStore(subscribe, binding.snapshot, () => binding.first(true));
+  return useMemo(() => binding.result(state), [state, binding]);
 }

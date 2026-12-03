@@ -1,4 +1,4 @@
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { resourceStore } from "@zitadel/sdk-core/session";
 
 import { bindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
@@ -10,5 +10,5 @@ import type { ZitadelSessionResult } from "./types.js";
  * @returns The session's signals, and `refresh`.
  */
 export function injectSession(): ZitadelSessionResult {
-  return bindResource("injectSession", sessionStore());
+  return bindResource("injectSession", resourceStore("session"));
 }

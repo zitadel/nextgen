@@ -1,5 +1,5 @@
 import type { Readable } from "svelte/store";
-import { userStore } from "@zitadel/sdk-core/session";
+import { resourceStore } from "@zitadel/sdk-core/session";
 import { bindResource } from "./bind-resource.js";
 import type { ZitadelUserResult } from "./types.js";
 
@@ -32,5 +32,5 @@ import type { ZitadelUserResult } from "./types.js";
  * @see {@link zitadelSession}
  */
 export function zitadelUser(): Readable<ZitadelUserResult> & Pick<ZitadelUserResult, "refresh"> {
-  return bindResource("zitadelUser", userStore());
+  return bindResource("zitadelUser", resourceStore("user"));
 }

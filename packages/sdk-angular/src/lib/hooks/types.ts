@@ -1,5 +1,9 @@
 import type { Signal } from "@angular/core";
-import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
+import type {
+  ZitadelResourceRefresh,
+  ZitadelSessionSnapshot,
+  ZitadelUserSnapshot,
+} from "@zitadel/sdk-core/session";
 
 /**
  * The state {@link injectSession} returns: the session snapshot and a way to read it again.
@@ -10,20 +14,7 @@ import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-c
  */
 export type ZitadelSessionResult = {
   readonly [K in keyof ZitadelSessionSnapshot]: Signal<ZitadelSessionSnapshot[K]>;
-} & {
-  /**
-   * Reads the session again and updates every component that uses the hook.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that uses the hook without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+} & ZitadelResourceRefresh<ZitadelSessionSnapshot>;
 
 /**
  * The state {@link injectUser} returns: the user snapshot as signals and a way to read it again.
@@ -33,11 +24,4 @@ export type ZitadelSessionResult = {
  */
 export type ZitadelUserResult = {
   readonly [K in keyof ZitadelUserSnapshot]: Signal<ZitadelUserSnapshot[K]>;
-} & {
-  /**
-   * Reads the session again and updates every component that uses the hook.
-   *
-   * @returns The user snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelUserSnapshot>;
-};
+} & ZitadelResourceRefresh<ZitadelUserSnapshot>;

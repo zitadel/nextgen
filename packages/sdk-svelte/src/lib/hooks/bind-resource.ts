@@ -4,11 +4,9 @@ import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelResourceRefresh,
+  type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
-
-type BoundResource<S> = S & {
-  refresh: () => Promise<S>;
-};
 
 /**
  * Whether the code runs while a component initialises, where hydration needs the server's first value.
@@ -32,10 +30,11 @@ function insideComponent(): boolean {
  * Binds one store to Svelte: a readable of the snapshot, with `refresh` on each value.
  *
  * @remarks
- * Inside a component the first value is the loading snapshot, the one the server rendered, and the
- * store's answer follows a microtask later, so hydration matches the server's markup. Outside a
- * component nothing hydrates, so a subscriber, and a one-shot `get()`, receives the store's current
- * answer at once.
+ * The readable's start and stop are the framework's lifecycle: the first subscriber starts the
+ * binding's connection and the last one stops it. Inside a component the first value is the loading
+ * snapshot, the one the server rendered, and the connection starts a microtask later, so hydration
+ * matches the server's markup. Outside a component nothing hydrates, so a subscriber, and a one-shot
+ * `get()`, receives the store's current answer at once.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -44,31 +43,23 @@ function insideComponent(): boolean {
 export function bindResource<S extends object>(
   hook: string,
   store: BindableStore<S>,
-): Readable<BoundResource<S>> & { refresh: () => Promise<S> } {
+): Readable<ZitadelResourceResult<S>> & ZitadelResourceRefresh<S> {
   requireHookContext(hook);
   const hydrating = insideComponent();
   const binding = createResourceBinding(store);
-  const state = readable<S>(binding.initial, (set) => {
-    const link = { active: true };
-    const disconnect = binding.connect(set);
-    if (!hydrating) {
-      set(binding.snapshot());
+  const state = readable<S>(binding.first(hydrating), (set) => {
+    const connection = binding.open(set);
+    if (hydrating) {
+      queueMicrotask(connection.start);
     } else {
-      queueMicrotask(() => {
-        if (link.active) {
-          set(binding.snapshot());
-        }
-      });
+      connection.start();
     }
-    return () => {
-      link.active = false;
-      disconnect();
-    };
+    return connection.stop;
   });
-  const { subscribe } = derived<Readable<S>, BoundResource<S>>(
+  const { subscribe } = derived<Readable<S>, ZitadelResourceResult<S>>(
     state,
-    (snapshot) => ({ ...snapshot, refresh: binding.refresh }),
-    { ...binding.initial, refresh: binding.refresh },
+    (snapshot) => binding.result(snapshot),
+    binding.result(binding.first(hydrating)),
   );
   return { subscribe, refresh: binding.refresh };
 }

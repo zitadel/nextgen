@@ -1,4 +1,8 @@
-import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
+import type {
+  ZitadelResourceResult,
+  ZitadelSessionSnapshot,
+  ZitadelUserSnapshot,
+} from "@zitadel/sdk-core/session";
 
 /**
  * The state {@link zitadelSession} holds: the session snapshot and a way to read it again.
@@ -7,20 +11,7 @@ import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-c
  * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the
  * token is an `HttpOnly` cookie that client code cannot read.
  */
-export type ZitadelSessionResult = ZitadelSessionSnapshot & {
-  /**
-   * Reads the session again and updates every component.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+export type ZitadelSessionResult = ZitadelResourceResult<ZitadelSessionSnapshot>;
 
 /**
  * The state {@link zitadelUser} holds: the user snapshot and a way to read it again.
@@ -28,11 +19,4 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * The snapshot part is `status`, `user`, `error` and `isRefreshing`, documented on
  * {@link ZitadelUserSnapshot}. The user never carries a token.
  */
-export type ZitadelUserResult = ZitadelUserSnapshot & {
-  /**
-   * Reads the session again and updates every component.
-   *
-   * @returns The user snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelUserSnapshot>;
-};
+export type ZitadelUserResult = ZitadelResourceResult<ZitadelUserSnapshot>;

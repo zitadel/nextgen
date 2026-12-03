@@ -1,4 +1,4 @@
-import { userStore } from "@zitadel/sdk-core/session";
+import { resourceStore } from "@zitadel/sdk-core/session";
 import { bindResource } from "./bind-resource.js";
 import type { ZitadelUserResult } from "./types.js";
 
@@ -30,5 +30,5 @@ import type { ZitadelUserResult } from "./types.js";
  * @see {@link injectSession}
  */
 export function injectUser(): ZitadelUserResult {
-  return bindResource("injectUser", userStore());
+  return bindResource("injectUser", resourceStore("user"));
 }
