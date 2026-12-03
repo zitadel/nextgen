@@ -685,13 +685,74 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		}
 		recorded := &recorder{header: http.Header{}}
 		s.cfg.API.ServeHTTP(recorded, inner)
+		body := bytes.TrimSpace(recorded.body.Bytes())
+		var result *sdk.CallToolResult
 		// An empty answer (an accepted 202) has nothing to cut, and its
 		// result says so with its status.
-		if fields != nil && recorded.succeeded() && len(bytes.TrimSpace(recorded.body.Bytes())) > 0 {
-			return cut(op, bytes.TrimSpace(recorded.body.Bytes()), fields), nil
+		if fields != nil && recorded.succeeded() && len(body) > 0 {
+			result = cut(op, body, fields)
+		} else {
+			result = recorded.result()
 		}
-		return recorded.result(), nil
+		if recorded.succeeded() && op.defaultsProject(args) {
+			readDefaultProject(op, result, body, from.credential.ProjectID)
+		}
+		return result, nil
 	}
+}
+
+// defaultsProject reports whether the call leaves out a project_id that the
+// credential's project stands in for: a path's, a required query's, or the
+// optional one the document shares, which the API fills in the same way. An
+// optional project_id an operation declares itself, as search does, means
+// what that operation says, and is no such default.
+func (op operation) defaultsProject(args map[string]json.RawMessage) bool {
+	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+		if param.name != projectArgument || (!param.required && param.own) {
+			continue
+		}
+		raw, given := args[param.name]
+		if !given || string(raw) == "null" {
+			return true
+		}
+		value, err := scalar(raw)
+		return err == nil && value == ""
+	}
+	return false
+}
+
+// readDefaultProject tells the agent which project a call that named none
+// read: the credential's, in the result's _meta, and, where the answer is an
+// empty page, in a note too. An agent signed in as a person easily takes
+// "nothing here" for "nothing anywhere", when the person's home project holds
+// their account and not necessarily their work.
+func readDefaultProject(op operation, result *sdk.CallToolResult, body []byte, project string) {
+	if result.Meta == nil {
+		result.Meta = sdk.Meta{}
+	}
+	result.Meta[projectMetaKey] = project
+	if op.answers.kind == answersPage && emptyList(body, op.answers.items) {
+		result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
+			"The page is empty. The call named no project_id, so it read %s, the project the credential belongs to; name project_id to read another.", project)})
+	}
+}
+
+// projectMetaKey names, in a result's _meta, the project a call that named
+// no project_id read.
+const projectMetaKey = "zitadel.com/project_id"
+
+// emptyList reports whether an answer's list holds nothing: it is empty,
+// null or absent.
+func emptyList(body []byte, items string) bool {
+	var page map[string]json.RawMessage
+	if json.Unmarshal(body, &page) != nil {
+		return false
+	}
+	var list []json.RawMessage
+	if raw, ok := page[items]; ok && json.Unmarshal(raw, &list) != nil {
+		return false
+	}
+	return len(list) == 0
 }
 
 // request is the operation's own request for a call: the path filled in, the
