@@ -84,6 +84,15 @@ func pick(postgres, cockroachStmt string) string {
 	return postgres
 }
 
+// pickRegional returns the variant of a statement for the regional
+// CockroachDB schema (place_ids.py), which [uniqueClaimsTable] marks.
+func pickRegional(postgres, regionalStmt string) string {
+	if uniqueClaims.Load() {
+		return regionalStmt
+	}
+	return postgres
+}
+
 // cockroachMaxAttempts bounds how often a transaction is re-run after a
 // serialization failure.
 const cockroachMaxAttempts = 10

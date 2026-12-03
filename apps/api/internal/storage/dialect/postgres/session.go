@@ -37,6 +37,17 @@ LEFT JOIN zitadel_nextgen.checks c ON c.project_id = s.project_id AND c.session_
 	selectFactorPayloadStmt     = `SELECT factor_payload FROM zitadel_nextgen.checks WHERE project_id = $1 AND id = $2`
 	promoteCheckStmt            = `UPDATE zitadel_nextgen.checks SET session_id = $1, auth_attempt_id = NULL, challenge_payload = NULL, last_challenged_at = NULL, last_failed_at = NULL, failure_count = 0 WHERE project_id = $2 AND id = $3 AND auth_attempt_id IS NOT NULL`
 	deleteSessionCheckLoserStmt = `DELETE FROM zitadel_nextgen.checks WHERE project_id = $1 AND session_id = $2 AND type = $3 AND id <> $4`
+
+	// CockroachDB POC, regional schema: a check's home_region follows its
+	// session or auth attempt, but CockroachDB cannot derive it from
+	// session_id or auth_attempt_id alone and would search every region.
+	// These variants name the region of the parent.
+	sessionQueryJoinsRegional = `) s
+LEFT JOIN zitadel_nextgen.user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
+LEFT JOIN zitadel_nextgen.checks c ON c.home_region = s.home_region AND c.project_id = s.project_id AND c.session_id = s.id`
+	loadAttemptChecksRegionalStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.auth_attempts WHERE project_id = $1 AND id = $2) AND project_id = $1 AND auth_attempt_id = $2 AND last_verified_at IS NOT NULL`
+	loadSessionChecksRegionalStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2) AND project_id = $1 AND session_id = $2 AND last_verified_at IS NOT NULL`
+	deleteSessionCheckLoserRegionalStmt = `DELETE FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2) AND project_id = $1 AND session_id = $2 AND type = $3 AND id <> $4`
 )
 
 type sessionStatements struct{ statement }
@@ -132,9 +143,9 @@ func (s sessionExchangeStore) DeleteAuthAttempt(ctx context.Context, projectID, 
 }
 
 func (ss sessionStatements) LoadVerifiedChecks(ctx context.Context, projectID, id string, onAttempt bool) ([]v2session.StoredCheck, error) {
-	query := loadSessionChecksStmt
+	query := pickRegional(loadSessionChecksStmt, loadSessionChecksRegionalStmt)
 	if onAttempt {
-		query = loadAttemptChecksStmt
+		query = pickRegional(loadAttemptChecksStmt, loadAttemptChecksRegionalStmt)
 	}
 	return ss.loadStoredChecks(ctx, query, projectID, id, onAttempt)
 }
@@ -145,7 +156,7 @@ func (ss sessionStatements) querySessions(ctx context.Context, filter *database.
 	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema); err != nil {
 		return nil, err
 	}
-	compiler.WriteString(sessionQueryJoins)
+	compiler.WriteString(pickRegional(sessionQueryJoins, sessionQueryJoinsRegional))
 	// The joins do not preserve the subquery's order.
 	compileOrderBy(&compiler, filter.Pagination.OrderBy, sessionSchema)
 	rows, err := ss.client.Query(ctx, compiler.String(), compiler.args...)
@@ -279,7 +290,7 @@ func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessio
 		// type: an enrollment row and a login row compete for the same
 		// passkey slot on the session.
 		for _, typ := range v2session.ClassMembers(c.Type) {
-			if _, err := ss.client.Exec(ctx, deleteSessionCheckLoserStmt, projectID, sessionID, typ, c.ID); err != nil {
+			if _, err := ss.client.Exec(ctx, pickRegional(deleteSessionCheckLoserStmt, deleteSessionCheckLoserRegionalStmt), projectID, sessionID, typ, c.ID); err != nil {
 				return wrapError(err)
 			}
 		}
