@@ -66,21 +66,22 @@ import { ZitadelLogout, ZitadelSession } from '@zitadel/sdk-solid';
 The widget's events reach you as the callbacks listed under Widget props and
 events.
 
-For your own UI (navigation, account menus, route guards), read who is signed in
-with the `createSession()` primitive (it takes no arguments), and read its
-fields by property access (`session.status`) so they stay reactive. It reads in
-the browser only: on a server and during hydration it is `loading`, which is
-unknown, not signed out, and its `error` status means no answer yet, so never
-redirect to sign-in on `error` and keep no auth state of your own. A sign-out in
-place updates every component by itself: the stock session and logout components
-fire their sign-out event after the server cleared the session, and the hook
-reads again on it. It does not read again on the flow-complete event, which
-fires before the sign-in is exchanged for the session cookie; an app that
-completes a sign-in in place and exchanges the handoff itself calls `refresh`
-once its exchange is done. It reads the project that `configureZitadel()` set up
-in this browser page. A mounted hook also reads again when `configureZitadel()`
-stores a configuration for the first time. The README has the result fields and
-the statuses.
+For your own UI (navigation, account menus), read who is signed in with the
+`createSession()` primitive (it takes no arguments), and read its fields by
+property access (`session.status`) so they stay reactive. A route guard or
+loader is not a component: there, await `sessionStore().settled()` in the
+browser. It reads in the browser only: on a server and during hydration it is
+`loading`, which is unknown, not signed out, and its `error` status means no
+answer yet, so never redirect to sign-in on `error` and keep no auth state of
+your own. A sign-out in place updates every component by itself: the stock
+session and logout components fire their sign-out event after the server cleared
+the session, and the hook reads again on it. It does not read again on the
+flow-complete event, which fires before the sign-in is exchanged for the session
+cookie; an app that completes a sign-in in place and exchanges the handoff
+itself calls `refresh` once its exchange is done. It reads the project that
+`configureZitadel()` set up in this browser page. A mounted hook also reads
+again when `configureZitadel()` stores a configuration for the first time. The
+README has the result fields and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
   `createUser()` primitive. It is the user view of
   the session: it shares the read of `createSession`, loads the same way and

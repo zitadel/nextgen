@@ -58,9 +58,10 @@ export default component$(() => {
 - Widget events are optional QRL callbacks; see Widget props and events.
 - The SDK binds `project` (and `projectId` / `proxyPath`) to the element as DOM
   *properties*, matching the other framework SDKs.
-- For your own UI (navigation, account menus, route guards), read who is signed
-  in with the `useSession()` hook (it takes no arguments). It reads in the
-  browser only: on a server and during hydration it is `loading`, which is
+- For your own UI (navigation, account menus), read who is signed in with the
+  `useSession()` hook (it takes no arguments). A route guard or loader is not a
+  component: there, await `sessionStore().settled()` in the browser. It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the stock session and logout
@@ -73,8 +74,8 @@ export default component$(() => {
   page runs no module-scope code in the browser, so call `configureZitadel()`
   inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the
   component that renders the header. A mounted hook reads again when
-  `configureZitadel()` stores a configuration for the first time. The README has the result fields
-  and the statuses.
+  `configureZitadel()` stores a configuration for the first time. The README has
+  the result fields and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook, which takes no options. It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never

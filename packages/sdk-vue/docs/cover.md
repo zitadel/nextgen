@@ -5,7 +5,7 @@
 - {@link ZitadelLogin} renders the sign-in flow. Use it on your login route or inside a dialog.
 - {@link ZitadelLogout} renders the sign-out control. Use it inside your app's own chrome.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with its sign-out action. Use it after sign-in.
-- {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and route guards.
+- {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link configureZitadel} creates the project handle you pass as `project`; {@link getZitadelConfig} and {@link getApi} read the configuration back.
 - {@link businessLocales} is a copy overlay you can pass as `locales` to the login widget.
 

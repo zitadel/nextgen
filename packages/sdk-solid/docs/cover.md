@@ -14,7 +14,7 @@ button without building any of the screens yourself.
 - {@link ZitadelSession} renders the "signed in as" card (`<zitadel-session>`)
   with a sign-out action. Use it after sign-in to show who is signed in.
 - {@link createSession} tells your own components whether a user is signed in
-  and who, for header navigation, account menus and route guards.
+  and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link sessionStore} reads the same session outside components in the browser; on a server it reads nothing and stays `loading`.
 - {@link configureZitadel} creates the {@link ZitadelProject} handle (project
   id and proxy path) that you pass to the components as `project`.

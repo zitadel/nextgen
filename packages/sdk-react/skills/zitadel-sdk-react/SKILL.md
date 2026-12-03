@@ -70,9 +70,10 @@ export function ProfilePage() {
   the flow completes.
 - The widget's `zitadel-*` events reach you as the `on*` callbacks listed under
   Widget props and events.
-- For your own UI (navigation, account menus, route guards), read who is signed
-  in with the `useSession()` hook (it takes no arguments). It reads in the
-  browser only: on a server and during hydration it is `loading`, which is
+- For your own UI (navigation, account menus), read who is signed in with the
+  `useSession()` hook (it takes no arguments). A route guard or loader is not a
+  component: there, await `sessionStore().settled()` in the browser. It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the stock session and logout
