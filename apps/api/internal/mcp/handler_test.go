@@ -1288,6 +1288,27 @@ func TestNotesAreFoldedIntoTheAnswer(t *testing.T) {
 	assert.Equal(t, testProject, result.Meta["zitadel.com/project_id"])
 }
 
+// A map keyed by names the project chose may hold _notes itself, as a
+// variable; its notes then stay beside it, and the variable keeps its value.
+func TestNotesStayBesideAnAnswerThatHoldsTheirName(t *testing.T) {
+	t.Parallel()
+	const answer = `{"_notes":{"value":"kept"},"RETRY_COUNT":{"value":10}}`
+	api := &fakeAPI{status: http.StatusOK, body: answer}
+	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listVariables",
+		Arguments: map[string]any{"fields": []string{"_notes", "typo"}},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	require.Len(t, result.Content, 2)
+	assert.JSONEq(t, `{"_notes":{"value":"kept"}}`, result.Content[0].(*sdk.TextContent).Text)
+	assert.JSONEq(t, `{"_notes":{"value":"kept"}}`, structuredOf(t, result))
+	assert.Contains(t, result.Content[1].(*sdk.TextContent).Text, "typo matched nothing")
+}
+
 // notesOf reads the notes a result's answer carries, after checking the
 // structuredContent and the text say the same.
 func notesOf(t *testing.T, result *sdk.CallToolResult) []string {

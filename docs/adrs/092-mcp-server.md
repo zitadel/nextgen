@@ -202,8 +202,10 @@ its tools may change, and on by default.
   result's representations only: Claude Code shows the `structuredContent`
   alone, so a note in a second text never reached the agent it was written
   for. The casing lint lets no field the API declares begin with an
-  underscore, so the name cannot meet one of the answer's. An answer that is no object keeps its notes as
-  texts beside it. `_meta` still carries the same as data for a client that
+  underscore, but a map keyed by names a project chooses can hold `_notes`
+  (a project's variables). An answer that already holds the name, or that is
+  no object, keeps its notes as texts beside it, so no value of the answer
+  is overwritten. `_meta` still carries the same as data for a client that
   reads it, which a model is usually not shown.
 - A body the operation requires is required in the tool's input schema, so a
   client that checks a call asks for it. One left out all the same is the

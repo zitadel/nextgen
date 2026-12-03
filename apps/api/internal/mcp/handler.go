@@ -1139,7 +1139,9 @@ func isObject(body []byte) bool {
 
 // notesKey names, in an answer that is a JSON object, the notes the endpoint
 // adds about the call: a fields path that matched nothing, the project an
-// empty page was read in. No field of the API begins with an underscore.
+// empty page was read in. No field the API declares begins with an
+// underscore, but a map keyed by names its users choose may hold this one: a
+// project's variables.
 const notesKey = "_notes"
 
 // foldNotes moves the notes written beside an answer into it, under _notes,
@@ -1148,10 +1150,19 @@ const notesKey = "_notes"
 // and a note in a second text would never reach the agent it is meant for.
 // The JSON text is rewritten to match, so every client reads the same
 // answer, notes included. The rest of the answer keeps the bytes it came
-// with. An answer that is no object keeps its notes as texts beside it.
+// with. An answer that is no object, or one that already holds _notes,
+// keeps its notes as texts beside it: a second key of that name would read
+// as the first's value to most decoders.
 func foldNotes(result *sdk.CallToolResult) {
 	whole, ok := result.StructuredContent.(json.RawMessage)
 	if !ok || len(result.Content) < 2 {
+		return
+	}
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(whole, &keys) != nil {
+		return
+	}
+	if _, taken := keys[notesKey]; taken {
 		return
 	}
 	notes := make([]string, 0, len(result.Content)-1)
