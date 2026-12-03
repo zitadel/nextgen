@@ -16,6 +16,10 @@ func postgresAuthzEnv() authz.Env {
 	return authz.Env{
 		Schema: "zitadel_nextgen.",
 		Now:    func(w authz.ArgWriter) { w.WriteString("now()") },
+		TextArg: func(w authz.ArgWriter, v string) {
+			w.WriteArg(v)
+			w.WriteString("::TEXT")
+		},
 	}
 }
 

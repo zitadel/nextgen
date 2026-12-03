@@ -36,7 +36,12 @@ const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
 	` CASE WHEN checks.is_challenge THEN NOW() ELSE NULL END,` +
 	` CASE WHEN checks.is_factor AND NOT checks.is_challenge THEN COALESCE(checks.last_verified_at, NOW()) ELSE NULL END` +
 	` FROM inserted_attempt ia` +
-	` JOIN LATERAL jsonb_to_recordset(COALESCE($9::JSONB, '[]'::JSONB)) AS checks(id TEXT, type SMALLINT, challenge_payload JSONB, factor_payload JSONB, is_challenge BOOLEAN, is_factor BOOLEAN, last_verified_at TIMESTAMPTZ) ON TRUE` +
+	// jsonb_array_elements instead of jsonb_to_recordset with a column
+	// definition list: CockroachDB does not parse typed column lists.
+	` JOIN LATERAL (SELECT e.v->>'id' AS id, (e.v->>'type')::SMALLINT AS type,` +
+	` NULLIF(e.v->'challenge_payload', 'null'::JSONB) AS challenge_payload, NULLIF(e.v->'factor_payload', 'null'::JSONB) AS factor_payload,` +
+	` (e.v->>'is_challenge')::BOOLEAN AS is_challenge, (e.v->>'is_factor')::BOOLEAN AS is_factor, (e.v->>'last_verified_at')::TIMESTAMPTZ AS last_verified_at` +
+	` FROM jsonb_array_elements(COALESCE($9::JSONB, '[]'::JSONB)) AS e(v)) AS checks ON TRUE` +
 	` RETURNING id, type, last_challenged_at, last_verified_at` +
 	`) SELECT ia.id, ia.created_at, ic.id, ic.type, ic.last_challenged_at, ic.last_verified_at` +
 	` FROM inserted_attempt ia` +

@@ -49,12 +49,14 @@ _attributes AS (
            d.value_hash,
            d.search_text
     FROM _input_data d CROSS JOIN _user_header h
+    RETURNING 1
 ),
 _membership AS (
     INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status)
     SELECT h.project_id, $10::text, h.id, 'active'
     FROM _user_header h
     WHERE $10::text IS NOT NULL AND $10::text <> ''
+    RETURNING 1
 )
 SELECT 1;
 `

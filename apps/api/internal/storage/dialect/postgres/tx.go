@@ -17,7 +17,14 @@ type beginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
+func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) error {
+	if !cockroach.Load() {
+		return executeTransactionOnce(ctx, begin, callback)
+	}
+	return retryCockroach(ctx, func() error { return executeTransactionOnce(ctx, begin, callback) })
+}
+
+func executeTransactionOnce(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
 	tx, err := begin.Begin(ctx)
 	if err != nil {
 		return err

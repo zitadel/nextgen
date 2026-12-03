@@ -1,0 +1,68 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// cockroach is set when the connected database is CockroachDB (POC). The
+// dialect stays the Postgres one; the few statements that rely on
+// Postgres-only features pick a CockroachDB variant when it is set. A process
+// talks to one database, so a package-level flag is enough for the POC.
+var cockroach atomic.Bool
+
+// detectCockroach reads the crdb_version parameter CockroachDB reports at
+// connection startup, so detection costs no round trip and keeps Connect
+// lazy. It then runs next.
+func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.Context, *pgx.Conn) error {
+	return func(ctx context.Context, conn *pgx.Conn) error {
+		if conn.PgConn().ParameterStatus("crdb_version") != "" {
+			cockroach.Store(true)
+		}
+		return next(ctx, conn)
+	}
+}
+
+// IsCockroach reports whether the connected database is CockroachDB.
+func IsCockroach() bool { return cockroach.Load() }
+
+// pick returns the CockroachDB variant of a statement when connected to it.
+func pick(postgres, cockroachStmt string) string {
+	if cockroach.Load() {
+		return cockroachStmt
+	}
+	return postgres
+}
+
+// cockroachMaxAttempts bounds how often a transaction is re-run after a
+// serialization failure.
+const cockroachMaxAttempts = 10
+
+// retryCockroach re-runs fn while it fails with SQLSTATE 40001. CockroachDB
+// runs every transaction SERIALIZABLE and, where Postgres would make the later
+// writer wait and then see the winner's row, aborts one of them and expects
+// the client to retry. Callbacks are already re-runnable for Spanner aborts.
+func retryCockroach(ctx context.Context, fn func() error) error {
+	for attempt := 1; ; attempt++ {
+		err := fn()
+		if err == nil || attempt == cockroachMaxAttempts || !isSerializationFailure(err) {
+			return err
+		}
+		backoff := time.Duration(attempt*attempt) * 5 * time.Millisecond
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-time.After(backoff):
+		}
+	}
+}
+
+func isSerializationFailure(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40001"
+}

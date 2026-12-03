@@ -26,7 +26,7 @@ func (p Config) Connect(ctx context.Context) (database.Pool, error) {
 	if p.ConnConfig.Tracer == nil {
 		p.ConnConfig.Tracer = pgxTracer{}
 	}
-	p.AfterConnect = scanTimestamptzUTC(p.AfterConnect)
+	p.AfterConnect = detectCockroach(scanTimestamptzUTC(p.AfterConnect))
 	pgxPool, err := pgxpool.NewWithConfig(ctx, p.Config)
 	if err != nil {
 		return nil, err

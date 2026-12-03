@@ -16,6 +16,18 @@ type Env struct {
 	Schema string
 	// Now emits the dialect clock compared to expires_at.
 	Now func(ArgWriter)
+	// TextArg, when set, emits a string argument whose type the database
+	// cannot infer from context (an argument compared to another argument).
+	// CockroachDB, unlike Postgres, does not default such a pair to text.
+	TextArg func(ArgWriter, string)
+}
+
+func writeTextArg(w ArgWriter, env Env, v string) {
+	if env.TextArg != nil {
+		env.TextArg(w, v)
+		return
+	}
+	w.WriteArg(v)
 }
 
 func writeTable(w ArgWriter, env Env, name string) {
@@ -282,14 +294,14 @@ func writeCheckedObjectInConstraintTeam(w ArgWriter, env Env, params domain.Auth
 	w.WriteString("(")
 	writeUserMembershipInTeam(w, env, params.ProjectID, "", params.ConstraintTeamID, "", params.ResourceID)
 	w.WriteString(" OR ")
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(" = ")
-	w.WriteArg(params.ConstraintTeamID)
+	writeTextArg(w, env, params.ConstraintTeamID)
 	if params.ResourceTeamID != "" {
 		w.WriteString(" OR ")
-		w.WriteArg(params.ResourceTeamID)
+		writeTextArg(w, env, params.ResourceTeamID)
 		w.WriteString(" = ")
-		w.WriteArg(params.ConstraintTeamID)
+		writeTextArg(w, env, params.ConstraintTeamID)
 	}
 	w.WriteString(")")
 }
@@ -514,9 +526,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
     OR (`)
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user' AND `)
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(` = `)
-	w.WriteArg(params.PrincipalID)
+	writeTextArg(w, env, params.PrincipalID)
 	w.WriteString(`)
 )`)
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 )
 
 //go:embed sql/*.sql
@@ -35,11 +36,18 @@ const migrationLockID = int64(0x7a69746164656c)
 // the loser fails on pg_type's unique index). Goose runs SQL migrations on the
 // locked connection, so single-connection pools remain supported.
 func Migrate(ctx context.Context, db *sql.DB) (err error) {
+	crdb, err := IsCockroach(ctx, db)
+	if err != nil {
+		return fmt.Errorf("detect database: %w", err)
+	}
+	if crdb {
+		return migrateCockroach(ctx, db)
+	}
 	if err := createSchema(ctx, db, migrationSessionLocker{}); err != nil {
 		return err
 	}
 
-	p, err := newProvider(db)
+	p, err := newProvider(db, migrationSessionLocker{})
 	if err != nil {
 		return err
 	}
@@ -49,14 +57,14 @@ func Migrate(ctx context.Context, db *sql.DB) (err error) {
 
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.
-func newProvider(db *sql.DB) (*goose.Provider, error) {
+func newProvider(db *sql.DB, locker lock.SessionLocker) (*goose.Provider, error) {
 	sqlFS, err := fs.Sub(sqlFiles, "sql")
 	if err != nil {
 		return nil, err
 	}
 	return goose.NewProvider(goose.DialectPostgres, db, sqlFS,
 		goose.WithTableName(SchemaName+".goose_db_version"),
-		goose.WithSessionLocker(migrationSessionLocker{}),
+		goose.WithSessionLocker(locker),
 	)
 }
 

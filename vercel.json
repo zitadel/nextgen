@@ -9,7 +9,7 @@
       "buildCommand": "cd ../.. && . apps/cloud/install-go.sh && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "server/index.mjs": {
-          "regions": ["fra1"],
+          "regions": ["fra1", "iad1"],
           "includeFiles": "dist/nextgen-launcher"
         }
       }
