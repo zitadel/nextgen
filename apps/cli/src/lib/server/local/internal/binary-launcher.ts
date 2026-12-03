@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync, readdirSync } from "node:fs";
 import { mkdir, open, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
@@ -290,23 +290,24 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
     }
     try {
       process.kill(-pid, 0);
-      return true;
     } catch (error) {
       return isErrno(error, "EPERM");
     }
+    return groupHasLiveMember(pid);
   }
 
   /**
-   * Whether a process with this pid exists. It says nothing about whose it is:
-   * use {@link BinaryLauncher.isRecordRunning} for a recorded server.
+   * Whether a process with this pid exists and has not exited. It says nothing
+   * about whose it is: use {@link BinaryLauncher.isRecordRunning} for a
+   * recorded server.
    */
   static isPidRunning(pid: number): boolean {
     try {
       process.kill(pid, 0);
-      return true;
     } catch (error) {
       return isErrno(error, "EPERM");
     }
+    return procState(pid) !== "Z";
   }
 
   /**
@@ -564,6 +565,64 @@ async function readBytes(path: string, position: number, length: number): Promis
       return Buffer.alloc(0);
     }
     throw error;
+  }
+}
+
+/**
+ * A process's state letter from `/proc/<pid>/stat` (`Z` for a zombie), or
+ * `undefined` where there is no `/proc` or the process is gone.
+ *
+ * A process that has exited stays a zombie until its parent collects it, and a
+ * zombie still answers `kill(pid, 0)`. The server and its launcher are not the
+ * CLI's children, so they are collected by PID 1, and where PID 1 does not
+ * collect orphans (a container started without an init) a stopped server would
+ * otherwise look alive for good.
+ */
+function procState(pid: number): string | undefined {
+  return procStat(pid)?.state;
+}
+
+/** The state and process group of a process, read from `/proc/<pid>/stat`. */
+function procStat(pid: number): { state: string; pgrp: number } | undefined {
+  const stat = readOrUndefined(() => {
+    return readFileSync(`/proc/${pid}/stat`, "utf8");
+  });
+  if (stat === undefined) {
+    return undefined;
+  }
+  // `pid (comm) state ppid pgrp …`: comm can hold spaces and parentheses, so
+  // the fields are counted from the last `)`.
+  const [state, , pgrp] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  return state === undefined ? undefined : { state, pgrp: Number(pgrp) };
+}
+
+/**
+ * Whether a process group that answers a signal has a member that has not
+ * exited (see {@link procState}). Where `/proc` cannot be listed, the signal's
+ * answer stands.
+ */
+function groupHasLiveMember(pgid: number): boolean {
+  const pids = readOrUndefined(() => {
+    return readdirSync("/proc");
+  });
+  if (pids === undefined) {
+    return true;
+  }
+  return pids.some((entry) => {
+    if (!/^\d+$/.test(entry)) {
+      return false;
+    }
+    const stat = procStat(Number(entry));
+    return stat !== undefined && stat.pgrp === pgid && stat.state !== "Z";
+  });
+}
+
+/** What `read` returns, or `undefined` where it throws. */
+function readOrUndefined<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
   }
 }
 

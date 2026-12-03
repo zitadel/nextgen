@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
+import { once } from "node:events";
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -313,6 +314,30 @@ describe("local server binary helpers", () => {
     expect(kill).toHaveBeenCalledWith(-12345, "SIGTERM");
     expect(kill).toHaveBeenCalledWith(-12345, "SIGKILL");
   });
+
+  it.skipIf(process.platform !== "linux")(
+    "counts a server that has exited as gone, even while nothing has collected it",
+    async ({ daemon }) => {
+      const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+      // `setsid` gives `sleep 0` a process group of its own, as the server has, and `exec` leaves
+      // it a parent that never collects it: it stays a zombie, as an orphaned server does where
+      // PID 1 collects nothing, as in a container started without an init.
+      const parent = real.spawn("sh", ["-c", "setsid sleep 0 & echo $!; exec sleep 30"], {
+        detached: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      daemon.adopt(parent.pid ?? 0);
+      const [line] = await once(parent.stdout, "data");
+      const exited = Number(String(line).trim());
+      await vi.waitFor(() => {
+        expect(readFileSync(`/proc/${exited}/stat`, "utf8")).toMatch(/\) Z /);
+      });
+
+      expect(BinaryLauncher.isPidRunning(exited)).toBe(false);
+      expect(BinaryLauncher.isRunning(exited)).toBe(false);
+      expect(BinaryLauncher.isRunning(parent.pid ?? 0)).toBe(true);
+    },
+  );
 });
 
 describe("reading a server's log file", () => {
