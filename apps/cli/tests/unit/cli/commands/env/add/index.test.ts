@@ -17,7 +17,8 @@ import {
   stripAnsi,
 } from "@tests/helpers/run-cli";
 import { type Answer, answering } from "@tests/helpers/keyboard";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 const personAnswering = (...answers: Answer[]) => answering(...answers);

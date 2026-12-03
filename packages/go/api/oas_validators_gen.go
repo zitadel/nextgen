@@ -20595,6 +20595,8 @@ func (s SearchResultType) Validate() error {
 		return nil
 	case "idp":
 		return nil
+	case "application":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
