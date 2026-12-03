@@ -11,9 +11,14 @@
   // service-free tests are cached. `build` is not: the binary stamps the Git
   // HEAD and branch. Nor are the database lanes or generation (below).
   "tasks": {
+    // No Go task reads the npm launcher (bin/) or its knip config: they are
+    // lint:js's inputs, and this task and the Go checks and tests that keep
+    // the package's default inputs leave them out, so a launcher change
+    // re-runs lint:js alone.
     "go-sources": {
       "dependsOn": ["nextgen#go-sources"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
     // The drift tests also read the events catalog and the configuration
     // guide's metrics table, and the proof-of-work tests its vectors.
@@ -88,22 +93,27 @@
     // source page in its place.
     "vet": {
       "dependsOn": ["go-sources", "go-tests"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The custom go/analysis checks: scripts/go-lint.mjs. It also stands for
-    // the package's other static checks (lint:js, vet, format, openapi,
-    // check-generate, check-pow-vectors), so `turbo run lint` runs them all.
+    // The package's static checks. It has no script of its own, so each
+    // check keeps its own cache key: a change to the launcher re-runs lint:js
+    // alone, not the Go analyzers.
     "lint": {
       "dependsOn": [
-        "go-sources",
-        "go-tests",
+        "analyze",
         "lint:js",
         "check-generate",
         "check-pow-vectors",
         "vet",
         "format",
         "openapi"
-      ],
+      ]
+    },
+    // The custom go/analysis checks: scripts/go-lint.mjs. It follows vet, so
+    // the two compiles of the whole module do not run at once.
+    "analyze": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": [
         "$TURBO_ROOT$/scripts/go-lint.mjs",
@@ -113,8 +123,9 @@
       ]
     },
     // knip and the Biome lint of the JavaScript launcher in bin/, which wait
-    // for none of the Go checks. The server is a Go project and inherits no
-    // Biome task, so the launcher is linted here.
+    // for none of the Go checks. The root's //#lint Biome-checks bin/ too, as
+    // it does every package's files; like the other packages' lint, this
+    // checks the package's own files again.
     "lint:js": {
       "inputs": [
         "$TURBO_ROOT$/biome.json",
@@ -159,7 +170,8 @@
     "test:unit": {
       "outputLogs": "new-only",
       "dependsOn": ["go-sources", "go-tests"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
     // The database lanes talk to a database whose state no hash sees, so
     // neither turbo's cache nor Go's (-count=1 in the scripts) may replay
@@ -170,6 +182,7 @@
       "cache": false,
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*"]
     },
     // Its packages get 45 minutes each (the script's -timeout; spanner.yml's
@@ -180,6 +193,7 @@
       "cache": false,
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH", "ZITADEL_TEST_SPANNER_INSTANCE"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*", "GOOGLE_*", "CLOUDSDK_*", "SPANNER_EMULATOR_HOST"]
     },
     // The tests `turbo run test` runs: the unit tests and the SQLite lane,
@@ -191,6 +205,7 @@
       "outputLogs": "new-only",
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*"]
     },
     // The binary embeds the console's dist, which the console#build edge

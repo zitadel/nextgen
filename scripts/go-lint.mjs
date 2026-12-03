@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * The server's custom go/analysis checks: the server's `lint` script
- * (`@zitadel/server#lint`). Its JavaScript launcher (apps/server/bin) gets
- * knip and Biome in `@zitadel/server#lint:js`.
+ * The server's custom go/analysis checks: the server's `analyze` script
+ * (`@zitadel/server#analyze`), one of the checks its `lint` runs. Its
+ * JavaScript launcher (apps/server/bin) gets knip and Biome in
+ * `@zitadel/server#lint:js`.
  *
  * `node scripts/go-lint.mjs [tags]`: tags, comma-separated, join every
  * configuration's own. The script names `noconsole`, so no run compiles the
