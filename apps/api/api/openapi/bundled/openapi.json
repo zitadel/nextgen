@@ -1556,7 +1556,7 @@
         "operationId": "revokeMyConsent",
         "x-zitadel-self": true,
         "summary": "Revoke my consent",
-        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nit already holds stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
+        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user and every personal access token the\nclient created for them (`createMyPersonalAccessToken`), whichever of\nthe client's consents is revoked. A personal access token created from a\nconsole session, or by another client, keeps working. Ending personal\naccess tokens records one `auth.token.revoked` event that names the\nclient.\n\nThe client is asked for consent again at its next sign-in. An access token\nit already holds stays valid until it expires, within minutes. The user's\nsessions are not touched.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
         "tags": [
           "Users"
         ],
@@ -1575,7 +1575,7 @@
         ],
         "responses": {
           "204": {
-            "description": "The consent was revoked and its client's refresh tokens ended."
+            "description": "The consent was revoked, and its client's refresh tokens and the\npersonal access tokens it created ended.\n"
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -1852,7 +1852,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), when its owner revokes their consent to the client\nthat created it (`revokeMyConsent`), while its owner is not active, and\nwhen its owner is deleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -26402,14 +26402,15 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password, or revoking their\nconsent to a client, ended their personal access tokens, one event stands\nfor all of them and says so.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
-              "password_set"
+              "password_set",
+              "consent_revoked"
             ],
-            "description": "Why the tokens ended, for personal access tokens a password set ended. No other event has it."
+            "description": "Why the tokens ended, for personal access tokens: `password_set` when a\npassword set ended all of the person's, `consent_revoked` when the person\nrevoked their consent to the client that created them, which the event's\n`client_id` names. No other event has it.\n"
           },
           "type": {
             "type": "string",
@@ -32239,6 +32240,9 @@
                   "$ref": "#/components/schemas/consent-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32260,6 +32264,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "consent.not_found": "#/components/schemas/consent-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32277,6 +32282,9 @@
               },
               "consent.not_found": {
                 "$ref": "#/components/examples/consent-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"

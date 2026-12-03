@@ -30,6 +30,10 @@ const deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM zitadel_nextgen.tok
 	WHERE project_id = $1 AND user_id = $2 AND token_type = $3::zitadel_nextgen.token_types
 	AND (expires_at IS NULL OR expires_at > $4)`
 
+const deleteUnexpiredByUserIDTypeAndClientIDTokenStmt = `DELETE FROM zitadel_nextgen.tokens
+	WHERE project_id = $1 AND user_id = $2 AND token_type = $3::zitadel_nextgen.token_types
+	AND client_id = $4 AND (expires_at IS NULL OR expires_at > $5)`
+
 const tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
 	scope, expires_at, created_at, name, secret_hash, client_id
@@ -98,6 +102,16 @@ func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID
 func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
 	tag, err := ts.client.Exec(ctx, deleteUnexpiredByUserIDAndTypeTokenStmt,
 		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// DeletePersonalAccessTokensByClientID implements [service.TokenStatements].
+func (ts tokenStatements) DeletePersonalAccessTokensByClientID(ctx context.Context, projectID, userID, clientID string, now time.Time) (int64, error) {
+	tag, err := ts.client.Exec(ctx, deleteUnexpiredByUserIDTypeAndClientIDTokenStmt,
+		projectID, userID, domain.TokenTypePersonalAccessToken.String(), clientID, now)
 	if err != nil {
 		return 0, wrapError(err)
 	}

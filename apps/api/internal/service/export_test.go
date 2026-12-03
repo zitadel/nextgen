@@ -82,3 +82,10 @@ func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver Po
 	}
 	return bound.evaluate(ctx, decisionSubject{userID: in.UserID, confirmed: in.Confirmed}, in.Recording, in.Context)
 }
+
+// EndConsents runs the action a password set for the person runs after the
+// set: it revokes every consent of userID. tokenProjectID is the project
+// whose people hold personal access tokens.
+func EndConsents(ctx context.Context, stmts AllStatements, tokenProjectID, projectID, userID string) error {
+	return (&endConsentsAction{ProjectID: projectID, UserID: userID, tokenProjectID: tokenProjectID}).Apply(ctx, stmts)
+}

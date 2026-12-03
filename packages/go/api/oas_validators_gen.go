@@ -3171,6 +3171,8 @@ func (s AuthTokenRevokedPayloadReason) Validate() error {
 	switch s {
 	case "password_set":
 		return nil
+	case "consent_revoked":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

@@ -17587,6 +17587,8 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 	switch AuthTokenRevokedPayloadReason(v) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+	case AuthTokenRevokedPayloadReasonConsentRevoked:
+		*s = AuthTokenRevokedPayloadReasonConsentRevoked
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}
@@ -159707,6 +159709,22 @@ func (s RevokeMyConsentErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EvtInvalidRevokeMyConsentErrorResponse:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalRevokeMyConsentErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -159822,6 +159840,9 @@ func (s *RevokeMyConsentErrorResponse) Decode(d *jx.Decoder) error {
 				case "consent.not_found":
 					s.Type = ConsentNotFoundRevokeMyConsentErrorResponse
 					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidRevokeMyConsentErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalRevokeMyConsentErrorResponse
 					found = true
@@ -159861,6 +159882,10 @@ func (s *RevokeMyConsentErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ConsentNotFoundRevokeMyConsentErrorResponse:
 		if err := s.ConsentNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidRevokeMyConsentErrorResponse:
+		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
 	case InternalRevokeMyConsentErrorResponse:

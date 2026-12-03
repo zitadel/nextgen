@@ -384,7 +384,8 @@ type Invoker interface {
 	//
 	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	// (`setUserPassword`), when its owner revokes their consent to the client that created it
+	// (`revokeMyConsent`), while its owner is not active, and when its owner is deleted.
 	//
 	// Authenticate with a console session cookie, or an access token issued for the person with the scope
 	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -1763,11 +1764,14 @@ type Invoker interface {
 	// RevokeMyConsent invokes revokeMyConsent operation.
 	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user and
+	// every personal access token the client created for them (`createMyPersonalAccessToken`), whichever
+	// of the client's consents is revoked. A personal access token created from a console session, or by
+	// another client, keeps working. Ending personal access tokens records one `auth.token.revoked` event
+	// that names the client.
 	//
 	// The client is asked for consent again at its next sign-in. An access token it already holds stays
-	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-	// personal access token the user created through the client.
+	// valid until it expires, within minutes. The user's sessions are not touched.
 	//
 	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -4395,7 +4399,8 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+// (`setUserPassword`), when its owner revokes their consent to the client that created it
+// (`revokeMyConsent`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -20109,11 +20114,14 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 // RevokeMyConsent invokes revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user and
+// every personal access token the client created for them (`createMyPersonalAccessToken`), whichever
+// of the client's consents is revoked. A personal access token created from a console session, or by
+// another client, keeps working. Ending personal access tokens records one `auth.token.revoked` event
+// that names the client.
 //
 // The client is asked for consent again at its next sign-in. An access token it already holds stays
-// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-// personal access token the user created through the client.
+// valid until it expires, within minutes. The user's sessions are not touched.
 //
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a

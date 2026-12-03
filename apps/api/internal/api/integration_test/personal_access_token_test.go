@@ -276,7 +276,8 @@ func TestPersonalAccessTokenCreation(t *testing.T) {
 }
 
 // A PAT ends when it is revoked, when it expires, when its owner loses the
-// role it relied on, and while its owner is not active (ADR 095 §3, §5).
+// role it relied on, when its owner revokes the consent of the client that
+// created it, and while its owner is not active (ADR 095 §3, §5).
 func TestPersonalAccessTokenEnds(t *testing.T) {
 	t.Parallel()
 
@@ -349,6 +350,46 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 		assert.NotEqual(t, http.StatusOK, status, body)
 		cookieStatus, _ := consoleCall(t, sessionCookieOf(t, session), http.MethodPost, queryUsers, `{}`)
 		assert.Equal(t, cookieStatus, status, "as the owner's own session is now answered")
+	})
+
+	t.Run("its owner revoked the consent of the client that created it", func(t *testing.T) {
+		t.Parallel()
+		project, session := personOn(t, harness.SeedProjectAdmin)
+		cookie := sessionCookieOf(t, session)
+		queryUsers := "/users/query?project_id=" + project.ID
+		// The consent the person gave the client the harness's access tokens
+		// name, as the consent step stores it.
+		now := time.Now().UTC()
+		consent := &domain.Consent{
+			ProjectID:    session.ProjectID,
+			UserID:       *session.UserID,
+			ClientID:     "client_test_agent",
+			Scopes:       []string{"user.read", "personal_access_token.create"},
+			ClientDigest: "digest",
+			SessionID:    session.ID,
+			UpdatedAt:    now,
+			ExpiresAt:    now.Add(24 * time.Hour),
+		}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().PutConsent(t.Context(), consent))
+
+		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from the client", "user.read"))
+		require.Equal(t, http.StatusCreated, status, body)
+		fromClient := decodePAT(t, body)
+		require.NotNil(t, fromClient.ClientID)
+		fromConsole := createPAT(t, cookie, "user.read")
+		for _, pat := range []createdPAT{fromClient, fromConsole} {
+			status, body := bearerCall(t, pat.Token, http.MethodPost, queryUsers, `{}`)
+			require.Equal(t, http.StatusOK, status, body)
+		}
+
+		status, body = consoleCall(t, cookie, http.MethodDelete, "/users/me/consents/"+consent.ID, "")
+		require.Equal(t, http.StatusNoContent, status, body)
+
+		status, body = bearerCall(t, fromClient.Token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, "the client's PAT ends with its consent: %s", body)
+		status, body = bearerCall(t, fromConsole.Token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, "a PAT the Console session created stays: %s", body)
 	})
 
 	t.Run("its owner is deactivated", func(t *testing.T) {

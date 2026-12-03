@@ -5,12 +5,16 @@ delete:
   description: |
     Revokes one of the signed-in user's consents, by the `id` that
     `listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh
-    token its client holds for the user.
+    token its client holds for the user and every personal access token the
+    client created for them (`createMyPersonalAccessToken`), whichever of
+    the client's consents is revoked. A personal access token created from a
+    console session, or by another client, keeps working. Ending personal
+    access tokens records one `auth.token.revoked` event that names the
+    client.
 
     The client is asked for consent again at its next sign-in. An access token
     it already holds stays valid until it expires, within minutes. The user's
-    sessions are not touched, and neither is a personal access token the user
-    created through the client.
+    sessions are not touched.
 
     With `project_id`, the consent is revoked only when the session belongs to
     that project. Cookie requests follow the `sessionCookie` scheme's CSRF
@@ -25,7 +29,9 @@ delete:
     - $ref: ../../../../../components/parameters/session-project-id.yaml
   responses:
     '204':
-      description: The consent was revoked and its client's refresh tokens ended.
+      description: |
+        The consent was revoked, and its client's refresh tokens and the
+        personal access tokens it created ended.
     '401':
       description: Missing or invalid session token.
       content:

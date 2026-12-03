@@ -500,6 +500,12 @@ type TokenStatements interface {
 	// many. Expired records stay for the purge (ADR 095 §3), so the number
 	// counts only tokens that worked until this call.
 	DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error)
+	// DeletePersonalAccessTokensByClientID ends the personal access tokens
+	// of userID in projectID that clientID created and that have not expired
+	// at now, and answers how many. A PAT created from a Console session
+	// names no client and is never one of them; expired records stay for the
+	// purge.
+	DeletePersonalAccessTokensByClientID(ctx context.Context, projectID, userID, clientID string, now time.Time) (int64, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods

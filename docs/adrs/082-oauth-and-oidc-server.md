@@ -1077,9 +1077,11 @@ answered without interaction unless the client's identity can be assured.
   cookie only, as ending a session does, so no client revokes another's
   consent. Revoking deletes the consent and ends every
   refresh grant the client holds for that person, whichever API it named,
-  since a grant's row does not record its API, and every code it was
+  since a grant's row does not record its API, every code it was
   issued for the person and has not redeemed, which would otherwise buy a
-  token after the revoke. An access token already
+  token after the revoke, and every personal access token the client
+  created for the person that has not expired (ADR 095 §3, decided
+  2026-12-03). An access token already
   issued lives out its few minutes (ADR 037). The MCP endpoint offers the
   list as one tool to a person's token with `user.read`, and revoking as
   none.
@@ -1087,17 +1089,18 @@ answered without interaction unless the client's identity can be assured.
   someone else sets for the person (`setUserPassword`) is how they get back
   an account they lost today, so it revokes every consent of theirs, as
   revoking each would, in the same transaction: the clients' refresh
-  grants and unredeemed codes end, and each client is asked again. A
+  grants and unredeemed codes end, and each client is asked again. The
+  person's personal access tokens have already ended with the password
+  (ADR 095 §3). A
   password the person sets at sign-up is not one. A recovery flow that
   lets the person reset their own password must end their consents the
   same way when it is built. An ended session, a deleted client and the
   `session_id` a consent keeps end nothing yet.
 - **What a revoke does not end:** the person's session, and a personal
-  access token created through the client (ADR 095), which is the person's
-  own credential and outlives the client's access by design. Whether
-  revoking a consent should also revoke the tokens created under it is an
-  open question for ADR 095, which notes that nothing yet records which
-  client created one.
+  access token created from a Console session or by another client. A PAT
+  records the client that created it, and the PATs of the revoked client
+  end with its consent (ADR 095 §3): a person who stops trusting an app
+  leaves it no credential of theirs.
 - **What a customer gets.** The flow and the storage are shared, so a
   customer's third-party clients are remembered by the same rules, and its
   users list and revoke through the same me operations. The connected-apps

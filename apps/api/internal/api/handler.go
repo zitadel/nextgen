@@ -89,7 +89,7 @@ func NewHandler(
 	platformProjectID string,
 ) *Handler {
 	return &Handler{
-		consentService:        service.NewConsentService(pool),
+		consentService:        service.NewConsentService(pool, platformProjectID),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,

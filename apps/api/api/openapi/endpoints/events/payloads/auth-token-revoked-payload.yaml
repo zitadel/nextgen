@@ -2,14 +2,20 @@ title: AuthTokenRevokedPayload
 type: object
 description: |
   Payload for `auth.token.revoked` events. Empty for one revoked token and for
-  a session's tokens. When setting a person's password ended their personal
-  access tokens, one event stands for all of them and says so.
+  a session's tokens. When setting a person's password, or revoking their
+  consent to a client, ended their personal access tokens, one event stands
+  for all of them and says so.
 properties:
   reason:
     type: string
     enum:
       - password_set
-    description: Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+      - consent_revoked
+    description: |
+      Why the tokens ended, for personal access tokens: `password_set` when a
+      password set ended all of the person's, `consent_revoked` when the person
+      revoked their consent to the client that created them, which the event's
+      `client_id` names. No other event has it.
   type:
     type: string
     enum:

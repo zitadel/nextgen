@@ -11030,11 +11030,13 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so.
+// When setting a person's password, or revoking their consent to a client, ended their personal access
+// tokens, one event stands for all of them and says so.
 // Ref: #
 type AuthTokenRevokedPayload struct {
-	// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+	// Why the tokens ended, for personal access tokens: `password_set` when a password set ended all of
+	// the person's, `consent_revoked` when the person revoked their consent to the client that created
+	// them, which the event's `client_id` names. No other event has it.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -11072,17 +11074,21 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 	s.Count = val
 }
 
-// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+// Why the tokens ended, for personal access tokens: `password_set` when a password set ended all of
+// the person's, `consent_revoked` when the person revoked their consent to the client that created
+// them, which the event's `client_id` names. No other event has it.
 type AuthTokenRevokedPayloadReason string
 
 const (
-	AuthTokenRevokedPayloadReasonPasswordSet AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonPasswordSet    AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonConsentRevoked AuthTokenRevokedPayloadReason = "consent_revoked"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
 func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason {
 	return []AuthTokenRevokedPayloadReason{
 		AuthTokenRevokedPayloadReasonPasswordSet,
+		AuthTokenRevokedPayloadReasonConsentRevoked,
 	}
 }
 
@@ -11090,6 +11096,8 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonConsentRevoked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11101,6 +11109,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 	switch AuthTokenRevokedPayloadReason(data) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthTokenRevokedPayloadReasonConsentRevoked:
+		*s = AuthTokenRevokedPayloadReasonConsentRevoked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109283,6 +109294,7 @@ type RevokeMyConsentErrorResponse struct {
 	AuthCsrfInvalid     AuthCsrfInvalid
 	AuthUnauthorized    AuthUnauthorized
 	ConsentNotFound     ConsentNotFound
+	EvtInvalid          EvtInvalid
 	Internal            Internal
 	NotImplemented      NotImplemented
 	ReqInvalid          ReqInvalid
@@ -109298,6 +109310,7 @@ const (
 	AuthCsrfInvalidRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "auth.csrf_invalid"
 	AuthUnauthorizedRevokeMyConsentErrorResponse    RevokeMyConsentErrorResponseType = "auth.unauthorized"
 	ConsentNotFoundRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "consent.not_found"
+	EvtInvalidRevokeMyConsentErrorResponse          RevokeMyConsentErrorResponseType = "evt.invalid"
 	InternalRevokeMyConsentErrorResponse            RevokeMyConsentErrorResponseType = "internal"
 	NotImplementedRevokeMyConsentErrorResponse      RevokeMyConsentErrorResponseType = "not_implemented"
 	ReqInvalidRevokeMyConsentErrorResponse          RevokeMyConsentErrorResponseType = "req.invalid"
@@ -109318,6 +109331,11 @@ func (s RevokeMyConsentErrorResponse) IsAuthUnauthorized() bool {
 // IsConsentNotFound reports whether RevokeMyConsentErrorResponse is ConsentNotFound.
 func (s RevokeMyConsentErrorResponse) IsConsentNotFound() bool {
 	return s.Type == ConsentNotFoundRevokeMyConsentErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyConsentErrorResponse is EvtInvalid.
+func (s RevokeMyConsentErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyConsentErrorResponse
 }
 
 // IsInternal reports whether RevokeMyConsentErrorResponse is Internal.
@@ -109405,6 +109423,27 @@ func (s RevokeMyConsentErrorResponse) GetConsentNotFound() (v ConsentNotFound, o
 func NewConsentNotFoundRevokeMyConsentErrorResponse(v ConsentNotFound) RevokeMyConsentErrorResponse {
 	var s RevokeMyConsentErrorResponse
 	s.SetConsentNotFound(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyConsentErrorResponse to EvtInvalid.
+func (s *RevokeMyConsentErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyConsentErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyConsentErrorResponse is EvtInvalid.
+func (s RevokeMyConsentErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyConsentErrorResponse(v EvtInvalid) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetEvtInvalid(v)
 	return s
 }
 

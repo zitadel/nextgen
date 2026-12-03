@@ -84,8 +84,10 @@ policy later.
 - It cannot be extended. A person replaces a PAT by creating another and
   revoking the old one.
 - A PAT also stops working when it is revoked, when its owner's password is
-  set (below), when its owner is deleted (the record goes with the user), and
-  while its owner is not `active` (suspended, deactivated, pending purge).
+  set (below), when its owner revokes their consent to the client that
+  created it (below), when its owner is deleted (the record goes with the
+  user), and while its owner is not `active` (suspended, deactivated, pending
+  purge).
 - **Setting the owner's password ends their PATs**, in the transaction that
   stores the password (decided 2026-12-02, see Risks). A person, or an
   administrator for them, sets a new password when they fear someone else
@@ -147,6 +149,25 @@ policy later.
     also what an intruder does, so ending PATs on it would protect nobody and
     break jobs. Giving such an account a password is a password set, and
     ends them.
+- **Revoking a consent ends the PATs its client created** (decided
+  2026-12-03). `revokeMyConsent` (ADR 082, amendment of 2026-12-02) ends,
+  in its transaction, every PAT of the person whose record names the
+  consent's client, as it ends the client's refresh grants: by client, so
+  revoking any one of the client's consents ends all of them. A person who
+  stops trusting an app would otherwise leave it holding a credential that
+  works for up to 90 days.
+  - It ends the PATs that have not expired and records one
+    `auth.token.revoked` for them (§6). A PAT created from a Console session
+    names no client, and one created by another client names that one:
+    neither ends.
+  - A password set for the person revokes every consent of theirs, after it
+    has ended all their PATs in the same transaction, so the consents find
+    none left and record no second event.
+  - It runs only in the project whose people hold PATs (§1); revoking a
+    consent anywhere else costs no statement.
+  - An access token the client already holds lives out its few minutes
+    (ADR 082) and can still create a PAT in that time; only the session
+    revokes a consent, and nothing ends that token sooner.
 - A person holds at most 50 PATs that have not expired; creating one more is
   refused until they revoke one. Expired records stay until a purge, which
   is a follow-up, and are not counted.
@@ -216,11 +237,11 @@ policy later.
 - **The client is recorded.** The record and its `auth.token.issued` event
   name the client of the token that created it (`client_id`), and a list
   answers it. A Console session's PAT names none.
-- **A PAT outlives its client's grant.** It is meant to outlive the session
-  and the client that made it: that is why it exists. Its own expiry and
-  revocation end it, and the list shows which client made each. There is no
-  operation yet that ends one client's grant; when there is, ending the PATs
-  it created as well is a small change.
+- **A PAT outlives the session that made it, not its client's consent.** It
+  is meant to outlive the session and the client's tokens: that is why it
+  exists. Its own expiry and revocation end it, and the list shows which
+  client made each. Revoking the person's consent to that client ends it
+  too (§3), as it ends the client's refresh grants.
 - **The CLI signs in as the server's own client.** `zitadel login` presents
   `<platform issuer>/cli-client.json` as its client ID (ADR 082 §9). The
   platform issuer serves that document and answers that one URL from
@@ -266,6 +287,10 @@ policy later.
   (`personal_access_token`) and `count`, the number of unexpired PATs that
   ended. So "why did the job's token stop working" is answered by one event
   beside the `auth.factor.password.set`.
+- A revoked consent that ends the PATs its client created (§3) records the
+  same event with `reason` `consent_revoked`, and the consent's client as
+  `client_id`, as the `auth.token.revoked` of a refresh grant names the
+  grant's client.
 - Every event of a call made with a PAT names the owner as `actor_id`, the
   owner's kind (`human`) as `actor_type`, the PAT's id as `token_id`, and
   `pat_shared` as `delegation_type`. So "what did this PAT do" is a filter on
@@ -310,7 +335,8 @@ policy only if PATs are opened to customer projects.
 
 | Open point | Today's default |
 | --- | --- |
-| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions and OAuth grants are not ended. |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions are not ended; the person's consents, and with them the clients' OAuth grants, end by ADR 082's amendment of 2026-12-02. |
+| What revoking a consent ends | The client's refresh grants and unredeemed codes (ADR 082), and every unexpired PAT the client created for the person (§3). The person's sessions, the client's access tokens and the person's other PATs are not ended. |
 | How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
 | Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
 | Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |
@@ -419,6 +445,7 @@ would outlive a role the owner lost.
 - The API reference for the three operations and for `setUserPassword`,
   which now says what it ends; the guide for an agent's credential.
 - `docs/design/api/events-catalog.md`: the `auth.token.revoked` of a password
-  set, and its payload.
+  set and of a revoked consent, and its payload.
+- ADR 082's amendment of 2026-12-02: what revoking a consent ends.
 - `docs/design/api/identity-model.md`: PATs belong to a person, per this ADR.
 - `apps/cli/skills/zitadel-cli/SKILL.md`, once the CLI creates or uses a PAT.

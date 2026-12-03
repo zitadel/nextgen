@@ -115,7 +115,8 @@ are not inputs to the live risk evaluator
   the client themselves: `auth.request.created` the client the request names,
   `auth.request.exchange.failed` the client that presented the code, and the
   `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the
-  grant's client. A filter on `client_id` then finds an application's tokens
+  grant's client, and the `auth.token.revoked` of the personal access tokens
+  a revoked consent ended the consent's client. A filter on `client_id` then finds an application's tokens
   beside the requests they authenticated.
 - Tokens: `token_id` is the credential the request presented, on every event,
   and never the token an event is about; that one is `entity_id`. An export
@@ -229,6 +230,7 @@ tracked below.
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
+| A revoked consent ended the personal access tokens its client created for the person (`ConsentService.RevokeMine`, and each consent a password set for the person ends; ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`consent_revoked`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `client_id` to the consent's client, `entity_id` empty |
 | Session delete token peers (`DeleteTokensBySessionID`, `DeleteRefreshGrantsBySessionID`; ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired, or its session or user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |

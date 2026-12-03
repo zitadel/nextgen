@@ -65,6 +65,8 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 If a PAT leaks, revoke it at once. Deactivating your account ends all of them.
 
+Revoking your consent to a client (`revokeMyConsent`, `DELETE /users/me/consents/{consent_id}`) also ends every PAT that client created for you, so an agent you stop trusting keeps no credential of yours. PATs you created from a console session or through another client keep working. An `auth.token.revoked` event with `reason` `consent_revoked`, a `count` and the client as `client_id` records how many ended.
+
 ## A new password ends your PATs
 
 When your password is set, every PAT of yours that has not expired stops working at once. Someone who got into your account and created a PAT loses it when you get a new password.

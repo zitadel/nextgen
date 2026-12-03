@@ -2354,6 +2354,45 @@ func (c *MockAllStatementsDeleteOriginByPatternCall) DoAndReturn(f func(context.
 	return c
 }
 
+// DeletePersonalAccessTokensByClientID mocks base method.
+func (m *MockAllStatements) DeletePersonalAccessTokensByClientID(ctx context.Context, projectID, userID, clientID string, now time.Time) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeletePersonalAccessTokensByClientID", ctx, projectID, userID, clientID, now)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeletePersonalAccessTokensByClientID indicates an expected call of DeletePersonalAccessTokensByClientID.
+func (mr *MockAllStatementsMockRecorder) DeletePersonalAccessTokensByClientID(ctx, projectID, userID, clientID, now any) *MockAllStatementsDeletePersonalAccessTokensByClientIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePersonalAccessTokensByClientID", reflect.TypeOf((*MockAllStatements)(nil).DeletePersonalAccessTokensByClientID), ctx, projectID, userID, clientID, now)
+	return &MockAllStatementsDeletePersonalAccessTokensByClientIDCall{Call: call}
+}
+
+// MockAllStatementsDeletePersonalAccessTokensByClientIDCall wrap *gomock.Call
+type MockAllStatementsDeletePersonalAccessTokensByClientIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeletePersonalAccessTokensByClientIDCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeletePersonalAccessTokensByClientIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeletePersonalAccessTokensByClientIDCall) Do(f func(context.Context, string, string, string, time.Time) (int64, error)) *MockAllStatementsDeletePersonalAccessTokensByClientIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeletePersonalAccessTokensByClientIDCall) DoAndReturn(f func(context.Context, string, string, string, time.Time) (int64, error)) *MockAllStatementsDeletePersonalAccessTokensByClientIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeletePersonalAccessTokensByUserID mocks base method.
 func (m *MockAllStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
 	m.ctrl.T.Helper()
@@ -11440,6 +11479,45 @@ func (c *MockTokenStatementsCreateTokenCall) Do(f func(context.Context, *domain.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTokenStatementsCreateTokenCall) DoAndReturn(f func(context.Context, *domain.Token) error) *MockTokenStatementsCreateTokenCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeletePersonalAccessTokensByClientID mocks base method.
+func (m *MockTokenStatements) DeletePersonalAccessTokensByClientID(ctx context.Context, projectID, userID, clientID string, now time.Time) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeletePersonalAccessTokensByClientID", ctx, projectID, userID, clientID, now)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeletePersonalAccessTokensByClientID indicates an expected call of DeletePersonalAccessTokensByClientID.
+func (mr *MockTokenStatementsMockRecorder) DeletePersonalAccessTokensByClientID(ctx, projectID, userID, clientID, now any) *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePersonalAccessTokensByClientID", reflect.TypeOf((*MockTokenStatements)(nil).DeletePersonalAccessTokensByClientID), ctx, projectID, userID, clientID, now)
+	return &MockTokenStatementsDeletePersonalAccessTokensByClientIDCall{Call: call}
+}
+
+// MockTokenStatementsDeletePersonalAccessTokensByClientIDCall wrap *gomock.Call
+type MockTokenStatementsDeletePersonalAccessTokensByClientIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall) Return(arg0 int64, arg1 error) *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall) Do(f func(context.Context, string, string, string, time.Time) (int64, error)) *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall) DoAndReturn(f func(context.Context, string, string, string, time.Time) (int64, error)) *MockTokenStatementsDeletePersonalAccessTokensByClientIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

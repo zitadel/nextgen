@@ -488,3 +488,62 @@ func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
 		assert.Zero(t, again, "ending them again ends none")
 	})
 }
+
+// TestTokenStatements_DeletePersonalAccessTokensByClientID pins what revoking
+// a consent relies on (ADR 095 §3): it ends the person's personal access
+// tokens that the consent's client created and that have not expired, says
+// how many, and leaves the person's other PATs, those a Console session
+// created (no client) included, and everyone else's.
+func TestTokenStatements_DeletePersonalAccessTokensByClientID(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		newUser := func(label string) string {
+			userID := "usr-pat-client-" + label + "-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "PAT "+label)))
+			return userID
+		}
+		owner, other := newUser("owner"), newUser("other")
+		const client, otherClient = "https://agent.example/client.json", "client_cli"
+
+		now := time.Now().UTC()
+		newPAT := func(userID, clientID string, expiresAt time.Time) *domain.Token {
+			tok := &domain.Token{
+				ProjectID:  projectID,
+				UserID:     userID,
+				Type:       domain.TokenTypePersonalAccessToken,
+				Name:       "CI",
+				Scope:      []string{"user.read"},
+				ExpiresAt:  &expiresAt,
+				SecretHash: domain.HashSecret(uniqueSuffix(t)),
+				ClientID:   clientID,
+			}
+			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
+			t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })
+			return tok
+		}
+		live := []*domain.Token{newPAT(owner, client, now.Add(time.Hour)), newPAT(owner, client, now.Add(48*time.Hour))}
+		kept := map[string]*domain.Token{
+			"an expired PAT of the client stays for the purge": newPAT(owner, client, now.Add(-time.Hour)),
+			"a PAT a Console session created names no client":  newPAT(owner, "", now.Add(time.Hour)),
+			"a PAT another client created":                     newPAT(owner, otherClient, now.Add(time.Hour)),
+			"another person's PAT from the same client":        newPAT(other, client, now.Add(time.Hour)),
+		}
+
+		ended, err := d.stmts.DeletePersonalAccessTokensByClientID(t.Context(), projectID, owner, client, now)
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, ended, "only the client's tokens that still worked are counted")
+
+		for _, tok := range live {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "a live PAT the client created is gone")
+		}
+		for label, tok := range kept {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.NoError(t, err, label)
+		}
+
+		again, err := d.stmts.DeletePersonalAccessTokensByClientID(t.Context(), projectID, owner, client, now)
+		require.NoError(t, err)
+		assert.Zero(t, again, "ending them again ends none")
+	})
+}

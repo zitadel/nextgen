@@ -118,10 +118,10 @@ type AuthTokenIssuedPayload struct {
 }
 
 // AuthTokenRevokedPayload is empty for one revoked token. When a password
-// set ended a person's personal access tokens (ADR 095 §3) it says so: one
-// event stands for all of them, and names how many.
+// set (ADR 095 §3) or a revoked consent ended a person's personal access
+// tokens it says so: one event stands for all of them, and names how many.
 type AuthTokenRevokedPayload struct {
-	// Reason is why the tokens ended: "password_set".
+	// Reason is why the tokens ended: "password_set" or "consent_revoked".
 	Reason string `json:"reason,omitempty"`
 	// Type is the kind of token that ended: "personal_access_token".
 	Type string `json:"type,omitempty"`
@@ -132,6 +132,11 @@ type AuthTokenRevokedPayload struct {
 // AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
 // person's personal access tokens when their password is set.
 const AuthTokenRevokedReasonPasswordSet = "password_set"
+
+// AuthTokenRevokedReasonConsentRevoked is the reason of the event that ends
+// the personal access tokens a client created for a person when the person
+// revokes their consent to that client.
+const AuthTokenRevokedReasonConsentRevoked = "consent_revoked"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`
