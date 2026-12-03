@@ -7,8 +7,8 @@ import (
 	"unicode"
 )
 
-// SearchEntry is what search finds a team, a user schema, a flow definition or
-// an identity provider connection by (ADR 087 §5): the names a person knows it
+// SearchEntry is what search finds a team, a user schema, a flow definition,
+// an identity provider connection or an application by (ADR 087 §5): the names a person knows it
 // by, and the reference a search answers with. The storage writes it in the
 // transaction that writes the resource, one row per text of
 // [SearchEntry.Texts], so a search reads one range of one index whatever the
@@ -162,6 +162,25 @@ func IDPConnectionSearchEntry(connection *IDPConnection) SearchEntry {
 	}
 	if displayName != "" && displayName != connection.Slug {
 		entry.Subtitle = connection.Slug
+	}
+	return entry
+}
+
+// ApplicationSearchEntry is how search finds an application: by its slug and
+// by the name of its newest revision. A document that cannot be read still
+// leaves the slug to find it by.
+func ApplicationSearchEntry(application *Application) SearchEntry {
+	document, _ := ParseApplicationDocument(application.Document)
+	entry := SearchEntry{
+		ProjectID:  application.ProjectID,
+		Kind:       ResourceKindApplication,
+		Key:        application.ID,
+		ResourceID: application.ID,
+		Title:      cmp.Or(document.Name, application.Slug),
+		Names:      []string{application.Slug, document.Name},
+	}
+	if document.Name != "" && document.Name != application.Slug {
+		entry.Subtitle = application.Slug
 	}
 	return entry
 }

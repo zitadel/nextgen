@@ -37,6 +37,8 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					CorrelationID: "chain_authorize",
 					// The API the token is for; the cases below name none.
 					Resource: "https://zitadel.example.com/api/v1",
+					// The prompt the flow reads; the cases below send none.
+					Prompt: "login consent",
 				},
 			},
 			{

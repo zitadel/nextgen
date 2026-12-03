@@ -463,6 +463,18 @@ describe("variable get", () => {
         expect(result.stdout).not.toContain("\u001b");
       });
 
+      it("prints a value's line breaks on the same line, spelled out, for a person", async () => {
+        const app = await aSetUpApp();
+        expect(await app.setVariable("CERT", "line one\nline two")).toSucceed();
+
+        const result = await onTerminalReadingAFile(() => {
+          return app.getVariable("CERT", { json: false });
+        });
+
+        expect(result).toSucceed();
+        expect(result.stdout).toContain("line one\\x0aline two");
+      });
+
       it("draws the headline naming the variable it read", async () => {
         const app = await aSetUpApp();
         expect(await app.setVariable("FOO", "bar")).toSucceed();

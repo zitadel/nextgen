@@ -1762,7 +1762,7 @@ describe("search", () => {
     expect(asked).toContainEqual({ query: "sup", types: ["user"], limit_per_type: 5 });
     expect(asked).toContainEqual({
       query: "sup",
-      types: ["team", "schema", "flow_definition", "idp"],
+      types: ["team", "application", "schema", "flow_definition", "idp"],
       limit_per_type: 5,
     });
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
@@ -1872,6 +1872,13 @@ describe("search", () => {
         return HttpResponse.json({
           results: [
             {
+              type: "application",
+              id: "app_1",
+              project_id: "proj_1",
+              title: "Partner Checkout",
+              subtitle: "partner-shop",
+            },
+            {
               type: "schema",
               id: "sch_1",
               project_id: "proj_1",
@@ -1907,6 +1914,9 @@ describe("search", () => {
 
     expect(await dialog.findByRole("option", { name: /Partner Staff/ })).toHaveTextContent(
       "partner-user · console-dev",
+    );
+    expect(dialog.getByRole("option", { name: /Partner Checkout/ })).toHaveTextContent(
+      "partner-shop · console-dev",
     );
     expect(dialog.getByRole("option", { name: /partner-sign-in/ })).toHaveTextContent(
       "login · console-dev",
@@ -2582,11 +2592,18 @@ describe("search", () => {
     // Too short for users: one request without them.
     await userEvent.type(field, "su");
     await waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]?.types).toEqual(["team", "schema", "flow_definition", "idp"]);
+    expect(asked[0]?.types).toEqual(["team", "application", "schema", "flow_definition", "idp"]);
 
     await userEvent.type(field, "pp");
     await waitFor(() => expect(asked).toHaveLength(2));
-    expect(asked[1]?.types).toEqual(["user", "team", "schema", "flow_definition", "idp"]);
+    expect(asked[1]?.types).toEqual([
+      "user",
+      "team",
+      "application",
+      "schema",
+      "flow_definition",
+      "idp",
+    ]);
   });
 
   it("says more may match when a kind has more than the server read", async () => {

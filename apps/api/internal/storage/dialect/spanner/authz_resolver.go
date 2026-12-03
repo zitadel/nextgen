@@ -133,6 +133,25 @@ func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, para
 	return ok, nil
 }
 
+// CheckSessionUser implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	var c statementCompiler
+	authz.WriteCheckSessionUser(&c, spannerAuthzEnv(), params)
+	var ok bool
+	err := s.db.Query(ctx, c.statement(), func(iter *spanner.RowIterator) error {
+		var qErr error
+		ok, qErr = collectOneRow(iter, func(row *spanner.Row) (bool, error) {
+			var allowed bool
+			return allowed, row.Columns(&allowed)
+		})
+		return qErr
+	})
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return ok, nil
+}
+
 // ListAuthzObjectIDs implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error) {
 	var c statementCompiler

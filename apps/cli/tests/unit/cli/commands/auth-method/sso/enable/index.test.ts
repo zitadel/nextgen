@@ -30,7 +30,8 @@ import {
 import { usePlatformServer } from "@tests/helpers/platform-project";
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /**
