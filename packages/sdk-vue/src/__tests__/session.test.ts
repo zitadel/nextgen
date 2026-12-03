@@ -4,10 +4,10 @@ import { render, waitFor } from "@testing-library/vue";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
 import { describe, expect } from "vitest";
-import { createSSRApp, defineComponent, effectScope, h } from "vue";
+import { createSSRApp, defineComponent, effectScope, h, onMounted, shallowRef } from "vue";
 import { renderToString } from "vue/server-renderer";
 
-import { useSession } from "../index";
+import { type ZitadelSessionResult, useSession } from "../index";
 
 const PROJECT_ID = "vue-session";
 
@@ -33,12 +33,34 @@ const Name = defineComponent({
   },
 });
 
+const LateStatus = defineComponent({
+  setup() {
+    const late = shallowRef<ZitadelSessionResult | null>(null);
+    onMounted(() => {
+      late.value = useSession();
+    });
+    return () => {
+      return h("span", late.value?.status.value ?? "not called");
+    };
+  },
+});
+
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
     const { container, findByText, unmount } = render(Status);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+    unmount();
+  });
+
+  it("shows the session when it is called after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    const { findByText, unmount } = render(LateStatus);
+
+    expect(await findByText("authenticated")).toBeTruthy();
     unmount();
   });
 

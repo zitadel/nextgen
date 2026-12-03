@@ -12,6 +12,7 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelHookLifecycle,
   type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
 
@@ -25,8 +26,8 @@ type BoundResource<S> = {
 /**
  * Binds one store to Vue: each field as a ref, and `refresh`.
  *
- * Vue's lifecycle starts the binding's connection once the component is mounted, or at once in an
- * effect scope outside a component, and stops it when the scope is disposed.
+ * Vue's lifecycle connects the binding once the component is mounted, or at once when the component
+ * has already mounted or there is no component, and disconnects it when the scope is disposed.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -37,18 +38,21 @@ export function bindResource<S extends object>(
   store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, getCurrentScope() !== undefined);
-  const insideComponent = getCurrentInstance() !== null;
+  const instance = getCurrentInstance();
+  const lifecycle: ZitadelHookLifecycle = {
+    mounted: instance === null || instance.isMounted,
+    afterMount: (start) => {
+      onMounted(start);
+    },
+    onDispose: (stop) => {
+      onScopeDispose(stop);
+    },
+  };
   const binding = createResourceBinding(store);
-  const state = shallowReactive<S>({ ...binding.first(insideComponent) });
-  const connection = binding.open((snapshot) => {
+  const state = shallowReactive<S>({ ...binding.first(lifecycle) });
+  binding.attach(lifecycle, (snapshot) => {
     Object.assign(state, snapshot);
   });
-  if (insideComponent) {
-    onMounted(connection.start);
-  } else {
-    connection.start();
-  }
-  onScopeDispose(connection.stop);
   const fields = shallowReadonly(state);
   const result = { refresh: binding.refresh } as BoundResource<S>;
   for (const key of binding.fields) {

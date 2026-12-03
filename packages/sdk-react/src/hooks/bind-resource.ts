@@ -4,6 +4,7 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelHookLifecycle,
   type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
 
@@ -74,9 +75,9 @@ function insideComponent(): boolean {
 /**
  * Binds one store to React: its snapshot, and `refresh`.
  *
- * React's `useSyncExternalStore` is the framework's lifecycle here: it starts the binding's
- * connection when it subscribes and stops it when it unsubscribes, and it shows the binding's first
- * value while it hydrates.
+ * React's `useSyncExternalStore` is the framework's lifecycle here: it subscribes once the component
+ * has mounted, so the binding connects at once, and it unsubscribes when the component goes. It
+ * shows the binding's first value while it hydrates.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -90,14 +91,30 @@ export function useBindResource<S extends object>(
   const binding = useMemo(() => createResourceBinding(store), [store]);
   const subscribe = useCallback(
     (notify: () => void) => {
-      const connection = binding.open(() => {
+      const stops: (() => void)[] = [];
+      const lifecycle: ZitadelHookLifecycle = {
+        mounted: true,
+        afterMount: (start) => {
+          start();
+        },
+        onDispose: (stop) => {
+          stops.push(stop);
+        },
+      };
+      binding.attach(lifecycle, () => {
         notify();
       });
-      connection.start();
-      return connection.stop;
+      return () => {
+        for (const stop of stops) {
+          stop();
+        }
+      };
     },
     [binding],
   );
-  const state = useSyncExternalStore(subscribe, binding.snapshot, () => binding.first(true));
+  const serverSnapshot = useCallback(() => {
+    return binding.first({ mounted: false });
+  }, [binding]);
+  const state = useSyncExternalStore(subscribe, binding.snapshot, serverSnapshot);
   return useMemo(() => binding.result(state), [state, binding]);
 }

@@ -3,9 +3,10 @@ import { sessionStore } from "@zitadel/sdk-core/session";
 import { render, renderHook, waitFor } from "@solidjs/testing-library";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
+import { createSignal, onMount } from "solid-js";
 import { describe, expect } from "vitest";
 
-import { createSession } from "../index";
+import { type ZitadelSessionResult, createSession } from "../index";
 
 const PROJECT_ID = "solid-session";
 
@@ -27,12 +28,30 @@ function Name() {
   return <span>{session.session?.display ?? "…"}</span>;
 }
 
+function LateStatus() {
+  const [late, setLate] = createSignal<ZitadelSessionResult | null>(null);
+  onMount(() => {
+    setLate(createSession());
+  });
+  return <span>{late()?.status ?? "not called"}</span>;
+}
+
 describe("createSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
     const { container, findByText, unmount } = render(() => <Status />);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+    unmount();
+  });
+
+  it("shows the session when it is called after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    const { findByText, unmount } = render(() => <LateStatus />);
+
+    expect(await findByText("authenticated")).toBeTruthy();
     unmount();
   });
 

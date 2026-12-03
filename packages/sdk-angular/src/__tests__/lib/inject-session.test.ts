@@ -1,7 +1,15 @@
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
-import { ApplicationRef, Component } from "@angular/core";
+import {
+  afterNextRender,
+  ApplicationRef,
+  Component,
+  Injector,
+  inject,
+  runInInjectionContext,
+  signal,
+} from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
@@ -50,6 +58,25 @@ class StatusGroup {}
 })
 class NameGroup {}
 
+@Component({
+  selector: "test-late-status",
+  template: `<span data-testid="late">{{ late()?.status() ?? "not called" }}</span>`,
+})
+class LateStatus {
+  private readonly injector = inject(Injector);
+  protected readonly late = signal<ZitadelSessionResult | null>(null);
+
+  constructor() {
+    afterNextRender(() => {
+      this.late.set(
+        runInInjectionContext(this.injector, () => {
+          return injectSession();
+        }),
+      );
+    });
+  }
+}
+
 /**
  * `it` that tears down the components a test rendered once it ends, so no test sees another's.
  */
@@ -72,6 +99,17 @@ describe("injectSession()", () => {
     await waitFor(() => {
       fixture.detectChanges();
       expect(screen.getByTestId("status").textContent).toBe("unauthenticated");
+    });
+  });
+
+  it("shows the session when it is called after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const { fixture } = await render(LateStatus);
+
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("late").textContent).toBe("authenticated");
     });
   });
 

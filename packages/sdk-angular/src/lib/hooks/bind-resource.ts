@@ -11,6 +11,7 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelHookLifecycle,
   type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
 
@@ -38,9 +39,9 @@ function inInjectionContext(): boolean {
 /**
  * Binds one store to Angular: each field as a signal, and `refresh`.
  *
- * Angular's lifecycle starts the binding's connection after the next render, so a hydrating render
- * matches the server's markup, and stops it when the injection context is destroyed. A context
- * destroyed before that render leaves the connection stopped, so the late render connects nothing.
+ * Angular's lifecycle connects the binding after the next render, so a hydrating render matches the
+ * server's markup, and disconnects it when the injection context is destroyed. Angular renders again
+ * after a late call too, so the binding always waits for that render.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
@@ -50,15 +51,22 @@ export function bindResource<S extends object>(
   hook: string,
   store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
-  const insideComponent = inInjectionContext();
-  requireHookContext(hook, insideComponent);
+  requireHookContext(hook, inInjectionContext());
+  const destroyRef = inject(DestroyRef);
+  const lifecycle: ZitadelHookLifecycle = {
+    mounted: false,
+    afterMount: (start) => {
+      afterNextRender(start);
+    },
+    onDispose: (stop) => {
+      destroyRef.onDestroy(stop);
+    },
+  };
   const binding = createResourceBinding(store);
-  const state = signal<S>(binding.first(insideComponent));
-  const connection = binding.open((snapshot) => {
+  const state = signal<S>(binding.first(lifecycle));
+  binding.attach(lifecycle, (snapshot) => {
     state.set(snapshot);
   });
-  afterNextRender(connection.start);
-  inject(DestroyRef).onDestroy(connection.stop);
   const result = { refresh: binding.refresh } as BoundResource<S>;
   for (const key of binding.fields) {
     Object.defineProperty(result, key, {

@@ -113,34 +113,38 @@ export function resourceStore<K extends ZitadelResourceKind>(
 }
 
 /**
- * One subscription of a framework binding to its store, started and stopped by the framework's
- * lifecycle.
- *
- * It is the one place that decides what a subscription does: starting it subscribes and delivers
- * the current snapshot at once, starting it again does nothing, and once stopped it never starts,
- * so a lifecycle callback that runs after the component is gone connects nothing.
+ * The framework's component lifecycle, as a binding sees it. Each framework describes its own
+ * lifecycle in these three members, and sdk-core decides from them when a binding connects.
  *
  * @internal
  */
-export interface ZitadelResourceConnection {
+export interface ZitadelHookLifecycle {
   /**
-   * Subscribes to the store and delivers its current snapshot. It does nothing when the connection
-   * already runs or has been stopped.
+   * Whether the component has already mounted, or there is no component to wait for. A hook called
+   * after the mount, or outside a component, shows the store's answer at once, because its framework
+   * never runs a mount callback registered that late.
    */
-  start(): void;
+  readonly mounted: boolean;
   /**
-   * Unsubscribes, if the connection runs, and keeps it from starting later.
+   * Runs the callback once the component is mounted.
+   *
+   * @param start - The callback that connects the binding.
    */
-  stop(): void;
+  afterMount(start: () => void): void;
+  /**
+   * Runs the callback when the component goes.
+   *
+   * @param stop - The callback that disconnects the binding.
+   */
+  onDispose(stop: () => void): void;
 }
 
 /**
  * The lifecycle every framework binding shares, so each binding is only glue around it.
  *
- * A framework binding asks it for the first value to render, opens one connection per component
- * and starts and stops it with the framework's lifecycle, builds one reactive field per entry of
- * `fields`, and returns `result` of the snapshot. A store has one answer for the page, so there is
- * nothing to look up.
+ * A framework binding describes its lifecycle as a {@link ZitadelHookLifecycle}, asks the binding
+ * for the first value to render, attaches the binding to the lifecycle, and returns `result` of the
+ * snapshot. A store has one answer for the page, so there is nothing to look up.
  *
  * @typeParam S - The snapshot of the resource.
  * @internal
@@ -161,15 +165,14 @@ export interface ZitadelResourceBinding<S extends object> {
    */
   snapshot(): S;
   /**
-   * Returns the value a binding shows before its connection delivers one. Inside a component it is
-   * the server's snapshot, so a hydrating render matches the server's markup, and the store's answer
-   * follows once the component is mounted. Outside a component nothing hydrates, so it is the
-   * store's current answer.
+   * Returns the value a binding shows before it is connected. Before the component mounts it is the
+   * server's snapshot, so a hydrating render matches the server's markup. Once the component has
+   * mounted, or outside a component, nothing hydrates, so it is the store's current answer.
    *
-   * @param insideComponent - Whether the binding is made inside a component.
+   * @param lifecycle - Whether the component has mounted.
    * @returns The snapshot to show first.
    */
-  first(insideComponent: boolean): S;
+  first(lifecycle: Pick<ZitadelHookLifecycle, "mounted">): S;
   /**
    * Subscribes the listener to the store's changes and returns the function that unsubscribes. The
    * listener is not called on connect; call it yourself for the current snapshot.
@@ -179,12 +182,14 @@ export interface ZitadelResourceBinding<S extends object> {
    */
   connect(listener: (snapshot: S) => void): () => void;
   /**
-   * Opens a connection that delivers every snapshot to `update`, once the framework starts it.
+   * Connects `update` to the store for as long as the component lives. It connects at once when the
+   * component has mounted, and otherwise once it mounts. It disconnects when the component goes, and
+   * a component that goes before it mounts never connects.
    *
-   * @param update - Called with the current snapshot on start, and with each change after.
-   * @returns The connection, not yet started.
+   * @param lifecycle - The framework's lifecycle.
+   * @param update - Called with the current snapshot on connect, and with each change after.
    */
-  open(update: (snapshot: S) => void): ZitadelResourceConnection;
+  attach(lifecycle: ZitadelHookLifecycle, update: (snapshot: S) => void): void;
   /**
    * Returns what the hook hands to the app for a snapshot: the snapshot and `refresh`.
    *
@@ -222,26 +227,35 @@ export function createResourceBinding<S extends object>(
     initial,
     fields: Object.keys(initial) as (keyof S)[],
     snapshot,
-    first: (insideComponent) => {
-      return insideComponent ? initial : snapshot();
+    first: (lifecycle) => {
+      if (lifecycle.mounted) {
+        return snapshot();
+      }
+      return initial;
     },
     connect,
-    open: (update) => {
+    attach: (lifecycle, update) => {
+      // Once stopped, the connection never starts, so a mount that comes after the component went
+      // connects nothing.
       const link: { disconnect?: () => void; stopped: boolean } = { stopped: false };
-      return {
-        start: () => {
-          if (link.stopped || link.disconnect) {
-            return;
-          }
-          link.disconnect = connect(update);
-          update(snapshot());
-        },
-        stop: () => {
-          link.stopped = true;
-          link.disconnect?.();
-          link.disconnect = undefined;
-        },
+      const start = (): void => {
+        if (link.stopped || link.disconnect) {
+          return;
+        }
+        link.disconnect = connect(update);
+        update(snapshot());
       };
+      const stop = (): void => {
+        link.stopped = true;
+        link.disconnect?.();
+        link.disconnect = undefined;
+      };
+      if (lifecycle.mounted) {
+        start();
+      } else {
+        lifecycle.afterMount(start);
+      }
+      lifecycle.onDispose(stop);
     },
     result: (current) => {
       return { ...current, refresh };

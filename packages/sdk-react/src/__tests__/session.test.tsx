@@ -3,7 +3,7 @@ import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect } from "vitest";
 
@@ -28,12 +28,35 @@ function Name() {
   return <span>{session?.display ?? "…"}</span>;
 }
 
+function LateStatus() {
+  const [late, setLate] = useState("not called");
+  useEffect(() => {
+    try {
+      // biome-ignore lint/correctness/useHookAtTopLevel: the test calls the hook where React forbids it, to check the refusal.
+      setLate(useSession().status);
+    } catch (error) {
+      setLate((error as { code?: string }).code ?? String(error));
+    }
+  }, []);
+  return <span>{late}</span>;
+}
+
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
     const { container, findByText, unmount } = render(<Status />);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+    unmount();
+  });
+
+  it("refuses a call made after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    const { findByText, unmount } = render(<LateStatus />);
+
+    expect(await findByText("E_ZITADEL_HOOK_OUTSIDE_COMPONENT")).toBeTruthy();
     unmount();
   });
 

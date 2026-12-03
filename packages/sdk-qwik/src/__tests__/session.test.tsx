@@ -6,7 +6,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 import { describe, expect } from "vitest";
 
-import { SessionHarness } from "./session-harness";
+import { LateSessionHarness, SessionHarness } from "./session-harness";
 
 const PROJECT_ID = "qwik-session";
 
@@ -58,6 +58,19 @@ describe("useSession()", () => {
 
     expect(host.querySelector("[data-first]")?.textContent).toBe("loading");
     await expect.poll(() => status(host)).toBe("unauthenticated");
+  });
+
+  it("refuses a call made after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    pages.push(await render(host, <LateSessionHarness />));
+
+    await expect
+      .poll(() => host.querySelector("[data-late]")?.textContent)
+      .toBe("E_ZITADEL_HOOK_OUTSIDE_COMPONENT");
   });
 
   it("shows the same status in every component", async () => {

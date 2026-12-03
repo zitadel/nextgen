@@ -4,6 +4,7 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  type ZitadelHookLifecycle,
   type ZitadelResourceRefresh,
   type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
@@ -30,9 +31,9 @@ function insideComponent(): boolean {
  * Binds one store to Svelte: a readable of the snapshot, with `refresh` on each value.
  *
  * @remarks
- * The readable's start and stop are the framework's lifecycle: the first subscriber starts the
- * binding's connection and the last one stops it. Inside a component the first value is the loading
- * snapshot, the one the server rendered, and the connection starts a microtask later, so hydration
+ * The readable's start and stop are the framework's lifecycle: the first subscriber connects the
+ * binding and the last one disconnects it. Inside a component the first value is the loading
+ * snapshot, the one the server rendered, and the binding connects a microtask later, so hydration
  * matches the server's markup. Outside a component nothing hydrates, so a subscriber, and a one-shot
  * `get()`, receives the store's current answer at once.
  *
@@ -45,21 +46,32 @@ export function bindResource<S extends object>(
   store: ZitadelBindableStore<S>,
 ): Readable<ZitadelResourceResult<S>> & ZitadelResourceRefresh<S> {
   requireHookContext(hook);
-  const hydrating = insideComponent();
+  const mounted = !insideComponent();
   const binding = createResourceBinding(store);
-  const state = readable<S>(binding.first(hydrating), (set) => {
-    const connection = binding.open(set);
-    if (hydrating) {
-      queueMicrotask(connection.start);
-    } else {
-      connection.start();
-    }
-    return connection.stop;
+  const state = readable<S>(binding.first({ mounted }), (set) => {
+    const stops: (() => void)[] = [];
+    const lifecycle: ZitadelHookLifecycle = {
+      mounted,
+      afterMount: (start) => {
+        queueMicrotask(start);
+      },
+      onDispose: (stop) => {
+        stops.push(stop);
+      },
+    };
+    binding.attach(lifecycle, set);
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   });
   const { subscribe } = derived<Readable<S>, ZitadelResourceResult<S>>(
     state,
-    (snapshot) => binding.result(snapshot),
-    binding.result(binding.first(hydrating)),
+    (snapshot) => {
+      return binding.result(snapshot);
+    },
+    binding.result(binding.first({ mounted })),
   );
   return { subscribe, refresh: binding.refresh };
 }

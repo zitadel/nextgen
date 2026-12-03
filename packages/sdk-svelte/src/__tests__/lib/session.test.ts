@@ -2,9 +2,11 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
+import { mount, unmount } from "svelte";
 import { describe, expect } from "vitest";
 
 import { zitadelSession } from "../../lib/hooks/session";
+import LateSessionHarness from "./LateSessionHarness.svelte";
 
 const PROJECT_ID = "svelte-session";
 
@@ -27,6 +29,19 @@ describe("zitadelSession()", () => {
     expect(statuses).toEqual(["loading"]);
     await expect.poll(() => statuses.at(-1)).toBe("unauthenticated");
     unsubscribe();
+  });
+
+  it("shows the session when it is called after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    const app = mount(LateSessionHarness, { target: host, props: {} });
+
+    await expect.poll(() => host.textContent).toBe("authenticated");
+    unmount(app);
+    host.remove();
   });
 
   it("shows the same status in every component", async () => {

@@ -13,7 +13,7 @@ import {
   createResourceBinding,
   requireHookContext,
   resourceStore,
-  type ZitadelResourceConnection,
+  type ZitadelHookLifecycle,
   type ZitadelResourceKind,
   type ZitadelResourceResult,
   type ZitadelResourceSnapshots,
@@ -37,36 +37,48 @@ function insideComponent(): boolean {
 }
 
 /**
- * Starts the component's connection, once per component and only in the browser, and registers the
- * cleanup that stops it. The connection is kept after it stops, so a task that runs after the
- * component is gone finds it stopped and connects nothing.
+ * Connects the component's binding, once per component and only in the browser, and registers the
+ * cleanup that disconnects it. A Qwik task runs once the component is mounted, so the binding
+ * connects at once. The disconnect is kept after it runs, so a task that runs after the component is
+ * gone finds the binding attached and connects nothing.
  *
  * @param kind - Which resource's store to connect.
- * @param connection - The component's connection, if one was opened.
+ * @param detach - The component's disconnect, once the binding is attached.
  * @param state - The Qwik store that receives each snapshot.
  * @param cleanup - Registers the function that runs when the component goes.
  */
 function attachConnection<K extends ZitadelResourceKind>(
   kind: K,
-  connection: Signal<NoSerialize<ZitadelResourceConnection> | undefined>,
+  detach: Signal<NoSerialize<() => void> | undefined>,
   state: ZitadelResourceResult<ZitadelResourceSnapshots[K]>,
   cleanup: (callback: () => void) => void,
 ): void {
   if (typeof window === "undefined") {
     return;
   }
-  if (!connection.value) {
-    const binding = createResourceBinding(resourceStore(kind));
-    connection.value = noSerialize(
-      binding.open((snapshot) => {
-        Object.assign(state, snapshot);
-      }),
-    );
+  if (!detach.value) {
+    const stops: (() => void)[] = [];
+    const lifecycle: ZitadelHookLifecycle = {
+      mounted: true,
+      afterMount: (start) => {
+        start();
+      },
+      onDispose: (stop) => {
+        stops.push(stop);
+      },
+    };
+    createResourceBinding(resourceStore(kind)).attach(lifecycle, (snapshot) => {
+      Object.assign(state, snapshot);
+    });
+    detach.value = noSerialize(() => {
+      for (const stop of stops) {
+        stop();
+      }
+    });
   }
-  const current = connection.value;
-  current?.start();
+  const current = detach.value;
   cleanup(() => {
-    current?.stop();
+    current?.();
   });
 }
 
@@ -88,25 +100,25 @@ export function useBindResource<K extends ZitadelResourceKind>(
 ): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
   requireHookContext(hook, insideComponent());
   const binding = createResourceBinding(resourceStore(kind));
-  // The connection, kept out of serialization so only the browser holds it.
-  const connection = useSignal<NoSerialize<ZitadelResourceConnection>>();
+  // The binding's disconnect, kept out of serialization so only the browser holds it.
+  const detach = useSignal<NoSerialize<() => void>>();
   const refresh = $(() => {
     return createResourceBinding(resourceStore(kind)).refresh();
   });
   const state = useStore<ZitadelResourceResult<ZitadelResourceSnapshots[K]>>(
-    { ...binding.result(binding.first(true)), refresh },
+    { ...binding.result(binding.first({ mounted: false })), refresh },
     { deep: false },
   );
   // The subscription starts in the browser only, so the server render stays `loading` and reads nothing.
   // The task connects during the first render, before the page can be removed. The visible task
   // connects a resumed page, where the first render ran on the server.
   useTask$(({ cleanup }) => {
-    attachConnection(kind, connection, state, cleanup);
+    attachConnection(kind, detach, state, cleanup);
   });
   // biome-ignore lint/correctness/noQwikUseVisibleTask: a resumed page ran its first render on the server, where no task runs, so the visible task connects it.
   useVisibleTask$(
     ({ cleanup }) => {
-      attachConnection(kind, connection, state, cleanup);
+      attachConnection(kind, detach, state, cleanup);
     },
     { strategy: "document-ready" },
   );
