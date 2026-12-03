@@ -10,6 +10,7 @@ import type { GlobalOptions } from "@/cli/core";
 import { Telemetry, type TelemetryDeps } from "@/lib/telemetry";
 import { DO_NOT_TRACK, ZITADEL_TELEMETRY } from "@/lib/telemetry/consent";
 import { markNoticed, profileDue } from "@/lib/telemetry/identity";
+import { SignedInUser } from "@/cli/telemetry/signed-in-user";
 import type { RunWatcher } from "@/lib/wizard";
 
 import {
@@ -21,6 +22,8 @@ import {
   firstSeenProperties,
   FIRST_RUN_NOTICE,
   serverKindOf,
+  signedInProperties,
+  USER_HASH_KEY,
   vercelEventKeys,
 } from "./properties";
 
@@ -228,6 +231,20 @@ export function Telemetered<
     }
 
     /**
+     * The id of the user signed in to this run's server, for an enabled client. It is undefined when
+     * telemetry is off, when no sign-in is kept, or when the command has not resolved its server yet.
+     *
+     * @returns The user's id, or `undefined`.
+     */
+    private signedInId(): string | undefined {
+      const server = this.meta?.source;
+      if (this.reportClient?.enabled !== true || server === undefined) {
+        return undefined;
+      }
+      return SignedInUser.at(server, this.env).id();
+    }
+
+    /**
      * Reports the run as completed with its result.
      */
     protected override emit(result: CommandResult): JsonEnvelope {
@@ -237,6 +254,7 @@ export function Telemetered<
           ...this.reportFacts(),
           status: result.status,
           duration_ms: Date.now() - this.reportStartedAt,
+          ...signedInProperties(this.signedInId()),
         });
       });
 
@@ -261,6 +279,7 @@ export function Telemetered<
             reason: failure.code,
             exit_code: failure.exitCode,
             duration_ms: Date.now() - this.reportStartedAt,
+            ...signedInProperties(this.signedInId()),
           });
         });
       }
@@ -302,6 +321,7 @@ export function Telemetered<
         flag: reporting,
         debug: this.meta.debug,
         vercelKeys: vercelEventKeys((this.constructor as typeof Reporting).headline),
+        userKey: USER_HASH_KEY,
       });
       this.reportClient = client;
       if (!client.enabled) {

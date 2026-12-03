@@ -49,7 +49,7 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	send := func(t *testing.T, method, url string, body []byte, zflow string) (*http.Response, []byte) {
+	send := func(t *testing.T, method, url string, body []byte, cookie *http.Cookie) (*http.Response, []byte) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), method, url, bytes.NewReader(body))
 		require.NoError(t, err)
@@ -57,8 +57,8 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		if zflow != "" {
-			req.AddCookie(&http.Cookie{Name: "_zflow", Value: zflow})
+		if cookie != nil {
+			req.AddCookie(cookie)
 		}
 		resp, err := http.DefaultClient.Do(req)
 		require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 	}
 
 	current := server + client.PathPrefix + "/flows"
-	wantStart, wantStartBody := send(t, http.MethodPost, current, start, "")
+	wantStart, wantStartBody := send(t, http.MethodPost, current, start, nil)
 	require.Equal(t, http.StatusCreated, wantStart.StatusCode, string(wantStartBody))
 	assert.Empty(t, wantStart.Header.Get("Deprecation"))
 	assert.Empty(t, wantStart.Header.Values("Link"))
@@ -107,25 +107,25 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 				assert.Equal(t, tt.links, resp.Header.Values("Link"))
 			}
 
-			started, startedBody := send(t, http.MethodPost, tt.base+"/flow", start, "")
+			started, startedBody := send(t, http.MethodPost, tt.base+"/flow", start, nil)
 			require.Equal(t, wantStart.StatusCode, started.StatusCode, string(startedBody))
 			assert.Equal(t, step(t, wantStartBody), step(t, startedBody))
 			assert.Equal(t, wantStart.Header.Get("Cache-Control"), started.Header.Get("Cache-Control"))
 			deprecated(t, started)
-			id, zflow := flowID(t, startedBody), flowCookie(t, started)
+			id, cookie := flowID(t, startedBody), flowCookieFrom(t, started)
 
-			wantRender, wantRenderBody := send(t, http.MethodGet, current+"/"+id, nil, zflow)
+			wantRender, wantRenderBody := send(t, http.MethodGet, current+"/"+id, nil, cookie)
 			require.Equal(t, http.StatusOK, wantRender.StatusCode, string(wantRenderBody))
 			assert.Empty(t, wantRender.Header.Get("Deprecation"))
 			assert.Empty(t, wantRender.Header.Values("Link"))
-			rendered, renderedBody := send(t, http.MethodGet, tt.base+"/flow/"+id, nil, zflow)
+			rendered, renderedBody := send(t, http.MethodGet, tt.base+"/flow/"+id, nil, cookie)
 			require.Equal(t, wantRender.StatusCode, rendered.StatusCode, string(renderedBody))
 			assert.JSONEq(t, string(wantRenderBody), string(renderedBody))
 			assert.Equal(t, wantRender.Header.Get("Cache-Control"), rendered.Header.Get("Cache-Control"))
 			deprecated(t, rendered)
 
 			// A step, not an error: the submission reached the operation.
-			submitted, submittedBody := send(t, http.MethodPost, tt.base+"/flow/"+id+"/submit", submission, zflow)
+			submitted, submittedBody := send(t, http.MethodPost, tt.base+"/flow/"+id+"/submit", submission, cookie)
 			var answered api.FlowResponse
 			require.NoError(t, answered.UnmarshalJSON(submittedBody), string(submittedBody))
 			assert.Equal(t, wantStart.Header.Get("Cache-Control"), submitted.Header.Get("Cache-Control"))
@@ -133,7 +133,7 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 			deprecated(t, submitted)
 
 			// A method the old path's operations do not take names none.
-			refused, refusedBody := send(t, http.MethodGet, tt.base+"/flow", nil, "")
+			refused, refusedBody := send(t, http.MethodGet, tt.base+"/flow", nil, nil)
 			assert.Equal(t, http.StatusMethodNotAllowed, refused.StatusCode, string(refusedBody))
 			assert.Empty(t, refused.Header.Get("Deprecation"))
 			assert.Empty(t, refused.Header.Values("Link"))

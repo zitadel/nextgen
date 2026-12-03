@@ -212,7 +212,7 @@ func TestFlowAuthRequests_RememberedConsentAsksAgain(t *testing.T) {
 	t.Run("prompt=consent", func(t *testing.T) {
 		t.Parallel()
 		request := rememberingRequest(redirect)
-		request.Prompt = "login consent"
+		request.Prompt = []string{domain.AuthRequestPromptLogin, domain.AuthRequestPromptConsent}
 		consent := asks(t, webClient, request, remembered(t))
 		assert.False(t, consent.Remembered)
 		assert.Equal(t, []string{"user.read", "offline_access"}, consent.Selected)
@@ -379,6 +379,6 @@ func TestFlowAuthRequests_ADeleteScopeStartsUntickedForAClientOnTheDevice(t *tes
 	web := rememberingRequest("https://client.example.test/callback")
 	web.Scopes = append(slices.Clone(request.Scopes), "team.read")
 	remembered = remembers(t, webClient, web, "user.read", "user.write", "user.delete", "offline_access")
-	web.Prompt = "consent"
+	web.Prompt = []string{domain.AuthRequestPromptConsent}
 	assert.Equal(t, []string{"user.read", "user.write", "user.delete", "offline_access"}, asks(t, webClient, web, remembered).Selected)
 }
