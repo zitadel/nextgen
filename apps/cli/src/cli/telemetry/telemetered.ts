@@ -243,7 +243,7 @@ export function Telemetered<
           ...this.reportFacts(),
           status: result.status,
           duration_ms: Date.now() - this.reportStartedAt,
-          ...(hash === undefined ? {} : { user_hash: hash }),
+          user_hash: hash,
         });
       });
 

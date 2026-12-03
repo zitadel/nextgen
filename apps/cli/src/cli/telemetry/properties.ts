@@ -45,7 +45,9 @@ export function vercelEventKeys(dimension?: string): readonly string[] {
 export const FIRST_RUN_NOTICE =
   "Zitadel CLI collects anonymous usage analytics to help improve the tool. " +
   "It never collects your name, email, project IDs, server URLs, file contents " +
-  "or secrets. Opt out any time with DO_NOT_TRACK=1, ZITADEL_TELEMETRY=0, " +
+  "or secrets. After you sign in, it sends a hash of your user ID, so the CLI's " +
+  "events can be linked with the console's for you. Opt out any time with " +
+  "DO_NOT_TRACK=1, ZITADEL_TELEMETRY=0, " +
   "or the --no-telemetry flag.";
 
 type DeviceFacts = {
