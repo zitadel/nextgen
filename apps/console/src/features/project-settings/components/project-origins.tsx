@@ -92,7 +92,7 @@ export function ProjectOrigins({
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const rows = sortOrigins(origins);
-  const oauth = rows.some((origin) => origin.kind === "primary") ? oauthStatus(issuers) : undefined;
+  const oauth = oauthStatus(rows, issuers);
   const list = (
     <DetailRows as="ul">
       {rows.map((origin) => (
@@ -156,14 +156,21 @@ export function ProjectOrigins({
 }
 
 /**
- * The OAuth setting of the live primary release, whichever origins it serves. `undefined` with
- * no live deployment, which is no release's setting, and on the platform
- * project. While the server runs without OAuth, that stands in for it.
+ * The OAuth setting of the live primary release, while it serves a primary
+ * origin the project lists: a renamed or removed origin stays on the live
+ * deployment. `undefined` for a project with no primary origin, and for the
+ * platform project. While the server runs without OAuth, that stands in for it.
  */
-function oauthStatus(issuers: OriginIssuersRead): OAuthState | "server_off" | undefined {
-  if (issuers === "platform") return undefined;
+function oauthStatus(
+  origins: Origin[],
+  issuers: OriginIssuersRead,
+): OAuthState | "server_off" | undefined {
+  const primary = origins.filter((origin) => origin.kind === "primary");
+  if (issuers === "platform" || primary.length === 0) return undefined;
   if (!isOAuthServerEnabled()) return "server_off";
-  return issuers === "unreadable" ? "unknown" : issuers.live?.oauth;
+  if (issuers === "unreadable") return "unknown";
+  const { live } = issuers;
+  return primary.some((origin) => live?.origins.includes(origin.pattern)) ? live?.oauth : undefined;
 }
 
 /** Primary patterns first, then by pattern, so a project's live origins lead. */

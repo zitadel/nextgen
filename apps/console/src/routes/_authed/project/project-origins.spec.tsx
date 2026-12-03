@@ -518,6 +518,15 @@ describe("OAuth issuers", () => {
     expect(screen.queryByText("OAuth authorization server")).toBeNull();
   });
 
+  it("says no status while the live deployment serves none of the listed origins", async () => {
+    stubProject([NOT_SERVED]);
+    serveLive([PRIMARY], true);
+    await renderProject();
+
+    expect(await (await row(NOT_SERVED)).findByText("No live deployment")).toBeInTheDocument();
+    expect(screen.queryByText("OAuth authorization server")).toBeNull();
+  });
+
   it("says no status for a project with preview origins alone", async () => {
     stubProject([PREVIEW]);
     serveLive([PRIMARY], true);
