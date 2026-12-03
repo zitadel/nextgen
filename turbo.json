@@ -342,6 +342,8 @@
         ".github/workflows/deployment-suite.yml",
         "scripts/go-generate.mjs",
         "scripts/go-generate.test.mjs",
+        "scripts/go-lint.mjs",
+        "scripts/go-lint.test.mjs",
         "scripts/generated-outputs.mjs",
         "scripts/map-all.mjs",
         "scripts/task-graph.test.mjs",
