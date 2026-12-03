@@ -1179,16 +1179,22 @@ gets a refresh token (§2).
   refresh (§7), and delete nothing.
 - **An access token issued from a grant checks the grant.** It names the
   grant it was issued from, and the API checks on every call that the grant
-  still exists and its user is active, as it checked the session before
+  still exists, is the token's, has not passed its idle or absolute end,
+  and that its user is active, as it checked the session before
   ([ADR 092 §8](092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
   So every event above stops the agent at its next call, and a deactivated
-  user's token is refused at once, which the session check did not do. A
+  user's token is refused at once, which the session check did not do. Its
+  `exp` is five minutes from issue, no longer capped by the session's end
+  (§7), so a refresh after the session ended still issues a live token. A
   token issued at a code redemption without a grant still checks its
-  session.
+  session, and its `exp` stays capped by it.
 - **The person can end every grant at once.** Signing out no longer stops
   an agent, so a person who fears someone got in needs one action that
-  does: revoking every consent, and so every grant and unredeemed code,
-  beside the per-app revoke of the connected-apps view. A password a person
+  does: it ends every grant and unredeemed code issued for the person,
+  looked up by the person rather than through their consents, so a
+  first-party client that never asked for consent (§3) loses its grant too,
+  and it revokes every consent, beside the per-app revoke of the
+  connected-apps view. A password a person
   changes for themselves ends nothing, and the change offers this action.
 - **The platform's issuer keeps serving its sign-in from the Console's
   origin.** §9 admitted client documents there without a login-only host
