@@ -6,9 +6,11 @@ import { vi } from "vitest";
 
 import type { LocalServers, ManagedRuntimeProcess } from "@/lib/server";
 import { cliPackageRoot } from "./oclif-build";
-// The leaf module, not `@/lib/suggestion`: this helper loads in every test's setup, and the area's
-// index would load much of the CLI before a test's own `vi.mock` of a node module can apply.
+// The leaf module, not `@/lib/suggestion`: the area's index would load much of
+// the CLI into every test that imports this helper, mocks or not.
 import { Spelling } from "@/lib/suggestion/spelling";
+
+export { parseJson, stripAnsi } from "./output";
 
 export const cliVersion = JSON.parse(
   readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
@@ -152,8 +154,8 @@ async function commandSeeing(
   name: string | undefined,
   machine: LocalServers,
 ): Promise<{ run(argv: string[], root: string): Promise<unknown> } | undefined> {
-  // Loaded here, not at the top: this module is loaded by the test setup, ahead
-  // of any test's mocks, and the commands must not be.
+  // Loaded here, not at the top: every spec imports this module, and only the
+  // runs of these two commands need them loaded.
   if (name === "doctor") {
     const { default: Doctor } = await import("@/cli/commands/doctor");
     return class extends Doctor {
@@ -186,19 +188,6 @@ function exitCodeOf(error: unknown): number {
     return candidate.exitCode;
   }
   return 1;
-}
-
-export function parseJson(stdout: string): unknown {
-  return JSON.parse(stdout);
-}
-
-// Spelled as an escape so the pattern carries no literal control character.
-const ESC = "\\u001B";
-const ANSI_SEQUENCE = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
-
-/** Drops SGR colour codes so assertions can target the text itself. */
-export function stripAnsi(text: string): string {
-  return text.replaceAll(ANSI_SEQUENCE, "");
 }
 
 export function expectedPublicCliCommand(args: string): string {
