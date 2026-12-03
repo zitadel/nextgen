@@ -67,18 +67,20 @@ The widget's events reach you as the callbacks listed under Widget props and
 events.
 
 For your own UI (navigation, account menus, route guards), read who is signed in
-with the `createSession()` primitive, passing the same `project`, and read its
+with the `createSession()` primitive (it takes no arguments), and read its
 fields by property access (`session.status`) so they stay reactive. It reads in
 the browser only: on a server and during hydration it is `loading`, which is
 unknown, not signed out, and its `error` status means no answer yet, so never
-redirect to sign-in on `error` and keep no auth state of your own. Sign-out can
-refresh the UI in place: the sign-out handler of the stock session card runs
-after the session cookie is cleared, so calling `refresh` there updates every
-component. The stock login widget sets the session cookie only when
-`post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside
-the flow-complete handler reads the previous state; read the session after the
-next page load instead. It reads the project that
-`configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has the result fields and the statuses.
+redirect to sign-in on `error` and keep no auth state of your own. A sign-out in
+place updates every component by itself: the stock session and logout components
+fire their sign-out event after the server cleared the session, and the hook
+reads again on it. It does not read again on the flow-complete event, which
+fires before the sign-in is exchanged for the session cookie; an app that
+completes a sign-in in place and exchanges the handoff itself calls `refresh`
+once its exchange is done. It reads the project that `configureZitadel()` set up
+in this browser page. A mounted hook also reads again when `configureZitadel()`
+stores a configuration for the first time. The README has the result fields and
+the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
   `createUser()` primitive. It is the user view of
   the session: it shares the read of `createSession`, loads the same way and

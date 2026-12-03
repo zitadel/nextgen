@@ -81,7 +81,7 @@ export interface ZitadelSessionStore {
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
-   * Resolves with the first answer, reading it if needed. It never rejects.
+   * Resolves with the newest answer once no read is running, reading one if needed. It never rejects.
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }

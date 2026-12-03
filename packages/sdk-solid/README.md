@@ -78,7 +78,7 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 ## Reading the session in your own UI
 
-`createSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the answer is kept for one second after that final leave and then dropped, so a mount after that reads again, while a mount within that second keeps the answer. A mounted hook reads again only on `refresh`: a change of the configuration does not restart it, and the next `refresh` reads the newly configured project.
+`createSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the answer is kept for one second after that final leave and then dropped, so a mount after that reads again, while a mount within that second keeps the answer. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```tsx
 import { createSession } from '@zitadel/sdk-solid';
@@ -112,22 +112,13 @@ The project and proxy path come from `configureZitadel()`, and the proxy path fa
 
 On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead.
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
-```tsx
-import { ZitadelSession, createSession } from '@zitadel/sdk-solid';
-
-export function AccountCard() {
-  const session = createSession();
-  return <ZitadelSession onSignout={() => session.refresh()} />;
-}
-```
-
-Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 
-`createUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `createSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up in this browser page. It keeps its answer for a short while after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the user. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`createUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `createSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up in this browser page. It keeps its answer for a short while after the final leave, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the user. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```tsx
 import { createUser } from '@zitadel/sdk-solid';

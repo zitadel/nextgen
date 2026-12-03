@@ -125,23 +125,24 @@ names and defaults against the installed version rather than assuming.
   loader guard, only the `ZitadelSession` card sends a signed-out visitor away.
 
 - Reading who is signed in from components: `useSession` from
-  `@zitadel/sdk-qwik-router/components`, passing the same `project`. It reads in
-  the browser only: on a server and during hydration it is `loading`, which is
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
-  redirect to sign-in on `error` and keep no auth state of your own. Sign-out
-  can refresh the UI in place: the sign-out handler of the stock session card
-  runs after the session cookie is cleared, so calling `refresh` there updates
-  every component. The stock login widget sets the session cookie only when
-  `post-sign-in-url` is set, after its flow-complete event, so a `refresh`
-  inside the flow-complete handler reads the previous state; read the session
-  after the next page load instead. It reads the project
-  that `configureZitadel()` set up in this browser page; in Qwik Router, pass
-  `project` or `projectId`, because a route's `configureZitadel()` call does not
-  run in the browser. A mounted hook reads again only on `refresh`. The README has the result fields and the
-  statuses.
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page; in Qwik Router, call
+  `configureZitadel()` in a module the browser loads before the hook first
+  reads, such as the root component's module, because a route's
+  `configureZitadel()` call does not run in the browser. A mounted hook also reads again when `configureZitadel()`
+  stores a configuration for the first time. The README has the result fields
+  and the statuses.
 
 - Reading only the signed-in user from components: `useUser` from
-  `@zitadel/sdk-qwik-router/components`, passing the same `project`. It is the
-  user view of the session: it shares the read of `useSession`, loads the same
-  way and never carries a token. The README has the result fields
-  and the statuses.
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It is the user
+  view of the session: it shares the read of `useSession`, loads the same way
+  and never carries a token. The README has the result fields and the statuses.

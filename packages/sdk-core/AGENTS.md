@@ -56,8 +56,8 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- Mounted hooks read again only on `refresh()`, so a sign-in or sign-out in a flow that does not reload the
-  page needs `refresh()`.
+- A sign-in completed in place needs `refresh()` after the app's handoff exchange: the store reads again on
+  `zitadel-signout` and `zitadel-configured`, never on `zitadel-flow-complete`, which fires before the cookie.
 
 ## The contract spec and its cache
 
