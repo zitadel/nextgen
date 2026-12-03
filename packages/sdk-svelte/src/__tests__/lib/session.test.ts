@@ -1,9 +1,8 @@
-import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { get } from "svelte/store";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 
 import { zitadelSession } from "../../lib/hooks/session";
 
@@ -16,29 +15,6 @@ const SIGNED_IN = {
   user_id: "user-1",
   user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
 };
-
-/**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
- */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(undefined);
-      vi.useFakeTimers();
-      applySession(null);
-      const release = sessionStore().subscribe(() => {});
-      release();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
-    },
-    { auto: true },
-  ],
-});
 
 describe("zitadelSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
@@ -54,6 +30,8 @@ describe("zitadelSession()", () => {
   });
 
   it("shows the same status in every component", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const seen: string[] = [];
     const first = zitadelSession().subscribe((value) => {
       seen.push(`first:${value.status}`);
@@ -69,6 +47,8 @@ describe("zitadelSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = zitadelSession();
     let latest = "";
     const unsubscribe = first.subscribe((value) => {
@@ -91,23 +71,22 @@ describe("zitadelSession()", () => {
     unsubscribeOther();
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
-    const store = zitadelSession();
-    let value = get(store);
+    await sessionStore().refresh();
+    const seen: { status: string; display: string | null | undefined }[] = [];
 
-    const unsubscribe = store.subscribe((next) => {
-      value = next;
+    const unsubscribe = zitadelSession().subscribe((next) => {
+      seen.push({ status: next.status, display: next.session?.display });
     });
 
-    expect(value.status).toBe("loading");
-    await expect.poll(() => value.status).toBe("authenticated");
-    expect(value.session).toMatchObject({ userId: "user-1", display: "Bob" });
+    await expect.poll(() => seen.at(-1)).toEqual({ status: "authenticated", display: "Bob" });
     unsubscribe();
   });
 
   it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
     const seen: string[] = [];
     const first = zitadelSession().subscribe((value) => {
       seen.push(`first:${value.session?.display ?? ""}`);

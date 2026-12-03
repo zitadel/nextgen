@@ -1,6 +1,6 @@
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
 import { render } from "@qwik.dev/core";
-import { applySession, clearSession } from "@zitadel/api-mock";
+import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { describe, expect, vi } from "vitest";
@@ -58,33 +58,30 @@ async function mount(): Promise<View> {
 }
 
 /**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
+ * `it` that removes the pages a test rendered once it ends, so no test sees another's pages.
  */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
+const it = mockIt.extend<{ removePages: undefined }>({
+  removePages: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
       await use(undefined);
-      vi.useFakeTimers();
       for (const page of pages.splice(0)) {
         page.cleanup();
       }
       document.body.replaceChildren();
-      clearSession();
-      const release = sessionStore().subscribe(() => {});
-      release();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
     },
     { auto: true },
   ],
 });
 
 describe("useBindResource()", () => {
+  it("starts from the loading snapshot before the first read", async () => {
+    const view = await mount();
+
+    expect(view.status()).toBe("loading");
+    view.unmount();
+  });
+
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -101,6 +98,7 @@ describe("useBindResource()", () => {
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
+    await sessionStore().refresh();
     const view = await mount();
     await vi.waitFor(() => {
       expect(view.status()).toBe("unauthenticated");
@@ -116,56 +114,26 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-  it("keeps the answer for a remount made within one second", async () => {
-    vi.useFakeTimers();
+  it("keeps the answer for a later remount", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
     const first = await mount();
-    await vi.waitFor(() => {
-      expect(first.status()).toBe("authenticated");
-    });
     first.unmount();
-    await vi.advanceTimersByTimeAsync(999);
+    applySession(null);
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
 
     const second = await mount();
-    await vi.waitFor(() => {
-      expect(second.status()).toBe("authenticated");
-    });
+
+    expect(second.status()).toBe("authenticated");
     second.unmount();
-  });
-
-  it("starts from the loading snapshot before the first read", async () => {
-    const view = await mount();
-
-    expect(view.status()).toBe("loading");
-    view.unmount();
   });
 
   it("throws outside a component", () => {
     expect(() => {
       useBindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
-  });
-
-  it("shares a refresh with a component that mounts after the store was forgotten", async () => {
-    applySession(null);
-    const first = sessionStore().subscribe(() => {});
-    vi.useFakeTimers();
-    first();
-    await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
-
-    const view = await mount();
-    await vi.waitFor(() => {
-      expect(view.status()).toBe("unauthenticated");
-    });
-
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
-
-    await vi.waitFor(() => {
-      expect(view.status()).toBe("authenticated");
-    });
-    view.unmount();
   });
 
   it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
@@ -191,7 +159,7 @@ describe("useBindResource()", () => {
     applySession(SIGNED_IN);
     const warm = sessionStore();
     const unwarm = warm.subscribe(() => {});
-    await warm.settled();
+    await warm.refresh();
     const html = await commands.renderBindHarness();
 
     expect(html).toContain("data-status");

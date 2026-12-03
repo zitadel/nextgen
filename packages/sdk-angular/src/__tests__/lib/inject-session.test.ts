@@ -5,7 +5,7 @@ import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 
 import { injectSession, type ZitadelSessionResult } from "../../public-api";
 
@@ -50,24 +50,14 @@ class StatusGroup {}
 class NameGroup {}
 
 /**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
+ * `it` that tears down the components a test rendered once it ends, so no test sees another's.
  */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
+const it = mockIt.extend<{ resetTestBed: undefined }>({
+  resetTestBed: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
       await use(undefined);
-      vi.useFakeTimers();
-      applySession(null);
       TestBed.resetTestingModule();
-      const release = sessionStore().subscribe(() => {});
-      release();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
     },
     { auto: true },
   ],
@@ -85,6 +75,8 @@ describe("injectSession()", () => {
   });
 
   it("shows the same status in every component", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const { fixture } = await render(StatusGroup);
 
     await waitFor(() => {
@@ -99,6 +91,8 @@ describe("injectSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = TestBed.runInInjectionContext(() => injectSession());
     const second = TestBed.runInInjectionContext(() => injectSession());
     await waitFor(() => {
@@ -115,8 +109,9 @@ describe("injectSession()", () => {
     expect(second.status()).toBe("authenticated");
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const { fixture } = await render(Name);
 
@@ -128,6 +123,7 @@ describe("injectSession()", () => {
 
   it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const { fixture } = await render(NameGroup);
 

@@ -1,9 +1,9 @@
-import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { describe, expect, vi } from "vitest";
-import { createApp, createSSRApp, defineComponent, effectScope, h, Suspense } from "vue";
+import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
 import { bindResource } from "../hooks/bind-resource";
@@ -45,30 +45,14 @@ async function mount(): Promise<View> {
   };
 }
 
-/**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
- */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(undefined);
-      vi.useFakeTimers();
-      applySession(null);
-      const release = sessionStore().subscribe(() => {});
-      release();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
-    },
-    { auto: true },
-  ],
-});
-
 describe("useBindResource()", () => {
+  it("starts from the loading snapshot before the first read", async () => {
+    const view = await mount();
+
+    expect(view.status()).toBe("loading");
+    view.unmount();
+  });
+
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -85,6 +69,7 @@ describe("useBindResource()", () => {
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
+    await sessionStore().refresh();
     const view = await mount();
     await vi.waitFor(() => {
       expect(view.status()).toBe("unauthenticated");
@@ -100,28 +85,20 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-  it("keeps the answer for a remount made within one second", async () => {
-    vi.useFakeTimers();
+  it("keeps the answer for a later remount", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
     const first = await mount();
-    await vi.waitFor(() => {
-      expect(first.status()).toBe("authenticated");
-    });
     first.unmount();
-    await vi.advanceTimersByTimeAsync(999);
+    applySession(null);
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
 
     const second = await mount();
-    await vi.waitFor(() => {
-      expect(second.status()).toBe("authenticated");
-    });
+
+    expect(second.status()).toBe("authenticated");
     second.unmount();
-  });
-
-  it("starts from the loading snapshot before the first read", async () => {
-    const view = await mount();
-
-    expect(view.status()).toBe("loading");
-    view.unmount();
   });
 
   it("throws outside a component", () => {
@@ -161,55 +138,11 @@ describe("useBindResource()", () => {
     host.remove();
   });
 
-  it("shares a refresh with a component that mounts after the store was forgotten", async () => {
-    applySession(null);
-    const release = { open: (): void => {} };
-    const gate = new Promise<void>((resolve) => {
-      release.open = resolve;
-    });
-    const Late = defineComponent({
-      async setup() {
-        const bound = bindResource("useThing", sessionStore());
-        await gate;
-        return () => h("span", bound.status.value);
-      },
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const app = createApp(() => h(Suspense, null, { default: () => h(Late) }));
-    app.mount(host);
-
-    const holder = effectScope();
-    holder.run(() => bindResource("useThing", sessionStore()));
-    await vi.waitFor(() => {
-      expect(sessionStore().getSnapshot().status).toBe("unauthenticated");
-    });
-    vi.useFakeTimers();
-    holder.stop();
-    await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
-    const other = effectScope();
-    other.run(() => bindResource("useThing", sessionStore()));
-
-    release.open();
-    await vi.waitFor(() => {
-      expect(host.textContent).toBe("unauthenticated");
-    });
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
-
-    await vi.waitFor(() => {
-      expect(host.textContent).toBe("authenticated");
-    });
-    app.unmount();
-    other.stop();
-  });
-
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);
     const warm = sessionStore();
     const unwarm = warm.subscribe(() => {});
-    await warm.settled();
+    await warm.refresh();
     const rendered: string[] = [];
     const Probe = defineComponent({
       setup() {

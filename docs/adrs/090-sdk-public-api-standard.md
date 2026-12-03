@@ -258,9 +258,9 @@ the options passed in are therefore the ones the hook reads with for its whole l
 
 A handle reads again only on `refresh()`. A change of the configuration does not restart a mounted handle: it
 keeps its answer until the next `refresh()`, which reads the newly configured project. The store keeps its answer
-for 1000 ms after the last subscription, refresh or wait lets go, with one timer per store: a subscriber that comes
-back within that time cancels the timer, and the next leave starts it again, so the answer lives 1000 ms after the
-final leave. A read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
+for the rest of the page's life, so a subscriber that comes later reuses it instead of asking again; it reads again
+on `refresh()`, on sign-out, and when a later subscriber or `settled()` finds no answer because the last read
+failed. A read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
 Every session hook is one call of its framework's `bindResource` in `hooks/bind-resource.ts`, which has the
