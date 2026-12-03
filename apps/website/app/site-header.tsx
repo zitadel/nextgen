@@ -7,7 +7,7 @@ import { links } from "./links";
 import { Logo } from "./logo";
 import { NAV, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
-import { PlannedTag } from "./sections";
+import { FeatureTags } from "./sections";
 import { ThemeMenu, ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
@@ -38,7 +38,7 @@ function Group({ group, current }: { group: NavGroup; current?: string }) {
               className="flex h-9 items-center gap-2 whitespace-nowrap rounded-xl px-3 font-semibold text-sm text-text-primary leading-5 transition-colors hover:bg-tint/[0.06] aria-[current=page]:bg-tint/[0.06]"
             >
               {entry.label}
-              {entry.planned && <PlannedTag />}
+              <FeatureTags planned={entry.planned} inV4={entry.inV4} />
             </a>
           </li>
         ))}
