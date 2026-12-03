@@ -179,47 +179,48 @@ function read(): void {
     }
   };
   const previous = $session.value ?? loading;
-  if (previous.status !== "loading" && !previous.isRefreshing) {
-    publish(Object.freeze({ ...previous, isRefreshing: true }));
-  }
-  const current: Promise<void> = (async (): Promise<void> => {
-    try {
-      const config = getZitadelConfig();
-      if (!config?.projectId) {
+  // The read starts a microtask later, so it is registered as the newest read before any subscriber
+  // hears of it, and a `settled()` called from that notification waits for its answer.
+  const current: Promise<void> = Promise.resolve()
+    .then(async (): Promise<void> => {
+      try {
+        const config = getZitadelConfig();
+        if (!config?.projectId) {
+          publishIfCurrent(
+            failed({
+              code: "session.no_project",
+              message:
+                "No project id is known: call configureZitadel() before reading the session.",
+            }),
+          );
+          return;
+        }
+        const auth = await getSession({
+          projectId: config.projectId,
+          proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
+        });
+        publishIfCurrent(
+          auth.isAuthenticated
+            ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
+            : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
+        );
+      } catch (error) {
         publishIfCurrent(
           failed({
-            code: "session.no_project",
-            message: "No project id is known: call configureZitadel() before reading the session.",
+            code: "session.read_failed",
+            message: error instanceof Error ? error.message : String(error),
           }),
         );
-        return;
       }
-      const auth = await getSession({
-        projectId: config.projectId,
-        proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
-      });
-      publishIfCurrent(
-        auth.isAuthenticated
-          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-          : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
-      );
-    } catch (error) {
-      publishIfCurrent(
-        failed({
-          code: "session.read_failed",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    }
-  })().finally(() => {
-    if (reads.current === current) {
-      reads.current = undefined;
-    }
-  });
-  // A subscriber may have started a newer read while the refreshing snapshot was published above;
-  // that read is the one to wait for, so an older read never takes its place.
-  if (generation === reads.generation) {
-    reads.current = current;
+    })
+    .finally(() => {
+      if (reads.current === current) {
+        reads.current = undefined;
+      }
+    });
+  reads.current = current;
+  if (previous.status !== "loading" && !previous.isRefreshing) {
+    publish(Object.freeze({ ...previous, isRefreshing: true }));
   }
 }
 

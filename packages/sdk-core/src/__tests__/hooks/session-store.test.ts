@@ -7,7 +7,7 @@ import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
-import { sessionStore } from "../../session.js";
+import { sessionStore, type ZitadelSessionSnapshot } from "../../session.js";
 
 const BOB = {
   project_id: "sess-proj",
@@ -327,6 +327,30 @@ describe("sessionStore()", () => {
       const snapshot = await store.refresh();
 
       expect(snapshot.status).toBe("authenticated");
+    },
+  );
+
+  whenConfigured(
+    "answers settled() with the refresh's answer when a subscriber calls it while it is notified",
+    async () => {
+      applySession(null);
+      const store = sessionStore();
+      await store.refresh();
+      applySession(BOB);
+      const nested: { settled?: Promise<ZitadelSessionSnapshot> } = {};
+      const unsubscribe = store.subscribe((snapshot) => {
+        if (snapshot.isRefreshing && !nested.settled) {
+          nested.settled = store.settled();
+        }
+      });
+
+      await store.refresh();
+      unsubscribe();
+
+      await expect(nested.settled).resolves.toMatchObject({
+        status: "authenticated",
+        isRefreshing: false,
+      });
     },
   );
 });
