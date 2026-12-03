@@ -44,7 +44,7 @@ Two relations from day one (River-inspired split):
 | `job_schedules` | Periodic definitions: `name`, `period`, next `run_at`, lease columns while a sweep is in flight. PK `sched_<opaque>` ([ADR 047](047-dialect-id-generation.md)). |
 | `jobs` | Queued work and terminal queued rows (`pending` / `leased` / `done` / `dead`). PK `job_<opaque>`. |
 
-**Periodic reschedule:** on Complete or Fail of a sweep, set `run_at = now() + period` (skip missed beats). Do **not** insert a new row per period.
+**Periodic reschedule:** on Complete or Fail of a sweep, set `run_at = now() + period` (skip missed beats). Do **not** insert a new row per period. On the hosted cloud, Vercel cron wakes `/cron/jobs` about every minute while a one-minute schedule (for example `sessions.gc`) advances `run_at` from wall clock after each sweep, so the next tick often finds nothing due — expect roughly every-other-minute effective cadence unless the period or wake interval changes.
 
 Column types are dialect-owned. Logical shapes:
 
