@@ -29,10 +29,10 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 		assert.Equal(t, "user_minted01", userID)
 	})
 
-	t.Run("pinned user factor targets that user", func(t *testing.T) {
+	t.Run("signed-in user factor targets that user", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
-			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{}},
 		}
 
 		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
@@ -49,11 +49,58 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 	t.Run("pinned user factor rejects a different requested user", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
-			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{}},
 		}
 
 		_, _, err := attempt.PreparePasskeyRegistrationChallenge("user-2")
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+	})
+
+	// An identifier names an account without proving anything; the passkey
+	// enrolled on it would itself complete the sign-in.
+	t.Run("identified but unproven user is refused", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
+		}
+
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+		_, _, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+	})
+
+	t.Run("every credential proves the user", func(t *testing.T) {
+		for name, credential := range map[string]domain.AuthCheck{
+			"password":         &domain.AuthFactorPassword{},
+			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1"},
+			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1"},
+			"sso":              &domain.AuthFactorSSO{},
+		} {
+			t.Run(name, func(t *testing.T) {
+				attempt := &domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1",
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, credential},
+				}
+
+				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+				require.NoError(t, err)
+				assert.False(t, provisional)
+				assert.Equal(t, "user-1", userID)
+			})
+		}
+	})
+
+	t.Run("internal attempt enrols the user its caller vouched for", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", Internal: true,
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
+		}
+
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("user-1")
+		require.NoError(t, err)
+		assert.False(t, provisional)
+		assert.Equal(t, "user-1", userID)
 	})
 
 	t.Run("handed off attempt is rejected", func(t *testing.T) {
@@ -114,7 +161,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 		challenge.UserID = "user-1"
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
-			Checks: []domain.AuthCheck{challenge},
+			Checks: []domain.AuthCheck{challenge, &domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{}},
 		}
 		return attempt, challenge
 	}
@@ -187,7 +234,25 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
-	t.Run("matching pinned user stays valid", func(t *testing.T) {
+	t.Run("matching signed-in user stays valid", func(t *testing.T) {
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
+		challenge.UserID = "user-a"
+		challenge.Provisional = false
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{
+				challenge,
+				&domain.AuthFactorUser{UserID: "user-a"},
+				&domain.AuthFactorPassword{},
+			},
+		}
+
+		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		require.NoError(t, err)
+		assert.Same(t, challenge, got)
+	})
+
+	t.Run("identified but unproven user is refused", func(t *testing.T) {
 		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
 		challenge.UserID = "user-a"
 		challenge.Provisional = false
@@ -199,9 +264,8 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			},
 		}
 
-		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
-		require.NoError(t, err)
-		assert.Same(t, challenge, got)
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	})
 }
 
