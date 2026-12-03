@@ -11,7 +11,6 @@
  */
 import {
   configureZitadel as configureApi,
-  DEFAULT_PROXY_PATH as API_DEFAULT_PROXY_PATH,
   getApi as getApiClient,
   getZitadelConfig as getApiConfig,
   ZITADEL_CONFIGURED_EVENT as API_CONFIGURED_EVENT,
@@ -25,7 +24,7 @@ import {
  *
  * @internal
  */
-export const DEFAULT_PROXY_PATH: string = API_DEFAULT_PROXY_PATH;
+export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 
 /**
  * The name of the event `configureZitadel()` dispatches on `document` the first time it stores a
