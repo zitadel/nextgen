@@ -50,6 +50,23 @@ const whenConfigured = it.extend<{ project: ZitadelProject }>({
 });
 
 describe("sessionStore()", () => {
+  it("reads nothing more when a later subscriber finds a failed read", async () => {
+    applySession(null);
+    const store = sessionStore();
+    const first = store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("error");
+    });
+    const failure = store.getSnapshot();
+
+    const later = store.subscribe(() => {});
+    const snapshot = store.getSnapshot();
+    later();
+    first();
+
+    expect(snapshot).toBe(failure);
+  });
+
   it("reports a missing project, then reads once configureZitadel() runs", async () => {
     applySession(null);
     const store = sessionStore();

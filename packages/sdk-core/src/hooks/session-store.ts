@@ -66,8 +66,9 @@ export interface ZitadelSessionSnapshot {
  *
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
  * for the page: it reads when something first subscribes and keeps the answer for the rest of the
- * page's life. It reads again on `refresh()`, on sign-out, once `configureZitadel()` supplies the
- * project it lacked, and when a later subscriber finds no answer.
+ * page's life. It reads again only on `refresh()`, on sign-out, and once `configureZitadel()`
+ * supplies the project it lacked. A failed read is an answer too: a later subscriber does not read
+ * again, so mounting a component never starts a read after the first one.
  */
 export interface ZitadelSessionStore {
   /**
@@ -291,15 +292,15 @@ function listenForChanges(): void {
 }
 
 /**
- * Resolves with an answer, reading only when the store has none and no read runs. A failed read
- * is not an answer, so a later caller reads again.
+ * Resolves with an answer, reading only when the store has never had one and no read runs. A
+ * failed read is an answer: only `refresh()`, a sign-out or the configuration reads again.
  *
  * @returns The newest snapshot. It never rejects.
  */
 function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
   listenForChanges();
   const current = $session.value ?? loading;
-  const answered = current.status === "authenticated" || current.status === "unauthenticated";
+  const answered = current.status !== "loading";
   if (!answered && !reads.current) {
     read();
   }

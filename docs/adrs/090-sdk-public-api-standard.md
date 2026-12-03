@@ -265,7 +265,8 @@ session, so a sign-out in place updates every hook. It does not read again on `z
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
-A later subscriber or `settled()` that finds no answer, because the last read failed, reads again. A
+A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
+never starts a read after the first one, and only `refresh()`, a sign-out or the configuration retries. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
