@@ -77,7 +77,7 @@ func (f *webhookFixture) create(url string, eventTypes ...string) (*domain.Webho
 	})
 }
 
-// requireWebhookSecret checks the shape ADR 096 §3 gives a secret: whsec_ and
+// requireWebhookSecret checks the shape ADR 097 §3 gives a secret: whsec_ and
 // the base64 of 32 bytes.
 func requireWebhookSecret(t *testing.T, secret string) {
 	t.Helper()

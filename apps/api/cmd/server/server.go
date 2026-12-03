@@ -532,7 +532,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection)
+	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -588,7 +588,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// A webhook's URL is a customer's: deliveries go through the hardened
 	// egress client (ADR 061), built apart from the schema one because it
-	// follows no redirect and has the delivery's deadline (ADR 096 §4).
+	// follows no redirect and has the delivery's deadline (ADR 097 §4).
 	webhookClient, err := audit.WebhookClientConfig(cfg.HTTPClient).NewClient()
 	if err != nil {
 		return fmt.Errorf("failed to build webhook http client: %w", err)
@@ -599,7 +599,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
 	}, webhookClient, cfg.Events.Webhooks)
 	// Delivery starts with the commit of an event, not with the next tick
-	// (ADR 096 §4).
+	// (ADR 097 §4).
 	serviceDBPool.NotifyEventsStored(webhookShipper.Wake)
 	webhookShipper.Start()
 	defer webhookShipper.Close()
@@ -1327,6 +1327,8 @@ func buildHTTPMux(
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
+			api.WithFlowCookies,
+			api.WithBrowserSessionCookie,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1352,7 +1354,7 @@ func buildHTTPMux(
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
 	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 096). They are
+	// projects' webhooks (events.webhooks.trigger_secret, ADR 097). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {

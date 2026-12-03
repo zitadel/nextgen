@@ -1469,7 +1469,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       // (and its pending UI) unmounts and the ceremony is not restarted.
       await waitFor(() => {
         const alert = element.shadowRoot?.querySelector("zl-alert");
-        return alert?.textContent?.includes("closed before completing") ? alert : null;
+        return alert?.textContent?.includes("Passkey authentication failed.") ? alert : null;
       });
       expect(element.shadowRoot?.querySelector("zl-passkey")).toBeNull();
       expect(create).toHaveBeenCalledTimes(1);

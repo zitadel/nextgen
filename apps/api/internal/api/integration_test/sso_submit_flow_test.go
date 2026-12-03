@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -77,7 +78,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://login.example.test")
-	req.AddCookie(&http.Cookie{Name: "_zflow", Value: zflow})
+	req.AddCookie(&http.Cookie{Name: internalapi.FlowCookieName(flowID), Value: zflow})
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
@@ -109,7 +110,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	// the __Host- prefix.
 	cookies := resp.Cookies()
 	require.Len(t, cookies, 2, resp.Header.Values("Set-Cookie"))
-	require.Equal(t, "_zflow", cookies[0].Name)
+	require.Equal(t, internalapi.FlowCookieName(flowID), cookies[0].Name)
 	require.NotEmpty(t, cookies[0].Value)
 	binding := cookies[1]
 	require.Equal(t, "__Host-_zsso", binding.Name)

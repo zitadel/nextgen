@@ -16,16 +16,19 @@ import (
 const (
 	authRequestTable      = "auth_requests"
 	createAuthRequestStmt = `INSERT INTO auth_requests` +
-		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt)` +
-		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15) THEN RETURN created_at`
+		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt, max_age, login_hint)` +
+		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17) THEN RETURN created_at`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = @p3, user_id = @p4, session_id = @p5, code_expires_at = @p6, scopes = @p8` +
 		` WHERE project_id = @p1 AND id = @p2 AND code_hash IS NULL AND expires_at > @p7`
+	expireAuthRequestStmt = `UPDATE auth_requests SET expires_at = @p3` +
+		` WHERE project_id = @p1 AND id = @p2 AND code_hash IS NULL AND expires_at > @p3`
 )
 
 var authRequestColumns = []string{
 	"project_id", "id", "client_id", "redirect_uri", "state", "scopes", "code_challenge",
 	"issuer", "deployment_id", "release_id", "binding_hash", "created_at", "expires_at",
-	"code_hash", "user_id", "session_id", "code_expires_at", "correlation_id", "resource", "prompt",
+	"code_hash", "user_id", "session_id", "code_expires_at", "correlation_id", "resource",
+	"prompt", "max_age", "login_hint",
 }
 
 // FORCE_INDEX keeps the delete on the code index, so it does not lock the
@@ -67,7 +70,10 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt,
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
-		authattempt.EmptyStringArg(request.Prompt),
+		// Space-separated, as the client sends it.
+		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
+		maxAgeSecondsArg(request.MaxAge),
+		authattempt.EmptyStringArg(request.LoginHint),
 	).statement()
 	return s.db.Write(ctx, stmt, scanReturnedTimestamp(&request.CreatedAt))
 }
@@ -102,6 +108,18 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 	return nil
 }
 
+// ExpireAuthRequest implements [service.AuthRequestStatements].
+func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	n, err := s.db.Update(ctx, buildStatement(expireAuthRequestStmt, projectID, id, now).statement())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
 // RedeemAuthRequestCode implements [service.AuthRequestStatements].
 func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
 	var request *domain.AuthRequest
@@ -125,12 +143,22 @@ func scopesArg(scopes []string) []string {
 	return scopes
 }
 
+// maxAgeSecondsArg is the max_age column's value, in seconds: NULL for no
+// limit.
+func maxAgeSecondsArg(maxAge *time.Duration) spanner.NullInt64 {
+	if maxAge == nil {
+		return spanner.NullInt64{}
+	}
+	return spanner.NullInt64{Int64: int64(maxAge.Seconds()), Valid: true}
+}
+
 func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {
 	var (
 		request                     domain.AuthRequest
 		codeHash, userID, sessionID spanner.NullString
 		correlationID, resource     spanner.NullString
-		prompt                      spanner.NullString
+		prompt, loginHint           spanner.NullString
+		maxAgeSeconds               spanner.NullInt64
 	)
 	if err := row.Columns(
 		&request.ProjectID,
@@ -153,12 +181,20 @@ func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {
 		&correlationID,
 		&resource,
 		&prompt,
+		&maxAgeSeconds,
+		&loginHint,
 	); err != nil {
 		return nil, err
 	}
+	if maxAgeSeconds.Valid {
+		request.MaxAge = new(time.Duration(maxAgeSeconds.Int64) * time.Second)
+	}
+	request.LoginHint = loginHint.StringVal
 	request.CorrelationID = correlationID.StringVal
 	request.Resource = resource.StringVal
-	request.Prompt = prompt.StringVal
+	if prompt.Valid {
+		request.Prompt = strings.Fields(prompt.StringVal)
+	}
 	request.CreatedAt = request.CreatedAt.UTC()
 	request.ExpiresAt = request.ExpiresAt.UTC()
 	request.CodeHash = codeHash.StringVal
