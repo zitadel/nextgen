@@ -45,12 +45,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
  * build, and each integration lane on its own (every lane has a TestMain of
  * its own, so they do not load together).
  */
-export const TAG_SETS = [
-  [],
-  ["noconsole"],
-  ["postgres_integration"],
-  ["sqlite_integration"],
-];
+export const TAG_SETS = [[], ["noconsole"], ["postgres_integration"], ["sqlite_integration"]];
 
 const FIX_ROUNDS = 5;
 
