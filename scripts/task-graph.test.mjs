@@ -275,8 +275,18 @@ describe.sequential("task graph cache and ordering contracts", () => {
         ...SERVER_PLATFORM_PACKAGES.map(({ packageName }) => `${packageName}#build-binary`),
       ]),
     );
+    // A task leaves the console out only where every step of it that compiles
+    // does: one plain `go test` after a `-tags noconsole` step reads the embed.
+    // go-lint.test.mjs checks that go-lint.mjs passes its tags to every run.
     const leavesTheConsoleOut = (command) =>
-      /-tags[ =]\S*\bnoconsole\b|go-lint\.mjs \S*\bnoconsole\b/.test(command);
+      command
+        .split("&&")
+        .filter((step) =>
+          /\bgo (build|vet|test|run) |scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(
+            step,
+          ),
+        )
+        .every((step) => /-tags[ =]\S*\bnoconsole\b|go-lint\.mjs \S*\bnoconsole\b/.test(step));
     for (const { taskId, command } of compiles) {
       if (!leavesTheConsoleOut(command)) {
         expect(after(taskId).has(consoleBuild), taskId).toBe(true);

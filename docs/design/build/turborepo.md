@@ -86,7 +86,9 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   open it). The server's binaries wait for the console's build; vet, the
   analysis and the Go tests compile with `-tags noconsole`, which leaves the
   embed out, so they start without it. `scripts/task-graph.test.mjs` holds
-  both.
+  both. Only the binaries compile the default configuration, so no vet or
+  analysis covers the files it alone builds; keep the `!noconsole` side to
+  the `//go:embed` line (`internal/staticui/console/embed.go`).
 - No task writes a committed file during a run. Committed generated files
   (the server's Go and OpenAPI output, the design tokens) are source to every
   task, which lists them as `inputs`. Their `generate` is the tool a person

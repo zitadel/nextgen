@@ -24,19 +24,33 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const moduleRoot = serverModuleRoot(repoRoot);
 const INTEGRATION_TAGS = ["postgres_integration", "spanner_integration", "sqlite_integration"];
 
+/**
+ * The GOFLAGS of one analyzer pass: the caller's own flags, with `tags` joined
+ * to any `-tags` among them. The go command lets a later `-tags` replace an
+ * earlier one, so appending a second would drop the caller's tags.
+ *
+ * @param {string | undefined} callerFlags - The caller's GOFLAGS.
+ * @param {readonly string[]} tags - The build tags the pass adds.
+ * @returns {string} GOFLAGS for the pass.
+ */
+export function passFlags(callerFlags, tags) {
+  const fields = (callerFlags ?? "").split(/\s+/).filter(Boolean);
+  const isTags = (field) => /^--?tags=/.test(field);
+  const callerTags = fields
+    .filter(isTags)
+    .flatMap((field) => field.slice(field.indexOf("=") + 1).split(","));
+  const all = [...new Set([...callerTags, ...tags].filter(Boolean))];
+  const others = fields.filter((field) => !isTags(field));
+  return [...others, ...(all.length > 0 ? [`-tags=${all.join(",")}`] : [])].join(" ");
+}
+
 export async function main(tags = "") {
   const analyzers = ["run", "./tools/analyzers/cmd/analyzers", "./..."];
-  // The tags join the caller's GOFLAGS rather than replace them.
-  const flags = (tag) => {
-    const all = [tags, tag].filter(Boolean).join(",");
-    if (all === "") {
-      return {};
-    }
-    return { GOFLAGS: [process.env.GOFLAGS, `-tags=${all}`].filter(Boolean).join(" ") };
-  };
-  await run("go", analyzers, { cwd: moduleRoot, env: { ...process.env, ...flags("") } });
+  const own = tags.split(",");
+  const env = (tag) => ({ ...process.env, GOFLAGS: passFlags(process.env.GOFLAGS, [...own, tag]) });
+  await run("go", analyzers, { cwd: moduleRoot, env: env("") });
   for (const tag of INTEGRATION_TAGS) {
-    await run("go", analyzers, { cwd: moduleRoot, env: { ...process.env, ...flags(tag) } });
+    await run("go", analyzers, { cwd: moduleRoot, env: env(tag) });
   }
 }
 
