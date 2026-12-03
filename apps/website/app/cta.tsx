@@ -219,14 +219,7 @@ export function FeatureRequest({
           {inV4 && (
             <>
               {" "}
-              Need it in production now? Zitadel v4 has it today:{" "}
-              <a
-                href={links.chooseVersion}
-                className="text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary"
-              >
-                compare the versions
-              </a>
-              .
+              Need it in production now? Zitadel v4 has it today: <V4Links slug={slug} />.
             </>
           )}
         </p>
@@ -246,5 +239,49 @@ export function FeatureRequest({
         </a>
       </div>
     </section>
+  );
+}
+
+const V4_LINK =
+  "text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary";
+
+/**
+ * Prototype B: the two ways to Zitadel v4 from a planned feature it has
+ * today: straight to v4's registration, or the comparison first. A click on
+ * the first reports `clicked_link` to `v4_register`, with the feature.
+ */
+function V4Links({ slug }: { slug: string }) {
+  return (
+    <>
+      <a
+        href={links.v4Register}
+        onClick={() =>
+          trackEvent("clicked_link", { target: "v4_register", placement: "planned", feature: slug })
+        }
+        className={V4_LINK}
+      >
+        start with Zitadel v4
+      </a>{" "}
+      or{" "}
+      <a href={links.chooseVersion} className={V4_LINK}>
+        compare the versions
+      </a>
+    </>
+  );
+}
+
+/**
+ * Prototype B: the line under a planned feature's title when Zitadel v4 has
+ * it today (platform.ts' `inV4`), for whoever needs it in production before
+ * it ships here.
+ */
+export function V4Note({ slug, name }: { slug: string; name: string }) {
+  return (
+    <div className="px-6 pt-4">
+      <p className="mx-auto max-w-6xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
+        <span className="font-medium text-text-primary">Need {name} in production now?</span>{" "}
+        Zitadel v4 has it today: <V4Links slug={slug} />.
+      </p>
+    </div>
   );
 }

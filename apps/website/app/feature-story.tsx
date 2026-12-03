@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ask, RunsFold } from "./blocks";
-import { ConnectAgentLink, FeatureRequest, StartButtons } from "./cta";
+import { ConnectAgentLink, FeatureRequest, StartButtons, V4Note } from "./cta";
 import { SECTION_TITLE } from "./feature-sections";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
@@ -13,7 +13,6 @@ import {
   TitleBlock,
   TopLight,
   Unbroken,
-  V4Note,
 } from "./sections";
 import { SiteFooter } from "./site-footer";
 import type { Run } from "./showcase/runs";
@@ -283,7 +282,7 @@ export function FeatureFrame({
           planned={feature.status === "planned"}
           inV4={feature.inV4}
         />
-        {feature.status === "planned" && feature.inV4 && <V4Note name={feature.name} />}
+        {feature.status === "planned" && feature.inV4 && <V4Note slug={slug} name={feature.name} />}
 
         {children}
 

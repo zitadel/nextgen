@@ -1,5 +1,4 @@
 import { Fragment, type ReactNode } from "react";
-import { links } from "./links";
 
 // What the front page and the feature pages (feature-story.tsx)
 // are built from: the light, the display title, sections
@@ -56,27 +55,6 @@ export function V4Tag({ className = "" }: { className?: string }) {
     >
       In v4
     </span>
-  );
-}
-
-/**
- * Prototype B: the line under a planned feature's title when Zitadel v4 has
- * it today, for whoever needs it in production before it ships here.
- */
-export function V4Note({ name }: { name: string }) {
-  return (
-    <div className="px-6 pt-4">
-      <p className="mx-auto max-w-6xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
-        <span className="font-medium text-text-primary">Need {name} in production now?</span>{" "}
-        Zitadel v4 has it today.{" "}
-        <a
-          href={links.chooseVersion}
-          className="text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary"
-        >
-          Compare the versions
-        </a>
-      </p>
-    </div>
   );
 }
 
