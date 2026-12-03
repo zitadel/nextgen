@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * The server's custom go/analysis checks plus the Biome lint of its JavaScript
- * launcher: the server's `lint` script (`@zitadel/server#lint`).
+ * The server's custom go/analysis checks: the server's `analyze` script
+ * (`@zitadel/server#analyze`), one of the checks its `lint` runs. Its
+ * JavaScript launcher (apps/server/bin) gets knip and Biome in
+ * `@zitadel/server#lint:js`.
  *
  * `node scripts/go-lint.mjs [tags]`: tags, comma-separated, join every
  * configuration's own. The script names `noconsole`, so no run compiles the
@@ -13,10 +15,6 @@
  * integration tag on its own, because the tagged files are invisible to the
  * default run and the tags cannot be combined (each lane defines its own
  * TestMain).
- *
- * The launcher (apps/server/bin) is linted here because the server is a Go
- * project and inherits no Biome task; `bin/**` is in the server's inputs, so
- * the task re-runs when the launcher changes.
  */
 import { fileURLToPath } from "node:url";
 
@@ -55,11 +53,6 @@ export async function main(tags = "") {
   for (const tag of INTEGRATION_TAGS) {
     await run("go", analyzers, { cwd: moduleRoot, env: env(tag) });
   }
-  await run(
-    "corepack",
-    ["pnpm", "exec", "biome", "check", "apps/server/bin", "--no-errors-on-unmatched"],
-    { cwd: repoRoot },
-  );
 }
 
 if (isDirectRun(import.meta.url)) {

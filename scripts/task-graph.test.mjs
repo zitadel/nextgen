@@ -268,7 +268,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
       expect.arrayContaining([
         "@zitadel/server#build",
         "@zitadel/server#vet",
-        "@zitadel/server#lint",
+        "@zitadel/server#analyze",
         "@zitadel/server#test:unit",
         "@zitadel/server#test:sqlite",
         "@zitadel/server#test:postgres",
@@ -295,6 +295,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
     // The checks and the tests wait for no console build.
     for (const taskId of [
       "@zitadel/server#vet",
+      "@zitadel/server#analyze",
       "@zitadel/server#lint",
       "@zitadel/server#test:unit",
       "@zitadel/server#test:sqlite",
