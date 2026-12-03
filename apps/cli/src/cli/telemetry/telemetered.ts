@@ -231,19 +231,31 @@ export function Telemetered<
     }
 
     /**
+     * The hashed id of the user signed in to this run's server, for an enabled client. It is undefined when
+     * telemetry is off, when no sign-in is kept, or when the command has not resolved its server yet.
+     *
+     * @returns The user hash, or `undefined`.
+     */
+    private signedInHash(): string | undefined {
+      const server = this.meta?.source;
+      if (this.reportClient?.enabled !== true || server === undefined) {
+        return undefined;
+      }
+      const signedIn = SignedInUser.at(server, this.env).id();
+      return signedIn === undefined ? undefined : userHash.value(signedIn);
+    }
+
+    /**
      * Reports the run as completed with its result.
      */
     protected override emit(result: CommandResult): JsonEnvelope {
       this.reportGuard(() => {
-        const enabled = this.reportClient?.enabled === true;
-        const signedIn = enabled ? SignedInUser.at(this.meta.source, this.env).id() : undefined;
-        const hash = signedIn === undefined ? undefined : userHash.value(signedIn);
         this.reportTrack(CLI_COMMAND_COMPLETED, {
           ...this.reportNotes,
           ...this.reportFacts(),
           status: result.status,
           duration_ms: Date.now() - this.reportStartedAt,
-          user_hash: hash,
+          user_hash: this.signedInHash(),
         });
       });
 
@@ -268,6 +280,7 @@ export function Telemetered<
             reason: failure.code,
             exit_code: failure.exitCode,
             duration_ms: Date.now() - this.reportStartedAt,
+            user_hash: this.signedInHash(),
           });
         });
       }

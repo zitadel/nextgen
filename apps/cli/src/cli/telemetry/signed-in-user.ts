@@ -5,10 +5,13 @@ import { z } from "zod";
 import { signInsPath } from "@/lib/sign-in/store";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
-/** The sign-in file's shape, reduced to the one field telemetry reads from each sign-in. */
+/** The sign-in file's top level: its servers, each checked on its own. */
 const SignInFileSchema = z.object({
-  servers: z.record(z.string(), z.object({ user_id: z.string() })),
+  servers: z.record(z.string(), z.unknown()),
 });
+
+/** The one field telemetry reads from a sign-in. */
+const SignInEntrySchema = z.object({ user_id: z.string() });
 
 /**
  * The user signed in to a server, as the sign-in file keeps it. Telemetry reads it to tag a run, and
@@ -44,12 +47,15 @@ export class SignedInUser {
     if (dir === undefined || !URL.canParse(this.server)) {
       return undefined;
     }
-    const parsed = SignInFileSchema.safeParse(SignedInUser.readFile(signInsPath(dir)));
-    if (!parsed.success) {
+    const file = SignInFileSchema.safeParse(SignedInUser.readFile(signInsPath(dir)));
+    if (!file.success) {
       return undefined;
     }
-    const userId = parsed.data.servers[new URL(this.server).origin]?.user_id;
-    return userId === undefined || userId === "" ? undefined : userId;
+    const entry = SignInEntrySchema.safeParse(file.data.servers[new URL(this.server).origin]);
+    if (!entry.success || entry.data.user_id === "") {
+      return undefined;
+    }
+    return entry.data.user_id;
   }
 
   /**

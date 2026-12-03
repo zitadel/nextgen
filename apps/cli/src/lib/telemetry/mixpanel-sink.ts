@@ -16,23 +16,23 @@ export type MixpanelSettings = {
   readonly init?: (token: string, endpoint: TelemetryEndpoint) => MixpanelClient;
 };
 
-/** Sends events and profiles to the Mixpanel project a token names. */
 /**
- * Maps an event's payload to Mixpanel's identity fields: the install id becomes `$device_id`, and the
- * hashed user id, when the event carries one, becomes `$user_id`. `user_hash` itself is not sent.
+ * Maps an event's payload to Mixpanel's identity fields. The install id becomes `$device_id`. An event
+ * from a signed-in run is keyed by the hashed user id, which becomes both `distinct_id` and `$user_id`,
+ * so Mixpanel's simplified ID merge attributes it to the person. `user_hash` itself is not sent.
  *
  * @param payload - The event's properties, with `distinct_id` and optionally `user_hash`.
  * @returns The properties Mixpanel receives.
  */
 export function identifiedProperties(payload: Properties): Properties {
   const { user_hash: userHash, ...rest } = payload;
-  return {
-    ...rest,
-    $device_id: payload.distinct_id,
-    ...(userHash === undefined ? {} : { $user_id: userHash }),
-  };
+  if (userHash === undefined) {
+    return { ...rest, $device_id: payload.distinct_id };
+  }
+  return { ...rest, distinct_id: userHash, $device_id: payload.distinct_id, $user_id: userHash };
 }
 
+/** Sends events and profiles to the Mixpanel project a token names. */
 export class MixpanelSink implements TelemetrySink {
   readonly destination = "mixpanel" as const;
 

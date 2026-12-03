@@ -50,11 +50,11 @@ describe("MixpanelSink behind a proxy", () => {
 });
 
 describe("identifiedProperties", () => {
-  it("sends the install id as the device and the hashed user id as the user", () => {
+  it("keys a signed-in event by the hashed user id, with the install id as its device", () => {
     expect(
       identifiedProperties({ distinct_id: "install-1", user_hash: "abc", command: "status" }),
     ).toEqual({
-      distinct_id: "install-1",
+      distinct_id: "abc",
       command: "status",
       $device_id: "install-1",
       $user_id: "abc",
