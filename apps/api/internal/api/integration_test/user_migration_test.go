@@ -485,8 +485,8 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 
 	t.Run("signs in with the passkey", func(t *testing.T) {
 		flow := f.startFlow(t, nil)
-		issued, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{Action: "passkey"},
-			api.SubmitFlowStepParams{FlowID: flow.id, Zflow: flow.zflow, Origin: api.NewOptURI(*rpOrigin)})
+		issued, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{Action: "passkey"},
+			api.SubmitFlowStepParams{FlowID: flow.id, Origin: api.NewOptURI(*rpOrigin)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 		issuedOK := issued.(*api.FlowResponseHeaders)
@@ -502,14 +502,14 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 		var proof api.FlowSubmitRequestChallengeResponseProof
 		require.NoError(t, json.Unmarshal([]byte(virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *options)), &proof))
 
-		verified, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+		verified, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, issuedOK.SetCookie)), &api.FlowSubmitRequest{
 			Action: "passkey",
 			ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
 				ChallengeID: api.NewOptString(challengeID),
 				Method:      api.NewOptString("passkey"),
 				Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flow.id, Zflow: mustExtractZflow(t, issuedOK.SetCookie)})
+		}, api.SubmitFlowStepParams{FlowID: flow.id})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, verified, helpers.MustMarshal(t, verified))
 		assert.True(t, verified.(*api.FlowResponseHeaders).Response.HandoffToken.Set, "a passkey sign-in hands off")

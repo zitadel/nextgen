@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api"
 	gen "github.com/zitadel/nextgen/internal/api/generated"
@@ -39,14 +40,37 @@ type fakeFlowSvc struct {
 	submitErr    error
 	getResult    flowengine.StepResult
 	getErr       error
+	admitResult  *service.AdmittedAuthRequest
+	admitErr     error
+	// resolveDefs answers Resolve by purpose when set, else def does.
+	resolveDefs map[domain.FlowDefinitionPurpose]*domain.FlowDefinition
 
+	gotAdmit    service.AdmitAuthRequestInput
+	gotResolves []service.ResolveFlowRequest
+	// resolve, when set, answers Resolve.
+	resolve      func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
 	gotStartReq  service.StartFlowRequest
 	gotSubmitReq service.SubmitFlowRequest
 	gotGetReq    service.GetFlowStepRequest
 }
 
-func (f *fakeFlowSvc) Resolve(_ context.Context, _ service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+	f.gotResolves = append(f.gotResolves, req)
+	if f.resolve != nil {
+		return f.resolve(req)
+	}
+	if f.resolveDefs != nil {
+		if def, ok := f.resolveDefs[req.Purpose]; ok {
+			return def, nil
+		}
+		return nil, domain.ErrFlowDefinitionNotFound()
+	}
 	return f.def, f.resolveErr
+}
+
+func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
+	f.gotAdmit = in
+	return f.admitResult, f.admitErr
 }
 
 func (f *fakeFlowSvc) Start(_ context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
@@ -122,6 +146,7 @@ type testServer struct {
 	crypter  crypto.Crypter
 	fake     *fakeFlowSvc
 	projects *mocks.MockProjectService
+	tokens   *mocks.MockTokenService
 }
 
 // newTestServer serves the handler bare. Secure on a cookie follows the
@@ -175,13 +200,13 @@ func newTestServerKeys(t *testing.T, openErr, sealErr error, middleware ...func(
 		gen.WithErrorHandler(api.OgenErrorHandler(0)),
 	)
 	require.NoError(t, err)
-	var h http.Handler = oas
+	h := api.WithFlowCookies(api.WithBrowserSessionCookie(oas))
 	for _, mw := range middleware {
 		h = mw(h)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testServer{srv: srv, crypter: crypter, fake: fake, projects: projects}
+	return &testServer{srv: srv, crypter: crypter, fake: fake, projects: projects, tokens: tokenService}
 }
 
 // sealCookie matches what the handler emits, so tests can skip CreateFlow.
@@ -213,7 +238,10 @@ func doRequestWithOrigin(t *testing.T, method, url string, body any, cookieValue
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if cookieValue != "" {
-		req.AddCookie(&http.Cookie{Name: "_zflow", Value: cookieValue})
+		// The cookie of the flow the path names, as the server set it.
+		_, rest, _ := strings.Cut(url, "/flows/")
+		flowID, _, _ := strings.Cut(rest, "/")
+		req.AddCookie(&http.Cookie{Name: api.FlowCookieName(flowID), Value: cookieValue})
 	}
 	if origin != "" {
 		req.Header.Set("Origin", origin)
@@ -240,7 +268,7 @@ func TestCreateFlow_ReturnsCookieAndFlowID(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
-	if !strings.Contains(resp.Header.Get("Set-Cookie"), "_zflow=") {
+	if !strings.HasPrefix(resp.Header.Get("Set-Cookie"), "_zflow_") {
 		t.Errorf("expected Set-Cookie header, got %q", resp.Header.Get("Set-Cookie"))
 	}
 	var fr gen.FlowResponse
@@ -252,6 +280,57 @@ func TestCreateFlow_ReturnsCookieAndFlowID(t *testing.T) {
 	}
 	if b, ok := fr.Branding.Get(); !ok || b.Layout.Value != gen.BrandingLayoutCentered || b.LiquidTemplate.IsSet() {
 		t.Errorf("expected branding with centered layout and no liquid_template, got %+v", fr.Branding)
+	}
+}
+
+// Each flow has a cookie of its own, and a browser holds at most three:
+// starting a flow deletes the oldest flow cookies the request carried beyond
+// that. Cookies of other names do not count.
+func TestCreateFlow_ExpiresTheOldestFlowCookies(t *testing.T) {
+	tests := []struct {
+		name        string
+		held        []string
+		wantDeleted []string
+	}{
+		{name: "none_held"},
+		{name: "under_the_limit", held: []string{"flow_a", "flow_b"}},
+		{name: "at_the_limit", held: []string{"flow_a", "flow_b", "flow_c"}, wantDeleted: []string{"flow_a"}},
+		{name: "over_the_limit", held: []string{"flow_a", "flow_b", "flow_c", "flow_d", "flow_e"}, wantDeleted: []string{"flow_a", "flow_b", "flow_c"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_new", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+			req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/flows", strings.NewReader(`{"project_id":"proj_1","purpose":"login"}`))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/json")
+			req.AddCookie(&http.Cookie{Name: "_zflow", Value: "not-a-flow-cookie"})
+			for _, flowID := range tt.held {
+				req.AddCookie(&http.Cookie{Name: api.FlowCookieName(flowID), Value: "sealed"})
+			}
+
+			resp, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode)
+			setCookies := resp.Header.Values("Set-Cookie")
+			require.Len(t, setCookies, 1+len(tt.wantDeleted), setCookies)
+			own, err := http.ParseSetCookie(setCookies[0])
+			require.NoError(t, err)
+			require.Equal(t, api.FlowCookieName("flow_new"), own.Name)
+			require.Equal(t, 600, own.MaxAge)
+			for i, flowID := range tt.wantDeleted {
+				deleted, err := http.ParseSetCookie(setCookies[1+i])
+				require.NoError(t, err)
+				require.Equal(t, api.FlowCookieName(flowID), deleted.Name)
+				require.Equal(t, -1, deleted.MaxAge, setCookies[1+i])
+			}
+		})
 	}
 }
 
@@ -386,8 +465,243 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
 			require.Contains(t, string(respBody), "redirect_uri")
 			require.Nil(t, ts.fake.gotStartReq.RedirectURI, "no flow is started")
+			require.Empty(t, ts.fake.gotAdmit.ID, "no authorization request is read")
 		})
 	}
+}
+
+// The session cookie the browser holds is the session that may answer an
+// authorization request (ADR 081 §8): one that proves a signed-in session of
+// the project is handed to the flow, any other is no session. A flow that
+// ends as it starts answers with the redirect and sets no flow cookie.
+func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	sessionToken := func(projectID, userID string) *domain.Token {
+		return &domain.Token{ProjectID: projectID, UserID: userID, Type: domain.TokenTypeSessionToken, SessionID: new("sess_live")}
+	}
+	tests := []struct {
+		name        string
+		cookie      string
+		token       *domain.Token
+		tokenErr    error
+		wantSession *service.BrowserSession
+	}{
+		{name: "no cookie"},
+		{name: "a signed-in session", cookie: "sealed", token: sessionToken("proj_1", "user_alice"), wantSession: &service.BrowserSession{ID: "sess_live", UserID: "user_alice"}},
+		{name: "a session nobody signed in to", cookie: "sealed", token: sessionToken("proj_1", "")},
+		{name: "another project's session", cookie: "sealed", token: sessionToken("proj_2", "user_alice")},
+		{name: "a token that is no session's", cookie: "sealed", token: &domain.Token{ProjectID: "proj_1", UserID: "user_alice", Type: domain.TokenTypeOIDCAccessToken}},
+		{name: "a cookie that is no token", cookie: "garbage", tokenErr: domain.ErrInvalidToken()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			withCookie := func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tt.cookie != "" {
+						r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: tt.cookie})
+					}
+					next.ServeHTTP(w, r)
+				})
+			}
+			ts := newTestServer(t, withCookie)
+			if tt.cookie != "" {
+				ts.tokens.EXPECT().IntrospectToken(gomock.Any(), tt.cookie).Return(tt.token, tt.tokenErr)
+			}
+			ts.fake.def = login
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1"}}
+			answer := "https://client.example.test/callback?code=c&state=s&iss=i"
+			redirect := domain.FlowStepCompleteRedirect
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_live", IssuedAt: time.Now(), RedirectURI: &answer},
+				Step:  &flowengine.Step{Name: "identify", Complete: &redirect, RedirectURL: &answer},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			}, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			assert.Equal(t, tt.wantSession, ts.fake.gotStartReq.BrowserSession)
+			assert.Empty(t, resp.Header.Values("Set-Cookie"), "nothing is left to continue")
+			var fr gen.FlowResponse
+			require.NoError(t, json.Unmarshal(respBody, &fr))
+			assert.Equal(t, answer, fr.RedirectURI.Value.String())
+			assert.False(t, fr.HandoffToken.IsSet())
+		})
+	}
+}
+
+// A flow for an authorization request starts as the request asks
+// (ADR 081 §8.5): prompt=create at registration when the project has one,
+// and pre-filled with the request's login_hint over the page's
+// hint.login_name. A request the browser does not hold starts no flow.
+func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	register := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "signup"}}
+	tests := []struct {
+		name          string
+		pageHint      string
+		request       *domain.AuthRequest
+		defs          map[domain.FlowDefinitionPurpose]*domain.FlowDefinition
+		wantDef       *domain.FlowDefinition
+		wantPurpose   domain.FlowDefinitionPurpose
+		wantLoginHint string
+	}{
+		{
+			name:          "the page's hint without a request",
+			pageHint:      "page@example.com",
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "page@example.com",
+		},
+		{
+			name:          "the page's hint for a request without one",
+			pageHint:      "page@example.com",
+			request:       &domain.AuthRequest{ID: "authreq_1"},
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "page@example.com",
+		},
+		{
+			name:          "the request's hint over the page's",
+			pageHint:      "page@example.com",
+			request:       &domain.AuthRequest{ID: "authreq_1", LoginHint: "client@example.com"},
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "client@example.com",
+		},
+		{
+			name:        "prompt=create at registration",
+			request:     &domain.AuthRequest{ID: "authreq_1", Prompt: []string{domain.AuthRequestPromptCreate}},
+			defs:        map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{domain.FlowDefinitionPurposeLogin: login, domain.FlowDefinitionPurposeRegister: register},
+			wantDef:     register,
+			wantPurpose: domain.FlowDefinitionPurposeRegister,
+		},
+		{
+			name:        "prompt=create without a registration signs in",
+			request:     &domain.AuthRequest{ID: "authreq_1", Prompt: []string{domain.AuthRequestPromptCreate}},
+			defs:        map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{domain.FlowDefinitionPurposeLogin: login},
+			wantDef:     login,
+			wantPurpose: domain.FlowDefinitionPurposeLogin,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			ts.fake.resolveDefs = tt.defs
+			if tt.request != nil {
+				ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: tt.request}
+			}
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+			body := map[string]any{"project_id": "proj_1", "purpose": "login"}
+			if tt.pageHint != "" {
+				body["hint"] = map[string]any{"login_name": tt.pageHint}
+			}
+			if tt.request != nil {
+				body["auth_request_id"] = tt.request.ID
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", body, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			if tt.request != nil {
+				assert.Equal(t, service.AdmitAuthRequestInput{ProjectID: "proj_1", ID: tt.request.ID, Origin: "https://app.test"}, ts.fake.gotAdmit)
+			}
+			assert.Same(t, ts.fake.admitResult, ts.fake.gotStartReq.AuthRequest)
+			assert.Same(t, tt.wantDef, ts.fake.gotStartReq.Definition)
+			assert.Equal(t, tt.wantPurpose, ts.fake.gotStartReq.Purpose)
+			assert.Equal(t, tt.wantLoginHint, ts.fake.gotStartReq.LoginHint)
+		})
+	}
+
+	t.Run("a request the browser does not hold", func(t *testing.T) {
+		ts := newTestServer(t)
+		ts.fake.def = login
+		ts.fake.admitErr = domain.ErrFlowAuthRequestInvalid()
+
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+			"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+		}, "", "https://app.test")
+
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
+		assert.Contains(t, string(respBody), domain.ErrFlowAuthRequestInvalid().Code)
+		assert.Empty(t, ts.fake.gotResolves, "no definition is resolved")
+		assert.Nil(t, ts.fake.gotStartReq.Definition, "no flow is started")
+	})
+}
+
+// A flow for an authorization request is the sign-in to the request's
+// application (ADR 081 §8.6): that application, not the one the page hints,
+// picks the definition by its audience, and every response names the client
+// that asks. A client of no application picks none.
+func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	tests := []struct {
+		name      string
+		client    flowengine.RequestingClient
+		wantAppID *string
+		want      gen.FlowClient
+	}{
+		{
+			name:      "a client of an application",
+			client:    flowengine.RequestingClient{ID: "client_1", ApplicationID: "app_reports", Name: "Acme Reports", RedirectHost: "reports.acme.example", FirstParty: true},
+			wantAppID: new("app_reports"),
+			want:      gen.FlowClient{ClientID: "client_1", ApplicationID: gen.NewOptString("app_reports"), Name: "Acme Reports", RedirectHost: "reports.acme.example", FirstParty: true},
+		},
+		{
+			name:   "a client that presents its metadata document",
+			client: flowengine.RequestingClient{ID: "https://claude.ai/oauth/client.json", Name: "Claude", RedirectHost: "claude.ai", DocumentHost: "claude.ai"},
+			want:   gen.FlowClient{ClientID: "https://claude.ai/oauth/client.json", Name: "Claude", RedirectHost: "claude.ai", DocumentHost: gen.NewOptString("claude.ai")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1"}, Client: tt.client}
+			client := tt.client
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now(), RequestingClient: &client},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+				"hint": map[string]any{"app_id": "app_the_page_hints"},
+			}, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			require.Len(t, ts.fake.gotResolves, 1)
+			assert.Equal(t, tt.wantAppID, ts.fake.gotResolves[0].Hint.AppID)
+			assert.Equal(t, tt.client, ts.fake.gotStartReq.AuthRequest.Client)
+			var fr gen.FlowResponse
+			require.NoError(t, json.Unmarshal(respBody, &fr))
+			assert.Equal(t, gen.NewOptFlowClient(tt.want), fr.Client)
+		})
+	}
+
+	t.Run("a flow of its own names no client", func(t *testing.T) {
+		ts := newTestServer(t)
+		ts.fake.def = login
+		ts.fake.startResult = flowengine.StepResult{
+			State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+			Step:  &flowengine.Step{Name: "identify"},
+		}
+
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+			"project_id": "proj_1", "purpose": "login", "hint": map[string]any{"app_id": "app_the_page_hints"},
+		}, "", "https://app.test")
+
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+		assert.Equal(t, new("app_the_page_hints"), ts.fake.gotResolves[0].Hint.AppID)
+		var fr gen.FlowResponse
+		require.NoError(t, json.Unmarshal(respBody, &fr))
+		assert.False(t, fr.Client.IsSet())
+	})
 }
 
 func TestSubmitFlowStep_PathIDMismatchReturns404(t *testing.T) {
@@ -491,12 +805,60 @@ func TestSubmitFlowStep_HappyPath_RotatesCookie(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
-	if got := resp.Header.Get("Set-Cookie"); !strings.Contains(got, "_zflow=") {
+	if got := resp.Header.Get("Set-Cookie"); !strings.HasPrefix(got, api.FlowCookieName("flow_1")+"=") {
 		t.Errorf("expected rotated Set-Cookie, got %q", got)
 	}
 	if got := ts.fake.gotSubmitReq.Fields["identifier"]; got != "alice@example.com" {
 		t.Errorf("decoded identifier = %v, want alice@example.com", got)
 	}
+}
+
+// A browser holding the cookies of two flows submits to one of them: the
+// flow the path names gets its own state, not the other's.
+func TestSubmitFlowStep_OpensTheCookieOfThePathsFlow(t *testing.T) {
+	ts := newTestServer(t)
+	first := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
+	second := &flowengine.State{ID: "flow_2", ProjectID: "proj_1", SessionID: "sess_2", IssuedAt: time.Now()}
+	ts.fake.submitResult = flowengine.StepResult{State: second, Step: &flowengine.Step{Name: "password"}}
+	req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/flows/flow_2/submit", strings.NewReader(`{"action":"submit"}`))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: api.FlowCookieName("flow_1"), Value: ts.sealCookie(t, first)})
+	req.AddCookie(&http.Cookie{Name: api.FlowCookieName("flow_2"), Value: ts.sealCookie(t, second)})
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "sess_2", ts.fake.gotSubmitReq.State.SessionID)
+	require.Len(t, resp.Header.Values("Set-Cookie"), 1)
+	require.True(t, strings.HasPrefix(resp.Header.Get("Set-Cookie"), api.FlowCookieName("flow_2")+"="))
+}
+
+// A pivot or a pop answers with another flow id: the cookie moves with it,
+// and the one under the id the request named is deleted.
+func TestSubmitFlowStep_MovesTheCookieWithThePivot(t *testing.T) {
+	ts := newTestServer(t)
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
+	pivoted := &flowengine.State{ID: "flow_2", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
+	ts.fake.submitResult = flowengine.StepResult{State: pivoted, Step: &flowengine.Step{Name: "recover"}}
+
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+		"action": "submit",
+	}, ts.sealCookie(t, state))
+
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	setCookies := resp.Header.Values("Set-Cookie")
+	require.Len(t, setCookies, 2, setCookies)
+	moved, err := http.ParseSetCookie(setCookies[0])
+	require.NoError(t, err)
+	require.Equal(t, api.FlowCookieName("flow_2"), moved.Name)
+	require.NotEmpty(t, moved.Value)
+	deleted, err := http.ParseSetCookie(setCookies[1])
+	require.NoError(t, err)
+	require.Equal(t, api.FlowCookieName("flow_1"), deleted.Name)
+	require.Equal(t, -1, deleted.MaxAge)
 }
 
 func TestSubmitFlowStep_TerminalClearsCookie(t *testing.T) {
@@ -627,13 +989,13 @@ func TestSubmitFlowStep_SSO_BindsTheBrowserAndResealsTheFlowCookie(t *testing.T)
 				"return_target":   returnTarget,
 			}, ts.sealCookie(t, state), tt.origin)
 			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
-			// Two lines, _zflow first: the generated client reads only the
+			// Two lines, the flow cookie first: the generated client reads only the
 			// first Set-Cookie line, so the order is part of the contract.
 			setCookies := resp.Header.Values("Set-Cookie")
 			require.Len(t, setCookies, 2, setCookies)
 			zflow, err := http.ParseSetCookie(setCookies[0])
 			require.NoError(t, err)
-			require.Equal(t, "_zflow", zflow.Name)
+			require.Equal(t, api.FlowCookieName("flow_1"), zflow.Name)
 			require.NotEmpty(t, zflow.Value)
 			require.Equal(t, 600, zflow.MaxAge, "the redirect response re-seals the flow cookie")
 			require.Equal(t, tt.wantCookie, setCookies[1])
@@ -858,8 +1220,8 @@ func TestGetFlowStep_SSOResolvedRenderResealsCookie(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
 	got := resp.Header.Get("Set-Cookie")
-	if !strings.Contains(got, "_zflow=") || strings.Contains(got, "Max-Age=0") {
-		t.Errorf("expected a re-sealed _zflow cookie, got %q", got)
+	if !strings.HasPrefix(got, api.FlowCookieName("flow_1")+"=") || strings.Contains(got, "Max-Age=0") {
+		t.Errorf("expected a re-sealed flow cookie, got %q", got)
 	}
 }
 
@@ -994,4 +1356,70 @@ func TestSubmitFlowStep_StepErrorLogsOnce(t *testing.T) {
 	require.Equal(t, flowengine.StepErrorInvalidCredentials, record["step_error"])
 	require.Equal(t, "proj_1", record["project_id"])
 	require.Equal(t, domain.ErrAuthAttemptProofRejected(nil).Code, record["error"].(map[string]any)["code"])
+}
+
+// A request that forbids a page gets its answer at its redirect URI even when
+// no flow can start for it (ADR 081 §8): the client may be waiting in a frame
+// nobody sees. The handler hands it to Start without a definition, which
+// refuses it. Any other request gets the error.
+func TestCreateFlow_RefusesPromptNoneThatNoFlowCanAnswer(t *testing.T) {
+	for name, prompt := range map[string][]string{"prompt=none": {domain.AuthRequestPromptNone}, "a request that allows a page": nil} {
+		t.Run(name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.resolveDefs = map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{}
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", Prompt: prompt}}
+			refusal := "https://client.example.test/callback?error=login_required"
+			redirect := domain.FlowStepCompleteRedirect
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ProjectID: "proj_1", RedirectURI: &refusal},
+				Step:  &flowengine.Step{Complete: &redirect, RedirectURL: &refusal},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			}, "", "https://app.test")
+
+			if prompt == nil {
+				require.Equal(t, http.StatusNotFound, resp.StatusCode, string(respBody))
+				assert.Nil(t, ts.fake.gotStartReq.AuthRequest, "nothing starts")
+				return
+			}
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			assert.Nil(t, ts.fake.gotStartReq.Definition)
+			assert.Same(t, ts.fake.admitResult, ts.fake.gotStartReq.AuthRequest)
+			assert.Empty(t, resp.Header.Values("Set-Cookie"), "no flow started")
+		})
+	}
+}
+
+// prompt=create starts at registration in the definition the page names, else
+// in the one the audience picks: the page may name its sign-in alone.
+func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	register := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "profile"}}
+	ts := newTestServer(t)
+	ts.fake.resolve = func(req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+		switch {
+		case req.Name != nil && req.Purpose == domain.FlowDefinitionPurposeRegister:
+			return nil, domain.ErrFlowDefinitionPurposeMismatch()
+		case req.Name != nil:
+			return login, nil
+		case req.Purpose == domain.FlowDefinitionPurposeRegister:
+			return register, nil
+		}
+		return nil, domain.ErrFlowDefinitionNotFound()
+	}
+	ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", Prompt: []string{domain.AuthRequestPromptCreate}}}
+	ts.fake.startResult = flowengine.StepResult{
+		State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+		Step:  &flowengine.Step{Name: "profile"},
+	}
+
+	resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+		"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1", "flow_definition_name": "sign-in",
+	}, "", "https://app.test")
+
+	require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+	assert.Same(t, register, ts.fake.gotStartReq.Definition)
+	assert.Equal(t, domain.FlowDefinitionPurposeRegister, ts.fake.gotStartReq.Purpose)
 }
