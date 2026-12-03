@@ -363,6 +363,10 @@ describe.sequential("task graph cache and ordering contracts", () => {
         `${pkg}#install-browsers`,
       );
     }
+    // The test kit's integration suite opens one too, under a task name of its own.
+    expect(baseline.get("@zitadel/testing#test:integration").command).toMatch(
+      /^playwright install chromium && /,
+    );
   });
 
   test("turbo's release entry points pack the graph's builds and wait for no test", () => {
