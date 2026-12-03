@@ -12,16 +12,13 @@ import type {
   ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
-// Installs the early event buffer before the elements register (and so before any
-// of them can emit); keep it directly above the components import.
-import "./early-events";
 /*
  * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
 import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
-import { withDetail, standardAttributes } from "@zitadel/sdk-core/types";
+import { standardAttributes } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -30,7 +27,6 @@ import {
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
 
-import { listenWithReplay, WRAPPER_MARKER } from "./early-events";
 import type { ZitadelWidgetAttributes } from "./types.js";
 
 /**
@@ -301,8 +297,9 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
  * events the widget emits: a new event in the contract surfaces here as a new `on...$` prop with no
  * change to this package.
  *
- * A QRL loads lazily and runs asynchronously, so the wrapper registers the callback's promise on
- * the event's `waitUntil`, and the widget holds its navigation until the callback settles.
+ * A QRL loads lazily, so its code may not have run when the event fires. The widget does not wait
+ * for a Qwik callback before it navigates, so async work a callback starts can be cut off when the
+ * page changes. Finish that work before the navigation, or do not rely on it.
  *
  * @typeParam H - A handler record from `@zitadel/sdk-core`, such as `ZitadelLoginHandlers`.
  */
@@ -373,15 +370,10 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
  * whenever a prop changes and wires the native listeners that forward the widget's `zitadel-*`
  * events to the `on...$` callbacks.
  *
- * Callbacks are QRLs, which load lazily. A callback may return a promise. The component registers
- * it on the `waitUntil` of the event detail, so the widget waits for it, for at most two seconds,
- * before it navigates. Only `zitadel-flow-complete`, `zitadel-flow-redirect` and
- * `zitadel-signout` navigate; the other events carry no `waitUntil`, so nothing waits for them.
- * An unset or empty `resumeFlowId` and `postSignInUrl` write no attribute, a `false` flag writes
- * none, and an empty `proxyPath` is written as `/`. Terminal events that fire before the listeners attach, which happens when the widget
- * boots from a resume flow handle under server rendering, are buffered and replayed in order, so a
- * callback such as a handoff-token exchange is not missed. Input events are never buffered because
- * they can carry passwords.
+ * Callbacks are QRLs, which Qwik loads the first time an event needs them. The widget does not wait
+ * for a Qwik callback before it navigates, so async work a callback starts can be cut off when the
+ * page changes. An unset or empty `resumeFlowId` and `postSignInUrl` write no attribute, a `false`
+ * flag writes none, and an empty `proxyPath` is written as `/`.
  *
  * The element is defined only in the browser. On the server, and on edge runtimes without a DOM,
  * the component renders the unknown tag with its attributes.
@@ -408,7 +400,7 @@ export const ZitadelLogin = component$<ZitadelLoginProps>((props) => {
   const host = useSignal<ZitadelLoginElement>();
   // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
   useVisibleTask$(
-    ({ track, cleanup }) => {
+    ({ track }) => {
       const el = track(() => host.value);
       if (!el) {
         return;
@@ -416,27 +408,17 @@ export const ZitadelLogin = component$<ZitadelLoginProps>((props) => {
       // Re-run whenever any prop changes, then re-apply the config reactively.
       track(() => ({ ...props }));
       bindLoginConfig(el, props);
-      const onStep = (event: Event): void => withDetail(event, props.onFlowStep$);
-      const onInput = (event: Event): void => withDetail(event, props.onFlowInput$);
-      const onComplete = (event: Event): void => withDetail(event, props.onFlowComplete$);
-      const onRedirect = (event: Event): void => withDetail(event, props.onFlowRedirect$);
-      const onError = (event: Event): void => withDetail(event, props.onFlowError$);
-      cleanup(
-        listenWithReplay(el, {
-          "zitadel-flow-step": onStep,
-          "zitadel-flow-input": onInput,
-          "zitadel-flow-complete": onComplete,
-          "zitadel-flow-redirect": onRedirect,
-          "zitadel-flow-error": onError,
-        }),
-      );
     },
     { strategy: "document-ready" },
   );
   return (
     <zitadel-login
       {...attributes}
-      {...{ [WRAPPER_MARKER]: "" }}
+      onZitadel-flow-step$={(event: CustomEvent) => props.onFlowStep$?.(event.detail)}
+      onZitadel-flow-input$={(event: CustomEvent) => props.onFlowInput$?.(event.detail)}
+      onZitadel-flow-complete$={(event: CustomEvent) => props.onFlowComplete$?.(event.detail)}
+      onZitadel-flow-redirect$={(event: CustomEvent) => props.onFlowRedirect$?.(event.detail)}
+      onZitadel-flow-error$={(event: CustomEvent) => props.onFlowError$?.(event.detail)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
@@ -481,13 +463,10 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig &
  * Use it wherever a bare "Sign out" action is enough. To also show who is signed in, use
  * {@link ZitadelSession}.
  *
- * Like {@link ZitadelLogin}, the element is static in the JSX, its attribute-backed config rides in
- * the server-rendered markup, and the property-only config and the `zitadel-signout` listener are
- * applied in the browser. `onSignout$` may return a promise. The component registers it on the
- * `waitUntil` of the event detail, so the widget waits for it, for at most two seconds, before it
- * navigates, and a lazily loaded QRL is not cut off by the page unloading. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. A signout
- * event that fires before the listener attaches is buffered and replayed.
+ * Like {@link ZitadelLogin}, the element is static in the JSX and its attribute-backed config rides in
+ * the server-rendered markup. The property-only config is applied in the browser. A callback is a QRL
+ * that Qwik loads the first time it is needed, and the widget does not wait for it before it
+ * navigates. An empty `postSignOutUrl` writes no attribute.
  *
  * @example
  * ```tsx
@@ -512,28 +491,21 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
   const host = useSignal<ZitadelLogoutElement>();
   // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
   useVisibleTask$(
-    ({ track, cleanup }) => {
+    ({ track }) => {
       const el = track(() => host.value);
       if (!el) {
         return;
       }
       track(() => ({ ...props }));
       bindLogoutConfig(el, props);
-      const onSignout = (event: Event): void => withDetail(event, props.onSignout$);
-      const onSessionError = (event: Event): void => withDetail(event, props.onSessionError$);
-      cleanup(
-        listenWithReplay(el, {
-          "zitadel-signout": onSignout,
-          "zitadel-session-error": onSessionError,
-        }),
-      );
     },
     { strategy: "document-ready" },
   );
   return (
     <zitadel-logout
       {...attributes}
-      {...{ [WRAPPER_MARKER]: "" }}
+      onZitadel-signout$={(event: CustomEvent) => props.onSignout$?.(event.detail)}
+      onZitadel-session-error$={(event: CustomEvent) => props.onSessionError$?.(event.detail)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
@@ -576,12 +548,10 @@ export type ZitadelSessionProps = ZitadelSessionConfig &
  * Use it on pages that confirm who is signed in. For a bare sign-out button use
  * {@link ZitadelLogout}.
  *
- * Like {@link ZitadelLogin}, the element is static in the JSX, its attribute-backed config rides in
- * the server-rendered markup, and the property-only config and the `zitadel-signout` listener are
- * applied in the browser. `onSignout$` may return a promise. The component registers it on the
- * `waitUntil` of the event detail, so the widget waits for it, for at most two seconds, before it
- * navigates. Only `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no
- * attribute. A signout event that fires before the listener attaches is buffered and replayed.
+ * Like {@link ZitadelLogin}, the element is static in the JSX and its attribute-backed config rides in
+ * the server-rendered markup. The property-only config is applied in the browser. A callback is a QRL
+ * that Qwik loads the first time it is needed, and the widget does not wait for it before it
+ * navigates. An empty `postSignOutUrl` writes no attribute.
  *
  * @example
  * ```tsx
@@ -598,28 +568,21 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
   const host = useSignal<ZitadelSessionElement>();
   // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
   useVisibleTask$(
-    ({ track, cleanup }) => {
+    ({ track }) => {
       const el = track(() => host.value);
       if (!el) {
         return;
       }
       track(() => ({ ...props }));
       bindSessionConfig(el, props);
-      const onSignout = (event: Event): void => withDetail(event, props.onSignout$);
-      const onSessionError = (event: Event): void => withDetail(event, props.onSessionError$);
-      cleanup(
-        listenWithReplay(el, {
-          "zitadel-signout": onSignout,
-          "zitadel-session-error": onSessionError,
-        }),
-      );
     },
     { strategy: "document-ready" },
   );
   return (
     <zitadel-session
       {...attributes}
-      {...{ [WRAPPER_MARKER]: "" }}
+      onZitadel-signout$={(event: CustomEvent) => props.onSignout$?.(event.detail)}
+      onZitadel-session-error$={(event: CustomEvent) => props.onSessionError$?.(event.detail)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
