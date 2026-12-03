@@ -276,7 +276,9 @@ export function FeatureFrame({
 
         {children}
 
-        {feature.status === "planned" && <FeatureRequest slug={slug} name={feature.name} />}
+        {feature.status === "planned" && (
+          <FeatureRequest slug={slug} name={feature.name} inV4={feature.inV4} />
+        )}
 
         <Closing slug={slug} docs={docs} wide={wide} connectAgent={connectAgent} />
       </main>

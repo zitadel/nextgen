@@ -47,4 +47,7 @@ export const NAV: readonly NavItem[] = [
   { kind: "link", label: "Pricing", href: links.pricing, id: "pricing" },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },
+  // Prototype B, the full picture: Zitadel v4's customers get a door of their
+  // own in the header, beside the new product's pages.
+  { kind: "link", label: "Zitadel v4", href: links.forV4, id: "zitadel-v4" },
 ];
