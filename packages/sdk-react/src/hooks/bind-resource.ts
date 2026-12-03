@@ -11,8 +11,18 @@ import {
  * `ReactCurrentDispatcher` before.
  */
 interface ReactInternals {
+  /**
+   * The hooks dispatcher of React 19 and later: `null` while no component renders, and set during a
+   * render.
+   */
   H?: unknown;
+  /**
+   * The holder of the hooks dispatcher in React 18 and earlier.
+   */
   ReactCurrentDispatcher?: {
+    /**
+     * The hooks dispatcher: `null` while no component renders, and set during a render.
+     */
     current: unknown;
   };
 }
