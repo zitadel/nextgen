@@ -185,7 +185,15 @@ its tools may change, and on by default.
   bytes.
 - A `project_id` a call leaves out is the credential's project. For a
   person's token that is their home project, which holds their account and
-  not necessarily their work, so the server's instructions say so.
+  not necessarily their work, so the server's instructions say so. Where the
+  project read is certainly that one (a `project_id` the endpoint fills in,
+  or a page the API fills it in for), the answer names it in the result's
+  `_meta` under `zitadel.com/project_id`, and a note beside an empty page
+  says so too, so the agent does not take "nothing in this project" for
+  "nothing". A person's read of one resource by id is not labelled: the API
+  finds the resource in whichever project holds it. `search` reads further
+  when `project_id` is left out and says which projects it read in its own
+  answer.
 - A body the operation requires is required in the tool's input schema, so a
   client that checks a call asks for it. One left out all the same is the
   empty document, as on the CLI's `api` command: a query's first page, or the
