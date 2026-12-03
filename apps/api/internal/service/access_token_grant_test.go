@@ -93,6 +93,11 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 			wantErr: domain.ErrTokenRevoked(),
 		},
 		{
+			name:    "a grant given in another session",
+			grant:   grant(func(g *domain.RefreshGrant) { g.SessionID = "session_2" }),
+			wantErr: domain.ErrTokenRevoked(),
+		},
+		{
 			name:    "a grant that expired",
 			grant:   grant(func(g *domain.RefreshGrant) { g.ExpiresAt = now.Add(-time.Second) }),
 			wantErr: domain.ErrTokenRevoked(),
