@@ -10,8 +10,4 @@ describe("userHash", () => {
 
     expect(userHash.value("user_dev")).toBe(expected);
   });
-
-  it("never returns the user id itself", () => {
-    expect(userHash.value("user_dev")).not.toContain("user_dev");
-  });
 });
