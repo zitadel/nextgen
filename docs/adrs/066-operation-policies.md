@@ -785,7 +785,9 @@ So the two have separate jobs:
 | On a failed rule | Reports it | Rejects the request, or keeps it open and asks the user for more |
 
 The policy never names a method, adds a step to a flow or says what the user
-should do next. The operation never goes ahead on a `deny`.
+should do next. The operation does not go ahead on a `deny`. The audit mode
+of [Enforcement modes](#enforcement-modes), which records a `deny` and does
+not block, would be the one exception.
 
 A caller gets two answers from the operation:
 
