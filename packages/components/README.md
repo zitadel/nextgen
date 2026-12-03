@@ -376,6 +376,11 @@ the next load. An app that signs out in place moves focus in
 its `zitadel-signout` listener, since the menu that held it is gone. Uses the
 same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
+When loading the session or signing out fails with anything other than the
+backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
+code?, message, phase }`, where `phase` is `"load"` or `"signout"`. The session
+card keeps its surface and shows the error; the avatar menu stays hidden.
+
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |

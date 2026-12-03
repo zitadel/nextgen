@@ -728,6 +728,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelFlowRedirectDetail",
     "ZitadelFlowErrorDetail",
     "ZitadelSignoutDetail",
+    "ZitadelSessionErrorDetail",
     "ZitadelFlowPurpose",
     "ZitadelFlowStep",
     "ZitadelFlowBehavior",

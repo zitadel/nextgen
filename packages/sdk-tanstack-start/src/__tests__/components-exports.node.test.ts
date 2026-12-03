@@ -79,6 +79,7 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
         "ZitadelSessionSnapshot",
         "ZitadelSessionStatus",
         "ZitadelSessionStore",
+        "ZitadelSessionErrorDetail",
       ].sort(),
     );
   }, 120_000);

@@ -132,6 +132,14 @@ const Base = defineComponent({
       type: Function as PropType<ZitadelSessionHandlers["onSignout"]>,
       default: undefined,
     },
+    /**
+     * The callback that runs with the {@link ZitadelSessionErrorDetail} when loading the session or
+     * signing out fails with something other than the backend's no-session answer.
+     */
+    onSessionError: {
+      type: Function as PropType<ZitadelSessionHandlers["onSessionError"]>,
+      default: undefined,
+    },
   },
   setup(props, { attrs, expose }) {
     const element = ref<ZitadelSessionElement | null>(null);
@@ -176,6 +184,8 @@ const Base = defineComponent({
         // return value.
         onZitadelSignout: (event: Event) =>
           withDetail(event, handlerFor("onSignout", props.onSignout)),
+        onZitadelSessionError: (event: Event) =>
+          withDetail(event, handlerFor("onSessionError", props.onSessionError)),
       });
     };
   },

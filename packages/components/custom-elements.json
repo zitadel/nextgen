@@ -5318,9 +5318,9 @@
           "kind": "variable",
           "name": "DISPATCHED_EVENTS",
           "type": {
-            "text": "[\n  \"zitadel-flow-complete\",\n  \"zitadel-flow-error\",\n  \"zitadel-flow-input\",\n  \"zitadel-flow-redirect\",\n  \"zitadel-flow-step\",\n  \"zitadel-signout\",\n]"
+            "text": "[\n  \"zitadel-flow-complete\",\n  \"zitadel-flow-error\",\n  \"zitadel-flow-input\",\n  \"zitadel-flow-redirect\",\n  \"zitadel-flow-step\",\n  \"zitadel-session-error\",\n  \"zitadel-signout\",\n]"
           },
-          "default": "[ \"zitadel-flow-complete\", \"zitadel-flow-error\", \"zitadel-flow-input\", \"zitadel-flow-redirect\", \"zitadel-flow-step\", \"zitadel-signout\", ]",
+          "default": "[ \"zitadel-flow-complete\", \"zitadel-flow-error\", \"zitadel-flow-input\", \"zitadel-flow-redirect\", \"zitadel-flow-step\", \"zitadel-session-error\", \"zitadel-signout\", ]",
           "description": "Every widget event the `@zitadel/components` elements dispatch.\n\n`events.spec.ts` scans this package's source and fails when an element\ndispatches a `zitadel-*` event missing here, or one listed here is no longer\ndispatched. `@zitadel/sdk-core` checks its SPA event contract against this\nlist, so a new event fails there until every SDK wires it."
         }
       ],
@@ -9431,6 +9431,13 @@
               },
               "description": "The session was revoked; carries the display and identifier.",
               "name": "zitadel-signout"
+            },
+            {
+              "type": {
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
+              },
+              "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
+              "name": "zitadel-session-error"
             }
           ]
         }
@@ -12056,6 +12063,15 @@
               }
             }
           ],
+          "events": [
+            {
+              "type": {
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
+              },
+              "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
+              "name": "zitadel-session-error"
+            }
+          ],
           "attributes": [
             {
               "name": "post-sign-out-url",
@@ -12416,6 +12432,15 @@
                 "name": "ZitadelConfigured",
                 "module": "src/orchestrator/surface.ts"
               }
+            }
+          ],
+          "events": [
+            {
+              "type": {
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
+              },
+              "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
+              "name": "zitadel-session-error"
             }
           ],
           "attributes": [

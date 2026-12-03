@@ -1,27 +1,7 @@
-import { type ZitadelSessionSnapshot, sessionStore } from "@zitadel/sdk-core/session";
-import { useBindResource } from "./bind-resource.js";
+import { sessionStore } from "@zitadel/sdk-core/session";
 
-/**
- * The state {@link useSession} returns: the session snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the token
- * is an `HttpOnly` cookie that client code cannot read.
- */
-export type ZitadelSessionResult = ZitadelSessionSnapshot & {
-  /**
-   * Reads the session again and updates every component on the page.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component on the page without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+import { useBindResource } from "./bind-resource.js";
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.

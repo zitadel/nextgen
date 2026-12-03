@@ -1145,14 +1145,17 @@ func TestFieldsNameAPathThatMatchedNothing(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Len(t, result.Content, 2)
-	assert.JSONEq(t, `{"events":[{"payload":{"operation_id":"getUser"}},{}],"next_page_token":"tok_2"}`,
-		result.Content[0].(*sdk.TextContent).Text)
-	note := result.Content[1].(*sdk.TextContent).Text
-	assert.Contains(t, note, "occured_at matched nothing")
-	assert.NotContains(t, note, "payload.operation_id matched")
-	assert.JSONEq(t, `{"events":[{"payload":{"operation_id":"getUser"}},{}],"next_page_token":"tok_2"}`,
-		structuredOf(t, result))
+	notes := notesOf(t, result)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0], "occured_at matched nothing")
+	assert.NotContains(t, notes[0], "payload.operation_id matched")
+	var answer map[string]any
+	require.NoError(t, json.Unmarshal([]byte(textOf(t, result)), &answer))
+	delete(answer, "_notes")
+	assert.Equal(t, map[string]any{
+		"events":          []any{map[string]any{"payload": map[string]any{"operation_id": "getUser"}}, map[string]any{}},
+		"next_page_token": "tok_2",
+	}, answer)
 	meta, err := json.Marshal(result.Meta["zitadel.com/fields"])
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"unmatched":[{"path":"occured_at","meant":[]}]}`, string(meta))
@@ -1189,8 +1192,9 @@ func TestFieldsSuggestThePathAnUnmatchedOneMeant(t *testing.T) {
 			})
 
 			require.NoError(t, err)
-			require.Len(t, result.Content, 2)
-			note := result.Content[1].(*sdk.TextContent).Text
+			notes := notesOf(t, result)
+			require.Len(t, notes, 1)
+			note := notes[0]
 			assert.Contains(t, note, strings.Join(tt.fields, ", ")+" matched nothing")
 			if tt.hint != "" {
 				assert.Contains(t, note, tt.hint)
@@ -1263,10 +1267,59 @@ func TestCallThatNamesNoProjectSaysWhichItRead(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, testProject, result.Meta["zitadel.com/project_id"])
+	assert.JSONEq(t, `{"events":[],"next_page_token":"","_notes":["The page is empty. The call named no project_id, so it read `+testProject+
+		`, the project the credential belongs to; name project_id to read another."]}`, textOf(t, result))
+}
+
+// A note goes into the answer, so a client that shows its model only the
+// structuredContent, or only the text, shows the note too; the answer keeps
+// the bytes the API wrote.
+func TestNotesAreFoldedIntoTheAnswer(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{ "schemas" : [], "total": 12345678901234567890 }`}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "listSchemas"})
+
+	require.NoError(t, err)
+	text := textOf(t, result)
+	assert.True(t, strings.HasPrefix(text, `{ "schemas" : [], "total": 12345678901234567890,"_notes":["The page is empty.`), text)
+	assert.JSONEq(t, text, structuredOf(t, result))
+	assert.Equal(t, testProject, result.Meta["zitadel.com/project_id"])
+}
+
+// A map keyed by names the project chose may hold _notes itself, as a
+// variable; its notes then stay beside it, and the variable keeps its value.
+func TestNotesStayBesideAnAnswerThatHoldsTheirName(t *testing.T) {
+	t.Parallel()
+	const answer = `{"_notes":{"value":"kept"},"RETRY_COUNT":{"value":10}}`
+	api := &fakeAPI{status: http.StatusOK, body: answer}
+	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listVariables",
+		Arguments: map[string]any{"fields": []string{"_notes", "typo"}},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError)
 	require.Len(t, result.Content, 2)
-	assert.JSONEq(t, `{"events":[],"next_page_token":""}`, result.Content[0].(*sdk.TextContent).Text)
-	assert.Equal(t, "The page is empty. The call named no project_id, so it read "+testProject+
-		", the project the credential belongs to; name project_id to read another.", result.Content[1].(*sdk.TextContent).Text)
+	assert.JSONEq(t, `{"_notes":{"value":"kept"}}`, result.Content[0].(*sdk.TextContent).Text)
+	assert.JSONEq(t, `{"_notes":{"value":"kept"}}`, structuredOf(t, result))
+	assert.Contains(t, result.Content[1].(*sdk.TextContent).Text, "typo matched nothing")
+}
+
+// notesOf reads the notes a result's answer carries, after checking the
+// structuredContent and the text say the same.
+func notesOf(t *testing.T, result *sdk.CallToolResult) []string {
+	t.Helper()
+	text := textOf(t, result)
+	require.JSONEq(t, text, structuredOf(t, result))
+	var answer struct {
+		Notes []string `json:"_notes"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &answer))
+	return answer.Notes
 }
 
 func TestCallThatNamesNoProjectNotesOnlyAnEmptyPage(t *testing.T) {

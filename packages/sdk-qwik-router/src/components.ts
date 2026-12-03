@@ -61,6 +61,7 @@ export type {
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-qwik";
 
 /**

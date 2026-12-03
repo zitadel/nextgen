@@ -161,6 +161,9 @@ Confirm names against those before writing code.
   narrower matcher misses is never redirected. Keep the every-route matcher.
 - **`getAuth()` only sees a session on routes the matcher covers.** A header on an
   unmatched public page always looks signed out — use `useSession()` there.
+- **`useSession()` reads no environment variable.** It reads the project of
+  `configureZitadel()` only, so pass `NEXT_PUBLIC_ZITADEL_PROJECT_ID` to it in a
+  client module; without that call the hook answers `error` with `session.no_project`.
 - **`useSession()` status `error` means *unknown*, not signed out** (broken proxy /
   network / 5xx). Render a neutral or error state, never the signed-out CTA.
 - **Config handles:** `ZITADEL_URL` (backend, server-side),

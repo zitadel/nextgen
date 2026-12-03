@@ -161,8 +161,8 @@ its tools may change, and on by default.
   were, and a page keeps what it says beside its list (`next_page_token`;
   `search`'s `searched_project_ids`, `more_projects` and
   `incomplete_types`). A path a resource does not carry is left out of it;
-  one that matched nothing in a non-empty answer is named in a second text
-  beside the result, so a misspelt path does not read as data the project
+  one that matched nothing in a non-empty answer is named in a note
+  (below), so a misspelt path does not read as data the project
   lacks, and as data in the result's `_meta` under `zitadel.com/fields`
   (`{"unmatched": [{"path", "meant"}]}`), so a client need not parse the
   text. The text names the answer's paths it likely meant: those whose last
@@ -188,12 +188,25 @@ its tools may change, and on by default.
   not necessarily their work, so the server's instructions say so. Where the
   project read is certainly that one (a `project_id` the endpoint fills in,
   or a page the API fills it in for), the answer names it in the result's
-  `_meta` under `zitadel.com/project_id`, and a note beside an empty page
+  `_meta` under `zitadel.com/project_id`, and a note on an empty page
   says so too, so the agent does not take "nothing in this project" for
   "nothing". A person's read of one resource by id is not labelled: the API
   finds the resource in whichever project holds it. `search` reads further
   when `project_id` is left out and says which projects it read in its own
   answer.
+- **A note goes into the answer.** What the endpoint says about a call
+  (a `fields` path that matched nothing, the project an empty page was read
+  in) is added to an answer that is a JSON object under `_notes`, a list of
+  sentences, and the JSON text is rewritten to match; the rest of the answer
+  keeps the bytes the API wrote. A client may show its model one of a
+  result's representations only: Claude Code shows the `structuredContent`
+  alone, so a note in a second text never reached the agent it was written
+  for. The casing lint lets no field the API declares begin with an
+  underscore, but a map keyed by names a project chooses can hold `_notes`
+  (a project's variables). An answer that already holds the name, or that is
+  no object, keeps its notes as texts beside it, so no value of the answer
+  is overwritten. `_meta` still carries the same as data for a client that
+  reads it, which a model is usually not shown.
 - A body the operation requires is required in the tool's input schema, so a
   client that checks a call asks for it. One left out all the same is the
   empty document, as on the CLI's `api` command: a query's first page, or the
