@@ -8,7 +8,7 @@ import {
   signal,
 } from "@angular/core";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
@@ -40,7 +40,7 @@ function inInjectionContext(): boolean {
  */
 export function bindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, inInjectionContext());
   const binding = createResourceBinding(store);

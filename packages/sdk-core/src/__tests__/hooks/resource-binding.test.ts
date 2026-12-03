@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createResourceBinding } from "../../hooks/resource-binding.js";
-import type { BindableStore } from "../../hooks/resource-binding.js";
+import type { ZitadelBindableStore } from "../../hooks/resource-binding.js";
 
 interface Item {
   readonly value: string;
@@ -14,7 +14,7 @@ function fakeStore(value: string) {
   const listeners = new Set<() => void>();
   const current: { snapshot: Item } = { snapshot: { value } };
   const refresh = vi.fn(() => Promise.resolve(current.snapshot));
-  const store: BindableStore<Item> = {
+  const store: ZitadelBindableStore<Item> = {
     getSnapshot: () => current.snapshot,
     getServerSnapshot: () => ({ value: "server" }),
     subscribe: (listener) => {

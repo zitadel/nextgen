@@ -10,10 +10,10 @@ import {
 } from "@qwik.dev/core";
 import { _getContextEvent } from "@qwik.dev/core/internal";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
-  type ResourceBinding,
+  type ZitadelResourceBinding,
   sessionStore,
 } from "@zitadel/sdk-core/session";
 
@@ -60,8 +60,8 @@ interface BoundResources {
  */
 function storeOf<K extends keyof BoundResources>(
   kind: K,
-): BindableStore<Omit<BoundResources[K], "refresh">> {
-  return STORES[kind]() as unknown as BindableStore<Omit<BoundResources[K], "refresh">>;
+): ZitadelBindableStore<Omit<BoundResources[K], "refresh">> {
+  return STORES[kind]() as unknown as ZitadelBindableStore<Omit<BoundResources[K], "refresh">>;
 }
 
 /**
@@ -77,7 +77,7 @@ function storeOf<K extends keyof BoundResources>(
  */
 function attachBinding<K extends keyof BoundResources>(
   kind: K,
-  subscribed: Signal<NoSerialize<ResourceBinding<object>> | undefined>,
+  subscribed: Signal<NoSerialize<ZitadelResourceBinding<object>> | undefined>,
   released: Signal<boolean>,
   state: BoundResources[K],
   cleanup: (callback: () => void) => void,
@@ -114,9 +114,9 @@ export function useBindResource<K extends keyof BoundResources>(
   const initial = createResourceBinding(storeOf(kind)).initial;
   // The connected binding, kept out of serialization so only the browser holds it. A QRL cannot
   // capture the binding itself, so `refresh` and the browser-only task each build one from the kind.
-  const subscribed = useSignal<NoSerialize<ResourceBinding<object>>>();
+  const subscribed = useSignal<NoSerialize<ZitadelResourceBinding<object>>>();
   const refresh = $(() => {
-    const current = subscribed.value as ResourceBinding<object> | undefined;
+    const current = subscribed.value as ZitadelResourceBinding<object> | undefined;
     return (current ?? createResourceBinding(storeOf(kind))).refresh();
   }) as BoundResources[K]["refresh"];
   const state = useStore<BoundResources[K]>(

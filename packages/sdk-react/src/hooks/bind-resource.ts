@@ -1,6 +1,6 @@
 import { useId, useMemo, useSyncExternalStore } from "react";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
@@ -27,7 +27,7 @@ function insideComponent(): boolean {
  */
 export function useBindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): S & { refresh: () => Promise<S> } {
   requireHookContext(hook, insideComponent());
   const binding = useMemo(() => createResourceBinding(store), [store]);

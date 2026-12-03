@@ -9,7 +9,7 @@ import {
   toRefs,
 } from "vue";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
@@ -29,7 +29,7 @@ type BoundResource<S> = {
  */
 export function bindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, getCurrentScope() !== undefined);
   const binding = createResourceBinding(store);

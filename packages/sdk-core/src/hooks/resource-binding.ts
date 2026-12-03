@@ -2,8 +2,9 @@
  * A store a binding reads: a snapshot, a server snapshot for hydration, subscriptions and a refresh.
  *
  * @typeParam S - The snapshot of the resource.
+ * @internal
  */
-export interface BindableStore<S> {
+export interface ZitadelBindableStore<S> {
   /**
    * Returns the current snapshot. It returns the same object until the snapshot changes.
    */
@@ -31,8 +32,9 @@ export interface BindableStore<S> {
  * page, so there is nothing to look up.
  *
  * @typeParam S - The snapshot of the resource.
+ * @internal
  */
-export interface ResourceBinding<S extends object> {
+export interface ZitadelResourceBinding<S extends object> {
   /**
    * The snapshot a server renders and a hydration starts from.
    */
@@ -64,10 +66,11 @@ export interface ResourceBinding<S extends object> {
  *
  * @param store - The store, such as `sessionStore()`.
  * @returns The binding.
+ * @internal
  */
 export function createResourceBinding<S extends object>(
-  store: BindableStore<S>,
-): ResourceBinding<S> {
+  store: ZitadelBindableStore<S>,
+): ZitadelResourceBinding<S> {
   return {
     initial: store.getServerSnapshot(),
     snapshot: () => store.getSnapshot(),
