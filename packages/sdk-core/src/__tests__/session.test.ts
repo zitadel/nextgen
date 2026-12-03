@@ -1,3 +1,4 @@
+import { configureZitadel, type ZitadelProject } from "@zitadel/api/config";
 import { applySession, clearSession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest";
 import { describe, expect } from "vitest";
@@ -42,6 +43,30 @@ const onPage = inBrowser.extend<{ pageLocation: { href: string } }>({
       Reflect.set(globalThis, "location", pageLocation);
       await use(pageLocation);
       Reflect.deleteProperty(globalThis, "location");
+    },
+    { auto: true },
+  ],
+});
+
+/**
+ * The project and proxy path that `configureZitadel()` sets up for the reads that name neither. The
+ * proxy path is absolute, so only a read that takes it from the configuration reaches the mock.
+ */
+const CONFIGURED = {
+  projectId: "proj-configured",
+  proxyPath: "http://localhost/configured",
+};
+
+/**
+ * `it` in a browser, with {@link CONFIGURED} set up through `configureZitadel()`. The configuration
+ * is write-once and stays for the rest of the file, so these tests come after the ones that need
+ * nothing configured.
+ */
+const whenConfigured = inBrowser.extend<{ project: ZitadelProject }>({
+  project: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(configureZitadel(CONFIGURED));
     },
     { auto: true },
   ],
@@ -217,6 +242,28 @@ describe("getSession()", () => {
     await expect(getSession({ projectId: PROJECT_ID })).rejects.toMatchObject({
       name: "ZitadelRuntimeError",
       code: "E_ZITADEL_SESSION_NO_BROWSER",
+    });
+  });
+
+  whenConfigured("reads the project that configureZitadel() set up", async () => {
+    applySession({
+      project_id: CONFIGURED.projectId,
+      user_id: "u",
+    });
+
+    await expect(getSession({ proxyPath: "http://localhost/explicit" })).resolves.toMatchObject({
+      isAuthenticated: true,
+    });
+  });
+
+  whenConfigured("reads through the proxy path that configureZitadel() set up", async () => {
+    applySession({
+      project_id: PROJECT_ID,
+      user_id: "u",
+    });
+
+    await expect(getSession({ projectId: PROJECT_ID })).resolves.toMatchObject({
+      isAuthenticated: true,
     });
   });
 });
