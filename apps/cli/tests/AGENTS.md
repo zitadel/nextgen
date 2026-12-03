@@ -269,10 +269,10 @@ it stays here deliberately rather than by oversight.
 
 ## Module isolation
 
-- A unit test file that names none of the markers in
-  [`helpers/isolation.ts`](helpers/isolation.ts) shares its worker's module graph
-  with other files: leave no state behind, or name a marker (`vi.mock` usually)
-  and it gets a fresh graph.
+- Every spec, and every unit test file that names none of the markers in
+  [`helpers/isolation.ts`](helpers/isolation.ts), shares its worker's module graph
+  with other files: leave no state behind. A unit test that names a marker
+  (`vi.mock` usually) gets a fresh graph.
 
 ## Ports and network
 
