@@ -82,25 +82,76 @@
         "$TURBO_ROOT$/redocly.yaml"
       ]
     },
-    // vet, the analysis (in lint) and the tests compile with -tags noconsole
-    // (their scripts), so none of them embeds the console's dist or waits for
-    // its build: only the binaries do. The mux's tests serve the console's
-    // source page in its place.
+    // vet, the analysis and the tests compile with -tags noconsole (their
+    // scripts), so none of them embeds the console's dist or waits for its
+    // build: only the binaries do. The mux's tests serve the console's source
+    // page in its place.
     "vet": {
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
-    // The custom go/analysis checks and the Biome lint of the JavaScript
-    // launcher in bin/: scripts/go-lint.mjs. It also stands for the package's
-    // other static checks (vet, format, openapi, check-generate,
-    // check-pow-vectors), so `turbo run lint` runs them all.
-    "lint": {
-      "dependsOn": ["go-sources", "go-tests", "check-generate", "check-pow-vectors", "vet", "format", "openapi"],
+    // The custom go/analysis checks (scripts/go-lint.mjs), one task per
+    // build configuration, so that they run beside each other rather than in
+    // turn. `analyze` groups them. Each waits for vet, which compiles the same
+    // packages under the same flags: the four then take them from Go's build
+    // cache, rather than five compiles of the generated API at once, which
+    // ran a 16 GB machine out of memory on a cold cache.
+    "analyze": {
+      "dependsOn": ["analyze:default", "analyze:postgres", "analyze:spanner", "analyze:sqlite"]
+    },
+    "analyze:default": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": [
         "$TURBO_ROOT$/scripts/go-lint.mjs",
         "$TURBO_ROOT$/scripts/server-build.mjs",
-        "$TURBO_ROOT$/scripts/dev-process.mjs",
+        "$TURBO_ROOT$/scripts/dev-process.mjs"
+      ]
+    },
+    "analyze:postgres": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": [
+        "$TURBO_ROOT$/scripts/go-lint.mjs",
+        "$TURBO_ROOT$/scripts/server-build.mjs",
+        "$TURBO_ROOT$/scripts/dev-process.mjs"
+      ]
+    },
+    "analyze:spanner": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": [
+        "$TURBO_ROOT$/scripts/go-lint.mjs",
+        "$TURBO_ROOT$/scripts/server-build.mjs",
+        "$TURBO_ROOT$/scripts/dev-process.mjs"
+      ]
+    },
+    "analyze:sqlite": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": [
+        "$TURBO_ROOT$/scripts/go-lint.mjs",
+        "$TURBO_ROOT$/scripts/server-build.mjs",
+        "$TURBO_ROOT$/scripts/dev-process.mjs"
+      ]
+    },
+    // The package's static checks, so `turbo run lint` runs them all. It has
+    // no script of its own: the knip and Biome run is lint:js, which waits for
+    // none of the others.
+    "lint": {
+      "dependsOn": [
+        "lint:js",
+        "check-generate",
+        "check-pow-vectors",
+        "vet",
+        "analyze",
+        "format",
+        "openapi"
+      ]
+    },
+    // knip and the Biome lint of the JavaScript launcher in bin/.
+    "lint:js": {
+      "inputs": [
         "$TURBO_ROOT$/biome.json",
         "$TURBO_ROOT$/biome-plugins/*.grit",
         "$TURBO_ROOT$/knip.config.js",
@@ -135,7 +186,7 @@
       ]
     },
     // The checks (format, vet,
-    // lint, openapi, check-generate, check-pow-vectors) read nothing test
+    // analyze, lint:js, openapi, check-generate, check-pow-vectors) read nothing test
     // writes and gate nothing: they run beside it. Go's result cache stays off
     // (-count=1 in the script): the drift tests read files outside the module,
     // which turbo's key holds (`go-tests`). A hit prints its hash, not the
