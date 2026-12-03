@@ -579,26 +579,33 @@ async function readBytes(path: string, position: number, length: number): Promis
  * otherwise look alive for good.
  */
 function procState(pid: number): string | undefined {
-  return procStat(pid)?.state;
+  const stat = procStat(pid);
+  return typeof stat === "object" ? stat.state : undefined;
 }
 
-/** The state and process group of a process, read from `/proc/<pid>/stat`. */
-function procStat(pid: number): { state: string; pgrp: number } | undefined {
-  const stat = readOrUndefined(() => {
-    return readFileSync(`/proc/${pid}/stat`, "utf8");
-  });
-  if (stat === undefined) {
-    return undefined;
+/**
+ * The state and process group of a process, read from `/proc/<pid>/stat`:
+ * `undefined` where there is no such entry (no `/proc`, or the process is
+ * gone), `"unreadable"` where the entry is there but cannot be read, such as
+ * another user's process under a `/proc` mounted with `hidepid`.
+ */
+function procStat(pid: number): { state: string; pgrp: number } | "unreadable" | undefined {
+  let stat: string;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  } catch (error) {
+    return isErrno(error, "ENOENT") || isErrno(error, "ESRCH") ? undefined : "unreadable";
   }
   // `pid (comm) state ppid pgrp …`: comm can hold spaces and parentheses, so
   // the fields are counted from the last `)`.
   const [state, , pgrp] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  return state === undefined ? undefined : { state, pgrp: Number(pgrp) };
+  return state === undefined ? "unreadable" : { state, pgrp: Number(pgrp) };
 }
 
 /**
  * Whether a process group that answers a signal has a member that has not
- * exited (see {@link procState}). Where `/proc` cannot be listed, the signal's
+ * exited (see {@link procState}). Where `/proc` cannot be listed, or holds an
+ * entry that cannot be read and so might be a live member, the signal's
  * answer stands.
  */
 function groupHasLiveMember(pgid: number): boolean {
@@ -613,6 +620,9 @@ function groupHasLiveMember(pgid: number): boolean {
       return false;
     }
     const stat = procStat(Number(entry));
+    if (stat === "unreadable") {
+      return true;
+    }
     return stat !== undefined && stat.pgrp === pgid && stat.state !== "Z";
   });
 }
