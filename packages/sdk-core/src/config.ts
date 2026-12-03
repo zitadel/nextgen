@@ -11,7 +11,6 @@
  */
 import {
   configureZitadel as configureApi,
-  DEFAULT_PROXY_PATH as API_DEFAULT_PROXY_PATH,
   getApi as getApiClient,
   getZitadelConfig as getApiConfig,
   type ZitadelApi,
@@ -24,7 +23,7 @@ import {
  *
  * @internal
  */
-export const DEFAULT_PROXY_PATH: string = API_DEFAULT_PROXY_PATH;
+export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 
 /**
  * The input of `configureZitadel`: which project the app signs users in to and how the
