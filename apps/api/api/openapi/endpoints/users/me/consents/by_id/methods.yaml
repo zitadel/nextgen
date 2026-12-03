@@ -1,0 +1,50 @@
+delete:
+  operationId: revokeMyConsent
+  x-zitadel-self: true
+  summary: Revoke my consent
+  description: |
+    Revokes one of the signed-in user's consents, by the `id` that
+    `listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh
+    token its client holds for the user.
+
+    The client is asked for consent again at its next sign-in. An access token
+    it already holds stays valid until it expires, within minutes. The user's
+    sessions are not touched, and neither is a personal access token the user
+    created through the client.
+
+    With `project_id`, the consent is revoked only when the session belongs to
+    that project. Cookie requests follow the `sessionCookie` scheme's CSRF
+    rules. Only the person's session revokes a consent: a token issued to a
+    client does not, as it does not end a session either.
+  tags:
+    - Users
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../../components/parameters/consent-id.yaml
+    - $ref: ../../../../../components/parameters/session-project-id.yaml
+  responses:
+    '204':
+      description: The consent was revoked and its client's refresh tokens ended.
+    '401':
+      description: Missing or invalid session token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/schemas/errors/auth-unauthorized.yaml
+    '403':
+      description: |
+        The session belongs to a different project than `project_id`, or the
+        request did not carry the session's CSRF token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '404':
+      description: The user has no consent with this ID.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/schemas/errors/consent-not_found.yaml
+    default:
+      $ref: revokeMyConsent-error-response.yaml

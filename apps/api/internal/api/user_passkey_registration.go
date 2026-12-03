@@ -13,7 +13,7 @@ import (
 // The between-steps state rides an internal auth attempt (ADR 056) the
 // service orchestrates; it can never be read, handed off, or exchanged.
 func (h *Handler) CreateUserPasskeyRegistration(ctx context.Context, req *api.BeginUserPasskeyRegistrationRequest, params api.CreateUserPasskeyRegistrationParams) (api.CreateUserPasskeyRegistrationRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opWrite)
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (h *Handler) CreateUserPasskeyRegistration(ctx context.Context, req *api.Be
 // CompleteUserPasskeyRegistration verifies the attestation and persists the new
 // credential; the service consumes the ceremony atomically.
 func (h *Handler) CompleteUserPasskeyRegistration(ctx context.Context, req *api.FinishUserPasskeyRegistrationRequest, params api.CompleteUserPasskeyRegistrationParams) (api.CompleteUserPasskeyRegistrationRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opWrite)
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
 	if err != nil {
 		return nil, err
 	}

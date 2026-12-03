@@ -139,7 +139,7 @@ export class Environment {
         values: secret && {
           ZITADEL_PROJECT_ID: secret.data.project_id,
           ZITADEL_PROJECT_SECRET: secret.data.project_secret,
-          ZITADEL_PREVIEW_TOKEN: secret.data.preview_secret,
+          ZITADEL_PUBLISHABLE_KEY: secret.data.preview_secret,
         },
       });
     }

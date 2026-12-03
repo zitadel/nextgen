@@ -249,6 +249,14 @@ export interface PlatformMock {
   mintsAHostileInvitation(): string;
 
   /**
+   * Answers every personal access token create and list with one token whose
+   * id and name hold a terminal escape sequence, as a server could send them.
+   *
+   * @returns The name it will answer with.
+   */
+  servesAHostilePersonalAccessToken(): string;
+
+  /**
    * Answers every invitation read and list with one invitation whose name holds
    * a terminal escape sequence, as an administrator could have typed it.
    *
@@ -755,6 +763,33 @@ export function usePlatformMock(): PlatformMock {
           HttpResponse.json({ code: "unavailable", message: "down" }, { status: 503 }),
         ),
       );
+    },
+
+    servesAHostilePersonalAccessToken() {
+      const name = "CI\u001b[2Jwiped";
+      const token = {
+        id: "tkn_hostile",
+        name,
+        scopes: ["project.read"],
+        created_at: "2026-12-02T10:00:00Z",
+        expires_at: "2027-01-01T10:00:00Z",
+        client_id: "https://cli.example/\u001b[2Jwiped",
+      };
+      server.use(
+        http.post("*/users/me/personal_access_tokens", () => {
+          return HttpResponse.json(
+            { ...token, token: "zpat_hostile_\u001b[2Jwiped" },
+            { status: 201 },
+          );
+        }),
+        http.get("*/users/me/personal_access_tokens", () => {
+          return HttpResponse.json({ personal_access_tokens: [token], next_page_token: null });
+        }),
+        http.delete("*/users/me/personal_access_tokens/:id", () => {
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      return name;
     },
 
     mintsAHostileInvitation() {

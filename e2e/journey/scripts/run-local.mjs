@@ -921,6 +921,14 @@ async function collectDiagnostics(context) {
     join(context.frameworkWorkDir, "setup.stderr.log"),
     join(context.diagnosticsDir, "setup.stderr.log"),
   );
+  // npm's debug logs, one per npm and npx run, from the lane's own cache
+  // (npm_config_cache): the stderr above holds only npm's last error, these
+  // every request with its status and timing, so an install that failed on
+  // the registry shows which tarball and when, against verdaccio.log.
+  await copyIfExists(
+    join(context.frameworkWorkDir, ".npm-cache", "_logs"),
+    join(context.diagnosticsDir, "npm-logs"),
+  );
   await copyIfExists(
     join(context.frameworkWorkDir, "metadata.json"),
     join(context.diagnosticsDir, "metadata.json"),

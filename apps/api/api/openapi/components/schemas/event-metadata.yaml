@@ -22,8 +22,14 @@ properties:
         description: |
           `platform_operator`: the deployment's platform operator relation,
           which administers every project.
+
+          `owning_team_recovery`: an admin of the platform project added a
+          member to a team that owns a project and had no active member, on
+          a deployment that names no platform operator
+          ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8).
         enum:
           - platform_operator
+          - owning_team_recovery
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
@@ -56,10 +62,16 @@ properties:
     properties:
       ip:
         type: string
-        description: The client IP, from the first `X-Forwarded-For` hop or the remote address.
+        description: |
+          The client IP, from the first `X-Forwarded-For` hop or the remote
+          address. Answered only to an admin of the event's project, as a
+          session's IP is; absent for anyone else.
       user_agent:
         type: string
-        description: The observed `User-Agent` header.
+        description: |
+          The observed `User-Agent` header. Answered only to an admin of the
+          event's project, as a session's user agent is; absent for anyone
+          else.
       origin:
         type: string
         description: The `Origin` header, when present.

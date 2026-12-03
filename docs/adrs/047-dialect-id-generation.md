@@ -74,6 +74,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 | auth attempt | `att` |
 | authorization request (`auth_requests`) | `authreq` |
 | refresh grant (`refresh_grants`, storage-only) | `refresh` |
+| consent (`consents`) | `consent` |
 | check / challenge | `ch` |
 | token row | `tkn` |
 | user agent | `ua` |
@@ -95,6 +96,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 > Amended by [ADR 086](086-invitations.md): registers the `inv` prefix for invitations.
 >
 > Amended by [ADR 037](037-token-lifecycle.md) (2026-12-01): registers the `refresh` prefix for refresh grant rows (not an HTTP resource).
+>
+> Amended by [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent) (2026-12-02): registers the `consent` prefix for a person's consents, which the me operations name.
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.

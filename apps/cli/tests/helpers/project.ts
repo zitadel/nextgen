@@ -14,6 +14,8 @@ import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
@@ -37,7 +39,6 @@ export type InterruptedRun = Readonly<{
 import { aBinaryRecord } from "./runtime-record";
 import { parseJson, pressCtrlC, runCliForTest, stripAnsi } from "./run-cli";
 import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
-import { BARE_VITE_CONFIG, withFixedAddress } from "./vite-config";
 import { assertRunnableSuggestions, assertSuggestionsCarryTheRun } from "./suggestions";
 import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 
@@ -357,6 +358,11 @@ class CommittedFiles {
   /** The ejected branding descriptor. */
   brandingDescriptor(): Promise<Record<string, unknown>> {
     return this.read(".zitadel/branding/branding.json");
+  }
+
+  /** The MCP client's configuration, as the developer commits it, as text. */
+  mcpConfig(): Promise<string> {
+    return readFile(join(this.root, ".mcp.json"), "utf8");
   }
 
   /** Every committed configuration document as one string. */
@@ -1307,6 +1313,28 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
 
+  /** Creates a personal access token as the signed-in person, and answers its id. */
+  async aPersonalAccessToken(): Promise<string> {
+    const result = await this.cli([
+      "personal-access-token",
+      "create",
+      "--name",
+      "Deploy from CI",
+      "--scope",
+      "project.read",
+      "--json",
+    ]);
+    expect(result, "personal-access-token create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The ids of the signed-in person's tokens, newest first, as `personal-access-token list` reports them. */
+  async personalAccessTokenIds(): Promise<string[]> {
+    const result = await this.cli(["personal-access-token", "list", "--all", "--json"]);
+    expect(result, "personal-access-token list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((token) => token.id);
+  }
+
   /** The ids of the project's invitations in every status, newest first, as `invitation list` reports them. */
   async invitationIds(): Promise<string[]> {
     const result = await this.cli([
@@ -2059,15 +2087,6 @@ export class ScaffoldedApp {
     return this.writeProjectFile(".gitignore", contents);
   }
 
-  /**
-   * Gives the Vite app's dev proxy the target setup fixed in it, the server it
-   * ran against, before the proxy read `ZITADEL_URL`.
-   */
-  async fixesItsServerAddress(): Promise<void> {
-    const config = await this.readProjectFile(VITE_CONFIG);
-    await this.writeProjectFile(VITE_CONFIG, withFixedAddress(config, MOCK_SERVER_URL));
-  }
-
   /** Leaves `version` of `name` in the app's `node_modules`, as its lockfile installed it. */
   async hasInstalled(name: string, version: string): Promise<void> {
     await mkdir(join(this.path, "node_modules", name), { recursive: true });
@@ -2309,6 +2328,11 @@ export class ScaffoldedApp {
     return this.hasProjectFile("zitadel.json");
   }
 
+  /** Writes the MCP client's configuration, as a developer who configured one by hand would. */
+  writeMcpConfig(contents: string): Promise<void> {
+    return this.writeProjectFile(".mcp.json", contents);
+  }
+
   /** Writes `zitadel.json`, for a spec arranging a particular configuration. */
   writeConfig(config: Record<string, unknown>): Promise<void> {
     return this.writeProjectFile("zitadel.json", JSON.stringify(config, null, 2));
@@ -2343,7 +2367,7 @@ export class ScaffoldedApp {
     return {
       ZITADEL_PROJECT_ID: secret.project_id,
       ZITADEL_PROJECT_SECRET: secret.project_secret,
-      ZITADEL_PREVIEW_TOKEN: secret.preview_secret,
+      ZITADEL_PUBLISHABLE_KEY: secret.preview_secret,
       ...Object.fromEntries(
         Object.entries(file).filter((entry): entry is [string, string] => entry[1] !== undefined),
       ),
@@ -2396,6 +2420,50 @@ export class ScaffoldedApp {
   }
 
   private installLogPath: string | undefined;
+
+  /**
+   * The CLI's config directory for the commands that act as a person, apart
+   * from the developer's own, so no spec reads or writes a real sign-in.
+   */
+  private personalConfigHome: string | undefined;
+
+  private async personalConfig(): Promise<string> {
+    this.personalConfigHome ??= await scratchDir("zitadel-config-");
+    return this.personalConfigHome;
+  }
+
+  /**
+   * A person signed in at the mock server, as `zitadel login` leaves it: a
+   * live access token with `scopes`, which the mock takes as that person.
+   *
+   * @param scopes - What the person granted on the consent step.
+   */
+  async signedIn(
+    scopes: readonly string[] = [
+      "project.read",
+      "deployment.read",
+      "personal_access_token.create",
+      "personal_access_token.read",
+      "personal_access_token.delete",
+      "offline_access",
+    ],
+  ): Promise<void> {
+    const dir = telemetryConfigDir({ XDG_CONFIG_HOME: await this.personalConfig() }) ?? "";
+    const issuer = `${MOCK_SERVER_URL}/oauth`;
+    const now = Date.now();
+    await new SignInStore(signInsPath(dir)).write(MOCK_SERVER_URL, {
+      issuer,
+      client_id: `${issuer}/cli-client.json`,
+      resource: `${MOCK_SERVER_URL}/api/v1`,
+      token_endpoint: `${issuer}/token`,
+      access_token: `person_${createHash("sha256").update(this.path).digest("hex").slice(0, 16)}`,
+      access_token_expires_at: new Date(now + 60 * 60 * 1000).toISOString(),
+      refresh_token: "refresh_1",
+      scopes,
+      user_id: "user_1",
+      signed_in_at: new Date(now).toISOString(),
+    });
+  }
   private refreshLogPath: string | undefined;
 
   private async listed<T>(topic: string): Promise<T[]> {
@@ -2415,8 +2483,12 @@ export class ScaffoldedApp {
       this.path,
       ...(takesServer(args) ? ["--server", MOCK_SERVER_URL] : []),
     ];
+    // No browser opens from a spec: a sign-in link is only said.
+    const personal = ACTS_AS_A_PERSON.has(args[0] ?? "")
+      ? { XDG_CONFIG_HOME: await this.personalConfig(), BROWSER: "none" }
+      : {};
     const run = (): Promise<CliResult> => {
-      return runCliForTest(ran, env);
+      return runCliForTest(ran, { ...personal, ...env });
     };
     const result = args.includes("--dry-run")
       ? await holdingADryRunToNothing(args.join(" "), this.path, run)
@@ -2981,51 +3053,6 @@ export async function anApp({
   return new ScaffoldedApp(path);
 }
 
-/** A Vite app's config, into which setup merges the dev proxy. */
-const VITE_CONFIG = "vite.config.ts";
-
-/** A React app as create-vite's react-ts template leaves it, before setup. */
-async function aReactApp(): Promise<ScaffoldedApp> {
-  const path = await scratchDir("zitadel-react-");
-  await mkdir(join(path, "src"), { recursive: true });
-  const files = {
-    "package.json": JSON.stringify(
-      {
-        name: "demo-react-app",
-        private: true,
-        type: "module",
-        scripts: { dev: "vite" },
-        dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" },
-        devDependencies: { vite: "^8.0.0" },
-      },
-      null,
-      2,
-    ),
-    ".gitignore": "node_modules\n",
-    "index.html":
-      '<!doctype html>\n<html>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n',
-    "src/main.tsx":
-      'import { createRoot } from "react-dom/client";\nimport App from "./App.tsx";\n\ncreateRoot(document.getElementById("root")!).render(<App />);\n',
-    "src/App.tsx": "export default function App() {\n  return null;\n}\n",
-    [VITE_CONFIG]: BARE_VITE_CONFIG,
-  };
-  for (const [relativePath, contents] of Object.entries(files)) {
-    await writeFile(join(path, relativePath), contents);
-  }
-  return new ScaffoldedApp(path);
-}
-
-/**
- * A React app already through `setup`, for specs about its dev proxy. Setup
- * replaces create-vite's own `src/App.tsx` only when forced.
- */
-export async function aSetUpReactApp(): Promise<ScaffoldedApp> {
-  const app = await aReactApp();
-  const result = await app.setup(["--no-git", "--force", "--framework", "react"]);
-  expect(result, "arranging setup should have succeeded").toSucceed();
-  return app;
-}
-
 /**
  * An empty directory for setup to create a new app in, under a name npm
  * accepts for a package unless a `name` says otherwise.
@@ -3225,6 +3252,14 @@ export { asTerminal };
  * @param args - The words of the run, the command first.
  * @returns True when the command declares `--server`, or when no command is named.
  */
+/** The commands that act as the signed-in person, which read the CLI's config directory. */
+const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set([
+  "login",
+  "logout",
+  "personal-access-token",
+  "personal-access-tokens",
+]);
+
 function takesServer(args: readonly string[]): boolean {
   const words = args.filter((arg) => {
     return !arg.startsWith("-");
