@@ -128,17 +128,13 @@ func ensureCockroachRegions(ctx context.Context, conn *sql.Conn, regions []cockr
 	}
 	// Restricted placement keeps every replica of a regional row in its
 	// home region; by default each region also holds a non-voting copy.
-	var placement string
-	if err := conn.QueryRowContext(ctx, "SELECT placement_policy FROM crdb_internal.databases WHERE name = $1", dbName).Scan(&placement); err != nil {
-		return fmt.Errorf("read placement policy: %w", err)
+	// Setting it again is a no-op (crdb_internal, where it could be read,
+	// is closed on CockroachDB Cloud).
+	if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
+		return fmt.Errorf("enable placement policy: %w", err)
 	}
-	if !strings.EqualFold(placement, "restricted") {
-		if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
-			return fmt.Errorf("enable placement policy: %w", err)
-		}
-		if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT RESTRICTED"); err != nil {
-			return fmt.Errorf("restrict placement: %w", err)
-		}
+	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT RESTRICTED"); err != nil {
+		return fmt.Errorf("restrict placement: %w", err)
 	}
 	return nil
 }
