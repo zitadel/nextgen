@@ -318,8 +318,12 @@ type Qrlify<H> = {
  *
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
- * is present, and the handle wins when both are set. Every callback is a Qwik QRL and may be
- * async: the widget waits for it, for at most two seconds, before it navigates.
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: a Qwik callback is a QRL
+ * that loads lazily, so the widget navigates without waiting and async work the callback starts can
+ * be cut off when the page changes. Only `zitadel-flow-complete`, `zitadel-flow-redirect` and
+ * `zitadel-signout` navigate; the other events carry no `waitUntil`, so nothing waits for them.
  *
  * @example
  * ```tsx
