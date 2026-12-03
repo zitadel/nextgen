@@ -542,6 +542,11 @@ takes an access token the platform project's issuer signed for a person
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
+  **Amended 2026-12-03, Proposed:** a token issued from a refresh grant
+  names that grant, and the API checks the grant and its user instead.
+  Signing out no longer ends what an agent may do; revoking its consent, or
+  every app at once, does
+  ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
 - **The issuer signs for the API.** An authorization request names the API
   with `resource` (RFC 8707) and asks for scopes the API's document declares;
   the token carries the resource as its audience. A resource the issuer has

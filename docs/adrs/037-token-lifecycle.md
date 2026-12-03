@@ -11,6 +11,12 @@
 > **Amended 2026-12-01** (Storage, Refresh token Rotation & Replay
 > detection): a grant keeps one row, and the token a rotation replaced is
 > answered once more for a minute.
+>
+> **Amended 2026-12-03, Proposed** (Refresh token Rotation & Replay
+> detection, Revocation propagation): a refresh grant outlives the session
+> it was given in, with an idle and an absolute lifetime of its own, and
+> ends only on the events
+> [ADR 082 lists](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
 
 ## Context
 
@@ -123,6 +129,13 @@ A refresh token lasts `RefreshTokenTTL`, two weeks, from each rotation, and
 never longer than the session its grant was given in
 ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)).
 
+**Amended 2026-12-03, Proposed.** A grant no longer ends with its session.
+A refresh token lasts 30 days from each rotation (idle), and the grant 90
+days from when it was given (absolute), whichever ends first
+([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
+Until the platform's issuer has a login-only host, its grants keep ending
+with their session.
+
 [RFC7009 for token revocation](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)
 states:
 
@@ -148,6 +161,17 @@ via two distinct operational models.
       naturally burn out at the end of their lifespan.
     - Refresh tokens need to be exchanged for access-tokens. So once
       they are revoked they won't be usable anymore and access has been revoked.
+
+**Amended 2026-12-03, Proposed.** These events are not all one class. A
+logout ends the session, the first-party surface, and no refresh grant: an
+agent the person connected keeps working, as OpenID Connect asks of a grant
+with `offline_access`. A password the person changes, or a factor added or
+removed, ends no grant either. A password set for the person by someone
+else or by recovery, an administrative block, a deleted user, a revoked
+consent and a reused refresh token end grants. An access token issued from
+a grant is checked against the grant on every call, so it stops at once
+rather than burning out
+([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
 
 ## Notes
 
