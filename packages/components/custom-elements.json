@@ -10438,23 +10438,6 @@
               "description": "Bound `popstate` handler stored for cleanup in `disconnectedCallback`."
             },
             {
-              "kind": "field",
-              "name": "awaitingProject",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false",
-              "description": "Set when the flow could not start because nothing configured a project.\nA framework can set the project later than the one turn\nstartFlow waits for, so the element starts again once one\narrives rather than keeping its startup error."
-            },
-            {
-              "kind": "field",
-              "name": "handleConfigured",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Bound `zitadel-configured` handler stored for cleanup in\n`disconnectedCallback`: an app that calls `configureZitadel()` after the\nelement connected configures it then."
-            },
-            {
               "kind": "method",
               "name": "resolveTranslations",
               "privacy": "private",
@@ -10653,28 +10636,6 @@
               "privacy": "private",
               "default": "\"error.flow_restart_required\"",
               "description": "The step error the fresh flow opens with, set by the refusal that restarted it."
-            },
-            {
-              "kind": "method",
-              "name": "hasProject",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Whether anything configures a project: the `project` property, the\n`project-id` attribute or a `configureZitadel()` global."
-            },
-            {
-              "kind": "method",
-              "name": "startWhenConfigured",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Starts the flow that could not start for want of a project, once one is\nconfigured. Does nothing while a flow is starting or when none is awaited."
             },
             {
               "kind": "method",

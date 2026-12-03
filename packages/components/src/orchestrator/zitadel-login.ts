@@ -39,7 +39,6 @@ import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
 import { solveSignupPow, stopIfAborted } from "./signup-pow.js";
-import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 import { resolveApi } from "./resolve-api.js";
 import { returnPathFromLocation } from "./return-path.js";
 import { createSanitiser, type Sanitiser } from "./sanitiser/index.js";
@@ -575,23 +574,6 @@ export class ZitadelLogin extends ZitadelSurface {
   /** Bound `popstate` handler stored for cleanup in `disconnectedCallback`. */
   private readonly handlePopState = this.onPopState.bind(this);
 
-  /**
-   * Set when the flow could not start because nothing configured a project.
-   * A framework can set the project later than the one turn
-   * {@link startFlow} waits for, so the element starts again once one
-   * arrives rather than keeping its startup error.
-   */
-  private awaitingProject = false;
-
-  /**
-   * Bound `zitadel-configured` handler stored for cleanup in
-   * `disconnectedCallback`: an app that calls `configureZitadel()` after the
-   * element connected configures it then.
-   */
-  private readonly handleConfigured = (): void => {
-    this.startWhenConfigured();
-  };
-
   override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     if (root instanceof ShadowRoot) {
@@ -652,9 +634,6 @@ export class ZitadelLogin extends ZitadelSurface {
     if (typeof window !== "undefined") {
       window.addEventListener("popstate", this.handlePopState);
     }
-    if (typeof document !== "undefined") {
-      document.addEventListener(ZITADEL_CONFIGURED_EVENT, this.handleConfigured);
-    }
   }
 
   override disconnectedCallback(): void {
@@ -663,9 +642,6 @@ export class ZitadelLogin extends ZitadelSurface {
     super.disconnectedCallback();
     if (typeof window !== "undefined") {
       window.removeEventListener("popstate", this.handlePopState);
-    }
-    if (typeof document !== "undefined") {
-      document.removeEventListener(ZITADEL_CONFIGURED_EVENT, this.handleConfigured);
     }
   }
 
@@ -800,12 +776,6 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("project") || changed.has("projectId")) {
-      // Deferred for the same reason as in `firstUpdated`.
-      queueMicrotask(() => {
-        this.startWhenConfigured();
-      });
-    }
     // Re-stamp part forwarding and widget-mode chrome on every commit:
     // `unsafeHTML` re-parses whenever the rendered string changes (step
     // swap, loading toggle, error dismiss), replacing previously stamped
@@ -1098,42 +1068,10 @@ export class ZitadelLogin extends ZitadelSurface {
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
-  /**
-   * Whether anything configures a project: the `project` property, the
-   * `project-id` attribute or a `configureZitadel()` global.
-   *
-   * @returns Whether {@link resolveApi} can resolve a project.
-   */
-  private hasProject(): boolean {
-    return Boolean(this.project || this.projectId || getZitadelConfig());
-  }
-
-  /**
-   * Starts the flow that could not start for want of a project, once one is
-   * configured. Does nothing while a flow is starting or when none is awaited.
-   */
-  private startWhenConfigured(): void {
-    if (!this.awaitingProject || this.loading || !this.isConnected || !this.hasProject()) {
-      return;
-    }
-    void this.startFlow();
-  }
-
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
-    this.awaitingProject = false;
     try {
-      // A framework usually sets `project` and `project-id` within a turn of
-      // connecting, after the first render. Waiting that turn keeps the
-      // common case from reporting a missing project it then restarts from;
-      // a later one restarts the flow through `startWhenConfigured`.
-      if (!this.hasProject()) {
-        await new Promise<void>((done) => {
-          setTimeout(done, 0);
-        });
-      }
-      this.awaitingProject = !this.hasProject();
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
       // unhandled promise rejection from `firstUpdated`'s microtask.

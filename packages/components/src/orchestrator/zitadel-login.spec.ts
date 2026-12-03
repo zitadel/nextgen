@@ -20,7 +20,7 @@ import {
  * `zitadel-login.browser.spec.ts` because jsdom 29 only ships a partial
  * `ElementInternals` implementation.
  */
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import { ApiError } from "@zitadel/api/runtime/fetch";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -47,12 +47,6 @@ import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
 
-/**
- * Where `@zitadel/api/config` keeps the `configureZitadel()` project, which
- * has no reset; cleared to mount an element nothing configures.
- */
-const PROJECT_SLOT = Symbol.for("@zitadel/api/config:currentProject");
-
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
 
@@ -72,6 +66,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  _resetConfigForTesting();
   testProject = configureZitadel({
     proxyPath: API_BASE,
     projectId: "demo-project",
@@ -341,6 +336,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   it("starts a flow from project-id / proxy-path attributes with no global config", async () => {
     // Clear the global so the attributes are the only thing that can configure
     // the element — proves declarative HTML config works on its own.
+    _resetConfigForTesting();
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.setAttribute("project-id", "demo-project");
     element.setAttribute("proxy-path", API_BASE);
@@ -353,79 +349,16 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
-  describe("a project configured after the startup error", () => {
-    /**
-     * Mounts an element nothing configures and lets more turns pass than the
-     * one the element waits for, so it reports the missing project.
-     *
-     * @returns The element, showing its startup error.
-     */
-    async function mountUnconfigured(): Promise<ZitadelLogin> {
-      const slots = globalThis as Record<symbol, unknown>;
-      const slot = slots[PROJECT_SLOT];
-      Reflect.deleteProperty(slots, PROJECT_SLOT);
-      onTestFinished(() => {
-        slots[PROJECT_SLOT] = slot;
-      });
-      vi.useFakeTimers({ toFake: ["setTimeout"] });
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
-      const element = document.createElement("zitadel-login") as ZitadelLogin;
-      element.purpose = "login";
-      host.appendChild(element);
-      await element.updateComplete;
-      await vi.advanceTimersByTimeAsync(0);
-      await vi.advanceTimersByTimeAsync(0);
-      await element.updateComplete;
-      vi.useRealTimers();
-      expect(element.shadowRoot?.querySelector("zl-alert")?.textContent).toContain(
-        "requires a configured project",
-      );
-      return element;
-    }
-
-    it.each([
-      [
-        "the project property",
-        (element: ZitadelLogin) => {
-          element.project = testProject;
-        },
-      ],
-      [
-        "the project-id attribute",
-        (element: ZitadelLogin) => {
-          element.setAttribute("proxy-path", API_BASE);
-          element.setAttribute("project-id", "demo-project");
-        },
-      ],
-      [
-        "configureZitadel()",
-        () => {
-          configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-        },
-      ],
-    ])("starts the flow once %s sets one", async (_label, configure) => {
-      const element = await mountUnconfigured();
-      configure(element);
-
-      const field = await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-
-      expect(field.getAttribute("name")).toBe("email");
-    });
-  });
-
-  it("sends the publishable-key property as the bearer on the first request", async () => {
+  it("sends the publishable-key attribute as the bearer on the first request", async () => {
+    _resetConfigForTesting();
     const bearers: (string | null)[] = [];
     server.events.on("request:start", ({ request }) => {
       bearers.push(request.headers.get("authorization"));
     });
     const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.project = {
-      projectId: "demo-project",
-      proxyPath: API_BASE,
-      publishableKey: "pk_test_123",
-    };
+    element.setAttribute("project-id", "demo-project");
+    element.setAttribute("proxy-path", API_BASE);
+    element.setAttribute("publishable-key", "pk_test_123");
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
     server.events.removeAllListeners();

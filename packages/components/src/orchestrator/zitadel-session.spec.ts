@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
@@ -428,6 +428,7 @@ describe("<zitadel-session>", () => {
   });
 
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
+    _resetConfigForTesting();
     try {
       const element = mount(
         `<zitadel-session project-id="test" proxy-path="${API_BASE}"></zitadel-session>`,

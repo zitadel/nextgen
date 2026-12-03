@@ -1,5 +1,5 @@
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -371,6 +371,7 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
+    _resetConfigForTesting();
     try {
       signIn({ display: "Carol Danvers", identifier: "carol@acme.com" });
       const element = mount(`
@@ -491,6 +492,7 @@ describe("<zitadel-logout>", () => {
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     // Drop the global so only the declarative attributes can configure the
     // element; restore it afterwards so later tests keep their global config.
+    _resetConfigForTesting();
     try {
       const signedOut = nextEvent(
         mount(
