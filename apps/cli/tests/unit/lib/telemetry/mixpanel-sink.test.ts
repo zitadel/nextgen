@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { init as initMixpanel } from "mixpanel";
 import { describe, expect, vi } from "vitest";
 
 import { identifiedProperties, MixpanelSink } from "@/lib/telemetry/mixpanel-sink";
@@ -67,4 +68,69 @@ describe("identifiedProperties", () => {
       $device_id: "install-1",
     });
   });
+});
+
+/**
+ * A local HTTP server that keeps the query of each request it gets. The Mixpanel client sends each
+ * event as a base64 `data` parameter, so a test reads back exactly what the sink sent.
+ */
+const tracking = fixtures.extend<{ collector: { queries: URLSearchParams[]; port: number } }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest requires a destructured first argument.
+  async collector({}, use) {
+    const queries: URLSearchParams[] = [];
+    const server = createServer((request, response) => {
+      queries.push(new URL(request.url ?? "/", "http://127.0.0.1").searchParams);
+      response.end("1");
+    });
+    await new Promise<void>((listening) => {
+      server.listen(0, "127.0.0.1", listening);
+    });
+    await use({ queries, port: (server.address() as AddressInfo).port });
+    server.closeAllConnections();
+    await new Promise<void>((closed) => {
+      server.close(() => {
+        closed();
+      });
+    });
+  },
+});
+
+describe("MixpanelSink.track", () => {
+  tracking(
+    "sends a signed-in event keyed by the hash, with the install id as its device",
+    async ({ collector }) => {
+      const sink = MixpanelSink.connect({
+        env: {},
+        token: "a-token",
+        distinctId: "an-install",
+        debug: false,
+        init: (token) => {
+          const config = {
+            host: `127.0.0.1:${collector.port}`,
+            path: "/track",
+            protocol: "http",
+            keepAlive: false,
+            geolocate: false,
+          };
+          return initMixpanel(token, config);
+        },
+      });
+      sink?.track("cli_command_completed", {
+        distinct_id: "an-install",
+        user_hash: "abc",
+        command: "status",
+      });
+      await sink?.flush(3000);
+
+      const sent = JSON.parse(
+        Buffer.from(collector.queries[0]?.get("data") ?? "", "base64").toString("utf8"),
+      );
+
+      expect(sent.properties).toMatchObject({
+        distinct_id: "abc",
+        $device_id: "an-install",
+        $user_id: "abc",
+      });
+    },
+  );
 });
