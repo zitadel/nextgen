@@ -258,7 +258,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 `ZitadelSession` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its sign-out event is the `@signout` listener; a raw `<zitadel-session>` element takes `@zitadel-signout` instead.
 
-Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a route guard or loader, and `refresh()` reads again.
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
 
 ## Reading the signed-in user in components
 

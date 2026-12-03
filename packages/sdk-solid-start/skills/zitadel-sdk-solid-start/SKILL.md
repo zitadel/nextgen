@@ -147,7 +147,12 @@ names and defaults against the installed version rather than assuming.
   query, only the `ZitadelSession` card sends a signed-out visitor away.
 
 - Reading who is signed in from components: `createSession` from
-  `@zitadel/sdk-solid-start/components` (it takes no arguments). It reads in the
+  `@zitadel/sdk-solid-start/components` (it takes no arguments). It needs the
+  project from `configureZitadel()`, which the widget routes never call: call
+  `configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID ?? "",
+  proxyPath: "/__nextgen" })` from `@zitadel/sdk-solid-start/client` at the top
+  of `src/entry-client.tsx`, and load the component that calls the hook with
+  `clientOnly`, like the widgets. It reads in the
   browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out

@@ -96,7 +96,7 @@ The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` detai
 
 ## Reading the session in your own UI
 
-`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, once `configureZitadel()` supplies a missing project, and when a later mount finds that the last read failed. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it in components, for header navigation and account menus, where the stock `ZitadelSession` card is not enough. A route guard or resolver is not a component: there, await `sessionStore().settled()` instead. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, once `configureZitadel()` supplies a missing project, and when a later mount finds that the last read failed. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```ts
 import { Component } from '@angular/core';
@@ -136,7 +136,7 @@ On a server, and during hydration, the hook reports the `loading` status and rea
 
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
-Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a route guard or loader, and `refresh()` reads again.
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
 ## Reading the signed-in user
 

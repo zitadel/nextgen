@@ -15,8 +15,7 @@ button without building any of the screens yourself.
   with a sign-out action. Use it after sign-in to show who is signed in.
 - {@link createSession} tells your own components whether a user is signed in
   and who, for header navigation, account menus and route guards.
-- {@link sessionStore} reads the same session outside
-  components, for a route guard or loader.
+- {@link sessionStore} reads the same session outside components in the browser; on a server it reads nothing and stays `loading`.
 - {@link configureZitadel} creates the {@link ZitadelProject} handle (project
   id and proxy path) that you pass to the components as `project`.
 - {@link getZitadelConfig} and {@link getApi} read back the configuration and

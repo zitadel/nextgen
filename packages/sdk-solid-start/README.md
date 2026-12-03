@@ -223,13 +223,32 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 `createSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
+The session hooks read the project only from `configureZitadel()`, and the widget routes above never call it, because they pass `projectId` and `proxyPath` as props. Call it once at the top of `src/entry-client.tsx`, which every page runs in the browser:
+
+```tsx
+import { configureZitadel } from '@zitadel/sdk-solid-start/client';
+
+configureZitadel({
+  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID ?? '',
+  proxyPath: '/__nextgen',
+});
+```
+
+Load a component that calls `createSession()` or `createUser()` with `clientOnly`, as the widgets are loaded, because `@zitadel/sdk-solid-start/components` registers custom elements when it is imported:
+
+```tsx
+import { clientOnly } from '@solidjs/start';
+
+const AccountMenu = clientOnly(() => import('./AccountMenu'));
+```
+
 `createSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, once `configureZitadel()` supplies a missing project, and when a later mount finds that the last read failed. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```tsx
 import { createSession } from '@zitadel/sdk-solid-start/components';
 import { Show } from 'solid-js';
 
-export function AccountMenu() {
+export default function AccountMenu() {
   const session = createSession();
   return (
     <Show when={session.status !== 'loading'}>
@@ -259,7 +278,7 @@ On a server, and during hydration, the hook reports the `loading` status and rea
 
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
-Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a route guard or loader, and `refresh()` reads again.
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
 
 ## Reading the signed-in user in components
 

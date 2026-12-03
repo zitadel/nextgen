@@ -9,7 +9,7 @@ React components and hooks for the Zitadel sign-in UI in a client-side SPA. The 
 - {@link ZitadelLogout} renders the sign-out control. Use it in your account menu or profile page.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with a sign-out action.
 - {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and route guards.
-- {@link sessionStore} reads the same session outside components, for a route guard or loader.
+- {@link sessionStore} reads the same session outside components in the browser; on a server it reads nothing and stays `loading`.
 - {@link businessLocales} is a copy overlay you can pass as the `locales` prop of {@link ZitadelLogin}.
 
 ## How it works
