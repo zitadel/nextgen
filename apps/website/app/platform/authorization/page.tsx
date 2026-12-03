@@ -4,8 +4,7 @@ import { featureOf, featurePath } from "../../platform";
 
 export const metadata = featureMetadata("authorization");
 
-// Prototype B: a planned feature Zitadel v4 has today, added to show how the
-// In v4 tag reads on a second page. What ships is project administration
+// A planned feature Zitadel v4 has today. What ships is project administration
 // roles only (choose-version/features.ts: roles and grants, partial; no
 // application roles yet), so the page says in the future tense what roles
 // for your app's users will do. Fine-grained authorization is on the

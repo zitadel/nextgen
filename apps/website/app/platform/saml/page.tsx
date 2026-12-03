@@ -4,8 +4,7 @@ import { featureOf, featurePath } from "../../platform";
 
 export const metadata = featureMetadata("saml");
 
-// Prototype B: a planned feature Zitadel v4 has today, added to show how the
-// In v4 tag reads on a second page. Nothing of SAML is built
+// A planned feature Zitadel v4 has today. Nothing of SAML is built
 // (choose-version/features.ts: SAML identity providers and SAML 2.0 identity
 // provider, both on the roadmap), so the page says in the future tense what
 // it will do, on both sides: a customer's SAML provider signing people in to

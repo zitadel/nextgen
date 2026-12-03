@@ -43,7 +43,7 @@ export type Feature = {
    */
   status?: "planned";
   /**
-   * Prototype B: a planned feature Zitadel v4 has today, as Choose a
+   * A planned feature Zitadel v4 has today, as Choose a
    * version's table says (choose-version/features.ts). Wherever the Planned
    * tag shows, the In v4 tag (V4Tag in sections.tsx) shows beside it; its
    * page says so under its title (V4Note) and over its closing

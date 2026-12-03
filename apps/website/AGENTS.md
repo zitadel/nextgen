@@ -104,11 +104,15 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   is decided.
 - A Planned page ends, over its closing, in Tell us you need it
   (`FeatureRequest`, `app/cta.tsx`): what people ask for decides what ships
-  next. It names no date and no older product.
+  next. It names no date: new features ship fast, and visitors can start
+  building today. Where Zitadel v4 has the feature today, it adds the way
+  there (`V4Links`: start with Zitadel v4, or compare the versions).
 - `/zitadel-v4` is the page for Zitadel v4 customers: where they sign in,
   their docs, that their setup keeps working, and how to try the new Zitadel.
-  It says only what is true on launch day. Choose a version and this page are
-  the only pages that link v4's sign-in and registration.
+  It says only what is true on launch day. Choose a version, this page, the
+  footer's Zitadel v4 column and a planned feature v4 has today are the only
+  places that link v4's sign-in and registration. The header has no Zitadel
+  v4 link.
 - Send existing-project visitors to `links.connectAgent`; the Events page's
   closing offers that connection instead of the app-setup prompt.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
@@ -178,9 +182,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A planned feature's page (SCIM) carries the Planned tag and explains, in
   the future tense, how the feature will work, from its design note; then
   one line on what works in its place today. No ways to start.
-- No feature page points to Zitadel v4 or says where an older product has
-  a feature: the founder struck every such line as not forward-looking.
-  Choose a version is the one page that compares versions. Leave Google
+- A feature page points to Zitadel v4 only while the feature is Planned and
+  v4 has it today (`inV4` in platform.ts): the In v4 tag beside Planned, and
+  one line under the title and in the request block. A built feature's page
+  never does. This replaces the founder's earlier rule that no feature page
+  points to v4, and needs his agreement before it merges. Choose a version is
+  the one page that compares versions. Leave Google
   Cloud Spanner out of the copy for now.
 - A customer's own provider coming into your app is Enterprise SSO, since
   "single sign-on" alone also means Zitadel as the provider (the OAuth

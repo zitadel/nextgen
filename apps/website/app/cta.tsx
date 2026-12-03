@@ -206,7 +206,7 @@ export function FeatureRequest({
 }: {
   slug: string;
   name: string;
-  /** Prototype B: Zitadel v4 has it today, so the line says where. */
+  /** Zitadel v4 has it today, so the line says where. */
   inV4?: boolean;
 }) {
   return (
@@ -246,7 +246,7 @@ const V4_LINK =
   "text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary";
 
 /**
- * Prototype B: the two ways to Zitadel v4 from a planned feature it has
+ * The two ways to Zitadel v4 from a planned feature it has
  * today: straight to v4's registration, or the comparison first. A click on
  * the first reports `clicked_link` to `v4_register`, with the feature.
  */
@@ -271,7 +271,7 @@ function V4Links({ slug }: { slug: string }) {
 }
 
 /**
- * Prototype B: the line under a planned feature's title when Zitadel v4 has
+ * The line under a planned feature's title when Zitadel v4 has
  * it today (platform.ts' `inV4`), for whoever needs it in production before
  * it ships here.
  */

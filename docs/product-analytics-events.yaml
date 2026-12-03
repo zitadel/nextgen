@@ -119,8 +119,8 @@ properties:
   feature:
     type: string
     description: >-
-      The Planned feature a `feature_request` click asks for, or (prototype
-      B) a `v4_register` click from its page goes to v4 for, as its slug in
+      The Planned feature a `feature_request` click asks for, or a
+      `v4_register` click from its page goes to v4 for, as its slug in
       the website's platform.ts, such as `scim`. Counted per feature, it is a
       vote for what to build next, whether or not the person then writes.
 

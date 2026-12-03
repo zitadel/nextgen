@@ -44,7 +44,7 @@ export function PlannedTag({ className = "" }: { className?: string }) {
 }
 
 /**
- * Prototype B: the tag of a planned feature Zitadel v4 has today
+ * The tag of a planned feature Zitadel v4 has today
  * (platform.ts' `inV4`), after its Planned tag. As quiet as Planned, with
  * the brand's hairline: it marks a state, so the accent is allowed.
  */

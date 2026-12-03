@@ -42,9 +42,9 @@ const COLUMNS: readonly Column[] = [
     ],
   },
   {
-    // Prototype A, quiet doors: Zitadel v4 has no place in the header or on
-    // the front page; its customers find their way here, on the console's
-    // sign-in, in the docs' banner and on Choose a version.
+    // Zitadel v4 has no place in the header or on the front page: its
+    // customers find their way here, on the console's sign-in, in the docs'
+    // banner, on Choose a version and on a planned feature v4 has today.
     title: "Zitadel v4",
     links: [
       { label: "Sign in to v4", href: links.v4SignIn },
