@@ -185,7 +185,7 @@ describe("env add", () => {
               "ZITADEL_URL",
               "ZITADEL_PROJECT_ID",
               "ZITADEL_PROJECT_SECRET",
-              "ZITADEL_PREVIEW_TOKEN",
+              "ZITADEL_PUBLISHABLE_KEY",
               "NEXT_PUBLIC_ZITADEL_PROJECT_ID",
             ],
             platform: {
@@ -204,7 +204,7 @@ describe("env add", () => {
                 { name: "NEXT_PUBLIC_ZITADEL_PROJECT_ID", value: projectId },
                 { name: "ZITADEL_ENV", value: "preview" },
                 { name: "ZITADEL_ENVIRONMENT", value: "preview" },
-                { name: "ZITADEL_PREVIEW_TOKEN", secret: true },
+                { name: "ZITADEL_PUBLISHABLE_KEY", secret: true },
               ],
               pipeline: [
                 { name: "ZITADEL_URL", value: "http://mock.zitadel.test" },
@@ -244,7 +244,7 @@ describe("env add", () => {
               "ZITADEL_URL",
               "ZITADEL_PROJECT_ID",
               "ZITADEL_PROJECT_SECRET",
-              "ZITADEL_PREVIEW_TOKEN",
+              "ZITADEL_PUBLISHABLE_KEY",
               "ZITADEL_ISSUER",
               "NEXT_PUBLIC_ZITADEL_PROJECT_ID",
             ],
@@ -264,7 +264,7 @@ describe("env add", () => {
                 { name: "NEXT_PUBLIC_ZITADEL_PROJECT_ID", value: projectId },
                 { name: "ZITADEL_ENV", value: "preview" },
                 { name: "ZITADEL_ENVIRONMENT", value: "preview" },
-                { name: "ZITADEL_PREVIEW_TOKEN", secret: true },
+                { name: "ZITADEL_PUBLISHABLE_KEY", secret: true },
               ],
               pipeline: [
                 { name: "ZITADEL_URL", value: "http://mock.zitadel.test" },
@@ -319,7 +319,7 @@ describe("env add", () => {
                 { name: "NEXT_PUBLIC_ZITADEL_PROJECT_ID", value: "proj_existing" },
                 { name: "ZITADEL_ENV", value: "preview" },
                 { name: "ZITADEL_ENVIRONMENT", value: "preview" },
-                { name: "ZITADEL_PREVIEW_TOKEN", secret: true },
+                { name: "ZITADEL_PUBLISHABLE_KEY", secret: true },
               ],
               pipeline: [
                 { name: "ZITADEL_URL", value: "http://mock.zitadel.test" },
@@ -345,7 +345,7 @@ describe("env add", () => {
           [...ADD, "--project", "proj_existing", "--app-url", "https://app.example.com"],
           {
             ZITADEL_PROJECT_SECRET: "sk_bound_secret",
-            ZITADEL_PREVIEW_TOKEN: "pk_bound_token",
+            ZITADEL_PUBLISHABLE_KEY: "pk_bound_token",
           },
         );
 
@@ -354,7 +354,7 @@ describe("env add", () => {
           "ZITADEL_URL",
           "ZITADEL_PROJECT_ID",
           "ZITADEL_PROJECT_SECRET",
-          "ZITADEL_PREVIEW_TOKEN",
+          "ZITADEL_PUBLISHABLE_KEY",
           "ZITADEL_ISSUER",
           "NEXT_PUBLIC_ZITADEL_PROJECT_ID",
         ]);
@@ -373,7 +373,7 @@ describe("env add", () => {
 
         const added = await app.run([...ADD, "--project", "proj_existing"], {
           ZITADEL_PROJECT_SECRET: "sk_bound_secret",
-          ZITADEL_PREVIEW_TOKEN: "pk_bound_token",
+          ZITADEL_PUBLISHABLE_KEY: "pk_bound_token",
         });
 
         expect(added).toSucceed();
@@ -696,7 +696,7 @@ describe("env add", () => {
         );
 
         expect(result).toPrint(
-          ".env.production.local holds ZITADEL_URL, ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_PREVIEW_TOKEN, NEXT_PUBLIC_ZITADEL_PROJECT_ID.",
+          ".env.production.local holds ZITADEL_URL, ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_PUBLISHABLE_KEY, NEXT_PUBLIC_ZITADEL_PROJECT_ID.",
         );
       });
 

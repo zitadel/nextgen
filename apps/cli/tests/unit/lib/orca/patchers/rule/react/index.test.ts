@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
+import { describe, expect } from "vitest";
+
+import { it } from "@tests/fixtures";
+import { write } from "@tests/helpers/git-repo";
 import { FRAMEWORK_IDS } from "@tests/helpers/framework-ids";
 import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { ReactPatcher } from "@/lib/orca/patchers/rule/react";
@@ -88,6 +93,128 @@ describe("ReactPatcher.artifacts", () => {
     expect(artifacts.markedFiles).toContain("src/App.tsx");
     expect(artifacts.dependencies).toEqual(["@zitadel/sdk-react"]);
     expect(artifacts.configEdits).toEqual(["vite.config.*"]);
+  });
+});
+
+const LEGACY_VITE_CONFIG = `import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig({
+  server: {
+    proxy: {
+      "/__nextgen": /* zitadel:proxy:v4 */ {
+        target: "https://zitadel.example.com",
+        configure: (proxy) => {
+          const secret = loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_PROJECT_SECRET;
+          proxy.on("proxyReq", (proxyReq) => proxyReq.setHeader("authorization", \`Bearer \${secret}\`));
+        },
+      },
+    },
+  },
+});
+`;
+
+describe("ReactPatcher.repair", () => {
+  const repairOpts = (cwd: string) => {
+    return { cwd, dryRun: false, force: false, missingOnly: true };
+  };
+
+  it("keeps the proxy an earlier CLI wrote while the client predates the publishable key", async ({
+    dir,
+  }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      "src/App.tsx": "export default function App() { return null; }\n",
+      "vite.config.ts": LEGACY_VITE_CONFIG,
+    });
+
+    await new ReactPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v4");
+  });
+
+  it("migrates the proxy an earlier CLI wrote once the client passes the publishable key", async ({
+    dir,
+  }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      "src/App.tsx":
+        "const project = configureZitadel({ publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY });\n",
+      "vite.config.ts": LEGACY_VITE_CONFIG,
+    });
+
+    await new ReactPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v5");
+  });
+});
+
+describe("ReactPatcher.repair for a client that predates the publishable key", () => {
+  const LEGACY_CLIENT = "src/App.tsx";
+  const repairOpts = (cwd: string) => {
+    return { cwd, dryRun: false, force: false, missingOnly: true };
+  };
+
+  it("restores a missing strict port and keeps the legacy proxy entry", async ({ dir }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      [LEGACY_CLIENT]: "export default function App() { return null; }\n",
+      "vite.config.ts": LEGACY_VITE_CONFIG.replace(
+        "defineConfig({",
+        "defineConfig({ server: { port: 3000 },",
+      ),
+    });
+
+    await new ReactPatcher().repair(ctx(), repairOpts(dir));
+
+    const config = await readFile(join(dir, "vite.config.ts"), "utf8");
+    expect(config).toContain("strictPort: true");
+    expect(config).toContain("zitadel:proxy:v4");
+    expect(config).not.toContain("zitadel:proxy:v5");
+  });
+
+  it("does not write the credential-free proxy into a config that lost its entry", async ({
+    dir,
+  }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      [LEGACY_CLIENT]: "export default function App() { return null; }\n",
+      "vite.config.ts":
+        'import { defineConfig } from "vite";\n\nexport default defineConfig({});\n',
+    });
+
+    await new ReactPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).not.toContain("zitadel:proxy:v5");
+  });
+
+  it("treats a publishableKey in a comment as no wiring", async ({ dir }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      [LEGACY_CLIENT]:
+        "// TODO: wire publishableKey\nconst project = configureZitadel({ projectId: ID });\n",
+      "vite.config.ts": LEGACY_VITE_CONFIG,
+    });
+
+    await new ReactPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v4");
+  });
+
+  it("reports the kept proxy as unknown with the reason, not as a failure", async ({ dir }) => {
+    await write(dir, {
+      [LEGACY_CLIENT]: "export default function App() { return null; }\n",
+      "vite.config.ts": LEGACY_VITE_CONFIG,
+    });
+
+    const statuses = await new ReactPatcher().verify(ctx(), { cwd: dir });
+
+    expect(statuses).toContainEqual(
+      expect.objectContaining({
+        path: "vite.config.ts",
+        state: "unknown",
+        reason: expect.stringContaining("publishableKey"),
+      }),
+    );
   });
 });
 

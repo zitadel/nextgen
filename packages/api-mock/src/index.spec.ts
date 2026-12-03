@@ -1275,8 +1275,20 @@ describe("a flow that answers an authorization request", () => {
         },
         resource: "https://zitadel.example/api/v1/mcp",
         scopes: [
-          { name: "user.read", text_key: "consent.scope.user.read" },
-          { name: "project.read", text_key: "consent.scope.project.read" },
+          {
+            name: "user.read",
+            text_key: "consent.scope.user.read",
+            group: "user",
+            access: "read",
+            selected: true,
+          },
+          {
+            name: "project.read",
+            text_key: "consent.scope.project.read",
+            group: "project",
+            access: "read",
+            selected: true,
+          },
         ],
       },
     });
@@ -1293,7 +1305,7 @@ describe("a flow that answers an authorization request", () => {
     const done = await submitFlowStep(client, id, {
       session_token: next.session_token,
       action: "accept",
-      fields: {},
+      fields: { scopes: ["user.read"] },
     });
 
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
@@ -1323,16 +1335,55 @@ describe("a flow that answers an authorization request", () => {
     expect(done.handoff_token).toBeUndefined();
   });
 
-  test("an action the consent step does not have leaves it standing", async () => {
+  test("an allow that grants a scope nobody asked for, or no API scope, is refused", async () => {
+    mock.openAuthRequest({ ...request, scopes: ["user.read", "offline_access"] });
+    const { id, next } = await signIn(request.id);
+
+    for (const scopes of [["user.read", "user.delete"], ["offline_access"], []]) {
+      await expect(
+        submitFlowStep(client, id, {
+          session_token: next.session_token,
+          action: "accept",
+          fields: { scopes },
+        }),
+      ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
+    }
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+  });
+
+  // The person chooses the API's scopes: an allow that names none is refused,
+  // as the engine refuses it.
+  test("an allow that names no scopes is refused when the request asks for an API scope", async () => {
     mock.openAuthRequest(request);
     const { id, next } = await signIn(request.id);
 
-    const still = await submitFlowStep(client, id, {
-      session_token: next.session_token,
-      action: "submit",
-      fields: {},
-    });
+    await expect(
+      submitFlowStep(client, id, {
+        session_token: next.session_token,
+        action: "accept",
+        fields: {},
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
+  });
 
+  test("an action the consent step does not have is refused, and the step stands", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    await expect(
+      submitFlowStep(client, id, {
+        session_token: next.session_token,
+        action: "submit",
+        fields: {},
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.invalid_action" } });
+
+    const still = await getFlowStep(client, id);
     expect(still.step.name).toBe("consent");
     expect(still.handoff_token).toBeUndefined();
   });

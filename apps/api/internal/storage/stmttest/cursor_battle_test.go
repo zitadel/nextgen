@@ -491,9 +491,10 @@ func battleTokens(t *testing.T, d dialect) {
 	want := make([]string, 0, 5)
 	for range 5 {
 		tok := &domain.Token{
-			ProjectID: projectID,
-			UserID:    userID,
-			Type:      domain.TokenTypePersonalAccessToken,
+			ProjectID:  projectID,
+			UserID:     userID,
+			Type:       domain.TokenTypePersonalAccessToken,
+			SecretHash: domain.HashSecret(uniqueSuffix(t)),
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID

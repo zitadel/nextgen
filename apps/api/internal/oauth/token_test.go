@@ -309,6 +309,36 @@ func TestTokenAnswersARefreshTokenAndTheScopes(t *testing.T) {
 	assert.Equal(t, "https://api.example.com/api/v1/mcp", store.got[0].Resource)
 }
 
+// The platform project's issuer reads the resource a code exchange names as
+// it read the authorization request's: a URL below the MCP endpoint is the
+// endpoint, which the store compares with what the request stored. A
+// customer project's issuer narrows nothing.
+func TestTokenReadsAURLBelowTheMCPEndpointAsTheEndpoint(t *testing.T) {
+	t.Parallel()
+	const narrowed = "https://api.example.com/api/v1/mcp/x/users/readonly"
+	for _, tt := range []struct {
+		name     string
+		path     string
+		platform bool
+		want     string
+	}{
+		{name: "the platform project's issuer", path: "/oauth/token", platform: true, want: "https://api.example.com/api/v1/mcp"},
+		{name: "a customer project's issuer", path: tokenPath, want: narrowed},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &codes{token: "the-access-token", expiresIn: domain.AccessTokenTTL}
+			mux := newMux(t, Config{PlatformEnabled: tt.platform, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI})
+
+			rec := postToken(t, mux, http.MethodPost, tt.path, tokenForm(map[string]string{"resource": narrowed}), "shop", clientSecret)
+
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			require.Len(t, store.got, 1)
+			assert.Equal(t, tt.want, store.got[0].Resource)
+		})
+	}
+}
+
 // A public client holds no secret: it exchanges its code with its client ID
 // alone, and PKCE proves it (ADR 082 §2). A confidential client that sends
 // no secret is refused, and so is a secret for a public client.

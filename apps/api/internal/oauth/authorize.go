@@ -153,6 +153,9 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	}
 	issuer, _ := IssuerFromContext(ctx)
 	resource := r.Form.Get("resource")
+	if issuer.Platform {
+		resource = s.platformAPI.resourceOf(resource)
+	}
 	scopes, err := s.grantedScopes(issuer, resource, c)
 	if err != nil {
 		return nil, err
@@ -183,6 +186,10 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		Issuer:        issuer.URL.String(),
 		DeploymentID:  c.settings.DeploymentID,
 		ReleaseID:     c.settings.ReleaseID,
+		// The flow reads prompt=consent, which shows the consent step to a
+		// client a remembered consent would let skip it (ADR 082, amendment
+		// of 2026-12-02).
+		Prompt: storedPrompt(req.Prompt),
 	}
 	nonce, err := s.authRequests.Create(ctx, request)
 	if errors.Is(err, domain.ErrUnavailable()) {
@@ -314,11 +321,11 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Any client but the project's own is asked for consent on every request
-	// (ADR 082 §8), so its prompt=consent asks for what it gets. The
-	// project's own client is asked none, and the request's prompt is not
-	// stored for the flow to read, so it cannot ask for one yet.
-	// TODO(#2795): store prompt, and show a first-party client's consent.
+	// Any client but the project's own is asked for consent, and its
+	// prompt=consent shows the step even where the person's remembered
+	// consent would skip it (ADR 082, amendment of 2026-12-02). The
+	// project's own client is asked none, so it cannot ask for one yet.
+	// TODO(#2795): show a first-party client's consent.
 	if c.firstParty && slices.Contains(req.Prompt, oidc.PromptConsent) {
 		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported for a first-party client yet")
 	}
@@ -353,9 +360,49 @@ type ProtectedAPI struct {
 	// Identifiers are the values of `resource` that name the API. A token
 	// carries the one its request named as its audience.
 	Identifiers []string
+	// Narrowed are identifiers whose URLs below them name the same API, as
+	// a client connected to one of them names it: the MCP endpoint's
+	// /x/{sets} and /readonly. Such a resource is read as the identifier it
+	// is below, which its token carries as its audience: the URL narrows
+	// what a client is offered, and the scopes what the token allows.
+	Narrowed []string
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
+}
+
+// storedPrompt is the request's prompt as the flow reads it: the values
+// OpenID Connect defines, space-separated, in the order sent. Others are
+// dropped, so the column holds no text the client chose.
+func storedPrompt(prompt []string) string {
+	kept := make([]string, 0, len(prompt))
+	for _, value := range prompt {
+		switch value {
+		case oidc.PromptNone, oidc.PromptLogin, oidc.PromptConsent, oidc.PromptSelectAccount:
+			if !slices.Contains(kept, value) {
+				kept = append(kept, value)
+			}
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
+// resourceOf is the resource a request names, as the issuer reads it: an
+// identifier of the API it names a URL below, or the resource itself. Only a
+// path of lowercase letters, digits, underscores, commas and slashes is
+// below one, which is what the URLs below the MCP endpoint are made of, so
+// no query, fragment or dot segment makes another resource read as the API.
+func (a *ProtectedAPI) resourceOf(requested string) string {
+	if a == nil {
+		return requested
+	}
+	for _, identifier := range a.Narrowed {
+		below, ok := strings.CutPrefix(requested, identifier+"/")
+		if ok && strings.Trim(below, "abcdefghijklmnopqrstuvwxyz0123456789_,/") == "" {
+			return identifier
+		}
+	}
+	return requested
 }
 
 // invalidTarget is RFC 8707 §2's error for a resource the server does not
