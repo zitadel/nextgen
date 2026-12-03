@@ -20,7 +20,7 @@ import {
  * `zitadel-login.browser.spec.ts` because jsdom 29 only ships a partial
  * `ElementInternals` implementation.
  */
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import { ApiError } from "@zitadel/api/runtime/fetch";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -66,6 +66,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  _resetConfigForTesting();
   testProject = configureZitadel({
     proxyPath: API_BASE,
     projectId: "demo-project",
@@ -335,6 +336,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   it("starts a flow from project-id / proxy-path attributes with no global config", async () => {
     // Clear the global so the attributes are the only thing that can configure
     // the element — proves declarative HTML config works on its own.
+    _resetConfigForTesting();
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.setAttribute("project-id", "demo-project");
     element.setAttribute("proxy-path", API_BASE);
@@ -347,17 +349,16 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
-  it("sends the publishable-key property as the bearer on the first request", async () => {
+  it("sends the publishable-key attribute as the bearer on the first request", async () => {
+    _resetConfigForTesting();
     const bearers: (string | null)[] = [];
     server.events.on("request:start", ({ request }) => {
       bearers.push(request.headers.get("authorization"));
     });
     const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.project = {
-      projectId: "demo-project",
-      proxyPath: API_BASE,
-      publishableKey: "pk_test_123",
-    };
+    element.setAttribute("project-id", "demo-project");
+    element.setAttribute("proxy-path", API_BASE);
+    element.setAttribute("publishable-key", "pk_test_123");
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
     server.events.removeAllListeners();

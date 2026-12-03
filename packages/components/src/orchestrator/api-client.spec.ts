@@ -1,4 +1,4 @@
-import { configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -55,6 +55,7 @@ beforeAll(() => {
 
 afterEach(() => {
   sessionRequests.splice(0);
+  _resetConfigForTesting();
 });
 
 afterAll(() => {

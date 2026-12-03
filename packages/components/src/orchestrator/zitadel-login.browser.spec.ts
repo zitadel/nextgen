@@ -1,5 +1,5 @@
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp } from "vitest/browser";
@@ -169,6 +169,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
   let testProject: ZitadelProject;
 
   beforeEach(() => {
+    _resetConfigForTesting();
     testProject = configureZitadel({
       proxyPath: "/__nextgen",
       projectId: "test-project",
@@ -774,6 +775,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
   let testProject: ZitadelProject;
 
   function setup(responses: readonly CreateFlow201[]): void {
+    _resetConfigForTesting();
     testProject = configureZitadel({
       proxyPath: "/__nextgen",
       projectId: "test-project",
@@ -1008,6 +1010,7 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
   });
 
   function setup(responses: readonly CreateFlow201[]): void {
+    _resetConfigForTesting();
     testProject = configureZitadel({
       proxyPath: "/__nextgen",
       projectId: "test-project",

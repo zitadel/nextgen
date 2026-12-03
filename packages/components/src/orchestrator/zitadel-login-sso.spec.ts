@@ -5,7 +5,7 @@ import {
   setupMockHandlers,
   type MockHandle,
 } from "@zitadel/api-mock";
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +46,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  _resetConfigForTesting();
   testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
   mock = setupMockHandlers();
   mock.reset();

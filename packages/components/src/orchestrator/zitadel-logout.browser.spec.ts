@@ -1,4 +1,4 @@
-import { configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
@@ -22,6 +22,7 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
 const PROJECT_ID = "proj_demo";
 
 beforeEach(() => {
+  _resetConfigForTesting();
   applySession({
     project_id: PROJECT_ID,
     user_id: "user_test",
