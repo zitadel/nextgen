@@ -6,6 +6,8 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -25,6 +27,119 @@ import (
 
 //go:embed cockroach/baseline.sql
 var cockroachBaseline string
+
+// cockroachRegionalBaseline is the same schema placed across regions: each
+// user's rows live in the region the code in their IDs names, configuration
+// is GLOBAL (cockroach/place_ids.py). Its region names are placeholders,
+// @<code>@, which [regionalBaseline] fills in.
+//
+//go:embed cockroach/baseline_regional.sql
+var cockroachRegionalBaseline string
+
+// cockroachRegionsEnv lists the database's regions with the code IDs carry
+// for each, primary region first: "E=aws-eu-central-1,N=aws-us-east-1". When
+// set, the migration makes the database multi-region and applies
+// [cockroachRegionalBaseline]; a schema made without it is dropped and made
+// again (POC only: there is nothing to keep).
+const cockroachRegionsEnv = "ZITADEL_CRDB_REGIONS"
+
+// regionalCodes are the codes baseline_regional.sql has placeholders for.
+var regionalCodes = []string{"E", "N", "W", "A"}
+
+type cockroachRegion struct{ code, name string }
+
+func parseCockroachRegions(spec string) ([]cockroachRegion, error) {
+	var regions []cockroachRegion
+	for _, pair := range strings.Split(spec, ",") {
+		code, name, ok := strings.Cut(strings.TrimSpace(pair), "=")
+		if !ok || code == "" || name == "" || strings.ContainsAny(name, `"'`) {
+			return nil, fmt.Errorf("%s: %q is not code=region", cockroachRegionsEnv, pair)
+		}
+		if !slices.Contains(regionalCodes, code) {
+			return nil, fmt.Errorf("%s: code %q is none of %v", cockroachRegionsEnv, code, regionalCodes)
+		}
+		regions = append(regions, cockroachRegion{code, name})
+	}
+	return regions, nil
+}
+
+// regionalBaseline fills the region placeholders of the regional baseline. A
+// code the deployment has no region for maps to the primary region.
+func regionalBaseline(regions []cockroachRegion) string {
+	names := map[string]string{}
+	for _, r := range regions {
+		names[r.code] = r.name
+	}
+	var pairs []string
+	for _, code := range regionalCodes {
+		name, ok := names[code]
+		if !ok {
+			name = regions[0].name
+		}
+		pairs = append(pairs, "@"+code+"@", name)
+	}
+	return strings.NewReplacer(pairs...).Replace(cockroachRegionalBaseline)
+}
+
+// ensureCockroachRegions makes the current database multi-region with the
+// given regions, the first one primary. Region changes cannot run in a
+// transaction.
+func ensureCockroachRegions(ctx context.Context, conn *sql.Conn, regions []cockroachRegion) error {
+	var dbName string
+	if err := conn.QueryRowContext(ctx, "SELECT current_database()").Scan(&dbName); err != nil {
+		return err
+	}
+	rows, err := conn.QueryContext(ctx, "SELECT region, \"primary\" FROM [SHOW REGIONS FROM DATABASE]")
+	if err != nil {
+		return fmt.Errorf("show database regions: %w", err)
+	}
+	have := map[string]bool{}
+	primary := ""
+	for rows.Next() {
+		var region string
+		var isPrimary bool
+		if err := rows.Scan(&region, &isPrimary); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		have[region] = true
+		if isPrimary {
+			primary = region
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	db := `"` + strings.ReplaceAll(dbName, `"`, `""`) + `"`
+	if primary != regions[0].name {
+		if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+` SET PRIMARY REGION "`+regions[0].name+`"`); err != nil {
+			return fmt.Errorf("set primary region %s: %w", regions[0].name, err)
+		}
+	}
+	for _, r := range regions[1:] {
+		if have[r.name] {
+			continue
+		}
+		if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+` ADD REGION IF NOT EXISTS "`+r.name+`"`); err != nil {
+			return fmt.Errorf("add region %s: %w", r.name, err)
+		}
+	}
+	return nil
+}
+
+// isRegionalSchema reports whether the users table is placed by row.
+func isRegionalSchema(ctx context.Context, conn *sql.Conn) (bool, error) {
+	var locality sql.NullString
+	err := conn.QueryRowContext(ctx,
+		"SELECT locality FROM [SHOW TABLES FROM "+SchemaName+"] WHERE table_name = 'users'").Scan(&locality)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return strings.HasPrefix(locality.String, "REGIONAL BY ROW"), nil
+}
 
 // IsCockroach reports whether db is a CockroachDB cluster.
 func IsCockroach(ctx context.Context, db interface {
@@ -66,6 +181,19 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 }
 
 func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) error {
+	baseline := cockroachBaseline
+	regional := false
+	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
+		regions, err := parseCockroachRegions(spec)
+		if err != nil {
+			return err
+		}
+		if err := ensureCockroachRegions(ctx, conn, regions); err != nil {
+			return err
+		}
+		baseline, regional = regionalBaseline(regions), true
+	}
+
 	var exists bool
 	if err := conn.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = $1 AND tablename = 'goose_db_version')`,
@@ -78,13 +206,22 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM "+SchemaName+".goose_db_version").Scan(&versions); err != nil {
 			return fmt.Errorf("count goose versions: %w", err)
 		}
-		if versions > 0 {
+		placed := true
+		var err error
+		if versions > 0 && regional {
+			if placed, err = isRegionalSchema(ctx, conn); err != nil {
+				return fmt.Errorf("check schema placement: %w", err)
+			}
+		}
+		if versions > 0 && placed {
 			return nil
 		}
-		// A baseline that never recorded its versions did not finish: start
-		// over. Nothing but an unfinished baseline leaves the table empty.
+		// A baseline that never recorded its versions did not finish, and a
+		// single-region schema in a database now asked to be regional is
+		// replaced: start over. Nothing but an unfinished baseline leaves
+		// the table empty.
 		if _, err := conn.ExecContext(ctx, "DROP SCHEMA "+SchemaName+" CASCADE"); err != nil {
-			return fmt.Errorf("drop unfinished cockroach baseline: %w", err)
+			return fmt.Errorf("drop cockroach baseline: %w", err)
 		}
 	}
 
@@ -94,7 +231,7 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 	// declarative schema changer, which does not run inside such a
 	// transaction, so triggers follow the commit.
 	var body, triggers []string
-	for _, stmt := range splitSQL(cockroachBaseline) {
+	for _, stmt := range splitSQL(baseline) {
 		if strings.HasPrefix(stmt, "CREATE TRIGGER") {
 			triggers = append(triggers, stmt)
 			continue

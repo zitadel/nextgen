@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // cockroach is set when the connected database is CockroachDB (POC). The
@@ -55,6 +57,20 @@ func uniqueLookupTable() string {
 		return uniqueClaimsTable
 	}
 	return userAttributesTable
+}
+
+// CockroachGateway returns the CockroachDB region that p's connections are
+// served by, and the region code new IDs carry. Both are empty off
+// CockroachDB.
+func CockroachGateway(ctx context.Context, p database.Pool) (gateway, idCode string, err error) {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return "", "", nil
+	}
+	if err := pp.pool.QueryRow(ctx, "SELECT gateway_region()").Scan(&gateway); err != nil {
+		return "", "", err
+	}
+	return gateway, managedIDs.Region(), nil
 }
 
 // IsCockroach reports whether the connected database is CockroachDB.

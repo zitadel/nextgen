@@ -722,6 +722,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if cfg.MCP.Enabled {
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
+	// CockroachDB POC: the sign-in path latency probe (crdb_probe.go).
+	if os.Getenv("ZITADEL_CRDB_PROBE") != "" {
+		mounts = append(mounts, mountCRDBProbe(pool, serviceDBPool))
+	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),

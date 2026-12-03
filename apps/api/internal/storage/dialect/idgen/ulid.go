@@ -51,6 +51,14 @@ func NewULID() *ULID {
 	}
 }
 
+// Region returns the code set by [ULID.SetRegion], or "".
+func (g *ULID) Region() string {
+	if code := g.region.Load(); code != 0 {
+		return string(rune(code))
+	}
+	return ""
+}
+
 // New implements [Generator].
 func (g *ULID) New(prefix string) (string, error) {
 	prefix, err := normalizePrefix(prefix)
