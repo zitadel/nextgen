@@ -11,7 +11,7 @@
  * - `DELETE /sessions/me`       — `revokeMySession`
  *
  * The wrappers exist for one reason: every API call must run with
- * `credentials: "include"` so the stateless `_zflow` and session
+ * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
  * HttpOnly cookies round-trip. Centralising that here keeps every call site
  * honest.
  *

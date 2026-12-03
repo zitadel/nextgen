@@ -1080,7 +1080,10 @@ var operationExcludedErrors = map[string][]string{
 	// A new flow has no parked SSO row, so the collection step's prefill
 	// returns before it reads the attempt's row or a connection. A
 	// session_token that introspection rejects is refused as req.invalid
-	// (provenSessionID), so tkn.revoked never reaches the response.
+	// (provenSessionID), so tkn.revoked never reaches the response. The live
+	// session check turns a missing revision of the definition's user schema,
+	// which the flow resolved a moment earlier, into domain.ErrInternal
+	// (sessionMayAnswer).
 	"createFlow": {
 		"domain.ErrAuthAttemptNotFound",
 		"domain.ErrFlowRestartRequired",
@@ -1089,6 +1092,7 @@ var operationExcludedErrors = map[string][]string{
 		"domain.ErrIDPEndpointsPartial",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",
+		"domain.ErrJSONSchemaNotFound",
 		"domain.ErrTokenRevoked",
 	},
 	// A session_token that introspection rejects is refused as

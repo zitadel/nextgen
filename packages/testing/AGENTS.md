@@ -65,9 +65,10 @@ Change these tests only when the external fact changes.
   contract (`packages/components/README.md`). Branch only on what the widget
   renders, never on app state; scope broad fallbacks to the `<zitadel-login>`
   host; escape free-form action names before building a selector.
-- `src/session.ts`: the flow is stateless through the sealed `_zflow` cookie
-  (raw `fetch` with a one-cookie jar), submits send an `Origin` on the
-  project's allowlist, and `/sessions/me` authenticates by cookie, not bearer.
+- `src/session.ts`: the flow is stateless through its sealed
+  `_zflow_{flow_id}` cookie (raw `fetch` with a one-cookie jar), submits send
+  an `Origin` on the project's allowlist, and `/sessions/me` authenticates by
+  cookie, not bearer.
 - A helper that needs a step shape `packages/config/defaults/default-login.json`
   does not declare changes the definition first.
 

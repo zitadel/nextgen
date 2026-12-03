@@ -73,7 +73,7 @@ func TestFlowSetCookie_SecureFollowsScheme(t *testing.T) {
 	httpCtx := context.WithValue(context.Background(), requestHostKey{}, "http://localhost:3000")
 	httpsCtx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
 
-	httpCookie, err := http.ParseSetCookie(flowSetCookie(httpCtx, "payload", false))
+	httpCookie, err := http.ParseSetCookie(flowSetCookie(httpCtx, "flow_1", "payload", false))
 	if err != nil {
 		t.Fatalf("parse http cookie: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestFlowSetCookie_SecureFollowsScheme(t *testing.T) {
 		t.Fatalf("http cookie missing expected attrs: %+v", httpCookie)
 	}
 
-	httpsCookie, err := http.ParseSetCookie(flowSetCookie(httpsCtx, "payload", false))
+	httpsCookie, err := http.ParseSetCookie(flowSetCookie(httpsCtx, "flow_1", "payload", false))
 	if err != nil {
 		t.Fatalf("parse https cookie: %v", err)
 	}
@@ -318,8 +318,8 @@ func TestCookies_HaveNoComma(t *testing.T) {
 
 	ctx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
 	for name, cookie := range map[string]string{
-		"flow":          flowSetCookie(ctx, "payload", false),
-		"flow cleared":  flowSetCookie(ctx, "", true),
+		"flow":          flowSetCookie(ctx, "flow_1", "payload", false),
+		"flow cleared":  flowSetCookie(ctx, "flow_1", "", true),
 		"sso binding":   ssoBindingSetCookie(ctx, "nonce"),
 		"session":       sessionCookie(ctx, "tok", 60),
 		"session clear": deleteSessionCookie(ctx),

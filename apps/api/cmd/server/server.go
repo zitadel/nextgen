@@ -526,7 +526,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection)
+	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -1290,6 +1290,8 @@ func buildHTTPMux(
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
+			api.WithFlowCookies,
+			api.WithBrowserSessionCookie,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}

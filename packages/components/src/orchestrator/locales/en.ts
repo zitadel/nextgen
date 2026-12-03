@@ -242,7 +242,7 @@ export const en: Record<string, string> = {
   // --- Passkey errors ---
   // Covers both user dismissal and any close the browser reports as
   // NotAllowedError — it fires for login and registration ceremonies alike.
-  "error.passkey_cancelled": "The passkey prompt was closed before completing.",
+  "error.passkey_cancelled": "Passkey authentication failed.",
   "error.passkey_timeout": "The passkey request timed out. Please try again.",
   // Neutral: the identifier may not be an email, and the account may have no
   // password.

@@ -3119,6 +3119,44 @@ func (c *MockAllStatementsExistsResourceScopeElsewhereCall) DoAndReturn(f func(c
 	return c
 }
 
+// ExpireAuthRequest mocks base method.
+func (m *MockAllStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExpireAuthRequest", ctx, projectID, id, now)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ExpireAuthRequest indicates an expected call of ExpireAuthRequest.
+func (mr *MockAllStatementsMockRecorder) ExpireAuthRequest(ctx, projectID, id, now any) *MockAllStatementsExpireAuthRequestCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireAuthRequest", reflect.TypeOf((*MockAllStatements)(nil).ExpireAuthRequest), ctx, projectID, id, now)
+	return &MockAllStatementsExpireAuthRequestCall{Call: call}
+}
+
+// MockAllStatementsExpireAuthRequestCall wrap *gomock.Call
+type MockAllStatementsExpireAuthRequestCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsExpireAuthRequestCall) Return(arg0 error) *MockAllStatementsExpireAuthRequestCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsExpireAuthRequestCall) Do(f func(context.Context, string, string, time.Time) error) *MockAllStatementsExpireAuthRequestCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsExpireAuthRequestCall) DoAndReturn(f func(context.Context, string, string, time.Time) error) *MockAllStatementsExpireAuthRequestCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetActiveOwningTeamGrant mocks base method.
 func (m *MockAllStatements) GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()

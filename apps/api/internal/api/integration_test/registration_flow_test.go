@@ -143,11 +143,10 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
 	// --- Auth step: issue passkey challenge ---
-	authIssueResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	authIssueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 		Origin: api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
@@ -167,7 +166,7 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(assertionJSON), &assertionProof))
 
 	// --- Auth step: verify passkey (identifies the user) ---
-	authVerifyResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	authVerifyResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
 			ChallengeID: api.NewOptString(authChallengeID),
@@ -176,7 +175,6 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, authVerifyResp, "auth verify failed: %s", helpers.MustMarshal(t, authVerifyResp))
@@ -185,11 +183,10 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	zflow = mustExtractZflow(t, authVerifyOK.SetCookie)
 
 	// --- Register step: issue creation challenge ---
-	regIssueResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	regIssueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 		Origin: api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
@@ -214,7 +211,7 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(attestationJSON), &attestProof))
 
 	// --- Register step: verify attestation ---
-	regVerifyResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	regVerifyResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
 			ChallengeID: api.NewOptString(regChallengeID),
@@ -223,7 +220,6 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, regVerifyResp, "registration verify failed: %s", helpers.MustMarshal(t, regVerifyResp))

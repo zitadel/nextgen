@@ -308,11 +308,11 @@ func redemptionRefusal(ctx context.Context, stmts AllStatements, request *domain
 	if !sessionCarries(session, request.UserID, now) {
 		return domain.AuthRequestExchangeReasonSessionNotActive, nil, nil
 	}
-	active, err := userIsActive(ctx, stmts, request.ProjectID, request.UserID)
+	user, err := activeUser(ctx, stmts, request.ProjectID, request.UserID)
 	if err != nil {
 		return "", nil, err
 	}
-	if !active {
+	if user == nil {
 		return domain.AuthRequestExchangeReasonUserNotActive, nil, nil
 	}
 	return "", session, nil

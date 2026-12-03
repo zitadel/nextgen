@@ -96,25 +96,6 @@ func TestOgenErrorHandlerInvalidSessionCookie(t *testing.T) {
 	)
 }
 
-func TestOgenErrorHandlerNonCredentialCookieDecodeStays400(t *testing.T) {
-	t.Parallel()
-	srv := newErrorHandlerTestServer(t, nil)
-
-	// The _zflow cookie is flow state, not a session credential: its absence
-	// must stay a structural 400, not become a 401. The details name the
-	// missing parameter.
-	req := httptest.NewRequest(http.MethodPost, "/flows/flow_123/submit", strings.NewReader(`{}`))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.JSONEq(t,
-		`{"code":"req.invalid","message":"The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.","details":{"details":{"fields":["_zflow"]}}}`,
-		rec.Body.String(),
-	)
-}
-
 func TestOgenErrorHandlerSecurityErrorNormalizedMessage(t *testing.T) {
 	t.Parallel()
 	srv := newErrorHandlerTestServer(t, nil)
