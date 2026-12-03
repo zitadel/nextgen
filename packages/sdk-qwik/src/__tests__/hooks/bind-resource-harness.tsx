@@ -1,6 +1,6 @@
 import { component$, useVisibleTask$ } from "@qwik.dev/core";
 
-import { useBindResource } from "../hooks/bind-resource";
+import { useBindResource } from "../../hooks/bind-resource";
 
 /**
  * Renders the status and the field names of the result that `useBindResource` returns for the

@@ -1,7 +1,7 @@
 import { renderToString } from "@qwik.dev/core/server";
 
 import { ZitadelLogin, type ZitadelLoginProps } from "../index";
-import { BindResourceHarness } from "./bind-resource-harness";
+import { BindResourceHarness } from "./hooks/bind-resource-harness";
 
 /**
  * Renders a login on the server as Qwik Router does and returns the HTML it

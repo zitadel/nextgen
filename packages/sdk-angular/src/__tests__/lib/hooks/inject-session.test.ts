@@ -16,7 +16,7 @@ import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { describe, expect } from "vitest";
 
-import { injectSession, type ZitadelSessionResult } from "../../public-api";
+import { injectSession, type ZitadelSessionResult } from "../../../public-api";
 
 const PROJECT_ID = "angular-session";
 

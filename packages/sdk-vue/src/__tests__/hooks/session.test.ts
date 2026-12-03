@@ -7,7 +7,7 @@ import { describe, expect } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h, onMounted, shallowRef } from "vue";
 import { renderToString } from "vue/server-renderer";
 
-import { type ZitadelSessionResult, useSession } from "../index";
+import { type ZitadelSessionResult, useSession } from "../../index";
 
 const PROJECT_ID = "vue-session";
 

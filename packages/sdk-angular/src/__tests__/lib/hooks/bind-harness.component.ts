@@ -1,8 +1,8 @@
 import { Component } from "@angular/core";
 
-import { injectSession } from "../../lib/hooks/inject-session";
-import { injectUser } from "../../lib/hooks/inject-user";
-import type { ZitadelSessionResult, ZitadelUserResult } from "../../lib/hooks/types";
+import { injectSession } from "../../../lib/hooks/inject-session";
+import { injectUser } from "../../../lib/hooks/inject-user";
+import type { ZitadelSessionResult, ZitadelUserResult } from "../../../lib/hooks/types";
 
 @Component({
   selector: "bind-harness",

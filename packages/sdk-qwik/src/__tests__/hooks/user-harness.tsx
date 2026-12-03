@@ -1,7 +1,7 @@
 import { component$, type Signal, useConstant, useTask$ } from "@qwik.dev/core";
 import type { ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
 
-import { useUser } from "../index";
+import { useUser } from "../../index";
 
 /**
  * Renders the status and the display name that {@link useUser} reports, and refreshes the user

@@ -5,7 +5,7 @@ import { sessionStore } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
 import { describe, expect, vi } from "vitest";
 
-import { bindResource } from "../../lib/hooks/bind-resource";
+import { bindResource } from "../../../lib/hooks/bind-resource";
 
 const PROJECT_ID = "svelte-bind";
 

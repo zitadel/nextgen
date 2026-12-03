@@ -7,7 +7,7 @@ import { describe, expect } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
-import { useUser } from "../index";
+import { useUser } from "../../index";
 
 const PROJECT_ID = "vue-user";
 

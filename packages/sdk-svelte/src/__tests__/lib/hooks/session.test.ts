@@ -5,7 +5,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { mount, unmount } from "svelte";
 import { describe, expect } from "vitest";
 
-import { zitadelSession } from "../../lib/hooks/session";
+import { zitadelSession } from "../../../lib/hooks/session";
 import LateSessionHarness from "./LateSessionHarness.svelte";
 
 const PROJECT_ID = "svelte-session";

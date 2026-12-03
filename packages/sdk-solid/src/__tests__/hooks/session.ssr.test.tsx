@@ -2,16 +2,16 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { renderToString } from "solid-js/web";
 import { describe, expect, it } from "vitest";
 
-import { createUser } from "../index";
+import { createSession } from "../../index";
 
-configureZitadel({ projectId: "solid-user-ssr", proxyPath: "/__nextgen" });
+configureZitadel({ projectId: "solid-session-ssr", proxyPath: "/__nextgen" });
 
 function Status() {
-  const user = createUser();
-  return <span>{user.status}</span>;
+  const session = createSession();
+  return <span>{session.status}</span>;
 }
 
-describe("useUser()", () => {
+describe("createSession()", () => {
   it("renders the loading status on the server", () => {
     expect(renderToString(() => <Status />)).toContain("loading");
   });

@@ -1,15 +1,15 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { sessionStore } from "@zitadel/sdk-core/session";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { configureZitadel } from "@zitadel/sdk-core/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { StrictMode } from "react";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { StrictMode, useEffect, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect } from "vitest";
 
-import { useUser } from "../index";
+import { useSession } from "../../index";
 
-const PROJECT_ID = "react-user";
+const PROJECT_ID = "react-session";
 
 configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
 
@@ -20,27 +20,51 @@ const SIGNED_IN = {
 };
 
 function Status() {
-  return <span>{useUser().status}</span>;
+  return <span>{useSession().status}</span>;
 }
 
 function Name() {
-  const { user } = useUser();
-  return <span>{user?.display ?? "…"}</span>;
+  const { session } = useSession();
+  return <span>{session?.display ?? "…"}</span>;
 }
 
-describe("useUser()", () => {
+function LateStatus() {
+  const [late, setLate] = useState("not called");
+  useEffect(() => {
+    try {
+      // biome-ignore lint/correctness/useHookAtTopLevel: the test calls the hook where React forbids it, to check the refusal.
+      setLate(useSession().status);
+    } catch (error) {
+      setLate((error as { code?: string }).code ?? String(error));
+    }
+  }, []);
+  return <span>{late}</span>;
+}
+
+describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const { container, findByText } = render(<Status />);
+    const { container, findByText, unmount } = render(<Status />);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+    unmount();
   });
 
-  it("shows the same status in every component", async () => {
+  it("refuses a call made after the component mounted", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    const { findByText, unmount } = render(<LateStatus />);
+
+    expect(await findByText("E_ZITADEL_HOOK_OUTSIDE_COMPONENT")).toBeTruthy();
+    unmount();
+  });
+
+  it("shows the same status in every component of the page", async () => {
     applySession(null);
     await sessionStore().refresh();
 
-    const { findAllByText } = render(
+    const { findAllByText, unmount } = render(
       <StrictMode>
         <Status />
         <Status />
@@ -49,13 +73,14 @@ describe("useUser()", () => {
     );
 
     expect(await findAllByText("unauthenticated")).toHaveLength(3);
+    unmount();
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const first = renderHook(() => useUser());
-    const second = renderHook(() => useUser());
+    const first = renderHook(() => useSession());
+    const second = renderHook(() => useSession());
     await waitFor(() => {
       expect(second.result.current.status).toBe("unauthenticated");
     });
@@ -69,25 +94,28 @@ describe("useUser()", () => {
     expect(snapshot).toMatchObject({ status: "authenticated" });
     expect(first.result.current.status).toBe("authenticated");
     expect(second.result.current.status).toBe("authenticated");
+    first.unmount();
+    second.unmount();
   });
 
   it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    const { result } = renderHook(() => useUser());
+    const { result, unmount } = renderHook(() => useSession());
 
     await waitFor(() => {
       expect(result.current.status).toBe("authenticated");
     });
-    expect(result.current.user).toMatchObject({ userId: "user-1", display: "Bob" });
+    expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
+    unmount();
   });
 
-  it("shows the signed-in user in every component", async () => {
+  it("shows the signed-in user in every component of the page", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    const { findAllByText } = render(
+    const { findAllByText, unmount } = render(
       <StrictMode>
         <Name />
         <Name />
@@ -96,6 +124,7 @@ describe("useUser()", () => {
     );
 
     expect(await findAllByText("Bob")).toHaveLength(3);
+    unmount();
   });
 
   it("renders the loading status on the server", () => {

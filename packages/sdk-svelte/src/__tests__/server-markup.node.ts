@@ -51,7 +51,7 @@ export async function renderBindHarness(): Promise<string> {
   const vite = await serverBuild();
   const { render } = (await vite.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
   const { default: Harness } = (await vite.ssrLoadModule(
-    "/src/__tests__/lib/BindHarness.svelte",
+    "/src/__tests__/lib/hooks/BindHarness.svelte",
   )) as {
     default: unknown;
   };

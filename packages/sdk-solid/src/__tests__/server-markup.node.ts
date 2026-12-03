@@ -62,7 +62,7 @@ export async function renderBindHarness(): Promise<string> {
   const solidJs = (await vite.ssrLoadModule("solid-js")) as typeof import("solid-js");
   const web = (await vite.ssrLoadModule("solid-js/web")) as typeof import("solid-js/web");
   const harness = (await vite.ssrLoadModule(
-    "/src/__tests__/bind-harness.tsx",
-  )) as typeof import("./bind-harness");
+    "/src/__tests__/hooks/bind-harness.tsx",
+  )) as typeof import("./hooks/bind-harness");
   return web.renderToString(() => solidJs.createComponent(harness.BindHarness, {}));
 }

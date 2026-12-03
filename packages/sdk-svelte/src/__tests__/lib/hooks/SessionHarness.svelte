@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { zitadelSession } from "../../lib/hooks/session";
+  import { zitadelSession } from "../../../lib/hooks/session";
 
   const session = zitadelSession();
 </script>

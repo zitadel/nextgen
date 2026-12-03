@@ -1,14 +1,16 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { applySession } from "@zitadel/api-mock";
+import { renderHook } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/sdk-core/config";
+import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import type { ReactElement } from "react";
 import { describe, expect, vi } from "vitest";
-import { createSSRApp, defineComponent, effectScope, h } from "vue";
-import { renderToString } from "vue/server-renderer";
 
-import { bindResource } from "../hooks/bind-resource";
+import { useBindResource } from "../../hooks/bind-resource";
 
-const PROJECT_ID = "vue-bind";
+const PROJECT_ID = "react-bind";
 
 configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
 
@@ -28,21 +30,30 @@ const SIGNED_IN = {
 };
 
 async function mount(): Promise<View> {
-  const scope = effectScope();
-  const result = scope.run(() => {
-    return bindResource("useThing", sessionStore());
+  const { result, unmount } = renderHook(() => {
+    return useBindResource("useThing", sessionStore());
   });
-  if (!result) {
-    throw new Error("bindResource returned nothing inside the scope");
-  }
   return {
-    keys: () => Object.keys(result).sort(),
-    refreshType: () => typeof result.refresh,
-    status: () => result.status.value,
-    display: () => result.session.value?.display,
-    refresh: () => result.refresh(),
-    unmount: () => scope.stop(),
+    keys: () => Object.keys(result.current).sort(),
+    refreshType: () => typeof result.current.refresh,
+    status: () => result.current.status,
+    display: () => result.current.session?.display,
+    refresh: () => result.current.refresh(),
+    unmount,
   };
+}
+
+/**
+ * A component that renders the bound status, reporting each render to `onRender`.
+ */
+function Probe({
+  onRender,
+}: {
+  onRender: (bound: { status: string; refresh: () => Promise<unknown> }) => void;
+}): ReactElement {
+  const bound = useBindResource("useThing", sessionStore());
+  onRender(bound);
+  return <span>{bound.status}</span>;
 }
 
 describe("useBindResource()", () => {
@@ -103,27 +114,19 @@ describe("useBindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore());
+      useBindResource("useThing", sessionStore());
     }).toThrow(/useThing\(\)/);
   });
 
   it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
     applySession(null);
-    const bounds: { refresh: () => Promise<unknown> }[] = [];
-    const Page = defineComponent({
-      setup() {
-        const bound = bindResource("useThing", sessionStore());
-        bounds.push(bound);
-        return () => h("span", bound.status.value);
-      },
-    });
-    const html = await renderToString(createSSRApp(Page));
-    applySession(SIGNED_IN);
     const host = document.createElement("div");
-    host.innerHTML = html;
     document.body.appendChild(host);
-    const app = createSSRApp(Page);
-    app.mount(host);
+    host.innerHTML = renderToString(<Probe onRender={() => {}} />);
+    applySession(SIGNED_IN);
+    const bounds: { refresh: () => Promise<unknown> }[] = [];
+    const root = hydrateRoot(host, <Probe onRender={(bound) => bounds.push(bound)} />);
+    await sessionStore().refresh();
 
     await vi.waitFor(() => {
       expect(host.textContent).toBe("authenticated");
@@ -134,7 +137,7 @@ describe("useBindResource()", () => {
     await vi.waitFor(() => {
       expect(host.textContent).toBe("unauthenticated");
     });
-    app.unmount();
+    root.unmount();
     host.remove();
   });
 
@@ -144,29 +147,26 @@ describe("useBindResource()", () => {
     const unwarm = warm.subscribe(() => {});
     await warm.refresh();
     const rendered: string[] = [];
-    const Probe = defineComponent({
-      setup() {
-        const bound = bindResource("useThing", sessionStore());
-        return () => {
-          rendered.push(bound.status.value);
-          return h("span", bound.status.value);
-        };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = renderToString(<Probe onRender={(bound) => rendered.push(bound.status)} />);
+    rendered.length = 0;
+
+    const recoverable: unknown[] = [];
+    const root = hydrateRoot(host, <Probe onRender={(bound) => rendered.push(bound.status)} />, {
+      onRecoverableError: (error) => {
+        recoverable.push(error);
       },
     });
-    const html = await renderToString(createSSRApp(Probe));
-    rendered.length = 0;
-    const host = document.createElement("div");
-    host.innerHTML = html;
-    document.body.appendChild(host);
-
-    const app = createSSRApp(Probe);
-    app.mount(host);
-
+    await vi.waitFor(() => {
+      expect(rendered.length).toBeGreaterThan(0);
+    });
     expect(rendered[0]).toBe("loading");
     await vi.waitFor(() => {
       expect(host.textContent).toBe("authenticated");
     });
-    app.unmount();
+    expect(recoverable).toEqual([]);
+    root.unmount();
     host.remove();
     unwarm();
   });

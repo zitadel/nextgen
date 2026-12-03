@@ -8,7 +8,7 @@ import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { describe, expect } from "vitest";
 
-import { injectUser, type ZitadelUserResult } from "../../public-api";
+import { injectUser, type ZitadelUserResult } from "../../../public-api";
 
 const PROJECT_ID = "angular-user";
 

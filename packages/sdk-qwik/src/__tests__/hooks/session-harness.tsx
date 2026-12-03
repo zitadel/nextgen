@@ -8,7 +8,7 @@ import {
 } from "@qwik.dev/core";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
-import { useSession } from "../index";
+import { useSession } from "../../index";
 
 /**
  * Renders the status and the display name that {@link useSession} reports, and refreshes the

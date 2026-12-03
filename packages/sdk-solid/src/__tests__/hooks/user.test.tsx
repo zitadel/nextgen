@@ -5,7 +5,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
 import { describe, expect } from "vitest";
 
-import { createUser } from "../index";
+import { createUser } from "../../index";
 
 const PROJECT_ID = "solid-user";
 

@@ -6,7 +6,7 @@ import { applySession } from "@zitadel/api-mock";
 import { createSignal, onMount } from "solid-js";
 import { describe, expect } from "vitest";
 
-import { type ZitadelSessionResult, createSession } from "../index";
+import { type ZitadelSessionResult, createSession } from "../../index";
 
 const PROJECT_ID = "solid-session";
 

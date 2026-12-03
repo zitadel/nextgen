@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { zitadelUser } from "../../lib/hooks/user";
+  import { zitadelUser } from "../../../lib/hooks/user";
 
   const user = zitadelUser();
 </script>

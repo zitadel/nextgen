@@ -4,7 +4,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { describe, expect } from "vitest";
 
-import { zitadelUser } from "../../lib/hooks/user";
+import { zitadelUser } from "../../../lib/hooks/user";
 
 const PROJECT_ID = "svelte-user";
 

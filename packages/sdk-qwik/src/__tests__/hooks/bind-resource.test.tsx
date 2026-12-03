@@ -1,14 +1,16 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { render } from "@qwik.dev/core";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { render, waitFor } from "@solidjs/testing-library";
-import { createRoot } from "solid-js";
 import { describe, expect, vi } from "vitest";
+import { commands } from "vitest/browser";
 
-import { bindResource } from "../hooks/bind-resource";
+import { useBindResource } from "../../hooks/bind-resource";
+import { BindResourceHarness } from "./bind-resource-harness";
+import { resume } from "../resume-server-markup";
 
-const PROJECT_ID = "solid-bind";
+const PROJECT_ID = "qwik-bind";
 
 configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
 
@@ -17,7 +19,6 @@ interface View {
   refreshType: () => string;
   status: () => string;
   display: () => string | null | undefined;
-  refresh: () => Promise<unknown>;
   unmount: () => void;
 }
 
@@ -27,20 +28,51 @@ const SIGNED_IN = {
   user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
 };
 
+type RenderPage = Awaited<ReturnType<typeof render>>;
+
+const pages: RenderPage[] = [];
+
 async function mount(): Promise<View> {
-  const { result, dispose } = createRoot((dispose) => ({
-    dispose,
-    result: bindResource("useThing", sessionStore()),
-  }));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const page = await render(host, <BindResourceHarness />);
+  pages.push(page);
   return {
-    keys: () => Object.keys(result).sort(),
-    refreshType: () => typeof result.refresh,
-    status: () => result.status,
-    display: () => result.session?.display,
-    refresh: () => result.refresh(),
-    unmount: () => dispose(),
+    keys: () => {
+      return (host.querySelector("[data-keys]")?.textContent ?? "").split(",");
+    },
+    refreshType: () => {
+      return host.querySelector("[data-refresh-type]")?.textContent ?? "";
+    },
+    status: () => {
+      return host.querySelector("[data-status]")?.textContent ?? "";
+    },
+    display: () => {
+      return host.querySelector("[data-display]")?.textContent || undefined;
+    },
+    unmount: () => {
+      page.cleanup();
+      host.remove();
+    },
   };
 }
+
+/**
+ * `it` that removes the pages a test rendered once it ends, so no test sees another's pages.
+ */
+const it = mockIt.extend<{ removePages: undefined }>({
+  removePages: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      for (const page of pages.splice(0)) {
+        page.cleanup();
+      }
+      document.body.replaceChildren();
+    },
+    { auto: true },
+  ],
+});
 
 describe("useBindResource()", () => {
   it("starts from the loading snapshot before the first read", async () => {
@@ -100,36 +132,27 @@ describe("useBindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore());
+      useBindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
   });
 
-  it("shares a refresh with a component that mounts after another left", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    const holder = createRoot((dispose) => {
-      bindResource("useThing", sessionStore());
-      return dispose;
-    });
-    holder();
-
-    const after = createRoot((dispose) => {
-      return {
-        dispose,
-        bound: bindResource("useThing", sessionStore()),
-      };
-    });
+  it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
     applySession(SIGNED_IN);
-    await sessionStore().refresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderBindHarness();
+    resume(host);
 
     await vi.waitFor(() => {
-      expect(after.bound.status).toBe("authenticated");
+      expect(host.querySelector("[data-status]")?.textContent).toBe("authenticated");
     });
-    after.dispose();
-  });
+    applySession(null);
+    document.dispatchEvent(new Event("harness-refresh"));
 
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // No server render in this suite yet: the server markup is checked by the warm-cache case.
+    await vi.waitFor(() => {
+      expect(host.querySelector("[data-status]")?.textContent).toBe("unauthenticated");
+    });
+    host.remove();
   });
 
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
@@ -137,18 +160,11 @@ describe("useBindResource()", () => {
     const warm = sessionStore();
     const unwarm = warm.subscribe(() => {});
     await warm.refresh();
-    const rendered: string[] = [];
-    const screen = render(() => {
-      const bound = bindResource("useThing", sessionStore());
-      rendered.push(bound.status);
-      return <span>{bound.status}</span>;
-    });
+    const html = await commands.renderBindHarness();
 
-    expect(rendered[0]).toBe("loading");
-    await waitFor(() => {
-      expect(screen.container.textContent).toBe("authenticated");
-    });
-    screen.unmount();
+    expect(html).toContain("data-status");
+    expect(html).toContain(">loading<");
+    expect(html).not.toContain("authenticated");
     unwarm();
   });
 });
