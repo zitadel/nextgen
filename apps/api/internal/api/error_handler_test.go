@@ -16,7 +16,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/go-faster/jx"
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
 	"github.com/stretchr/testify/require"
@@ -38,7 +40,7 @@ import (
 // method (security check or parameter decode), so no services are needed.
 func newErrorHandlerTestServer(t *testing.T, tokenService service.TokenService) *api.Server {
 	t.Helper()
-	srv, err := api.NewServer(&Handler{}, NewSecurityHandler(tokenService), api.WithErrorHandler(OgenErrorHandler))
+	srv, err := api.NewServer(&Handler{}, NewSecurityHandler(tokenService), api.WithErrorHandler(OgenErrorHandler(0)))
 	require.NoError(t, err)
 	return srv
 }
@@ -101,7 +103,7 @@ func TestOgenErrorHandlerNonCredentialCookieDecodeStays400(t *testing.T) {
 	// The _zflow cookie is flow state, not a session credential: its absence
 	// must stay a structural 400, not become a 401. The details name the
 	// missing parameter.
-	req := httptest.NewRequest(http.MethodPost, "/flow/flow_123/submit", strings.NewReader(`{}`))
+	req := httptest.NewRequest(http.MethodPost, "/flows/flow_123/submit", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -297,23 +299,23 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.SearchOperation,
 		api.GetTeamOperation,
 		api.CreateUserOperation,
-		api.GetUserByIDOperation,
-		api.PatchUserByIDOperation,
-		api.DeleteUserByIDOperation,
+		api.GetUserOperation,
+		api.UpdateUserOperation,
+		api.DeleteUserOperation,
 		api.CreateTeamOperation,
 		api.UpdateTeamOperation,
 		api.ListSchemasOperation,
-		api.GetSchemaByIdOperation,
+		api.GetSchemaOperation,
 		api.ListFlowDefinitionsOperation,
 		api.GetFlowDefinitionOperation,
 		api.ListBrandingOperation,
-		api.GetBrandingByIdOperation,
+		api.GetBrandingOperation,
 		api.QueryIdpsOperation,
-		api.GetIdpByIdOperation,
+		api.GetIdpOperation,
 		api.ListReleasesOperation,
-		api.GetReleaseByIdOperation,
+		api.GetReleaseOperation,
 		api.ListDeploymentsOperation,
-		api.GetDeploymentByIdOperation,
+		api.GetDeploymentOperation,
 		api.CreateDeploymentOperation,
 		api.RollbackDeploymentOperation,
 		api.RevokeReleaseOperation,
@@ -442,9 +444,9 @@ func TestDomainErrorDetails_fullErrorInResponseComposesWithProducerDetails(t *te
 	require.Contains(t, string(details.Details.Value["parent"]), "json: cannot unmarshal number")
 }
 
-// validationFieldPaths turns ogen's nested validation failures into the dotted
+// bodyFieldPaths turns ogen's nested validation failures into the dotted
 // paths the decode error names, without any of the leaf error text.
-func TestValidationFieldPaths(t *testing.T) {
+func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
 	t.Parallel()
 
 	nested := &validate.Error{Fields: []validate.FieldError{
@@ -457,8 +459,129 @@ func TestValidationFieldPaths(t *testing.T) {
 	}}
 	wrapped := &ogenerrors.DecodeRequestError{Err: fmt.Errorf("validate: %w", nested)}
 
-	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, validationFieldPaths(wrapped))
-	require.Nil(t, validationFieldPaths(&ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
+	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, bodyFieldPaths("", wrapped))
+	require.Nil(t, bodyFieldPaths("", &ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
+}
+
+// asOgenDecodes fails a body as ogen's request decoder does: decoding wrapped
+// in the body's error and joined with the closers' (none failed), validation
+// after it wrapped as "validate", and either wrapped in the request's error.
+func asOgenDecodes(t *testing.T, body string, into interface {
+	Decode(*jx.Decoder) error
+	Validate() error
+},
+) error {
+	t.Helper()
+	err := into.Decode(jx.DecodeStr(body))
+	if err != nil {
+		err = errors.Join(&ogenerrors.DecodeBodyError{ContentType: "application/json", Body: []byte(body), Err: err}, nil)
+	} else if err = into.Validate(); err != nil {
+		err = fmt.Errorf("validate: %w", err)
+	}
+	require.Error(t, err, "%s decodes and validates", body)
+	return &ogenerrors.DecodeRequestError{Err: err}
+}
+
+// A body that would not decode is refused naming the field it got wrong,
+// whatever it got wrong, so a client that sent it without reading its schema
+// (an agent, from a tool that lists the body without one) can fix it.
+func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
+	t.Parallel()
+	application := func() interface {
+		Decode(*jx.Decoder) error
+		Validate() error
+	} {
+		return &api.CreateApplicationRequest{}
+	}
+	for _, tt := range []struct {
+		name string
+		body string
+		want []string
+	}{
+		{name: "a value of the wrong type", body: `{"application":{"slug":"shop","name":5,"clients":[]}}`, want: []string{"application.name"}},
+		{name: "an object where a string goes", body: `{"application":{"slug":"shop","name":{"a":1},"clients":[]}}`, want: []string{"application.name"}},
+		{name: "a field missing below the top", body: `{"application":{"slug":"shop"}}`, want: []string{"application.name", "application.clients"}},
+		{name: "a field the body has no property for", body: `{"application":{"slug":"shop","name":"Shop","clients":[],"nmae":"Shop"}}`, want: []string{"application.nmae"}},
+		{name: "a wrong value inside a list", body: `{"application":{"slug":"shop","name":"Shop","clients":[{"slug":5}]}}`, want: []string{"application.clients.slug"}},
+		{name: "a field missing at the top", body: `{}`, want: []string{"application"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.want, bodyFieldPaths("", asOgenDecodes(t, tt.body, application())))
+		})
+	}
+
+	t.Run("a value of the wrong type at the top", func(t *testing.T) {
+		t.Parallel()
+		require.Equal(t, []string{"limit"}, bodyFieldPaths("", asOgenDecodes(t, `{"limit":"ten"}`, &api.QueryUsersRequest{})))
+	})
+	t.Run("a value validation refuses after decoding", func(t *testing.T) {
+		t.Parallel()
+		require.Equal(t, []string{"limit"}, bodyFieldPaths("", asOgenDecodes(t, `{"limit":1000}`, &api.QueryUsersRequest{})))
+	})
+	t.Run("nothing, for a body that is no JSON", func(t *testing.T) {
+		t.Parallel()
+		require.Nil(t, bodyFieldPaths("", asOgenDecodes(t, `{"application":`, application())))
+	})
+	t.Run("a name and never a value", func(t *testing.T) {
+		t.Parallel()
+		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":["s3cr3t-value-xyz"],"clients":[]}}`, application())
+		require.Contains(t, err.Error(), "decode field", "ogen's own text says where it failed")
+		require.Equal(t, []string{"application.name"}, bodyFieldPaths("", err))
+	})
+	t.Run("not a key too long to be a name", func(t *testing.T) {
+		t.Parallel()
+		key := strings.Repeat("k", maxFieldName+1)
+		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":"Shop","clients":[],"`+key+`":1}}`, application())
+		require.Equal(t, []string{"application"}, bodyFieldPaths("", err))
+	})
+}
+
+// A body whose oneOf could not pick its variant is refused naming the
+// discriminator the operation's document reads, at the top of the body or
+// below it, wherever its value was missing, no string or no variant's.
+func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name      string
+		operation string
+		body      string
+		into      interface {
+			Decode(*jx.Decoder) error
+			Validate() error
+		}
+		want []string
+	}{
+		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "no variant's value", operation: "evaluatePolicy", body: `{"operation":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"operation":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
+		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
+		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"operation":"user.create","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := asOgenDecodes(t, tt.body, tt.into)
+			var decode *ogenerrors.DecodeRequestError
+			require.ErrorAs(t, err, &decode)
+			decode.OperationContext.ID = tt.operation
+			require.Equal(t, tt.want, invalidRequestFields(err))
+		})
+	}
+}
+
+// The document names every discriminator a request body declares, at the
+// path bodyFieldPaths spells it with.
+func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
+	t.Parallel()
+	found := bodyDiscriminators()
+	require.Equal(t, map[string]string{"": "operation"}, found["evaluatePolicy"])
+	require.Equal(t, map[string]string{"": "operation"}, found["publishPolicy"])
+	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
+	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
+	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "operation"}, found["buildRelease"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because
@@ -466,21 +589,33 @@ func TestValidationFieldPaths(t *testing.T) {
 // by client input or a caller's mistake. A service span keeps status Unset for
 // them. Map such a code to its 4xx when it reaches a handler, then drop it here.
 var unmappedClientCodes = map[string]bool{
-	"att.sso_state_invalid":       true,
-	"auth.csrf_invalid":           true,
-	"claim.session_expired":       true,
-	"claim.session_not_active":    true,
-	"claim.session_wrong_project": true,
-	"enc_key.no_replacement_key":  true,
-	"enc_key.not_found":           true,
-	"idp.endpoint_cleartext":      true,
-	"idp.endpoints_partial":       true,
-	"idp.protocol_block_missing":  true,
-	"idp.scopes_missing_openid":   true,
-	"tkn.invalid":                 true,
-	"tkn.invalid_tknid":           true,
-	"tkn.revoked":                 true,
-	"user.password_invalid":       true,
+	"att.sso_state_invalid":            true,
+	"auth.csrf_invalid":                true,
+	"authreq.code_invalid":             true,
+	"authreq.code_not_issued":          true,
+	"authreq.code_verifier_invalid":    true,
+	"authreq.code_verifier_missing":    true,
+	"authreq.code_verifier_unexpected": true,
+	"authreq.redirect_uri_mismatch":    true,
+	"authreq.resource_mismatch":        true,
+	"claim.session_expired":            true,
+	"claim.session_not_active":         true,
+	"claim.session_wrong_project":      true,
+	"clientdoc.invalid":                true,
+	"clientdoc.not_admitted":           true,
+	"clientdoc.unavailable":            true,
+	"enc_key.no_replacement_key":       true,
+	"enc_key.not_found":                true,
+	"idp.endpoint_cleartext":           true,
+	"idp.endpoints_partial":            true,
+	"idp.protocol_block_missing":       true,
+	"idp.scopes_missing_openid":        true,
+	"refresh.scope_not_granted":        true,
+	"refresh.token_invalid":            true,
+	"tkn.invalid":                      true,
+	"tkn.invalid_tknid":                true,
+	"tkn.revoked":                      true,
+	"user.password_invalid":            true,
 }
 
 // serverFaultStatus is the status each server-fault code is answered with.
@@ -539,7 +674,7 @@ func TestOgenErrorHandlerLogsTheCSRFErrorItWasGiven(t *testing.T) {
 		Err:      domain.ErrAuthCSRFInvalid().WithParent(errors.New("origin mismatch")),
 	}
 	rec := httptest.NewRecorder()
-	OgenErrorHandler(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
+	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
 
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	want := domain.ErrAuthCSRFInvalid()
@@ -558,7 +693,7 @@ func TestOgenErrorHandlerSecurityInternalErrorIs500(t *testing.T) {
 		Err:      domain.ErrInternal(errors.New("WithCSRFRequest is not wired")),
 	}
 	rec := httptest.NewRecorder()
-	OgenErrorHandler(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
+	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.JSONEq(t, `{"code":"internal","message":"An unexpected error occurred."}`, rec.Body.String())
@@ -788,7 +923,7 @@ func serveAndRecordLogs(t *testing.T, h api.Handler, tokenService service.TokenS
 	records := recordLogs(t)
 
 	srv, err := api.NewServer(h, NewSecurityHandler(tokenService),
-		api.WithErrorHandler(OgenErrorHandler),
+		api.WithErrorHandler(OgenErrorHandler(0)),
 		api.WithMiddleware(middleware.AddOperationIdToContext()),
 	)
 	require.NoError(t, err)
@@ -1081,7 +1216,7 @@ func (h recordingHandler) WithGroup(string) slog.Handler { return h }
 func newRouterTestServer(t *testing.T, home *errorpage.Link) *api.Server {
 	t.Helper()
 	srv, err := api.NewServer(&Handler{}, NewSecurityHandler(nil),
-		api.WithErrorHandler(OgenErrorHandler),
+		api.WithErrorHandler(OgenErrorHandler(0)),
 		api.WithNotFound(OgenNotFound(home)),
 		api.WithMethodNotAllowed(OgenMethodNotAllowed),
 	)
@@ -1231,4 +1366,91 @@ func TestInvalidRequestFields(t *testing.T) {
 	require.Equal(t, []string{"attributes.email"}, invalidRequestFields(body))
 
 	require.Nil(t, invalidRequestFields(&ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
+}
+
+// A busy hashing limiter is answered as "try again shortly", not as a fault of
+// the server or of the client's input.
+func TestErrorResponsePasswordHashingBusyIs429(t *testing.T) {
+	t.Parallel()
+
+	got := errorResponse(domain.ErrUserPasswordHashingBusy().WithParent(errors.New("no slot")))
+
+	require.Equal(t, http.StatusTooManyRequests, got.StatusCode)
+	require.Equal(t, api.ErrorCode("user.password_hashing_busy"), got.Response.Code)
+	require.False(t, domain.IsServerFault(domain.ErrUserPasswordHashingBusy()), "a service span must not end in error for it")
+}
+
+// A token refused for a scope it lacks is told so in the bearer challenge
+// (RFC 6750 §3.1), beside the body. No other refusal carries that challenge.
+func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
+	t.Parallel()
+	serve := func(err error) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		OgenErrorHandler(time.Second)(t.Context(), rec, httptest.NewRequest(http.MethodGet, "/", nil), err)
+		return rec
+	}
+
+	rec := serve(&ogenerrors.SecurityError{Err: domain.ErrAuthScopeInsufficient()})
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, `Bearer error="insufficient_scope"`, rec.Header().Get("WWW-Authenticate"))
+	require.Contains(t, rec.Body.String(), `"auth.scope_insufficient"`)
+
+	for name, err := range map[string]error{
+		"a failed CSRF check": &ogenerrors.SecurityError{Err: domain.ErrAuthCSRFInvalid()},
+		"no credential":       &ogenerrors.SecurityError{Err: ogenerrors.ErrSecurityRequirementIsNotSatisfied},
+		"a missing resource":  domain.ErrUserNotFound(),
+	} {
+		require.Empty(t, serve(err).Header().Get("WWW-Authenticate"), name)
+	}
+}
+
+// Only the password-hashing busy 429 carries Retry-After: the wait in whole
+// seconds, rounded and floored at minRetryAfter. The outermost domain code
+// decides, so a wrapped busy error still gets it and a fault that wraps one
+// does not.
+func TestOgenErrorHandlerRetryAfter(t *testing.T) {
+	t.Parallel()
+	serve := func(wait time.Duration, err error) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		OgenErrorHandler(wait)(t.Context(), rec, httptest.NewRequest(http.MethodPut, "/", nil), err)
+		return rec
+	}
+	busy := domain.ErrUserPasswordHashingBusy()
+
+	t.Run("a busy 429 tells the wait in whole seconds, rounded and floored", func(t *testing.T) {
+		t.Parallel()
+		for wait, want := range map[time.Duration]string{
+			10 * time.Second:        "10",
+			1500 * time.Millisecond: "2",
+			1200 * time.Millisecond: "1",
+			0:                       "1",
+			10 * time.Millisecond:   "1",
+			400 * time.Millisecond:  "1",
+		} {
+			rec := serve(wait, busy)
+			require.Equal(t, http.StatusTooManyRequests, rec.Code, wait)
+			require.Equal(t, want, rec.Header().Get("Retry-After"), wait)
+		}
+	})
+
+	t.Run("a wrapped busy error still gets it", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, fmt.Errorf("verify: %w", busy))
+		require.Equal(t, http.StatusTooManyRequests, rec.Code)
+		require.Equal(t, "1", rec.Header().Get("Retry-After"))
+	})
+
+	t.Run("a fault that wraps a busy error does not", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, domain.ErrInternal(busy))
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		require.Empty(t, rec.Header().Get("Retry-After"))
+	})
+
+	t.Run("other errors are left alone", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, domain.ErrRequestInvalid())
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		require.Empty(t, rec.Header().Get("Retry-After"))
+	})
 }

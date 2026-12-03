@@ -106,9 +106,32 @@ type TeamMembershipUpdatedPayload struct {
 
 type AuthTokenIssuedPayload struct {
 	Scopes []string `json:"scopes,omitempty"`
+	// ClientID is the client an authorization code or a refresh token was
+	// exchanged by; empty for every other token.
+	ClientID string `json:"client_id,omitempty"`
+	// Type is the kind of token, for a personal access token only
+	// ("personal_access_token", ADR 095 §6).
+	Type string `json:"type,omitempty"`
+	// ExpiresAt is when a personal access token stops working; empty for
+	// every other token.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
-type AuthTokenRevokedPayload struct{}
+// AuthTokenRevokedPayload is empty for one revoked token. When a password
+// set ended a person's personal access tokens (ADR 095 §3) it says so: one
+// event stands for all of them, and names how many.
+type AuthTokenRevokedPayload struct {
+	// Reason is why the tokens ended: "password_set".
+	Reason string `json:"reason,omitempty"`
+	// Type is the kind of token that ended: "personal_access_token".
+	Type string `json:"type,omitempty"`
+	// Count is how many tokens ended that had not expired.
+	Count int64 `json:"count,omitempty"`
+}
+
+// AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
+// person's personal access tokens when their password is set.
+const AuthTokenRevokedReasonPasswordSet = "password_set"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`
@@ -125,6 +148,34 @@ type AuthAttemptCreatedPayload struct{}
 
 // AuthAttemptHandedOffPayload is empty; session_id lives on the event column.
 type AuthAttemptHandedOffPayload struct{}
+
+// AuthRequestCreatedPayload names the OAuth client. State, the code
+// challenge and the redirect URI come from the request and stay out.
+type AuthRequestCreatedPayload struct {
+	ClientID string `json:"client_id"`
+}
+
+// Reasons on auth.request.exchange.failed: the check that refused the code.
+const (
+	AuthRequestExchangeReasonClientMismatch         = "client_mismatch"
+	AuthRequestExchangeReasonCodeExpired            = "code_expired"
+	AuthRequestExchangeReasonRedirectURIMismatch    = "redirect_uri_mismatch"
+	AuthRequestExchangeReasonCodeVerifierMissing    = "code_verifier_missing"
+	AuthRequestExchangeReasonCodeVerifierInvalid    = "code_verifier_invalid"
+	AuthRequestExchangeReasonCodeVerifierUnexpected = "code_verifier_unexpected"
+	AuthRequestExchangeReasonResourceMismatch       = "resource_mismatch"
+	AuthRequestExchangeReasonReleaseRevoked         = "release_revoked"
+	AuthRequestExchangeReasonSessionNotActive       = "session_not_active"
+	AuthRequestExchangeReasonUserNotActive          = "user_not_active"
+)
+
+// AuthRequestExchangeFailedPayload names the client that presented the code
+// and why it was refused. The code, its hash, the verifier and the redirect
+// URI stay out.
+type AuthRequestExchangeFailedPayload struct {
+	ClientID string `json:"client_id"`
+	Reason   string `json:"reason"`
+}
 
 type AuthCheckPayload struct {
 	CheckID       string `json:"check_id"`
@@ -162,7 +213,6 @@ func SchemaCreatedPayloadSnapshot(schema *JSONSchema) SchemaCreatedPayload {
 // carry a delta in the same shape. Steps are intentionally omitted (large graph).
 type FlowdefPayload struct {
 	Name       string                  `json:"name,omitempty"`
-	Status     string                  `json:"status,omitempty"`
 	UserSchema string                  `json:"user_schema,omitempty"`
 	Purposes   map[string]string       `json:"purposes,omitempty"`
 	Audience   *FlowdefAudiencePayload `json:"audience,omitempty"`
@@ -181,7 +231,6 @@ func FlowdefPayloadSnapshot(fd *FlowDefinition) FlowdefPayload {
 	}
 	return FlowdefPayload{
 		Name:       fd.Name,
-		Status:     fd.Status.String(),
 		UserSchema: fd.UserSchema,
 		Purposes:   flowdefPurposesWire(fd.Purposes),
 		Audience:   flowdefAudiencePayload(fd.Audience),
@@ -219,6 +268,13 @@ type BrandingPayload struct {
 // BrandingCreatedPayload is an alias for branding.created.
 type BrandingCreatedPayload = BrandingPayload
 
+// OAuthSettingsPayload records a published OAuth settings revision for
+// oauth_settings.created. The revision id is the event's entity_id; Enabled
+// is the whole of the settings, a configuration value and never user data.
+type OAuthSettingsPayload struct {
+	Enabled bool `json:"enabled"`
+}
+
 // PolicyPayload records a published policy revision for policy.created (the
 // first publish of an operation) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,
@@ -227,6 +283,16 @@ type PolicyPayload struct {
 	Operation  string          `json:"operation"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
+}
+
+// PolicyDecisionPayload records the decision of a policy evaluation for
+// policy.evaluate.denied and policy.evaluate.allowed. The policy id is the
+// event's entity_id. Violations is each failed rule of that revision with
+// its setting, never a value derived from the input.
+type PolicyDecisionPayload struct {
+	Operation  string         `json:"operation"`
+	RevisionID string         `json:"revision_id"`
+	Violations map[string]any `json:"violations,omitempty"`
 }
 
 // ReleasePayload records what a release pinned, so the audit stream answers
@@ -469,3 +535,42 @@ func IDPConnectionPayloadDelta(previous, next *IDPConnection) (IDPConnectionPayl
 
 // SignupChallengePayload is empty: challenge and flow IDs live on event columns.
 type SignupChallengePayload struct{}
+
+// ApplicationPayload is shared by application.created (snapshot),
+// application.updated (delta) and application.client_secret.rotated.
+// ClientIDs are the clients the write created: a registered application's
+// each got a secret, a declared one's name a variable. A rotation lists the
+// clients whose secrets it replaced, and when the secrets they held before
+// stop working. The document body and the secrets stay out.
+type ApplicationPayload struct {
+	Slug                 string     `json:"slug,omitempty"`
+	Name                 string     `json:"name,omitempty"`
+	ClientIDs            []string   `json:"client_ids,omitempty"`
+	RevisionID           string     `json:"revision_id"`
+	PreviousSecretsEndAt *time.Time `json:"previous_secrets_end_at,omitempty"`
+}
+
+// ApplicationPayloadSnapshot is the application.created payload. clients must
+// hold the client_ids storage filled in.
+func ApplicationPayloadSnapshot(app *Application, doc ApplicationDocument, clients []*ApplicationClient) ApplicationPayload {
+	return ApplicationPayload{Slug: app.Slug, Name: doc.Name, ClientIDs: applicationClientIDs(clients), RevisionID: app.RevisionID}
+}
+
+// ApplicationPayloadDelta is the application.updated payload: the new revision
+// id, the name when it differs from previous, and the clients the revision
+// added. The slug is fixed for the life of the application.
+func ApplicationPayloadDelta(previous, next ApplicationDocument, app *Application, clients []*ApplicationClient) ApplicationPayload {
+	payload := ApplicationPayload{ClientIDs: applicationClientIDs(clients), RevisionID: app.RevisionID}
+	if previous.Name != next.Name {
+		payload.Name = next.Name
+	}
+	return payload
+}
+
+func applicationClientIDs(clients []*ApplicationClient) []string {
+	ids := make([]string, 0, len(clients))
+	for _, client := range clients {
+		ids = append(ids, client.ClientID)
+	}
+	return ids
+}

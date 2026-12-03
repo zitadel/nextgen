@@ -3,11 +3,11 @@
 `@zitadel/api-mock` stands in for the Zitadel API: MSW handlers for the typed
 `@zitadel/api` Flow API and the platform API, and a standalone server built on
 the same handlers. Storybook, the component, SDK and CLI tests use it in
-process; the demos run the server (`moon run api-mock:start`).
+process; the demos run the server (`turbo run start --filter=@zitadel/api-mock`).
 
 It is not published, but it builds to `dist/` (tsdown) like every package:
 consumers resolve its export map (`@zitadel/source` points in-repo tooling at
-the source) and depend on `api-mock:build`.
+the source) and depend on `@zitadel/api-mock#build`.
 
 ## The flow shape mirrors the real default flow
 
@@ -81,6 +81,39 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `303` to the recorded target. `returnFromProvider(...)` drives the same
   transition in process.
 
+## Authorization requests
+
+- Open a request with the handle's `openAuthRequest(...)`, then start the flow with its `id` as
+  `auth_request_id`: the mock serves no authorization endpoint, so nothing else opens one.
+- The `consent` step is in no flow definition: its fixture follows `consentStep` in
+  `internal/flowengine/auth_request.go`, which is its authority.
+- The request's binding cookie is not checked: a handle nobody opened is the one refusal
+  (`flow.auth_request_invalid`).
+
+## Sessions
+
+- `applySession(...)` is how a test reaches the signed-in state: `GET /sessions/me` then answers
+  with that session, so a session read reports an authenticated user without driving a flow.
+  `clearSession()` and `reset()` put it back to signed out.
+- `refuseNextSessionRead(status, body)` makes the next `GET /sessions/me` answer that status and
+  body once, then the normal answer resumes; use it for every refusal case, not a per-status helper.
+- `delayNextSessionReadUntil(released)` holds the next `GET /sessions/me` until the promise
+  resolves, then answers normally; `reset()` clears both.
+- `failNextSessionReadWithNetworkError()` makes the next `GET /sessions/me` fail as a network error
+  (the caller's `fetch` rejects) once; use it for every unreachable-backend case. `reset()` clears it.
+- A seeded session signs out as on the server: `GET /sessions/me/csrf` hands out its token, and
+  `DELETE /sessions/me` with that token answers 204 and clears the session; without it, 403 and the
+  session is kept. A session of another project is refused the same way.
+- `failNextSignOutWithNetworkError()` makes the next `DELETE /sessions/me` fail as a network error
+  once, leaving the session. `reset()` clears it.
+- `refuseNextSignOut(status, body)` makes the next `DELETE /sessions/me` answer that status and body
+  once, leaving the session; use it for every server-error case on sign-out. `reset()` clears it.
+- Seed the `project_id` of the project the test configured. A reader counts a session of another
+  project as signed out, which is the case to seed deliberately rather than by accident.
+- It is the one seam every framework's session read tests through, so a new SDK that gains
+  `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
+  new mock support.
+
 ## Branding
 
 - `applyBranding(...)` overlays every response; clear it between tests with
@@ -98,3 +131,11 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `pnpm exec playwright install`). `pnpm test:unit` is the fast lane.
 - `src/index.spec.ts` is the handlers' contract: for a step-routing
   regression, add its case there first.
+- `src/spec-conformance.spec.ts` checks each answer it gets against the OpenAPI
+  spec, and fails a server route with no success answer. Only answers through
+  that file's `fetch` count: test a new handler and its refusals there.
+- The check proves an error code is one the operation declares, not that it is
+  the right one, and `default` lets any error status through.
+- When the mock and the spec disagree, the spec wins; where the spec is wrong
+  about the server, fix the spec first. A route the spec lacks goes in
+  `src/__tests__/spec-exceptions.ts` with its reason.

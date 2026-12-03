@@ -60,6 +60,67 @@ func TestEmit_BuildsAndInserts(t *testing.T) {
 	require.Equal(t, "user_1", *cap.last.EntityID)
 }
 
+// A request that names no flow (the handoff exchange) still writes into the
+// flow its caller names; an empty override leaves the request's own.
+// The user an event concerns is the spec's, whoever the request's actor is.
+// An event that concerns no user has none, not an empty one.
+func TestEmit_NamesTheUserTheEventConcerns(t *testing.T) {
+	t.Parallel()
+	admin := "user_admin"
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1", ActorID: &admin, Authenticated: true})
+
+	cap := &insertEventCapture{}
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeSessionDeleted,
+		Category:   domain.EventCategorySession,
+		ProjectID:  "proj_1",
+		EntityType: "session",
+		EntityID:   "sess_1",
+		UserID:     "user_1",
+	}))
+	require.NotNil(t, cap.last.UserID)
+	require.Equal(t, "user_1", *cap.last.UserID)
+	require.NotNil(t, cap.last.ActorID)
+	require.Equal(t, admin, *cap.last.ActorID, "the actor stays the request's")
+
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeSessionDeleted,
+		Category:   domain.EventCategorySession,
+		ProjectID:  "proj_1",
+		EntityType: "session",
+		EntityID:   "sess_2",
+	}))
+	require.Nil(t, cap.last.UserID)
+}
+
+// No emitter passes a flow or a chain: an event carries the ones its request
+// bound, from the moment it bound them.
+func TestEmit_CarriesTheFlowAndTheChainTheRequestBound(t *testing.T) {
+	t.Parallel()
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1"})
+	emit := func() *domain.Event {
+		cap := &insertEventCapture{}
+		require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+			Type:      domain.EventTypeSessionEstablished,
+			Category:  domain.EventCategorySession,
+			ProjectID: "proj_1",
+			Payload:   domain.SessionEstablishedPayload{},
+		}))
+		return cap.last
+	}
+	before := emit()
+	require.Nil(t, before.FlowID)
+	require.Nil(t, before.CorrelationID)
+
+	audit.BindFlow(ctx, "flow_attempt")
+	audit.JoinCorrelation(ctx, "chain_attempt")
+	after := emit()
+	require.NotNil(t, after.FlowID)
+	require.Equal(t, "flow_attempt", *after.FlowID)
+	require.NotNil(t, after.CorrelationID)
+	require.Equal(t, "chain_attempt", *after.CorrelationID)
+}
+
 func TestEmit_CopiesRequestIDFromMiddleware(t *testing.T) {
 	t.Parallel()
 	cap := &insertEventCapture{}
@@ -76,6 +137,33 @@ func TestEmit_CopiesRequestIDFromMiddleware(t *testing.T) {
 	require.NotNil(t, cap.last.RequestID)
 	require.Equal(t, "req_api", *cap.last.RequestID)
 	require.Equal(t, json.RawMessage("{}"), cap.last.Metadata)
+}
+
+// The OAuth endpoints authenticate no bearer, so an event they write names
+// its client itself; an emit that names none keeps the request's.
+func TestEmit_NamesTheClientTheEventBelongsTo(t *testing.T) {
+	t.Parallel()
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1", ClientID: "app_request"})
+
+	cap := &insertEventCapture{}
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenIssued,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  "proj_1",
+		EntityType: "token",
+		EntityID:   "tok_1",
+		ClientID:   "https://client.example/client.json",
+	}))
+	require.Equal(t, "https://client.example/client.json", cap.last.ClientID)
+
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeUserUpdated,
+		Category:   domain.EventCategoryEntity,
+		ProjectID:  "proj_1",
+		EntityType: "user",
+		EntityID:   "user_1",
+	}))
+	require.Equal(t, "app_request", cap.last.ClientID)
 }
 
 // TestEmit_LandsInTheChangedProject pins ADR 053 §8: a session acting on

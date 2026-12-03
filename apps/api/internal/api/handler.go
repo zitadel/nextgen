@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"sync/atomic"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -22,23 +23,36 @@ type Handler struct {
 	flowDefinitionService service.FlowDefinitionService
 	teamService           *service.TeamService
 	brandingService       *service.BrandingService
+	oauthSettingsService  *service.OAuthSettingsService
 	policyService         *service.PolicyService
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
 	idpConnectionService  service.IDPConnectionService
+	applicationService    service.ApplicationService
 	eventService          *service.EventService
 	tokenService          service.TokenService
 	keyService            service.KeyService
 	claimService          service.ClaimService
 	grantService          *service.GrantService
+	invitationService     *service.InvitationService
+	consentService        service.ConsentService
 	variableService       service.VariableService
-	runtime               *service.RuntimeResolver
-	pool                  *service.DB
+	// personalAccessTokens serves the /users/me/personal_access_tokens
+	// operations (see WithPersonalAccessTokenService); nil answers them as on
+	// a server without a platform project.
+	personalAccessTokens service.PersonalAccessTokenService
+	runtime              *service.RuntimeResolver
+	pool                 *service.DB
 
 	// platformProjectID is the configured platform.project_id pin (ADR 046 §2).
 	// Empty means the platform project is unresolved, so claim/complete rejects
 	// every session.
 	platformProjectID string
+	// platformOperatorsNamed says platform.operators names an operator (ADR
+	// 075 §4). Where it names none, the platform project's admins stand in
+	// where ADR 094 asks for an operator (see WithPlatformOperatorsNamed).
+	// Nil counts as named, so a handler built without it grants no stand-in.
+	platformOperatorsNamed *atomic.Bool
 	// personalTeams is optional (see WithPersonalTeamEnsurer); nil skips the
 	// exchange-time ensure.
 	personalTeams service.PersonalTeamEnsurer
@@ -64,6 +78,7 @@ func NewHandler(
 	releaseService service.ReleaseService,
 	deploymentService *service.DeploymentService,
 	idpConnectionService service.IDPConnectionService,
+	applicationService service.ApplicationService,
 	eventService *service.EventService,
 	tokenService service.TokenService,
 	keyService service.KeyService,
@@ -74,6 +89,7 @@ func NewHandler(
 	platformProjectID string,
 ) *Handler {
 	return &Handler{
+		consentService:        service.NewConsentService(pool),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,
@@ -86,6 +102,7 @@ func NewHandler(
 		releaseService:        releaseService,
 		deploymentService:     deploymentService,
 		idpConnectionService:  idpConnectionService,
+		applicationService:    applicationService,
 		eventService:          eventService,
 		tokenService:          tokenService,
 		keyService:            keyService,
@@ -115,11 +132,25 @@ func (h *Handler) WithPersonalTeamEnsurer(e service.PersonalTeamEnsurer) *Handle
 }
 
 // WithBuiltinSchemaBases wires the built-in schema namespace the schema
-// routes resolve a path id through, so `GET /schemas/{id}` finds a built-in
+// routes resolve a path id through, so `GET /schemas/{schema_id}` finds a built-in
 // named under another base than the one the project stores it at. Same
 // chainable shape as WithPersonalTeamEnsurer, for the same reason.
 func (h *Handler) WithBuiltinSchemaBases(bases domain.BuiltinSchemaBases) *Handler {
 	h.builtinBases = bases
+	return h
+}
+
+// WithPlatformOperatorsNamed records whether the deployment's configuration
+// names a platform operator (platform.operators, ADR 075 §4). The stand-in
+// ADR 094 gives a deployment without one asks the configuration, the root of
+// trust, not whether an operator's grant happens to be live: an operator who
+// is listed but not yet seeded, or whose account was deleted, does not make
+// the platform project's admins operators.
+func (h *Handler) WithPlatformOperatorsNamed(named bool) *Handler {
+	if h.platformOperatorsNamed == nil {
+		h.platformOperatorsNamed = new(atomic.Bool)
+	}
+	h.platformOperatorsNamed.Store(named)
 	return h
 }
 

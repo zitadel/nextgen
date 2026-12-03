@@ -1,6 +1,9 @@
-import type { CheckContext } from "@/commands/doctor/checks";
+import type { CheckContext } from "@/cli/commands/doctor/checks";
 import { Consent } from "@/lib/consent";
+import { LocalRuntime } from "@/lib/server";
 import { createOrca } from "@/lib/orca";
+
+import { aSuggest } from "./suggestions";
 
 /**
  * The CLI version a doctor check runs as unless a test says otherwise.
@@ -35,7 +38,7 @@ export async function declined(): Promise<undefined> {
  * @param gate - What the repair asked consent for.
  * @returns Never; it always rejects.
  */
-export async function unasked(gate: Parameters<CheckContext["consent"]>[0]): Promise<never> {
+async function unasked(gate: Parameters<CheckContext["consent"]>[0]): Promise<never> {
   throw new Error(`unexpected request to ${gate.name}`);
 }
 
@@ -50,8 +53,9 @@ export async function unasked(gate: Parameters<CheckContext["consent"]>[0]): Pro
 export function aCheckContext(cwd: string, overrides: Partial<CheckContext> = {}): CheckContext {
   return {
     cwd,
-    orca: createOrca(),
+    orca: createOrca(LocalRuntime.DIR),
     cliVersion: CHECK_CLI_VERSION,
+    suggest: aSuggest({}, CHECK_CLI_VERSION),
     dryRun: false,
     signal: new AbortController().signal,
     consent: unasked,

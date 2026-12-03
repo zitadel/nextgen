@@ -32,7 +32,6 @@ type TestStep = {
 
 type TestFlow = {
   name: string;
-  status: string;
   user_schema: string;
   purposes: Record<string, string>;
   steps: Array<Partial<TestStep> & { name: string }>;
@@ -150,6 +149,14 @@ describe("step-names / definition", () => {
     def.steps.push(structuredClone(step(def, "password")));
     const issues = validateFlowDefinition(def);
     expect(messages(issues)).toContain('duplicate step name "password"');
+  });
+
+  it.each(["consent", "account_choice"])("rejects a step named %s", (name) => {
+    const def = flow();
+    step(def, "password").name = name;
+    expect(messages(validateFlowDefinition(def))).toContain(
+      `step name "${name}" is reserved for a step the engine inserts`,
+    );
   });
 
   it("rejects a flow with no purposes", () => {
@@ -836,7 +843,6 @@ describe("schema-dependent rules", () => {
     // but no step on its path collects an identifier-challenge field.
     const def = {
       name: "register-only",
-      status: "active",
       user_schema: "sch_x",
       purposes: { register: "register-password" },
       steps: [
@@ -902,7 +908,6 @@ describe("warn/password-without-identifier", () => {
     // still cannot resolve which user to challenge.
     const def = {
       name: "login",
-      status: "active",
       user_schema: "sch_x",
       purposes: { login: "quick", register: "register" },
       steps: [
@@ -940,7 +945,6 @@ describe("warn/password-without-identifier", () => {
   it("does not warn for a password step reached only through a user_already_exists collision", () => {
     const def = {
       name: "login",
-      status: "active",
       user_schema: "sch_x",
       purposes: { login: "start" },
       steps: [
@@ -1199,17 +1203,17 @@ describe("drift audit (Go validator)", () => {
     );
   });
 
-  const stateMachineSource = join(goModule, "internal/domain/flow_state_machine.go");
+  const stateMachineSource = join(goModule, "internal/flowengine/routing.go");
 
   it.skipIf(!inMonorepo)("the switch outcomes match the engine's applyOutcomeFlip", () => {
     const source = readFileSync(stateMachineSource, "utf8");
     const body = source.match(/func applyOutcomeFlip[\s\S]*?\n}/)?.[0] ?? "";
     // login → user_not_found → register, register → user_already_exists → login.
     expect(body).toMatch(
-      /CurrentPurpose == FlowDefinitionPurposeLogin &&[\s\S]*?FlowImplicitOutcomeUserNotFound[\s\S]*?CurrentPurpose = FlowDefinitionPurposeRegister/,
+      /CurrentPurpose == domain\.FlowDefinitionPurposeLogin &&[\s\S]*?domain\.FlowImplicitOutcomeUserNotFound[\s\S]*?CurrentPurpose = domain\.FlowDefinitionPurposeRegister/,
     );
     expect(body).toMatch(
-      /CurrentPurpose == FlowDefinitionPurposeRegister && outcome == FlowImplicitOutcomeUserAlreadyExists:\s*state\.CurrentPurpose = FlowDefinitionPurposeLogin/,
+      /CurrentPurpose == domain\.FlowDefinitionPurposeRegister && outcome == domain\.FlowImplicitOutcomeUserAlreadyExists:\s*state\.CurrentPurpose = domain\.FlowDefinitionPurposeLogin/,
     );
     expect(PURPOSE_FLIP_TARGETS).toEqual({
       login: { user_not_found: "register" },
@@ -1247,10 +1251,10 @@ describe("drift audit (Go validator)", () => {
 
   it.skipIf(!inMonorepo)("on_success manifests match the Go source exactly", () => {
     const source = readFileSync(onSuccessSource, "utf8");
-    const body = source.match(/func ManifestForOnSuccess[\s\S]*?\n}/)?.[0] ?? "";
-    const cases = [...body.matchAll(/case FlowOnSuccess(\w+):/g)].map(([, name]) =>
-      snake(name ?? ""),
-    );
+    const body = source.match(/var flowOnSuccessSpecs = [\s\S]*?\n}/)?.[0] ?? "";
+    const cases = [...body.matchAll(/^\tFlowOnSuccess(\w+): \{([\s\S]*?)^\t\},$/gm)]
+      .filter(([, , spec]) => spec?.includes("Manifest:"))
+      .map(([, name]) => snake(name ?? ""));
     // Mirrors ON_SUCCESS_MANIFESTS in validate.ts (keys and kinds): an
     // on_success gaining a manifest in Go without a port here skips its
     // collected-upstream check at plan time.

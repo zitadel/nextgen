@@ -1,4 +1,3 @@
-import { sdkVersionForCli } from "@/lib/public-cli";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
@@ -10,9 +9,9 @@ import {
 } from "@/lib/orca/patchers/rule/root-component";
 import {
   type ViteSupport,
-  buildViteApiPrefixOp,
   buildViteProxyOp,
-  buildViteSessionCookieOp,
+  keepLegacyEntry,
+  viteConfigPaths,
 } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
 
@@ -40,16 +39,21 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
     return framework === "vue";
   }
 
+  /** The root component passes the publishable key, so a repair migrates the proxy only once it does. */
+  protected override publishableKeyClient(): string {
+    return ROOT.path;
+  }
+
+  protected override proxyWiringPaths(): ReadonlyArray<string> {
+    return viteConfigPaths();
+  }
+
+  protected override keepLegacyProxy(source: string, out: string): string {
+    return keepLegacyEntry(source, out);
+  }
+
   viteProxyOp(devPort: number, server: string, previousPort?: number): FileOp {
     return buildViteProxyOp(devPort, server, previousPort);
-  }
-
-  viteSessionCookieOp(): FileOp {
-    return buildViteSessionCookieOp();
-  }
-
-  viteApiPrefixOp(): FileOp {
-    return buildViteApiPrefixOp();
   }
 
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
@@ -64,22 +68,23 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
       this.viteProxyOp(ctx.framework.devPort, ctx.server),
-      this.viteSessionCookieOp(),
-      this.viteApiPrefixOp(),
       {
         kind: "merge-env",
         path: ".env.example",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.vue]: "" },
+        entries: { [PUBLIC_PROJECT_ID_VARIABLE.vue]: "", VITE_ZITADEL_PUBLISHABLE_KEY: "" },
       },
       {
         kind: "merge-env",
         path: ".env.local",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.vue]: ctx.project.id },
+        entries: {
+          [PUBLIC_PROJECT_ID_VARIABLE.vue]: ctx.project.id,
+          VITE_ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
+        },
       },
       {
         kind: "add-dep",
         name: SDK_DEPENDENCY,
-        version: sdkVersionForCli(ctx.cliVersion),
+        version: ctx.sdkVersion,
       },
     ];
   }

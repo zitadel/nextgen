@@ -68,6 +68,8 @@ export function configFiles(documents: ConfigDocuments = {}): {
     connections: filesOf(documents, "connections"),
     policies: filesOf(documents, "policies"),
     branding: filesOf(documents, "branding"),
+    applications: filesOf(documents, "applications"),
+    oauth: filesOf(documents, "oauth"),
   };
 }
 
@@ -152,13 +154,14 @@ export function aStoreHolding(
  *   not a JSON object.
  */
 export function bodyAt(store: MemoryStore, path: string): JsonObject | undefined {
-  let body: unknown;
   try {
-    body = JSON.parse(store.volume.readFileSync(join(MemoryStore.ROOT, path), "utf8").toString());
+    const body: unknown = JSON.parse(
+      store.volume.readFileSync(join(MemoryStore.ROOT, path), "utf8").toString(),
+    );
+    return isJsonValue(body) && isJsonObject(body) ? body : undefined;
   } catch {
     return undefined;
   }
-  return isJsonValue(body) && isJsonObject(body) ? body : undefined;
 }
 
 /**
@@ -249,6 +252,16 @@ export function aBranding(overrides: JsonObject = {}): JsonObject {
 }
 
 /**
+ * OAuth settings the server accepts: the switch on.
+ *
+ * @param overrides - Keys to set in place of the defaults.
+ * @returns The settings document.
+ */
+export function anOAuthSettings(overrides: JsonObject = {}): JsonObject {
+  return { enabled: true, ...overrides };
+}
+
+/**
  * What a test changes of the default login flow.
  */
 export type LoginFlowOptions = Readonly<{
@@ -264,31 +277,21 @@ export type LoginFlowOptions = Readonly<{
    * The fields its identifier step collects.
    */
   collects?: readonly string[];
-  /**
-   * Whether the flow is `active` or a `draft`.
-   */
-  status?: string;
 }>;
 
 /**
  * The default login flow the CLI scaffolds: an identifier step collecting the
  * email, then a password.
  *
- * @param options - The name, the schema, the identifier step's fields and the status to set.
+ * @param options - The name, the schema and the identifier step's fields to set.
  * @returns The flow document.
  */
 export function aLoginFlow(options: LoginFlowOptions = {}): JsonObject {
-  const {
-    name = defaultLogin.name,
-    userSchema = defaultLogin.user_schema,
-    collects,
-    status = defaultLogin.status,
-  } = options;
+  const { name = defaultLogin.name, userSchema = defaultLogin.user_schema, collects } = options;
   return {
     ...defaultLogin,
     name,
     user_schema: userSchema,
-    status,
     steps: defaultLogin.steps.map((step) => {
       if (step.name === "identifier" && collects !== undefined) {
         return { ...step, fields: collects };
@@ -311,4 +314,29 @@ export const PASSWORD_POLICY: PolicyOperation = "auth.factor.password.set";
  */
 export function aPasswordPolicy(config: JsonObject = { min_length: 12 }): JsonObject {
   return { operation: PASSWORD_POLICY, config };
+}
+
+/**
+ * An application a release declares, whose one web client sets its
+ * `client_id` and names its secret as a variable.
+ *
+ * @param client - Keys of the client to set in place of the defaults.
+ * @returns The application document.
+ */
+export function anApplication(client: JsonObject = {}): JsonObject {
+  return {
+    slug: "shop",
+    name: "Shop",
+    clients: [
+      {
+        slug: "web",
+        client_id: "shop-web",
+        type: "confidential",
+        grant_types: ["authorization_code"],
+        redirect_uris: ["https://shop.example.com/callback"],
+        secret: "${{ SHOP_WEB_CLIENT_SECRET }}",
+        ...client,
+      },
+    ],
+  };
 }

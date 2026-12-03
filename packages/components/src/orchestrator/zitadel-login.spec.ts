@@ -34,6 +34,7 @@ import {
   it,
   onTestFinished,
   vi,
+  type MockInstance,
 } from "vitest";
 
 import "./zitadel-login.js";
@@ -179,7 +180,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
         branding: {},
       };
       server.use(
-        http.post("*/flow", () => HttpResponse.json(body, { status: 201 }), { once: true }),
+        http.post("*/flows", () => HttpResponse.json(body, { status: 201 }), { once: true }),
       );
     }
 
@@ -415,11 +416,12 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("explains a flow-name that matches no active flow definition", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     // The server envelope only says "not found" — the orchestrator owns
     // knowing the name came from its `flow-name` attribute.
     server.use(
       http.post(
-        "*/flow",
+        "*/flows",
         () =>
           HttpResponse.json(
             {
@@ -440,12 +442,15 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const text = element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     expect(text).toContain('flow-name="no-such-flow"');
     expect(text).toContain("zitadel deploy");
+    expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
+    logged.mockRestore();
   });
 
   it("explains a flow-name that does not serve the requested purpose", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     server.use(
       http.post(
-        "*/flow",
+        "*/flows",
         () =>
           HttpResponse.json(
             {
@@ -466,21 +471,34 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const text = element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     expect(text).toContain('flow-name="register-only"');
     expect(text).toContain('purpose "login"');
+    expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
+    logged.mockRestore();
   });
 
   describe("explains a misconfigured element from the server's envelope", () => {
+    let logged: MockInstance<typeof console.error>;
+
+    beforeEach(() => {
+      logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      logged.mockRestore();
+    });
+
     /** Mounts an element whose flow start the server answers with `body` and `status`. */
     const startRefused = async (
       body: Record<string, unknown>,
       status: number,
       attributes: Record<string, string> = {},
     ) => {
-      server.use(http.post("*/flow", () => HttpResponse.json(body, { status }), { once: true }));
+      server.use(http.post("*/flows", () => HttpResponse.json(body, { status }), { once: true }));
       const element = document.createElement("zitadel-login") as ZitadelLogin;
       element.project = testProject;
       for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
       host.appendChild(element);
       await waitFor(() => element.shadowRoot?.querySelector("zl-alert"));
+      expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
       return element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     };
     const invalid = (...fields: string[]) => ({
@@ -544,11 +562,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
 
     it("keeps the server's error as the cause it logs", async () => {
-      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       await startRefused({ code: "proj.not_found", message: "project not found" }, 404);
       const [, error] = logged.mock.calls.find(([tag]) => tag === "[zitadel-login]") ?? [];
       expect((error as Error).cause).toBeInstanceOf(ApiError);
-      logged.mockRestore();
     });
 
     it("passes a req.invalid about any other field through", async () => {
@@ -665,6 +681,44 @@ describe("<zitadel-login> against the typed Flow API", () => {
       // here would be the second confirmation of one sign-in.
       expect(element.shadowRoot?.querySelector("zl-card")).toBeNull();
       expect(element.shadowRoot?.querySelector('slot[name="loader"]')).not.toBeNull();
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it.each([
+    ["javascript:alert(1)", false],
+    ["data:text/html,x", false],
+    ["//evil.example/home", true],
+    ["/home", true],
+    ["https://app.example.invalid/home", true],
+  ])("checks the scheme of post-sign-in-url %s before navigating", async (url, allowed) => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = url;
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      const errors: string[] = [];
+      element.addEventListener("zitadel-flow-error", (e) =>
+        errors.push((e as CustomEvent).detail.message),
+      );
+
+      await advanceMockLoginFlow(element);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(assign.mock.calls.map((call) => call[0])).toEqual(allowed ? [url] : []);
+      expect(errors).toEqual(
+        allowed ? [] : ["Refused to navigate: the target URL must use http or https."],
+      );
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: location });
     }
@@ -817,7 +871,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("surfaces network errors via zitadel-flow-error", async () => {
-    server.resetHandlers(http.post("*/flow", () => HttpResponse.error(), { once: true }));
+    server.resetHandlers(http.post("*/flows", () => HttpResponse.error(), { once: true }));
 
     const errorEvents: CustomEvent[] = [];
     const element = document.createElement("zitadel-login") as ZitadelLogin;
@@ -841,7 +895,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // flow-response unwrap and reach the user verbatim.
     server.use(
       http.post(
-        "*/flow/*/submit",
+        "*/flows/*/submit",
         () => HttpResponse.json({ code: "req.invalid", message: serverMessage }, { status: 400 }),
         { once: true },
       ),
@@ -884,6 +938,133 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
+  it("settles updateComplete but does not render while detached", async () => {
+    const element = await mount(host);
+    element.remove();
+    element.lang = "de";
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      en["identifier.title"],
+    );
+  });
+
+  it("moves focus into a step that arrived while detached", async () => {
+    const element = await mount(host);
+    const stepped = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    element.remove();
+    await stepped;
+    host.appendChild(element);
+    await element.updateComplete;
+
+    await waitFor(() =>
+      element.shadowRoot?.activeElement?.matches(`zl-field[name="${PASSWORD_FIELD}"]`),
+    );
+  });
+
+  it("applies what changed while detached when attached again", async () => {
+    const element = await mount(host);
+    element.remove();
+    element.lang = "de";
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      de["identifier.title"],
+    );
+  });
+
+  it("shows a language that finished loading while detached when attached again", async () => {
+    const element = await mount(host);
+    element.lang = "de";
+    await Promise.resolve();
+    await Promise.resolve();
+    element.remove();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      de["identifier.title"],
+    );
+  });
+
+  it("shows the startup error when what it loads on demand fails", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    let reads = 0;
+    element.locales = new Proxy(
+      {},
+      {
+        get() {
+          reads += 1;
+          if (reads === 1) {
+            throw new Error("Translations unavailable");
+          }
+          return undefined;
+        },
+      },
+    );
+    const errors: string[] = [];
+    element.addEventListener("zitadel-flow-error", (event) => {
+      errors.push((event as CustomEvent<{ message: string }>).detail.message);
+    });
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector("zl-alert")?.textContent).toBe(
+      "Translations unavailable",
+    );
+    expect(errors).toEqual(["Translations unavailable"]);
+  });
+
+  it("clears a failed load's error once a later load succeeds", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    let reads = 0;
+    element.locales = new Proxy(
+      {},
+      {
+        get() {
+          reads += 1;
+          if (reads === 1) {
+            throw new Error("Translations unavailable");
+          }
+          return undefined;
+        },
+      },
+    );
+    host.appendChild(element);
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector("zl-alert")).not.toBeNull();
+    element.locales = {};
+    await element.updateComplete;
+
+    const title = await waitFor(() => element.shadowRoot!.querySelector(".zl-card-title"));
+
+    expect(title.textContent).toBe(en["identifier.title"]);
+  });
+
+  it("renders a tenant template in the new language after lang changes", async () => {
+    applyBranding({
+      liquid_template: '<p data-testid="tenant-title">{{ "identifier.title" | t }}</p>',
+    });
+    const element = attachLogin(host);
+    await waitFor(() => element.shadowRoot?.querySelector('[data-testid="tenant-title"]'));
+    element.lang = "de";
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector('[data-testid="tenant-title"]')?.textContent).toBe(
+      de["identifier.title"],
+    );
+  });
+
   it("renders the bundled default template when the server sends no liquid_template", async () => {
     // `clearBranding()` in beforeEach means the mock — like the real server —
     // ships no `branding.liquid_template`. The `data-testid` markers exist
@@ -919,7 +1100,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // The template renders primary actions generically AND has a dedicated
     // passkey block, which must skip a passkey that is already primary.
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1051,7 +1232,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     try {
       server.use(
         http.post(
-          "*/flow/*/submit",
+          "*/flows/*/submit",
           () =>
             new Promise((resolve) => {
               releaseSubmit = () =>
@@ -1339,7 +1520,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // step shape with `fields.value` unset and `step.error` populated. We
     // override the mock's submit handler to mirror that wire shape.
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1408,7 +1589,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const element = await mount(host);
 
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1456,7 +1637,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const element = await mount(host);
 
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1514,7 +1695,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const element = await mount(host);
 
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1563,7 +1744,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const element = await mount(host);
 
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1612,7 +1793,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   ): Promise<ZitadelLogin> {
     const element = await mount(hostEl);
     server.use(
-      http.post("*/flow/*/submit", () =>
+      http.post("*/flows/*/submit", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -1719,7 +1900,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     let releaseSubmit: (() => void) | undefined;
     server.use(
       http.post(
-        "*/flow/*/submit",
+        "*/flows/*/submit",
         () =>
           new Promise((resolve) => {
             releaseSubmit = () =>
@@ -1790,7 +1971,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     let releaseSubmit: (() => void) | undefined;
     server.use(
       http.post(
-        "*/flow/*/submit",
+        "*/flows/*/submit",
         () =>
           new Promise((resolve) => {
             releaseSubmit = () =>
@@ -1923,7 +2104,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       server.use(
         http.get(
-          "*/flow/:id",
+          "*/flows/:id",
           async () => {
             await held;
           },
@@ -1947,7 +2128,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       await navigateToRegisterPassword(element);
       type(element, PASSWORD_FIELD, "hunter2secure");
       server.use(
-        http.get("*/flow/:id", () =>
+        http.get("*/flows/:id", () =>
           HttpResponse.json({ code, message: "test signup failure" }, { status: status as number }),
         ),
       );
@@ -1967,7 +2148,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       const element = await mount(host);
       await navigateToRegisterPassword(element);
       type(element, PASSWORD_FIELD, "hunter2secure");
-      server.use(http.get("*/flow/:id", () => HttpResponse.error(), { once: true }));
+      server.use(http.get("*/flows/:id", () => HttpResponse.error(), { once: true }));
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
         submit(element);
@@ -1986,7 +2167,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       element.lang = "de";
       type(element, PASSWORD_FIELD, "hunter2secure");
       server.use(
-        http.get("*/flow/:id", () =>
+        http.get("*/flows/:id", () =>
           HttpResponse.json(
             { code: "flow.rate_limited", message: "signup request limit reached" },
             { status: 429 },
@@ -2094,7 +2275,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       const { response } = internals(element);
       server.use(
         http.get(
-          "*/flow/:id",
+          "*/flows/:id",
           () => HttpResponse.json({ ...response, step: { ...response.step, gates: {} } }),
           { once: true },
         ),
@@ -2123,7 +2304,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       const { response } = internals(element);
       server.use(
         http.get(
-          "*/flow/:id",
+          "*/flows/:id",
           () =>
             HttpResponse.json({
               ...response,
@@ -2331,7 +2512,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
         const element = await mount(host);
         server.use(
           http.get(
-            "*/flow/:id",
+            "*/flows/:id",
             () =>
               HttpResponse.json(
                 { code: "flow.rate_limited", message: "signup request limit reached" },
@@ -2414,7 +2595,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
         await waitFor(() => (proofReady(element) ? true : null));
         server.use(
           http.post(
-            "*/flow/:id/submit",
+            "*/flows/:id/submit",
             () =>
               HttpResponse.json(
                 { code: "flow.rate_limited", message: "signup request limit reached" },
@@ -2728,7 +2909,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // A step whose only inputs are the non-text atoms: values are read from
     // `<zl-select>` and `<zl-checkbox>` too.
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -2753,7 +2934,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: false,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -2765,7 +2946,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     let submittedFields: Record<string, unknown> | undefined;
     server.use(
-      http.post("*/flow/*/submit", async ({ request }) => {
+      http.post("*/flows/*/submit", async ({ request }) => {
         const body = (await request.json()) as {
           fields: Record<string, unknown>;
         };
@@ -2827,7 +3008,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       vi.unstubAllEnvs();
     });
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -2843,7 +3024,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: true,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -2855,7 +3036,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     let submittedFields: Record<string, unknown> | undefined;
     server.use(
-      http.post("*/flow/*/submit", async ({ request }) => {
+      http.post("*/flows/*/submit", async ({ request }) => {
         const body = (await request.json()) as { fields: Record<string, unknown> };
         submittedFields = body.fields;
         return HttpResponse.json({
@@ -2909,7 +3090,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
         vi.unstubAllEnvs();
       });
       server.use(
-        http.post("*/flow", () =>
+        http.post("*/flows", () =>
           HttpResponse.json(
             {
               id: "flow_test",
@@ -2926,7 +3107,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                     value: prefilled,
                   },
                 ],
-                actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+                actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
                 gates: {},
               },
               branding: {},
@@ -2938,7 +3119,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
       let submittedFields: Record<string, unknown> | undefined;
       server.use(
-        http.post("*/flow/*/submit", async ({ request }) => {
+        http.post("*/flows/*/submit", async ({ request }) => {
           const body = (await request.json()) as { fields: Record<string, unknown> };
           submittedFields = body.fields;
           return HttpResponse.json({
@@ -2983,7 +3164,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // An untouched optional checkbox must submit real `false`, not "" — the
     // schema validates the property as a boolean and rejects an empty string.
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -2999,7 +3180,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: false,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -3011,7 +3192,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     let submittedFields: Record<string, unknown> | undefined;
     server.use(
-      http.post("*/flow/*/submit", async ({ request }) => {
+      http.post("*/flows/*/submit", async ({ request }) => {
         const body = (await request.json()) as {
           fields: Record<string, unknown>;
         };
@@ -3058,7 +3239,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // matched"). The orchestrator must omit the field entirely. A text field
     // in the same step still submits its "" default so required-checks run.
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow_test",
@@ -3083,7 +3264,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   },
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -3095,7 +3276,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     let submittedFields: Record<string, string> | undefined;
     server.use(
-      http.post("*/flow/*/submit", async ({ request }) => {
+      http.post("*/flows/*/submit", async ({ request }) => {
         const body = (await request.json()) as {
           fields: Record<string, string>;
         };
@@ -3138,6 +3319,23 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 });
 
+/**
+ * The heading of the server-failure banner. The default template looks the already localized
+ * heading and body up again, so the fixture maps each to itself and the lookup finds it.
+ */
+const SERVER_FAILURE_HEADING = "We couldn't complete your sign in.";
+
+/** The body of the server-failure banner, which the template looks up the same way. */
+const SERVER_FAILURE_BODY = String(en["error.sign_in_server.body"]);
+
+/** The locale that lets the server-failure banner's heading and body resolve to themselves. */
+const SERVER_FAILURE_LOCALES = {
+  en: {
+    [SERVER_FAILURE_HEADING]: SERVER_FAILURE_HEADING,
+    [SERVER_FAILURE_BODY]: SERVER_FAILURE_BODY,
+  },
+};
+
 describe("<zitadel-login preview-state>", () => {
   let host: HTMLDivElement;
 
@@ -3155,6 +3353,7 @@ describe("<zitadel-login preview-state>", () => {
     element.purpose = "login";
     element.project = testProject;
     element.previewState = state;
+    element.locales = SERVER_FAILURE_LOCALES;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-card"));
     return element;
@@ -3191,7 +3390,7 @@ describe("<zitadel-login preview-state>", () => {
     const alert = await waitFor(() =>
       element.shadowRoot?.querySelector<ZlAlert>("zl-alert[data-zl-step-error]"),
     );
-    expect(alert.getAttribute("heading")).toBe("We couldn't complete your sign in.");
+    expect(alert.getAttribute("heading")).toBe(SERVER_FAILURE_HEADING);
     expect(alert.textContent).toContain("Please try again in a few minutes");
     expect(element.shadowRoot?.querySelector("zl-field[invalid]")).toBeNull();
   });
@@ -3248,7 +3447,7 @@ describe("<zitadel-login preview-state>", () => {
     let release: (() => void) | undefined;
     server.use(
       http.post(
-        "*/flow/*/submit",
+        "*/flows/*/submit",
         () =>
           new Promise((resolve) => {
             release = () =>
@@ -3306,7 +3505,9 @@ describe("<zitadel-login preview-state>", () => {
     element.project = testProject;
     element.previewState = "success";
     element.previewSuccessStep = "welcome";
-    element.locales = { en: { "welcome.title": "Welcome aboard" } };
+    element.locales = {
+      en: { "welcome.title": "Welcome aboard", "welcome.description": "You are all set" },
+    };
     host.appendChild(element);
 
     await waitFor(() =>
@@ -3317,7 +3518,7 @@ describe("<zitadel-login preview-state>", () => {
 
   it("starts no passkey ceremony for a served step that carries a challenge", async () => {
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow-1",
@@ -3377,7 +3578,7 @@ describe("<zitadel-login preview-state>", () => {
   /** A served step the browser's back gesture can leave. */
   function serveBackCapableStep(): void {
     server.use(
-      http.post("*/flow", () =>
+      http.post("*/flows", () =>
         HttpResponse.json(
           {
             id: "flow-1",
@@ -3460,8 +3661,23 @@ describe("<zitadel-login preview-state>", () => {
         ]),
       ),
     ).toContain("validation_error");
-    // An optional field, a must-accept checkbox, or no fields at all: an empty
-    // submit flags nothing, so the state would look like `default`.
+    // A checkbox the user must tick is flagged when left unticked.
+    expect(
+      loginPreviewStatesFor(
+        step([
+          {
+            name: "terms",
+            type: "checkbox",
+            text_key: "profile.field.terms",
+            required: true,
+            validation: { const: true },
+          },
+        ]),
+      ),
+    ).toContain("validation_error");
+    // An optional field, a required checkbox without `const: true`, or no
+    // fields at all: an empty submit flags nothing, so the state would look
+    // like `default`.
     expect(
       loginPreviewStatesFor(
         step([
@@ -3521,6 +3737,7 @@ describe("<zitadel-login preview-state> repaint", () => {
     element.purpose = "login";
     element.project = testProject;
     element.previewState = "default";
+    element.locales = SERVER_FAILURE_LOCALES;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
     type(element, "email", "alice@acme.com");

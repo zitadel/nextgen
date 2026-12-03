@@ -2,6 +2,7 @@ import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cdp } from "vitest/browser";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -394,7 +395,9 @@ describe("<zitadel-login> form + focus (chromium)", () => {
           validation: { enum: ["Red", "Green", "Blue"] },
         },
       ],
-      actions: [{ name: "submit", kind: "submit", text_key: "submit.register", primary: true }],
+      actions: [
+        { name: "submit", kind: "submit", text_key: "register.action.submit", primary: true },
+      ],
       gates: {},
     },
   };
@@ -462,7 +465,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
 
   // A required checkbox must NOT gate submission: it always has a value
   // (`false` when unticked), so it submits real `false` rather than blocking.
-  // A must-accept boolean is a schema concern (`const: true`), not this gate.
+  // Only `validation.const: true` makes it one the user must tick.
   const registerCheckboxStep: CreateFlow201 = {
     id: "flow_1",
     session_id: "sess_1",
@@ -478,21 +481,29 @@ describe("<zitadel-login> form + focus (chromium)", () => {
           required: true,
         },
       ],
-      actions: [{ name: "submit", kind: "submit", text_key: "submit.register", primary: true }],
+      actions: [
+        { name: "submit", kind: "submit", text_key: "register.action.submit", primary: true },
+      ],
       gates: {},
     },
   };
 
-  it("submits a required, unticked checkbox as false instead of blocking", async () => {
+  async function mountRegisterCheckbox(step = registerCheckboxStep): Promise<ZitadelLogin> {
     stub.restore();
-    stub = installFlowFetchStub([registerCheckboxStep, passkeyUpsellStep]);
+    stub = installFlowFetchStub([step, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "register";
     element.project = testProject;
     host.appendChild(element);
-    const root = element.shadowRoot!;
-    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
+    await waitFor(() => (element.shadowRoot?.querySelector("zl-checkbox") ? element : null));
     await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    return element;
+  }
+
+  it("submits a required, unticked checkbox as false instead of blocking", async () => {
+    const element = await mountRegisterCheckbox();
+    const root = element.shadowRoot!;
+    expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(false);
 
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -508,6 +519,45 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     expect(root.querySelector('zl-checkbox[name="terms"]')?.getAttribute("error")).toBeFalsy();
   });
 
+  // `const: true` is what makes a checkbox one to tick, as for accepting terms.
+  it("marks a must-accept checkbox required and blocks submit while it is unticked", async () => {
+    const [field] = registerCheckboxStep.step.fields ?? [];
+    const step: CreateFlow201 = {
+      ...registerCheckboxStep,
+      step: {
+        ...registerCheckboxStep.step,
+        fields: [{ ...field!, validation: { const: true } }],
+      },
+    };
+    const element = await mountRegisterCheckbox(step);
+    const root = element.shadowRoot!;
+    expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(true);
+
+    const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await submit.updateComplete;
+    submit.shadowRoot?.querySelector("button")?.click();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(stub.calls).toHaveLength(1);
+    const checkbox = await waitFor(() => {
+      const el = root.querySelector('zl-checkbox[name="terms"]');
+      return el?.getAttribute("error") ? el : null;
+    });
+    expect(checkbox?.getAttribute("error") ?? "").toContain("required");
+
+    // Ticking the box clears the error, and the retry goes through.
+    const ticked = checkbox as HTMLElement & { error: string; invalid: boolean };
+    ticked.shadowRoot?.querySelector("input")?.click();
+    await waitFor(() => (ticked.error === "" && !ticked.invalid ? ticked : null));
+    root.querySelector('zl-button[action="submit"]')?.shadowRoot?.querySelector("button")?.click();
+    await waitFor(() => (stub.calls.length > 1 ? stub.calls : null));
+    const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
+      fields?: Record<string, unknown>;
+    };
+    expect(body.fields).toEqual({ terms: true });
+  });
+
   it("applies no length rule to a checkbox, as the server applies none", async () => {
     // `buildValidation` copies a property's `minLength` whatever its type; the
     // checkbox's "false" is five characters, under this minimum of six.
@@ -519,15 +569,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         fields: [{ ...field!, validation: { min_length: 6 } }],
       },
     };
-    stub.restore();
-    stub = installFlowFetchStub([step, passkeyUpsellStep]);
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "register";
-    element.project = testProject;
-    host.appendChild(element);
+    const element = await mountRegisterCheckbox(step);
     const root = element.shadowRoot!;
-    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
     };
@@ -783,6 +826,15 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     expect(paired?.tabIndex).toBe(-1);
   });
 
+  it("carries an id", async () => {
+    setup([pairedPasswordStep]);
+    const element = await mount();
+    const form = element.shadowRoot?.querySelector("form");
+    const paired = form?.querySelector<HTMLInputElement>('input[autocomplete="username"]');
+
+    expect(paired?.id).toBe("zl-paired-identifier");
+  });
+
   it("renders nothing when the step carries no identifier", async () => {
     setup([unpairedPasswordStep]);
     const element = await mount();
@@ -792,7 +844,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
 
   it("comes back on a reload, which re-renders the step from flow state", async () => {
     // A reload loses `formValues` — the widget keeps collected values in memory
-    // only — so the pairing has to survive on what GET /flow/{id} returns.
+    // only — so the pairing has to survive on what GET /flows/{flow_id} returns.
     setup([pairedPasswordStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
@@ -805,7 +857,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     });
 
     const resumed = stub.calls.find((call) => (call.init?.method ?? "GET") === "GET");
-    expect(resumed?.url).toContain("/flow/flow_1");
+    expect(resumed?.url).toContain("/flows/flow_1");
     const paired = element.shadowRoot
       ?.querySelector("form")
       ?.querySelector<HTMLInputElement>('input[autocomplete="username"]');
@@ -892,5 +944,162 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     const body = JSON.parse(String(submit.init?.body)) as { fields: Record<string, unknown> };
     expect(body.fields).toHaveProperty("x-auth-methods#password", "hunter2");
     expect(Object.keys(body.fields)).toEqual(["x-auth-methods#password"]);
+  });
+});
+
+const passkeyRegisterStep: CreateFlow201 = {
+  id: "flow_1",
+  session_id: "sess_1",
+  session_token: "tok_1",
+  step: {
+    name: "passkey-register",
+    texts: { title_key: "passkey-enroll.title" },
+    fields: [],
+    actions: [],
+    gates: {},
+    challenge: {
+      method: "passkey_register",
+      challenge_id: "chal-1",
+      options: {
+        challenge: "AAAA",
+        rp: { name: "example.com" },
+        user: { id: "dXNlci0x", name: "alice@example.com", displayName: "Alice" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      },
+    },
+  },
+};
+
+const passkeyLoginStep: CreateFlow201 = {
+  id: "flow_1",
+  session_id: "sess_1",
+  session_token: "tok_2",
+  step: {
+    name: "passkey-login",
+    texts: { title_key: "passkey-login.title" },
+    fields: [],
+    actions: [],
+    gates: {},
+    challenge: {
+      method: "passkey",
+      challenge_id: "chal-2",
+      options: { challenge: "AAAA" },
+    },
+  },
+};
+
+describe("<zitadel-login> passkey ceremony (chromium)", () => {
+  let host: HTMLDivElement;
+  let stub: ReturnType<typeof installFlowFetchStub>;
+  let testProject: ZitadelProject;
+  let authenticatorId: string;
+
+  beforeEach(async () => {
+    await cdp().send("WebAuthn.enable");
+    ({ authenticatorId } = await cdp().send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    }));
+  });
+
+  function setup(responses: readonly CreateFlow201[]): void {
+    _resetConfigForTesting();
+    testProject = configureZitadel({
+      proxyPath: "/__nextgen",
+      projectId: "test-project",
+      url: "http://localhost:4000",
+    });
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    stub = installFlowFetchStub(responses);
+  }
+
+  afterEach(async () => {
+    host.remove();
+    stub.restore();
+    await cdp().send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+    await cdp().send("WebAuthn.disable");
+  });
+
+  function mount(): ZitadelLogin {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    host.appendChild(element);
+    return element;
+  }
+
+  it("registers a passkey, then signs in with it, submitting each real proof", async () => {
+    setup([passkeyRegisterStep, passkeyLoginStep, identifierStep]);
+    mount();
+
+    const submits = await waitFor(() => {
+      const calls = stub.calls.filter(
+        (call) => call.init?.method === "POST" && call.url.includes("/submit"),
+      );
+      return calls.length === 2 ? calls : null;
+    });
+    const [register, login] = submits.map(
+      (call) =>
+        JSON.parse(String(call.init?.body)) as {
+          action: string;
+          challenge_response: {
+            challenge_id: string;
+            method: string;
+            proof: { id: string; response: { attestationObject?: string; signature?: string } };
+          };
+        },
+    );
+    expect(register?.action).toBe("passkey_register");
+    expect(register?.challenge_response.challenge_id).toBe("chal-1");
+    expect(register?.challenge_response.proof.response.attestationObject).toBeTypeOf("string");
+    expect(login?.action).toBe("passkey");
+    expect(login?.challenge_response.challenge_id).toBe("chal-2");
+    expect(login?.challenge_response.proof.id).toBe(register?.challenge_response.proof.id);
+    expect(login?.challenge_response.proof.response.signature).toBeTypeOf("string");
+  });
+
+  it("shows the step error and submits nothing when user verification fails", async () => {
+    setup([passkeyRegisterStep]);
+    await cdp().send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+    const element = mount();
+    const root = element.shadowRoot!;
+
+    const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
+    expect(alert.textContent).toContain("The passkey prompt was closed before completing.");
+    expect(root.querySelector("zl-passkey")).toBeNull();
+    expect(
+      stub.calls.filter((call) => call.init?.method === "POST" && call.url.includes("/submit")),
+    ).toHaveLength(0);
+  });
+
+  it("shows the step error and submits nothing when the user cancels the prompt", async () => {
+    setup([passkeyRegisterStep]);
+    await cdp().send("WebAuthn.setAutomaticPresenceSimulation", {
+      authenticatorId,
+      enabled: false,
+    });
+    const element = mount();
+    const root = element.shadowRoot!;
+
+    const cancel = await waitFor(() =>
+      root.querySelector('zl-button[data-testid="zitadel-passkey-cancel"]'),
+    );
+    const inner = await waitFor(() => (cancel as HTMLElement).shadowRoot?.querySelector("button"));
+    (inner as HTMLButtonElement).click();
+
+    const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
+    expect(alert.textContent).toContain("The passkey prompt was closed before completing.");
+    expect(root.querySelector("zl-passkey")).toBeNull();
+    expect(
+      stub.calls.filter((call) => call.init?.method === "POST" && call.url.includes("/submit")),
+    ).toHaveLength(0);
   });
 });

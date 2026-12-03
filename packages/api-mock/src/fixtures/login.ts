@@ -2,7 +2,7 @@
  * Orval-typed step fixtures for the canonical login flow.
  *
  * Each builder returns a `CreateFlow201` shape. The wire is identical for
- * `POST /flow`, `POST /flow/{id}/submit`, and `GET /flow/{id}` (orval emits
+ * `POST /flows`, `POST /flows/{flow_id}/submit`, and `GET /flows/{flow_id}` (orval emits
  * three structurally identical aliases), so a single fixture set drives all
  * three handlers.
  *
@@ -14,6 +14,7 @@ import type { CreateFlow201, CreateFlow201Step } from "@zitadel/api/generated/mo
 
 import { signHandoffToken, toBase64url } from "../crypto.js";
 import type { StoredCredential } from "../lib/authn/index.js";
+import { consentScopeItem } from "../consent-scope.js";
 
 /**
  * The field name every credential step uses: the schema pointer into the user
@@ -152,13 +153,11 @@ export function registerStep(input: StepFixtureInput): CreateFlow201 {
         name: "given_name",
         type: "text",
         text_key: "register.field.givenName",
-        required: true,
       },
       {
         name: "family_name",
         type: "text",
         text_key: "register.field.familyName",
-        required: true,
       },
       {
         name: "date_of_birth",
@@ -547,4 +546,114 @@ export async function doneStep(input: StepFixtureInput): Promise<CreateFlow201> 
       handoff_token_expires_at: new Date(Date.now() + 60_000).toISOString(),
     },
   );
+}
+
+/**
+ * An OAuth authorization request the mock answers. The real one is created by
+ * the authorization endpoint, which the mock does not serve, so a test opens
+ * it with `openAuthRequest(...)` and starts the flow with its `id` as
+ * `auth_request_id`.
+ */
+export type MockAuthRequest = {
+  /** The handle `POST /flows` takes as `auth_request_id`. */
+  id: string;
+  client: {
+    client_id: string;
+    name: string;
+    /** The project's own client, which is asked no consent. */
+    first_party?: boolean;
+    /**
+     * For a client nobody registered: the host that serves the metadata
+     * document it is known by. Such a client is public, so an answer to a
+     * loopback address is one any program on the device could take.
+     */
+    document_host?: string;
+  };
+  /** The client's redirect URI, where its answer goes. */
+  redirect_uri: string;
+  /** The request's `state`, which the answer carries back. */
+  state?: string;
+  /** The API the client asks a token for (RFC 8707). */
+  resource?: string;
+  /** The scopes the client asks for, in the request's order. */
+  scopes?: readonly string[];
+};
+
+/** The authorization code every accepted mock request is answered with. */
+export const MOCK_AUTHORIZATION_CODE = "mock-authorization-code";
+
+/**
+ * The `consent` step, as the engine renders it (`consentStep` in
+ * `internal/flowengine/auth_request.go`): no fields, two submits, and what
+ * the visitor is asked to allow. No flow definition holds it; the engine
+ * puts it before its answer to a client that is not the project's own.
+ */
+export function consentStep(input: StepFixtureInput, request: MockAuthRequest): CreateFlow201 {
+  return wrap(input, {
+    name: "consent",
+    texts: { title_key: "consent.title", description_key: "consent.description" },
+    fields: [],
+    actions: [
+      { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
+      { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+    ],
+    gates: {},
+    consent: {
+      client: {
+        client_id: request.client.client_id,
+        name: request.client.name,
+        redirect_host: new URL(request.redirect_uri).host,
+        ...(request.client.document_host
+          ? {
+              document_host: request.client.document_host,
+              ...(answersOnThisDevice(request.redirect_uri) ? { loopback: true } : {}),
+            }
+          : {}),
+      },
+      ...(request.resource ? { resource: request.resource } : {}),
+      scopes: (request.scopes ?? []).map(consentScopeItem),
+    },
+  });
+}
+
+/** Whether a redirect URI is on a loopback address, as `domain.IsLoopbackOrigin` reads one. */
+function answersOnThisDevice(redirectUri: string): boolean {
+  const { hostname } = new URL(redirectUri);
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.startsWith("127.") ||
+    hostname === "[::1]"
+  );
+}
+
+/**
+ * The terminal step of a flow that answers an authorization request: a
+ * redirect to the client, whatever the flow's own terminal step says. An
+ * accepted request carries the code and the handoff, which the client page
+ * exchanges before it leaves; a refused one carries `access_denied` and no
+ * handoff, since nobody is signed in to let a client in they said no to.
+ */
+export async function answeredStep(
+  input: StepFixtureInput,
+  request: MockAuthRequest,
+  denied: boolean,
+): Promise<CreateFlow201> {
+  const { handoff_token, handoff_token_expires_at, ...done } = await doneStep(input);
+  const target = new URL(request.redirect_uri);
+  if (denied) {
+    target.searchParams.set("error", "access_denied");
+  } else {
+    target.searchParams.set("code", MOCK_AUTHORIZATION_CODE);
+  }
+  if (request.state) {
+    target.searchParams.set("state", request.state);
+  }
+  target.searchParams.set("iss", input.iss);
+  return {
+    ...done,
+    step: { ...done.step, complete: "redirect" },
+    redirect_uri: target.toString(),
+    ...(denied ? {} : { handoff_token, handoff_token_expires_at }),
+  };
 }

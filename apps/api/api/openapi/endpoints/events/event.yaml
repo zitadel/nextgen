@@ -4,12 +4,17 @@ description: |
   An event of any type. Read event_type to tell which type it is; each type
   carries its own typed payload.
 oneOf:
+  - $ref: types/application-client_secret-rotated-event.yaml
+  - $ref: types/application-created-event.yaml
+  - $ref: types/application-updated-event.yaml
   - $ref: types/auth-attempt-created-event.yaml
   - $ref: types/auth-attempt-handed_off-event.yaml
   - $ref: types/auth-check-failed-event.yaml
   - $ref: types/auth-check-succeeded-event.yaml
   - $ref: types/auth-factor-passkey-enrolled-event.yaml
   - $ref: types/auth-factor-password-set-event.yaml
+  - $ref: types/auth-request-created-event.yaml
+  - $ref: types/auth-request-exchange-failed-event.yaml
   - $ref: types/auth-sso-authorization-failed-event.yaml
   - $ref: types/auth-sso-exchange-failed-event.yaml
   - $ref: types/auth-sso-exchange-succeeded-event.yaml
@@ -31,9 +36,12 @@ oneOf:
   - $ref: types/invitation-cancelled-event.yaml
   - $ref: types/invitation-created-event.yaml
   - $ref: types/invitation-rejected-event.yaml
+  - $ref: types/oauth_settings-created-event.yaml
   - $ref: types/origin-added-event.yaml
   - $ref: types/origin-removed-event.yaml
   - $ref: types/policy-created-event.yaml
+  - $ref: types/policy-evaluate-allowed-event.yaml
+  - $ref: types/policy-evaluate-denied-event.yaml
   - $ref: types/policy-updated-event.yaml
   - $ref: types/preview-removed-event.yaml
   - $ref: types/project-created-event.yaml
@@ -47,6 +55,7 @@ oneOf:
   - $ref: types/session-established-event.yaml
   - $ref: types/team-created-event.yaml
   - $ref: types/team-deactivated-event.yaml
+  - $ref: types/team-membership-updated-event.yaml
   - $ref: types/team-updated-event.yaml
   - $ref: types/user-create-failed-event.yaml
   - $ref: types/user-created-event.yaml
@@ -57,12 +66,17 @@ oneOf:
 discriminator:
   propertyName: event_type
   mapping:
+    application.client_secret.rotated: types/application-client_secret-rotated-event.yaml
+    application.created: types/application-created-event.yaml
+    application.updated: types/application-updated-event.yaml
     auth.attempt.created: types/auth-attempt-created-event.yaml
     auth.attempt.handed_off: types/auth-attempt-handed_off-event.yaml
     auth.check.failed: types/auth-check-failed-event.yaml
     auth.check.succeeded: types/auth-check-succeeded-event.yaml
     auth.factor.passkey.enrolled: types/auth-factor-passkey-enrolled-event.yaml
     auth.factor.password.set: types/auth-factor-password-set-event.yaml
+    auth.request.created: types/auth-request-created-event.yaml
+    auth.request.exchange.failed: types/auth-request-exchange-failed-event.yaml
     auth.sso.authorization.failed: types/auth-sso-authorization-failed-event.yaml
     auth.sso.exchange.failed: types/auth-sso-exchange-failed-event.yaml
     auth.sso.exchange.succeeded: types/auth-sso-exchange-succeeded-event.yaml
@@ -84,9 +98,12 @@ discriminator:
     invitation.cancelled: types/invitation-cancelled-event.yaml
     invitation.created: types/invitation-created-event.yaml
     invitation.rejected: types/invitation-rejected-event.yaml
+    oauth_settings.created: types/oauth_settings-created-event.yaml
     origin.added: types/origin-added-event.yaml
     origin.removed: types/origin-removed-event.yaml
     policy.created: types/policy-created-event.yaml
+    policy.evaluate.allowed: types/policy-evaluate-allowed-event.yaml
+    policy.evaluate.denied: types/policy-evaluate-denied-event.yaml
     policy.updated: types/policy-updated-event.yaml
     preview.removed: types/preview-removed-event.yaml
     project.created: types/project-created-event.yaml
@@ -100,6 +117,7 @@ discriminator:
     session.established: types/session-established-event.yaml
     team.created: types/team-created-event.yaml
     team.deactivated: types/team-deactivated-event.yaml
+    team.membership.updated: types/team-membership-updated-event.yaml
     team.updated: types/team-updated-event.yaml
     user.create.failed: types/user-create-failed-event.yaml
     user.created: types/user-created-event.yaml

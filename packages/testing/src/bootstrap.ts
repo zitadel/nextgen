@@ -1,4 +1,4 @@
-import { createZitadelClient } from "@zitadel/api/client";
+import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import {
   DEFAULT_FLOW_SCHEMA_URI,
   getDefaultHumanUserSchemaBody,
@@ -46,7 +46,7 @@ export async function bootstrapProject(
   options: BootstrapProjectOptions,
 ): Promise<BootstrappedProject> {
   const { baseUrl } = options;
-  const unauthenticated = createZitadelClient({ baseUrl });
+  const unauthenticated = createZitadelApi(new ZitadelClient({ baseUrl }));
   const project = await unauthenticated.createProject({
     name: options.projectName ?? DEFAULT_PROJECT_NAME,
     origins: (options.appOrigins?.length ? options.appOrigins : [FALLBACK_APP_ORIGIN]).map(
@@ -57,19 +57,19 @@ export async function bootstrapProject(
     ),
     seed_defaults: false,
   });
-  const client = createZitadelClient({ baseUrl, token: project.project_secret });
+  const client = createZitadelApi(new ZitadelClient({ baseUrl, token: project.project_secret }));
 
   const schemaBody = getDefaultHumanUserSchemaBody({
     preset: options.preset,
     useCase: options.useCase,
   });
-  const schema = await client.createSchema(schemaBody, { project_id: project.id });
+  const schema = await client.publishSchema(schemaBody, { project_id: project.id });
 
   const flowBody = getDefaultLoginFlow({
     preset: options.preset,
     useCase: options.useCase,
   });
-  const flow = await client.createFlowDefinition({
+  const flow = await client.publishFlowDefinition({
     project_id: project.id,
     schema_uri: DEFAULT_FLOW_SCHEMA_URI,
     flow_definition: flowBody,

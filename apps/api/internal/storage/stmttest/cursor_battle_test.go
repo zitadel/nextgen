@@ -21,6 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/idpconnection"
 	"github.com/zitadel/nextgen/internal/storage/invitation"
+	"github.com/zitadel/nextgen/internal/storage/oauthsettings"
 	"github.com/zitadel/nextgen/internal/storage/policystore"
 	"github.com/zitadel/nextgen/internal/storage/release"
 )
@@ -32,7 +33,6 @@ func sampleFlowDefinition(projectID, id, name string) *domain.FlowDefinition {
 		ID:            id,
 		Name:          name,
 		SchemaVersion: "1.0.0",
-		Status:        domain.FlowDefinitionStatusDraft,
 		UserSchema:    "https://example.com/schemas/human-user.json",
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "identifier",
@@ -75,12 +75,13 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("grants_expires_at", func(t *testing.T) { battleGrantsExpiresAt(t, d) })
 		t.Run("authorized_projects", func(t *testing.T) { battleAuthorizedProjects(t, d) })
 		t.Run("authorized_projects_created_at", func(t *testing.T) { battleAuthorizedProjectsByCreation(t, d) })
-		t.Run("project_admins", func(t *testing.T) { battleProjectAdmins(t, d) })
+		t.Run("project_members", func(t *testing.T) { battleProjectMembers(t, d) })
 		t.Run("authorized_projects_name", func(t *testing.T) { battleAuthorizedProjectsByName(t, d) })
 		t.Run("users", func(t *testing.T) { battleUsers(t, d) })
 		t.Run("tokens", func(t *testing.T) { battleTokens(t, d) })
 		t.Run("sessions", func(t *testing.T) { battleSessions(t, d) })
 		t.Run("brandings", func(t *testing.T) { battleBrandings(t, d) })
+		t.Run("oauth_settings", func(t *testing.T) { battleOAuthSettings(t, d) })
 		t.Run("releases", func(t *testing.T) { battleReleases(t, d) })
 		t.Run("invitations", func(t *testing.T) { battleInvitations(t, d) })
 		t.Run("deployments", func(t *testing.T) { battleDeployments(t, d) })
@@ -90,6 +91,7 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("idp_connections", func(t *testing.T) { battleIDPConnections(t, d) })
 		t.Run("idp_connection_revisions", func(t *testing.T) { battleIDPConnectionRevisions(t, d) })
 		t.Run("idp_identity_links", func(t *testing.T) { battleIDPIdentityLinks(t, d) })
+		t.Run("applications", func(t *testing.T) { battleApplications(t, d) })
 		t.Run("flow_definitions", func(t *testing.T) { battleFlowDefinitions(t, d) })
 		t.Run("json_schemas", func(t *testing.T) { battleJSONSchemas(t, d) })
 		t.Run("json_schemas_latest", func(t *testing.T) { battleJSONSchemasLatest(t, d) })
@@ -368,10 +370,10 @@ func battleAuthorizedProjectsByName(t *testing.T, d dialect) {
 	}, func(p *domain.Project) string { return p.ID }, 2)
 }
 
-// battleProjectAdmins drains the admins of a project with five people granted
+// battleProjectMembers drains the members of a project with five people granted
 // admin directly, each also holding a delegated second row, which must not
 // take a second place on a page.
-func battleProjectAdmins(t *testing.T, d dialect) {
+func battleProjectMembers(t *testing.T, d dialect) {
 	t.Helper()
 	home, schemaURL := ensureUserTestProject(t, d.stmts)
 	projectID := ensureProject(t, d.stmts)
@@ -389,13 +391,13 @@ func battleProjectAdmins(t *testing.T, d dialect) {
 		want = append(want, userID)
 	}
 	slices.Sort(want)
-	orderAsc := database.OrderBy[domain.ProjectAdminField]{
-		Columns:   []database.Column[domain.ProjectAdminField]{database.Col(domain.ProjectAdminFieldUserID)},
+	orderAsc := database.OrderBy[domain.ProjectMemberField]{
+		Columns:   []database.Column[domain.ProjectMemberField]{database.Col(domain.ProjectMemberFieldUserID)},
 		Direction: database.OrderAsc,
 	}
-	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.ProjectAdminField]) (*database.ListResult[*domain.ProjectAdminRecord], error) {
-		return d.stmts.ListProjectAdmins(t.Context(), projectID, "", page)
-	}, func(r *domain.ProjectAdminRecord) string { return r.UserID }, 2)
+	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error) {
+		return d.stmts.ListProjectMembers(t.Context(), projectID, "", page)
+	}, func(r *domain.ProjectMemberRecord) string { return r.UserID }, 2)
 }
 
 // battleGrantsExpiresAt pages a mix of nil and set expires_at values sorted by
@@ -489,9 +491,10 @@ func battleTokens(t *testing.T, d dialect) {
 	want := make([]string, 0, 5)
 	for range 5 {
 		tok := &domain.Token{
-			ProjectID: projectID,
-			UserID:    userID,
-			Type:      domain.TokenTypePersonalAccessToken,
+			ProjectID:  projectID,
+			UserID:     userID,
+			Type:       domain.TokenTypePersonalAccessToken,
+			SecretHash: domain.HashSecret(uniqueSuffix(t)),
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID
@@ -580,6 +583,35 @@ func battleBrandings(t *testing.T, d dialect) {
 			opts.Pagination.Cursor = cursor
 			return d.stmts.ListBrandings(unfilteredListCtx(t), opts)
 		}, func(b *domain.Branding) string { return b.ID })
+		assertDrainMatch(t, want, got)
+	})
+}
+
+func battleOAuthSettings(t *testing.T, d dialect) {
+	t.Helper()
+	projectID, _ := uniqueOAuthSettingsIDs(t)
+	ensureOAuthSettingsProject(t, d.stmts, projectID)
+	want := make([]string, 0, 5)
+	for range 5 {
+		entity := sampleOAuthSettings(projectID, "")
+		require.NoError(t, d.stmts.CreateOAuthSettings(t.Context(), entity))
+		want = append(want, entity.ID)
+	}
+	filter := database.Equal(database.Col(domain.OAuthSettingsFieldProjectID), projectID)
+	orderAsc := oauthsettings.NewestFirst()
+	orderAsc.Direction = database.OrderAsc
+	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.OAuthSettingsField]) (*database.ListResult[*domain.OAuthSettings], error) {
+		return d.stmts.ListOAuthSettings(unfilteredListCtx(t), &database.ListOptions[domain.OAuthSettingsField]{
+			Filter: filter, Pagination: page,
+		})
+	}, func(s *domain.OAuthSettings) string { return s.ID }, 2)
+
+	t.Run("newest_first_helper", func(t *testing.T) {
+		got := pageAll(t, len(want), nil, func(cursor []byte) (*database.ListResult[*domain.OAuthSettings], error) {
+			opts := oauthsettings.ListOptions(projectID, 2)
+			opts.Pagination.Cursor = cursor
+			return d.stmts.ListOAuthSettings(unfilteredListCtx(t), opts)
+		}, func(s *domain.OAuthSettings) string { return s.ID })
 		assertDrainMatch(t, want, got)
 	})
 }
@@ -886,7 +918,7 @@ func battleInvitations(t *testing.T, d dialect) {
 
 	t.Run("newest_first_helper", func(t *testing.T) {
 		got := pageAll(t, len(want), nil, func(cursor []byte) (*database.ListResult[*domain.Invitation], error) {
-			opts := invitation.ListOptions(projectID, new(domain.InvitationStatusPending), nil, now, 2)
+			opts := invitation.ListOptions(projectID, []domain.InvitationStatus{domain.InvitationStatusPending}, nil, now, 2)
 			opts.Pagination.Cursor = cursor
 			return d.stmts.ListInvitations(t.Context(), opts)
 		}, func(i *domain.Invitation) string { return i.ID })
@@ -945,6 +977,56 @@ func battleIDPConnections(t *testing.T, d dialect) {
 				Filter: filter, Pagination: page,
 			})
 		}, func(c *domain.IDPConnection) string { return c.ID }, 2)
+	})
+}
+
+// battleApplications pages the application list in both orders the contract
+// offers. Each application is revised once, so a row that the join repeated
+// per revision would show up as a duplicate id.
+func battleApplications(t *testing.T, d dialect) {
+	t.Helper()
+	projectID := ensureProject(t, d.stmts)
+	suffix := uniqueSuffix(t)
+	created := make([]*domain.Application, 0, 5)
+	for i := range 5 {
+		// Slugs run against creation order, so the two drains differ.
+		entity := createApplication(t, d.stmts, projectID, "battle-"+suffix+"-"+string(rune('e'-i)))
+		entity.Document = applicationDocument(entity.Slug, &domain.ApplicationClient{Slug: "web"})
+		require.NoError(t, d.stmts.ReviseApplication(t.Context(), entity, nil))
+		created = append(created, entity)
+	}
+	ids := func(compare func(a, b *domain.Application) int) []string {
+		sorted := slices.SortedFunc(slices.Values(created), compare)
+		out := make([]string, 0, len(sorted))
+		for _, entity := range sorted {
+			out = append(out, entity.ID)
+		}
+		return out
+	}
+	list := func(page database.Page[domain.ApplicationField]) (*database.ListResult[*domain.Application], error) {
+		return d.stmts.ListApplications(unfilteredListCtx(t), &database.ListOptions[domain.ApplicationField]{
+			Filter: database.Equal(database.Col(domain.ApplicationFieldProjectID), projectID), Pagination: page,
+		})
+	}
+	id := func(a *domain.Application) string { return a.ID }
+
+	drainIncarnation(t, ids(func(a, b *domain.Application) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
+	}), database.OrderBy[domain.ApplicationField]{
+		Columns: []database.Column[domain.ApplicationField]{
+			database.Col(domain.ApplicationFieldCreatedAt),
+			database.Col(domain.ApplicationFieldID),
+		},
+		Direction: database.OrderAsc,
+	}, list, id, 2)
+
+	t.Run("slug_order", func(t *testing.T) {
+		drainIncarnation(t, ids(func(a, b *domain.Application) int {
+			return strings.Compare(a.Slug, b.Slug)
+		}), database.OrderBy[domain.ApplicationField]{
+			Columns:   []database.Column[domain.ApplicationField]{database.Col(domain.ApplicationFieldSlug)},
+			Direction: database.OrderAsc,
+		}, list, id, 2)
 	})
 }
 

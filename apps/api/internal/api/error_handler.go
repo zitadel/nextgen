@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/go-faster/jx"
@@ -111,6 +113,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	switch {
 	case e.Code == domain.ErrAuthUnauthorized(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
+	case e.Code == scopeInsufficientCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
@@ -123,6 +127,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return schemaErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixBranding.ErrorCodePrefix("")):
 		return brandingErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixOAuthSettings.ErrorCodePrefix("")):
+		return oauthSettingsErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixPolicy.ErrorCodePrefix("")):
 		return policyErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixEnvironment.ErrorCodePrefix("")):
@@ -131,6 +137,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return releaseErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixIDPConnection.ErrorCodePrefix("")):
 		return idpErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixApplication.ErrorCodePrefix("")):
+		return applicationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDeployment.ErrorCodePrefix("")):
 		return deploymentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixOrigin.ErrorCodePrefix("")):
@@ -147,8 +155,18 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return grantErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixInvitation.ErrorCodePrefix("")):
 		return invitationErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
+		return consentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
+	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:
+		return errorResponseWithStatusCode(http.StatusBadRequest, e)
+	case e.Code == domain.ErrPersonalAccessTokenOwnerNotPlatform().Code,
+		// The session is still good, so no 401: an SDK clears its cookie on one.
+		e.Code == domain.ErrPersonalAccessTokenSignInRequired().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == domain.ErrPersonalAccessTokenNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, e)
 	case strings.HasPrefix(e.Code, domain.PrefixClaimChallenge.ErrorCodePrefix("")),
 		strings.HasPrefix(e.Code, domain.PrefixClaim.ErrorCodePrefix("")):
 		return claimErrorResponse(e)
@@ -209,30 +227,54 @@ func internalErrorResponse(err error) *api.ErrorDetailsStatusCode {
 	return errorResponseWithStatusCode(http.StatusInternalServerError, err)
 }
 
-// OgenErrorHandler is a custom ogen ErrorHandler that maps ogen's structural
-// errors (decode, validate, security) into the ErrorDetails wire format so all
-// error responses are consistent regardless of where the error originates.
-func OgenErrorHandler(ctx context.Context, w http.ResponseWriter, _ *http.Request, err error) {
-	status, logged, details := apiError(err)
+// minRetryAfter is the least a 429 tells the client to wait: Retry-After
+// counts whole seconds, and a wait of nothing would invite the retry that
+// was just refused.
+const minRetryAfter = time.Second
 
-	// Decode and security fail before ogen's middleware names the operation.
-	// Their errors carry it, and filling the holder lets the access line and
-	// the audit middleware see it too.
-	if operationID, _ := middleware.GetOperationIDContext(ctx); operationID == "" {
-		var oc interface{ OperationID() string }
-		if errors.As(err, &oc) {
-			ctx = middleware.WithOperationIDContext(ctx, oc.OperationID())
+// OgenErrorHandler returns the ogen ErrorHandler that maps ogen's structural
+// errors (decode, validate, security) and the handlers' domain errors into
+// the ErrorDetails wire format, so all error responses are consistent
+// regardless of where the error originates.
+//
+// retryAfter is what a user.password_hashing_busy 429 tells the client in
+// Retry-After: what the handler waited before refusing, since the hashing
+// limiter's queue drains within it and the next request stands a fair chance
+// after as long again. It is rounded to whole seconds and floored at
+// [minRetryAfter]. No other response gets the header.
+func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
+	seconds := strconv.Itoa(int(max(retryAfter.Round(time.Second), minRetryAfter) / time.Second))
+	return func(ctx context.Context, w http.ResponseWriter, _ *http.Request, err error) {
+		status, logged, details := apiError(err)
+
+		// Decode and security fail before ogen's middleware names the operation.
+		// Their errors carry it, and filling the holder lets the access line and
+		// the audit middleware see it too.
+		if operationID, _ := middleware.GetOperationIDContext(ctx); operationID == "" {
+			var oc interface{ OperationID() string }
+			if errors.As(err, &oc) {
+				ctx = middleware.WithOperationIDContext(ctx, oc.OperationID())
+			}
 		}
+		switch {
+		case status >= http.StatusInternalServerError:
+			errlog.LogFault(ctx, logged)
+		case ssoMisconfigured(logged):
+			errlog.LogLevel(ctx, slog.LevelWarn, logged)
+		default:
+			errlog.Log(ctx, logged)
+		}
+		if logged.Code == passwordHashingBusyCode {
+			w.Header().Set("Retry-After", seconds)
+		}
+		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
+		// with the bearer challenge that says so, which is where an OAuth
+		// client looks before it reads a body.
+		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
+			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
+		}
+		writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 	}
-	switch {
-	case status >= http.StatusInternalServerError:
-		errlog.LogFault(ctx, logged)
-	case ssoMisconfigured(logged):
-		errlog.LogLevel(ctx, slog.LevelWarn, logged)
-	default:
-		errlog.Log(ctx, logged)
-	}
-	writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 }
 
 // apiError maps an error to the status it answers, the error the log line carries
@@ -258,6 +300,14 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	// ogen's SecurityError, but the caller is signed in and was refused. That
 	// is a 403, not a 401.
 	if hasDomain && logged.Code == csrfInvalidCode {
+		return http.StatusForbidden, logged, domainErrorDetails(logged)
+	}
+
+	// A token issued for a person that lacks a scope the operation names is
+	// a good credential refused for what it may do: 403, as RFC 6750 §3.1
+	// has it, so a client does not sign in again for a token that would lack
+	// the same scope.
+	if hasDomain && logged.Code == scopeInsufficientCode {
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
@@ -355,6 +405,12 @@ func writeErrorResponse(ctx context.Context, w http.ResponseWriter, resp *api.Er
 // building a domain.Error captures its origin.
 var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
 
+// scopeInsufficientCode is the other 403 the security handler answers.
+var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
+
+// passwordHashingBusyCode is the one 429 that carries Retry-After.
+var passwordHashingBusyCode = domain.ErrUserPasswordHashingBusy().Code
+
 func isSecurityError(err error) bool {
 	var target *ogenerrors.SecurityError
 	return errors.As(err, &target)
@@ -373,32 +429,169 @@ func securityError(err error) domain.Error {
 
 // invalidRequestFields names what a request that would not decode got wrong:
 // the parameter (path, query, header or cookie) by its name in the spec, or
-// the body's fields by validationFieldPaths. Without it the req.invalid
-// message would point at details that are not there.
+// the body's fields by bodyFieldPaths. Without it the req.invalid message
+// would point at details that are not there.
 func invalidRequestFields(err error) []string {
 	var param *ogenerrors.DecodeParamError
 	if errors.As(err, &param) && param.Name != "" {
 		return []string{param.Name}
 	}
-	return validationFieldPaths(err)
+	var operation interface{ OperationID() string }
+	operationID := ""
+	if errors.As(err, &operation) {
+		operationID = operation.OperationID()
+	}
+	return bodyFieldPaths(operationID, err)
 }
 
-// validationFieldPaths returns the dotted paths of the fields ogen's request
-// validation rejected, or nil when decoding failed for another reason, such as
-// malformed JSON. Only the names are returned: a leaf error can quote the
-// rejected value. For map-typed fields (for example claim_mapping,
+// bodyFieldPaths returns the dotted paths of the fields a body that would not
+// decode got wrong, or nil when nothing names one, as for malformed JSON.
+//
+// ogen's decoder wraps a failure inside a field's value in a layer that names
+// the field (`decode field "name"`), from the body's top down, so the names
+// on the way to the failure are its path. A value of the wrong type ends the
+// path there, an unexpected field is named by its key, and a validation
+// failure under it (a field missing, a value outside its enum or pattern)
+// names its own fields below the path; validation after decoding has no path
+// above it. An object whose oneOf could not pick its variant names its
+// discriminator below the path, the property the operation's document has it
+// read (bodyDiscriminators): ogen's text names none. An agent that sent a body
+// without reading its schema learns which field to fix whichever of these it
+// got wrong.
+//
+// Only names are returned, never a layer's text past them: a leaf error can
+// quote the rejected value.
+func bodyFieldPaths(operationID string, err error) []string {
+	var path []string
+	variant := false
+	layer := err
+	for range maxDecodeLayers {
+		if layer == nil {
+			break
+		}
+		if verr, ok := layer.(*validate.Error); ok {
+			return appendFieldPaths(nil, strings.Join(path, "."), verr)
+		}
+		own, next := layerMessage(layer)
+		if name, ok := decodedFieldName(own); ok {
+			path = append(path, name)
+		} else if key, ok := unexpectedFieldName(own); ok && next == nil {
+			path = append(path, key)
+		} else if own == sumTypeUndetected && next == nil {
+			// The object has no discriminator.
+			variant = true
+			break
+		} else if own == sumTypeCapture {
+			// The capture that reads the discriminator also reads the rest
+			// of the object, so a body that is no JSON fails in it too. Only
+			// a body that is JSON failed on the discriminator's value.
+			variant = wellFormedBody(err)
+			break
+		}
+		layer = next
+	}
+	if variant {
+		if property, ok := bodyDiscriminators()[operationID][strings.Join(path, ".")]; ok {
+			path = append(path, property)
+		}
+	}
+	if len(path) == 0 {
+		return nil
+	}
+	return []string{strings.Join(path, ".")}
+}
+
+// wellFormedBody reports whether the body a decode error carries is JSON.
+// Only that is read of it, never its text.
+func wellFormedBody(err error) bool {
+	var body *ogenerrors.DecodeBodyError
+	return errors.As(err, &body) && json.Valid(body.Body)
+}
+
+// What ogen's generated decoder says of a oneOf that could not pick its
+// variant: the discriminator's value was no string or named no variant
+// (inside the capture that reads it), or the object had no discriminator.
+const (
+	sumTypeCapture    = "capture"
+	sumTypeUndetected = "unable to detect sum type variant"
+)
+
+// maxDecodeLayers bounds the error chain bodyFieldPaths reads: deeper than
+// any body the spec declares nests, and short of a chain that never ends.
+const maxDecodeLayers = 256
+
+// maxFieldName is the longest name bodyFieldPaths repeats. An unexpected
+// field's key is the client's own, and a longer one names nothing a client
+// needs to be told.
+const maxFieldName = 128
+
+// layerMessage is what one layer of an error chain says itself, without the
+// layers below it, and the layer below.
+func layerMessage(layer error) (string, error) {
+	// ogen joins a request's decode error with its closers' errors, which
+	// are nil unless closing failed: the decode error comes first.
+	if joined, ok := layer.(interface{ Unwrap() []error }); ok {
+		for _, next := range joined.Unwrap() {
+			if next != nil {
+				return "", next
+			}
+		}
+		return "", nil
+	}
+	if formatter, ok := layer.(errors.Formatter); ok {
+		var own layerPrinter
+		next := formatter.FormatError(&own)
+		return own.text.String(), next
+	}
+	next := errors.Unwrap(layer)
+	if next == nil {
+		return layer.Error(), nil
+	}
+	return strings.TrimSuffix(layer.Error(), ": "+next.Error()), next
+}
+
+// layerPrinter takes what one layer of an error chain prints of itself, and
+// asks for no detail, so a layer that holds the body does not print it.
+type layerPrinter struct{ text strings.Builder }
+
+func (p *layerPrinter) Print(args ...any)                 { fmt.Fprint(&p.text, args...) }
+func (p *layerPrinter) Printf(format string, args ...any) { fmt.Fprintf(&p.text, format, args...) }
+func (p *layerPrinter) Detail() bool                      { return false }
+
+// decodedFieldName reads the field a decode layer names: ogen's generated
+// decoder wraps a field's failure as `decode field "name"`.
+func decodedFieldName(message string) (string, bool) {
+	quoted, ok := strings.CutPrefix(message, "decode field ")
+	if !ok {
+		return "", false
+	}
+	return fieldName(quoted)
+}
+
+// unexpectedFieldName reads the key of a field a body declares no property
+// for: ogen refuses one as `unexpected field "key"`.
+func unexpectedFieldName(message string) (string, bool) {
+	quoted, ok := strings.CutPrefix(message, "unexpected field ")
+	if !ok {
+		return "", false
+	}
+	return fieldName(quoted)
+}
+
+func fieldName(quoted string) (string, bool) {
+	name, err := strconv.Unquote(quoted)
+	if err != nil || name == "" || len(name) > maxFieldName {
+		return "", false
+	}
+	return name, true
+}
+
+// appendFieldPaths appends the dotted paths of the fields ogen's validation
+// rejected, under prefix. For map-typed fields (for example claim_mapping,
 // verified_claims, static_authorize_parameters) the generated validator names
 // an entry by the client's own key, so a path like idp.claim_mapping.<key>
 // echoes client input as a name, never a value or decoder text, which ADR 030
 // allows.
-func validationFieldPaths(err error) []string {
-	var verr *validate.Error
-	if !errors.As(err, &verr) {
-		return nil
-	}
-	return appendFieldPaths(nil, "", verr)
-}
-
 func appendFieldPaths(paths []string, prefix string, verr *validate.Error) []string {
 	for _, field := range verr.Fields {
 		path := field.Name

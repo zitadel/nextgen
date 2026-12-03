@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -13,6 +14,8 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/oauth"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -30,6 +33,12 @@ type Config struct {
 	Instrumentation instrumentation.Config `mapstructure:"instrumentation"`
 	Platform        PlatformConfig         `mapstructure:"platform"`
 	Events          EventsConfig           `mapstructure:"events"`
+	// OAuth switches the OAuth 2.0 authorization server on (ADR 081).
+	OAuth OAuthConfig `mapstructure:"oauth"`
+	// MCP configures the MCP endpoint (ADR 092).
+	MCP MCPConfig `mapstructure:"mcp"`
+	// PersonalAccessTokens switches personal access tokens on (ADR 095).
+	PersonalAccessTokens PersonalAccessTokensConfig `mapstructure:"personal_access_tokens"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -47,11 +56,132 @@ type OriginsConfig struct {
 	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
 }
 
+// PersonalAccessTokensConfig configures the credential a person of the
+// platform project creates for a CI job or an agent (ADR 095).
+type PersonalAccessTokensConfig struct {
+	// Enabled lets a person create, list and revoke their personal access
+	// tokens, and the API and the MCP endpoint take one as a bearer. Off by
+	// default, as oauth.enabled is: off, no person's bearer reaches the API
+	// through it, and its operations answer not_implemented.
+	Enabled bool `mapstructure:"enabled"`
+}
+
+// OAuthConfig configures the OAuth 2.0 authorization server each project
+// can enable (ADR 081, ADR 082).
+type OAuthConfig struct {
+	// Enabled mounts the authorization server: every project's RFC 8414
+	// metadata at its well-known path and its endpoints under
+	// oauth.Prefix. Off by default while the server is being built.
+	Enabled bool `mapstructure:"enabled"`
+	// JWKSMaxAge is how long a verifier may cache a project's JWKS, sent as
+	// its Cache-Control max-age in whole seconds. It is the propagation
+	// window of ADR 039 §1. The server also caches each set for this long,
+	// so the rotation code must publish a new signing key at least twice
+	// this long before it signs, reading this same value, or a verifier's
+	// cached set misses its kid.
+	JWKSMaxAge time.Duration `mapstructure:"jwks_max_age"`
+	// ClientDocuments lets the platform project's issuer serve a client
+	// nobody registered, which presents the URL of its client ID metadata
+	// document as its client ID (ADR 082 §9). On by default; off, only the
+	// clients of the project's applications sign people in.
+	ClientDocuments bool `mapstructure:"client_documents"`
+	// ClientDocumentHosts narrows which of those clients the platform
+	// project's issuer admits: only one whose document is served by a host
+	// listed here, spelled as its client IDs spell it (`claude.ai`, with
+	// `:port` when they name one). Empty, the default, admits a document
+	// from any host. The list becomes the platform project's
+	// `auth.client.admit` policy, deployed with its release at start.
+	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
+	// ConsentSkip lets a remembered consent skip the consent step for a
+	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
+	// Off, every client is asked, with the person's last answer ticked: a
+	// deployment turns it off while its people cannot reach revoking a
+	// consent.
+	ConsentSkip bool `mapstructure:"consent_skip"`
+	// FirstPartyClients are the clients the platform project's issuer asks
+	// no consent: the deployment's own, such as the Console and the CLI, by
+	// client ID (ADR 094 §8). On that issuer, an application's first_party
+	// flag decides nothing, since an admin of the platform project may
+	// publish one; on every other issuer the flag decides, as its project's
+	// admins are the right people to decide it. Empty, the default, asks
+	// every client of the platform issuer for consent. A client with a
+	// metadata document is asked always, so none may be listed.
+	FirstPartyClients []string `mapstructure:"first_party_clients"`
+}
+
+func (c OAuthConfig) Validate() error {
+	if c.JWKSMaxAge < 0 {
+		return fmt.Errorf("oauth.jwks_max_age %s must not be negative", c.JWKSMaxAge)
+	}
+	// A unitless number in the YAML file loads as nanoseconds: 300 is 300ns.
+	if c.JWKSMaxAge > 0 && c.JWKSMaxAge < time.Second {
+		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
+	}
+	if err := c.validateFirstPartyClients(); err != nil {
+		return err
+	}
+	return c.validateClientDocumentHosts()
+}
+
+// validateFirstPartyClients holds each entry to a client ID an application
+// of the platform project can hold.
+func (c OAuthConfig) validateFirstPartyClients() error {
+	seen := map[string]bool{}
+	for _, id := range c.FirstPartyClients {
+		switch {
+		case strings.TrimSpace(id) != id || id == "":
+			return fmt.Errorf("oauth.first_party_clients: %q is not a client ID", id)
+		case domain.IsClientDocumentID(id):
+			return fmt.Errorf("oauth.first_party_clients: %q presents a client metadata document, and such a client is always asked for consent", id)
+		case seen[id]:
+			return fmt.Errorf("oauth.first_party_clients: %q is listed twice", id)
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
+// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// policy takes, with the policy's own template, since the start makes that
+// policy of them. Checked here, a list the policy refuses stops the server
+// before it touches the database, and the error names the setting.
+func (c OAuthConfig) validateClientDocumentHosts() error {
+	if len(c.ClientDocumentHosts) == 0 {
+		return nil
+	}
+	engine, err := policy.New()
+	if err != nil {
+		return fmt.Errorf("oauth.client_document_hosts: %w", err)
+	}
+	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
+		Kind:      policy.KindPolicy,
+		Operation: service.OperationClientAdmit,
+		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+	}); err != nil {
+		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
+			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",
+			c.ClientDocumentHosts, err)
+	}
+	return nil
+}
+
+// MCPConfig configures the MCP endpoint, which serves the API's operations to
+// an AI agent as tools (ADR 092).
+type MCPConfig struct {
+	// Enabled mounts the endpoint at mcp.Path. On by default: a caller needs
+	// the credential the API takes, and gets no more than the API gives it.
+	//
+	// Which tools a caller is shown is not a setting of the server: it
+	// follows the scopes its credential carries.
+	Enabled bool `mapstructure:"enabled"`
+}
+
 // EventsConfig configures audit event retention and deployment export sinks.
 type EventsConfig struct {
-	Request   audit.RequestConfig   `mapstructure:"request"`
-	Retention audit.RetentionConfig `mapstructure:"retention"`
-	Export    audit.ExportConfig    `mapstructure:"export"`
+	Request   audit.RequestConfig        `mapstructure:"request"`
+	Retention audit.RetentionConfig      `mapstructure:"retention"`
+	Export    audit.ExportConfig         `mapstructure:"export"`
+	Policy    service.PolicyEventsConfig `mapstructure:"policy"`
 }
 
 // PlatformConfig configures the deployment's default project resolution
@@ -71,15 +201,17 @@ type PlatformConfig struct {
 	ProjectID string `mapstructure:"project_id"`
 
 	// BootstrapProject, when true, ensures the well-known platform project
-	// (domain.PlatformProjectID) exists at startup (idempotent insert) and
-	// resolves it as the default. Off by default: no environment gets a
+	// (domain.PlatformProjectID) exists when the server seeds (idempotent
+	// insert), at startup or in the seed command, and resolves it as the
+	// default. Off by default: no environment gets a
 	// platform project created silently. Needs no ProjectID. (#605)
 	BootstrapProject bool `mapstructure:"bootstrap_project"`
 
 	// Operators lists, by id, the platform-project users who hold
 	// platform.operator and so administer every project of the deployment
-	// (ADR 075). The server reconciles it at startup: it grants every listed
-	// user that exists and revokes what an earlier list granted. Needs a
+	// (ADR 075). The server reconciles it when it seeds, at startup or in the
+	// seed command: it grants every listed user that exists and revokes what
+	// an earlier list granted. Needs a
 	// platform project, from BootstrapProject or ProjectID.
 	Operators []string `mapstructure:"operators"`
 }
@@ -140,6 +272,8 @@ func (c Config) Validate() error {
 		c.HTTPClient.Validate,
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
+		c.Events.Policy.Validate,
+		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
 			return err
@@ -198,10 +332,10 @@ type ServerConfig struct {
 	ConsoleOrigins []string `mapstructure:"console_origins"`
 	// RequestIDHeader names a header that a proxy in front of the server sets
 	// to its own ID for each request, such as Vercel's x-vercel-id. The server
-	// then uses that ID as the request ID, so its logs, events and error pages
-	// quote the ID the proxy's logs show. Empty, the server mints its own. Set
-	// it only behind a proxy that overwrites the header: otherwise a client
-	// chooses its own request ID.
+	// then uses req_ and that ID as the request ID, so its logs, events and
+	// error pages quote the ID the proxy's logs show. Empty, the server mints
+	// its own. Set it only behind a proxy that overwrites the header:
+	// otherwise a client chooses its own request ID.
 	RequestIDHeader string `mapstructure:"request_id_header"`
 	// IdleTimeout is how long the server keeps a connection open while it
 	// waits for the next request on it. A proxy in front that reuses its
@@ -220,13 +354,21 @@ func (c ServerConfig) Validate() error {
 	if _, err := configuredConsoleOrigins(c.ConsoleOrigins); err != nil {
 		return err
 	}
-	// ensure there are no path collisions between idp callbacks and the console path
+	// The console path must not collide with another handler's paths: the
+	// mux panics at startup on a duplicate pattern.
 	if !c.ConsoleEnabled {
 		return nil
 	}
+	reserved := map[string]string{
+		oauth.Prefix:   "the OAuth server",
+		"/.well-known": "the OAuth server metadata",
+	}
 	for _, prefix := range api.IDPCallbackPathPrefixes() {
+		reserved[prefix] = "the sign-in provider callback"
+	}
+	for prefix, owner := range reserved {
 		if c.ConsolePath == prefix || strings.HasPrefix(c.ConsolePath, prefix+"/") {
-			return fmt.Errorf("server.console_path %q must not be %s or under it: the path is reserved for the sign-in provider callback", c.ConsolePath, prefix)
+			return fmt.Errorf("server.console_path %q must not be %s or under it: the path is reserved for %s", c.ConsolePath, prefix, owner)
 		}
 	}
 	return nil
@@ -244,6 +386,10 @@ type KeysConfig struct {
 	// project and purpose. Nothing retires a signing key today; once something
 	// does, this cache needs an eviction path (see GetProjectSigningKey).
 	SigningKeyLRUCacheSize int `mapstructure:"signing_key_lru_cache_size"`
+	// PublicSigningKeyLRUCacheSize bounds the cache of the key sets the JWKS
+	// publishes, held by project and purpose for oauth.jwks_max_age; with a
+	// zero max age nothing is cached.
+	PublicSigningKeyLRUCacheSize int `mapstructure:"public_signing_key_lru_cache_size"`
 }
 
 type SchemaConfig struct {

@@ -105,6 +105,10 @@ FROM unnest(
 
 	userQuery = `SELECT project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at FROM zitadel_nextgen.users`
 
+	// userSearchIndexArm opens one range of a user search across projects,
+	// which carries the project and property its rows answer for.
+	userSearchIndexArm = `(SELECT project_id, key, user_id, search_text FROM ` + userAttributesTable + ` WHERE search_text IS NOT NULL AND project_id = `
+
 	// userSearchQuery and userSearchJoin frame the one range of
 	// idx_user_attributes_search a search arm reads: the arm's key and the
 	// bounds of the term go between them. The subquery renames its columns
@@ -479,6 +483,59 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 	}, nil
 }
 
+// SearchUserIndex implements [service.UserStatements]: one UNION ALL of one
+// range of idx_user_attributes_search per arm, each with its own ORDER BY and
+// LIMIT, so each is one range of the index read to the limit, and nothing else
+// is read.
+func (us userStatements) SearchUserIndex(ctx context.Context, ranges []domain.UserSearchRange, prefix string, limit int) ([]domain.UserSearchRange, error) {
+	if err := authz.RequireUnfilteredBatch(ctx); err != nil {
+		return nil, err
+	}
+	if len(ranges) == 0 {
+		return ranges, nil
+	}
+	lower, upper, bounded := v2user.SearchBounds(prefix)
+	var compiler statementCompiler
+	for i, r := range ranges {
+		if i > 0 {
+			compiler.WriteString(" UNION ALL ")
+		}
+		compiler.WriteString(userSearchIndexArm)
+		compiler.WriteArg(r.ProjectID)
+		compiler.WriteString(" AND key = ")
+		compiler.WriteArg(r.Key)
+		compiler.WriteString(" AND search_text >= ")
+		compiler.WriteArg(lower)
+		if bounded {
+			compiler.WriteString(" AND search_text < ")
+			compiler.WriteArg(upper)
+		}
+		compiler.WriteString(" ORDER BY search_text, user_id")
+		compileLimit(&compiler, uint32(limit))
+		compiler.WriteString(")")
+	}
+	rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	arms := v2user.SearchIndexArms(ranges)
+	for rows.Next() {
+		var projectID string
+		var key domain.AttributeKey
+		var hit domain.UserSearchHit
+		if err := rows.Scan(&projectID, &key, &hit.UserID, &hit.MatchedText); err != nil {
+			return nil, wrapError(err)
+		}
+		arm := arms[v2user.SearchIndexArm{ProjectID: projectID, Key: key}]
+		ranges[arm].Hits = append(ranges[arm].Hits, hit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return v2user.MarkSearchIndexFull(ranges, limit), nil
+}
+
 // searchUsers runs a search read (see [service.UserSearch]): one statement
 // per arm, each a range of idx_user_attributes_search joined to its users and
 // read in index order, so LIMIT stops it after a page however many users
@@ -578,13 +635,16 @@ func (us userStatements) DeactivateUser(ctx context.Context, projectID, userID s
 // DeleteUserByID implements [service.UserStatements].
 func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID string) error {
 	return withTransaction(ctx, us.client, func(ctx context.Context, tx queryExecutor) error {
+		// Memberships before edges: this delete waits for a transaction that
+		// holds a membership row, and the edge delete that follows then sees
+		// the edge that transaction committed.
+		if _, err := tx.Exec(ctx, deleteUserMembershipsStmt, projectID, userID); err != nil {
+			return wrapError(err)
+		}
 		rsi := newResourceScopeStatements(tx)
 		edges := newAuthzMembershipEdgeStatements(tx)
 		if err := authz.UserDeleted(ctx, &rsi, &edges, projectID, userID); err != nil {
 			return err
-		}
-		if _, err := tx.Exec(ctx, deleteUserMembershipsStmt, projectID, userID); err != nil {
-			return wrapError(err)
 		}
 		tag, err := tx.Exec(ctx, deleteUserStmt, projectID, userID)
 		if err != nil {

@@ -150,7 +150,7 @@ const (
 // there or enters one they have. The two are kept apart on purpose. The token
 // describes what the form asks for, for password managers; choosing decides
 // whether the project's password policy bounds the field
-// ([FlowStateMachineRuntime.applyPasswordPolicy]). Neither follows the other,
+// ([flowengine.Runtime.applyPasswordPolicy]). Neither follows the other,
 // and dispatch decides what the engine does with the value on its own terms.
 type passwordPurpose struct {
 	autocomplete string
@@ -208,7 +208,8 @@ type FlowFieldValidation struct {
 	// Const, when non-nil, pins the property to a fixed value (JSON
 	// Schema `const`) of any type — e.g. a must-accept checkbox uses
 	// `const: true`. A differing submission is reported as
-	// [FlowFieldValidationRuleFormat].
+	// [FlowFieldValidationRuleFormat], or [FlowFieldValidationRuleRequired]
+	// for an unticked must-accept checkbox.
 	Const any
 }
 
@@ -302,7 +303,7 @@ func (e FlowFieldValidationErrors) StepError() string {
 }
 
 // FlowFieldPassword is the reserved field a flow collects a password in.
-const FlowFieldPassword = authMethodPrefix + "password"
+const FlowFieldPassword = AuthMethodPrefix + AuthMethodPassword
 
 // PasswordPolicyStepError renders a password policy violation for a flow
 // step: one field-validation key per failed rule on the password field

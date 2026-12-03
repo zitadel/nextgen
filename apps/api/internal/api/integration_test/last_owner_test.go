@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -29,22 +30,22 @@ func TestLastProjectOwner(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeleteUserByID(t.Context(), api.DeleteUserByIDParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
-		conflict, ok := resp.(*api.DeleteUserByIDConflict)
+		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
 
-		got, err := f.platformClient.GetUserByID(t.Context(), api.GetUserByIDParams{UserID: api.UserID(userID)})
+		got, err := f.platformClient.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 
 		other := harness.CreateUserWithTeam(t, f.platform.ID)
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpsertAuthzMembershipEdge(
 			t.Context(), domain.NewUserTeamMembershipEdge(f.platform.ID, team.ID, other)))
-		resp, err = f.platformClient.DeleteUserByID(t.Context(), api.DeleteUserByIDParams{UserID: api.UserID(userID)})
+		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.DeleteUserByIDNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("an admin grant does not stand in for an owner", func(t *testing.T) {
@@ -55,9 +56,9 @@ func TestLastProjectOwner(t *testing.T) {
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(harness.CreateUserWithTeam(t, f.platform.ID), api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUserByID(t.Context(), api.DeleteUserByIDParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
-		conflict, ok := resp.(*api.DeleteUserByIDConflict)
+		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
 	})
@@ -71,7 +72,7 @@ func TestLastProjectOwner(t *testing.T) {
 		grantID := createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
 
 		resp, err := f.customerClient.DeleteGrant(t.Context(), api.DeleteGrantParams{
-			ID:        grantID,
+			GrantID:   grantID,
 			ProjectID: api.ProjectID(f.customer.ID),
 		})
 		require.NoError(t, err)
@@ -86,9 +87,72 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUserByID(t.Context(), api.DeleteUserByIDParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.DeleteUserByIDNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
+	})
+
+	t.Run("removing the last member of an owning team is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		addTeamMember(t, f.platformClient, team.ID, userID)
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+
+		membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, userID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.MembershipStatusActive, membership.Status)
+	})
+
+	t.Run("two removals at once leave one active member", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		members := []string{platformMember(t, f.platform.ID), platformMember(t, f.platform.ID)}
+		for _, userID := range members {
+			addTeamMember(t, f.platformClient, team.ID, userID)
+		}
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		var wg sync.WaitGroup
+		responses := make([]api.DeleteTeamMembershipRes, len(members))
+		for i, userID := range members {
+			wg.Go(func() {
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				assert.NoError(t, err)
+				responses[i] = resp
+			})
+		}
+		wg.Wait()
+
+		var removed, refused, active int
+		for i, resp := range responses {
+			switch resp.(type) {
+			case *api.DeleteTeamMembershipNoContent:
+				removed++
+			case *api.DeleteTeamMembershipConflict:
+				refused++
+			default:
+				t.Errorf("unexpected answer: %s", helpers.MustMarshal(t, resp))
+			}
+			membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, members[i])
+			require.NoError(t, err)
+			if membership.Status == domain.MembershipStatusActive {
+				active++
+			}
+		}
+		assert.Equal(t, 1, removed)
+		assert.Equal(t, 1, refused)
+		assert.Equal(t, 1, active)
 	})
 
 	t.Run("deleting an owning team stays team.owns_project", func(t *testing.T) {
@@ -98,9 +162,9 @@ func TestLastProjectOwner(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeleteTeam(t.Context(), api.DeleteTeamParams{TeamID: api.TeamID(team.ID)})
+		resp, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		conflict, ok := resp.(*api.DeleteTeamConflict)
+		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
 	})
@@ -111,6 +175,11 @@ type lastOwnerFixture struct {
 	customer       *domain.Project
 	platformClient *helpers.ApiClient
 	customerClient *helpers.ApiClient
+	// operatorClient is a platform operator's Console session: the one who
+	// deletes a customer's account or adds to a customer's owning team, since
+	// the platform project's own admins do not cover what those accounts hold
+	// (ADR 094 §4, §7).
+	operatorClient *helpers.ApiClient
 }
 
 func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
@@ -130,7 +199,20 @@ func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
 		customer:       customer,
 		platformClient: platformClient,
 		customerClient: customerClient,
+		operatorClient: operatorSessionClient(t),
 	}
+}
+
+// operatorSessionClient is a client with the Console session of a new
+// platform operator, whose grant ends with the test.
+func operatorSessionClient(t *testing.T) *helpers.ApiClient {
+	t.Helper()
+	operatorID := platformUser(t)
+	grantPlatformOperator(t, operatorID)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)
+	return client
 }
 
 func createLastOwnerTeam(t *testing.T, projectID string, members ...string) *domain.Team {

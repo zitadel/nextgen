@@ -39,12 +39,13 @@ func TestConsoleRuntimeHandlerServesPublicMetadata(t *testing.T) {
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 
-	var payload map[string]string
+	var payload map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
-	assert.Equal(t, map[string]string{
+	assert.Equal(t, map[string]any{
 		"mode":               "standalone",
 		"console_project_id": "proj_first",
 		"publishable_key":    "pk_test",
+		"oauth_enabled":      false,
 	}, payload)
 }
 
@@ -57,7 +58,7 @@ func TestConsoleRuntimeHandlerOmitsAbsentProject(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.JSONEq(t, `{"mode":"standalone"}`, rec.Body.String())
+	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
 }
 
 // The 500 body is deliberately opaque, so the underlying cause has to reach
@@ -211,7 +212,7 @@ func TestStandaloneRuntimeResolverWithoutProject(t *testing.T) {
 	tokens.EXPECT().GetActivePreviewToken(gomock.Any(), gomock.Any()).Times(0)
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Times(0)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
@@ -243,7 +244,7 @@ func TestStandaloneRuntimeResolverReusesPreviewToken(t *testing.T) {
 		GetProjectCrypter(gomock.Any(), project.ID, domain.EncryptionKeyPurposeToken).
 		Return(crypter, nil)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, keys, "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, keys, "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
@@ -271,11 +272,50 @@ func TestStandaloneRuntimeResolverMintsWhenPreviewTokenIsGone(t *testing.T) {
 			return "pk_minted", nil
 		})
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
 	assert.Equal(t, "pk_minted", meta.PublishableKey)
+}
+
+// The bootstrapped platform project is marked as reserved, so the console
+// draws it at its root (D42). An ordinary project, pinned or first-created, is
+// never marked: TestStandaloneRuntimeResolverReusesPreviewToken's document
+// carries no platform_project_id.
+func TestStandaloneRuntimeResolverMarksReservedPlatformProject(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	project := &domain.Project{ID: domain.PlatformProjectID}
+
+	tokens := servicemocks.NewMockTokenService(ctrl)
+	tokens.EXPECT().GetActivePreviewToken(gomock.Any(), project.ID).Return(nil, domain.TokenNotFound())
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("pk_platform", nil)
+
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), domain.PlatformProjectID, false)
+	meta, err := resolve(context.Background())
+
+	require.NoError(t, err)
+	assert.Equal(t, consoleRuntime{
+		Mode:              ConsoleModeStandalone,
+		ConsoleProjectID:  domain.PlatformProjectID,
+		PublishableKey:    "pk_platform",
+		PlatformProjectID: domain.PlatformProjectID,
+	}, meta)
+}
+
+// The server's oauth.enabled reaches the console with or without a project:
+// while it is off no issuer answers, so the console must not show one.
+func TestStandaloneRuntimeResolverCarriesOAuthEnabled(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		ctrl := gomock.NewController(t)
+		tokens := servicemocks.NewMockTokenService(ctrl)
+
+		resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "", enabled)
+		meta, err := resolve(context.Background())
+
+		require.NoError(t, err)
+		assert.Equal(t, consoleRuntime{Mode: ConsoleModeStandalone, OAuthEnabled: enabled}, meta)
+	}
 }
 
 // A lookup that fails for any other reason must not fall through to minting:
@@ -290,7 +330,7 @@ func TestStandaloneRuntimeResolverPropagatesPreviewTokenError(t *testing.T) {
 		Return(nil, domain.ErrInternal(errors.New("db down")))
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Times(0)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	_, err := resolve(context.Background())
 
 	assert.Error(t, err)
@@ -300,7 +340,7 @@ func TestStandaloneRuntimeResolverPropagatesProjectError(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	tokens := servicemocks.NewMockTokenService(ctrl)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{err: errors.New("db down")}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{err: errors.New("db down")}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	_, err := resolve(context.Background())
 
 	assert.Error(t, err)

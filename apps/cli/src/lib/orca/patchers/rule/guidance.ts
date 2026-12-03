@@ -6,8 +6,9 @@
  * setup never clobbers what a developer (or another tool) wrote and a
  * rerun replaces only its own section.
  */
-import { publicCliCommand } from "@/lib/public-cli";
 import type { PatchContext } from "@/lib/orca/patchers/types";
+import { Spelling } from "@/lib/suggestion";
+import { MCP_CONFIG_FILE, MCP_SERVER_NAME, mcpEndpointOf } from "./mcp-client";
 
 const MARKER_BEGIN = "<!-- zitadel:guidance:begin -->";
 const MARKER_END = "<!-- zitadel:guidance:end -->";
@@ -52,8 +53,8 @@ export function removeGuidanceSection(source: string): string {
 
 /** The agent-facing golden path, written into `AGENTS.md`. */
 export function agentsGuidanceSection(ctx: PatchContext): string {
-  const deployDryRun = publicCliCommand("deploy --dry-run", ctx.cliVersion);
-  const deploy = publicCliCommand("deploy", ctx.cliVersion);
+  const deployDryRun = Spelling.at(ctx.cliVersion).command("deploy --dry-run");
+  const deploy = Spelling.at(ctx.cliVersion).command("deploy");
   const movePort = movePortCommand(ctx);
   // WebAuthn ceremonies need an OS-level authenticator, so an agent driving
   // an automated browser stalls on the primary action of a passkey-first
@@ -90,11 +91,19 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
       ? "Your app's own chrome (header navigation, account menus) reads session state with `getSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` from `@zitadel/sdk-next/session` — a no-store client read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses. It returns identity only for 200 with a non-empty `user_id` in this app's project, and signed-out for the backend's canonical `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console's on localhost) or `404/sess.not_found`; any other response is unknown/error, never signed-out. In Server Components, `auth()` from `@zitadel/sdk-next/server` works too, on every page: the request boundary's `matcher` covers every route, which also makes `protectedRoutes` the one list of routes that need a sign-in (a protected route that a narrower `matcher` leaves out stays public). Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load without extra wiring."
       : ctx.framework.id === "nuxt"
         ? "Your app's own chrome (header navigation, account menus) reads session state with the auto-imported `useAuth()` composable — seeded from the server on every render by the scaffolded auth plugin. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so the state is fresh on every page load."
-        : 'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/sessions/me?project_id=<project id>`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.';
+        : ctx.framework.id === "react"
+          ? "Your app's own chrome (header navigation, account menus, route guards) reads session state with the `useSession({ project })` hook from `@zitadel/sdk-react`, passing the handle from `configureZitadel()` — a no-store read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses, shared by every component on the page. Its `status` is `loading`, `authenticated`, `unauthenticated` or `error`; `error` is unknown, never signed-out. Sign-in and sign-out navigate (`postSignInUrl` / `postSignOutUrl`), so chrome re-reads on the next page load; to update in place, call its `refresh()` from `onFlowComplete` or `onSignout`."
+          : 'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/sessions/me?project_id=<project id>`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.';
   // Where sign-in lands is otherwise only in the SDK's type comments, so an
   // app that protects a checkout cannot tell whether the visitor returns to it.
   const returnPathParagraph =
     "After sign-in the login goes to the path in its page's `?next=` parameter, ahead of `post-sign-in-url`, so a visitor a protected route sent to sign in lands back on that route; a page of your own can read `next` to tell them why they must sign in. Set `force-post-sign-in-url` (SDK wrappers: `forcePostSignInUrl`) on a login whose page uses `next` for something else.";
+  // The endpoint is the server's, so a project on the mock server has none.
+  const endpoint = mcpEndpointOf(ctx.server);
+  const mcpParagraph =
+    endpoint === undefined
+      ? ""
+      : `\n\nAn MCP client started in this directory is connected to the project through \`${MCP_CONFIG_FILE}\`, as the server \`${MCP_SERVER_NAME}\`: the server's endpoint ${endpoint}, which offers each operation of the API as a tool and asks the person before a call that deletes, revokes, rolls back or deploys. Claude Code reads the project secret from \`.zitadel/secret\` through the file's \`headersHelper\`, once you trust the folder; the Copilot agent in VS Code sends \`ZITADEL_PROJECT_SECRET\` from the environment it was started in. With a shell, the CLI does the same work and costs the context less.`;
   return `## Authentication (Zitadel)
 
 This app's login is managed by Zitadel. Local config is the source of truth for what the login collects and how sign-in works (step 3 below). The app files setup generated are yours to change, from the pages to the request boundary that protects routes in a server-rendered app: \`doctor\` reports a file you changed as \`edited\`, or as \`adopted\` once you delete its \`zitadel-cli: managed-file\` comment, and \`doctor --fix\` restores only a missing file, never one you changed.
@@ -118,7 +127,7 @@ ${themingParagraph}
 
 ${sessionStateParagraph}
 
-${returnPathParagraph}
+${returnPathParagraph}${mcpParagraph}
 
 Machine-readable dialect (read these before authoring flow or schema edits):
 
@@ -134,8 +143,8 @@ Never edit \`.zitadel/state.json\` (the scaffold state) or \`.zitadel/secret\` (
 
 /** The human-facing summary appended to the app `README.md`. */
 export function readmeGuidanceSection(ctx: PatchContext): string {
-  const deployDryRun = publicCliCommand("deploy --dry-run", ctx.cliVersion);
-  const deploy = publicCliCommand("deploy", ctx.cliVersion);
+  const deployDryRun = Spelling.at(ctx.cliVersion).command("deploy --dry-run");
+  const deploy = Spelling.at(ctx.cliVersion).command("deploy");
   const movePort = movePortCommand(ctx);
   return `## Authentication (Zitadel)
 
@@ -155,7 +164,7 @@ ${deploy}
 
 /** The command that moves the app to another dev port, `<port>` left to fill in. */
 function movePortCommand(ctx: PatchContext): string {
-  return publicCliCommand("setup --dev-port <port>", ctx.cliVersion);
+  return Spelling.at(ctx.cliVersion).command("setup --dev-port '<port>'");
 }
 
 /** Full-file header used when `AGENTS.md` does not exist yet. */

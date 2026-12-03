@@ -339,7 +339,7 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 	byOperation := func(operations, classes []string) []database.Filter[domain.EventField] {
 		return each(domain.EventFieldOperationStatus, keys(operations, classes))
 	}
-	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal"}
+	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal", "policy"}
 	everyClass := []string{"1xx", "2xx", "3xx", "4xx", "5xx"}
 	after := time.Date(2026, 11, 3, 8, 0, 0, 0, time.UTC)
 
@@ -374,6 +374,20 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 			req:   service.ListEventsRequest{FlowID: "flow_1"},
 			lists: one(equal(domain.EventFieldFlowID, "flow_1")),
 		},
+		"one chain": {
+			req:   service.ListEventsRequest{CorrelationID: "chain_1"},
+			lists: one(equal(domain.EventFieldCorrelationID, "chain_1")),
+		},
+		"a login flow beside its chain: the flow reads, the chain is matched": {
+			req:   service.ListEventsRequest{FlowID: "flow_1", CorrelationID: "chain_1"},
+			scans: one(equal(domain.EventFieldFlowID, "flow_1")),
+			match: database.And(equal(domain.EventFieldCorrelationID, "chain_1")),
+		},
+		"a chain beside a session: the chain reads, the session is matched": {
+			req:   service.ListEventsRequest{CorrelationID: "chain_1", SessionID: "sess_1"},
+			scans: one(equal(domain.EventFieldCorrelationID, "chain_1")),
+			match: database.And(equal(domain.EventFieldSessionID, "sess_1")),
+		},
 		"one actor, every category: its index is by category": {
 			req:   service.ListEventsRequest{ActorID: "user_1"},
 			lists: each(domain.EventFieldCategory, everyCategory, equal(domain.EventFieldActorID, "user_1")),
@@ -393,6 +407,24 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 		"one resource in one category": {
 			req:   service.ListEventsRequest{EntityID: "user_2", Categories: []string{"entity"}},
 			lists: each(domain.EventFieldCategory, []string{"entity"}, equal(domain.EventFieldEntityID, "user_2")),
+		},
+		"one user, every category: its index is by category": {
+			req:   service.ListEventsRequest{UserID: "user_2"},
+			lists: each(domain.EventFieldCategory, everyCategory, equal(domain.EventFieldUserID, "user_2")),
+		},
+		"one user's sign-ins: the user in one category": {
+			req:   service.ListEventsRequest{UserID: "user_2", Categories: []string{"auth"}},
+			lists: each(domain.EventFieldCategory, []string{"auth"}, equal(domain.EventFieldUserID, "user_2")),
+		},
+		"a user and an actor: the user reads, the actor is matched": {
+			req:   service.ListEventsRequest{UserID: "user_2", ActorID: "user_1", Categories: []string{"admin"}},
+			scans: each(domain.EventFieldCategory, []string{"admin"}, equal(domain.EventFieldUserID, "user_2")),
+			match: database.And(equal(domain.EventFieldActorID, "user_1")),
+		},
+		"a resource and a user: the resource reads, the user is matched": {
+			req:   service.ListEventsRequest{EntityID: "sess_1", UserID: "user_2", Categories: []string{"session"}},
+			scans: each(domain.EventFieldCategory, []string{"session"}, equal(domain.EventFieldEntityID, "sess_1")),
+			match: database.And(equal(domain.EventFieldUserID, "user_2")),
 		},
 		"the time bounds narrow every range": {
 			req: service.ListEventsRequest{ActorID: "user_1", Categories: []string{"auth"}, CreatedAfter: &after},

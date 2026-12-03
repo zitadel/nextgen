@@ -32,6 +32,18 @@ INSERT INTO authz_assignments (
     @p14, @p15, @p16, @p17
 ) THEN RETURN created_at, updated_at`
 
+	// Served by the principal index on authz_assignments.
+	listActiveAuthzAssignmentsByPrincipalStmt = `
+SELECT id, project_id, catalog_id,
+       principal_type, principal_id, object_type, relation,
+       scope_kind, scope_team_id, scope_resource_id,
+       grantor_type, grantor_id, delegation_id,
+       expires_at, revoked_at, created_at, updated_at
+FROM authz_assignments
+WHERE principal_type = @p1 AND principal_id = @p2
+  AND revoked_at IS NULL
+ORDER BY project_id, created_at, id`
+
 	listActiveAuthzAssignmentsByRelationStmt = `
 SELECT id, project_id, catalog_id,
        principal_type, principal_id, object_type, relation,
@@ -167,6 +179,17 @@ func (s authzAssignmentStatements) ListAuthzAssignments(ctx context.Context, pro
 func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error) {
 	var assignments []*domain.AuthzAssignment
 	err := s.db.Query(ctx, buildStatement(listActiveAuthzAssignmentsByRelationStmt, projectID, objectType, relation).statement(), func(iter *spanner.RowIterator) error {
+		var qErr error
+		assignments, qErr = collectRows(iter, scanAuthzAssignment)
+		return qErr
+	})
+	return assignments, err
+}
+
+// ListActiveAuthzAssignmentsByPrincipal implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	var assignments []*domain.AuthzAssignment
+	err := s.db.Query(ctx, buildStatement(listActiveAuthzAssignmentsByPrincipalStmt, principalType.String(), principalID).statement(), func(iter *spanner.RowIterator) error {
 		var qErr error
 		assignments, qErr = collectRows(iter, scanAuthzAssignment)
 		return qErr
@@ -347,24 +370,25 @@ func owningTeamKey(a *domain.AuthzAssignment) *string {
 
 var _ service.AuthzAssignmentStatements = (*authzAssignmentStatements)(nil)
 
-// ListProjectAdmins implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectAdmins(ctx context.Context, projectID, viewerUserID string, page database.Page[domain.ProjectAdminField]) (*database.ListResult[*domain.ProjectAdminRecord], error) {
-	afterUserID, err := authz.ProjectAdminsCursorUserID(page)
+// ListProjectMembers implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error) {
+	afterUserID, err := authz.ProjectMembersCursorUserID(page)
 	if err != nil {
 		return nil, err
 	}
-	admins, next, err := pagination.Page(page, authz.ProjectAdminSchema, func(limit uint32) ([]*domain.ProjectAdminRecord, error) {
+	relations := domain.ProjectRolesAtLeast(minRelation)
+	members, next, err := pagination.Page(page, authz.ProjectMemberSchema, func(limit uint32) ([]*domain.ProjectMemberRecord, error) {
 		var c statementCompiler
-		authz.WriteProjectAdminSources(&c, spannerAuthzEnv(), projectID, viewerUserID, afterUserID, page.OrderBy.Direction == database.OrderDesc, limit)
-		var sources []authz.ProjectAdminSourceRow
+		authz.WriteProjectMemberSources(&c, spannerAuthzEnv(), projectID, relations, afterUserID, page.OrderBy.Direction == database.OrderDesc, limit)
+		var sources []authz.ProjectMemberSourceRow
 		err := s.db.Query(ctx, c.statement(), func(iter *spanner.RowIterator) error {
 			var qErr error
-			sources, qErr = collectRows(iter, func(row *spanner.Row) (authz.ProjectAdminSourceRow, error) {
+			sources, qErr = collectRows(iter, func(row *spanner.Row) (authz.ProjectMemberSourceRow, error) {
 				var (
-					source   authz.ProjectAdminSourceRow
+					source   authz.ProjectMemberSourceRow
 					teamName spanner.NullString
 				)
-				err := row.Columns(&source.UserID, &source.HomeProjectID, &source.SourceRank, &source.GrantID, &source.TeamID, &teamName)
+				err := row.Columns(&source.UserID, &source.HomeProjectID, &source.SourceRank, &source.GrantID, &source.TeamID, &source.Relation, &teamName)
 				source.TeamName = teamName.StringVal
 				return source, err
 			})
@@ -373,30 +397,30 @@ func (s authzAssignmentStatements) ListProjectAdmins(ctx context.Context, projec
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		return authz.GroupProjectAdminSourcesByUser(sources), nil
+		return authz.GroupProjectMemberSourcesByUser(sources), nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &database.ListResult[*domain.ProjectAdminRecord]{Items: admins, NextCursor: next}, nil
+	return &database.ListResult[*domain.ProjectMemberRecord]{Items: members, NextCursor: next}, nil
 }
 
 // ListProjectsOwnedThroughMember implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, false)
+func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, false)
 }
 
 // ListProjectsLosingLastOwner implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, true)
+func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, true)
 }
 
-func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID string, losing bool) ([]string, error) {
+func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID, teamID string, losing bool) ([]string, error) {
 	var c statementCompiler
 	if losing {
-		authz.WriteProjectsLosingLastOwner(&c, spannerAuthzEnv(), userID)
+		authz.WriteProjectsLosingLastOwner(&c, spannerAuthzEnv(), userID, teamID)
 	} else {
-		authz.WriteProjectsOwnedThroughMember(&c, spannerAuthzEnv(), userID)
+		authz.WriteProjectsOwnedThroughMember(&c, spannerAuthzEnv(), userID, teamID)
 	}
 	var ids []string
 	err := s.db.Query(ctx, c.statement(), func(iter *spanner.RowIterator) error {

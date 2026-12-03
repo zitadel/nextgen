@@ -20,6 +20,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -349,7 +350,7 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 
 	t.Run("registration", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		defResp, err := client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 			ProjectID:      api.ProjectID(project.ID),
 			FlowDefinition: passwordRegisterFlowDefinition(schemaURL),
 		})
@@ -383,11 +384,11 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 				"email":                   jx.Raw(`"policy-register@example.com"`),
 				"x-auth-methods#password": jx.Raw(`"short-pass"`),
 			}),
-		}, api.SubmitFlowStepParams{ID: flowHeaders.Response.ID, Zflow: mustExtractZflow(t, flowHeaders.SetCookie)})
+		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID, Zflow: mustExtractZflow(t, flowHeaders.SetCookie)})
 		require.NoError(t, err)
-		require.IsType(t, &api.SubmitFlowStepBadRequest{}, submitResp, helpers.MustMarshal(t, submitResp))
-		badResp := submitResp.(*api.SubmitFlowStepBadRequest)
-		errVal, errSet := badResp.Response.Step.Error.Get()
+		require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
+		badStep := badRequestStep(t, submitResp)
+		errVal, errSet := badStep.Step.Error.Get()
 		require.True(t, errSet)
 		assert.Equal(t, "error.x-auth-methods#password_min_length", errVal)
 	})
@@ -420,7 +421,7 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 		t.Helper()
 		body, err := json.Marshal(map[string]string{"project_id": project.ID, "purpose": "register"})
 		require.NoError(t, err)
-		resp, raw := postFlow(t, "/flow", body, origin, nil)
+		resp, raw := postFlow(t, "/flows", body, origin, nil)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
 		var opened api.FlowResponse
 		require.NoError(t, opened.UnmarshalJSON(raw), string(raw))
@@ -542,6 +543,27 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	refused := setFrom(previewURL)
 	require.IsType(t, &api.SetUserPasswordBadRequest{}, refused, helpers.MustMarshal(t, refused))
 	assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(refused.(*api.SetUserPasswordBadRequest).Code))
+
+	// The refusal is on record as the policy's decision: the revision, the
+	// failed rule, and the user the call was about, who exists.
+	listed, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(project.ID, 100))
+	require.NoError(t, err)
+	var denials []*domain.Event
+	for _, ev := range listed.Items {
+		if ev.EventType == domain.EventTypePolicyEvaluateDenied {
+			denials = append(denials, ev)
+		}
+	}
+	require.Len(t, denials, 1)
+	assert.Equal(t, domain.EventCategoryPolicy, denials[0].Category)
+	require.NotNil(t, denials[0].UserID)
+	assert.Equal(t, user.ID, *denials[0].UserID)
+	var decision domain.PolicyDecisionPayload
+	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
+	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.NotEmpty(t, decision.RevisionID)
+	assert.EqualValues(t, 12, decision.Violations["min_length"])
+
 	for _, origin := range []string{"", helpers.ConsoleOrigin, primaryOrigin} {
 		assert.IsType(t, &api.SetUserPasswordNoContent{}, setFrom(origin), "Origin %q", origin)
 	}

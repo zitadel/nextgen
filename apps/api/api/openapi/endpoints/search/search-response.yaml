@@ -3,6 +3,8 @@ description: The best matches of each requested type.
 required:
   - results
   - incomplete_types
+  - more_projects
+  - searched_project_ids
 properties:
   results:
     type: array
@@ -17,7 +19,25 @@ properties:
     description: |
       The requested types whose matches are not all in `results`: there were
       more than `limit_per_type`, the text was too short to search that type,
-      or the project holds more of that type than one search reads. Empty when
-      every requested type is complete.
+      a project holds more matches of that type than one search reads, or
+      `more_projects` is true. Empty when every requested type is complete.
     items:
       $ref: search-result-type.yaml
+  more_projects:
+    type: boolean
+    description: |
+      True when a session searched without `project_id` and the person can act
+      on more projects than one search reads: the results come from the
+      newest 10 of them. Search another by naming it in `project_id`. Always
+      false when the request names a project or uses a project secret.
+  searched_project_ids:
+    type: array
+    uniqueItems: true
+    description: |
+      The projects this search read, newest first: the one `project_id`
+      names, the credential's own with a project secret, or the newest the
+      person can act on with a session. Empty when the person can read none.
+      A project not listed here was not searched, so a match there is not in
+      `results`.
+    items:
+      $ref: ../../components/schemas/project-id.yaml

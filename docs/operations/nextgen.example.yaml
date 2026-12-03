@@ -61,6 +61,18 @@ password_hasher:
     # To keep bcrypt as the hashing algorithm instead:
     # algorithm: bcrypt
     # cost: 10
+  # How much hashing runs at once in each server process. A hash is the one
+  # request that is expensive by design, so a burst of sign-ins is bounded
+  # here instead of by the container's memory limit; every replica or
+  # serverless instance has a bound of its own. Every hash takes at least
+  # memory_budget / max_operations of the budget, so cheap algorithms are
+  # still capped in number; a memory-hard hash takes its own size. A hash
+  # that finds no room within max_wait is answered with HTTP 429 and
+  # `Retry-After`, and never counts as a failed sign-in.
+  concurrency:
+    max_operations: 0 # 0 = one per CPU the process may use, following runtime.GOMAXPROCS
+    memory_budget: 0 # bytes; 0 = half the Go memory limit (set from the container's limit) when there is one, else 512 MiB
+    max_wait: 0 # 0 = 1s; any other value needs a unit, such as 2s (a bare 2 is 2ns and refused)
   verifiers:
     - argon2
     - bcrypt
@@ -122,3 +134,66 @@ httpclient:
 session:
   default_ttl: 24h
   max_ttl: 720h # 30 days
+
+# The OAuth 2.0 authorization server of each project: RFC 8414 metadata at
+# /.well-known/oauth-authorization-server/oauth/<project_id> and the endpoints
+# under /oauth/<project_id>. A project's issuer answers only once the release
+# deployed to that origin enables OAuth. Env: NEXTGEN_OAUTH_ENABLED.
+oauth:
+  enabled: false
+  # How long a verifier may cache a project's JWKS (Cache-Control max-age).
+  # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
+  jwks_max_age: 5m
+  # Whether the platform project's issuer serves a client nobody registered,
+  # which presents the URL of its client ID metadata document as its
+  # client_id, as the MCP clients of Claude, ChatGPT, Codex, VS Code and Zed
+  # do. Such a client holds no secret and is asked for consent on every
+  # sign-in. Set to false to admit only the clients of the project's
+  # applications. Env: NEXTGEN_OAUTH_CLIENT_DOCUMENTS.
+  client_documents: true
+  # The hosts whose client documents the platform project's issuer admits.
+  # Empty admits a document from any host. A host is spelled as its client
+  # IDs spell it (lower case, with :port only when they name one) and is
+  # matched whole. A document on a host not listed is never fetched. The list
+  # is deployed at start as the platform project's auth.client.admit policy.
+  # Env: NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS (separated by commas).
+  # client_document_hosts:
+  #   - claude.ai
+  #   - chatgpt.com
+  client_document_hosts: []
+  # The clients the platform project's issuer asks no consent, by client ID:
+  # the deployment's own, such as the Console's and the CLI's. On that issuer
+  # an application's first_party flag decides nothing, since an admin of the
+  # platform project may publish one; every other project's issuer keeps the
+  # flag. Empty asks every client of the platform issuer for consent. A client
+  # with a metadata document is always asked, so none may be listed.
+  # Env: NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS (separated by commas).
+  first_party_clients: []
+
+# Personal access tokens (ADR 095): a person of the platform project creates
+# one for a CI job or an agent, a bearer that acts as them with the scopes it
+# was given, for at most 90 days. Off by default, as oauth.enabled is: off,
+# their operations answer not_implemented and no zpat_ bearer is taken.
+# Env: NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED.
+personal_access_tokens:
+  enabled: false
+
+# The MCP endpoint at /api/v1/mcp (experimental, ADR 092): the API's operations as
+# tools for an AI agent, called with a project secret as the bearer. On by
+# default: it gives a caller what its credential's scopes give it on the API,
+# and nothing more. Env: NEXTGEN_MCP_ENABLED.
+mcp:
+  enabled: true
+
+# Which decisions of the projects' password and sign-up policies are written
+# as events (ADR 093); the client admission policy records none. A policy
+# decides on an operation such as setting a password:
+#   deny  writes policy.evaluate.denied for each operation a policy refuses
+#   all   also writes policy.evaluate.allowed for each one a policy admits
+#   none  writes neither
+# An event is written when the policy decides, separately from the operation,
+# so it can be missing when the database does not answer. The server refuses
+# to start on any other value. Env: NEXTGEN_EVENTS_POLICY_DECISIONS.
+events:
+  policy:
+    decisions: deny

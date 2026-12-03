@@ -2,19 +2,25 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The API reference (docs/design/build/turborepo.md, "Layout"): TypeDoc
+    // compiles what `build` compiles and writes dist/api-docs. Never cached,
+    // so every run prints its whole output.
+    "docs:api": {
+      "cache": false,
+      "dependsOn": ["build"]
+    },
     // The edge spec imports this package's built dist.
+    // The specs run the cases of @zitadel/client-sdk-contract; its typecheck edge
+    // puts their source in the typecheck and test hashes.
     "typecheck": {
-      "dependsOn": ["@zitadel/api-mock#build", "build"]
+      "dependsOn": ["@zitadel/api-mock#build", "build", "@zitadel/client-sdk-contract#typecheck"]
     },
     "build": {
       "dependsOn": ["@zitadel/components#build", "@zitadel/sdk-core#build"]
     },
-    "build-release": {
-      "dependsOn": ["@zitadel/components#build-release", "@zitadel/sdk-core#build-release"]
-    },
     // api-mock serves the Flow API to the specs (test-setup.ts).
     "test": {
-      "dependsOn": ["@zitadel/api-mock#build", "build"]
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/client-sdk-contract#typecheck"]
     }
   }
 }

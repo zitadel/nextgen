@@ -1,6 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { deepMerge, parseJsonObject, setTopLevelJsonKey, stableStringify } from "@/lib/json";
+import {
+  deepMerge,
+  parseJsonObject,
+  setJsonValue,
+  setTopLevelJsonKey,
+  stableStringify,
+  wordOf,
+} from "@/lib/json";
+
+describe("setJsonValue", () => {
+  it("adds a member to a nested object at the document's own indent", () => {
+    const source = `{
+    "mcpServers": {
+        "other": {
+            "type": "http"
+        }
+    }
+}
+`;
+
+    const out = setJsonValue(source, ".mcp.json", ["mcpServers", "zitadel"], { type: "http" });
+
+    expect(out).toBe(`{
+    "mcpServers": {
+        "other": {
+            "type": "http"
+        },
+        "zitadel": {
+            "type": "http"
+        }
+    }
+}
+`);
+  });
+
+  it("creates the objects above the member when the document has none", () => {
+    const out = setJsonValue("{}\n", ".mcp.json", ["mcpServers", "zitadel"], { type: "http" });
+
+    expect(JSON.parse(out)).toEqual({ mcpServers: { zitadel: { type: "http" } } });
+  });
+});
 
 describe("setTopLevelJsonKey", () => {
   it("splices one value and leaves every other byte untouched", () => {
@@ -171,5 +211,17 @@ describe("deepMerge", () => {
     deepMerge(target, patch);
 
     expect([target, patch]).toEqual([{ a: { b: 1 } }, { a: { c: 2 } }]);
+  });
+});
+
+describe("wordOf", () => {
+  it("gives a string as it is, and anything else as the JSON it is", () => {
+    expect(wordOf("a b")).toBe("a b");
+    expect([wordOf(3), wordOf(true), wordOf({ a: 1 }), wordOf([1])]).toEqual([
+      "3",
+      "true",
+      '{"a":1}',
+      "[1]",
+    ]);
   });
 });

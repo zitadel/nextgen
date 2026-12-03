@@ -4,6 +4,8 @@ import {
   RUNTIME_URL,
   _resetRuntimeForTesting,
   getConsoleProjectId,
+  getPlatformProjectId,
+  isOAuthServerEnabled,
   getPublishableKey,
   getRuntime,
   initRuntime,
@@ -200,5 +202,77 @@ describe("getConsoleProjectId", () => {
   it("resolves to an empty id before discovery", () => {
     expect(getRuntime()).toEqual({ mode: "standalone" });
     expect(getConsoleProjectId()).toBe("");
+  });
+});
+
+// The server marks the reserved platform project (D42): the console reads it
+// from the document only, and only as the project it signs in to.
+describe("getPlatformProjectId", () => {
+  it("names the reserved platform project the document marks", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        mode: "standalone",
+        console_project_id: "proj_platform",
+        publishable_key: "pk_test",
+        platform_project_id: "proj_platform",
+      }),
+    );
+    await initRuntime();
+
+    expect(getPlatformProjectId()).toBe("proj_platform");
+  });
+
+  it("names none for an ordinary sign-in project, a self-hoster's only one", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ mode: "standalone", console_project_id: "proj_mine", publishable_key: "pk" }),
+    );
+    await initRuntime();
+
+    expect(getPlatformProjectId()).toBeUndefined();
+    expect(getRuntime()).not.toHaveProperty("platform_project_id");
+  });
+
+  it("reports a document marking another project than it signs in to as a failure", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        mode: "standalone",
+        console_project_id: "proj_mine",
+        platform_project_id: "proj_platform",
+      }),
+    );
+
+    const result = await initRuntime();
+
+    expect(result.ok).toBe(false);
+    expect(getPlatformProjectId()).toBeUndefined();
+  });
+});
+
+// The server's oauth.enabled (ADR 0004 §3, amendment 2026-11-30): kept as the
+// server sends it, off when an older server leaves it out.
+describe("isOAuthServerEnabled", () => {
+  it("keeps the switch the document carries", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ mode: "standalone", console_project_id: "proj_1", oauth_enabled: true }),
+    );
+    await initRuntime();
+
+    expect(isOAuthServerEnabled()).toBe(true);
+    expect(getRuntime()).toMatchObject({ oauth_enabled: true });
+  });
+
+  it("reads a document without the switch as off", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ mode: "standalone", console_project_id: "proj_1" }));
+    await initRuntime();
+
+    expect(isOAuthServerEnabled()).toBe(false);
+  });
+
+  it("reports a switch that is not a boolean as a failure", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ mode: "standalone", console_project_id: "proj_1", oauth_enabled: "yes" }),
+    );
+
+    expect((await initRuntime()).ok).toBe(false);
   });
 });

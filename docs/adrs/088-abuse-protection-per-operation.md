@@ -221,9 +221,13 @@ refuses, never count: an attack must not grow the project's usage.
 
 ## Open questions
 
-1. The send operation's name, and whether starting a flow (`POST /flow`) is
+1. The send operation's name, and whether starting a flow (`POST /flows`) is
    an operation with its own policy.
 2. Whether lists can sit inline in a policy, or only in `protection.json`.
+   Since 2026-12-01 a policy setting can hold a bounded list of strings
+   ([ADR 066](066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)),
+   so inline is possible; whether shared, named lists exist beside it is
+   still open.
 3. Platform attestation (App Attest, Play Integrity) as the bot signal for
    native apps without a browser.
 4. Rules a project writes over signals: when, and in which file.

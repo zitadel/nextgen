@@ -6,7 +6,6 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
@@ -33,7 +32,7 @@ import { Page } from "@/components/layout";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
 
 export const Route = createFileRoute("/_authed/schemas/")({
-  staticData: { scope: "project", nav: { label: "User schemas", order: 4, icon: Braces } },
+  staticData: { scope: "project", nav: { label: "User schemas", order: 5, icon: Braces } },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     const projectId = requireProjectScope(deps.project);
@@ -154,7 +153,6 @@ function SchemaRow({
     >
       <TableCell className={`${RESOURCE_CELL} truncate`}>
         <Link to="/schemas/$schemaId" params={{ schemaId: id }} className={RESOURCE_ROW_LINK}>
-          <Braces aria-hidden strokeWidth={1.5} className={RESOURCE_ROW_ICON} />
           {name}
         </Link>
       </TableCell>

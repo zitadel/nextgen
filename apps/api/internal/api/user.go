@@ -26,6 +26,13 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 		return nil, err
 	}
 
+	if teamID != nil {
+		// A membership in the team confers its roles (ADR 094 §7).
+		if err := h.requireTeamCover(ctx, userAccess, string(params.ProjectID), *teamID); err != nil {
+			return nil, err
+		}
+	}
+
 	user, err := h.userService.CreateUser(ctx, service.CreateUserInput{
 		ProjectID:  string(params.ProjectID),
 		TeamID:     teamID,
@@ -39,12 +46,17 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 	return domainUserToApiUser(user)
 }
 
-func (h *Handler) DeleteUserByID(ctx context.Context, params api.DeleteUserByIDParams) (api.DeleteUserByIDRes, error) {
+// DeleteUser asks admin on the user's project and the cover check: deleting
+// a user locks them out of everything they hold (ADR 094 §4).
+func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (api.DeleteUserRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
-			return &api.DeleteUserByIDNoContent{}, nil
+			return &api.DeleteUserNoContent{}, nil
 		}
+		return nil, err
+	}
+	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 
@@ -56,7 +68,7 @@ func (h *Handler) DeleteUserByID(ctx context.Context, params api.DeleteUserByIDP
 		return nil, err
 	}
 
-	return &api.DeleteUserByIDNoContent{}, nil
+	return &api.DeleteUserNoContent{}, nil
 }
 
 // QueryUsers is the users list (ADR 031, #1300 §2), defaulting to the
@@ -89,7 +101,7 @@ func (h *Handler) QueryUsers(ctx context.Context, req *api.QueryUsersRequest, pa
 	}
 	// The owner team is a different resource under a different permission, so
 	// it is gated on its own rather than folded into the membership check.
-	if input.IncludeLifecycleOwnerTeam && !sessionReads {
+	if input.IncludeLifecycleOwnerTeam && (!sessionReads || !withinCeiling(ctx, "team.read")) {
 		if err := requireTeamRead(ctx); err != nil {
 			return nil, err
 		}
@@ -330,7 +342,7 @@ func userTeamsResponse(teams *service.ListUserTeamsOutput) api.ListUserTeamsResp
 	return res
 }
 
-func (h *Handler) GetUserByID(ctx context.Context, params api.GetUserByIDParams) (api.GetUserByIDRes, error) {
+func (h *Handler) GetUser(ctx context.Context, params api.GetUserParams) (api.GetUserRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
@@ -356,7 +368,7 @@ func (h *Handler) GetUserByID(ctx context.Context, params api.GetUserByIDParams)
 	return domainUserToApiUser(user)
 }
 
-func (h *Handler) PatchUserByID(ctx context.Context, req *api.PatchUserRequest, params api.PatchUserByIDParams) (api.PatchUserByIDRes, error) {
+func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, params api.UpdateUserParams) (api.UpdateUserRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opWrite)
 	if err != nil {
 		return nil, err
@@ -366,6 +378,14 @@ func (h *Handler) PatchUserByID(ctx context.Context, req *api.PatchUserRequest, 
 		ProjectID: projectID,
 		UserID:    string(params.UserID),
 		DryRun:    req.DryRun.Or(false),
+		// Changing what a sign-in identifies the user by is a takeover path:
+		// it asks admin and the cover check, on every project (ADR 094 §4).
+		IdentifierChange: func(ctx context.Context) error {
+			if _, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite); err != nil {
+				return err
+			}
+			return h.requireUserCover(ctx, userAccess, projectID, string(params.UserID))
+		},
 	}
 	if req.Schema.IsSet() {
 		input.SchemaURL = new(req.Schema.Value)
@@ -386,9 +406,9 @@ func (h *Handler) PatchUserByID(ctx context.Context, req *api.PatchUserRequest, 
 	return domainUserToApiUser(user)
 }
 
-// PatchMyUser updates the user of the cookie's session, held to project_id when
+// UpdateMyUser updates the user of the cookie's session, held to project_id when
 // the caller names one (requireSelf).
-func (h *Handler) PatchMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.PatchMyUserParams) (api.PatchMyUserRes, error) {
+func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
@@ -410,8 +430,10 @@ func (h *Handler) PatchMyUser(ctx context.Context, req *api.PatchMyUserRequest, 
 	return domainUserToApiUser(user)
 }
 
+// SetUserPassword sets another user's password: the credential tier, which
+// asks admin on the user's project and the cover check (ADR 094 §4).
 func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordRequest, params api.SetUserPasswordParams) (api.SetUserPasswordRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opWrite)
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
 	if err != nil {
 		return nil, err
 	}
@@ -644,6 +666,10 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
+	case domain.ErrUserPasswordHashingBusy().Code:
+		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches
+		// this far.
+		return errorResponseWithStatusCode(http.StatusTooManyRequests, err)
 	default:
 		return internalErrorResponse(err)
 	}
@@ -679,4 +705,18 @@ func userAttributeFieldPaths(attrs domain.UserAttributesDetails) domain.InvalidF
 		fields = append(fields, string(path))
 	}
 	return domain.InvalidFieldPathsDetails{Fields: fields}
+}
+
+// requireCredentialTier gates a write of another user's sign-in factor (ADR
+// 094 §4): admin on the user's project, then the cover check. It returns the
+// user's project.
+func (h *Handler) requireCredentialTier(ctx context.Context, userID string) (string, error) {
+	projectID, err := h.requireResourceAccess(ctx, userID, userAccess, opAdminWrite)
+	if err != nil {
+		return "", err
+	}
+	if err := h.requireUserCover(ctx, userAccess, projectID, userID); err != nil {
+		return "", err
+	}
+	return projectID, nil
 }

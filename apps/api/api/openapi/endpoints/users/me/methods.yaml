@@ -1,5 +1,6 @@
 get:
   operationId: getMyUser
+  x-zitadel-self: true
   summary: Get my user information
   description: |
     Returns the user signed in to the session that authenticates the request.
@@ -9,11 +10,17 @@ get:
 
     With `project_id`, the user is returned only when the session belongs to
     that project.
+
+    A token issued for the person reads the user too, when it carries
+    `user.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
   tags:
     - Users
   parameters:
     - $ref: ../../../components/parameters/session-project-id.yaml
   security:
+    - oauth2:
+        - user.read
     - sessionCookie: []
   responses:
     '200':
@@ -29,11 +36,16 @@ get:
           schema:
             $ref: ../../../components/error-details.yaml
     '403':
-      description: The session belongs to a different project than `project_id`.
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `user.read`.
+        Ask the person for it.
       content:
         application/json:
           schema:
-            $ref: ../../../components/schemas/errors/sess-project_mismatch.yaml
+            $ref: ../../../components/error-details.yaml
     '404':
       description: The user the session refers to was not found.
       content:
@@ -44,7 +56,8 @@ get:
       $ref: getMyUser-error-response.yaml
 
 patch:
-  operationId: patchMyUser
+  operationId: updateMyUser
+  x-zitadel-self: true
   summary: Update my user information
   description: |
     Partially updates the caller's own schema-defined attributes. The merged
@@ -79,7 +92,7 @@ patch:
         validation.
 
         Merged attributes that fail the schema answer `req.invalid`, as on
-        `PatchUserByID` (`PATCH /users/{user_id}`): `details.details.fields`
+        `updateUser` (`PATCH /users/{user_id}`): `details.details.fields`
         lists the dotted path of every failing field from the request body,
         such as `attributes.address.zip` or `attributes.phones.0.fax`, never the
         rejected values. Fix the fields listed and send the patch again.
@@ -126,4 +139,4 @@ patch:
           schema:
             $ref: ../../../components/error-details.yaml
     default:
-      $ref: patchMyUser-error-response.yaml
+      $ref: updateMyUser-error-response.yaml

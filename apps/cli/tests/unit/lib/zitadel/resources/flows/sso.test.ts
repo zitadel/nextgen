@@ -9,7 +9,7 @@ import type { ConnectionSlug } from "@zitadel/config/idp";
 
 import { RefusedEditError } from "@/lib/zitadel";
 import { SsoGenerator } from "@/lib/zitadel/resources/flows/sso";
-import type { JsonObject, JsonValue } from "@/lib/zitadel/types";
+import type { JsonObject, JsonValue } from "@/lib/zitadel";
 import {
   isJsonArray,
   isJsonObject,
@@ -231,7 +231,6 @@ function withoutDefaultPrimary(flow: JsonObject): JsonObject {
 function flowEndingAt(terminal: string): JsonObject {
   return {
     name: "custom",
-    status: "active",
     user_schema: "https://example.test/u.json",
     purposes: { login: "identifier" },
     steps: [
@@ -967,7 +966,6 @@ describe("SsoGenerator.withProvider", () => {
      */
     const flow = {
       name: "custom",
-      status: "active",
       user_schema: "https://example.test/u.json",
       purposes: { login: "identifier" },
       steps: [

@@ -2,20 +2,40 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // the edge tests import this package's built dist.
-    "typecheck": {
+    // The API reference (docs/design/build/turborepo.md, "Layout"): TypeDoc
+    // compiles what `build` compiles and writes dist/api-docs. Never cached,
+    // so every run prints its whole output.
+    "docs:api": {
+      "cache": false,
       "dependsOn": ["build"]
     },
-    // src/components.ts re-exports the sdk-react wrappers, so tsc reads its
-    // built dist; sdk-react's build waits for components and sdk-core.
+    // The edge tests import this package's built dist. The middleware and
+    // edge specs run the cases of @zitadel/server-sdk-contract, the client edge
+    // spec those of @zitadel/client-sdk-contract; each typecheck edge puts that
+    // package's source in this task's hash.
+    "typecheck": {
+      "dependsOn": [
+        "build",
+        "@zitadel/server-sdk-contract#typecheck",
+        "@zitadel/client-sdk-contract#typecheck"
+      ]
+    },
+    // src/components.ts re-exports the sdk-react wrappers, so the declaration
+    // pass reads its built dist; sdk-react's build waits for components and sdk-core.
     "build": {
       "dependsOn": ["@zitadel/sdk-react#build"]
     },
-    "build-release": {
-      "dependsOn": ["@zitadel/sdk-react#build-release"]
+    "dev": {
+      "dependsOn": ["@zitadel/sdk-react#build"]
     },
     "test": {
-      "dependsOn": ["build"]
+      "dependsOn": [
+        "install-browsers",
+        "@zitadel/api-mock#build",
+        "build",
+        "@zitadel/server-sdk-contract#typecheck",
+        "@zitadel/client-sdk-contract#typecheck"
+      ]
     }
   }
 }

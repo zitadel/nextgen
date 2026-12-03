@@ -1,6 +1,7 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Receipt } from "lucide-react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -13,6 +14,7 @@ import { DOCS_URL } from "@/lib/docs";
 import { THEME_STORAGE_KEY } from "@/theme";
 import { createAppRouter } from "@/router";
 import { server } from "@/test/msw";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -21,6 +23,21 @@ vi.mock("@/auth/session", async (importOriginal) => {
   const { makeTestSession } = await import("@/test/session.fixture");
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
+
+// An add-on with one Settings page, as the hosted cloud's has Billing, Support
+// and Email: the console's own build has none, and then no Settings row (D42).
+vi.mock("@/addon", () => ({
+  addon: {
+    screens: [
+      {
+        path: "/settings/invoices",
+        nav: { label: "Invoices", view: "settings", order: 2, icon: Receipt },
+        Screen: () => <h1>Invoices</h1>,
+      },
+    ],
+    signedOutScreens: [],
+  },
+}));
 
 /**
  * The sidebar lists only screens that exist. Entries come from `staticData.nav`
@@ -35,30 +52,48 @@ vi.mock("@/auth/session", async (importOriginal) => {
 const NAV_ORDER = [
   "Overview",
   "Teams",
+  "Applications",
   "Users",
   "User schemas",
   "Login flows",
   "Branding",
   "Deployments",
   "Authentication",
-  "Logs",
+  "Events",
   "Settings",
 ];
-// What sits above every project: the home, the project's screens (D34), then
-// Settings, a list of its own. Projects stands in
-// for the project's Overview (D35), and the project's own Settings is left
-// out: up here Settings is the account's.
-const ACCOUNT_ORDER = [
+// The root's list (D42) for someone who holds nothing on the platform project:
+// Projects, the spine, then Settings. No project's screens: those are reached
+// by choosing the project.
+const ACCOUNT_ORDER = ["Projects", "Settings"];
+// And for someone who may act on the platform project, the root: its screens
+// are a project's own, between the two. Overview is left out (the root's home
+// is Projects) and its Settings pages join the root's Settings list.
+const PLATFORM_ROOT_ORDER = [
   "Projects",
-  ...NAV_ORDER.filter((name) => name !== "Overview" && name !== "Settings"),
+  "Teams",
+  "Applications",
+  "Users",
+  "User schemas",
+  "Login flows",
+  "Branding",
+  "Deployments",
+  "Authentication",
+  "Events",
   "Settings",
 ];
-// Settings' list: the heading that leads back, then the person's profile.
-const SETTINGS_ORDER = ["Settings", "Profile"];
+// Settings' list: the heading that leads back, then what the add-on adds. The
+// profile is the account menu's, so it is not here.
+const SETTINGS_ORDER = ["Settings", "Invoices"];
+// For someone who may act on the platform project, its own Settings pages
+// come first: that project is the root (D42).
+const PLATFORM_SETTINGS_ORDER = ["Settings", "General", "Members", "Invoices"];
+// The project's Settings list (D40): the heading that leads back, then its pages.
+const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
-//   - the first four have no endpoint at all
+//   - the first three have no endpoint at all
 //   - Sessions was built, but `POST /sessions/query` answers 501 (#699)
-const NEVER_SHOWN = ["App groups", "Applications", "Analytics", "Activity Log", "Sessions"];
+const NEVER_SHOWN = ["App groups", "Analytics", "Activity Log", "Sessions"];
 
 // `GET /users/me/projects` is the authorized-projects query (#1228): what the
 // signed-in person can act on, read with the session cookie.
@@ -71,6 +106,26 @@ const USERS_QUERY = "*/api/v1/users/query";
 const TEAMS_QUERY = "*/api/v1/teams/query";
 // `/settings` lands on the profile, which reads the signed-in person's own record.
 const MY_USER = "*/api/v1/users/me";
+// The reserved platform project (D42): the console signs in to it. Whether its
+// read answers says whether the person may act on it.
+const PLATFORM = "*/api/v1/projects/proj_platform";
+
+/** Makes the signed-in person someone who may act on the platform project. */
+function actsOnPlatform() {
+  server.use(
+    http.get(PLATFORM, () =>
+      HttpResponse.json({
+        id: "proj_platform",
+        name: "Platform",
+        origins: [],
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+        owning_team_id: null,
+      }),
+    ),
+  );
+}
+
 // What the palette asks once something is typed: users, then the other types.
 const SEARCH = "*/api/v1/search";
 interface SearchBody {
@@ -78,7 +133,7 @@ interface SearchBody {
   types: string[];
   limit_per_type: number;
 }
-// Logs reads the project's events, and Overview its newest few.
+// Events reads the project's events, and Overview its newest few.
 const EVENTS = "*/api/v1/events";
 // Overview reads the selected project and what its primary origins serve.
 const PROJECT_1 = "*/api/v1/projects/proj_1";
@@ -86,7 +141,19 @@ const DEPLOYMENTS = "*/api/v1/deployments";
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
   localStorage.clear();
+  _setRuntimeForTesting({
+    mode: "standalone",
+    console_project_id: "proj_platform",
+    publishable_key: "pk_platform",
+    platform_project_id: "proj_platform",
+  });
   server.use(
+    // The person holds nothing on the platform project, as a cloud customer
+    // does: its read is refused, so the root is Projects and Settings.
+    // `actsOnPlatform` makes them someone who may act on it.
+    http.get(PLATFORM, () =>
+      HttpResponse.json({ code: "proj.not_found", message: "Not found" }, { status: 404 }),
+    ),
     http.get(MY_PROJECTS, () =>
       HttpResponse.json({ projects: [{ id: "proj_1", name: "console-dev" }] }),
     ),
@@ -110,7 +177,7 @@ beforeEach(() => {
       }),
     ),
     http.get(DEPLOYMENTS, () => HttpResponse.json({ deployments: [] })),
-    http.get(EVENTS, () => HttpResponse.json({ data: [] })),
+    http.get(EVENTS, () => HttpResponse.json({ events: [] })),
   );
 });
 
@@ -155,18 +222,18 @@ describe("app shell navigation", () => {
     expect(linkedRows).toHaveLength(NAV_ORDER.length);
   });
 
-  it("marks with an arrow the one row that swaps the list for its own", async () => {
+  it("marks with an arrow the rows that swap the list for their own", async () => {
     renderShell();
     await screen.findByRole("link", { name: /^Users/ });
     const nav = within(screen.getByRole("navigation", { name: "Primary" }));
 
-    // Logs opens Logs' list. The project's Settings is a screen beside the
-    // others, whatever it shares a name with.
+    // Events opens Events' list, and the project's Settings its own (D40), as
+    // Settings does above every project.
     const arrowed = nav
       .getAllByRole("link")
       .filter((link) => link.querySelector("[data-opens-list]"))
       .map((link) => link.textContent?.trim());
-    expect(arrowed).toEqual(["Logs"]);
+    expect(arrowed).toEqual(["Events", "Settings"]);
   });
 
   it("draws the home, Projects, in the frame every screen has", async () => {
@@ -188,29 +255,33 @@ describe("app shell navigation", () => {
     expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
 
     // One frame for every screen (D27). Above every project the sidebar lists
-    // the account's screens, and the pill says so rather than naming one.
+    // the root's screens, and the pill says so rather than naming one.
     const nav = within(screen.getByRole("navigation", { name: "Account" }));
-    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(ACCOUNT_ORDER);
+    await waitFor(() =>
+      expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+        ACCOUNT_ORDER,
+      ),
+    );
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "true");
     // One row for Settings: its pages are its own list's, not repeated here.
     expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
-    // It and Logs each open a list of their own, and say so with an arrow.
+    // It opens a list of its own, and says so with an arrow.
     expect(
       nav
         .getAllByRole("link")
         .filter((link) => link.querySelector("[data-opens-list]"))
         .map((link) => link.textContent?.trim()),
-    ).toEqual(["Logs", "Settings"]);
+    ).toEqual(["Settings"]);
     expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Switch project" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent(
       "All projects",
     );
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/projects");
     // Search heads the sidebar, not the bar, where it would sit a row above
     // the list's own search.
     const sidebar = within(document.querySelector('[data-slot="sidebar"]') as HTMLElement);
-    expect(sidebar.getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Search" })).toHaveLength(1);
+    expect(sidebar.getByRole("button", { name: "Search…" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Search…" })).toHaveLength(1);
     expect(screen.getByRole("searchbox", { name: "Search projects" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
@@ -238,7 +309,7 @@ describe("app shell navigation", () => {
     onTestFinished(() => phone.mockRestore());
     renderShell();
     // On a phone the sidebar, and the account row in it, is a sheet opened from the bar.
-    await screen.findByRole("button", { name: "Search" });
+    await screen.findByRole("button", { name: "Search…" });
     // The first is the toggle beside the logo; the second, shadcn's edge rail.
     const [toggle] = screen.getAllByRole("button", { name: "Toggle Sidebar" });
     await userEvent.click(toggle as HTMLElement);
@@ -290,6 +361,13 @@ describe("app shell navigation", () => {
     // (`?status=active`).
     await waitFor(() => expect(router.state.resolvedLocation?.search.next).toMatch(/^\/teams\b/));
     expect(await screen.findByRole("heading", { name: "Continue to Teams" })).toBeInTheDocument();
+    // The root's list holds no row for a project's screen (D42), so Projects,
+    // the page that asks, is the marked one.
+    expect(
+      within(screen.getByRole("navigation", { name: "Account" })).getByRole("link", {
+        name: "Projects",
+      }),
+    ).toHaveAttribute("data-active", "true");
 
     await userEvent.click(await screen.findByRole("link", { name: "Delta" }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
@@ -298,71 +376,20 @@ describe("app shell navigation", () => {
     expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
   });
 
-  it("opens a screen from Projects' list in the project that was selected", async () => {
-    server.use(
-      http.get(MY_PROJECTS, () =>
-        HttpResponse.json({
-          projects: [
-            { id: "proj_1", name: "River" },
-            { id: "proj_2", name: "Delta" },
-          ],
-        }),
-      ),
-    );
-    // Back on Projects from inside River: it stays selected (D36), so the
-    // pill names it and the project's rows open in it without asking.
-    const router = renderShell(scopedPath("/projects", "proj_1"));
-    const nav = within(await screen.findByRole("navigation", { name: "Account" }));
-    const pill = screen.getByRole("button", { name: "Switch project" });
-    await waitFor(() => expect(pill).toHaveTextContent("River"));
-    expect(pill).not.toHaveTextContent("All projects");
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute(
-      "href",
-      scopedPath("/users", "proj_1"),
-    );
+  // The reserved platform project is the root's, for someone who may act on
+  // it (D42). Anyone else is never in it: a URL that names it goes on without.
+  it("drops a selection of the platform project for someone who may not act on it", async () => {
+    const router = renderShell("/users?project=proj_platform");
 
-    await userEvent.click(nav.getByRole("link", { name: "Teams" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
+    // Their only project is selected instead, as for any project they cannot choose.
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
     expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
-  });
-
-  it("asks for a project from Projects' list while none is selected", async () => {
-    server.use(
-      http.get(MY_PROJECTS, () =>
-        HttpResponse.json({
-          projects: [
-            { id: "proj_1", name: "River" },
-            { id: "proj_2", name: "Delta" },
-          ],
-        }),
-      ),
+    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent(
+      "console-dev",
     );
-    const router = renderShell("/projects");
-    const nav = within(await screen.findByRole("navigation", { name: "Account" }));
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/users");
-
-    await userEvent.click(nav.getByRole("link", { name: "Teams" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.search.next).toMatch(/^\/teams\b/));
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
-    expect(await screen.findByRole("heading", { name: "Continue to Teams" })).toBeInTheDocument();
-    // The screen asked for is the marked row, not Projects (D22).
-    expect(nav.getByRole("link", { name: "Teams" })).toHaveAttribute("data-active", "true");
-    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "false");
-
-    await userEvent.click(await screen.findByRole("link", { name: "Delta" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" });
-  });
-
-  it("goes into the only project from Projects' list without asking", async () => {
-    const router = renderShell("/projects");
-    const nav = within(await screen.findByRole("navigation", { name: "Account" }));
-
-    await userEvent.click(nav.getByRole("link", { name: "Users" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
-    expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
   });
 
   it("goes home to Projects from the logo", async () => {
@@ -371,11 +398,15 @@ describe("app shell navigation", () => {
 
     await userEvent.click(screen.getByRole("link", { name: "Home" }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    // The selection rides along, and the pill still names it (D36).
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
-    const pill = await screen.findByRole("button", { name: "Switch project" });
-    await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
-    expect(pill).not.toHaveTextContent("All projects");
+    // Projects is the root's, so it holds the root, not the project left
+    // behind (D44): for someone who may not act on the platform, no selection.
+    // The bar names that root, their projects alone, and no project before it.
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
+    const bar = within(screen.getByRole("navigation", { name: "Context" }));
+    const pill = bar.getByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("All projects"));
+    expect(pill).not.toHaveTextContent("console-dev");
+    expect(bar.queryByRole("link", { name: "All projects" })).not.toBeInTheDocument();
   });
 
   it("does not advertise screens that have no endpoint behind them", async () => {
@@ -396,6 +427,322 @@ describe("app shell navigation", () => {
  * ways in; the list's heading leads back up, and the project pill back into a
  * project (D29).
  */
+// The reserved platform project is the root (D42): for someone who may act on
+// it, its screens are the root's, drawn like any project's with that project
+// selected, and never offered as a project to choose.
+describe("platform root", () => {
+  beforeEach(actsOnPlatform);
+
+  it("lists the platform project's screens at the root, each selecting it", async () => {
+    const router = renderShell("/projects");
+    const nav = within(await screen.findByRole("navigation", { name: "Account" }));
+    await waitFor(() =>
+      expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+        PLATFORM_ROOT_ORDER,
+      ),
+    );
+    // A project's own screens, under a project's names, for the platform project.
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute(
+      "href",
+      scopedPath("/users", "proj_platform"),
+    );
+    expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute(
+      "href",
+      scopedPath("/deployments", "proj_platform"),
+    );
+    // The root's own screens hold the platform too (D44): Projects is opened
+    // with it selected, not the one project, and so are its rows.
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
+    );
+    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      scopedPath("/projects", "proj_platform"),
+    );
+    // The bar names the root, the platform, whose screen this is (D44).
+    const pill = screen.getByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("Platform"));
+    expect(pill).not.toHaveTextContent("console-dev");
+    // None of the platform's rows is marked while the screen is not its own.
+    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "true");
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
+
+    await userEvent.click(nav.getByRole("link", { name: "Users" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    // Still the root's list, with the screen marked, and never a project's.
+    const root = within(await screen.findByRole("navigation", { name: "Account" }));
+    expect(root.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
+    expect(root.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "false");
+    expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
+    // The bar says the root, the platform, and no project beside it (D44).
+    await waitFor(() => expect(pill).toHaveTextContent("Platform"));
+    expect(
+      within(screen.getByRole("navigation", { name: "Context" })).getAllByRole("button"),
+    ).toHaveLength(1);
+  });
+
+  it("offers the platform apart from the projects, checked at the root, never as a recent one", async () => {
+    // A browser that kept the platform project as a recent one, as before D42.
+    localStorage.setItem(
+      RECENT_KEY,
+      JSON.stringify([
+        { id: "proj_platform", name: "Platform" },
+        { id: "proj_1", name: "console-dev" },
+      ]),
+    );
+    const router = renderShell("/users?project=proj_platform");
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("Platform"));
+
+    await userEvent.click(pill);
+    const list = within(await screen.findByRole("listbox"));
+    // Its own section, first, and the row the pill stands for.
+    const own = within(await list.findByRole("group", { name: "Platform" }));
+    const row = own.getByRole("option", { name: /^Platform/ });
+    expect(row.querySelector(".lucide-check")).not.toBeNull();
+    // The projects follow, none of them it, and none checked.
+    const recent = within(list.getByRole("group", { name: "Recent" }));
+    expect(recent.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      expect.stringContaining("console-dev"),
+    ]);
+    expect(recent.getByRole("option").querySelector(".lucide-check")).toBeNull();
+    expect(list.getAllByRole("option", { name: /Platform/ })).toHaveLength(1);
+
+    // Choosing a project keeps the screen, now the project's, under the root.
+    await userEvent.click(recent.getByRole("option", { name: /console-dev/ }));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
+    expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    // Opened from the root, it is remembered; the platform never is.
+    expect(JSON.stringify({ ...localStorage })).toContain("proj_1");
+    await waitFor(() => expect(JSON.stringify({ ...localStorage })).not.toContain("proj_platform"));
+  });
+
+  it("heads a project with the root in the bar, the way back up", async () => {
+    const router = renderShell(scopedPath("/users", "proj_1"));
+    const bar = within(await screen.findByRole("navigation", { name: "Context" }));
+    // Platform / console-dev, as Vercel's bar reads team / project (D44).
+    const up = await bar.findByRole("link", { name: "Platform" });
+    await waitFor(() =>
+      expect(bar.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("console-dev"),
+    );
+
+    // The pill's list checks the project, not the platform.
+    await userEvent.click(bar.getByRole("button", { name: /^Switch project/ }));
+    const list = within(await screen.findByRole("listbox"));
+    const project = await list.findByRole("option", { name: /console-dev/ });
+    expect(project.querySelector(".lucide-check")).not.toBeNull();
+    const platform = list.getByRole("option", { name: /^Platform/ });
+    expect(platform.querySelector(".lucide-check")).toBeNull();
+
+    // Choosing the platform keeps the screen: the root has Users too.
+    await userEvent.click(platform);
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
+    expect(await screen.findByRole("navigation", { name: "Account" })).toBeInTheDocument();
+    expect(bar.queryByRole("link", { name: "Platform" })).not.toBeInTheDocument();
+
+    expect(up).not.toBeInTheDocument();
+
+    // And back in the project, the root's crumb opens Projects, the root's home.
+    await userEvent.click(bar.getByRole("button", { name: /^Switch project/ }));
+    await userEvent.click(
+      await within(await screen.findByRole("listbox")).findByRole("option", {
+        name: /console-dev/,
+      }),
+    );
+    await userEvent.click(await bar.findByRole("link", { name: "Platform" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await waitFor(() =>
+      expect(bar.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform"),
+    );
+  });
+
+  it("opens Projects when the platform is chosen where the root has no such screen", async () => {
+    // A project's Overview: the root has none, its home is Projects (D42).
+    const router = renderShell(scopedPath("/", "proj_1"));
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
+    await userEvent.click(pill);
+    await userEvent.click(
+      await within(await screen.findByRole("listbox")).findByRole("option", {
+        name: /^Platform/,
+      }),
+    );
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    // The platform is the selection then, not the project left behind.
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    await waitFor(() => expect(pill).toHaveTextContent("Platform"));
+  });
+
+  it("lists the platform project's Settings pages in the root's Settings, before the add-on's", async () => {
+    renderShell("/settings/invoices");
+    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    await waitFor(() =>
+      expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+        PLATFORM_SETTINGS_ORDER,
+      ),
+    );
+    expect(nav.getByRole("link", { name: "General" })).toHaveAttribute(
+      "href",
+      scopedPath("/project/general", "proj_platform"),
+    );
+    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute(
+      "href",
+      scopedPath("/project/members", "proj_platform"),
+    );
+    expect(nav.getByRole("link", { name: "Settings: back to Projects" })).toBeInTheDocument();
+  });
+
+  it("draws the platform project's Settings pages under the root's Settings list", async () => {
+    server.use(
+      http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
+      http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
+      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+      http.get("*/api/v1/invitations", () =>
+        HttpResponse.json({ invitations: [], next_page_token: null }),
+      ),
+    );
+    renderShell("/project/members?project=proj_platform");
+
+    // Not the project's Settings list, whose heading leads back to a project.
+    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    await waitFor(() =>
+      expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+        PLATFORM_SETTINGS_ORDER,
+      ),
+    );
+    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute("data-active", "true");
+    expect(screen.queryByRole("navigation", { name: "Project settings" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform");
+  });
+
+  it("opens the platform project's Events under a heading that leads back to Projects", async () => {
+    renderShell("/events?project=proj_platform");
+    const nav = within(await screen.findByRole("navigation", { name: "Events" }));
+    expect(nav.getByRole("link", { name: "Events: back to Projects" })).toHaveAttribute(
+      "href",
+      scopedPath("/projects", "proj_platform"),
+    );
+    expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
+  });
+
+  it("finds the root's screens in search as above every project, never in a project named Platform", async () => {
+    renderShell("/users?project=proj_platform");
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    // Before anything is typed, the root's screens are the root's, named the
+    // platform as the bar names it (D44), and no group names it as a project.
+    const root = within(await dialog.findByRole("group", { name: "Platform" }));
+    expect(await root.findByRole("option", { name: "Teams" })).toBeInTheDocument();
+    expect(dialog.queryByRole("group", { name: /Pages in/ })).not.toBeInTheDocument();
+
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "deploy",
+    );
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual(["Deployments · Platform"]),
+    );
+  });
+
+  it("lists the root's screens beside the selected project's in search", async () => {
+    renderShell(scopedPath("/users", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "deploy",
+    );
+    // The project's first, then the root's, each saying where it is.
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual([
+        "Deployments · console-dev",
+        "Deployments · Platform",
+      ]),
+    );
+  });
+
+  // Its hits read as the root's screen that lists them, and opening one
+  // selects the platform project, as opening any hit selects its project.
+  it("reads a hit in the platform project as the root's and opens it there", async () => {
+    const platformUser = {
+      id: "user_p",
+      schema: "sch_platform",
+      identifier: "ada@zitadel.example",
+      identifier_property: "email",
+      attributes: { email: "ada@zitadel.example" },
+      metadata: { status: "active", created_at: "2026-07-12T09:00:00Z" },
+    };
+    server.use(
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        const hits = [
+          {
+            type: "user",
+            id: "user_p",
+            project_id: "proj_platform",
+            title: "Ada Admin",
+            subtitle: "ada@zitadel.example",
+          },
+          {
+            type: "user",
+            id: "user_1",
+            project_id: "proj_1",
+            title: "Ada Lovelace",
+            subtitle: "ada@acme.example",
+          },
+          { type: "team", id: "team_p", project_id: "proj_platform", title: "Ada's team" },
+        ];
+        return HttpResponse.json({
+          // Whichever types the palette asks for, together or apart.
+          results: hits.filter((hit) => body.types.includes(hit.type)),
+          incomplete_types: [],
+          more_projects: false,
+        });
+      }),
+      http.get("*/api/v1/users/user_p", () => HttpResponse.json(platformUser)),
+      http.get("*/api/v1/schemas/sch_platform", () =>
+        HttpResponse.json({ id: "sch_platform", schema: { title: "Platform user" } }),
+      ),
+      http.get("*/api/v1/users/user_p/passkeys", () => HttpResponse.json({ passkeys: [] })),
+      http.get("*/api/v1/users/user_p/identity_links", () =>
+        HttpResponse.json({ identity_links: [] }),
+      ),
+      http.get("*/api/v1/users/user_p/password", () => HttpResponse.json({})),
+    );
+    const router = renderShell("/projects");
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "ada",
+    );
+
+    // Projects holds the platform (D44), so its hits come first among equal
+    // matches, as the selected project's do (D39).
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual([
+        "Ada Admin · ada@zitadel.example · Users",
+        "Ada's team · Teams",
+        "Ada Lovelace · ada@acme.example · console-dev",
+      ]),
+    );
+    expect(dialog.queryByRole("option", { name: /Platform/ })).not.toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole("option", { name: /^Ada Admin/ }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users/user_p"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform");
+  });
+});
+
 describe("settings view", () => {
   it("shows the project's list and the account dropdown's entry point by default", async () => {
     renderShell();
@@ -404,11 +751,12 @@ describe("settings view", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
     expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
-    // The person heads the menu and opens their profile in account settings.
-    // The selection rides along, so the pill's list still marks the project.
+    // The person heads the menu and opens their profile, apart from the root
+    // Settings (D42). The profile is the root's, so it holds the root, not
+    // the project (D44).
     expect(screen.getByRole("menuitem", { name: /^Test User/ })).toHaveAttribute(
       "href",
-      scopedPath("/settings/profile", "proj_1"),
+      "/account",
     );
     // Settings' own pages are not repeated beside it.
     expect(screen.queryByRole("menuitem", { name: "Profile" })).not.toBeInTheDocument();
@@ -416,15 +764,17 @@ describe("settings view", () => {
   });
 
   it("swaps the project's list for Settings' on a settings URL", async () => {
-    renderShell("/settings");
+    renderShell("/settings/invoices");
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
-    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
-      SETTINGS_ORDER,
+    await waitFor(() =>
+      expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+        SETTINGS_ORDER,
+      ),
     );
-    expect(nav.getByRole("link", { name: "Profile" })).toHaveAttribute("data-active", "true");
+    expect(nav.getByRole("link", { name: "Invoices" })).toHaveAttribute("data-active", "true");
     // A row of the list it is already in opens no other.
     expect(
-      nav.getByRole("link", { name: "Profile" }).querySelector("[data-opens-list]"),
+      nav.getByRole("link", { name: "Invoices" }).querySelector("[data-opens-list]"),
     ).toBeNull();
     // The project's list and the account's are gone rather than sitting
     // underneath it.
@@ -434,12 +784,12 @@ describe("settings view", () => {
   });
 
   it("goes back up to the account's list from the Settings heading", async () => {
-    const router = renderShell("/settings");
+    const router = renderShell("/settings/invoices");
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
-    // A row of the left nav (D13), named for where it leads. One project, so
-    // it is selected here too, and Projects keeps it.
+    // A row of the left nav (D13), named for where it leads. Settings holds
+    // the root, no project, even with one to choose (D44), and so does Projects.
     const heading = nav.getByRole("link", { name: "Settings: back to Projects" });
-    expect(heading).toHaveAttribute("href", scopedPath("/projects", "proj_1"));
+    expect(heading).toHaveAttribute("href", "/projects");
 
     await userEvent.click(heading);
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
@@ -449,17 +799,17 @@ describe("settings view", () => {
     );
   });
 
-  it("keeps the bar in Settings, its pill on the selected project", async () => {
-    const router = renderShell("/settings");
+  it("keeps the bar in Settings, its pill on the root", async () => {
+    const router = renderShell("/settings/invoices");
     await screen.findByRole("navigation", { name: "Settings" });
 
-    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search…" })).toBeInTheDocument();
     expect(document.querySelector('[data-sidebar="trigger"]')).toBeInTheDocument();
-    // The selection outlives the way up (D36), and the pill's list leads
-    // back into it.
-    const pill = screen.getByRole("button", { name: "Switch project" });
-    await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
-    expect(pill).not.toHaveTextContent("All projects");
+    // Settings is the root's: it holds no project, and the pill names the
+    // root (D44); its list leads into the project.
+    const pill = screen.getByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("All projects"));
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
 
     await userEvent.click(pill);
     const list = within(await screen.findByRole("listbox", { name: "Projects" }));
@@ -472,15 +822,15 @@ describe("settings view", () => {
 });
 
 /**
- * Logs swaps the project's list for its own, as Settings does: the views and
+ * Events swaps the project's list for its own, as Settings does: the views and
  * the filters of that one screen, under a heading that leads back to the
- * project's screens (D30). Logs is inside a project, so the pill still names
+ * project's screens (D30). Events is inside a project, so the pill still names
  * it.
  */
-describe("logs view", () => {
+describe("events view", () => {
   beforeEach(() => {
     server.use(
-      http.get(EVENTS, () => HttpResponse.json({ data: [] })),
+      http.get(EVENTS, () => HttpResponse.json({ events: [] })),
       http.get(`${EVENTS}/evt_1`, () =>
         HttpResponse.json({
           id: "evt_1",
@@ -496,21 +846,21 @@ describe("logs view", () => {
     );
   });
 
-  it("opens Logs' list from the project's Logs row", async () => {
+  it("opens Events' list from the project's Events row", async () => {
     const router = renderShell();
     const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
 
-    await userEvent.click(primary.getByRole("link", { name: "Logs" }));
+    await userEvent.click(primary.getByRole("link", { name: "Events" }));
 
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/events"));
-    expect(await screen.findByRole("navigation", { name: "Logs" })).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Events" })).toBeInTheDocument();
   });
 
-  it("swaps the project's list for Logs' on a logs URL", async () => {
+  it("swaps the project's list for Events' on an events URL", async () => {
     renderShell("/events");
-    const nav = within(await screen.findByRole("navigation", { name: "Logs" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Events" }));
     // The heading back, then the view, chosen from a menu as Vercel's is.
-    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Logs"]);
+    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Events"]);
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
     // The list's filters follow the view, in a group of their own.
     expect(screen.getByRole("group", { name: "Filters" })).toBeInTheDocument();
@@ -519,20 +869,20 @@ describe("logs view", () => {
     expect(screen.queryByRole("link", { name: /^Users/ })).not.toBeInTheDocument();
   });
 
-  it("keeps Logs' list on an event's page", async () => {
+  it("keeps Events' list on an event's page", async () => {
     renderShell("/events/evt_1");
     expect(await screen.findByRole("heading", { name: "user.deleted" })).toBeInTheDocument();
-    const nav = within(screen.getByRole("navigation", { name: "Logs" }));
+    const nav = within(screen.getByRole("navigation", { name: "Events" }));
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
   });
 
-  it("goes back up to the project's list from the Logs heading", async () => {
+  it("goes back up to the project's list from the Events heading", async () => {
     const router = renderShell("/events");
-    const nav = within(await screen.findByRole("navigation", { name: "Logs" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Events" }));
     // A row of the left nav (D13), named for where it leads: the project's
     // landing screen, whichever that is.
-    const heading = nav.getByRole("link", { name: "Logs: back to the project" });
+    const heading = nav.getByRole("link", { name: "Events: back to the project" });
     expect(heading).toHaveAttribute("href", scopedPath("/", "proj_1"));
 
     await userEvent.click(heading);
@@ -541,43 +891,121 @@ describe("logs view", () => {
     expect(
       primary.getAllByRole("listitem").map((li) => within(li).getAllByRole("link")[0]?.textContent),
     ).toEqual(NAV_ORDER);
-    // Logs' filters leave with its list.
+    // Events' filters leave with its list.
     expect(screen.queryByRole("group", { name: "Filters" })).not.toBeInTheDocument();
   });
 
-  it("slides Logs' list in from the right, and the project's back in from the left", async () => {
+  it("slides Events' list in from the right, and the project's back in from the left", async () => {
     renderShell();
     const primary = await screen.findByRole("navigation", { name: "Primary" });
     // The first list drawn stays still.
     expect(primary.parentElement).not.toHaveClass("animate-in");
 
-    await userEvent.click(within(primary).getByRole("link", { name: "Logs" }));
-    const logs = await screen.findByRole("navigation", { name: "Logs" });
-    expect(logs.parentElement).toHaveClass("animate-in", "slide-in-from-right-4");
+    await userEvent.click(within(primary).getByRole("link", { name: "Events" }));
+    const list = await screen.findByRole("navigation", { name: "Events" });
+    expect(list.parentElement).toHaveClass("animate-in", "slide-in-from-right-4");
 
-    await userEvent.click(within(logs).getByRole("link", { name: "Logs: back to the project" }));
+    await userEvent.click(within(list).getByRole("link", { name: "Events: back to the project" }));
     const back = await screen.findByRole("navigation", { name: "Primary" });
     expect(back.parentElement).toHaveClass("animate-in", "slide-in-from-left-4");
   });
 
-  it("keeps the pill on the project, which Logs is inside", async () => {
+  it("keeps the pill on the project, which Events is inside", async () => {
     renderShell("/events");
-    await screen.findByRole("navigation", { name: "Logs" });
+    await screen.findByRole("navigation", { name: "Events" });
 
-    const pill = screen.getByRole("button", { name: "Switch project" });
+    const pill = screen.getByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
     expect(pill).not.toHaveTextContent("All projects");
   });
 
-  it("finds Logs among the project's pages in search, from its own list too", async () => {
+  it("finds Events among the project's pages in search, from its own list too", async () => {
     renderShell("/events");
-    await screen.findByRole("navigation", { name: "Logs" });
+    await screen.findByRole("navigation", { name: "Events" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     // The way to any other screen without going back up first.
-    expect(await dialog.findByRole("option", { name: "Teams" })).toBeInTheDocument();
-    expect(dialog.getByRole("option", { name: "Logs" })).toBeInTheDocument();
+    const pages = within(await dialog.findByRole("group", { name: "Pages in console-dev" }));
+    expect(pages.getByRole("option", { name: "Teams" })).toBeInTheDocument();
+    expect(pages.getByRole("option", { name: "Events" })).toBeInTheDocument();
+  });
+});
+
+/**
+ * A project's Settings swaps the project's list for its own, as the root
+ * Settings swaps the account's (D29, D40): its pages, General and Members,
+ * under a heading that leads back to the project. The root's Settings list
+ * other pages, an add-on's; both open the same way.
+ */
+describe("project settings view", () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
+      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+      http.get("*/api/v1/invitations", () =>
+        HttpResponse.json({ invitations: [], next_page_token: null }),
+      ),
+      http.get("*/api/v1/variables", () => HttpResponse.json({})),
+    );
+  });
+
+  it("opens the project's Settings list from its Settings row, on General", async () => {
+    const router = renderShell();
+    const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
+
+    await userEvent.click(primary.getByRole("link", { name: "Settings" }));
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/project/general"));
+    const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
+    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
+      PROJECT_SETTINGS_ORDER,
+    );
+    expect(nav.getByRole("link", { name: "General" })).toHaveAttribute("data-active", "true");
+    // A row of the list it is already in opens no other.
+    expect(
+      nav.getByRole("link", { name: "Members" }).querySelector("[data-opens-list]"),
+    ).toBeNull();
+    // The project's list is gone rather than sitting underneath it.
+    expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the project's header while moving between its pages", async () => {
+    const router = renderShell(scopedPath("/project/general", "proj_1"));
+    const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
+    expect(await screen.findByLabelText("Project name")).toBeInTheDocument();
+
+    await userEvent.click(nav.getByRole("link", { name: "Members" }));
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/project/members"));
+    expect(await screen.findByRole("region", { name: "Members" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "console-dev" })).toBeInTheDocument();
+    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute("data-active", "true");
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+  });
+
+  it("goes back up to the project's list from the Settings heading", async () => {
+    const router = renderShell(scopedPath("/project/members", "proj_1"));
+    const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
+    // Named for where it leads, as Events' heading is: the project's landing.
+    const heading = nav.getByRole("link", { name: "Settings: back to the project" });
+    expect(heading).toHaveAttribute("href", scopedPath("/", "proj_1"));
+
+    await userEvent.click(heading);
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
+    const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
+    expect(
+      primary.getAllByRole("listitem").map((li) => within(li).getAllByRole("link")[0]?.textContent),
+    ).toEqual(NAV_ORDER);
+  });
+
+  it("keeps the pill on the project whose Settings these are", async () => {
+    renderShell(scopedPath("/project/general", "proj_1"));
+    await screen.findByRole("navigation", { name: "Project settings" });
+
+    const pill = screen.getByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
+    expect(pill).not.toHaveTextContent("All projects");
   });
 });
 
@@ -639,7 +1067,7 @@ describe("team switcher", () => {
 
   it("is absent until a team is open", async () => {
     renderShell();
-    await screen.findByRole("button", { name: "Switch project" });
+    await screen.findByRole("button", { name: /^Switch project/ });
     expect(screen.queryByRole("button", { name: "Switch team" })).not.toBeInTheDocument();
   });
 
@@ -730,7 +1158,7 @@ describe("theme toggle", () => {
   });
   it("names the project from the API rather than a hardcoded label", async () => {
     renderShell();
-    const switcher = await screen.findByRole("button", { name: "Switch project" });
+    const switcher = await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(switcher).toHaveTextContent("console-dev"));
     expect(switcher).not.toHaveTextContent("River");
   });
@@ -750,7 +1178,7 @@ describe("theme toggle", () => {
 describe("project pill", () => {
   /** Opens the list from the pill once it names `name`. */
   async function openList(name: string) {
-    const pill = await screen.findByRole("button", { name: "Switch project" });
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent(name));
     await userEvent.click(pill);
     return { pill, list: await screen.findByRole("listbox", { name: "Projects" }) };
@@ -774,8 +1202,22 @@ describe("project pill", () => {
     );
     renderShell("/users");
 
-    const pill = await screen.findByRole("button", { name: "Switch project" });
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("Granted to me"));
+  });
+
+  it("names itself by what it shows, and its list by what it holds", async () => {
+    server.use(http.get(MY_PROJECTS, RIVER_AND_DELTA));
+    renderShell(scopedPath("/users", "proj_1"));
+
+    const { pill, list } = await openList("River");
+
+    expect(pill).toHaveAccessibleName("Switch project: River");
+    expect(screen.getByRole("dialog", { name: "Projects" })).toContainElement(list);
+    // The rule above the footer is drawn, not announced: a listbox holds only
+    // groups and options.
+    expect(list.querySelector('[data-slot="command-separator"]')).toBeInTheDocument();
+    expect(within(list).queryByRole("separator")).not.toBeInTheDocument();
   });
 
   it("opens on a search field above the selected project, the rest by name, and Projects", async () => {
@@ -1148,7 +1590,7 @@ describe("project pill", () => {
       );
       renderShell("/system");
 
-      const pill = await screen.findByRole("button", { name: "Switch project" });
+      const pill = await screen.findByRole("button", { name: /^Switch project/ });
       await waitFor(() => expect(pill).toHaveTextContent("No projects"));
     } finally {
       errorSpy.mockRestore();
@@ -1166,7 +1608,7 @@ describe("project pill", () => {
 describe("search", () => {
   it("opens from the sidebar and goes to a page", async () => {
     const router = renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
 
     await userEvent.type(
@@ -1180,7 +1622,7 @@ describe("search", () => {
   });
 
   it("toggles with the keyboard shortcut, in Settings too", async () => {
-    renderShell("/settings/profile");
+    renderShell("/settings/invoices");
     await screen.findByRole("navigation", { name: "Settings" });
     await userEvent.keyboard("{Control>}k{/Control}");
     expect(await screen.findByRole("dialog", { name: "Go to" })).toBeInTheDocument();
@@ -1233,7 +1675,7 @@ describe("search", () => {
       }),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const input = dialog.getByPlaceholderText(
       "Go to a page, user, team or project, or run an action",
@@ -1249,7 +1691,7 @@ describe("search", () => {
 
   it("finds Settings' pages by their own name and by the list's", async () => {
     const router = renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const field = dialog.getByPlaceholderText(
       "Go to a page, user, team or project, or run an action",
@@ -1257,22 +1699,31 @@ describe("search", () => {
 
     // The Settings row is a list, not a page, so its pages stand in for it,
     // each marked with the list's name.
-    await userEvent.type(field, "prof");
-    expect(await dialog.findByRole("option", { name: /^Profile/ })).toHaveTextContent("Settings");
+    await userEvent.type(field, "invo");
+    expect(await dialog.findByRole("option", { name: /^Invoices/ })).toHaveTextContent("Settings");
 
-    // The project's own page is called Settings too. What each row says
-    // beneath its name tells them apart, and the project's comes first.
+    // The project's Settings is a list too (D40): its pages stand in for it,
+    // marked Settings and then the project, which is what tells them apart
+    // from the root's Settings page. The project's come first.
     await userEvent.clear(field);
     await userEvent.type(field, "sett");
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
-        "Settings · console-dev",
-        "Profile · Settings",
+        "General · Settings · console-dev",
+        "Members · Settings · console-dev",
+        "Invoices · Settings",
       ]),
     );
-    await userEvent.click(dialog.getByRole("option", { name: /^Profile/ }));
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/settings/profile"));
+    // Profile is the account's, apart from Settings (D42).
+    await userEvent.clear(field);
+    await userEvent.type(field, "prof");
+    const profile = await dialog.findByRole("option", { name: /^Profile/ });
+    expect(profile).toHaveTextContent("Account");
+    expect(profile).not.toHaveTextContent("Settings");
+    await userEvent.click(profile);
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/account"));
   });
 
   it("finds teams on the server and opens one", async () => {
@@ -1299,7 +1750,7 @@ describe("search", () => {
       ),
     );
     const router = renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1311,7 +1762,7 @@ describe("search", () => {
     expect(asked).toContainEqual({ query: "sup", types: ["user"], limit_per_type: 5 });
     expect(asked).toContainEqual({
       query: "sup",
-      types: ["team", "schema", "flow_definition", "idp"],
+      types: ["team", "application", "schema", "flow_definition", "idp"],
       limit_per_type: 5,
     });
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
@@ -1326,7 +1777,7 @@ describe("search", () => {
       }),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
 
     await userEvent.type(
@@ -1359,7 +1810,7 @@ describe("search", () => {
       }),
     );
     const router = renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     // The text is in the identifier, which the row shows under the name.
     await userEvent.type(
@@ -1395,7 +1846,7 @@ describe("search", () => {
       }),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1420,6 +1871,13 @@ describe("search", () => {
         }
         return HttpResponse.json({
           results: [
+            {
+              type: "application",
+              id: "app_1",
+              project_id: "proj_1",
+              title: "Partner Checkout",
+              subtitle: "partner-shop",
+            },
             {
               type: "schema",
               id: "sch_1",
@@ -1447,7 +1905,7 @@ describe("search", () => {
       }),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1456,6 +1914,9 @@ describe("search", () => {
 
     expect(await dialog.findByRole("option", { name: /Partner Staff/ })).toHaveTextContent(
       "partner-user · console-dev",
+    );
+    expect(dialog.getByRole("option", { name: /Partner Checkout/ })).toHaveTextContent(
+      "partner-shop · console-dev",
     );
     expect(dialog.getByRole("option", { name: /partner-sign-in/ })).toHaveTextContent(
       "login · console-dev",
@@ -1468,7 +1929,7 @@ describe("search", () => {
   it("opens the drawers its actions name, over the screen it was opened on", async () => {
     const router = renderShell(scopedPath("/users", "proj_1"));
     for (const action of ["Add team", "Add user"]) {
-      await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
       const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
       await userEvent.type(
         dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1492,7 +1953,7 @@ describe("search", () => {
     // `setup()` is what gives the page a clipboard to write to.
     const user = userEvent.setup();
     renderShell(scopedPath("/users", "proj_1"));
-    await user.click(await screen.findByRole("button", { name: "Search" }));
+    await user.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await user.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1505,6 +1966,38 @@ describe("search", () => {
     // Read inside `waitFor`: the closed palette still settles its typing
     // pause, and a bare await here lets that update land outside act().
     await waitFor(async () => expect(await navigator.clipboard.readText()).toBe("proj_1"));
+  });
+
+  it("copies the id of the project the pill switched to", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderShell(scopedPath("/users", "proj_1"));
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
+    await waitFor(() => expect(pill).toHaveTextContent("River"));
+    await user.click(pill);
+    const list = within(await screen.findByRole("listbox", { name: "Projects" }));
+    await user.click(list.getByRole("option", { name: /Delta/ }));
+    await waitFor(() => expect(pill).toHaveTextContent("Delta"));
+
+    await user.click(screen.getByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await user.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "copy",
+    );
+    await user.click(await dialog.findByRole("option", { name: /Copy project ID/ }));
+
+    expect(await screen.findByText("Project ID copied")).toBeInTheDocument();
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe("proj_2"));
   });
 
   it("lists what was opened from it, until something is typed", async () => {
@@ -1529,7 +2022,7 @@ describe("search", () => {
       ),
     );
     const router = renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     let dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     // Nothing was opened yet.
     expect(dialog.queryByRole("group", { name: "Recent" })).not.toBeInTheDocument();
@@ -1540,7 +2033,7 @@ describe("search", () => {
     await userEvent.click(await dialog.findByRole("option", { name: /Support/ }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search…" }));
     dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const recent = within(await dialog.findByRole("group", { name: "Recent" }));
     expect(recent.getByRole("option", { name: /Support/ })).toBeInTheDocument();
@@ -1579,7 +2072,7 @@ describe("search", () => {
       ),
     );
     const router = renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1592,10 +2085,10 @@ describe("search", () => {
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_9" }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Switch project" })).toHaveTextContent("Zephyr"),
+      expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Zephyr"),
     );
     // The palette names it too, though it is not on the first page.
-    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search…" }));
     expect(
       await within(await screen.findByRole("dialog", { name: "Go to" })).findByText(
         "Pages in Zephyr",
@@ -1631,7 +2124,7 @@ describe("search", () => {
       }),
     );
     renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const field = dialog.getByPlaceholderText(
       "Go to a page, user, team or project, or run an action",
@@ -1685,7 +2178,7 @@ describe("search", () => {
       }),
     );
     renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1697,7 +2190,6 @@ describe("search", () => {
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
         "Login flows · console-dev",
-        "Logs · console-dev",
         "Logistics · console-dev",
         "Logbook · logbook.example.com",
         "Jo Logan · jo@example.com · console-dev",
@@ -1725,7 +2217,7 @@ describe("search", () => {
       ),
     );
     renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1756,7 +2248,7 @@ describe("search", () => {
       ),
     );
     renderShell(scopedPath("/users", "proj_1"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
 
     // The first page is not the projects in use: those come first, then it.
@@ -1778,7 +2270,7 @@ describe("search", () => {
     );
     const router = renderShell();
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
 
     // More projects than one page, nothing to put first: still not none.
@@ -1805,7 +2297,7 @@ describe("search", () => {
       ),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1836,7 +2328,7 @@ describe("search", () => {
     );
     const router = renderShell();
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const field = dialog.getByPlaceholderText(
       "Go to a page, user, team or project, or run an action",
@@ -1848,7 +2340,6 @@ describe("search", () => {
       expect(rows(dialog.getByRole("listbox"))).toEqual([
         "Logbook · proj_7",
         "Login flows · Choose a project",
-        "Logs · Choose a project",
       ]),
     );
 
@@ -1870,7 +2361,7 @@ describe("search", () => {
       ),
     );
     renderShell();
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
@@ -1882,7 +2373,8 @@ describe("search", () => {
     ).toBeInTheDocument();
   });
 
-  it("says a project is needed to find what is in one", async () => {
+  it("at All projects searches the person's projects, and says so when nothing matches", async () => {
+    const asked: (string | null)[] = [];
     // Several to choose from, so `/` lands on Projects with nothing selected.
     server.use(
       http.get(MY_PROJECTS, ({ request }) =>
@@ -1895,10 +2387,14 @@ describe("search", () => {
               ],
         }),
       ),
+      http.post(SEARCH, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
     );
     const router = renderShell();
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     const field = dialog.getByPlaceholderText(
       "Go to a page, user, team or project, or run an action",
@@ -1906,15 +2402,333 @@ describe("search", () => {
 
     // A project's page says that opening it asks for a project (D22).
     await userEvent.type(field, "users");
-    expect(await dialog.findByRole("option", { name: /^Users/ })).toHaveTextContent(
-      "Choose a project",
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual(["Users · Choose a project"]),
     );
 
+    // A person's name: no page is called that, and the server finds nobody by
+    // it here.
     await userEvent.clear(field);
-    await userEvent.type(field, "admin");
-    expect(await dialog.findByText("Nothing matches “admin”")).toBeInTheDocument();
+    await userEvent.type(field, "ada");
+    expect(await dialog.findByText("Nothing matches “ada”")).toBeInTheDocument();
     expect(
-      dialog.getByText("Choose a project to search its users, teams and configuration."),
+      dialog.getByText("Searched users, teams and configuration in every project you can act on."),
     ).toBeInTheDocument();
+    // No project named: the server reads the person's projects (D39).
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((projectId) => projectId === null)).toBe(true);
+  });
+
+  it("at All projects says it read the newest ten of many projects", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+          next_page_token: "page-2",
+        }),
+      ),
+      http.post(SEARCH, () =>
+        HttpResponse.json({ results: [], incomplete_types: ["team"], more_projects: true }),
+      ),
+    );
+    const router = renderShell();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "qqqq",
+    );
+
+    expect(
+      await dialog.findByText(
+        "Searched users, teams and configuration in the newest ten of your projects. Choose a project to search the others.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("at All projects does not claim users were searched for text too short for them", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+      http.post(SEARCH, () =>
+        HttpResponse.json({ results: [], incomplete_types: [], more_projects: false }),
+      ),
+    );
+    const router = renderShell();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "qq",
+    );
+
+    expect(
+      await dialog.findByText(
+        "Searched teams and configuration in every project you can act on. Users are found from three characters.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says beneath its matches that it read the newest ten of many projects", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+          next_page_token: "page-2",
+        }),
+      ),
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        return HttpResponse.json({
+          results: body.types.includes("team")
+            ? [{ type: "team", id: "team_d", project_id: "proj_2", title: "Support" }]
+            : [],
+          incomplete_types: ["team"],
+          more_projects: true,
+        });
+      }),
+    );
+    const router = renderShell();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "supp",
+    );
+
+    expect(await dialog.findByRole("option", { name: /Delta/ })).toBeInTheDocument();
+    expect(
+      await dialog.findByText(
+        "Searched users, teams and configuration in the newest ten of your projects. Choose a project to search the others.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("above every project searches all of them, none of them first", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "console-dev" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+      http.post(SEARCH, async ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        const body = (await request.json()) as SearchBody;
+        return HttpResponse.json({
+          results: body.types.includes("team")
+            ? [
+                { type: "team", id: "team_d", project_id: "proj_2", title: "Support" },
+                { type: "team", id: "team_c", project_id: "proj_1", title: "Support" },
+              ]
+            : [],
+          incomplete_types: [],
+          more_projects: false,
+        });
+      }),
+    );
+    // Projects, opened from console-dev: it holds the root, not the project (D44).
+    renderShell(scopedPath("/projects", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "supp",
+    );
+
+    // No project is selected there, so none ranks first: the server's order.
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual([
+        "Support · Delta",
+        "Support · console-dev",
+      ]),
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((projectId) => projectId === null)).toBe(true);
+  });
+
+  it("across projects asks once per pause for every type", async () => {
+    const asked: SearchBody[] = [];
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+      http.post(SEARCH, async ({ request }) => {
+        asked.push((await request.json()) as SearchBody);
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
+    );
+    const router = renderShell();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    const field = dialog.getByPlaceholderText(
+      "Go to a page, user, team or project, or run an action",
+    );
+
+    // Too short for users: one request without them.
+    await userEvent.type(field, "su");
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(asked[0]?.types).toEqual(["team", "application", "schema", "flow_definition", "idp"]);
+
+    await userEvent.type(field, "pp");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked[1]?.types).toEqual([
+      "user",
+      "team",
+      "application",
+      "schema",
+      "flow_definition",
+      "idp",
+    ]);
+  });
+
+  it("says more may match when a kind has more than the server read", async () => {
+    server.use(
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        if (!body.types.includes("team")) {
+          return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+        }
+        return HttpResponse.json({
+          results: [{ type: "team", id: "team_s", project_id: "proj_1", title: "Support" }],
+          incomplete_types: ["team"],
+          more_projects: false,
+        });
+      }),
+    );
+    renderShell(scopedPath("/teams", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "supp",
+    );
+
+    expect(await dialog.findByRole("option", { name: /Support/ })).toBeInTheDocument();
+    expect(
+      await dialog.findByText("More may match. Type more to narrow it down."),
+    ).toBeInTheDocument();
+  });
+
+  it("says more may match when a narrow grant saw none of what the server read", async () => {
+    server.use(
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        return HttpResponse.json({
+          results: [],
+          incomplete_types: body.types.includes("team") ? ["team"] : [],
+          more_projects: false,
+        });
+      }),
+    );
+    renderShell(scopedPath("/teams", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "qq",
+    );
+
+    expect(await dialog.findByText("Nothing in console-dev matches “qq”")).toBeInTheDocument();
+    expect(dialog.getByText("More may match. Type more to narrow it down.")).toBeInTheDocument();
+  });
+
+  it("inside a project searches that project alone", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.post(SEARCH, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
+    );
+    renderShell(scopedPath("/teams", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "supp",
+    );
+
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((projectId) => projectId === "proj_1")).toBe(true);
+  });
+
+  it("at All projects finds a team in a project and opens it there", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "River" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        return HttpResponse.json({
+          results: body.types.includes("team")
+            ? [
+                { type: "team", id: "team_d", project_id: "proj_2", title: "Support" },
+                // A project the palette has not listed is named by its id.
+                { type: "team", id: "team_x", project_id: "proj_9", title: "Support Desk" },
+              ]
+            : [],
+          incomplete_types: [],
+          more_projects: false,
+        });
+      }),
+      http.get("*/api/v1/teams/team_d", () =>
+        HttpResponse.json({
+          id: "team_d",
+          name: "Support",
+          status: "active",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        }),
+      ),
+    );
+    const router = renderShell();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "supp",
+    );
+
+    // Beneath each: the project it is in.
+    await waitFor(() =>
+      expect(rows(dialog.getByRole("listbox"))).toEqual([
+        "Support · Delta",
+        "Support Desk · proj_9",
+      ]),
+    );
+    await userEvent.click(dialog.getByRole("option", { name: /Delta/ }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_d"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" });
   });
 });

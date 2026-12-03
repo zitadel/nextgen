@@ -55,18 +55,57 @@ func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, pa
 	return teamResponse(team), nil
 }
 
-func (h *Handler) DeleteTeam(ctx context.Context, params api.DeleteTeamParams) (api.DeleteTeamRes, error) {
+func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamParams) (api.DeactivateTeamRes, error) {
 	projectID, err := h.requireTeamDelete(ctx, string(params.TeamID))
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
-			return &api.DeleteTeamNoContent{}, nil
+			return &api.DeactivateTeamNoContent{}, nil
 		}
+		return nil, err
+	}
+	// Deactivating a team ends what its members hold through it (ADR 094 §7).
+	if err := h.requireTeamDeactivation(ctx, projectID, string(params.TeamID)); err != nil {
 		return nil, err
 	}
 	if err := h.teamService.Delete(ctx, projectID, string(params.TeamID)); err != nil {
 		return nil, err
 	}
-	return &api.DeleteTeamNoContent{}, nil
+	return &api.DeactivateTeamNoContent{}, nil
+}
+
+func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), true)
+	if err != nil {
+		return nil, err
+	}
+	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
+		ProjectID: projectID,
+		TeamID:    string(params.TeamID),
+		UserID:    string(req.UserID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.TeamMembership{
+		TeamID:    membership.TeamID,
+		UserID:    membership.UserID,
+		Status:    api.TeamMembershipStatus(membership.Status),
+		CreatedAt: membership.CreatedAt,
+		UpdatedAt: membership.UpdatedAt,
+	}, nil
+}
+
+// DeleteTeamMembership is held to the team rule as adding one is: removing a
+// member ends the roles the team gave them (ADR 094 §7).
+func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), false)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.teamService.RemoveMember(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	return &api.DeleteTeamMembershipNoContent{}, nil
 }
 
 func (h *Handler) QueryTeams(ctx context.Context, req *api.QueryTeamsRequest, params api.QueryTeamsParams) (api.QueryTeamsRes, error) {
@@ -142,6 +181,8 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrTeamUserNotActive().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// Conflict, not forbidden: the caller has the permission, the team's
 	// current state is what refuses.

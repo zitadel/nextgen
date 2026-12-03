@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -28,6 +29,7 @@ type Harness struct {
 
 	httpClient       dependency[*http.Client]
 	testServer       dependency[*httptest.Server]
+	specValidator    dependency[*SpecValidator]
 	hasherFactory    dependency[*crypto.HasherFactory]
 	passwordPolicy   dependency[*service.PasswordPolicy]
 	userCreatePolicy dependency[*service.UserCreatePolicy]
@@ -37,10 +39,31 @@ type Harness struct {
 	joseSigner       dependency[jose.Signer]
 
 	apiServers      dependency[*api.Servers]
+	oauthHandlers   dependency[*oauth.Handlers]
+	runtimeResolver dependency[*service.RuntimeResolver]
 	handler         dependency[*api.Handler]
 	securityHandler dependency[*api.SecurityHandler]
 
 	platformProject dependency[*domain.Project]
+
+	// NoPlatformProject makes the harness a deployment without a platform
+	// project: platform.project_id and platform.bootstrap_project unset, as a
+	// standalone server runs by default. Every service is built without one.
+	NoPlatformProject bool
+	// ReservedPlatformProject makes the platform project the reserved
+	// domain.PlatformProjectID, as platform.bootstrap_project creates it,
+	// instead of a project with a minted id.
+	ReservedPlatformProject bool
+	// NoOperatorsNamed makes the harness a deployment whose platform.operators
+	// is empty, as `zitadel start` makes one. By default the harness names
+	// operators, as the hosted cloud does; tests grant them.
+	NoOperatorsNamed bool
+
+	clientDocumentHost dependency[*ClientDocumentHost]
+	clientDirectory    dependency[*service.ClientDirectory]
+	// clientDocumentProjects are the projects a test opted in to client
+	// documents (AdmitClientDocuments).
+	clientDocumentProjects sync.Map
 
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
@@ -49,16 +72,19 @@ type Harness struct {
 	projectService        dependency[service.ProjectService]
 	flowDefinitionService dependency[service.FlowDefinitionService]
 	userService           dependency[service.UserService]
-	flowStateMachine      dependency[*domain.FlowStateMachineRuntime]
 	teamService           dependency[*service.TeamService]
 	brandingService       dependency[*service.BrandingService]
+	oauthSettingsService  dependency[*service.OAuthSettingsService]
 	releaseService        dependency[service.ReleaseService]
 	deploymentService     dependency[*service.DeploymentService]
 	idpConnectionService  dependency[service.IDPConnectionService]
+	applicationService    dependency[service.ApplicationService]
 	eventService          dependency[*service.EventService]
 	keyService            dependency[service.KeyService]
 	variableService       dependency[service.VariableService]
 	tokenService          dependency[service.TokenService]
+	grantService          dependency[*service.GrantService]
+	invitationService     dependency[*service.InvitationService]
 
 	schemaStore     dependency[domain.JSONSchemaStore]
 	schemaResolver  dependency[*domain.JSONSchemaResolver]

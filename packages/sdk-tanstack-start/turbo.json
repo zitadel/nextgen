@@ -2,20 +2,26 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The edge spec imports this package's built dist.
-    "typecheck": {
+    // The API reference (docs/design/build/turborepo.md, "Layout"): TypeDoc
+    // compiles what `build` compiles and writes dist/api-docs. Never cached,
+    // so every run prints its whole output.
+    "docs:api": {
+      "cache": false,
       "dependsOn": ["build"]
+    },
+    // The edge spec imports this package's built dist, and the middleware and
+    // edge specs run the cases of @zitadel/server-sdk-contract, whose
+    // typecheck edge puts its source in this task's hash.
+    "typecheck": {
+      "dependsOn": ["build", "@zitadel/server-sdk-contract#typecheck"]
     },
     "build": {
       "dependsOn": ["@zitadel/sdk-react#build"]
     },
-    "build-release": {
-      "dependsOn": ["@zitadel/sdk-react#build-release"]
-    },
     "test": {
-      "dependsOn": ["build"]
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
-    // tsup's declaration pass resolves the workspace packages, which need
+    // The declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.
     "dev": {
       "dependsOn": ["@zitadel/sdk-react#build"]

@@ -34,10 +34,33 @@ export function setTopLevelJsonKey(
   key: string,
   value: unknown,
 ): string {
+  return setJsonValue(source, path, [key], value);
+}
+
+/**
+ * {@link setTopLevelJsonKey} for a value under nested keys: `["mcpServers",
+ * "zitadel"]` sets `zitadel` inside the top-level `mcpServers`, creating
+ * `mcpServers` when the document has none. Every key above the last must name
+ * an object or nothing, or the edit throws.
+ *
+ * @param source - The document's text.
+ * @param path - The file's name, for the error.
+ * @param keys - The keys to the value, outermost first; at least one.
+ * @param value - The value to set.
+ * @returns The document's text with the value set.
+ * @throws {Error} When the document is no JSON object, or the edit does not
+ * verify.
+ */
+export function setJsonValue(
+  source: string,
+  path: string,
+  keys: readonly [string, ...string[]],
+  value: unknown,
+): string {
   const parsed = parseJsonObject(source, path);
   const indent = detectIndent(source);
   const compact = indent === 0;
-  const edits = modify(source, [key], value, {
+  const edits = modify(source, [...keys], value, {
     // A compact document gets no formatting, so the value goes in on one line.
     formattingOptions: compact
       ? undefined
@@ -48,16 +71,36 @@ export function setTopLevelJsonKey(
         },
   }).map((edit) =>
     // The library writes a new member as `"key": value`; a compact document has no space there.
-    compact ? { ...edit, content: edit.content.replace(/^(,?"(?:[^"\\]|\\.)*"): /, "$1:") } : edit,
+    {
+      return compact
+        ? { ...edit, content: edit.content.replace(/^(,?"(?:[^"\\]|\\.)*"): /, "$1:") }
+        : edit;
+    },
   );
   const next = applyEdits(source, edits);
 
   const verification = parseJsonObject(next, path);
-  const expected = { ...parsed, [key]: value };
-  if (JSON.stringify(verification) !== JSON.stringify(expected)) {
+  if (JSON.stringify(verification) !== JSON.stringify(withValueAt(parsed, keys, value))) {
     throw new Error(`refusing to write ${path}: the targeted JSON edit did not verify`);
   }
   return next;
+}
+
+/**
+ * @param target - The value to set the value in. It is not changed.
+ * @param keys - The keys to the value, outermost first.
+ * @param value - The value.
+ * @returns `value` when no key is left, else a copy of `target` with `value`
+ * at `keys`, every object on the way copied and a missing one created, as
+ * `modify` does it.
+ */
+function withValueAt(target: unknown, keys: readonly string[], value: unknown): unknown {
+  const [key, ...rest] = keys;
+  if (key === undefined) {
+    return value;
+  }
+  const object = isObject(target) ? target : {};
+  return { ...object, [key]: withValueAt(object[key], rest, value) };
 }
 
 /**
@@ -121,6 +164,16 @@ export function parseJsonOrUndefined(text: string): unknown {
  */
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A JSON value as one word on a command line.
+ *
+ * @param value - The value.
+ * @returns A string as it is, anything else as the JSON it is.
+ */
+export function wordOf(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /**

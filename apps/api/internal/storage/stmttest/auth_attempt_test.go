@@ -3,8 +3,10 @@
 package stmttest
 
 import (
+	"context"
 	"crypto/sha256"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -126,5 +128,111 @@ func TestAuthAttemptStatements_RuntimeSealRoundTrip(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "dep_seal1", got.DeploymentID)
 		assert.Equal(t, "rel_seal1", got.ReleaseID)
+	})
+}
+
+// An attempt keeps the flow that created it and the chain it belongs to,
+// which the handoff exchange joins before it writes its events; one stored
+// without either keeps none.
+func TestAuthAttemptStatements_FlowIDRoundTrip(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		inFlow := &domain.AuthAttempt{ProjectID: projectID, FlowID: "flow_roundtrip1", CorrelationID: "chain_roundtrip1"}
+		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), inFlow))
+		direct := &domain.AuthAttempt{ProjectID: projectID}
+		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), direct))
+
+		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, inFlow.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "flow_roundtrip1", got.FlowID)
+		assert.Equal(t, "chain_roundtrip1", got.CorrelationID, "the chain the exchange and the callback join")
+
+		got, err = d.stmts.GetAuthAttemptByID(t.Context(), projectID, direct.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.FlowID)
+		assert.Empty(t, got.CorrelationID, "an attempt stored without a chain reads back none")
+	})
+}
+
+// TestAuthAttemptStatements_InheritedFactorKeepsItsTime pins what "a recent
+// sign-in" rests on (ADR 095 §5): a factor that comes to an attempt already
+// verified, as a step-up attempt inherits its session's, keeps the time it
+// was verified at, through the attempt and through the exchange. Stamping it
+// as verified now would let whoever holds a session renew its sign-in time
+// without proving anything.
+func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		// Whole microseconds, the least any dialect keeps.
+		signedInAt := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Microsecond)
+
+		t.Run("on the attempt", func(t *testing.T) {
+			inherited := domain.SetAuthFactorPassword(signedInAt)
+			attempt := &domain.AuthAttempt{ProjectID: projectID, Checks: []domain.AuthCheck{inherited}}
+			require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), attempt))
+			t.Cleanup(func() { _ = d.stmts.DeleteAuthAttemptByID(context.Background(), projectID, attempt.ID) })
+			assert.True(t, inherited.GetLastVerifiedAt().Equal(signedInAt), "the factor handed in keeps its time: %s", inherited.GetLastVerifiedAt())
+
+			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			factor, ok := domain.CheckAs[*domain.AuthFactorPassword](got, domain.AuthCheckTypePassword)
+			require.True(t, ok)
+			assert.True(t, factor.GetLastVerifiedAt().Equal(signedInAt), "stored %s, want %s", factor.GetLastVerifiedAt(), signedInAt)
+		})
+
+		t.Run("a factor with no time is verified now", func(t *testing.T) {
+			attempt := &domain.AuthAttempt{ProjectID: projectID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}
+			require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), attempt))
+			t.Cleanup(func() { _ = d.stmts.DeleteAuthAttemptByID(context.Background(), projectID, attempt.ID) })
+
+			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			factor, ok := domain.CheckAs[*domain.AuthFactorPassword](got, domain.AuthCheckTypePassword)
+			require.True(t, ok)
+			assert.WithinDuration(t, time.Now(), factor.GetLastVerifiedAt(), time.Minute)
+		})
+
+		t.Run("through a step-up exchange that proves nothing", func(t *testing.T) {
+			// A session whose person signed in 20 minutes ago.
+			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
+			})
+			session, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
+			require.True(t, session.AuthenticatedAt().Equal(signedInAt), "the session's sign-in time: %s", session.AuthenticatedAt())
+
+			// A step-up attempt inherits the session's factors and is complete
+			// with them, so it exchanges without a new proof.
+			stepUp, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+				a.SessionID = &session.ID
+				a.Checks = make([]domain.AuthCheck, len(session.Factors))
+				for i, factor := range session.Factors {
+					a.Checks[i] = factor
+				}
+			})
+			renewed, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			require.NoError(t, err)
+			require.Equal(t, session.ID, renewed.ID)
+			assert.NotEqual(t, session.TokenID, renewed.TokenID, "the exchange did renew the session's token")
+			assert.True(t, renewed.AuthenticatedAt().Equal(signedInAt), "the sign-in time did not move: %s", renewed.AuthenticatedAt())
+		})
+
+		t.Run("a step-up that verifies a credential again moves it", func(t *testing.T) {
+			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
+			})
+			session, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
+
+			stepUp, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+				a.SessionID = &session.ID
+				a.Checks = []domain.AuthCheck{&domain.AuthFactorPassword{}}
+			})
+			renewed, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			require.NoError(t, err)
+			assert.WithinDuration(t, time.Now(), renewed.AuthenticatedAt(), time.Minute)
+		})
 	})
 }

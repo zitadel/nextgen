@@ -1,7 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { Config } from "@oclif/core";
 import { expect } from "vitest";
+
+import {
+  declaredOf,
+  type LooseNext,
+  type Scope,
+  type Suggest,
+  type SuggestWords,
+  suggesterFor,
+  suggestionWords,
+} from "@/lib/suggestion";
 
 import { cliPackageRoot } from "./oclif-build";
 
@@ -26,6 +37,9 @@ const REFERENCE = JSON.parse(
 
 /** The CLI as a suggestion runs it: `npx @zitadel/cli@<version>` or `zitadel`. */
 const RUNNER = /^(?:@zitadel\/cli(?:@\S+)?|zitadel)$/;
+
+/** The words that ask for help rather than run a command. */
+const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
 
 /** One shell word: unquoted characters, escapes and quoted runs, up to the next blank. */
 const SHELL_WORD = /(?:[^\s'"\\]|\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*")+/g;
@@ -126,6 +140,16 @@ function problemWith(command: string): string | undefined {
     (word, at) => at > runner && ["|", "&&", "||", ";", "<", ">", "2>&1"].includes(word),
   );
   const rest = words.slice(runner + 1, end === -1 ? undefined : end);
+  // Help is oclif's own flag, on the CLI and on every command, so no command lists it.
+  if (rest.length > 0 && HELP.has(rest.at(-1) as string)) {
+    const named = rest.slice(0, -1);
+    return named.length === 0 ||
+      REFERENCE.commands.some(({ id }) => {
+        return id === named.join(" ");
+      })
+      ? undefined
+      : `names no command: ${named.slice(0, 2).join(" ")}`;
+  }
   const reference = REFERENCE.commands
     .filter(({ id }) => id.split(" ").every((part, at) => rest[at] === part))
     .sort((a, b) => b.id.split(" ").length - a.id.split(" ").length)[0];
@@ -146,6 +170,15 @@ function problemWith(command: string): string | undefined {
   return undefined;
 }
 
+/** Every command an envelope suggests, at its top level and in its data. */
+function suggestedBy(envelope: Readonly<{ next_commands?: string[]; data?: unknown }>): string[] {
+  const data = envelope.data as { next_commands?: unknown } | undefined;
+  return [
+    ...(envelope.next_commands ?? []),
+    ...(Array.isArray(data?.next_commands) ? (data.next_commands as string[]) : []),
+  ];
+}
+
 /**
  * Every command an envelope suggests runs as the CLI reads it, and a refusal
  * for want of `--force` says how to get past it. Checked on every spec's
@@ -161,11 +194,7 @@ export function assertRunnableSuggestions(
     data?: unknown;
   }>,
 ): void {
-  const data = envelope.data as { next_commands?: unknown } | undefined;
-  const suggested = [
-    ...(envelope.next_commands ?? []),
-    ...(Array.isArray(data?.next_commands) ? (data.next_commands as string[]) : []),
-  ];
+  const suggested = suggestedBy(envelope);
   for (const command of suggested) {
     expect(problemWith(command), `${where} suggests \`${command}\``).toBeUndefined();
   }
@@ -176,4 +205,126 @@ export function assertRunnableSuggestions(
       `${where}: a refusal for want of --force names no way to pass it`,
     ).toBe(true);
   }
+}
+
+/** The flags that pick which project a run acts on. */
+const SELECTORS: ReadonlySet<string> = new Set(["--server", "--env", "-e", "--env-file"]);
+
+/**
+ * The CLI command a suggestion runs, and every flag it names: `undefined` for
+ * a suggestion that is no command of the CLI's (`npm run dev`), or asks for help.
+ */
+function ownCommand(command: string): { id: string; flags: ReadonlySet<string> } | undefined {
+  const words = shellWords(command);
+  const runner = words.findIndex((word) => RUNNER.test(word));
+  if (runner === -1) {
+    return undefined;
+  }
+  const end = words.findIndex(
+    (word, at) => at > runner && ["|", "&&", "||", ";", "<", ">", "2>&1"].includes(word),
+  );
+  const rest = words.slice(runner + 1, end === -1 ? undefined : end);
+  const reference = REFERENCE.commands
+    .filter(({ id }) => id.split(" ").every((part, at) => rest[at] === part))
+    .sort((a, b) => b.id.split(" ").length - a.id.split(" ").length)[0];
+  if (reference === undefined || HELP.has(rest.at(-1) as string)) {
+    return undefined;
+  }
+
+  return {
+    id: reference.id.replaceAll(" ", ":"),
+    flags: new Set(
+      rest
+        .slice(reference.id.split(" ").length)
+        .filter((word) => word.startsWith("-"))
+        .map((word) => word.split("=")[0] as string),
+    ),
+  };
+}
+
+/**
+ * Every command an envelope suggests aims at the project the run did: it names
+ * the run's `--cwd`, and, for a command that takes an environment, a selector
+ * (`--server`, `--env` or `--env-file`), or it would act on the default
+ * project. A suggestion may name another selector, to aim elsewhere, but never
+ * none. Checked on every spec's `--json` run, for every command, so one that
+ * forgets fails in its own spec.
+ *
+ * @param where - The run, as a failure names it.
+ * @param envelope - What the run printed.
+ * @param ranWith - The whole command line the run was given, scope included.
+ */
+export function assertSuggestionsCarryTheRun(
+  where: string,
+  envelope: Readonly<{ next_commands?: string[]; data?: unknown }>,
+  ranWith: readonly string[],
+): void {
+  const given = new Set(ranWith.map((word) => word.split("=")[0]));
+  const selected = [...SELECTORS].some((flag) => given.has(flag));
+  for (const command of suggestedBy(envelope)) {
+    const own = ownCommand(command);
+    if (own === undefined) {
+      continue;
+    }
+    const declared = declaredOf(own.id, config.findCommand(own.id)).flags;
+    if (given.has("--cwd") && declared.has("cwd")) {
+      expect(own.flags.has("--cwd"), `${where} suggests \`${command}\`, which drops --cwd`).toBe(
+        true,
+      );
+    }
+    if (selected && declared.has("env-file")) {
+      expect(
+        [...own.flags].some((flag) => SELECTORS.has(flag)),
+        `${where} suggests \`${command}\`, which names no environment and so acts on the default project`,
+      ).toBe(true);
+    }
+  }
+}
+
+/** The release the commands a test renders are written for, unless it says otherwise. */
+const SUGGEST_CLI_VERSION = "0.1.0";
+
+const config = await Config.load(cliPackageRoot);
+
+/**
+ * A {@link Suggest} as a run renders its suggestions, against the commands the
+ * CLI really declares: what a command suggests in a test is what it suggests
+ * for a person.
+ *
+ * @param scope - What the run puts back on each command: its directory and environment.
+ * @param cliVersion - The release the commands are written for.
+ * @returns The renderer.
+ */
+export function aSuggest(scope: Scope = {}, cliVersion: string = SUGGEST_CLI_VERSION): Suggest {
+  return suggesterFor(config, scope, cliVersion);
+}
+
+/**
+ * A {@link SuggestWords} as a run renders its suggestions: the words after the
+ * CLI, unquoted, for a result that reports argument lists too.
+ *
+ * @param scope - What the run puts back on each command: its directory and environment.
+ * @returns The renderer.
+ */
+export function aSuggestWords(scope: Scope = {}): SuggestWords {
+  return (next: LooseNext) => {
+    return suggestionWords(next.id, next, declaredOf(next.id, config.findCommand(next.id)), scope);
+  };
+}
+
+/**
+ * A config for a command built in a test: the release it reports is fixed, so
+ * what it renders reads the same on every build, and it finds the CLI's real
+ * commands, which its suggestions are rendered against.
+ *
+ * @param version - The release the run reports.
+ * @returns The config.
+ */
+export function aConfigAt(version: string): Config {
+  return {
+    version,
+    findCommand: (id: string) => {
+      return config.findCommand(id);
+    },
+  } as unknown as Config;
 }

@@ -11,12 +11,13 @@ import {
 import { ApiError, apiErrorMessage } from "@zitadel/api/runtime/fetch";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
+import { Task, TaskStatus } from "@lit/task";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
-import type { ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
+import type { ZlConsent, ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
@@ -33,13 +34,14 @@ import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
-import { createLiquidEngine, localiseFlowErrorKeys } from "./liquid.js";
-import { isHidden, localeFor, type Locale } from "./locales/index.js";
+import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
+import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
+import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
 import { solveSignupPow, stopIfAborted } from "./signup-pow.js";
 import { resolveApi } from "./resolve-api.js";
 import { returnPathFromLocation } from "./return-path.js";
-import { createSanitiser } from "./sanitiser.js";
+import { createSanitiser, type Sanitiser } from "./sanitiser/index.js";
 import { ZitadelSurface } from "./surface.js";
 import type { FlowError, FlowIdentity, LiquidContext } from "./template-context.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
@@ -70,8 +72,8 @@ function isFieldAtom(el: Element): el is FieldAtom {
 /**
  * `<zitadel-login>` — the auth-UI orchestrator.
  *
- * Drives the typed `@zitadel/api` Flow API directly: `POST /flow`
- * starts a flow, `POST /flow/{id}/submit` advances it. Renders each step
+ * Drives the typed `@zitadel/api` Flow API directly: `POST /flows`
+ * starts a flow, `POST /flows/{flow_id}/submit` advances it. Renders each step
  * through LiquidJS, sanitises the output via DOMPurify, and mounts the
  * result inside a real `<form>` element in its Shadow DOM via Lit's
  * `unsafeHTML` directive. Atom CustomEvents (`zl-input` / `zl-submit`)
@@ -112,7 +114,7 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * each of the scaffolded templates, and a page that forgot them would silently
  * restart the flow instead of completing the sign-in.
  *
- * A handle from the URL is not a capability: `GET /flow/{id}` only answers
+ * A handle from the URL is not a capability: `GET /flows/{flow_id}` only answers
  * when the sealed flow cookie names that same id, so an id someone else put
  * there resolves to nothing.
  */
@@ -129,6 +131,34 @@ function flowIdFromLocation(): string {
 
 /** The query parameter the orchestrator reads the flow id from after a provider callback. */
 const FLOW_QUERY_PARAM = "flow";
+
+/**
+ * The query parameter the authorization endpoint sends the browser to the
+ * login page with: the handle of the OAuth authorization request the sign-in
+ * answers.
+ */
+const AUTH_REQUEST_QUERY_PARAM = "auth_request";
+
+/**
+ * The handle of the authorization request this page was opened for, or `""`.
+ * Read from the URL each time it is needed rather than kept from mount: a
+ * restarted flow and a provider's callback both come back to the same URL,
+ * and both still answer the same request.
+ *
+ * The handle is not a capability: the server starts a flow for it only from
+ * the browser that holds the request's cookie, so a handle someone else put
+ * in a link opens nothing.
+ */
+function authRequestFromLocation(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  try {
+    return new URLSearchParams(window.location.search).get(AUTH_REQUEST_QUERY_PARAM) ?? "";
+  } catch {
+    return "";
+  }
+}
 
 /**
  * The page URL the callback sends the browser back to, with this flow's id
@@ -153,6 +183,11 @@ function clearFlowIdFromLocation(): void {
   url.searchParams.delete(FLOW_QUERY_PARAM);
   history.replaceState(history.state, "", url);
 }
+
+/** API error codes the element words itself, by the text key it shows for each. */
+const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
+  "flow.auth_request_invalid": "error.auth_request_invalid",
+};
 
 /** Autocomplete tokens that mark a field's value as a credential. */
 const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-time-code"];
@@ -327,7 +362,7 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Existing flow handle to resume rather than start a new flow. When set,
-   * the orchestrator hits `GET /flow/{id}` instead of `POST /flow` on
+   * the orchestrator hits `GET /flows/{flow_id}` instead of `POST /flows` on
    * mount, so a page reload after a network blip can re-render the same
    * step without losing collected state. A handle that no longer resolves
    * starts a new flow instead, with a console warning.
@@ -410,7 +445,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * partial — each is merged over the built-in dictionary for its language,
    * so a preset like {@link businessLocales} (or a hand-written subset) is
    * directly assignable. The `en` entries also fill whatever another language
-   * has no text for ({@link localeFor}):
+   * has no text for ({@link Translations}):
    *
    * ```ts
    * import { businessLocales } from "@zitadel/components";
@@ -455,7 +490,51 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   private previewRepaint = false;
 
-  private engine: Liquid | null = null;
+  /**
+   * Old values of the properties that changed while detached, replayed on reattach.
+   */
+  private readonly heldChanges = new Map<PropertyKey, unknown>();
+
+  /**
+   * Whether an update was skipped while detached. A load that settles then
+   * asks for an update without naming a property, so {@link heldChanges}
+   * alone would not bring it back on reattach.
+   */
+  private skippedWhileDetached = false;
+
+  /**
+   * What a step renders with: the dictionary for the page's language, the
+   * LiquidJS engine and the sanitiser. Each loads on demand in its own chunk
+   * (the translation the page shows, the engine, and DOMPurify where the
+   * browser has no `setHTML()`), all three at once. The loader shows until they
+   * are there, a change of `lang` or `locales` loads them again, and a load that
+   * fails (a chunk gone after a deploy, say) shows its error until a later
+   * load succeeds ({@link loadError}).
+   */
+  private readonly rendering = new Task(this, {
+    args: () => [this.resolveLanguage(), this.locales] as const,
+    task: async ([language, locales]) => {
+      const translations = Translations.load(language, locales);
+      const [loaded, sanitiser, engine] = await Promise.all([
+        translations,
+        createSanitiser(),
+        createLiquidEngine({ locale: translations.then(({ texts }) => texts) }),
+      ]);
+      return { translations: loaded, engine, sanitiser };
+    },
+    onError: (error) => this.reportError(error),
+  });
+
+  /**
+   * Why the last load of what the page renders with failed, while that is the
+   * latest load: the task's own status, so switching back to a language that
+   * loads clears it without touching the flow's {@link startupError}.
+   *
+   * @returns The message, or `null` when the last load did not fail.
+   */
+  private get loadError(): string | null {
+    return this.rendering.status === TaskStatus.ERROR ? errorMessage(this.rendering.error) : null;
+  }
 
   /**
    * The theme the last commit rendered with. The template output carries the
@@ -465,13 +544,13 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   private lastRenderedTheme: ResolvedTheme | null = null;
 
-  private readonly sanitise = createSanitiser();
-
   /**
-   * Cached compiled tenant template, keyed by source string. Re-rendering on
+   * Cached compiled tenant template, keyed by source string and the engine that
+   * parsed it, whose filters hold its locale. Re-rendering on
    * every `formValues` change otherwise re-parses the same template.
    */
-  private tenantTemplateCache: { source: string; template: Template[] } | null = null;
+  private tenantTemplateCache: { source: string; engine: Liquid; template: Template[] } | null =
+    null;
 
   /**
    * Whether the widget currently owns a same-document history entry (the
@@ -539,8 +618,19 @@ export class ZitadelLogin extends ZitadelSurface {
     return root;
   }
 
+  /**
+   * Updates with what changed while detached ({@link shouldUpdate}).
+   */
   override connectedCallback(): void {
     super.connectedCallback();
+    for (const [name, oldValue] of this.heldChanges) {
+      this.requestUpdate(name, oldValue);
+    }
+    this.heldChanges.clear();
+    if (this.skippedWhileDetached) {
+      this.skippedWhileDetached = false;
+      this.requestUpdate();
+    }
     if (typeof window !== "undefined") {
       window.addEventListener("popstate", this.handlePopState);
     }
@@ -572,11 +662,25 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Resolves the effective locale dictionary for the resolved language, with
-   * the `locales` map merged over the built-in copy ({@link localeFor}).
+   * The texts for the resolved language, with the `locales` map merged over
+   * the built-in copy; bundled English until {@link rendering} has loaded.
+   *
+   * @returns The translations the element renders with.
+   */
+  private resolveTranslations(): Translations {
+    return (
+      this.rendering.value?.translations ??
+      Translations.english(this.resolveLanguage(), this.locales)
+    );
+  }
+
+  /**
+   * The texts for the resolved language, by key.
+   *
+   * @returns The texts of {@link resolveTranslations}.
    */
   private resolveLocale(): Locale {
-    return localeFor(this.resolveLanguage(), this.locales);
+    return this.resolveTranslations().texts;
   }
 
   /**
@@ -592,10 +696,43 @@ export class ZitadelLogin extends ZitadelSurface {
     );
   }
 
-  override willUpdate(changed: PropertyValues<this>): void {
-    if (!this.engine || changed.has("locales") || changed.has("lang")) {
-      this.engine = createLiquidEngine({ locale: this.resolveLocale() });
+  /**
+   * Resolves once the element has rendered with what {@link rendering} loads,
+   * so `await el.updateComplete` sees the step rather than the loader. A
+   * failed load resolves too: it renders as the startup error.
+   *
+   * @returns Whether the update completed without another pending.
+   */
+  protected override async getUpdateComplete(): Promise<boolean> {
+    await super.getUpdateComplete();
+    await this.rendering.taskComplete.catch(() => undefined);
+    return super.getUpdateComplete();
+  }
+
+  /**
+   * Skips an update while the element is detached and holds what changed, so
+   * the next attach updates with every property that changed meanwhile: what
+   * the element loads on demand can finish after it left the page, and
+   * `updated` needs to see the step or value that changed then. Skipping,
+   * rather than pausing, keeps `updateComplete` settling while detached.
+   *
+   * @param changed - The properties that changed, with their old values.
+   * @returns Whether to update now.
+   */
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    if (this.isConnected) {
+      return super.shouldUpdate(changed);
     }
+    for (const [name, oldValue] of changed) {
+      if (!this.heldChanges.has(name)) {
+        this.heldChanges.set(name, oldValue);
+      }
+    }
+    this.skippedWhileDetached = true;
+    return false;
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("previewState") && this.previewState && !this.preview) {
       console.warn(
         `[zitadel-login] preview-state="${this.previewState}" is not a preview state ` +
@@ -734,16 +871,47 @@ export class ZitadelLogin extends ZitadelSurface {
   private async restoreValuesAfterRender(): Promise<void> {
     await this.updateComplete;
     const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
-      "zl-field, zl-select, zl-checkbox, zl-button",
+      "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
     );
     if (atoms) {
       await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
     }
     this.applyValuesToFields();
+    this.syncConsentAllow();
+  }
+
+  /** The consent step's choices of scopes, when the step offers any. */
+  private consentChoices(): ZlConsent[] {
+    if (!this.response?.step.consent) return [];
+    return Array.from(this.shadowRoot?.querySelectorAll<ZlConsent>("zl-consent") ?? []).filter(
+      (consent) => consent.choices.length > 0,
+    );
+  }
+
+  /**
+   * The consent step's choice of scopes, when the step offers one. A template
+   * that renders it more than once keeps the copies in step
+   * ({@link handleAtomEdited}), so the first speaks for all.
+   */
+  private consentChoice(): ZlConsent | null {
+    return this.consentChoices()[0] ?? null;
+  }
+
+  /**
+   * Granting no API scope of a step that offers some is a deny, which has its
+   * own action: allow stays off until the visitor ticks one, and deny is never
+   * held back.
+   */
+  private syncConsentAllow(): void {
+    const consent = this.consentChoice();
+    if (!consent) return;
+    const allow = this.shadowRoot?.querySelector<HTMLElement>('zl-button[action="accept"]');
+    allow?.toggleAttribute("disabled", !consent.allowsGrant);
   }
 
   override render() {
-    if (this.startupError) {
+    const startupError = this.startupError ?? this.loadError;
+    if (startupError) {
       // Same chrome a step renders into (page shell + card), because this is
       // still the login surface — just one that could not start. Without the
       // shell the alert lands bare in the top-left corner of an otherwise
@@ -753,7 +921,7 @@ export class ZitadelLogin extends ZitadelSurface {
       return html`<form class="zl-mount" novalidate>
         <zl-page-shell>
           <zl-card>
-            <zl-alert severity="error">${this.startupError}</zl-alert>
+            <zl-alert severity="error">${startupError}</zl-alert>
           </zl-card>
         </zl-page-shell>
       </form>`;
@@ -761,10 +929,13 @@ export class ZitadelLogin extends ZitadelSurface {
     // `completing` holds the loader through the terminal step: painting a
     // success screen the host immediately navigates away from shows the user
     // two confirmations for one sign-in.
-    if (!this.response || !this.engine || this.completing) {
+    const rendering = this.rendering.value;
+    if (!this.response || !rendering || this.completing) {
       return html`<slot name="loader"></slot>`;
     }
-    const rendered = this.injectAttribution(this.renderStep(this.response.step, this.engine));
+    const rendered = this.injectAttribution(
+      this.renderStep(this.response.step, rendering.engine, rendering.sanitiser),
+    );
     return html`<form
       class="zl-mount"
       part="form"
@@ -794,6 +965,7 @@ export class ZitadelLogin extends ZitadelSurface {
     const identifier = this.response?.step.identifier;
     if (!identifier?.value) return nothing;
     return html`<input
+      id="zl-paired-identifier"
       type="text"
       part="paired-identifier"
       readonly
@@ -903,12 +1075,16 @@ export class ZitadelLogin extends ZitadelSurface {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
       // unhandled promise rejection from `firstUpdated`'s microtask.
-      const { project: cfg, api } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
       let wire: CreateFlow201 | undefined;
       const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
       if (resumeId) {
         try {
-          wire = await getCurrentStep(api, resumeId);
+          wire = await getCurrentStep(client, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
           // the external sign-in, so the browser no longer sends the
@@ -931,12 +1107,14 @@ export class ZitadelLogin extends ZitadelSurface {
               "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
           );
         }
+        const authRequest = authRequestFromLocation();
         const request: CreateFlowBody = {
           project_id: cfg.projectId,
           purpose: this.purpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
+          ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
-        wire = await apiStartFlow(api, request).catch((error: unknown) => {
+        wire = await apiStartFlow(client, request).catch((error: unknown) => {
           throw describeStartError(error, request);
         });
       }
@@ -1133,6 +1311,31 @@ export class ZitadelLogin extends ZitadelSurface {
       { waitForListeners: true },
     );
     if (typeof window === "undefined") return false;
+    return this.navigateTo(target);
+  }
+
+  /**
+   * Navigates the browser to `target` when it resolves to an `http:` or
+   * `https:` URL against the document base; any other scheme (`javascript:`,
+   * `data:`, …) is refused and reported through `zitadel-flow-error`.
+   *
+   * @param target - The server- or app-supplied URL to navigate to.
+   * @returns Whether the browser was sent to `target`.
+   */
+  private navigateTo(target: string): boolean {
+    let allowed = false;
+    try {
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      emit(this, "zitadel-flow-error", {
+        message: "Refused to navigate: the target URL must use http or https.",
+      });
+      return false;
+    }
     window.location.assign(target);
     return true;
   }
@@ -1167,27 +1370,48 @@ export class ZitadelLogin extends ZitadelSurface {
     );
 
     if (typeof window === "undefined") return;
+    const handoffToken = response.handoff_token;
     if (behavior === "redirect" && response.redirect_uri) {
-      window.location.assign(response.redirect_uri);
+      const redirectUri = response.redirect_uri;
+      // The answer to an authorization request carries a code that buys a
+      // token only once the session it is bound to holds the sign-in, so the
+      // handoff is exchanged before the browser leaves for the client. A
+      // refusal carries no handoff and leaves at once. Any other redirect is
+      // the host's own page, which takes the handoff from the event above.
+      if (handoffToken && authRequestFromLocation()) {
+        await this.exchangeThenNavigate(handoffToken, () => redirectUri);
+        return;
+      }
+      this.navigateTo(redirectUri);
       return;
     }
 
-    const handoffToken = response.handoff_token;
     if (behavior === "show" && handoffToken && this.postSignInUrl) {
-      this.loading = true;
-      try {
-        const { project: cfg, api } = resolveApi(
-          this.project,
-          this.projectAttrs,
-          "<zitadel-login>",
-        );
-        await exchangeSession(api, { handoff_token: handoffToken }, { project_id: cfg.projectId });
-        window.location.assign(this.postSignInTarget());
-      } catch (error) {
-        this.handleTransportError(error);
-      } finally {
-        this.loading = false;
-      }
+      await this.exchangeThenNavigate(handoffToken, () => this.postSignInTarget());
+    }
+  }
+
+  /**
+   * Exchanges the handoff for the session, then sends the browser to
+   * `target`: always in that order, since the page it lands on, or the code
+   * it carries there, is good only once the session holds the sign-in. A
+   * failed exchange is reported and the browser stays. `target` is read after
+   * the exchange.
+   */
+  private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
+    this.loading = true;
+    try {
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
+      await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      this.navigateTo(target());
+    } catch (error) {
+      this.handleTransportError(error);
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -1203,7 +1427,7 @@ export class ZitadelLogin extends ZitadelSurface {
     return returnPathFromLocation() ?? this.postSignInUrl;
   }
 
-  private renderStep(step: CreateFlow201Step, engine: Liquid): string {
+  private renderStep(step: CreateFlow201Step, engine: Liquid, sanitiser: Sanitiser): string {
     const tenantSource =
       typeof this.branding?.liquid_template === "string" && this.branding.liquid_template.length > 0
         ? this.branding.liquid_template
@@ -1237,11 +1461,21 @@ export class ZitadelLogin extends ZitadelSurface {
 
     const fields = step.fields ?? [];
     const actions = step.actions ?? [];
+    // Why the flow moved between sign-in and sign-up without being asked, on
+    // the step right after the move. A host that sets the notice's text to ""
+    // in `locales` opts out of it (`Translations.isHidden`). The plain key counts as
+    // well as the variant shown: a built-in translation's variant would
+    // otherwise outlive an English "".
+    const translations = this.resolveTranslations();
+    const notice =
+      step.notice && !translations.isHidden(step.notice)
+        ? stepNotice(step.notice, fields, this.resolveLocale())
+        : undefined;
     const context: LiquidContext = {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: step.texts ?? {},
+        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale()),
       },
       fields,
       actions,
@@ -1253,13 +1487,9 @@ export class ZitadelLogin extends ZitadelSurface {
       // preview renders none at all: the atom starts its ceremony on connect.
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
-      // Why the flow moved between sign-in and sign-up without being asked,
-      // on the step right after the move. A host that sets the notice's text
-      // to "" in `locales` opts out of it ({@link isHidden}).
+      consent: step.consent ?? null,
       messages:
-        step.notice && !isHidden(this.resolveLanguage(), this.locales, step.notice)
-          ? [{ level: "info", text_key: step.notice }]
-          : [],
+        notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),
       errors,
       branding: this.brandingForTemplate(),
@@ -1271,10 +1501,11 @@ export class ZitadelLogin extends ZitadelSurface {
     try {
       if (tenantSource) {
         const compiled =
-          this.tenantTemplateCache?.source === tenantSource
+          this.tenantTemplateCache?.source === tenantSource &&
+          this.tenantTemplateCache.engine === engine
             ? this.tenantTemplateCache.template
             : engine.parse(tenantSource);
-        this.tenantTemplateCache = { source: tenantSource, template: compiled };
+        this.tenantTemplateCache = { source: tenantSource, engine, template: compiled };
         raw = engine.renderSync(compiled, context);
       } else {
         raw = engine.renderFileSync(TEMPLATE_NAMES.default, context);
@@ -1289,7 +1520,7 @@ export class ZitadelLogin extends ZitadelSurface {
     }
 
     const patched = patchMandatoryGates(raw, step, this.resolveLocale());
-    return this.sanitise(patched);
+    return sanitiser.sanitise(patched);
   }
 
   /**
@@ -1415,6 +1646,12 @@ export class ZitadelLogin extends ZitadelSurface {
       if (f.type === "select" && !isAllowedSelectValue(f, value)) continue;
       fields[f.name] = f.type === "date_time" ? localDateTimeToRfc3339(value) : value;
     }
+    // The consent step has no fields: an allow names the granted scopes,
+    // as a list, under `scopes`.
+    const consent = this.consentChoice();
+    if (consent) {
+      fields[CONSENT_SCOPES_FIELD] = consent.formValue.split(" ").filter(Boolean);
+    }
     return fields;
   }
 
@@ -1467,9 +1704,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * in the detail. Also clears stale errors on the edited field.
    */
   private handleAtomEdited = (event: CustomEvent<{ name?: string }>): void => {
+    const atom = event.target;
+    // The consent step's choice, named or not: every copy of it shows the
+    // same grant, and allow follows it.
+    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
+      const edited = atom as ZlConsent;
+      for (const copy of this.consentChoices()) {
+        if (copy !== edited && copy.formValue !== edited.formValue) {
+          copy.formValue = edited.formValue;
+        }
+      }
+      this.syncConsentAllow();
+    }
     const name = event.detail?.name;
     if (!name) return;
-    const atom = event.target;
     if (atom instanceof HTMLElement && isFieldAtom(atom)) {
       this.formValues = { ...this.formValues, [name]: atom.formValue };
     }
@@ -1502,9 +1750,10 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
     // attribute value instead of interpolating into a CSS selector.
-    for (const field of root.querySelectorAll<HTMLElement & { invalid?: boolean; error?: string }>(
-      "zl-field",
-    )) {
+    for (const field of this.fieldAtoms() as (FieldAtom & {
+      invalid?: boolean;
+      error?: string;
+    })[]) {
       if (field.getAttribute("name") !== fieldName || !field.invalid) continue;
       field.invalid = false;
       field.error = "";
@@ -1578,6 +1827,15 @@ export class ZitadelLogin extends ZitadelSurface {
     const submitter = event.submitter as HTMLElement | null;
     const explicit = submitter?.getAttribute?.("action") ?? null;
     const action = explicit ?? this.findPrimaryAction();
+    // Enter reaches here past a disabled allow: granting no API scope is a
+    // deny, and the server refuses it as an allow. The visitor is taken to
+    // the choice, which says why, rather than left with a key that did
+    // nothing.
+    const consent = this.consentChoice();
+    if (action === "accept" && consent?.allowsGrant === false) {
+      void consent.showChoice();
+      return;
+    }
     void this.submit(action);
   };
 
@@ -1659,6 +1917,14 @@ export class ZitadelLogin extends ZitadelSurface {
   private moveFocusToFirstField(fieldsOnly = false): void {
     const root = this.shadowRoot;
     if (!root) return;
+    // The consent step puts focus on what is asked, never on a button: the
+    // Enter that sent the password must not also be the one that lets a
+    // client in. `<zl-consent>` takes the focus on its summary.
+    const consent = root.querySelector<HTMLElement>("zl-consent");
+    if (consent) {
+      if (!fieldsOnly) consent.focus();
+      return;
+    }
     const focusables = fieldsOnly
       ? this.fieldAtoms()
       : Array.from(
@@ -1701,8 +1967,8 @@ export class ZitadelLogin extends ZitadelSurface {
     if (this.signupCeremony === ceremony && this.signupProof) return;
     const controller = new AbortController();
     const prepare = async (): Promise<void> => {
-      const { api } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-      const fresh = await getCurrentStep(api, flowId);
+      const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+      const fresh = await getCurrentStep(client, flowId);
       stopIfAborted(controller.signal);
       // A flow that moved on, or a server that stopped asking, needs no proof.
       const gate = fresh.step.name === step.name ? fresh.step.gates.signup_pow : undefined;
@@ -1766,7 +2032,7 @@ export class ZitadelLogin extends ZitadelSurface {
           ? { sso_provider_id: ssoProviderId, return_target: returnTargetFor(id) }
           : {}),
       };
-      const { api } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+      const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
       // A password sign-up spends its proof on the step's submit, a passkey
       // sign-up on the attestation. Only the step carrying the ceremony says
       // whether it creates a user, so its proof is solved while the ceremony
@@ -1795,7 +2061,7 @@ export class ZitadelLogin extends ZitadelSurface {
         // Keep the entered fields; GET only refreshes the server-owned gate.
         // An attestation holding the proof solved during its ceremony needs
         // neither.
-        const fresh = prepared === undefined ? await getCurrentStep(api, id) : shown;
+        const fresh = prepared === undefined ? await getCurrentStep(client, id) : shown;
         stopIfAborted(controller.signal);
         if (prepared !== undefined) {
           body.gate_proofs = { signup_pow: prepared };
@@ -1825,7 +2091,7 @@ export class ZitadelLogin extends ZitadelSurface {
         }
         checking = false;
       }
-      wire ??= await apiSubmitStep(api, id, body);
+      wire ??= await apiSubmitStep(client, id, body);
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {
@@ -1843,6 +2109,12 @@ export class ZitadelLogin extends ZitadelSurface {
       const failed = checking && !(error instanceof ApiError && error.status < 500);
       if (this.response && (refused || failed)) {
         await this.keepSignupForm(error, code, challengeResponse !== undefined);
+        return;
+      }
+      // The server refused the grant, which leaves its consent step standing:
+      // say why on it, and the visitor chooses again or denies.
+      if (code === "flow.consent_scopes_invalid" && this.response?.step.consent) {
+        await this.keepConsentStep(error);
         return;
       }
       this.handleTransportError(error);
@@ -1883,8 +2155,8 @@ export class ZitadelLogin extends ZitadelSurface {
     if (code === "flow.proof_invalid") {
       this.signupProof = undefined;
       try {
-        const { api } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-        const fresh = await getCurrentStep(api, current.id);
+        const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+        const fresh = await getCurrentStep(client, current.id);
         if (fresh.step.name === current.step.name) base = fresh;
       } catch {
         // The retry refreshes the step again before it solves.
@@ -1893,6 +2165,20 @@ export class ZitadelLogin extends ZitadelSurface {
     const step = { ...base.step, error: key };
     if (ceremony) delete step.challenge;
     await this.applyResponse({ ...base, step });
+    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  }
+
+  /**
+   * Keep the consent step the server refused a grant on
+   * (`flow.consent_scopes_invalid`), with the reason as its error. The
+   * visitor's choice stays as it was.
+   */
+  private async keepConsentStep(error: unknown): Promise<void> {
+    const current = this.response;
+    if (!current) return;
+    console.warn("[zitadel-login] consent grant refused:", error);
+    const key = "error.consent_scopes_invalid";
+    await this.applyResponse({ ...current, step: { ...current.step, error: key } });
     emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
   }
 
@@ -1974,18 +2260,48 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   private handleTransportError(error: unknown): void {
-    // For API rejections, prefer the server's error-envelope message (e.g.
-    // which origins a project allows) over the generic "POST … returned N".
-    const message =
-      error instanceof ApiError
-        ? apiErrorMessage(error)
-        : error instanceof Error
-          ? error.message
-          : "Unexpected error contacting the Flow API.";
-    this.startupError = message;
+    this.startupError = this.reportError(error);
+  }
+
+  /**
+   * The words for an error the visitor can act on, in their language, or
+   * `undefined` to show what the server said. The server's own message for a
+   * sign-in link that is not this browser's to use says what happened; the
+   * visitor also needs to know what to do next.
+   */
+  private knownErrorText(error: unknown): string | undefined {
+    const key = KNOWN_ERROR_TEXT_KEYS[apiErrorCode(error) ?? ""];
+    return key ? this.resolveLocale()[key] : undefined;
+  }
+
+  /**
+   * Logs an error and announces it with `zitadel-flow-error`.
+   *
+   * @param error - What was thrown.
+   * @returns The message shown for it.
+   */
+  private reportError(error: unknown): string {
+    const message = this.knownErrorText(error) ?? errorMessage(error);
     console.error("[zitadel-login]", error);
     emit(this, "zitadel-flow-error", { message });
+    return message;
   }
+}
+
+/**
+ * The message shown for an error. For API rejections it prefers the server's
+ * error-envelope message (such as which origins a project allows) over the
+ * generic "POST … returned N".
+ *
+ * @param error - What was thrown.
+ * @returns The message.
+ */
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? apiErrorMessage(error)
+    : error instanceof Error
+      ? error.message
+      : "Unexpected error contacting the Flow API.";
 }
 
 /**
@@ -2037,7 +2353,7 @@ export type LoginPreviewState = (typeof LOGIN_PREVIEW_STATES)[number];
  * without one renders it as `default`.
  */
 export function loginPreviewStatesFor(step: CreateFlow201Step): LoginPreviewState[] {
-  const flaggable = requiredFieldNames(step).length > 0;
+  const flaggable = fieldRuleErrorKeys(step, new Map()).length > 0;
   return LOGIN_PREVIEW_STATES.filter((state) => state !== "validation_error" || flaggable);
 }
 
@@ -2073,36 +2389,26 @@ function previewResponse(
   // banner.
   const error =
     state === "validation_error"
-      ? requiredFieldNames(base.step)
-          .map((name) => `error.${name}_required`)
-          .join("; ")
+      ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
 }
 
 /**
- * Names of the step's `required` fields. A checkbox always submits a real
- * boolean (`false` when unticked), so it is never required in this sense; a
- * must-accept boolean is enforced by the schema (`const: true`), not here.
- */
-function requiredFieldNames(step: CreateFlow201Step): string[] {
-  return (step.fields ?? [])
-    .filter((field) => field.type !== "checkbox" && field.required)
-    .map((field) => field.name);
-}
-
-/**
  * The error keys `values` earn against `step`'s required fields and length
  * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox not at all, since the server
- * applies no string rules to a boolean.
+ * judged only by `required`, and a checkbox only by whether the schema pins
+ * it to `const: true`, since the server applies no string rules to a boolean.
  */
 function fieldRuleErrorKeys(
   step: CreateFlow201Step,
   values: ReadonlyMap<string, string>,
 ): string[] {
   return (step.fields ?? []).flatMap((field) => {
-    if (field.type === "checkbox") return [];
+    if (field.type === "checkbox") {
+      const unticked = field.validation?.const === true && !values.get(field.name);
+      return unticked ? [`error.${field.name}_required`] : [];
+    }
     const value = values.get(field.name) ?? "";
     if (value === "") return field.required ? [`error.${field.name}_required`] : [];
     // A password is measured after NFC normalization, as the server and

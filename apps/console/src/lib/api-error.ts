@@ -25,12 +25,25 @@ export function describeError(cause: unknown, fallback: string): string {
     const body = errorBody(cause);
     const message = body?.message;
     if (body && typeof message === "string" && message.trim() !== "") {
+      const sentence = asSentenceStart(message);
       const fields = namedFields(body);
-      return fields.length > 0 ? `${message} (${fields.join(", ")})` : message;
+      return fields.length > 0 ? `${sentence} (${fields.join(", ")})` : sentence;
     }
     return fallback;
   }
   return cause instanceof Error ? cause.message : fallback;
+}
+
+/**
+ * An API message as the start of a sentence. The server words its errors the
+ * way Go does, in lower case (`the inviter cannot accept their own
+ * invitation`), and the console shows them as a line of their own, so the
+ * first letter is raised here, once, for every screen. Nothing else changes:
+ * the rest is the server's wording.
+ */
+function asSentenceStart(message: string): string {
+  const text = message.trimStart();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The fields a failed request names, as {@link describeError} lists them. */
@@ -47,15 +60,31 @@ function errorBody(cause: ApiError): Record<string, unknown> | undefined {
 
 /** The fields an error payload names, from its producer's `details`. */
 function namedFields(body: Record<string, unknown>): string[] {
-  const details = body.details;
-  if (!details || typeof details !== "object") return [];
-  const producer = (details as Record<string, unknown>).details;
-  if (!producer || typeof producer !== "object") return [];
-  const fields = (producer as Record<string, unknown>).fields;
+  const fields = producerDetails(body)?.fields;
   if (!Array.isArray(fields)) return [];
   return fields
     .filter((field): field is string => typeof field === "string" && field !== "")
     .map((field) => field.replace(/^attributes\./, ""));
+}
+
+/** What the error's producer attached to an error payload (`details.details`). */
+function producerDetails(body: Record<string, unknown>): Record<string, unknown> | undefined {
+  const details = body.details;
+  if (!details || typeof details !== "object") return undefined;
+  const producer = (details as Record<string, unknown>).details;
+  return producer && typeof producer === "object"
+    ? (producer as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * What the server attached to a failed request beside its code and message
+ * (`details.details`), or nothing when it attached none. For a screen that
+ * answers a code with what the error names, such as the role already held.
+ */
+export function errorDetails(cause: unknown): Record<string, unknown> | undefined {
+  const body = cause instanceof ApiError ? errorBody(cause) : undefined;
+  return body ? producerDetails(body) : undefined;
 }
 
 /**

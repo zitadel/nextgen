@@ -12,16 +12,6 @@ const (
 	FlowDefinitionPrefix ResourcePrefix = "flowdef"
 )
 
-//go:generate go tool enumer -type FlowDefinitionStatus -transform snake -trimprefix FlowDefinitionStatus -sql
-type FlowDefinitionStatus uint8
-
-const (
-	FlowDefinitionStatusDraft FlowDefinitionStatus = iota
-	FlowDefinitionStatusActive
-	FlowDefinitionStatusDeprecated
-	FlowDefinitionStatusArchived
-)
-
 //go:generate go tool enumer -type FlowDefinitionPurpose -transform snake -trimprefix FlowDefinitionPurpose -sql
 type FlowDefinitionPurpose uint8
 
@@ -45,7 +35,7 @@ const (
 	FlowOnSuccessCreateUser FlowOnSuccess = iota
 	// FlowOnSuccessCreateUserWithSso creates the user from the identity an
 	// external provider returned, with the values the step collected, and
-	// links the identity to it (see processSSOCollection).
+	// links the identity to it.
 	FlowOnSuccessCreateUserWithSso
 )
 
@@ -117,6 +107,28 @@ const (
 	FlowActionKindBack
 )
 
+// FlowActionSSO is the action the client submits with
+// [flowengine.SubmitInput.SSOProvider] to start an external sign-in. It is not
+// declared on the step: offering sso_providers is what enables it.
+const FlowActionSSO = "sso"
+
+// FlowBackActionName is the name attached to the injected back action.
+const FlowBackActionName = "back"
+
+// The names of the steps the engine inserts into a flow that answers an
+// authorization request (ADR 081 §11). No definition may hold a step by
+// either name.
+const (
+	FlowStepNameConsent       = "consent"
+	FlowStepNameAccountChoice = "account_choice"
+)
+
+// reservedStepNames are the step names a definition cannot use.
+var reservedStepNames = map[string]struct{}{
+	FlowStepNameConsent:       {},
+	FlowStepNameAccountChoice: {},
+}
+
 // FlowDefinition is a customer-configured directed graph of authentication steps.
 // It is immutable: modifications produce a new revision with a new SchemaVersion.
 type FlowDefinition struct {
@@ -124,7 +136,6 @@ type FlowDefinition struct {
 	ID            string
 	Name          string
 	SchemaVersion string
-	Status        FlowDefinitionStatus
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	// UserSchema is the objectType of the user schema this flow operates on.
@@ -145,14 +156,12 @@ func NewFlowDefinition(
 	purposes map[FlowDefinitionPurpose]string,
 	audience FlowDefinitionAudience,
 	steps []FlowDefinitionStep,
-	status FlowDefinitionStatus,
 ) (_ *FlowDefinition, err error) {
 	return &FlowDefinition{
 		ProjectID:     projectID,
 		ID:            flowDefID,
 		Name:          name,
 		SchemaVersion: schemaVersion,
-		Status:        status,
 		UserSchema:    userSchema,
 		Purposes:      purposes,
 		Audience:      audience,
@@ -170,7 +179,6 @@ func (d *FlowDefinition) Equal(other *FlowDefinition) bool {
 		return d == other
 	}
 	return d.Name == other.Name &&
-		d.Status == other.Status &&
 		d.UserSchema == other.UserSchema &&
 		maps.Equal(d.Purposes, other.Purposes) &&
 		slices.Equal(d.Audience.AppIDs, other.Audience.AppIDs) &&
@@ -246,10 +254,13 @@ type FlowDefinitionAudience struct {
 	TeamIDs []string
 }
 
-// authMethodPrefix marks a step.fields entry as referring to an entry
+// AuthMethodPrefix marks a step.fields entry as referring to an entry
 // under the user schema's `x-auth-methods` keyword (e.g.
 // "x-auth-methods#password") rather than to a user property.
-const authMethodPrefix = SchemaAnnotationAuthMethods + "#"
+const AuthMethodPrefix = SchemaAnnotationAuthMethods + "#"
+
+// AuthMethodPassword is the `x-auth-methods` entry of the password.
+const AuthMethodPassword = "password"
 
 // Field carries the raw field name from a flow-definition step.
 type Field string
@@ -266,12 +277,12 @@ func (f Field) IsUserProperty() bool {
 
 // IsAuthMethod reports whether the field references an `x-auth-methods` entry.
 func (f Field) IsAuthMethod() bool {
-	return strings.HasPrefix(f.String(), authMethodPrefix)
+	return strings.HasPrefix(f.String(), AuthMethodPrefix)
 }
 
 // AuthMethod returns the method name after the `x-auth-methods#` prefix (e.g. "password").
 func (f Field) AuthMethod() string {
-	return strings.TrimPrefix(f.String(), authMethodPrefix)
+	return strings.TrimPrefix(f.String(), AuthMethodPrefix)
 }
 
 // FieldsFromStrings lifts wire-format string field names into typed
@@ -285,6 +296,20 @@ func FieldsFromStrings(s []string) []Field {
 		out[i] = Field(v)
 	}
 	return out
+}
+
+// FlowDefinitionPurposesFromStrings lifts wire-format purpose names, mapped
+// to their entry steps, into typed purposes; an unknown name is refused.
+func FlowDefinitionPurposesFromStrings(entrySteps map[string]string) (map[FlowDefinitionPurpose]string, error) {
+	out := make(map[FlowDefinitionPurpose]string, len(entrySteps))
+	for name, entryStep := range entrySteps {
+		purpose, err := FlowDefinitionPurposeString(name)
+		if err != nil {
+			return nil, ErrFlowDefinitionInvalid("invalid purpose", nil)
+		}
+		out[purpose] = entryStep
+	}
+	return out, nil
 }
 
 // FieldsToStrings lowers typed [Field] values back to wire-format
@@ -377,8 +402,8 @@ type FlowStepTransition struct {
 	// [FlowDefinition.TransitionTarget].
 	Target string
 	// Purpose, when non-nil, re-purposes the flow locally: taking this
-	// transition sets [FlowState.CurrentPurpose] to this purpose while the
-	// pinned [FlowState.Purpose] stays untouched. The purpose must be one
+	// transition sets the flow state's CurrentPurpose to this purpose while the
+	// pinned Purpose stays untouched. The purpose must be one
 	// the definition serves, and Target, when set, must be that purpose's
 	// entry step (validated). Mutually exclusive with Action — a transition
 	// either pivots to another flow or re-purposes within this one, never
@@ -399,7 +424,6 @@ const (
 	FlowDefinitionFieldID
 	FlowDefinitionFieldName
 	FlowDefinitionFieldSchemaVersion
-	FlowDefinitionFieldStatus
 	FlowDefinitionFieldCreatedAt
 	FlowDefinitionFieldUpdatedAt
 	FlowDefinitionFieldUserSchema

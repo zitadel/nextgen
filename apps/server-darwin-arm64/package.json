@@ -1,12 +1,13 @@
 {
   "name": "@zitadel/server-darwin-arm64",
-  "version": "0.6.0",
+  "version": "0.10.0",
   "description": "macOS arm64 Zitadel server binary.",
   "homepage": "https://github.com/zitadel/nextgen#readme",
   "bugs": {
     "url": "https://github.com/zitadel/nextgen/issues"
   },
   "license": "AGPL-3.0-only",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zitadel/nextgen.git",
@@ -25,7 +26,8 @@
     "bin"
   ],
   "scripts": {
-    "prepack": "publint --strict"
+    "prepack": "publint --strict",
+    "lint": "knip --directory ../.. --workspace @zitadel/server-darwin-arm64 --reporter symbols --reporter github-actions"
   },
   "publishConfig": {
     "access": "public"

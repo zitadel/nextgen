@@ -9,6 +9,7 @@ import { emit } from "../internal/emit.js";
 type Resolved = ReturnType<typeof resolveApi>;
 
 /**
+/**
  * What the host knows about the visitor's session:
  *
  * - `unknown` until the identity request settles, while no project is
@@ -38,6 +39,36 @@ function isNoSession(error: unknown): boolean {
   );
 }
 
+/**
+ * The fixed message each failed phase shows. The request's own text (its method, URL and project)
+ * stays out of the UI and the event, so a server error reads the same whatever the request was.
+ */
+const FAILURE_MESSAGE = {
+  load: "Could not load the session. Please try again.",
+  signout: "Sign-out failed. Please try again.",
+} as const;
+
+type SessionPhase = keyof typeof FAILURE_MESSAGE;
+
+/**
+ * Describes a failed session request for the `zitadel-session-error` event. The `message` is the
+ * text the widget shows; `status` and `code` are set when the server answered with an error.
+ *
+ * @param error - What the request rejected with.
+ * @param phase - Whether the identity load or the sign-out failed.
+ * @returns The detail: `{ status?, code?, message, phase }`.
+ */
+function sessionErrorDetail(
+  error: unknown,
+  phase: SessionPhase,
+): { status?: number; code?: string; message: string; phase: SessionPhase } {
+  const message = FAILURE_MESSAGE[phase];
+  if (error instanceof ApiError) {
+    return { status: error.status, code: apiErrorCode(error), message, phase };
+  }
+  return { message, phase };
+}
+
 export interface SessionControllerOptions {
   /** Runs after the identity fetch resolves or fails. */
   readonly onIdentitySettled?: () => void;
@@ -54,6 +85,7 @@ export interface SessionControllerOptions {
  * and sets `errorMessage`.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 export class SessionController implements ReactiveController {
   display = "";
@@ -119,6 +151,17 @@ export class SessionController implements ReactiveController {
   }
 
   /**
+   * Forgets the identity the last read named, so a host that renders only for
+   * a signed-in visitor stops rendering once the session is revoked.
+   */
+  clearIdentity(): void {
+    this.display = "";
+    this.identifier = "";
+    this.userId = "";
+    this.host.requestUpdate();
+  }
+
+  /**
    * Revokes the session in the host's project with credentials; the server
    * clears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves
    * `true` on success. The backend answering that there is no session (see
@@ -136,16 +179,15 @@ export class SessionController implements ReactiveController {
     this.host.requestUpdate();
 
     try {
-      const { api, project } = this.resolve();
-      await revokeSession(api, project.projectId);
+      const { client, project } = this.resolve();
+      await revokeSession(client, project.projectId);
     } catch (error) {
-      if (!isNoSession(error)) {
-        const message = error instanceof Error ? error.message : "";
-        this.errorMessage = message || "Sign-out failed. Please try again.";
-        this.loading = false;
-        this.host.requestUpdate();
-        return false;
-      }
+      const detail = sessionErrorDetail(error, "signout");
+      this.errorMessage = detail.message;
+      this.loading = false;
+      this.host.requestUpdate();
+      void emit(this.host, "zitadel-session-error", detail);
+      return false;
     }
 
     this.loading = false;
@@ -172,10 +214,13 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
-  private async loadIdentity({ api, project }: Resolved): Promise<void> {
+  private async loadIdentity({ client, project }: Resolved): Promise<void> {
     let missing: boolean;
     try {
-      const session = (await getSession(api, project.projectId)) as Partial<SessionIdentity> | null;
+      const session = (await getSession(
+        client,
+        project.projectId,
+      )) as Partial<SessionIdentity> | null;
       if (session === null) {
         // A live session of another project: not this app's to show, and not
         // an answer that nobody is signed in, so the surface stays.
@@ -199,8 +244,9 @@ export class SessionController implements ReactiveController {
         this.state = "signed-out";
       } else {
         // An outage, not an answer: keep the surface and say what went wrong.
-        const message = error instanceof Error ? error.message : "";
-        this.errorMessage = message || "Could not load the session. Please try again.";
+        const detail = sessionErrorDetail(error, "load");
+        this.errorMessage = detail.message;
+        void emit(this.host, "zitadel-session-error", detail);
       }
     }
     this.host.requestUpdate();

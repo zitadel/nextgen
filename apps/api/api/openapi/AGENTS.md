@@ -9,10 +9,13 @@ bundling, the ogen `oneOf`-null workaround and pagination how-tos are in
 - Never hand-edit the ogen output, the server stubs in
   `apps/api/internal/api/generated/` and the public client in
   `packages/go/api/*_gen.go`, or orval's `packages/api/src/generated/`. Change
-  the spec, then run `moon run server:generate`; CI checks the committed output
-  with `server:check-generate`.
-- Lint the spec with `moon run server:openapi` (Redocly with the repo's
-  [`redocly.yaml`](../../../../redocly.yaml)).
+  the spec, then run `turbo run generate --filter=@zitadel/server`; CI checks
+  the committed output with `@zitadel/server#check-generate`.
+- Lint the spec with `turbo run lint --filter=@zitadel/server`: the server's
+  static checks include Redocly with the repo's
+  [`redocly.yaml`](../../../../redocly.yaml).
+- Pin a known Redocly finding in `.redocly.lint-ignore.yaml` with its reason;
+  `scripts/lint-openapi.mjs` fails on an entry that suppresses nothing.
 
 ## Wire casing: snake_case
 
@@ -23,16 +26,28 @@ silently at runtime: an unknown property is dropped, not rejected.
   `rule/wire-parameter-no-camel-case` in `redocly.yaml` gate it, with
   documented carve-outs (JSON Schema keywords, `x-` extensions, RFC
   vocabularies, header and cookie names).
-- `moon run workspace:check-openapi-rules` runs fixture tests
+- `pnpm run check-openapi-rules` runs fixture tests
   (`scripts/openapi-casing-rules.test.mjs`) that fail when a rule silently
   stops matching. Keep the fixtures in step with the rules.
+
+## Operation IDs and path parameters
+
+An `operationId` is public: `zitadel api <operationId>`, the Go and TS client
+method names, the API reference page URLs.
+
+- Name an operation `<verb><Resource>` in camelCase, with a verb the spec
+  already uses and no `By…` suffix; `rule/operation-id-verb-camel-case` gates it.
+- Name a path parameter after its resource (`{schema_id}`), never `{id}`;
+  `rule/path-parameter-not-id` gates it.
+- Give a `{…_id}` path parameter a schema with a `pattern`, a $ref to its
+  resource's ID schema; `rule/path-id-parameter-pattern` gates it.
 
 ## Patterns say what a valid value looks like
 
 - Give every `pattern` in the OpenAPI spec an `x-zitadel-pattern-message` beside it: the sentence
   that follows the field's name when a value fails it (`must be a user ID:
   user_ followed by letters, digits, _ or -`). orval's zod output carries no
-  message of its own, so `moon run api:generate` adds this one
+  message of its own, so `turbo run generate --filter=@zitadel/api` adds this one
   (`packages/api/scripts/pattern-messages.ts`).
 - A message belongs to the pattern's text, so fields that share a regex share
   its wording. Generation fails when a pattern has no message, or when the same
@@ -70,6 +85,24 @@ structured `filter` / `sorting` bodies
 the reference implementation; the how-to is in
 [`readme.md`](readme.md#api-design-conventions).
 
+A list is the `GET` on a collection or the `POST` on its `/query`; a collection
+is a path an ID follows (`/users` in `/users/{user_id}`), one that is queried,
+or one a `list…` operation reads. `check-openapi-rules` checks these on the
+bundle in [`openapi-list-conventions.test.mjs`](../../../../scripts/openapi-list-conventions.test.mjs).
+
+- Return `{ <resource>: [...], next_page_token }` from a list and nothing else,
+  the array named after the collection's segment; `list-response-shape` gates it.
+- Page a list by `page_token` and a `limit` of 1 to 100, default 20 (the shared
+  `limit` schema); `list-pagination` gates it.
+- Sort a query by its own `<resource>-sort-field` enum, not its filter's enum;
+  `query-sort-field` gates it.
+- Name a collection's segment as a plural snake_case noun (`/flow_definitions`);
+  `collection-plural` gates it.
+- Name a departure in that test's `KNOWN_VIOLATIONS` (to fix) or `EXEMPT` (by
+  design), with its reason; an entry that finds nothing fails the test.
+- Declare an `expand` as a `<resource>-expand` enum and name the scope each value reads in
+  `expandScopes` ([authz.go](../../internal/api/authz.go)); `TestEveryExpandNamesTheScopeItReads` gates it.
+
 ## Identifiers on the wire
 
 Resource IDs are prefixed opaque strings (`user_01H…`, `proj_01H…`,
@@ -78,23 +111,93 @@ Resource IDs are prefixed opaque strings (`user_01H…`, `proj_01H…`,
 prefixed form in `example:` fields, never the retired dictionary slug
 (`river-8421`).
 
+- Name a resource's own ID `id`. A session, auth attempt, challenge and passkey
+  registration use `session_id`, `attempt_id`, `challenge_id`, `registration_id`.
+
 ## CLI commands — `x-zitadel-cli`
 
 An operation the `zitadel` CLI runs names its command in `x-zitadel-cli`, on
-the line after its `operationId` (`x-zitadel-cli: users create`); the API
+the line after its `operationId` (`x-zitadel-cli: user create`); the API
 reference shows it beside the samples. The CLI's
-[`api-coverage` test](../../../../apps/cli/tests/unit/commands/api-coverage.test.ts)
+[`api-coverage` test](../../../../apps/cli/tests/unit/cli/commands/api-coverage.test.ts)
 fails until every command names exactly one operation it calls, and on a name
 no command answers to.
 
 ## Destructive operations — `x-zitadel-destructive`
 
-- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back
-  says so with `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
+  or that replaces what a project serves, as a deployment does, says so with
+  `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- So does a write that replaces a user's credential, as `setUserPassword` does:
+  the one it replaces cannot be put back.
+- Mark no removal `x-zitadel-unasked` on your own: the MCP endpoint sends such a call without
+  its question, and only `cancelInvitation` is, by ADR 092 §6; `TestCatalogMarksWhatIsSentUnasked` gates it.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
-- The CLI's client only exposes a destructive operation behind a confirmation
-  ([consent](../../apps/cli/src/lib/consent.ts)).
+- The CLI asks before it runs an operation marked destructive: the `api` command and
+  each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
+- Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
+  `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
+
+## Calls asked about where the client can — `x-zitadel-asks`
+
+- A write that destroys nothing but hands out a credential under a scope of its own says so with
+  `x-zitadel-asks: true`: the MCP endpoint asks the person where the client can ask them, and
+  sends the call where it cannot, the scope being its gate (ADR 094 §5).
+- Mark none on your own: only `createMyPersonalAccessToken` is (ADR 095 §5);
+  `TestCatalogMarksWhatIsAskedWhereTheClientCan` gates it.
+
+## Read-only operations — `x-zitadel-read-only`
+
+- Every `GET` only reads; a `POST` that searches or evaluates and changes
+  nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
+- The server's MCP endpoint marks such an operation's tool read-only, and a
+  client may then call it without asking its user
+  ([ADR 092](../../../../docs/adrs/092-mcp-server.md)).
+- The endpoint shows a client a tool only when its credential carries every
+  scope the operation names under `oauth2`, so name the scope that fits.
+
+## Application operations — `x-zitadel-plane`
+
+- An operation an application's backend calls while one of its users signs in
+  (an auth attempt, a session's creation or exchange, a passkey registration)
+  says so with `x-zitadel-plane: app`
+  ([ADR 036](../../../../docs/adrs/036-api-credential-planes.md)).
+- `app` is the only value; an operation that says nothing is an operator's.
+  The MCP endpoint offers no `app` operation.
+
+## A person's own operations — `x-zitadel-self`
+
+- An operation that reads or acts on the person who calls it (`/users/me`,
+  `/sessions/me`) says so with `x-zitadel-self: true` after its `operationId`.
+- A project secret is no person: the API answers it there as a request with no
+  credential, the MCP endpoint shows it no such tool, and the CLI, which holds
+  one, refuses the operation ([ADR 094 §6](../../../../docs/adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+- Name a scope under `oauth2` only where a person's token may call it;
+  `TestPersonOwnOperationsAreSelfService` holds the server's lists to the marker.
+
+## Operations that return a credential — `x-zitadel-returns-secret`
+
+- An operation whose response carries a secret the server shows once, a link
+  that gives a role to whoever opens it, or a token that signs a caller in,
+  says so with `x-zitadel-returns-secret: true`.
+- The MCP endpoint's tool for it tells the agent that the answer holds a
+  credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
+
+## Answers that list resources — `x-zitadel-lists`
+
+- An operation that answers a list of resources beside other fields, without
+  `next_page_token` (as `search` answers `results`), names the list in
+  `x-zitadel-lists`, so the MCP endpoint's `fields` cuts each listed resource
+  and keeps the rest; the server's MCP tests fail on a name its answer does
+  not hold as a list ([ADR 092 §2](../../../../docs/adrs/092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
+
+## Notes for agents — `x-zitadel-agent-note`
+
+- Where an agent would guess wrong from the first sentence, the only one the
+  MCP endpoint shows, add `x-zitadel-agent-note` beside the `x-zitadel-` keys.
+- Keep it to one or two sentences under 400 bytes; the description still says
+  it in full ([ADR 092 §3](../../../../docs/adrs/092-mcp-server.md#3-one-tool-per-operation-and-the-list-has-a-budget)).
 
 ## Descriptions — the first sentence stands alone
 
