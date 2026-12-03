@@ -201,6 +201,14 @@ describe("NextPatcher.plan", () => {
     }
   });
 
+  it("warns in the request boundary that a protected route the matcher leaves out stays public", () => {
+    const boundary = writeContents(new NextPatcher().plan(ctxFor("app", 16)), "proxy.ts") ?? "";
+
+    expect(boundary).toContain(
+      "A protected route that a narrower matcher leaves out stays public.",
+    );
+  });
+
   it("uses the CLI prerelease tag for the SDK dependency", () => {
     const plan = new NextPatcher().plan(ctxFor("app"));
     const dep = plan.ops.find(

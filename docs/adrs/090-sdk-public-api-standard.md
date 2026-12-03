@@ -362,7 +362,10 @@ These rules apply to every exported type, interface and class of every SDK,
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
 | `UseSessionResult` | `ZitadelSessionResult`, the result of every session hook, named the same in every SDK |
 | `GetSessionOptions` as an export of `sdk-react` | not re-exported by any UI SDK; it is `ZitadelGetSessionOptions` in `@zitadel/sdk-core/session` (rule 4) |
-| `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore`, `SessionStoreOptions` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
+| `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
+| `SessionStoreOptions`, and the options of `sessionStore()` and of every session hook | none: the store and the hooks take no arguments and read the project from `configureZitadel()` |
+| `auth()` (`sdk-next`) | `getAuth()`, the name of every server read |
+| `getSession()` from `@zitadel/sdk-next/session` | `useSession()` and `sessionStore()` from `@zitadel/sdk-next/components`; the `session` entry keeps only the client-safe types |
 | `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps` of `sdk-angular`, which were the callback props of `sdk-core` | the inputs of each component only |
 | `@Input()` and `@Output()` in `sdk-angular`, peers `@angular/core` and `@angular/common` `>=17` | `input()` and `output()`, peers `>=19` |
 | the local `configureZitadel` of `sdk-angular` | the shared one from `@zitadel/sdk-core/config` |

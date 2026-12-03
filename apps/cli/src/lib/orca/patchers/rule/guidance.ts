@@ -161,11 +161,11 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     if (entry === undefined) {
       return undefined;
     }
-    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}()\` hook from \`${entry.pkg}\`. ${HOOK_READS} ${entry.configure} ${HOOK_STATUS} ${HOOK_FRESHNESS}`;
+    return `Your app's own chrome (header navigation, account menus) reads session state with the \`${entry.hook}()\` hook from \`${entry.pkg}\`. ${HOOK_READS} ${HOOK_GUARDS} ${entry.configure} ${HOOK_STATUS} ${HOOK_FRESHNESS}`;
   };
   const sessionStateParagraph =
     ctx.framework.id === "next"
-      ? `Your app's own chrome (header navigation, account menus) reads session state with the \`useSession()\` hook from \`@zitadel/sdk-next/components\`. ${HOOK_READS} ${configureOnEveryPage(
+      ? `Your app's own chrome (header navigation, account menus) reads session state with the \`useSession()\` hook from \`@zitadel/sdk-next/components\`. ${HOOK_READS} ${HOOK_GUARDS} ${configureOnEveryPage(
           "only inside its widgets' dynamic imports",
           'process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? ""',
           "@zitadel/sdk-next/components",
@@ -250,6 +250,10 @@ function movePortCommand(ctx: PatchContext): string {
 
 /** What every session hook reads, and that it takes no arguments. */
 const HOOK_READS = `It takes no arguments: it reads the project and proxy path that \`configureZitadel()\` set up in the browser page, then makes a no-store read of the same-origin \`${PROXY_PATH}/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page.`;
+
+/** Where the hook does not work, and what a route guard uses instead. */
+const HOOK_GUARDS =
+  "A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.";
 
 /** The hook's states, the unconfigured one included. */
 const HOOK_STATUS =

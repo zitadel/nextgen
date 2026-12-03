@@ -9,11 +9,19 @@ import { getSession } from "../session-read.js";
  * Where the session stands.
  *
  * `loading` means no answer has arrived yet. `error` means the answer is unknown, not signed out.
+ *
+ * The server may add values, so handle an unknown one with a default branch.
  */
 export type ZitadelSessionStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 
 /**
  * Why a read gave no answer.
+ *
+ * `session.no_project` means no project id is known, because `configureZitadel()` has not run; it is
+ * a misconfiguration. `session.read_failed` means the server answered something other than a session
+ * or a signed-out answer, for example through a misrouted proxy.
+ *
+ * The server may add codes, so handle an unknown one with a default branch.
  */
 export type ZitadelSessionErrorCode = "session.no_project" | "session.read_failed";
 

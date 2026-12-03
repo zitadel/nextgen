@@ -252,6 +252,14 @@ describe("guidance content", () => {
     );
   });
 
+  it.each(hookFrameworks)("sends %s's route guards to the store, not the hook", (id) => {
+    const agents = agentsFor(id);
+    expect(agents).toContain(
+      "A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.",
+    );
+    expect(agents).not.toContain("route guards) reads session state");
+  });
+
   it.each(hookFrameworks)(
     "tells %s that sign-out needs no refresh but an in-page sign-in does",
     (id) => {

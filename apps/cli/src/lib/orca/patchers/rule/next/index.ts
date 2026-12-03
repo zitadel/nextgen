@@ -37,6 +37,9 @@ export function ${functionName}(req: NextRequest) {
 }
 
 export const config = {
+  // Every route but Next.js's build files, so the list above alone decides
+  // what needs a sign-in, and getAuth() sees the session on every page.
+  // A protected route that a narrower matcher leaves out stays public.
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 `;
