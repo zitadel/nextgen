@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { init as initMixpanel } from "mixpanel";
 import { describe, expect, vi } from "vitest";
@@ -23,7 +22,11 @@ const it = fixtures.extend<{ proxy: { connects: string[] } }>({
     await new Promise<void>((listening) => {
       server.listen(0, "127.0.0.1", listening);
     });
-    vi.stubEnv("HTTPS_PROXY", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("the proxy listens on no port");
+    }
+    vi.stubEnv("HTTPS_PROXY", `http://127.0.0.1:${address.port}`);
     await use({ connects });
     vi.unstubAllEnvs();
     await new Promise<void>((closed) => {
@@ -51,9 +54,12 @@ describe("MixpanelSink behind a proxy", () => {
 });
 
 describe("identifiedProperties", () => {
-  it("keys a signed-in event by the hashed user id, with the install id as its device", () => {
+  it("keys an event that names a user by that user's id, with the install id as its device", () => {
     expect(
-      identifiedProperties({ distinct_id: "install-1", user_hash: "abc", command: "status" }),
+      identifiedProperties(
+        { distinct_id: "install-1", user_hash: "abc", command: "status" },
+        "user_hash",
+      ),
     ).toEqual({
       distinct_id: "abc",
       command: "status",
@@ -62,8 +68,8 @@ describe("identifiedProperties", () => {
     });
   });
 
-  it("sends no user id for an event from a run without a sign-in", () => {
-    expect(identifiedProperties({ distinct_id: "install-1" })).toEqual({
+  it("sends no user id for an event that names no user", () => {
+    expect(identifiedProperties({ distinct_id: "install-1" }, "user_hash")).toEqual({
       distinct_id: "install-1",
       $device_id: "install-1",
     });
@@ -85,7 +91,11 @@ const tracking = fixtures.extend<{ collector: { queries: URLSearchParams[]; port
     await new Promise<void>((listening) => {
       server.listen(0, "127.0.0.1", listening);
     });
-    await use({ queries, port: (server.address() as AddressInfo).port });
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("the collector listens on no port");
+    }
+    await use({ queries, port: address.port });
     server.closeAllConnections();
     await new Promise<void>((closed) => {
       server.close(() => {
@@ -104,6 +114,7 @@ describe("MixpanelSink.track", () => {
         token: "a-token",
         distinctId: "an-install",
         debug: false,
+        userKey: "user_hash",
         init: (token) => {
           const config = {
             host: `127.0.0.1:${collector.port}`,

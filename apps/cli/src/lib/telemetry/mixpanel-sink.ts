@@ -12,24 +12,35 @@ export type MixpanelSettings = {
   readonly token: string | undefined;
   readonly distinctId: string;
   readonly debug: boolean;
+  /**
+   * The payload property that names the user an event is keyed by, when it has one. The sink maps
+   * it to Mixpanel's identity fields and does not send it.
+   */
+  readonly userKey?: string;
   /** Makes the Mixpanel client; defaults to the real one. A test seam. */
   readonly init?: (token: string, endpoint: TelemetryEndpoint) => MixpanelClient;
 };
 
 /**
  * Maps an event's payload to Mixpanel's identity fields. The install id becomes `$device_id`. An event
- * from a signed-in run is keyed by the hashed user id, which becomes both `distinct_id` and `$user_id`,
- * so Mixpanel's simplified ID merge attributes it to the person. `user_hash` itself is not sent.
+ * that names a user is keyed by that user's id, which becomes both `distinct_id` and `$user_id`, so
+ * Mixpanel's simplified ID merge attributes it to the person. The user key itself is not sent.
  *
- * @param payload - The event's properties, with `distinct_id` and optionally `user_hash`.
+ * @param payload - The event's properties, with `distinct_id` and optionally the user's id.
+ * @param userKey - The payload property that holds the user's id, if the sink names one.
  * @returns The properties Mixpanel receives.
  */
-export function identifiedProperties(payload: Properties): Properties {
-  const { user_hash: userHash, ...rest } = payload;
-  if (userHash === undefined) {
+export function identifiedProperties(payload: Properties, userKey: string | undefined): Properties {
+  const userId = userKey === undefined ? undefined : payload[userKey];
+  const rest = Object.fromEntries(
+    Object.entries(payload).filter(([key]) => {
+      return key !== userKey;
+    }),
+  );
+  if (userId === undefined) {
     return { ...rest, $device_id: payload.distinct_id };
   }
-  return { ...rest, distinct_id: userHash, $device_id: payload.distinct_id, $user_id: userHash };
+  return { ...rest, distinct_id: userId, $device_id: payload.distinct_id, $user_id: userId };
 }
 
 /** Sends events and profiles to the Mixpanel project a token names. */
@@ -39,12 +50,19 @@ export class MixpanelSink implements TelemetrySink {
   private readonly client: MixpanelClient;
   private readonly distinctId: string;
   private readonly debug: boolean;
+  private readonly userKey: string | undefined;
   private readonly outbox = new Outbox();
 
-  private constructor(client: MixpanelClient, distinctId: string, debug: boolean) {
+  private constructor(
+    client: MixpanelClient,
+    distinctId: string,
+    debug: boolean,
+    userKey: string | undefined,
+  ) {
     this.client = client;
     this.distinctId = distinctId;
     this.debug = debug;
+    this.userKey = userKey;
   }
 
   /** A sink for the project the token names, or `undefined` when there is none or the client cannot be made. */
@@ -55,14 +73,14 @@ export class MixpanelSink implements TelemetrySink {
     try {
       const init = settings.init ?? defaultInit;
       const client = init(settings.token, resolveTelemetryEndpoint(settings.env));
-      return new MixpanelSink(client, settings.distinctId, settings.debug);
+      return new MixpanelSink(client, settings.distinctId, settings.debug, settings.userKey);
     } catch {
       return undefined;
     }
   }
 
   track(event: string, payload: Properties): void {
-    const identified = identifiedProperties(payload);
+    const identified = identifiedProperties(payload, this.userKey);
     trace(this.debug, () => {
       return `${event} ${JSON.stringify(identified)}`;
     });
