@@ -6,6 +6,7 @@
  * setup never clobbers what a developer (or another tool) wrote and a
  * rerun replaces only its own section.
  */
+import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Spelling } from "@/lib/suggestion";
 
@@ -85,28 +86,94 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
   // its own — the widgets render their surfaces but never tell the host page
   // whether someone is signed in. Name the framework's supported read path;
   // the contract details live with each helper's own docs.
-  const SESSION_HOOKS: Record<string, { hook: string; pkg: string }> = {
-    react: { hook: "useSession", pkg: "@zitadel/sdk-react" },
-    vue: { hook: "useSession", pkg: "@zitadel/sdk-vue" },
-    svelte: { hook: "zitadelSession", pkg: "@zitadel/sdk-svelte" },
-    solid: { hook: "createSession", pkg: "@zitadel/sdk-solid" },
-    angular: { hook: "injectSession", pkg: "@zitadel/sdk-angular" },
-    qwik: { hook: "useSession", pkg: "@zitadel/sdk-qwik" },
-    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start/components" },
-    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit/components" },
-    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start/components" },
-    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router/components" },
+  //
+  // Every hook takes no arguments: it reads the project and proxy path that
+  // `configureZitadel()` set up in the page. So each entry also says where
+  // that call happens in the scaffold, and where to add it when the scaffold
+  // only makes it on its widget pages.
+  const SESSION_HOOKS: Record<string, { hook: string; pkg: string; configure: string }> = {
+    react: {
+      hook: "useSession",
+      pkg: "@zitadel/sdk-react",
+      configure: scaffoldConfigures("`src/App.tsx` calls it at module scope"),
+    },
+    vue: {
+      hook: "useSession",
+      pkg: "@zitadel/sdk-vue",
+      configure: scaffoldConfigures("`src/App.vue` calls it in its `<script setup>`"),
+    },
+    svelte: {
+      hook: "zitadelSession",
+      pkg: "@zitadel/sdk-svelte",
+      configure: scaffoldConfigures("`src/App.svelte` calls it in its `<script>`"),
+    },
+    solid: {
+      hook: "createSession",
+      pkg: "@zitadel/sdk-solid",
+      configure: scaffoldConfigures("`src/App.tsx` calls it at module scope"),
+    },
+    angular: {
+      hook: "injectSession",
+      pkg: "@zitadel/sdk-angular",
+      configure: scaffoldConfigures("root component `src/app/app.ts` calls it when it is created"),
+    },
+    qwik: {
+      hook: "useSession",
+      pkg: "@zitadel/sdk-qwik",
+      configure: scaffoldConfigures("`src/app.tsx` calls it at module scope"),
+    },
+    "tanstack-start": {
+      hook: "useSession",
+      pkg: "@zitadel/sdk-tanstack-start/components",
+      configure: configureOnEveryPage(
+        "only in its login, register and profile routes",
+        "import.meta.env.VITE_ZITADEL_PROJECT_ID",
+        "@zitadel/sdk-tanstack-start/client",
+      ),
+    },
+    sveltekit: {
+      hook: "zitadelSession",
+      pkg: "@zitadel/sdk-sveltekit/components",
+      configure: configureOnEveryPage(
+        "only in its login, register and profile pages",
+        "import.meta.env.VITE_ZITADEL_PROJECT_ID",
+        "@zitadel/sdk-sveltekit/client",
+      ),
+    },
+    "solid-start": {
+      hook: "createSession",
+      pkg: "@zitadel/sdk-solid-start/components",
+      configure: `${configureOnEveryPage(
+        "in none of its routes (its widget routes pass `projectId` and `proxyPath` as props instead)",
+        "import.meta.env.VITE_ZITADEL_PROJECT_ID",
+        "@zitadel/sdk-solid-start/client",
+      )} Load the component that calls \`createSession()\` with \`clientOnly\`, as the scaffolded routes load the widgets, because \`@zitadel/sdk-solid-start/components\` registers custom elements when it is imported.`,
+    },
+    "qwik-router": {
+      hook: "useSession",
+      pkg: "@zitadel/sdk-qwik-router/components",
+      configure: configureOnEveryPage(
+        "only in its login, register and profile routes",
+        "import.meta.env.PUBLIC_ZITADEL_PROJECT_ID",
+        "@zitadel/sdk-qwik-router/client",
+      ),
+    },
   };
   const sessionHookParagraph = (id: string): string | undefined => {
     const entry = SESSION_HOOKS[id];
     if (entry === undefined) {
       return undefined;
     }
-    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}({ project })\` hook from \`${entry.pkg}\`, passing the handle from \`configureZitadel()\` — a no-store read of the same-origin \`/__nextgen/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page. Its \`status\` is \`loading\`, \`authenticated\`, \`unauthenticated\` or \`error\`; \`error\` is unknown, never signed-out. Sign-in and sign-out navigate, so chrome re-reads on the next page load; to update in place after a sign-out, call its \`refresh()\` from the sign-out callback, because the session cookie is cleared before that callback runs.`;
+    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}()\` hook from \`${entry.pkg}\`. ${HOOK_READS} ${entry.configure} ${HOOK_STATUS} ${HOOK_FRESHNESS}`;
   };
   const sessionStateParagraph =
     ctx.framework.id === "next"
-      ? "Your app's own chrome (header navigation, account menus) reads session state with the `useSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` hook from `@zitadel/sdk-next/components` — a no-store read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses, shared by every component on the page. Its `status` is `loading`, `authenticated`, `unauthenticated` or `error`; `error` is unknown, never signed-out. In Server Components, `getAuth()` from `@zitadel/sdk-next/server` works too, on every page: the request boundary's `matcher` covers every route, which also makes `protectedRoutes` the one list of routes that need a sign-in (a protected route that a narrower `matcher` leaves out stays public). Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load without extra wiring."
+      ? `Your app's own chrome (header navigation, account menus) reads session state with the \`useSession()\` hook from \`@zitadel/sdk-next/components\`. ${HOOK_READS} ${configureOnEveryPage(
+          "only inside its widgets' dynamic imports",
+          "process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID",
+          "@zitadel/sdk-next/components",
+          "client module",
+        )} ${HOOK_STATUS} In Server Components, \`getAuth()\` from \`@zitadel/sdk-next/server\` works too, on every page: the request boundary's \`matcher\` covers every route, which also makes \`protectedRoutes\` the one list of routes that need a sign-in (a protected route that a narrower \`matcher\` leaves out stays public). ${HOOK_FRESHNESS}`
       : ctx.framework.id === "nuxt"
         ? "Your app's own chrome (header navigation, account menus) reads session state with the auto-imported `useAuth()` composable — seeded from the server on every render by the scaffolded auth plugin. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so the state is fresh on every page load."
         : (sessionHookParagraph(ctx.framework.id) ??
@@ -176,6 +243,48 @@ ${deploy}
 /** The command that moves the app to another dev port, `<port>` left to fill in. */
 function movePortCommand(ctx: PatchContext): string {
   return Spelling.at(ctx.cliVersion).command("setup --dev-port '<port>'");
+}
+
+/** What every session hook reads, and that it takes no arguments. */
+const HOOK_READS = `It takes no arguments: it reads the project and proxy path that \`configureZitadel()\` set up in the browser page, then makes a no-store read of the same-origin \`${PROXY_PATH}/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page.`;
+
+/** The hook's states, the unconfigured one included. */
+const HOOK_STATUS =
+  "Its `status` is `loading`, `authenticated`, `unauthenticated` or `error`; `error` is unknown, never signed-out. Until `configureZitadel()` has run, the hook reports `error` with `error.code` `session.no_project`, and it reads again by itself the moment `configureZitadel()` runs.";
+
+/** When the hook reads again, and the one case where the app must ask it to. */
+const HOOK_FRESHNESS =
+  "Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load. The hook also reads again by itself after a sign-out widget's `zitadel-signout` event, so a sign-out needs no wiring. After an in-page sign-in that does not navigate, where your app exchanges the handoff itself, call the hook's `refresh()` once that exchange is done.";
+
+/**
+ * The guidance sentence for a scaffold whose root component configures the
+ * SDK, which every page loads.
+ *
+ * @param where - Which scaffolded file makes the call, and how.
+ * @returns The sentence, saying the hook works anywhere under that component.
+ */
+function scaffoldConfigures(where: string): string {
+  return `The scaffolded ${where}, and every page loads it, so the hook works in any component it renders.`;
+}
+
+/**
+ * The guidance sentence for a scaffold that does not configure the SDK on
+ * every page, naming the call to add and where it goes.
+ *
+ * @param scaffoldCalls - Where the scaffold calls `configureZitadel()` today.
+ * @param projectId - The expression that reads the public project id.
+ * @param pkg - The SDK entry that exports `configureZitadel`.
+ * @param moduleKind - What kind of module the call goes in.
+ * @returns The sentence telling the app to configure the SDK on every page.
+ */
+function configureOnEveryPage(
+  scaffoldCalls: string,
+  projectId: string,
+  pkg: string,
+  moduleKind = "module",
+): string {
+  const example = moduleKind === "client module" ? "the client component" : "the component";
+  return `The scaffold calls \`configureZitadel()\` ${scaffoldCalls}, so a header on a page that does not call it would stay at \`session.no_project\`: call \`configureZitadel({ projectId: ${projectId}, proxyPath: "${PROXY_PATH}" })\` from \`${pkg}\` at module scope of a ${moduleKind} that every page loads (for example ${example} that renders the header), before the hook is used.`;
 }
 
 /** Full-file header used when `AGENTS.md` does not exist yet. */
