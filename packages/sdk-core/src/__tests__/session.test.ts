@@ -50,26 +50,43 @@ const onPage = inBrowser.extend<{ pageLocation: { href: string } }>({
 
 /**
  * The project and proxy path that `configureZitadel()` sets up for the reads that name neither. The
- * proxy path is absolute, so only a read that takes it from the configuration reaches the mock.
+ * proxy path is relative, so it reaches the mock only on a page, and a read without a page that
+ * reaches the mock took the explicit path it was given.
  */
 const CONFIGURED = {
   projectId: "proj-configured",
-  proxyPath: "http://localhost/configured",
+  proxyPath: "/configured",
 };
 
 /**
- * `it` in a browser, with {@link CONFIGURED} set up through `configureZitadel()`. The configuration
- * is write-once and stays for the rest of the file, so these tests come after the ones that need
- * nothing configured.
+ * The fixture that sets up {@link CONFIGURED} through `configureZitadel()`. The configuration is
+ * write-once and stays for the rest of the file, so the tests that use it come after the ones that
+ * need nothing configured.
+ *
+ * @param context - The test context; the fixture needs none of it.
+ * @param use - Hands the configured project to the test.
+ * @returns Once the test has run.
+ */
+async function configuredProject(
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  {},
+  use: (project: ZitadelProject) => Promise<void>,
+): Promise<void> {
+  await use(configureZitadel(CONFIGURED));
+}
+
+/**
+ * `it` in a browser without a page, with {@link CONFIGURED} set up.
  */
 const whenConfigured = inBrowser.extend<{ project: ZitadelProject }>({
-  project: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(configureZitadel(CONFIGURED));
-    },
-    { auto: true },
-  ],
+  project: [configuredProject, { auto: true }],
+});
+
+/**
+ * `it` on a page, with {@link CONFIGURED} set up, so its relative proxy path resolves.
+ */
+const onConfiguredPage = onPage.extend<{ project: ZitadelProject }>({
+  project: [configuredProject, { auto: true }],
 });
 
 describe("getSession()", () => {
@@ -256,7 +273,20 @@ describe("getSession()", () => {
     });
   });
 
-  whenConfigured("reads through the proxy path that configureZitadel() set up", async () => {
+  whenConfigured("prefers an explicit proxyPath over the configured one", async () => {
+    applySession({
+      project_id: PROJECT_ID,
+      user_id: "u",
+    });
+
+    await expect(
+      getSession({ projectId: PROJECT_ID, proxyPath: "http://localhost/explicit" }),
+    ).resolves.toMatchObject({
+      isAuthenticated: true,
+    });
+  });
+
+  onConfiguredPage("reads through the proxy path that configureZitadel() set up", async () => {
     applySession({
       project_id: PROJECT_ID,
       user_id: "u",
