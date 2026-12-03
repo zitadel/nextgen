@@ -22,8 +22,18 @@ export const links = {
   v4Docs: "https://zitadel.com/docs",
   // The page for Zitadel v4 customers (zitadel-v4/page.tsx).
   forV4: "/zitadel-v4",
-  // Talking to Zitadel's team, on zitadel.com.
-  contact: "https://zitadel.com/contact",
+  // Talking to Zitadel's team: this site's contact page (contact/page.tsx).
+  contact: "/contact",
+  about: "/about",
+  blog: "/blog",
+  legal: "/legal",
+  // The blog where it is today, on the v4 website, until its posts move here.
+  currentBlog: "https://zitadel.com/blog",
+  // Zitadel's help center and open roles, on their own hosts.
+  help: "https://help.zitadel.com",
+  careers: "https://jobs.zitadel.com",
+  vulnerabilityPolicy:
+    "https://trust.zitadel.com/resources?s=aw085mxrel3icmbmkphns3&name=zitadel-vulnerability-disclosure-policy",
   llms: "/llms.txt",
   changelog: "/changelog",
   pricing: "/pricing",
@@ -34,7 +44,7 @@ export const links = {
   issues: "https://github.com/zitadel/nextgen/issues",
   // The invite to Zitadel's Discord, which has the nextgen channel: a link to
   // the channel itself assumes the reader has already joined.
-  discord: "https://zitadel.com/chat",
+  discord: "https://discord.gg/zitadel",
   releases: "https://github.com/zitadel/nextgen/releases",
   changelogFeed: "/changelog/feed.xml",
   zitadel: "https://zitadel.com",
@@ -43,8 +53,8 @@ export const links = {
   licensing: "https://github.com/zitadel/nextgen/blob/main/LICENSING.md",
   security: "https://github.com/zitadel/nextgen/blob/main/SECURITY.md",
   // Zitadel's trust center: its audits, reports and policies.
-  trust: "https://zitadel.com/trust",
-  // Zitadel's policies, on zitadel.com.
-  privacy: "https://zitadel.com/docs/legal/policies/privacy-policy",
-  terms: "https://zitadel.com/docs/legal/terms-of-service",
+  trust: "https://trust.zitadel.com",
+  // Zitadel's policies, on this site's legal pages (legal/documents.ts).
+  privacy: "/legal/privacy",
+  terms: "/legal/terms",
 } as const;

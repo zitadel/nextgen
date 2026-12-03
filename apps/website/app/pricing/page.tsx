@@ -61,15 +61,27 @@ export default function PricingPage() {
               Users, passkeys and secure defaults are free. Turn on add-ons as your app grows, or
               move to Enterprise. In our cloud or on your own servers.
             </p>
-            {/* Free for now, said before any price: the prices below are where
-                pricing is heading, and may still change. Typed copy, not a
-                price: the catalog's own wording stays in the questions. */}
-            <div className="mt-8 max-w-2xl rounded-xl border border-window-border bg-tint/[0.04] px-5 py-4 text-pretty text-[0.9375rem] text-text-secondary leading-6">
-              <strong className="font-semibold text-text-primary">
-                Zitadel is free right now.
-              </strong>{" "}
-              Nothing is billed, in our cloud or on your own servers. The prices below show where
-              we&apos;re heading: they can still change, and they apply only once we announce them.
+            {/* Free for now, said before any price and in the brand's colour, so
+                nobody reads a price as a bill: what free means (no SLA yet),
+                and that a v4 customer's plan doesn't change. Typed copy, not
+                a price: the catalog's own wording stays in the questions. */}
+            <div className="mt-8 flex max-w-2xl flex-col gap-3 rounded-xl border border-brand/50 bg-brand/[0.08] px-5 py-4 text-left text-pretty text-[0.9375rem] text-text-secondary leading-6">
+              <p>
+                <strong className="font-semibold text-brand">Zitadel is free right now.</strong>{" "}
+                Nothing is billed, in our cloud or on your own servers. Free also means no SLA, no
+                uptime guarantee and no guaranteed support response yet. The prices below show where
+                we&apos;re heading: they can still change, and they apply only once we announce
+                them.
+              </p>
+              <p className="border-brand/30 border-t pt-3">
+                <strong className="font-semibold text-text-primary">
+                  Already a Zitadel v4 customer?
+                </strong>{" "}
+                Your plan stays as it is, with the SLA, security and support it includes.{" "}
+                <a href={links.forV4} className={LINK}>
+                  What changes for you
+                </a>
+              </p>
             </div>
             <div className="mt-10">
               <DeploymentSwitch />

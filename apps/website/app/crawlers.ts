@@ -2,6 +2,7 @@ import { type Entry, entryPath } from "./changelog/entries";
 import { UPDATED } from "./choose-version/features";
 import { origin } from "./links";
 import { FEATURES, featurePath } from "./platform";
+import { LEGAL, legalPath } from "./legal/documents";
 
 // What search engines read on the cloud's host: /robots.txt and
 // /sitemap.xml, served by their routes from these. The robots file speaks
@@ -41,6 +42,11 @@ export function sitemapXml(entries: Pick<Entry, "slug" | "date">[]): string {
     { path: "/choose-version", lastmod: UPDATED },
     { path: "/zitadel-v4" },
     { path: "/pricing" },
+    { path: "/contact" },
+    { path: "/about" },
+    { path: "/blog" },
+    { path: "/legal" },
+    ...LEGAL.map(({ slug }) => ({ path: legalPath(slug) })),
     ...entries.map((entry) => ({ path: entryPath(entry.slug), lastmod: day(entry.date) })),
   ];
   return [

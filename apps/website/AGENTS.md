@@ -394,6 +394,20 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Zitadel is free for now: a notice over the cards says so before any
   price, and that the prices are where pricing is heading and may change.
 
+## The plain pages
+
+- Contact, About, Blog and Legal (`/legal`, a page per document in
+  `app/legal/documents.ts`) share `app/simple-page.tsx`: the header, a
+  heading and a lead, cards, and the footer.
+- Content still to come is a `Placeholder`, a dashed box labelled so, never
+  copy that reads as final. A legal page links its current text in v4's docs
+  until the text moves here.
+- The blog moves here from the v4 website at launch with every post at its
+  address; until then `/blog` is a placeholder.
+- The footer's Company column holds About, Blog, Careers, the help center and
+  Talk to us; Legal holds the documents, Security, the trust center and
+  Licensing.
+
 ## Analytics
 
 - Send a custom event only through `app/analytics.ts`, and list it in
@@ -421,8 +435,11 @@ nothing serves ([ADR 076](../../docs/adrs/076-error-pages-and-unmatched-routes.m
 - `/llms.txt` (`app/llms.txt/route.ts`) links paths on the same host.
 - `/robots.txt` and `/sitemap.xml` (`app/crawlers.ts`) speak for the whole
   host; only production's build lets crawlers in. List a new page there.
-- `/.well-known/security.txt` redirects to zitadel.com's (`next.config.ts`),
-  the source `SECURITY.md` names; never serve a copy.
+- At launch this site answers zitadel.com, so it serves zitadel.com's
+  `/.well-known/security.txt` itself (`app/.well-known/security.txt/route.ts`)
+  and keeps zitadel.com's short addresses (`/chat`, `/trust`, `/careers`,
+  `/vulnerability`) as redirects in `next.config.ts`. Move the file's
+  Expires forward before it passes.
 
 ## Checks
 

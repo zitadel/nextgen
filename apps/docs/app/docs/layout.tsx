@@ -9,12 +9,12 @@ import { source } from "@/lib/source";
 export default function Layout({ children }: Pick<LayoutProps<"/docs">, "children">) {
   return (
     <>
-      {/* Says which product these docs are for, and the way to v4's. No
+      {/* The way to v4's docs, for a v4 customer who lands here. No
           \`id\`: a dismissible banner adds an inline script, which the
           enforced policy would have to hash on every page (csp-adapter.mjs). */}
       <Banner className="text-sm">
         <span>
-          These are the docs for the new Zitadel. Using Zitadel v4?{" "}
+          Running Zitadel v4?{" "}
           <a href={v4DocsUrl} className="font-medium underline underline-offset-4">
             Go to the v4 docs
           </a>

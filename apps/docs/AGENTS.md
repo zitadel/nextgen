@@ -26,9 +26,9 @@ geometry.
 
 ## The way to Zitadel v4's docs
 
-- These docs are the new Zitadel's. Every page says so in a banner over the
-  layout (`app/docs/layout.tsx`), with the way to v4's docs; the sidebar
-  lists them too, and the not-found page offers the same path on v4's docs,
+- Every page has a banner over the layout (`app/docs/layout.tsx`):
+  "Running Zitadel v4? Go to the v4 docs". Never call these docs "the new
+  Zitadel's": they are Zitadel's docs. The sidebar lists v4's docs too, and the not-found page offers the same path on v4's docs,
   where an old link most likely belongs.
 - v4's docs address is `v4DocsUrl` in `lib/shared.ts`, and only there.
 - Keep the banner without an `id`: a dismissible one adds an inline script.

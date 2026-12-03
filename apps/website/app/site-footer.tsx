@@ -40,18 +40,29 @@ const COLUMNS: readonly Column[] = [
       { label: "Pricing", href: links.pricing },
       { label: "Choose a version", href: links.chooseVersion },
       { label: "Zitadel v4", href: links.forV4 },
-      // The way to talk to us, on every page (the header has none).
+    ],
+  },
+  {
+    // Who builds Zitadel, and the way to talk to us, on every page (the
+    // header has none).
+    title: "Company",
+    links: [
+      { label: "About", href: links.about },
+      { label: "Blog", href: links.blog },
+      { label: "Careers", href: links.careers },
+      { label: "Help center", href: links.help },
       { label: "Talk to us", href: links.contact },
     ],
   },
   {
-    // Zitadel's policies, how to report a vulnerability, its trust center,
-    // and the split licensing: the server's AGPL beside the SDKs' and
-    // components' MIT (repo-root LICENSING.md).
+    // Zitadel's policies (legal/documents.ts), how to report a
+    // vulnerability, its trust center, and the split licensing: the server's
+    // AGPL beside the SDKs' and components' MIT (repo-root LICENSING.md).
     title: "Legal",
     links: [
       { label: "Privacy", href: links.privacy },
       { label: "Terms", href: links.terms },
+      { label: "All legal", href: links.legal },
       { label: "Security", href: links.security },
       { label: "Trust center", href: links.trust },
       { label: "Licensing", href: links.licensing },
@@ -107,7 +118,7 @@ export function SiteFooter() {
         </div>
         <nav
           aria-label="Footer"
-          className="grid grid-cols-2 gap-x-8 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+          className="grid grid-cols-2 gap-x-8 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
         >
           {[...MENU_COLUMNS, ...COLUMNS].map((column) => (
             <Block key={column.title} column={column} />

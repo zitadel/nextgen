@@ -55,10 +55,19 @@ const config: NextConfig = {
   // copy of its own to fall out of date or past its Expires.
   async redirects() {
     return [
+      // The short addresses zitadel.com has always had, for the community,
+      // the trust center, open roles and the disclosure policy: at launch this
+      // site answers zitadel.com, so it keeps them.
+      { source: "/chat", destination: "https://discord.gg/zitadel", permanent: false },
+      { source: "/discord", destination: "https://discord.gg/zitadel", permanent: false },
+      { source: "/trust", destination: "https://trust.zitadel.com", permanent: true },
+      { source: "/careers", destination: "https://jobs.zitadel.com", permanent: false },
+      { source: "/jobs", destination: "https://jobs.zitadel.com", permanent: false },
       {
-        source: "/.well-known/security.txt",
-        destination: "https://zitadel.com/.well-known/security.txt",
-        permanent: false,
+        source: "/vulnerability",
+        destination:
+          "https://trust.zitadel.com/resources?s=aw085mxrel3icmbmkphns3&name=zitadel-vulnerability-disclosure-policy",
+        permanent: true,
       },
       // The phase pages the site had before its feature pages took them
       // over: the quickstart moved to the docs, the rest to the feature
