@@ -111,7 +111,6 @@ export function Telemetered<
     static readonly headline: string | undefined = undefined;
 
     private reportClient: Telemetry | undefined;
-
     private readonly reportInvocationId = randomUUID();
     private readonly reportStartedAt = Date.now();
     private reportNotes: Facts = Object.freeze({});
