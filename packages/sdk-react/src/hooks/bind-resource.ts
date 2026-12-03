@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useId, useMemo, useSyncExternalStore } from "react";
 import {
   type BindableStore,
@@ -6,14 +7,50 @@ import {
 } from "@zitadel/sdk-core/session";
 
 /**
+ * The part of React's internals that holds the hooks dispatcher: `H` from React 19 on,
+ * `ReactCurrentDispatcher` before.
+ */
+interface ReactInternals {
+  H?: unknown;
+  ReactCurrentDispatcher?: {
+    current: unknown;
+  };
+}
+
+/**
+ * Reads React's current hooks dispatcher without calling a hook.
+ *
+ * @returns The dispatcher, `null` when no component renders, or `undefined` when this React keeps
+ * it somewhere else.
+ */
+function currentDispatcher(): unknown {
+  const internals = React as unknown as Record<string, ReactInternals | undefined>;
+  const modern = internals.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  if (modern && "H" in modern) {
+    return modern.H;
+  }
+  const legacy = internals.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+  if (legacy?.ReactCurrentDispatcher) {
+    return legacy.ReactCurrentDispatcher.current;
+  }
+  return undefined;
+}
+
+/**
  * Whether the code runs inside a component, which is where the framework's hooks work.
  *
  * @remarks
- * React has no public way to ask, so the probe calls a hook. Outside a component React logs its own
- * "Invalid hook call" error before the hook throws, so that log comes before this SDK's
- * `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` error, which is the one that names the hook.
+ * React has no public way to ask. Calling a hook outside a component makes React log its own
+ * "Invalid hook call" error, so the probe first reads React's dispatcher: none means no component
+ * renders, and the probe answers without calling a hook. With a dispatcher, or on a React that keeps
+ * it elsewhere, the probe calls `useId()`, which throws without logging where hooks are not allowed.
+ *
+ * @returns `true` inside a component's render, `false` anywhere else.
  */
 function insideComponent(): boolean {
+  if (currentDispatcher() === null) {
+    return false;
+  }
   try {
     // biome-ignore lint/correctness/useHookAtTopLevel: the probe runs on every render, so the hook order never changes; it only detects a missing component.
     useId();
