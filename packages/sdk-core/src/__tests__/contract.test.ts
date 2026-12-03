@@ -859,9 +859,9 @@ describe("SDK public API ↔ the standard", () => {
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
   });
 
-  it.each(sdkDirs)("%s declares the user hook on every UI entry", (dir) => {
+  it.each(sdkDirs)("%s declares the user hook on every UI and widget entry", (dir) => {
     const undeclared = Object.entries(read(dir).entries)
-      .filter(([, entry]) => entry.kind === "ui")
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
       .filter(([, entry]) => !entry.user)
       .map(([name]) => name);
     expect(undeclared).toEqual([]);

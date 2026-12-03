@@ -66,7 +66,7 @@ describe("userStore()", () => {
     const snapshot = await user.refresh();
     unsubscribe();
 
-    expect(snapshot.status).toBe("authenticated");
+    expect(snapshot.user).toBe(session.getSnapshot().session);
   });
 
   it("follows a refresh of the session", async () => {
