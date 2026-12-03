@@ -283,13 +283,33 @@ describe("analytics", () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({
         mode: "standalone",
-        analytics: { server_kind: "self_hosted", server_version: "1.2.3" },
+        analytics: {
+          server_kind: "self_hosted",
+          server_version: "1.2.3",
+          environment: "production",
+        },
       }),
     );
     await initRuntime();
 
-    expect(getRuntime().analytics).toEqual({ server_kind: "self_hosted", server_version: "1.2.3" });
+    expect(getRuntime().analytics).toEqual({
+      server_kind: "self_hosted",
+      server_version: "1.2.3",
+      environment: "production",
+    });
   });
+
+  it.each([undefined, "preview", "", 1])(
+    "reads the environment %j as development",
+    async (environment) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ mode: "standalone", analytics: { server_kind: "cloud", environment } }),
+      );
+      await initRuntime();
+
+      expect(getRuntime().analytics).toEqual({ server_kind: "cloud", environment: "development" });
+    },
+  );
 
   it("is absent when the server sends none", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ mode: "standalone" }));

@@ -10,12 +10,6 @@ import { postToMixpanel } from "./mixpanel";
 
 export type AnalyticsProperties = Readonly<Record<string, string | number | boolean>>;
 
-/**
- * The version a server built outside a release reports: `dev`, or `dev+` and
- * its commit (apps/api/internal/build).
- */
-const UNRELEASED = /^dev(\+|$)/;
-
 /** What every console event starts with (docs/product-analytics-events.yaml). */
 export type AnalyticsHeader = {
   surface: "console";
@@ -44,14 +38,14 @@ export type AnalyticsEnvironment = {
  * The header of a page's events and the environment they count as, or
  * `undefined` when it sends nothing: the server's operator turned analytics
  * off (`console.analytics.enabled`) or the server predates the switch, a test
- * runs, or a script drives the browser. Only a released build counts as
+ * runs, or a script drives the browser. Events count as production only from
+ * a production build of the console on a deployment the server calls
  * production, so our own development never reaches customer data.
  */
 export function resolveAnalyticsTarget(env: AnalyticsEnvironment): AnalyticsTarget | undefined {
   if (!env.analytics || env.mode === "test" || env.automated) return undefined;
-  const { server_kind, server_version } = env.analytics;
-  const released =
-    env.production && server_version !== undefined && !UNRELEASED.test(server_version);
+  const { server_kind, server_version, environment } = env.analytics;
+  const released = env.production && environment === "production";
   return {
     environment: released ? "production" : "development",
     header: {

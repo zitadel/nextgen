@@ -16,7 +16,7 @@ vi.mock("./mixpanel", async (original) => ({
 }));
 
 const released: AnalyticsEnvironment = {
-  analytics: { server_kind: "self_hosted", server_version: "1.2.3" },
+  analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
   mode: "production",
   production: true,
   automated: false,
@@ -43,14 +43,15 @@ describe("resolveAnalyticsTarget", () => {
     );
   });
 
-  it("keeps a server built outside a release out of production", () => {
-    for (const analytics of [
-      { server_kind: "local", server_version: "dev" },
-      { server_kind: "local", server_version: "dev+ebe0e1a1fbc7" },
-      { server_kind: "local" },
-    ]) {
-      expect(resolveAnalyticsTarget({ ...released, analytics })?.environment).toBe("development");
-    }
+  it("keeps a deployment the server calls development out of production", () => {
+    // A preview deployment of the cloud reports a commit like production does.
+    const analytics = {
+      server_kind: "cloud",
+      server_version: "76055f332a66a4bbc19f4705eb74703cb7803859",
+      environment: "development",
+    } as const;
+
+    expect(resolveAnalyticsTarget({ ...released, analytics })?.environment).toBe("development");
   });
 });
 
@@ -73,7 +74,10 @@ describe("sendEvent", () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response());
     vi.stubGlobal("fetch", fetchMock);
     // What a spec's page resolves to on its own, even with analytics on:
-    _setRuntimeForTesting({ mode: "standalone", analytics: { server_kind: "local" } });
+    _setRuntimeForTesting({
+      mode: "standalone",
+      analytics: { server_kind: "local", environment: "development" },
+    });
 
     sendEvent("viewed_page", { page: "/users" });
     sendEvent("viewed_page", { page: "/users" }, undefined);

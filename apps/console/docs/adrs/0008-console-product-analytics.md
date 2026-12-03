@@ -47,12 +47,19 @@ sent from a shared component, not from a screen.
 
 `console.analytics.enabled` (`NEXTGEN_CONSOLE_ANALYTICS_ENABLED`) is on by
 default. While it is on, `/console/runtime.json` carries `analytics` with the
-deployment's kind and version, which the header of every event needs:
+deployment's kind and version, which the header of every event needs, and
+its environment:
 
 ```json
 { "mode": "standalone", "oauth_enabled": false,
-  "analytics": { "server_kind": "self_hosted", "server_version": "1.2.3" } }
+  "analytics": { "server_kind": "self_hosted", "server_version": "1.2.3",
+                 "environment": "production" } }
 ```
+
+`environment` is `production` for a released server and for the cloud's
+production deployment, else `development`. The server says it because the
+version cannot: the cloud reports a commit from every deployment, a pull
+request's preview included.
 
 Off, the field is absent, as it is from a server that predates it. The
 console sends only when it reads the field: without it, it builds no event,
@@ -70,9 +77,11 @@ brings autocapture and session recording, which the console must not have.
 The console's report-only Content-Security-Policy names the proxy's origin
 in `connect-src`.
 
-A released build sends to the production project and everything else (the
-dev server, a server built outside a release) to the development project,
-with `environment` saying which, as the CLI does. A delivery that fails is
+A production build of the console on a deployment the server calls
+`production` sends to the production project. Everything else (the dev
+server, a server built outside a release, a preview deployment of the cloud)
+sends to the development project, with `environment` saying which, as the
+CLI does. A delivery that fails is
 dropped: analytics never changes what the console does.
 
 ### 4. A random id per browser

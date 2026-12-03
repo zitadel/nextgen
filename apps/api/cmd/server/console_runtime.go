@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
@@ -76,6 +77,10 @@ type consoleAnalytics struct {
 	ServerKind string `json:"server_kind"`
 	// ServerVersion is the release version; in the cloud, the commit.
 	ServerVersion string `json:"server_version,omitempty"`
+	// Environment is "production" for a deployment whose traffic is
+	// customers', else "development": the console cannot tell a release from
+	// the version, which in the cloud is a commit on every deployment.
+	Environment string `json:"environment"`
 }
 
 // withConsoleAnalytics adds analytics to every document resolve produces. A
@@ -96,12 +101,33 @@ func withConsoleAnalytics(resolve runtimeResolver, analytics *consoleAnalytics) 
 
 // consoleAnalyticsFor returns what the runtime document says about analytics:
 // nil while the operator has it off, otherwise the deployment's kind and
-// version as the service ping reports them.
-func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts) *consoleAnalytics {
+// version as the service ping reports them, and its environment. vercelEnv is
+// Vercel's VERCEL_ENV, empty outside the cloud.
+func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts, vercelEnv string) *consoleAnalytics {
 	if !cfg.Enabled {
 		return nil
 	}
-	return &consoleAnalytics{ServerKind: facts.Kind(), ServerVersion: facts.ReportedVersion()}
+	return &consoleAnalytics{
+		ServerKind:    facts.Kind(),
+		ServerVersion: facts.ReportedVersion(),
+		Environment:   consoleAnalyticsEnvironment(facts, vercelEnv),
+	}
+}
+
+// consoleAnalyticsEnvironment is "production" for the cloud's production
+// deployment and for a released server anywhere else. A preview deployment of
+// the cloud and a server built outside a release, whose version is "dev" or
+// "dev+" and its commit, are "development", so our own work stays out of
+// customer data.
+func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) string {
+	released := facts.Version != "dev" && !strings.HasPrefix(facts.Version, "dev+")
+	if facts.OnVercel {
+		released = vercelEnv == "production"
+	}
+	if released {
+		return "production"
+	}
+	return "development"
 }
 
 // runtimeResolver produces the current runtime document. Resolved per

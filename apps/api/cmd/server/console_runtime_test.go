@@ -353,11 +353,35 @@ func TestStandaloneRuntimeResolverPropagatesProjectError(t *testing.T) {
 func TestConsoleAnalyticsForFollowsTheSwitch(t *testing.T) {
 	facts := serviceping.Facts{Version: "1.2.3", PublicBase: "http://localhost:8080"}
 
-	assert.Nil(t, consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: false}, facts))
+	assert.Nil(t, consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: false}, facts, ""))
 	assert.Equal(t,
-		&consoleAnalytics{ServerKind: "local", ServerVersion: "1.2.3"},
-		consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, facts),
+		&consoleAnalytics{ServerKind: "local", ServerVersion: "1.2.3", Environment: "production"},
+		consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, facts, ""),
 	)
+}
+
+// Only the cloud's production deployment and a released server count as
+// production: in the cloud every deployment reports a commit, so the version
+// cannot tell a pull request's preview from production.
+func TestConsoleAnalyticsEnvironment(t *testing.T) {
+	cloud := serviceping.Facts{Version: "1.2.3+cloud", Commit: "76055f332a66", OnVercel: true}
+	for name, tc := range map[string]struct {
+		facts     serviceping.Facts
+		vercelEnv string
+		want      string
+	}{
+		"released server":          {serviceping.Facts{Version: "1.2.3"}, "", "production"},
+		"unstamped build":          {serviceping.Facts{Version: "dev"}, "", "development"},
+		"build from a checkout":    {serviceping.Facts{Version: "dev+ebe0e1a1fbc7"}, "", "development"},
+		"cloud production":         {cloud, "production", "production"},
+		"cloud preview":            {cloud, "preview", "development"},
+		"cloud without VERCEL_ENV": {cloud, "", "development"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, tc.facts, tc.vercelEnv)
+			assert.Equal(t, tc.want, got.Environment)
+		})
+	}
 }
 
 func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
@@ -365,6 +389,7 @@ func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
 	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, &consoleAnalytics{
 		ServerKind:    "self_hosted",
 		ServerVersion: "1.2.3",
+		Environment:   "production",
 	}))
 
 	rec := httptest.NewRecorder()
@@ -372,7 +397,7 @@ func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t,
-		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","server_version":"1.2.3"}}`,
+		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","server_version":"1.2.3","environment":"production"}}`,
 		rec.Body.String(),
 	)
 }

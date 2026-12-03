@@ -686,7 +686,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		api.NewIDPCallbackHandler(ssoCallback),
 		withConsoleAnalytics(
 			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
-			consoleAnalyticsFor(cfg.Console.Analytics, facts),
+			consoleAnalyticsFor(cfg.Console.Analytics, facts, os.Getenv("VERCEL_ENV")),
 		),
 		requestEventBuf,
 		retentionJob.Trigger(),
