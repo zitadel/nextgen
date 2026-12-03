@@ -75,7 +75,6 @@ export default class Login extends Telemetered(PersonChangeCommand) {
       },
       (flags.timeout ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
     );
-    this.linkSignedIn();
 
     const title = `Signed in to ${server}`;
     return {

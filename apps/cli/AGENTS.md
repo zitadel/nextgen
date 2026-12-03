@@ -339,10 +339,8 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
   email, name, IP, URL, project id, file path, secret or free text. Allowed
   values are enums, booleans, counts and versions, and one exception:
   `invitation_journey_id`, a random id that only ties one invitation's events
-  together (ADR 086 §9). A second exception is proposed in
-  `docs/product-analytics.md`: the SHA-256 of a signed-in user's id as the
-  `distinct_id`, and one alias from the install id to it at sign-in, once that
-  decision is taken.
+  together (ADR 086 §9). A second exception is `user_hash`, the SHA-256 of a
+  signed-in user's id, set on a run that holds a sign-in (ADR 096).
 - Send a product event of its own (`this.trackEvent`) only where an ADR names
   one, as ADR 086 does for its invitation events; `catalog.test.ts` holds its
   properties to the catalog. Anything else is a dimension (next section).

@@ -16,12 +16,6 @@ export interface TelemetrySink {
   track(event: string, payload: Properties): void;
 
   /**
-   * Links two distinct ids as one person, where the destination has a way to do so. A destination that
-   * has none does nothing.
-   */
-  alias(distinctId: string, alias: string): void;
-
-  /**
    * Writes the user's profile, where the destination has one: `payload` always,
    * and `once` only where the profile does not have it yet.
    */

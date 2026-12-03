@@ -111,7 +111,6 @@ export function Telemetered<
 
     private reportClient: Telemetry | undefined;
 
-    private reportLinks = false;
     private readonly reportInvocationId = randomUUID();
     private readonly reportStartedAt = Date.now();
     private reportNotes: Facts = Object.freeze({});
@@ -231,14 +230,6 @@ export function Telemetered<
     }
 
     /**
-     * Asks the run to link its install id to the signed-in user's hashed id once it completes, for a run
-     * that has just signed the person in.
-     */
-    protected linkSignedIn(): void {
-      this.reportLinks = true;
-    }
-
-    /**
      * Reports the run as completed with its result.
      */
     protected override emit(result: CommandResult): JsonEnvelope {
@@ -251,9 +242,6 @@ export function Telemetered<
           duration_ms: Date.now() - this.reportStartedAt,
           ...(userHash === undefined ? {} : { user_hash: userHash }),
         });
-        if (this.reportLinks && userHash !== undefined) {
-          this.reportClient?.alias(userHash);
-        }
       });
 
       return super.emit(result);

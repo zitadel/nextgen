@@ -174,18 +174,6 @@ export class Telemetry {
   }
 
   /**
-   * Links the install's distinct id to a person's hashed id where a destination can, so the events sent
-   * before the person signed in join the same person.
-   *
-   * @param alias - The hashed id of the signed-in user.
-   */
-  alias(alias: string): void {
-    for (const sink of this.sinks) {
-      sink.alias(this.distinctId, alias);
-    }
-  }
-
-  /**
    * Write a user profile where the destination has one. `modifiers` carries
    * `$ip` etc.; `once` is written only where the profile does not have it yet.
    */
