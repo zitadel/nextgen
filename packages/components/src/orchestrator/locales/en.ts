@@ -20,6 +20,9 @@ export const en: Record<string, string> = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Sign in",
   "identifier.description": "Enter your email to continue",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "to continue to {client}",
   // When the schema's identifier is not an email (`x-identifier: employee_number`),
   // so the sentence cannot name it: the field's own label does.
   "identifier.description.custom_identifier": "Enter your details to continue",
@@ -45,6 +48,7 @@ export const en: Record<string, string> = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Create your account",
   "choose-register.description": "Choose how you'd like to sign up",
+  "choose-register.description.client": "to continue to {client}",
   "choose-register.action.register-with-password": "Sign up with password",
   "choose-register.action.register-with-passkey": "Sign up with passkey",
 
@@ -105,12 +109,6 @@ export const en: Record<string, string> = {
   "done.title": "You're signed in",
   "done.description": "",
 
-  // The subtitle of the step that asks who signs in, when the flow answers an
-  // OAuth client's authorization request: the application the visitor
-  // continues to. The page fills in `{client}`; "" keeps the step's own
-  // description.
-  "client.description": "to continue to {client}",
-
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: consent (inserted by the server before it answers an OAuth client
   // that is not the project's own). `{client}` is the client's name, which the
@@ -163,6 +161,7 @@ export const en: Record<string, string> = {
 
   "register.title": "Create your account",
   "register.description": "Enter your details to get started",
+  "register.description.client": "to continue to {client}",
   "register.field.email": "Email",
   "register.field.email.placeholder": "you@example.com",
   "register.field.password": "Password",

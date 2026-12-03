@@ -15,6 +15,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import "./zitadel-login.js";
 import type { ZlConsent } from "../atoms/zl-consent.js";
 import type { ZlField } from "../atoms/zl-field.js";
+import { stepTexts } from "./liquid.js";
+import { Translations } from "./locales/index.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 /**
@@ -198,18 +200,39 @@ describe("the application that asks", () => {
     expect(subtitle()).toBe("Enter your email to continue");
   });
 
-  it("is named on the step a sign-up starts with", async () => {
-    element.purpose = "register";
+  it("is not named in a description the host wrote itself", async () => {
+    element.locales = { en: { "identifier.description": "Use your work email" } };
     await open("/login?auth_request=authreq_1");
 
-    expect(subtitle()).toBe("to continue to Acme Reports");
+    expect(subtitle()).toBe("Use your work email");
   });
 
-  it("leaves the step its description when the host blanks the text", async () => {
-    element.locales = { en: { "client.description": "" } };
+  it("is not named in English over a host's own language", async () => {
+    element.lang = "fr";
+    element.locales = { fr: { "identifier.description": "Saisissez votre e-mail" } };
     await open("/login?auth_request=authreq_1");
 
-    expect(subtitle()).toBe("Enter your email to continue");
+    expect(subtitle()).toBe("Saisissez votre e-mail");
+  });
+
+  it("is hidden in every language by an empty English text", async () => {
+    element.lang = "de";
+    element.locales = { en: { "identifier.description.client": "" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Gib deine E-Mail-Adresse ein, um fortzufahren");
+  });
+
+  it("is not named on the step a provider's sign-up lands on", async () => {
+    const texts = await Translations.load("en");
+    const description_key = "register-sso.description";
+    const fields = [
+      { name: "email", type: "email", text_key: "register.field.email", autocomplete: "username" },
+    ] as const;
+
+    expect(stepTexts({ description_key }, fields, texts, true).description_key).toBe(
+      description_key,
+    );
   });
 });
 

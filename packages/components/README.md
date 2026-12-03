@@ -359,13 +359,15 @@ warning when the answer goes to a program on the visitor's own device.
 
 Every step of such a flow knows the client that asks, as `client` in the
 template context (`client.name`, `client.redirect_host`, `client.first_party`;
-`null` in any other flow), and a text names it through `{client}`. The default
-template uses it on the step that asks who signs in, the one with the
-identifier field: its subtitle is `client.description`, "to continue to Acme
-Reports", in place of the step's description. Set that text to `""` in
-`locales` to keep the description. A template of your own shows the
-application only where it does the same. The name is the client's own text;
-only the consent step shows the host that proves who asks.
+`null` in any other flow), and a text names it through `{client}`. The first
+step says which application the visitor signs in to: where `locales` has a
+`<step>.description.client` text, it replaces the step's description, as
+"to continue to Acme Reports" does on `identifier`, `register` and
+`choose-register`. A `<step>.description` you wrote yourself stays as it is
+until you write its `.client` text too, and a `.client` text set to `""`
+keeps the built-in description, under `en` for every language. The name is
+the client's own text; only the consent step shows the host that proves who
+asks.
 
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.

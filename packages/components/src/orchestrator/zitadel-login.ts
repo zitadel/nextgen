@@ -1475,7 +1475,7 @@ export class ZitadelLogin extends ZitadelSurface {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale()),
+        texts: stepTexts(step.texts ?? {}, fields, translations, client !== null),
       },
       fields,
       actions,

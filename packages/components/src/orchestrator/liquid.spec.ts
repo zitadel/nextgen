@@ -96,10 +96,10 @@ describe("LiquidJS engine", () => {
 
   it("the | t filter names the client the flow answers, on a step that asks for no consent", async () => {
     const engine = await createLiquidEngine({
-      locale: { ...locale, "client.description": "to continue to {client}" },
+      locale: { ...locale, "identifier.description.client": "to continue to {client}" },
     });
     const subtitle = "{{ key | t: identity.display_name }}";
-    const key = "client.description";
+    const key = "identifier.description.client";
 
     expect(
       engine.parseAndRenderSync(subtitle, {
@@ -116,6 +116,10 @@ describe("LiquidJS engine", () => {
         client: { name: "Another name" },
       }),
     ).toBe("to continue to Acme Reports");
+    // A name is text, not a replacement pattern.
+    expect(
+      engine.parseAndRenderSync(subtitle, { key, consent: null, client: { name: "Cash$$ & $&" } }),
+    ).toBe("to continue to Cash$$ &amp; $&amp;");
     // A flow that answers no client has nobody to name.
     expect(engine.parseAndRenderSync(subtitle, { key, consent: null, client: null })).toBe(
       "to continue to {client}",
@@ -988,17 +992,14 @@ describe("LiquidJS engine", () => {
   });
 });
 
-/**
- * Pure-function matrix for localising the server's `step.error` validation
- * keys (`error.<field>_<rule>`, "; "-joined — see
- * `FlowFieldValidationErrors.StepError()` in
- * `internal/domain/flow_field_resolver.go`).
- */
 describe("stepTexts", () => {
-  const texts = {
+  const locale = {
     "identifier.description": "Enter your email to continue",
+    "identifier.description.client": "to continue to {client}",
     "identifier.description.custom_identifier": "Enter your details to continue",
+    "password.description": "Enter your password",
   };
+  const texts = { texts: locale, isHidden: () => false };
   const email = [
     { name: "email", type: "email", text_key: "identifier.field.email", autocomplete: "username" },
   ] as const;
@@ -1006,18 +1007,40 @@ describe("stepTexts", () => {
     { name: "number", type: "text", text_key: "identifier.field.number", autocomplete: "username" },
   ] as const;
 
-  it("describes a step that collects another identifier than an email without naming the email", () => {
+  it("describes a step by the application, in a flow that answers a client", () => {
     for (const description_key of ["identifier.description", "identifier.description.sso"]) {
-      expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
-        "identifier.description.custom_identifier",
+      expect(stepTexts({ description_key }, email, texts, true).description_key).toBe(
+        "identifier.description.client",
       );
     }
   });
 
-  it("keeps the step's own description for an email", () => {
-    const description_key = "identifier.description.sso";
+  it("puts the application before the wording for an identifier that is not an email", () => {
+    const description_key = "identifier.description";
 
-    expect(stepTexts({ description_key }, email, texts).description_key).toBe(description_key);
+    expect(stepTexts({ description_key }, employeeNumber, texts, true).description_key).toBe(
+      "identifier.description.client",
+    );
+    expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
+      "identifier.description.custom_identifier",
+    );
+  });
+
+  it("keeps the step's own description where the locale names no application for it", () => {
+    expect(
+      stepTexts({ description_key: "password.description" }, [], texts, true).description_key,
+    ).toBe("password.description");
+    expect(
+      stepTexts({ description_key: "identifier.description" }, email, texts).description_key,
+    ).toBe("identifier.description");
+  });
+
+  it("keeps the step's own description where the app hid the application's", () => {
+    const hidden = { texts: locale, isHidden: (key: string) => key.endsWith(".client") };
+
+    expect(
+      stepTexts({ description_key: "identifier.description" }, email, hidden, true).description_key,
+    ).toBe("identifier.description");
   });
 });
 
@@ -1112,6 +1135,12 @@ describe("provider error renders in the alert", () => {
   });
 });
 
+/**
+ * Pure-function matrix for localising the server's `step.error` validation
+ * keys (`error.<field>_<rule>`, "; "-joined — see
+ * `FlowFieldValidationErrors.StepError()` in
+ * `internal/domain/flow_field_resolver.go`).
+ */
 describe("localiseFlowErrorKeys", () => {
   const ctx = { locale: fullLocale, stepName: "register" };
 
