@@ -83,7 +83,8 @@ const browserStore: ZitadelUserStore = {
 /**
  * The page's user store. Components share it: every call returns the same store.
  *
- * On a server it returns a store that reads nothing and stays `loading`.
+ * On a server, and in a runtime with no `document` such as React Native, it returns a store that
+ * reads nothing and stays `loading`.
  *
  * @returns The user store.
  *
@@ -99,7 +100,7 @@ const browserStore: ZitadelUserStore = {
  * ```
  */
 export function userStore(): ZitadelUserStore {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || typeof document === "undefined") {
     return serverStore;
   }
   return browserStore;

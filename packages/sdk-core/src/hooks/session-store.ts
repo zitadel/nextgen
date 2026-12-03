@@ -309,7 +309,8 @@ function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
 /**
  * The page's session store. Components share it: every call returns the same store.
  *
- * On a server it returns a store that reads nothing and stays `loading`.
+ * On a server, and in a runtime with no `document` such as React Native, it returns a store that
+ * reads nothing and stays `loading`.
  *
  * @returns The session store.
  *
@@ -326,7 +327,7 @@ function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
  * ```
  */
 export function sessionStore(): ZitadelSessionStore {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || typeof document === "undefined") {
     return serverStore;
   }
   return browserStore;
