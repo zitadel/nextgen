@@ -2,7 +2,9 @@ package migration
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -127,18 +129,38 @@ func ensureCockroachRegions(ctx context.Context, conn *sql.Conn, regions []cockr
 	return nil
 }
 
-// isRegionalSchema reports whether the users table is placed by row.
-func isRegionalSchema(ctx context.Context, conn *sql.Conn) (bool, error) {
-	var locality sql.NullString
-	err := conn.QueryRowContext(ctx,
-		"SELECT locality FROM [SHOW TABLES FROM "+SchemaName+"] WHERE table_name = 'users'").Scan(&locality)
+// cockroachBaselineTable records the hash of the regional baseline a
+// database was made from, beside the lock table, so that a changed placement
+// replaces the schema (POC only).
+const cockroachBaselineTable = "public.zitadel_nextgen_baseline"
+
+func baselineHash(baseline string) string {
+	sum := sha256.Sum256([]byte(baseline))
+	return hex.EncodeToString(sum[:])
+}
+
+// isCurrentRegionalSchema reports whether the schema was made from baseline.
+func isCurrentRegionalSchema(ctx context.Context, conn *sql.Conn, baseline string) (bool, error) {
+	if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachBaselineTable+" (id INT8 PRIMARY KEY, hash STRING NOT NULL)"); err != nil {
+		return false, err
+	}
+	var hash string
+	err := conn.QueryRowContext(ctx, "SELECT hash FROM "+cockroachBaselineTable+" WHERE id = 1").Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	return strings.HasPrefix(locality.String, "REGIONAL BY ROW"), nil
+	return hash == baselineHash(baseline), nil
+}
+
+func recordRegionalBaseline(ctx context.Context, conn *sql.Conn, baseline string) error {
+	if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachBaselineTable+" (id INT8 PRIMARY KEY, hash STRING NOT NULL)"); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, "UPSERT INTO "+cockroachBaselineTable+" (id, hash) VALUES (1, $1)", baselineHash(baseline))
+	return err
 }
 
 // IsCockroach reports whether db is a CockroachDB cluster.
@@ -209,7 +231,7 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		placed := true
 		var err error
 		if versions > 0 && regional {
-			if placed, err = isRegionalSchema(ctx, conn); err != nil {
+			if placed, err = isCurrentRegionalSchema(ctx, conn, baseline); err != nil {
 				return fmt.Errorf("check schema placement: %w", err)
 			}
 		}
@@ -217,8 +239,8 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 			return nil
 		}
 		// A baseline that never recorded its versions did not finish, and a
-		// single-region schema in a database now asked to be regional is
-		// replaced: start over. Nothing but an unfinished baseline leaves
+		// schema made from another baseline than the regional one asked for
+		// is replaced: start over. Nothing but an unfinished baseline leaves
 		// the table empty.
 		if _, err := conn.ExecContext(ctx, "DROP SCHEMA "+SchemaName+" CASCADE"); err != nil {
 			return fmt.Errorf("drop cockroach baseline: %w", err)
@@ -277,6 +299,9 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		if _, err := conn.ExecContext(ctx, insert, src.Version); err != nil {
 			return fmt.Errorf("record goose version %d: %w", src.Version, err)
 		}
+	}
+	if regional {
+		return recordRegionalBaseline(ctx, conn, baseline)
 	}
 	return nil
 }

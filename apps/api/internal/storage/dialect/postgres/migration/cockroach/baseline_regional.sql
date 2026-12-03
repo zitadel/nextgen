@@ -278,7 +278,7 @@ CREATE TABLE zitadel_nextgen.checks (
     CONSTRAINT checks_id_check CHECK ((id <> ''::text)),
     CONSTRAINT checks_type_check CHECK ((type > 0)),
     CONSTRAINT checks_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(COALESCE(session_id, auth_attempt_id, id), length(COALESCE(session_id, auth_attempt_id, id)) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.claim_challenges (
     id text NOT NULL,
@@ -881,7 +881,7 @@ CREATE INDEX idx_resource_scope_index_project ON zitadel_nextgen.resource_scope_
 CREATE INDEX idx_resource_scope_index_resource ON zitadel_nextgen.resource_scope_index USING btree (resource_id);
 CREATE INDEX idx_search_entries_key ON zitadel_nextgen.search_entries USING btree (project_id, resource_kind, resource_key);
 CREATE INDEX idx_sessions_created_at ON zitadel_nextgen.sessions USING btree (project_id, created_at, id);
-CREATE UNIQUE INDEX idx_sessions_token ON zitadel_nextgen.sessions USING btree (project_id, token_id) WHERE (token_id IS NOT NULL);
+CREATE INDEX idx_sessions_token ON zitadel_nextgen.sessions USING btree (project_id, token_id) WHERE (token_id IS NOT NULL);
 CREATE INDEX idx_sessions_user ON zitadel_nextgen.sessions USING btree (project_id, user_id);
 CREATE INDEX idx_signup_challenges_project_expires_at ON zitadel_nextgen.signup_challenges USING btree (project_id, expires_at);
 CREATE INDEX idx_signup_limits_project_window_start ON zitadel_nextgen.signup_limits USING btree (project_id, window_start);

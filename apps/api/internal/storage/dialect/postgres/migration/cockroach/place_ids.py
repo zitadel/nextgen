@@ -33,7 +33,10 @@ import sys
 
 # The column each per-user table takes its region from.
 SOURCE = {
-    'auth_attempts': 'id', 'auth_requests': 'id', 'checks': 'id',
+    'auth_attempts': 'id', 'auth_requests': 'id',
+    # A check starts under its auth attempt and moves to the session it
+    # proves; both are joined and looked up by that parent.
+    'checks': 'COALESCE(session_id, auth_attempt_id, id)',
     'claim_challenges': 'id', 'consents': 'user_id', 'events': 'id',
     'idp_identity_links': 'user_id', 'invitations': 'id',
     'refresh_grants': 'id', 'search_entries': 'resource_key',
@@ -144,6 +147,9 @@ def main():
     b = inline_pks(b)
     b = add_locality(b, rbr, glob, regions)
     b = b.replace('CREATE UNIQUE INDEX idx_user_attributes_unique ', 'CREATE INDEX idx_user_attributes_unique ')
+    # A session's token ID is minted, unique by construction; a unique index
+    # would check every region each time a session gets a token.
+    b = b.replace('CREATE UNIQUE INDEX idx_sessions_token ', 'CREATE INDEX idx_sessions_token ')
     stmts = split(b)
     body = [s for s in stmts if not s.startswith('CREATE TRIGGER')] + [CLAIMS]
     post = [s for s in stmts if s.startswith('CREATE TRIGGER')] + [CLAIMS_FN, CLAIMS_TRIGGER]
