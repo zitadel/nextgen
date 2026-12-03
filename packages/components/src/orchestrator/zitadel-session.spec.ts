@@ -185,6 +185,15 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("shows the error when the session cannot be read", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Could not load the session. Please try again.",
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
@@ -446,8 +455,8 @@ describe("<zitadel-session>", () => {
     await new Promise((resolve) => setTimeout(resolve, 32));
     await element.updateComplete;
 
-    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim().length).toBeGreaterThan(
-      0,
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Sign-out failed. Please try again.",
     );
     expect(loc.current).toBe("");
   });
