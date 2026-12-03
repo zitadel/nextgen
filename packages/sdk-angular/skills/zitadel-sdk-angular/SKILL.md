@@ -122,8 +122,9 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
-- For your own UI (navigation, account menus, route guards), read who is signed
-  in with `injectSession()` in an injection context, passing the same `project`.
+- For your own UI (navigation, account menus), read who is signed in with
+  `injectSession()` in a component. A route guard or resolver is not a
+  component: there, await `sessionStore().settled()` instead.
   Its `status`, `session`, `error` and `isRefreshing` are signals. It reads in
   the browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never

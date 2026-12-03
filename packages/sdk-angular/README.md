@@ -96,7 +96,7 @@ The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` detai
 
 ## Reading the session in your own UI
 
-`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the resolved project, and the project is read per request, so `injectSession()` and `injectSession({ projectId })` share one read once `configureZitadel()` has configured that project. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, and when a later mount finds that the last read failed. A mounted hook reads again only on `refresh`: a change of the configuration does not restart it, and the next `refresh` reads the newly configured project.
+`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it in components, for header navigation and account menus, where the stock `ZitadelSession` card is not enough. A route guard or resolver is not a component: there, await `sessionStore().settled()` instead. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the resolved project, and the project is read per request, so `injectSession()` and `injectSession({ projectId })` share one read once `configureZitadel()` has configured that project. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, and when a later mount finds that the last read failed. A mounted hook reads again only on `refresh`: a change of the configuration does not restart it, and the next `refresh` reads the newly configured project.
 
 ```ts
 import { Component } from '@angular/core';
@@ -151,7 +151,7 @@ export class SignIn {
 }
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
 ## Standard HTML attributes
 

@@ -5,7 +5,7 @@ Angular components for the Zitadel sign-in UI, for client-side single-page apps.
 - {@link ZitadelLogin} renders the sign-in, registration and other flows (`<zitadel-auth-login>`). Use it on your login page.
 - {@link ZitadelLogout} renders the sign-out widget (`<zitadel-auth-logout>`). Use it where a user ends their session.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with a sign-out action (`<zitadel-auth-session>`). Use it after sign-in.
-- {@link injectSession} tells your own components whether a user is signed in and who, for header navigation, account menus and route guards. It returns signals.
+- {@link injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals. A route guard awaits {@link sessionStore}`().settled()` instead.
 - {@link configureZitadel} builds the frozen {@link ZitadelProject} handle you pass to each component through `[project]`. Call it once per app.
 - {@link getApi} and {@link getZitadelConfig} are the same functions every other SDK exports: the typed API client for a project handle, and the handle registered by {@link configureZitadel}.
 - `businessLocales` is the business copy overlay of `@zitadel/components`, re-exported so a scaffolded app can pass it as `locales` without depending on that package directly.
