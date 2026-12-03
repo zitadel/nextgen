@@ -141,6 +141,31 @@ describe("FlowCanvas", () => {
     expect(help).toHaveFocus();
   });
 
+  it("opens the help on hover, pins it on a click, and dismisses either by Escape", async () => {
+    const user = userEvent.setup();
+    render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
+    const help = screen.getByRole("button", { name: "Canvas controls" });
+    const controls = () => screen.queryByRole("dialog", { name: "Controls" });
+
+    // Opened by the hover alone, Escape closes it for good.
+    await user.hover(help);
+    expect(controls()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(controls()).not.toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(controls()).not.toBeInTheDocument();
+
+    // A click while the hover holds it open pins it past the pointer leaving.
+    await user.unhover(help);
+    await user.hover(help);
+    await user.click(help);
+    await user.unhover(help);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(controls()).toBeInTheDocument();
+    await user.click(help);
+    expect(controls()).not.toBeInTheDocument();
+  });
+
   it("opens full screen fitted and leaves it by Escape or by its button", async () => {
     const user = userEvent.setup();
     render(<FlowCanvas definition={DEFINITION} name="Sign in" />);

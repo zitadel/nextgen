@@ -216,8 +216,8 @@ export function FlowCanvas({
             <Legend className="mr-2 max-md:hidden" />
             <ControlsHelp />
             {/* On a phone the header keeps the title and the way out, and the
-                zoom floats over the canvas's corner instead. */}
-            <div className="max-sm:fixed max-sm:right-4 max-sm:bottom-4 max-sm:rounded-lg max-sm:border max-sm:bg-card max-sm:p-1.5">
+                zoom floats over the canvas's corner instead, above its cards. */}
+            <div className="max-sm:fixed max-sm:right-4 max-sm:bottom-4 max-sm:z-10 max-sm:rounded-lg max-sm:border max-sm:bg-card max-sm:p-1.5">
               {zoomControls}
             </div>
             <DialogClose asChild>
@@ -549,9 +549,10 @@ function ControlsHelp() {
     <Popover
       open={pinned || hovered}
       onOpenChange={(open) => {
-        // A click on the button while a hover holds it open keeps it open.
-        setPinned(open || (hovered && !pinned));
-        if (!open && pinned) setHovered(false);
+        // The button pins by its own click, so only a dismissal arrives here.
+        if (open) return;
+        setPinned(false);
+        setHovered(false);
       }}
     >
       <PopoverTrigger asChild>
@@ -560,6 +561,12 @@ function ControlsHelp() {
           size="icon-sm"
           className="shrink-0 text-muted-foreground"
           aria-label="Canvas controls"
+          onClick={(event) => {
+            // A click while a hover holds it open keeps it open; the next closes it.
+            event.preventDefault();
+            setPinned(!pinned);
+            if (pinned) setHovered(false);
+          }}
           {...hover}
         >
           <CircleHelp aria-hidden />
@@ -572,7 +579,6 @@ function ControlsHelp() {
         collisionPadding={16}
         aria-label="Controls"
         className="flex w-72 flex-col gap-3 rounded-lg text-xs"
-        onEscapeKeyDown={() => setHovered(false)}
         {...hover}
       >
         <h3 className="leading-none">Controls</h3>
