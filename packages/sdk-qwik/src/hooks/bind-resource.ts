@@ -8,6 +8,7 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@qwik.dev/core";
+import { _getContextEvent } from "@qwik.dev/core/internal";
 import {
   type BindableStore,
   createResourceBinding,
@@ -19,18 +20,20 @@ import {
 import type { ZitadelSessionResult } from "./types.js";
 
 /**
- * Whether the code runs inside a component, which is where the framework's hooks work. The probe is a
- * hook call that throws outside a component, so a `false` names the hook in the guard's message.
+ * The event Qwik sets while a component renders. Qwik's hooks work only then: `useSignal()` and the
+ * other `use*()` hooks refuse any other context.
+ */
+const RENDER_EVENT = "qRender";
+
+/**
+ * Whether the code runs inside a component, which is where the framework's hooks work. It reads the
+ * invoke context instead of calling a hook: a hook called outside a component makes Qwik's
+ * development build log an error and throw it again later, where the app cannot catch it.
  *
  * @returns `true` inside a component, `false` outside one.
  */
 function insideComponent(): boolean {
-  try {
-    useSignal();
-    return true;
-  } catch {
-    return false;
-  }
+  return _getContextEvent() === RENDER_EVENT;
 }
 
 /**
