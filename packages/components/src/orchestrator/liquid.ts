@@ -23,7 +23,7 @@ import type {
 } from "@zitadel/api/generated/model";
 import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
-import { CUSTOM_IDENTIFIER_SUFFIX, REQUESTING_CLIENT_SUFFIX } from "./locales/index.js";
+import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
@@ -291,39 +291,27 @@ function plainDescription(key: string): string {
 type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
 
 /**
- * A step's texts as the template renders them: its description is replaced by
- * the first of these variants that applies and that the locale has a text for.
- *
- * 1. `<step>.description.client`, in a flow that answers an OAuth client's
- *    authorization request (`forClient`): which application the visitor signs
- *    in to.
- * 2. `<step>.description.custom_identifier`, on a step that collects an
- *    identifier other than an email address (a schema whose `x-identifier` is
- *    `employee_number`, say): the plain sentence may name the email, as in
- *    "Enter your email to continue" above an "Employee number" field.
- *
- * Either one replaces the `.sso` description too. A provider sentence may name
- * the email as well, and leaving the providers out of the subtitle is the
- * smaller loss, as they show on the step anyway.
+ * A step's texts as the template renders them. A step that collects an
+ * identifier other than an email address (a schema whose `x-identifier` is
+ * `employee_number`, say) describes itself with the
+ * `<step>.description.custom_identifier` variant where the locale has one,
+ * since the plain sentence may name the email: "Enter your email to continue"
+ * above an "Employee number" field. The variant replaces the `.sso` one too:
+ * a provider sentence may name the email as well, and leaving the providers
+ * out of the subtitle is the smaller loss, as they show on the step anyway.
  */
 export function stepTexts(
   texts: StepTexts,
   fields: readonly CreateFlow201StepFieldsItem[],
   locale: Locale,
-  forClient = false,
 ): StepTexts {
   const plain = plainDescription(texts.description_key ?? "");
-  if (!plain.endsWith(".description")) return texts;
-
-  const forApplication = `${plain}${REQUESTING_CLIENT_SUFFIX}`;
-  if (forClient && locale[forApplication] !== undefined) {
-    return { ...texts, description_key: forApplication };
-  }
-  const forCustomIdentifier = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
-  if (collectsCustomIdentifier(fields) && locale[forCustomIdentifier] !== undefined) {
-    return { ...texts, description_key: forCustomIdentifier };
-  }
-  return texts;
+  const variant = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
+  const applies =
+    plain.endsWith(".description") &&
+    collectsCustomIdentifier(fields) &&
+    locale[variant] !== undefined;
+  return applies ? { ...texts, description_key: variant } : texts;
 }
 
 /**

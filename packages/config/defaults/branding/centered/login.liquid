@@ -4,11 +4,23 @@
   {% endif %}
   <zl-card{% if step.complete %} class="zl-card--terminal"{% endif %}>
     <h1 slot="header" class="zl-card-title">{{ step.texts.title_key | t: identity.display_name }}</h1>
-    {% if step.texts.description_key %}
+    {% comment %}
+      The subtitle is the step's description. In a flow that answers an OAuth
+      client's authorization request (`client`), the step that asks who signs
+      in, which is the one with the identifier field, says instead which
+      application the visitor continues to. A host that sets
+      `client.description` to "" in `locales` keeps the step's description.
+    {% endcomment %}
+    {% assign card_subtitle = "" %}
+    {% assign identifier_field = fields | where: "autocomplete", "username" | first %}
+    {% if client and identifier_field %}
+      {% assign card_subtitle = "client.description" | t %}
+    {% endif %}
+    {% if card_subtitle == "" and step.texts.description_key %}
       {% assign card_subtitle = step.texts.description_key | t: identity.display_name %}
-      {% if card_subtitle != "" %}
-        <p slot="header" class="zl-card-subtitle">{{ card_subtitle }}</p>
-      {% endif %}
+    {% endif %}
+    {% if card_subtitle != "" %}
+      <p slot="header" class="zl-card-subtitle">{{ card_subtitle }}</p>
     {% endif %}
 
     {% comment %}

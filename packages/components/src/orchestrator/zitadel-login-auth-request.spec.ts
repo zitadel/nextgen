@@ -198,11 +198,18 @@ describe("the application that asks", () => {
     expect(subtitle()).toBe("Enter your email to continue");
   });
 
-  it("is not named in a description the host wrote itself", async () => {
-    element.locales = { en: { "identifier.description": "Use your work email" } };
+  it("is named on the step a sign-up starts with", async () => {
+    element.purpose = "register";
     await open("/login?auth_request=authreq_1");
 
-    expect(subtitle()).toBe("Use your work email");
+    expect(subtitle()).toBe("to continue to Acme Reports");
+  });
+
+  it("leaves the step its description when the host blanks the text", async () => {
+    element.locales = { en: { "client.description": "" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Enter your email to continue");
   });
 });
 

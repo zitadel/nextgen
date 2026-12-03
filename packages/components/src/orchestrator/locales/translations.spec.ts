@@ -84,22 +84,6 @@ describe("mergeLocale", () => {
       expect(merged["identifier.description.custom_identifier"]).toBe("Enter your employee number");
     });
 
-    it("goes for the application's wording too", () => {
-      const builtinTexts = {
-        ...withVariant,
-        "identifier.description.client": "to continue to {client}",
-      };
-
-      expect(
-        mergeLocale(builtinTexts, { "identifier.description": "Enter your employee number" }),
-      ).not.toHaveProperty("identifier.description.client");
-      expect(
-        mergeLocale(builtinTexts, { "identifier.title": "Welcome" })[
-          "identifier.description.client"
-        ],
-      ).toBe("to continue to {client}");
-    });
-
     it("is dropped from a notice the integrator rewrote", () => {
       const merged = mergeLocale(
         {

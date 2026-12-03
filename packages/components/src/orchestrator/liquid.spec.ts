@@ -96,10 +96,10 @@ describe("LiquidJS engine", () => {
 
   it("the | t filter names the client the flow answers, on a step that asks for no consent", async () => {
     const engine = await createLiquidEngine({
-      locale: { ...locale, "identifier.description.client": "to continue to {client}" },
+      locale: { ...locale, "client.description": "to continue to {client}" },
     });
     const subtitle = "{{ key | t: identity.display_name }}";
-    const key = "identifier.description.client";
+    const key = "client.description";
 
     expect(
       engine.parseAndRenderSync(subtitle, {
@@ -997,9 +997,7 @@ describe("LiquidJS engine", () => {
 describe("stepTexts", () => {
   const texts = {
     "identifier.description": "Enter your email to continue",
-    "identifier.description.client": "to continue to {client}",
     "identifier.description.custom_identifier": "Enter your details to continue",
-    "password.description": "Enter your password",
   };
   const email = [
     { name: "email", type: "email", text_key: "identifier.field.email", autocomplete: "username" },
@@ -1008,32 +1006,18 @@ describe("stepTexts", () => {
     { name: "number", type: "text", text_key: "identifier.field.number", autocomplete: "username" },
   ] as const;
 
-  it("describes a step by the application, in a flow that answers a client", () => {
+  it("describes a step that collects another identifier than an email without naming the email", () => {
     for (const description_key of ["identifier.description", "identifier.description.sso"]) {
-      expect(stepTexts({ description_key }, email, texts, true).description_key).toBe(
-        "identifier.description.client",
+      expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
+        "identifier.description.custom_identifier",
       );
     }
   });
 
-  it("puts the application before the wording for an identifier that is not an email", () => {
-    const description_key = "identifier.description";
+  it("keeps the step's own description for an email", () => {
+    const description_key = "identifier.description.sso";
 
-    expect(stepTexts({ description_key }, employeeNumber, texts, true).description_key).toBe(
-      "identifier.description.client",
-    );
-    expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
-      "identifier.description.custom_identifier",
-    );
-  });
-
-  it("keeps the step's own description where the locale names no application for it", () => {
-    expect(
-      stepTexts({ description_key: "password.description" }, [], texts, true).description_key,
-    ).toBe("password.description");
-    expect(
-      stepTexts({ description_key: "identifier.description" }, email, texts).description_key,
-    ).toBe("identifier.description");
+    expect(stepTexts({ description_key }, email, texts).description_key).toBe(description_key);
   });
 });
 
