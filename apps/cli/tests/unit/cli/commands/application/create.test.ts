@@ -58,6 +58,25 @@ async function createRefusal(cwd: string, flags: string[]): Promise<unknown> {
   return parseJson(stdout);
 }
 
+/** A valid declared application body for a slug-collision fixture. */
+function declaredAppBody(slug: string, name: string): string {
+  return `${JSON.stringify({
+    $schema: "../meta/application.json",
+    slug,
+    name,
+    clients: [
+      {
+        slug: "web",
+        type: "confidential",
+        client_id: "already-there",
+        secret: "${{ EXISTING_SECRET }}",
+        grant_types: ["authorization_code"],
+        redirect_uris: ["http://localhost:3000/callback"],
+      },
+    ],
+  })}\n`;
+}
+
 const dirs: string[] = [];
 
 afterEach(async () => {
@@ -97,6 +116,26 @@ describe("application create flags", () => {
         "redirect-uri",
       ),
     ).resolves.toBe("http://127.0.0.2:3000/cb");
+  });
+
+  it("takes http on a *.localhost name", async () => {
+    await expect(
+      parseFlag(
+        ApplicationCreate.flags["redirect-uri"],
+        "http://app.localhost:3000/auth/callback",
+        "redirect-uri",
+      ),
+    ).resolves.toBe("http://app.localhost:3000/auth/callback");
+  });
+
+  it("keeps the typed redirect string (no WHATWG href rewrite)", async () => {
+    await expect(
+      parseFlag(
+        ApplicationCreate.flags["redirect-uri"],
+        "http://localhost:3000/auth/callback?",
+        "redirect-uri",
+      ),
+    ).resolves.toBe("http://localhost:3000/auth/callback?");
   });
 
   it("refuses a redirect URI with a fragment", async () => {
@@ -202,22 +241,20 @@ describe("application create --non-interactive", () => {
     });
   });
 
-  it("refuses --preset spa as coming soon", async () => {
+  it("refuses --preset spa as coming soon before asking for a name", async () => {
     const cwd = await anApp(dirs);
+    const talk = answering();
 
-    expect(
-      await createRefusal(cwd, [
-        "--name",
-        "Acme SPA",
-        "--preset",
-        "spa",
-        "--redirect-uri",
-        "http://localhost:5173/callback",
-      ]),
-    ).toMatchObject({
+    const refusal = await asTerminal(async () => {
+      return createRefusal(cwd, ["--preset", "spa"]);
+    });
+
+    expect(refusal).toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringMatching(/coming soon/i),
     });
+    expect(String((refusal as { message?: string }).message ?? "")).not.toMatch(/\.$/);
+    expect(talk.asked()).toEqual([]);
   });
 
   it("refuses --preset native as coming soon", async () => {
@@ -263,21 +300,7 @@ describe("application create --non-interactive", () => {
     await mkdir(join(cwd, ".zitadel/applications"), { recursive: true });
     await writeFile(
       join(cwd, ".zitadel/applications/acme-dashboard.json"),
-      `${JSON.stringify({
-        $schema: "../meta/application.json",
-        slug: "acme-dashboard",
-        name: "Existing",
-        clients: [
-          {
-            slug: "web",
-            type: "confidential",
-            client_id: "already-there",
-            secret: "${{ EXISTING_SECRET }}",
-            grant_types: ["authorization_code"],
-            redirect_uris: ["http://localhost:3000/callback"],
-          },
-        ],
-      })}\n`,
+      declaredAppBody("acme-dashboard", "Existing"),
     );
 
     expect(
@@ -292,6 +315,29 @@ describe("application create --non-interactive", () => {
     ).toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringMatching(/already has a declared application/i),
+    });
+  });
+
+  it("refuses when a body slug collides under a different filename", async () => {
+    const cwd = await anApp(dirs);
+    await mkdir(join(cwd, ".zitadel/applications"), { recursive: true });
+    await writeFile(
+      join(cwd, ".zitadel/applications/legacy-name.json"),
+      declaredAppBody("acme-dashboard", "Existing"),
+    );
+
+    expect(
+      await createRefusal(cwd, [
+        "--name",
+        "Acme Dashboard",
+        "--preset",
+        "web",
+        "--redirect-uri",
+        "http://localhost:3000/auth/callback",
+      ]),
+    ).toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringMatching(/legacy-name\.json/i),
     });
   });
 
@@ -318,6 +364,53 @@ describe("application create --non-interactive", () => {
     });
   });
 
+  it("refuses a dry-run when oauth settings are broken", async () => {
+    const cwd = await anApp(dirs);
+    await mkdir(join(cwd, ".zitadel/oauth"), { recursive: true });
+    await writeFile(join(cwd, ".zitadel/oauth/oauth.json"), "{ not valid json\n");
+
+    expect(
+      await createRefusal(cwd, [
+        "--name",
+        "Acme Dashboard",
+        "--preset",
+        "web",
+        "--redirect-uri",
+        "http://localhost:3000/auth/callback",
+        "--dry-run",
+      ]),
+    ).toMatchObject({
+      code: expect.stringMatching(/E_/),
+    });
+  });
+
+  it("refuses a dry-run when a second oauth settings file is present", async () => {
+    const cwd = await anApp(dirs);
+    await mkdir(join(cwd, ".zitadel/oauth"), { recursive: true });
+    await writeFile(
+      join(cwd, ".zitadel/oauth/oauth.json"),
+      `${JSON.stringify({ $schema: "../meta/oauth-settings.json", enabled: true })}\n`,
+    );
+    await writeFile(
+      join(cwd, ".zitadel/oauth/extra.json"),
+      `${JSON.stringify({ $schema: "../meta/oauth-settings.json", enabled: true })}\n`,
+    );
+
+    expect(
+      await createRefusal(cwd, [
+        "--name",
+        "Acme Dashboard",
+        "--preset",
+        "web",
+        "--redirect-uri",
+        "http://localhost:3000/auth/callback",
+        "--dry-run",
+      ]),
+    ).toMatchObject({
+      message: expect.stringMatching(/at most one|holds/i),
+    });
+  });
+
   it("writes nothing on --dry-run and omits client_id", async () => {
     const cwd = await anApp(dirs);
 
@@ -335,6 +428,27 @@ describe("application create --non-interactive", () => {
     await expect(
       readFile(join(cwd, ".zitadel/applications/acme-dashboard.json")),
     ).rejects.toThrow();
+  });
+
+  it("stores a *.localhost redirect as typed", async () => {
+    const cwd = await anApp(dirs);
+
+    const { stdout } = await printing(() => {
+      return runCommand(ApplicationCreate, "application:create", [
+        "--name",
+        "Acme Dashboard",
+        "--preset",
+        "web",
+        "--redirect-uri",
+        "http://app.localhost:3000/auth/callback",
+        "--json",
+        "--cwd",
+        cwd,
+      ]);
+    });
+    const envelope = parseJson(stdout) as { data: { redirect_uris: string[] } };
+
+    expect(envelope.data.redirect_uris).toEqual(["http://app.localhost:3000/auth/callback"]);
   });
 });
 
@@ -386,4 +500,60 @@ describe("application create, run by a person", () => {
     ) as { clients: { slug: string; type: string }[] };
     expect(written.clients[0]).toMatchObject({ slug: "web", type: "confidential" });
   });
+
+  it("filters an already-chosen redirect from the next suggestion list", async () => {
+    const cwd = await anApp(dirs);
+    const first = "http://localhost:3000/auth/callback";
+    const second = "http://localhost:3000/api/auth/callback/zitadel";
+    const talk = answering("Acme Dashboard", "Website with a backend", first, true, second, false);
+
+    await asTerminal(() => {
+      return runCommand(ApplicationCreate, "application:create", ["--cwd", cwd]);
+    });
+
+    const redirectAsks = talk
+      .asked()
+      .map((question, index) => {
+        return { question, choices: talk.options()[index] ?? [] };
+      })
+      .filter((entry) => {
+        return entry.question === "What is your app's sign-in callback URL?";
+      });
+    expect(redirectAsks).toHaveLength(2);
+    expect(redirectAsks[0]?.choices).toContain(first);
+    expect(redirectAsks[1]?.choices).not.toContain(first);
+    expect(redirectAsks[1]?.choices).toContain(second);
+    expect(redirectAsks[1]?.choices).toContain("Custom…");
+
+    const written = JSON.parse(
+      await readFile(join(cwd, ".zitadel/applications/acme-dashboard.json"), "utf8"),
+    ) as { clients: { redirect_uris: string[] }[] };
+    expect(written.clients[0]?.redirect_uris).toEqual([first, second]);
+  });
+
+  it("accepts a Custom… redirect", async () => {
+    const cwd = await anApp(dirs);
+    const custom = "https://app.example.com/auth/callback";
+    const talk = answering("Acme Dashboard", "Website with a backend", "Custom…", custom, false);
+
+    await asTerminal(() => {
+      return runCommand(ApplicationCreate, "application:create", ["--cwd", cwd]);
+    });
+
+    const redirectAsk = talk
+      .asked()
+      .map((question, index) => {
+        return { question, choices: talk.options()[index] ?? [] };
+      })
+      .find((entry) => {
+        return entry.question === "What is your app's sign-in callback URL?";
+      });
+    expect(redirectAsk?.choices).toContain("Custom…");
+
+    const written = JSON.parse(
+      await readFile(join(cwd, ".zitadel/applications/acme-dashboard.json"), "utf8"),
+    ) as { clients: { redirect_uris: string[] }[] };
+    expect(written.clients[0]?.redirect_uris).toEqual([custom]);
+  });
+
 });

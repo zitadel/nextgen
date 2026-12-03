@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 
 import { Flags } from "@oclif/core";
 import { slugFromDisplayName } from "@zitadel/config/idp";
@@ -17,7 +16,6 @@ import { Promptable } from "@/cli/core/promptable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { ServerAddresses } from "@/lib/environment";
-import { pathExists } from "@/lib/fs";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { ZitadelRuntime } from "@/lib/server";
 import { WHAT_CHANGED } from "@/lib/suggestion";
@@ -67,20 +65,20 @@ const NAME = {
 /** How a derived slug that is empty is refused. */
 const EMPTY_SLUG_REFUSAL = {
   message:
-    "Could not derive an application slug from that name. Choose a name with letters or digits.",
+    "Could not derive an application slug from that name. Choose a name with letters or digits",
   hint: "Pass a product name that includes a letter or digit.",
 } as const satisfies Refusal;
 
 /** How `--origin` is refused while spa is Coming soon. */
 const ORIGIN_COMING_SOON_REFUSAL = {
-  message: "--origin is not used for --preset web. Origins are coming soon with --preset spa.",
+  message: "--origin is not used for --preset web. Origins are coming soon with --preset spa",
   hint: "Drop --origin. Pass --redirect-uri for the website callback, or wait for --preset spa.",
 } as const satisfies Refusal;
 
-/** How a declared-app path/slug conflict is refused. */
+/** How a declared-app slug conflict is refused. */
 const DECLARED_SLUG_REFUSAL = {
   message:
-    "Slug {slug} already has a declared application at {path}. Edit that file and deploy, or choose another name.",
+    "Slug {slug} already has a declared application at {path}. Edit that file and deploy, or choose another name",
   hint: "Pick another product name, or change the declared file and deploy.",
 } as const satisfies Refusal;
 
@@ -145,7 +143,9 @@ export default class ApplicationCreate extends Telemetered(
 
   /**
    * Says what would be written locally, without writing. Omits `client_id`
-   * and `secret` — those are minted only on a real write.
+   * and `secret` — those are minted only on a real write. Loads oauth /
+   * applications the same way apply does so broken or duplicate oauth refuses
+   * before a dry-run success.
    *
    * @param input - The flags of the run.
    * @returns The dry run's envelope.
@@ -156,6 +156,10 @@ export default class ApplicationCreate extends Telemetered(
       "declared applications live under .zitadel/applications/.",
     );
     const intended = await this.intended(flags);
+    const store = new DiskStore(this.cwd);
+    (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
+      .refuseBroken(store)
+      .refuseSecondOAuth();
     const path = applicationPath(intended.slug);
     return dryRunResult({
       verb: "create",
@@ -171,7 +175,9 @@ export default class ApplicationCreate extends Telemetered(
 
   /**
    * Writes the declared application, enables oauth locally when needed, and
-   * points at variable set + deploy.
+   * points at variable set + deploy. OAuth (and meta) run before the app file
+   * so a mid-write failure cannot leave an orphan declared app that blocks
+   * re-run.
    *
    * @param input - The flags of the run.
    * @returns The run's envelope.
@@ -193,6 +199,16 @@ export default class ApplicationCreate extends Telemetered(
       .refuseBroken(store)
       .refuseSecondOAuth();
 
+    const oauth = await ensureOauthEnabled(store, config, false);
+    const oauthEnabledNow = oauth.switched;
+    const written: string[] = [...oauth.written];
+
+    const forApp = oauthEnabledNow
+      ? (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
+          .refuseBroken(store)
+          .refuseSecondOAuth()
+      : config;
+
     const document = Application.create({
       path,
       body: declaredApplicationBody(intended, {
@@ -201,17 +217,8 @@ export default class ApplicationCreate extends Telemetered(
       }),
     });
 
-    const appChange = config.applications.put(document);
-    const written: string[] = [...(await appChange.save(store))];
-
-    // Reload so the application is "read" on disk; putting oauth on the
-    // post-put config would try to create the application file again.
-    const afterApp = (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
-      .refuseBroken(store)
-      .refuseSecondOAuth();
-    const oauth = await ensureOauthEnabled(store, afterApp, false);
-    const oauthEnabledNow = oauth.switched;
-    written.push(...oauth.written);
+    const appChange = forApp.applications.put(document);
+    written.push(...(await appChange.save(store)));
 
     const meta = MetaSchemas.of(this.cliVersion).only((file) => {
       return (
@@ -228,7 +235,7 @@ export default class ApplicationCreate extends Telemetered(
 
     this.annotate({
       preset: intended.preset,
-      oauth_enabled: oauthEnabledNow,
+      is_oauth_enabled_now: oauthEnabledNow,
     });
 
     const title = `Declared Application ${escapeControlCharacters(intended.name)} locally`;
@@ -313,8 +320,8 @@ export default class ApplicationCreate extends Telemetered(
   /**
    * Settles name, preset, and redirects the same way for a dry run and a real
    * run. Non-interactive missing required flags are listed once. Checks that
-   * need no answer (issuer) run before the first question. Does not mint
-   * `client_id` — that happens only in {@link apply}.
+   * need no answer (issuer, Coming-soon `--preset`) run before the first
+   * question. Does not mint `client_id` — that happens only in {@link apply}.
    *
    * @param flags - The flags the command was given.
    * @returns The settled inputs.
@@ -328,6 +335,10 @@ export default class ApplicationCreate extends Telemetered(
 
     if (originsGiven.length > 0) {
       throw refusalError(ORIGIN_COMING_SOON_REFUSAL, {});
+    }
+
+    if (flags.preset !== undefined) {
+      refuseComingSoon(flags.preset);
     }
 
     if (this.nonInteractive) {
@@ -348,9 +359,6 @@ export default class ApplicationCreate extends Telemetered(
 
     const { name, slug } = await this.settleNameAndSlug(flags.name);
 
-    if (flags.preset !== undefined) {
-      refuseComingSoon(flags.preset);
-    }
     const preset: "web" =
       flags.preset !== undefined
         ? "web"
@@ -378,7 +386,8 @@ export default class ApplicationCreate extends Telemetered(
   }
 
   /**
-   * Asks for (or takes) a product name whose derived slug is free on disk.
+   * Asks for (or takes) a product name whose derived slug is free in declared
+   * application bodies (`Applications.find`), not merely as a filename.
    *
    * @param fromFlag - The `--name` value, when given.
    * @returns The settled name and slug.
@@ -386,6 +395,9 @@ export default class ApplicationCreate extends Telemetered(
   private async settleNameAndSlug(
     fromFlag: string | undefined,
   ): Promise<{ name: string; slug: string }> {
+    const store = new DiskStore(this.cwd);
+    const applications = (await ZitadelConfig.loadKinds(store, ["applications"])).applications;
+
     const tryName = async (fixed: string | undefined): Promise<{ name: string; slug: string }> => {
       const name =
         fixed ??
@@ -414,13 +426,13 @@ export default class ApplicationCreate extends Telemetered(
         throw refusalError(EMPTY_SLUG_REFUSAL, {});
       }
 
-      const path = applicationPath(slug);
-      if (await pathExists(join(this.cwd, path))) {
+      const existing = applications.find(slug);
+      if (existing !== undefined) {
         if (fixed !== undefined || this.nonInteractive) {
-          throw refusalError(DECLARED_SLUG_REFUSAL, { slug, path });
+          throw refusalError(DECLARED_SLUG_REFUSAL, { slug, path: existing.path });
         }
         this.ui.say(
-          `Slug ${slug} already has a declared application at ${path}. Choose another product name.`,
+          `Slug ${slug} already has a declared application at ${existing.path}. Choose another product name.`,
         );
         return tryName(undefined);
       }

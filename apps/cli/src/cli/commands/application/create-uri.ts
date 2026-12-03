@@ -28,6 +28,18 @@ const REDIRECT_URI_MISSING_REFUSAL = {
   hint: "Pass at least one --redirect-uri.",
 } as const satisfies Refusal;
 
+/** How a pick that repeats an already-chosen redirect is refused. */
+const REDIRECT_URI_ALREADY_CHOSEN_REFUSAL = {
+  message: "That redirect URI is already listed",
+  hint: "Pick a different callback URL.",
+} as const satisfies Refusal;
+
+/** How an invalid interactive redirect pick is refused. */
+const REDIRECT_URI_PROMPT_INVALID_REFUSAL = {
+  message: "{problem}",
+  hint: "Pick a different callback URL.",
+} as const satisfies Refusal;
+
 /**
  * Whether a redirect URI is valid for a website callback. Aligns with domain
  * `validateRedirectURI` for https and loopback http (native private-use waits
@@ -61,15 +73,14 @@ function redirectUriProblem(value: string): string | undefined {
 }
 
 /**
- * Normalizes a redirect URI the way the server stores it.
+ * Keeps the redirect URI as the person typed it (trim + drop C0 controls
+ * only). The server stores validated strings without WHATWG href rewriting.
  *
  * @param value - A URI that already passed {@link redirectUriProblem}.
- * @returns The normalized URI.
+ * @returns The cleaned URI.
  */
 function normalizeRedirectUri(value: string): string {
-  const parsed = new URL(value.trim());
-  parsed.hash = "";
-  return parsed.href;
+  return value.trim().replaceAll(/[\u0000-\u001F\u007F]/gu, "");
 }
 
 /**
@@ -104,24 +115,25 @@ type SuggestedValueAsk = Readonly<{
   message: string;
   flag: string;
   suggestions: readonly string[];
+  /** Custom… text-field placeholder when not picking a listed suggestion. */
+  customPlaceholder: string;
   already: readonly string[];
-  alreadyProblem: string;
-  alreadyHint: string;
   problem: (value: string) => string | undefined;
   normalize: (value: string) => string;
-  invalidHint: string;
 }>;
 
 /**
- * Asks for one value from a suggestion list plus Custom….
+ * Asks for one value from a suggestion list plus Custom…. Already-chosen
+ * values are omitted from the list so a second pick cannot abort the run.
  *
  * @param ask - The command's questions.
  * @param opts - Suggestions, validation, and messages.
  * @returns The chosen, normalized value.
  */
 async function askSuggestedValue(ask: Questions, opts: SuggestedValueAsk): Promise<string> {
-  const suggestions = opts.suggestions;
-  const placeholder = suggestions[0] ?? "";
+  const suggestions = opts.suggestions.filter((value) => {
+    return !opts.already.includes(opts.normalize(value));
+  });
   const picked = await ask.select({
     name: opts.name,
     message: opts.message,
@@ -139,7 +151,7 @@ async function askSuggestedValue(ask: Questions, opts: SuggestedValueAsk): Promi
           name: opts.name,
           message: opts.message,
           flag: opts.flag,
-          placeholder,
+          placeholder: opts.customPlaceholder,
           parse: (value) => {
             const problem = opts.problem(value);
             if (problem !== undefined) {
@@ -147,30 +159,18 @@ async function askSuggestedValue(ask: Questions, opts: SuggestedValueAsk): Promi
             }
             const normalized = opts.normalize(value);
             if (opts.already.includes(normalized)) {
-              return { ok: false, problem: opts.alreadyProblem };
+              return { ok: false, problem: REDIRECT_URI_ALREADY_CHOSEN_REFUSAL.message };
             }
             return { ok: true, value: normalized };
           },
         })
       : opts.normalize(String(picked));
   if (opts.already.includes(raw)) {
-    throw refusalError(
-      {
-        message: opts.alreadyProblem,
-        hint: opts.alreadyHint,
-      },
-      {},
-    );
+    throw refusalError(REDIRECT_URI_ALREADY_CHOSEN_REFUSAL, {});
   }
   const problem = opts.problem(raw);
   if (problem !== undefined) {
-    throw refusalError(
-      {
-        message: problem,
-        hint: opts.invalidHint,
-      },
-      {},
-    );
+    throw refusalError(REDIRECT_URI_PROMPT_INVALID_REFUSAL, { problem });
   }
   return opts.normalize(raw);
 }
@@ -209,18 +209,17 @@ export function validatedRedirects(values: readonly string[]): readonly [string,
  * @returns The URIs.
  */
 export async function askRedirects(ask: Questions): Promise<readonly [string, ...string[]]> {
-  const suggestions = PRESET_PROFILES.web.redirectSuggestions;
+  const profile = PRESET_PROFILES.web;
+  const suggestions = profile.redirectSuggestions;
   const first = await askSuggestedValue(ask, {
     name: "redirect URI",
     message: "What is your app's sign-in callback URL?",
     flag: "--redirect-uri",
     suggestions,
+    customPlaceholder: profile.customPlaceholder,
     already: [],
-    alreadyProblem: "That redirect URI is already listed",
-    alreadyHint: "Pick a different callback URL.",
     problem: redirectUriProblem,
     normalize: normalizeRedirectUri,
-    invalidHint: "Pick a different callback URL.",
   });
   const uris = [first];
   while (
@@ -236,12 +235,10 @@ export async function askRedirects(ask: Questions): Promise<readonly [string, ..
         message: "What is your app's sign-in callback URL?",
         flag: "--redirect-uri",
         suggestions,
+        customPlaceholder: profile.customPlaceholder,
         already: uris,
-        alreadyProblem: "That redirect URI is already listed",
-        alreadyHint: "Pick a different callback URL.",
         problem: redirectUriProblem,
         normalize: normalizeRedirectUri,
-        invalidHint: "Pick a different callback URL.",
       }),
     );
   }

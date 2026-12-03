@@ -17,7 +17,7 @@ type KindChoice = Preset | typeof HELP;
 /** How spa/native are refused until unlocked. */
 const COMING_SOON_PRESET_REFUSAL = {
   message:
-    "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE).",
+    "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE)",
   hint: "Pass --preset web, or run without --non-interactive and pick Website with a backend.",
 } as const satisfies Refusal;
 
@@ -40,6 +40,8 @@ export type PresetProfile = Readonly<{
   label: string;
   hint: string;
   redirectSuggestions: readonly [string, ...string[]];
+  /** Placeholder for Custom…; may be a native private-use example that is not pickable. */
+  customPlaceholder: string;
   /** When true, the kind menu lists it disabled and `--preset` refuses. */
   comingSoon: boolean;
 }>;
@@ -54,6 +56,7 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
       "http://localhost:3000/auth/callback",
       "http://localhost:3000/api/auth/callback/zitadel",
     ],
+    customPlaceholder: "http://localhost:3000/auth/callback",
     comingSoon: false,
   },
   spa: {
@@ -61,13 +64,16 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
     label: "Browser-only app",
     hint: "Coming soon",
     redirectSuggestions: ["http://localhost:5173/callback"],
+    customPlaceholder: "http://localhost:5173/callback",
     comingSoon: true,
   },
   native: {
     id: "native",
     label: "Mobile or desktop app",
     hint: "Coming soon",
-    redirectSuggestions: ["com.acme.tunes:/callback", "http://127.0.0.1/callback"],
+    // Private-use `com.acme.tunes:/callback` stays Custom… placeholder only.
+    redirectSuggestions: ["http://127.0.0.1/callback"],
+    customPlaceholder: "com.acme.tunes:/callback",
     comingSoon: true,
   },
 };
@@ -168,12 +174,10 @@ async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<"
   if (where === "installed") {
     refuseComingSoon("native");
   }
-  deps.say(
-    "The sign-in callback is the URL users return to after signing in. Choose Yes if server code receives it, e.g. a Next.js route handler or Express route. Choose No if browser code receives it, even if you also have a separate API.",
-  );
   const keepsSecret = await deps.ask.select({
     name: "client secret",
-    message: "Does your server keep a client secret?",
+    message:
+      "Does your server keep a client secret? Choose Yes if server code receives the sign-in callback (for example a Next.js route handler or Express route). Choose No if browser code receives it, even if you also have a separate API.",
     options: [
       {
         value: "yes" as const,
@@ -183,7 +187,7 @@ async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<"
       {
         value: "no" as const,
         label: "No",
-        hint: "Browser code receives it",
+        hint: "Browser code receives the callback",
       },
     ],
   });
