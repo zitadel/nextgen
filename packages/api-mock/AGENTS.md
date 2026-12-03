@@ -106,6 +106,8 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   session is kept. A session of another project is refused the same way.
 - `failNextSignOutWithNetworkError()` makes the next `DELETE /sessions/me` fail as a network error
   once, leaving the session. `reset()` clears it.
+- `refuseNextSignOut(status, body)` makes the next `DELETE /sessions/me` answer that status and body
+  once, leaving the session; use it for every server-error case on sign-out. `reset()` clears it.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
 - It is the one seam every framework's session read tests through, so a new SDK that gains

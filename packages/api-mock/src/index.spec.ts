@@ -1683,6 +1683,38 @@ describe("a seeded session", () => {
     });
     expect(signedOut.status).toBe(204);
   });
+
+  test("refuses a sign-out with the token of an earlier sign-in", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const earlier = await csrfToken();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": earlier },
+    });
+
+    expect(refused.status).toBe(403);
+  });
+
+  test("answers one sign-out with the refusal it was given, then signs out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(refused.status).toBe(500);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(signedOut.status).toBe(204);
+  });
 });
 
 describe("an overlay applied through the handlers", () => {

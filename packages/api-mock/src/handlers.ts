@@ -121,6 +121,12 @@ export type MockHandle = {
    * the caller's `fetch` rejects with a `TypeError`, as it does when the backend is unreachable.
    */
   failNextSignOutWithNetworkError: () => void;
+  /**
+   * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
+   * session as it was, then answer as usual again. For a server error on sign-out, as
+   * {@link MockHandle.refuseNextSessionRead} does for the session read.
+   */
+  refuseNextSignOut: (status: number, body: unknown) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -345,6 +351,7 @@ export function setupMockHandlers(
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
+  let signOutRefusal: { status: number; body: unknown } | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -412,6 +419,7 @@ export function setupMockHandlers(
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
     signOutNetworkError = false;
+    signOutRefusal = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -957,7 +965,7 @@ export function setupMockHandlers(
           { status: 401, headers },
         );
       }
-      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // As the server does (its inline refusal in server.ts): a malformed project id is a bad
       // request, and a session of another project is refused rather than handed over.
       const projectId = new URL(request.url).searchParams.get("project_id");
       if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
@@ -991,6 +999,11 @@ export function setupMockHandlers(
       if (signOutNetworkError) {
         signOutNetworkError = false;
         return HttpResponse.error();
+      }
+      if (signOutRefusal) {
+        const refusal = signOutRefusal;
+        signOutRefusal = undefined;
+        return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status });
       }
       const session = currentSession();
       if (session?.state !== "active") {
@@ -1041,6 +1054,9 @@ export function setupMockHandlers(
     failNextSignOutWithNetworkError: () => {
       signOutNetworkError = true;
     },
+    refuseNextSignOut: (status, body) => {
+      signOutRefusal = { status, body };
+    },
     failNextExchange: () => {
       exchangeFails = true;
     },
@@ -1062,7 +1078,8 @@ function noSession(): Response {
 
 /**
  * The CSRF token of a seeded session. The server derives it from the session cookie; in process
- * there is no cookie, so it derives from the session id, which is as stable.
+ * there is no cookie, so it derives from the session id, which each seed makes unique, so a token
+ * from an earlier sign-in is refused.
  *
  * @param session - The live seeded session.
  * @returns The token the CSRF read hands out and a sign-out must carry.
@@ -1072,7 +1089,7 @@ function csrfTokenOf(session: GetMySession200): string {
 }
 
 /**
- * The refusal the server answers a request on a live session with, as `refuseForProject` in
+ * The refusal the server answers a request on a live session with, as its inline refusal in
  * `server.ts`: a malformed project id is a 400, a session of another project a 403.
  *
  * @param request - The intercepted request.

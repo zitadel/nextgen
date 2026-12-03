@@ -20,6 +20,7 @@ const PROJECT_ID = "test";
 
 const mock = setupMockHandlers();
 const server = setupServer(...mock.handlers);
+const originalLocation = Object.getOwnPropertyDescriptor(window, "location");
 
 /**
  * Seeds the mock with a signed-in visitor of the configured project.
@@ -102,6 +103,9 @@ describe("<zitadel-logout>", () => {
 
   afterEach(() => {
     host.innerHTML = "";
+    if (originalLocation) {
+      Object.defineProperty(window, "location", originalLocation);
+    }
   });
 
   function mount(markup = "<zitadel-logout></zitadel-logout>"): ZitadelLogout {
@@ -230,6 +234,57 @@ describe("<zitadel-logout>", () => {
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("hides the avatar after sign-out to a same-page url under a base href", async () => {
+    signIn({ display: "Alice Liddell" });
+    const base = document.createElement("base");
+    base.setAttribute("href", "/app/");
+    document.head.appendChild(base);
+    window.history.replaceState(null, "", "/app/settings");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    try {
+      const element = mount();
+      element.postSignOutUrl = "/app/settings#signed-out";
+      await flush(element);
+      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+      await element.updateComplete;
+      shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+      await vi.waitFor(() => expect(window.location.href).toBe("/app/settings#signed-out"));
+      await flush(element);
+
+      expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+    } finally {
+      base.remove();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("shows a fixed message, not the request's text, when sign-out fails on the server", async () => {
+    mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
+    const element = mount();
+    await flush(element);
+    const reported = nextEvent(element, "zitadel-session-error");
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+
+    expect((await reported).detail).toStrictEqual({
+      status: 500,
+      code: "unavailable",
+      message: "Sign-out failed. Please try again.",
+      phase: "signout",
+    });
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".error-bar").textContent?.trim()).toBe(
+        "Sign-out failed. Please try again.",
+      );
+    });
   });
 
   it("removes the projected template when post-sign-out-url is refused", async () => {

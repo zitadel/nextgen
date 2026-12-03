@@ -28,27 +28,33 @@ function isNoSession(error: unknown): boolean {
 }
 
 /**
- * Describes a failed session request for the `zitadel-session-error` event.
+ * The fixed message each failed phase shows. The request's own text (its method, URL and project)
+ * stays out of the UI and the event, so a server error reads the same whatever the request was.
+ */
+const FAILURE_MESSAGE = {
+  load: "Could not load the session. Please try again.",
+  signout: "Sign-out failed. Please try again.",
+} as const;
+
+type SessionPhase = keyof typeof FAILURE_MESSAGE;
+
+/**
+ * Describes a failed session request for the `zitadel-session-error` event. The `message` is the
+ * text the widget shows; `status` and `code` are set when the server answered with an error.
  *
  * @param error - What the request rejected with.
  * @param phase - Whether the identity load or the sign-out failed.
- * @returns The event's detail, as `ZitadelSessionErrorDetail` in `@zitadel/sdk-core` describes it.
+ * @returns The detail: `{ status?, code?, message, phase }`.
  */
-function sessionErrorDetail(error: unknown, phase: "load" | "signout") {
-  const message = error instanceof Error ? error.message : "";
-  const fallback =
-    phase === "load"
-      ? "Could not load the session. Please try again."
-      : "Sign-out failed. Please try again.";
+function sessionErrorDetail(
+  error: unknown,
+  phase: SessionPhase,
+): { status?: number; code?: string; message: string; phase: SessionPhase } {
+  const message = FAILURE_MESSAGE[phase];
   if (error instanceof ApiError) {
-    return {
-      status: error.status,
-      code: apiErrorCode(error),
-      message: message || fallback,
-      phase,
-    };
+    return { status: error.status, code: apiErrorCode(error), message, phase };
   }
-  return { message: message || fallback, phase };
+  return { message, phase };
 }
 
 /**
@@ -57,6 +63,7 @@ function sessionErrorDetail(error: unknown, phase: "load" | "signout") {
  * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 export class SessionController implements ReactiveController {
   display = "";
@@ -140,11 +147,11 @@ export class SessionController implements ReactiveController {
       const { client, project } = this.resolve();
       await revokeSession(client, project.projectId);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      this.errorMessage = message || "Sign-out failed. Please try again.";
+      const detail = sessionErrorDetail(error, "signout");
+      this.errorMessage = detail.message;
       this.loading = false;
       this.host.requestUpdate();
-      void emit(this.host, "zitadel-session-error", sessionErrorDetail(error, "signout"));
+      void emit(this.host, "zitadel-session-error", detail);
       return false;
     }
 
@@ -184,7 +191,7 @@ export class SessionController implements ReactiveController {
     } catch (error) {
       if (!isNoSession(error)) {
         const detail = sessionErrorDetail(error, "load");
-        this.errorMessage = "Could not load the session. Please try again.";
+        this.errorMessage = detail.message;
         this.host.requestUpdate();
         void emit(this.host, "zitadel-session-error", detail);
       }

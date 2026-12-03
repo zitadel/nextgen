@@ -464,7 +464,7 @@ export class ZitadelLogout extends ZitadelConfigured {
  */
 function leavesDocument(target: string): boolean {
   const next = new URL(target, document.baseURI);
-  const current = new URL(document.baseURI);
+  const current = new URL(document.URL);
   return (
     next.origin !== current.origin ||
     next.pathname !== current.pathname ||
