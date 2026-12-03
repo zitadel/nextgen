@@ -756,11 +756,12 @@ the root admin.
   - Vercel's own request metrics (`vercel.*` in Datadog) come from the
     Vercel integration, not from the server: compare their request count
     with the server's spans to see what an export lost.
-  - The launcher drops the request and statement duration histograms
-    (`instrumentation.metric.drop`): Datadog bills about 16 custom metrics
-    per route or statement for each, and derives the same latency from the
-    spans as `trace.*` metrics, which are not custom metrics. Set
-    `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the list.
+  - While spans export, the launcher drops the request and statement
+    duration histograms (`instrumentation.metric.drop`): Datadog bills
+    about 16 custom metrics per route or statement for each, and derives
+    the same latency from the spans as `trace.*` metrics, which are not
+    custom metrics. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
+    list; set it empty to keep both.
 
 - **Policy violations:** a browser's report of a Content-Security-Policy
   violation is a `WARN` line `content security policy violation` from the

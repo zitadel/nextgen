@@ -23,6 +23,7 @@ import (
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -154,7 +155,10 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_PROJECT_PRODUCTION_URL",
 		"VERCEL_URL",
 	} {
+		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
+		// an operator's choice. t.Setenv restores the value afterwards.
 		t.Setenv(key, "")
+		require.NoError(t, os.Unsetenv(key))
 	}
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", dataDir)
 	t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString([]byte(testPEM)))
@@ -811,6 +815,15 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "ogen.server.duration")
 		assert.Equal(t, "ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"))
 	})
+	t.Run("an empty drop keeps every instrument", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"))
+	})
+	t.Run("without spans nothing replaces the histograms", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE", "none")
+		_, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP")
+		assert.False(t, set)
+	})
 	t.Run("with", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp")
 		for _, signal := range []string{"TRACE", "METRIC"} {
@@ -824,6 +837,9 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
+		for _, name := range strings.Split(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
+			assert.Contains(t, zotel.DroppableInstruments(), name, "an unknown name would stop every cold start")
+		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "a client's traceparent is not trusted")
 	})

@@ -378,11 +378,12 @@ instrumentation:
   `/metrics` on `localhost:9464`, or on the host and port
   `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
 - `drop` lists instruments by name, comma-separated in the environment, for
-  a backend that bills per series. A dropped instrument records nothing, so
-  dropping `db.client.operation.duration` also skips the stack walk that
-  names each statement. Tracing still covers what the two histograms
-  measure: every request and every storage statement is a span, timed and
-  named the same way. A name that is not one of the instruments below, or
+  a backend that bills per series. A dropped instrument records nothing; a
+  statement outside a traced request then also skips the stack walk that
+  names it. With tracing on, the spans cover what the two duration
+  histograms measure: every request and every storage statement is a span,
+  timed and named the same way, though only for the requests the trace
+  fraction samples. A name that is not one of the instruments below, or
   one of the API's request instruments, stops the server from starting.
 - `exporter.batch_duration` is how often a push exporter (`stdout`, `stderr`,
   `grpc`, `http`, `google`) sends what it collected. Left unset, the

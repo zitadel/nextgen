@@ -65,8 +65,8 @@ var otelhttpAttributes = []attribute.Key{
 //   - otelhttp, were it ever put in front of a handler, keeps the same.
 //   - each catalogued instrument keeps the attributes its entry declares.
 //   - an instrument named in drop records nothing and exports nothing, and
-//     reports itself disabled, so code that checks first skips the work of
-//     measuring it.
+//     reports itself disabled, so code that checks first can skip the work
+//     of measuring it.
 func MeterViews(drop ...string) []sdkmetric.View {
 	views := []sdkmetric.View{
 		allowAttributes(instrumentation.Scope{Name: otelogen.Name}, "", ogenAttributes),
@@ -117,6 +117,18 @@ func DroppableInstruments() []string {
 	return names
 }
 
+// normalizeDrop trims each name and leaves out empty ones, so "a, b" and a
+// trailing comma in the environment mean what they look like.
+func normalizeDrop(drop []string) []string {
+	out := make([]string, 0, len(drop))
+	for _, name := range drop {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func checkDrop(drop []string) error {
 	known := DroppableInstruments()
 	for _, name := range drop {
@@ -144,6 +156,7 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 // (`otel.metric.overflow=true`), so an attribute that unexpectedly follows
 // the data costs one series, not one per value.
 func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
+	drop = normalizeDrop(drop)
 	if err := checkDrop(drop); err != nil {
 		return nil, err
 	}

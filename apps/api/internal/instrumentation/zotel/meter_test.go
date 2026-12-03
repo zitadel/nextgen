@@ -135,6 +135,9 @@ func TestNewMeterProvider_RefusesAnUnknownDrop(t *testing.T) {
 	_, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.durations"}, resource.Empty())
 	require.ErrorContains(t, err, `unknown instrument "db.client.operation.durations"`)
 
+	_, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.duration", " ogen.server.duration", ""}, resource.Empty())
+	require.NoError(t, err, "spaces and a trailing comma in the environment are not names")
+
 	provider, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, zotel.DroppableInstruments(), resource.Empty())
 	require.NoError(t, err)
 	require.NoError(t, provider.Shutdown(t.Context()))

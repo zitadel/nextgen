@@ -74,12 +74,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
 const (
@@ -794,17 +796,23 @@ func prepareServer(extra []string) ([]string, error) {
 			return nil, err
 		}
 	}
-	// The request and statement duration histograms are dropped: their tags
-	// are the route and the statement method, about 16 billed series each
-	// per tag set on a backend that bills per series, and the backend
-	// already derives the same latency from the request and statement spans.
 	if exporting {
 		for key, value := range map[string]string{
 			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
-			"NEXTGEN_INSTRUMENTATION_METRIC_DROP":               "db.client.operation.duration,ogen.server.duration",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
+				return nil, err
+			}
+		}
+		// The request and statement duration histograms are dropped while
+		// spans export: their tags are the route and the statement method,
+		// about 16 billed series each per tag set on a backend that bills per
+		// series, and the backend derives the same latency from the request
+		// and statement spans. Without spans there is nothing to replace
+		// them. The variable set, even empty, wins: empty keeps both.
+		if _, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"); !set && exportsSpans() {
+			if err := os.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", strings.Join(droppedWithSpans, ",")); err != nil {
 				return nil, err
 			}
 		}
@@ -821,6 +829,20 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 	}
 	return append(args, extra...), nil
+}
+
+// droppedWithSpans are the instruments a deployment that exports spans does
+// not record: the spans carry the same latency.
+var droppedWithSpans = []string{metrics.DBOperationDuration, otelogen.ServerDuration}
+
+// exportsSpans reports whether the server will export spans, as the exporter
+// type the environment ends up with says.
+func exportsSpans() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))) {
+	case "", "none", "unspecified":
+		return false
+	}
+	return true
 }
 
 // otlpEndpointSet reports whether the environment names an OTLP endpoint,
