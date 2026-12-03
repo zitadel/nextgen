@@ -25,7 +25,7 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * screen under test: the context switcher and the `_authed` guard both list the
  * person's projects, and the default lists the fixture's project so the
  * selection most specs open under is a listed one. The profile's own reads
- * (schema, passkeys, identity links) are defaulted too, since specs reach it
+ * (schema, passkeys, identity links, consents) are defaulted too, since specs reach it
  * through the account menu. A spec about the switcher or
  * the guard overrides it with `server.use(...)`.
  *
@@ -56,6 +56,8 @@ const shellHandlers = [
   http.get("*/api/v1/users/me/password", () => HttpResponse.json({})),
   http.get("*/api/v1/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
+  // The apps the person allowed to act for them, on the profile: none.
+  http.get("*/api/v1/users/me/consents", () => HttpResponse.json({ consents: [] })),
   // The Users list, where the console lands, reads the project's schema
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.

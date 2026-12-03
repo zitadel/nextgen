@@ -22,6 +22,7 @@ const SCHEMA_URL = "*/api/v1/users/me/schema";
 const PASSKEYS_URL = "*/api/v1/users/me/passkeys";
 const PASSWORD_URL = "*/api/v1/users/me/password";
 const LINKS_URL = "*/api/v1/users/me/identity_links";
+const CONSENTS_URL = "*/api/v1/users/me/consents";
 
 /** The shipped default: email only, nothing designated for display. */
 const DEFAULT_SCHEMA = {
@@ -374,5 +375,106 @@ describe("settings profile, generated from the schema", () => {
     expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
     expect(screen.getByText("Could not be loaded")).toBeInTheDocument();
     expect(screen.getByText("No identity provider account is linked to you.")).toBeInTheDocument();
+  });
+});
+
+describe("connected apps", () => {
+  /** A consent as `GET /users/me/consents` lists it. */
+  function consent(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "consent_1",
+      client_id: "https://agent.example.com/oauth/client-metadata.json",
+      resource: "https://zitadel.example.com/api/v1",
+      scopes: ["user.read", "project.read"],
+      declined_scopes: [],
+      created_at: "2026-11-20T10:00:00Z",
+      updated_at: "2026-12-01T10:00:00Z",
+      expires_at: "2027-03-01T10:00:00Z",
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => server.use(http.get(ME_URL, () => HttpResponse.json(me()))));
+
+  it("lists each app by the host of its client document, with the scopes granted", async () => {
+    server.use(
+      http.get(CONSENTS_URL, () =>
+        HttpResponse.json({
+          consents: [consent(), consent({ id: "consent_2", client_id: "cli", scopes: [] })],
+        }),
+      ),
+    );
+    await renderAt("/account");
+
+    const app = await screen.findByText("agent.example.com");
+    // The whole document URL is one hover away.
+    expect(app).toHaveAttribute("title", "https://agent.example.com/oauth/client-metadata.json");
+    expect(screen.getByText("user.read, project.read")).toBeInTheDocument();
+    // A client ID that is no URL is shown as it is.
+    expect(screen.getByText("cli")).toBeInTheDocument();
+    expect(screen.getByText("No scopes")).toBeInTheDocument();
+  });
+
+  it("says so when the person allowed no app", async () => {
+    await renderAt("/account");
+
+    expect(
+      await screen.findByText("You have not allowed any app to act for you."),
+    ).toBeInTheDocument();
+  });
+
+  it("says the list could not be loaded, and keeps the profile, when the read fails", async () => {
+    server.use(
+      http.get(CONSENTS_URL, () => HttpResponse.json({ code: "internal" }, { status: 500 })),
+    );
+    await renderAt("/account");
+
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.getByText("Could not be loaded")).toBeInTheDocument();
+  });
+
+  it("revokes an app after asking, then reads the list again", async () => {
+    let listed = [consent()];
+    let revoked: string | undefined;
+    server.use(
+      http.get(CONSENTS_URL, () => HttpResponse.json({ consents: listed })),
+      http.delete(`${CONSENTS_URL}/:consentId`, ({ params }) => {
+        revoked = String(params.consentId);
+        listed = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderAt("/account");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke agent.example.com" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Revoke agent.example.com?")).toBeInTheDocument();
+    // Nothing is sent until the person confirms.
+    expect(revoked).toBeUndefined();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Revoke access" }));
+    await waitFor(() => expect(revoked).toBe("consent_1"));
+    expect(
+      await screen.findByText("You have not allowed any app to act for you."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the app when the person changes their mind", async () => {
+    let revoked = false;
+    server.use(
+      http.get(CONSENTS_URL, () => HttpResponse.json({ consents: [consent()] })),
+      http.delete(`${CONSENTS_URL}/:consentId`, () => {
+        revoked = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderAt("/account");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke agent.example.com" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Keep access" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(revoked).toBe(false);
+    expect(screen.getByText("agent.example.com")).toBeInTheDocument();
   });
 });
