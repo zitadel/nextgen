@@ -14,6 +14,7 @@ import type { ZitadelJwtPayload } from "./jwt.js";
 import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { joinURL } from "ufo";
 
+import { CSRF_HEADER, readCsrfToken } from "./csrf.js";
 import { isJwtShaped, verifyJwt } from "./jwt.js";
 
 /**
@@ -1268,13 +1269,6 @@ async function retiresSharedSession(
 }
 
 /**
- * The name of the header that carries the CSRF token of the session.
- *
- * Sign-out is a write, so the server requires the token even for a call without an `Origin`.
- */
-const CSRF_HEADER = "X-Zitadel-CSRF";
-
-/**
  * Ends the session that a cookie carries, as the components package ends its own.
  *
  * Sign-out is a write, so it carries the CSRF token of the session, which it reads first from
@@ -1292,23 +1286,16 @@ async function revokeSession(
   upstream: ZitadelProxyUpstream,
 ): Promise<void> {
   try {
-    const res = await fetch(
-      `${joinURL(apiBaseUrl(upstream.url), "/sessions/me/csrf")}?project_id=${encodeURIComponent(projectId)}`,
-      {
-        method: "GET",
-        headers: { cookie },
-        signal: AbortSignal.timeout(upstream.timeoutMs),
-      },
-    );
-    const answer = res.ok
-      ? (parsedJson(await res.text()) as { csrf_token?: unknown } | undefined)
-      : undefined;
-    if (typeof answer?.csrf_token !== "string") {
+    const { token } = await readCsrfToken(apiBaseUrl(upstream.url), projectId, {
+      headers: { cookie },
+      signal: AbortSignal.timeout(upstream.timeoutMs),
+    });
+    if (token === undefined) {
       return;
     }
     await fetch(joinURL(apiBaseUrl(upstream.url), "/sessions/me"), {
       method: "DELETE",
-      headers: { cookie, [CSRF_HEADER]: answer.csrf_token },
+      headers: { cookie, [CSRF_HEADER]: token },
       signal: AbortSignal.timeout(upstream.timeoutMs),
     });
   } catch {

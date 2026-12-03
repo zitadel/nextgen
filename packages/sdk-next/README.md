@@ -25,7 +25,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | `@zitadel/sdk-next/middleware` | Edge middleware                  | `zitadelMiddleware`, `createProxy`               |
 | `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `auth()`, `ZitadelProvider`                      |
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
-| `@zitadel/sdk-next/session`    | Client Components                | `getSession()`                                   |
+| `@zitadel/sdk-next/session`    | Client Components                | `getSession()`, `listMyConnectedApps()`, `revokeMyConnectedApp()` |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |
 | `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
 
@@ -213,6 +213,11 @@ export function HeaderNav() {
 
 A rejected `getSession()` means the state is *unknown* (broken proxy, network,
 5xx) — render a neutral or error state, never the signed-out CTAs.
+
+The same entry exports `listMyConnectedApps()` and `revokeMyConnectedApp(clientId)`,
+which list the apps the signed-in user connected to their account and disconnect one,
+with the same project fallback
+([guide](https://preview.zitadel.com/docs/guides/show-connected-apps)).
 
 A `200` with a non-empty `user_id` resolves to
 `{ isAuthenticated: true, session: { userId, identifier, identifierProperty, display } }`

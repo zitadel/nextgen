@@ -69,6 +69,8 @@ Sign-in and sign-out navigate, so the next page reads the session again. To upda
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
+`listMyConnectedApps()` lists the apps the signed-in user connected to their account, and `revokeMyConnectedApp(clientId)` disconnects one ([guide](https://preview.zitadel.com/docs/guides/show-connected-apps)).
+
 ## Widget props and events
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below, spelled the same in every SPA SDK. An unset prop keeps the widget's own default.

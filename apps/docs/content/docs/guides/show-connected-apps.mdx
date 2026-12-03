@@ -1,0 +1,147 @@
+---
+title: Show a user the apps they connected
+description: List the apps a signed-in user connected to their account through your project's OAuth server, and let the user disconnect one.
+---
+
+When a user lets another app act for them, they connect it to their account. The other app is an OAuth client: it sent the user to your project's authorization server to sign in. After sign-in, the user answered a consent step that named the scopes the client may use. Zitadel keeps that answer as a **consent**, per user, client and API.
+
+Your app can show its users these connected apps and let them disconnect one. The SDK gives you two browser helpers:
+
+- `listMyConnectedApps()` lists the apps the signed-in user connected, one per client.
+- `revokeMyConnectedApp(clientId)` disconnects one: it revokes every consent the user gave that client.
+
+Both call the API through your app's proxy, with the user's session cookie. They need no secret and no token in your code.
+
+## Before you start
+
+- **An app set up with `zitadel setup`** on the React or Next.js SDK. Other frameworks import the same helpers from `@zitadel/sdk-core/session`, which their SDK depends on.
+- **Your project's authorization server turned on**, so clients can connect at all ([Turn on the OAuth authorization server](/docs/guides/enable-oauth)).
+- **Your project ID.** Setup writes it to `.env.local` as `ZITADEL_PROJECT_ID`, and beside it under a name browser code can read: `NEXT_PUBLIC_ZITADEL_PROJECT_ID` in Next.js, `VITE_ZITADEL_PROJECT_ID` in a Vite app.
+- **A signed-in user.** Render the list on a page that only signed-in users reach, such as an account page.
+
+## List the connected apps
+
+Call `listMyConnectedApps()` from browser code. It reads the project ID and proxy path from `configureZitadel()`, or from its options. In Next.js it also reads `NEXT_PUBLIC_ZITADEL_PROJECT_ID`.
+
+<Tabs groupId="sdk" items={["Next.js", "React", "Other frameworks"]}>
+  <Tab>
+    ```ts
+    import { listMyConnectedApps } from "@zitadel/sdk-next/session";
+
+    export function connectedApps() {
+      return listMyConnectedApps();
+    }
+    ```
+  </Tab>
+  <Tab>
+    ```ts
+    import { listMyConnectedApps } from "@zitadel/sdk-react";
+
+    // The project ID comes from the app's configureZitadel() call.
+    export function connectedApps() {
+      return listMyConnectedApps();
+    }
+    ```
+  </Tab>
+  <Tab>
+    ```ts
+    import { listMyConnectedApps } from "@zitadel/sdk-core/session";
+
+    export function connectedApps() {
+      return listMyConnectedApps({ projectId: "<project-id>" });
+    }
+    ```
+  </Tab>
+</Tabs>
+
+It resolves to every connected app, the one whose consent the user answered last first:
+
+```json
+[
+  {
+    "clientId": "https://agent.example.com/oauth/client-metadata.json",
+    "scopes": ["user.read", "offline_access"],
+    "connectedAt": "2026-11-01T10:00:00Z"
+  }
+]
+```
+
+- `clientId` names the app. It is the client ID of an application, or the URL of the client's metadata document for a client that registered itself that way. Show it as the app's name: the API has no other.
+- `scopes` are the scopes the user granted. Show them so the user sees what the app may do.
+- `connectedAt` is when the user first answered the client's consent step.
+
+A client that asked to call more than one API holds one consent per API. The helper shows it as one app, with the scopes of all its consents, so the user sees each app once.
+
+## Disconnect an app
+
+Pass an app's `clientId` to `revokeMyConnectedApp()`. This component lists the apps and disconnects one on a click:
+
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+import {
+  listMyConnectedApps,
+  revokeMyConnectedApp,
+  type ZitadelConnectedApp,
+} from "@zitadel/sdk-next/session";
+
+export function ConnectedApps() {
+  const [apps, setApps] = useState<readonly ZitadelConnectedApp[]>([]);
+  useEffect(() => {
+    listMyConnectedApps().then(setApps);
+  }, []);
+  return (
+    <ul>
+      {apps.map((app) => (
+        <li key={app.clientId}>
+          {app.clientId} ({app.scopes.join(", ")})
+          <button
+            type="button"
+            onClick={async () => {
+              await revokeMyConnectedApp(app.clientId);
+              setApps((all) => all.filter((each) => each.clientId !== app.clientId));
+            }}
+          >
+            Disconnect
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+In React, import the same two functions from `@zitadel/sdk-react`.
+
+`revokeMyConnectedApp()` reads the user's consents afresh and revokes each one of that client, for every API. Revoking only one would leave the others, and the client could still skip the consent step. A revoke is a write, so it first reads the session's CSRF token and sends it with each request, as sign-out does. A consent that is already gone, for example after a second click, counts as revoked.
+
+## What disconnecting ends
+
+Disconnecting an app:
+
+- Ends every refresh token the client holds for the user, so it can no longer get new access tokens.
+- Makes the client ask for consent again at its next sign-in.
+
+It does not end:
+
+- An access token the client already holds. That token stays valid until it expires, within minutes.
+- The user's own sessions. The user stays signed in to your app.
+
+## Handle errors
+
+Both helpers throw a `ZitadelRuntimeError`. Branch on its `code`:
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `E_ZITADEL_SIGNED_OUT` | No user of your project is signed in. | Send the user to your sign-in page. |
+| `E_ZITADEL_CONFIG` | No project ID is known. | Pass `projectId`, or call `configureZitadel()` first. |
+| `E_ZITADEL_SESSION_NO_BROWSER` | The helper ran on a server, where the session cookie is not available. | Call it from browser code, such as a Client Component. |
+| `E_ZITADEL_CONNECTED_APPS_READ_FAILED` | The list got another answer, often from a misrouted proxy. | Check that your proxy forwards `/__nextgen/*` to Zitadel. |
+| `E_ZITADEL_CONNECTED_APP_REVOKE_FAILED` | The disconnect got another answer. | Read the error's message, which names the status and the server's error code. |
+
+## Check it works
+
+1. Sign in to a client through your project's authorization server, as a user of your app, and answer its consent step.
+2. Open the page with your list, signed in as the same user. The client appears with the scopes you granted.
+3. Click **Disconnect**. The client leaves the list, and stays gone after a reload.
+4. Use the client again once its access token expires. It can no longer refresh the token, and its next sign-in shows its consent step again.

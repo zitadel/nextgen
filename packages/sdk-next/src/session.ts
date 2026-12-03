@@ -6,13 +6,25 @@
  * where the server-side {@link server!auth | auth} cannot see the session. The result
  * carries no session token.
  *
+ * It also exposes {@link listMyConnectedApps} and {@link revokeMyConnectedApp}, which show the
+ * signed-in user the apps they connected and disconnect one, through the same proxy and session.
+ *
  * @module
  */
 import { getZitadelConfig } from "@zitadel/sdk-core/config";
 import { ZitadelRuntimeError } from "@zitadel/sdk-core";
-import type { ZitadelGetSessionOptions as CoreGetSessionOptions } from "@zitadel/sdk-core/session";
+import type {
+  ZitadelGetSessionOptions as CoreGetSessionOptions,
+  ZitadelConnectedApp,
+  ZitadelListMyConnectedAppsOptions,
+  ZitadelRevokeMyConnectedAppOptions,
+} from "@zitadel/sdk-core/session";
 
-import { getSession as readSession } from "@zitadel/sdk-core/session";
+import {
+  listMyConnectedApps as listApps,
+  getSession as readSession,
+  revokeMyConnectedApp as revokeApp,
+} from "@zitadel/sdk-core/session";
 
 import type { ZitadelClientAuthResult } from "./types.js";
 
@@ -160,8 +172,101 @@ export async function getSession(
   return readSession({ proxyPath: options.proxyPath, projectId });
 }
 
+/**
+ * Lists the apps that the signed-in user connected to their account, from a Client Component.
+ *
+ * It is `listMyConnectedApps` of `@zitadel/sdk-core/session` with the project id fallback of
+ * {@link getSession}: `options.projectId`, else the project of `configureZitadel()`, else
+ * `NEXT_PUBLIC_ZITADEL_PROJECT_ID`. Without any of them it throws a `ZitadelRuntimeError` with
+ * the code `E_ZITADEL_CONFIG`. It throws on the server, where the session cookie is not there.
+ *
+ * @param options - The proxy path and project id; see {@link ZitadelListMyConnectedAppsOptions}.
+ * @returns The user's connected apps, one per client.
+ *
+ * @example
+ * ```tsx
+ * "use client";
+ * import { useEffect, useState } from "react";
+ * import {
+ *   listMyConnectedApps,
+ *   revokeMyConnectedApp,
+ *   type ZitadelConnectedApp,
+ * } from "@zitadel/sdk-next/session";
+ *
+ * export function ConnectedApps() {
+ *   const [apps, setApps] = useState<readonly ZitadelConnectedApp[]>([]);
+ *   useEffect(() => {
+ *     listMyConnectedApps().then(setApps);
+ *   }, []);
+ *   return (
+ *     <ul>
+ *       {apps.map((app) => (
+ *         <li key={app.clientId}>
+ *           {app.clientId}
+ *           <button
+ *             type="button"
+ *             onClick={async () => {
+ *               await revokeMyConnectedApp(app.clientId);
+ *               setApps((all) => all.filter((each) => each.clientId !== app.clientId));
+ *             }}
+ *           >
+ *             Disconnect
+ *           </button>
+ *         </li>
+ *       ))}
+ *     </ul>
+ *   );
+ * }
+ * ```
+ */
+export function listMyConnectedApps(
+  options: ZitadelListMyConnectedAppsOptions = {},
+): Promise<readonly ZitadelConnectedApp[]> {
+  return listApps({ ...options, projectId: connectedAppProjectId(options.projectId) });
+}
+
+/**
+ * Disconnects an app that the signed-in user connected, from a Client Component.
+ *
+ * It is `revokeMyConnectedApp` of `@zitadel/sdk-core/session` with the project id fallback of
+ * {@link listMyConnectedApps}. It throws on the server, where the session cookie is not there.
+ *
+ * @param clientId - The `clientId` of an app that {@link listMyConnectedApps} returned.
+ * @param options - The proxy path and project id; see {@link ZitadelRevokeMyConnectedAppOptions}.
+ * @returns Nothing, once the client holds no consent of the user.
+ *
+ * @example
+ * ```ts
+ * import { revokeMyConnectedApp } from "@zitadel/sdk-next/session";
+ *
+ * await revokeMyConnectedApp("https://agent.example.com/oauth/client-metadata.json");
+ * ```
+ */
+export function revokeMyConnectedApp(
+  clientId: string,
+  options: ZitadelRevokeMyConnectedAppOptions = {},
+): Promise<void> {
+  return revokeApp(clientId, { ...options, projectId: connectedAppProjectId(options.projectId) });
+}
+
+/**
+ * The project id of a connected-app helper: the option, else the configured project, else the
+ * inlined `NEXT_PUBLIC_ZITADEL_PROJECT_ID`.
+ *
+ * @param projectId - The project id the caller passed, if any.
+ * @returns The project id, or `undefined` when none is known.
+ */
+function connectedAppProjectId(projectId: string | undefined): string | undefined {
+  return projectId || getZitadelConfig()?.projectId || publicProjectId();
+}
+
 export type {
   ZitadelClientAuthResult,
   ZitadelClientAuthState,
   ZitadelClientSession,
 } from "./types.js";
+export type {
+  ZitadelConnectedApp,
+  ZitadelListMyConnectedAppsOptions,
+  ZitadelRevokeMyConnectedAppOptions,
+} from "@zitadel/sdk-core/session";

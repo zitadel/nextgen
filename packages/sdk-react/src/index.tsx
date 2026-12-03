@@ -51,12 +51,20 @@ export type {
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
 
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export {
+  getSession,
+  listMyConnectedApps,
+  revokeMyConnectedApp,
+  sessionStore,
+} from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientAuthResult,
   ZitadelClientAuthState,
   ZitadelClientSession,
+  ZitadelConnectedApp,
   ZitadelGetSessionOptions,
+  ZitadelListMyConnectedAppsOptions,
+  ZitadelRevokeMyConnectedAppOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,

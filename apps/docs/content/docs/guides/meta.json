@@ -20,6 +20,7 @@
     "manage-project-access",
     "migrate-user-schema",
     "personal-access-tokens",
+    "show-connected-apps",
     "---Testing---",
     "test-your-app",
     "test-policies"

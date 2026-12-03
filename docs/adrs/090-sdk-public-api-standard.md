@@ -206,7 +206,11 @@ Rules that follow:
   name and types cannot pass.
 - **Session reading is not standard.** `useSession`, `getSession`,
   `sessionStore` and their types are extras of `sdk-react` and `sdk-next` until
-  a second framework needs them.
+  a second framework needs them. So are `listMyConnectedApps` and
+  `revokeMyConnectedApp`, which list the apps the signed-in user connected and
+  disconnect one through the same session, and their types. `sdk-next` wraps
+  both in its `./session` entry, with the project id fallback of its
+  `getSession`.
 
 ## Naming of types
 

@@ -7,7 +7,10 @@
         "ZitadelClientAuthResult",
         "ZitadelClientAuthState",
         "ZitadelClientSession",
+        "ZitadelConnectedApp",
         "ZitadelGetSessionOptions",
+        "ZitadelListMyConnectedAppsOptions",
+        "ZitadelRevokeMyConnectedAppOptions",
         "ZitadelSessionError",
         "ZitadelSessionErrorCode",
         "ZitadelSessionSnapshot",
@@ -16,6 +19,8 @@
         "ZitadelSessionStoreOptions",
         "ZitadelUseSessionResult",
         "getSession",
+        "listMyConnectedApps",
+        "revokeMyConnectedApp",
         "sessionStore",
         "useSession"
       ]

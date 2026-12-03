@@ -1,18 +1,11 @@
 import type { GetMySession200 } from "@zitadel/api/generated/model";
 
 import { getZitadelConfig } from "./config.js";
-import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 
 import type { ZitadelClientAuthResult } from "./middleware.js";
+import { isSignedOutAnswer, proxyApiBase, readErrorEnvelope } from "./proxy-request.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
-
-/**
- * The proxy path used when neither the options nor `configureZitadel` name one.
- *
- * It matches the default of `configureZitadel`, so an app without configuration agrees with the
- * scaffold that `zitadel setup` writes.
- */
-const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
  * The shared signed-out result.
@@ -131,12 +124,7 @@ export async function getSession(
     );
   }
 
-  // The base the typed API client uses: trailing slashes go, so "/__nextgen/"
-  // doesn't produce a double-slash URL that misses a proxy rule, and the API
-  // prefix follows.
-  const endpoint = `${apiBaseUrl(
-    options.proxyPath ?? getZitadelConfig()?.proxyPath ?? DEFAULT_PROXY_PATH,
-  )}/sessions/me`;
+  const endpoint = `${proxyApiBase(options.proxyPath)}/sessions/me`;
   const projectId = options.projectId || getZitadelConfig()?.projectId;
   if (!projectId) {
     warnMissingProject();
@@ -149,18 +137,11 @@ export async function getSession(
     headers: { accept: "application/json" },
   });
 
-  // Only the backend's canonical error envelope is definitive signed-out.
-  // A framework route, gateway, or WAF can also return 401/404; accepting the
-  // status or content type alone would turn a broken proxy into signed-out.
   let code: string | undefined;
   if (response.status === 401 || response.status === 403 || response.status === 404) {
     const error = await readErrorEnvelope(response);
     code = error?.code;
-    const isSignedOut =
-      (response.status === 401 && error?.code === "auth.unauthorized") ||
-      (response.status === 403 && error?.code === "sess.project_mismatch") ||
-      (response.status === 404 && error?.code === "sess.not_found");
-    if (isSignedOut) {
+    if (isSignedOutAnswer(response.status, error)) {
       return signedOut;
     }
   }
@@ -203,33 +184,3 @@ export type {
   ZitadelClientAuthState,
   ZitadelClientSession,
 } from "./middleware.js";
-
-/**
- * The error body that the backend answers with: a stable code and a message.
- */
-type ErrorEnvelope = { code: string; message: string };
-
-/**
- * Reads the error envelope of a response, if it has one.
- *
- * @param response - The response to read.
- * @returns The envelope, or `undefined` when the body is not one.
- */
-async function readErrorEnvelope(response: Response): Promise<ErrorEnvelope | undefined> {
-  try {
-    const body = (await response.json()) as unknown;
-    if (
-      typeof body === "object" &&
-      body !== null &&
-      "code" in body &&
-      typeof body.code === "string" &&
-      "message" in body &&
-      typeof body.message === "string"
-    ) {
-      return { code: body.code, message: body.message };
-    }
-  } catch {
-    // The caller reports the HTTP failure below; parsing details are untrusted.
-  }
-  return undefined;
-}
