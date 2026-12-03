@@ -3,8 +3,8 @@ in: path
 required: true
 description: |
   Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit.
-  Used to look up the correct flow state from the encrypted cookie,
-  which can hold multiple concurrent flows. May change between responses
+  Names the flow's encrypted cookie, `_zflow_{flow_id}`, which holds its
+  state; each flow in a browser has its own. May change between responses
   when a flow pivot or pop occurs — always use the `id` from the latest response.
 schema:
   type: string

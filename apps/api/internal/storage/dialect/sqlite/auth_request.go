@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -13,12 +14,14 @@ import (
 )
 
 const (
-	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt`
+	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt, max_age, login_hint`
 	authRequestColumns       = createAuthRequestColumns + `, code_hash, user_id, session_id, code_expires_at`
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
+		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
+	expireAuthRequestStmt = `UPDATE auth_requests SET expires_at = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
 	redeemAuthRequestCodeStmt = `DELETE FROM auth_requests WHERE project_id = ? AND code_hash = ? RETURNING ` + authRequestColumns
 )
@@ -38,6 +41,10 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 	if err != nil {
 		return wrapError(err)
 	}
+	var maxAgeSeconds *int64
+	if request.MaxAge != nil {
+		maxAgeSeconds = new(int64(request.MaxAge.Seconds()))
+	}
 	now := nowUnixNano()
 	if _, err := s.client.Exec(ctx, createAuthRequestStmt,
 		request.ProjectID,
@@ -55,7 +62,10 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt.UnixNano(),
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
-		authattempt.EmptyStringArg(request.Prompt),
+		// Space-separated, as the client sends it.
+		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
+		maxAgeSeconds,
+		authattempt.EmptyStringArg(request.LoginHint),
 	); err != nil {
 		return wrapError(err)
 	}
@@ -106,6 +116,18 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 	return nil
 }
 
+// ExpireAuthRequest implements [service.AuthRequestStatements].
+func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	n, err := execAffected(ctx, s.client, expireAuthRequestStmt, now.UnixNano(), projectID, id, now.UnixNano())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
 // RedeemAuthRequestCode implements [service.AuthRequestStatements].
 func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
 	rows, err := s.client.Query(ctx, redeemAuthRequestCodeStmt, projectID, codeHash)
@@ -128,7 +150,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		expiresNano                 int64
 		codeHash, userID, sessionID sql.NullString
 		correlationID, resource     sql.NullString
-		prompt                      sql.NullString
+		prompt, loginHint           sql.NullString
+		maxAgeSeconds               sql.NullInt64
 		codeExpiresNano             sql.NullInt64
 	)
 	if err := rows.Scan(
@@ -148,6 +171,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		&correlationID,
 		&resource,
 		&prompt,
+		&maxAgeSeconds,
+		&loginHint,
 		&codeHash,
 		&userID,
 		&sessionID,
@@ -166,7 +191,13 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String
 	request.Resource = resource.String
-	request.Prompt = prompt.String
+	if prompt.Valid {
+		request.Prompt = strings.Fields(prompt.String)
+	}
+	if maxAgeSeconds.Valid {
+		request.MaxAge = new(time.Duration(maxAgeSeconds.Int64) * time.Second)
+	}
+	request.LoginHint = loginHint.String
 	if codeExpiresNano.Valid {
 		request.CodeExpiresAt = new(timeFromUnixNano(codeExpiresNano.Int64))
 	}

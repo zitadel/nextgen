@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	iapi "github.com/zitadel/nextgen/internal/api"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -168,7 +169,7 @@ func (f *ssoCallbackFixture) submitSSO(t *testing.T, flow ssoFlow) (authorize *u
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://login.example.test")
-	req.AddCookie(&http.Cookie{Name: "_zflow", Value: flow.zflow})
+	req.AddCookie(&http.Cookie{Name: internalapi.FlowCookieName(flow.id), Value: flow.zflow})
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
