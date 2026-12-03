@@ -99,6 +99,8 @@ Zitadel remembers each answer, per user, client and API, for 90 days after the u
 - A new scope, a changed client document, a request with `prompt=consent`, or a scope whose operation returns a credential (such as one that creates a client secret or a personal access token) shows the step again. A scope the user left unticked is not issued; the client asks for it with `prompt=consent`.
 - A password set for a user by someone else, with `setUserPassword`, ends all of that user's consents, and each client asks again.
 
+A client granted `offline_access` stays connected with refresh tokens after the user's sign-in ends: signing out, or the session expiring, does not disconnect it. Its connection ends when the client goes 30 days without refreshing, 90 days after the user signed in through it, when its consent ends (the user revokes it, or someone else sets the user's password), when the user is deactivated or deleted, or when a refresh token is presented again after it was replaced. The client then sends the user through sign-in again.
+
 A signed-in user lists their consents with `listMyConsents` (`GET /users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`), from their session. A token issued for the user with `user.read` can list them too. Revoking ends the client's refresh tokens, and the client asks again at its next sign-in.
 
 ## Turn it off

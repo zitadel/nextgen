@@ -219,21 +219,13 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		// `offline_access` asks for the refresh token; the access token
 		// carries the API's scopes.
 		scopes := domain.APIScopes(request.Scopes)
-		var tokenID string
-		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
-			Issuer:    request.Issuer,
-			UserID:    request.UserID,
-			SessionID: request.SessionID,
-			ClientID:  request.ClientID,
-			Resource:  request.Resource,
-			Scopes:    scopes,
-		}, session, now)
-		if err != nil {
-			return err
-		}
+		// A request granted `offline_access` starts a grant first, so the
+		// access token names the grant it belongs to and outlives the
+		// session as the grant does.
+		var grantID string
 		issued.Scopes = request.Scopes
 		if slices.Contains(request.Scopes, oidc.ScopeOfflineAccess) {
-			issued.RefreshToken, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
+			issued.RefreshToken, grantID, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
 				ProjectID: request.ProjectID,
 				ClientID:  request.ClientID,
 				UserID:    request.UserID,
@@ -241,10 +233,23 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, session, now)
+			}, now)
 			if err != nil {
 				return err
 			}
+		}
+		var tokenID string
+		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
+			Issuer:    request.Issuer,
+			UserID:    request.UserID,
+			SessionID: request.SessionID,
+			GrantID:   grantID,
+			ClientID:  request.ClientID,
+			Resource:  request.Resource,
+			Scopes:    scopes,
+		}, session, now)
+		if err != nil {
+			return err
 		}
 		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID)
 	}); err != nil {

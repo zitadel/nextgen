@@ -14,10 +14,15 @@ const (
 	// refresh tokens (ADR 047). It is not `grant`: that names the role
 	// grants of the authorization model in error codes.
 	PrefixRefreshGrant ResourcePrefix = "refresh"
-	// RefreshTokenTTL is how long a refresh token can be used after it was
-	// issued (ADR 037). Each rotation starts it anew, and the session the
-	// grant was given in ends it earlier.
-	RefreshTokenTTL = 14 * 24 * time.Hour
+	// RefreshGrantIdleTTL is how long a grant lasts without a refresh: a
+	// refresh token can be used this long after it was issued, and each
+	// rotation starts it anew (ADR 082, amendment of 2026-12-03).
+	RefreshGrantIdleTTL = 30 * 24 * time.Hour
+	// RefreshGrantAbsoluteTTL is how long a grant lasts after it was given,
+	// however often it is refreshed. It matches how long a consent is
+	// remembered, so the person answers again on the same cadence (ADR 082,
+	// amendment of 2026-12-03).
+	RefreshGrantAbsoluteTTL = 90 * 24 * time.Hour
 	// RefreshTokenReuseGrace is how long the token a rotation replaced is
 	// still answered (ADR 037, amendment of 2026-12-01). A client whose
 	// response was lost, or two processes that share one grant, send the
