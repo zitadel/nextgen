@@ -1765,9 +1765,11 @@ type Invoker interface {
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 	//
-	// The client is asked for consent again at its next sign-in. An access token it already holds stays
-	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-	// personal access token the user created through the client.
+	// The client is asked for consent again at its next sign-in. An access token the client was issued
+	// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+	// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+	// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+	// once.
 	//
 	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -1775,6 +1777,24 @@ type Invoker interface {
 	//
 	// DELETE /users/me/consents/{consent_id}
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
+	// RevokeMyConsents invokes revokeMyConsents operation.
+	//
+	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+	// token any client holds for the user, including the project's own clients that never asked for
+	// consent, and every authorization code not redeemed yet.
+	//
+	// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+	// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+	// An access token issued with a refresh token is refused from its next call; one issued without stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+	// personal access tokens.
+	//
+	// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+	// a token issued to a client does not.
+	//
+	// DELETE /users/me/consents
+	RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error)
 	// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
 	//
 	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
@@ -20111,9 +20131,11 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
-// The client is asked for consent again at its next sign-in. An access token it already holds stays
-// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-// personal access token the user created through the client.
+// The client is asked for consent again at its next sign-in. An access token the client was issued
+// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+// once.
 //
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -20266,6 +20288,155 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 
 	stage = "DecodeResponse"
 	result, err := decodeRevokeMyConsentResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RevokeMyConsents invokes revokeMyConsents operation.
+//
+// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+// token any client holds for the user, including the project's own clients that never asked for
+// consent, and every authorization code not redeemed yet.
+//
+// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+// An access token issued with a refresh token is refused from its next call; one issued without stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+// personal access tokens.
+//
+// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+// a token issued to a client does not.
+//
+// DELETE /users/me/consents
+func (c *Client) RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error) {
+	res, err := c.sendRevokeMyConsents(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (res RevokeMyConsentsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeMyConsents"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/consents"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeMyConsentsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/consents"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeMyConsentsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeMyConsentsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

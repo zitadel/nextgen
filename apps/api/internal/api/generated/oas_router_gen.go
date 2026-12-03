@@ -2869,11 +2869,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								if len(elem) == 0 {
 									switch r.Method {
+									case "DELETE":
+										s.handleRevokeMyConsentsRequest([0]string{}, elemIsEscaped, w, r)
 									case "GET":
 										s.handleListMyConsentsRequest([0]string{}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "GET",
+											allowedMethods: "DELETE,GET",
 											allowedHeaders: rn99AllowedHeaders,
 											acceptPost:     "",
 											acceptPatch:    "",
@@ -6171,6 +6173,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 								if len(elem) == 0 {
 									switch method {
+									case "DELETE":
+										r.name = RevokeMyConsentsOperation
+										r.summary = "Revoke all my consents"
+										r.operationID = "revokeMyConsents"
+										r.operationGroup = ""
+										r.pathPattern = "/users/me/consents"
+										r.args = args
+										r.count = 0
+										return r, true
 									case "GET":
 										r.name = ListMyConsentsOperation
 										r.summary = "List my consents"

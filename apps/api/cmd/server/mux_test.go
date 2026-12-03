@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
@@ -72,12 +75,21 @@ func echo(mount string) http.HandlerFunc {
 	}
 }
 
-// requireEmbeddedUI fails rather than skips: the server's test tasks depend on
-// @zitadel/console#build, so a missing dist means the tree was built wrong,
-// not that this case is inapplicable.
-func requireEmbeddedUI(t *testing.T) {
+// serveTheSourceConsole has the mux serve the console's source page in place
+// of its build: Vite copies the page's inline script into the build as it is,
+// so the policies match, and the cases test routing and headers, not the
+// build. The server's tests compile without the console (-tags noconsole), so
+// they wait for no console build. The swap is the package's, so a case that
+// makes it does not run in parallel.
+func serveTheSourceConsole(t *testing.T) {
 	t.Helper()
-	require.NoError(t, console.ValidateDist(), "run `turbo run build --filter=@zitadel/console`")
+	index, err := os.ReadFile(filepath.Join("..", "..", "..", "console", "index.html"))
+	require.NoError(t, err)
+	embedded := embeddedConsole
+	embeddedConsole = func(prefix string) (http.Handler, error) {
+		return console.HandlerFor(prefix, fstest.MapFS{"index.html": {Data: index}})
+	}
+	t.Cleanup(func() { embeddedConsole = embedded })
 }
 
 func idpCallbackEcho() http.Handler {
@@ -116,7 +128,7 @@ func serve(t *testing.T, mux http.Handler, method, path string) *httptest.Respon
 }
 
 func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	rec := get(t, mux, "/ui/console/")
@@ -139,7 +151,7 @@ func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
 // called: under no prefix the API serves, it is no operation of the root
 // alias either, and stays a 404.
 func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, tt := range []struct {
@@ -527,7 +539,7 @@ func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 // policy: the console the pair its page needs, everything else the policy of
 // a response that is no page.
 func TestBuildHTTPMuxSendsTheSecurityHeaders(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, path := range []string{"/ui/console/", "/ui/console/assets/missing.js", "/api/v1/users", "/users", consoleRuntimePath} {

@@ -88,6 +88,7 @@ var selfServiceOperations = []string{
 	"ListMyPasskeys",
 	"ListMyConsents",
 	"RevokeMyConsent",
+	"RevokeMyConsents",
 	"ListMyTeams",
 	"ListMySessions",
 	// Also asks the platform operator question, pinned with its exact params

@@ -2055,9 +2055,11 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
-// The client is asked for consent again at its next sign-in. An access token it already holds stays
-// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-// personal access token the user created through the client.
+// The client is asked for consent again at its next sign-in. An access token the client was issued
+// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+// once.
 //
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -2065,6 +2067,27 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 //
 // DELETE /users/me/consents/{consent_id}
 func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (r RevokeMyConsentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeMyConsents implements revokeMyConsents operation.
+//
+// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+// token any client holds for the user, including the project's own clients that never asked for
+// consent, and every authorization code not redeemed yet.
+//
+// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+// An access token issued with a refresh token is refused from its next call; one issued without stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+// personal access tokens.
+//
+// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+// a token issued to a client does not.
+//
+// DELETE /users/me/consents
+func (UnimplementedHandler) RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (r RevokeMyConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
