@@ -13,7 +13,6 @@ import {
   configureZitadel as configureApi,
   getApi as getApiClient,
   getZitadelConfig as getApiConfig,
-  ZITADEL_CONFIGURED_EVENT as API_CONFIGURED_EVENT,
   type ZitadelApi,
 } from "@zitadel/api/config";
 
@@ -32,7 +31,7 @@ export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
  *
  * @internal
  */
-export const ZITADEL_CONFIGURED_EVENT: string = API_CONFIGURED_EVENT;
+export { ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 
 /**
  * The input of `configureZitadel`: which project the app signs users in to and how the
