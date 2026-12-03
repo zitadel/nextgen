@@ -23,8 +23,8 @@ export type OAuthState = "on" | "off" | "unknown";
 
 /** What the screens call each state. */
 export const OAUTH_LABEL: Record<OAuthState, string> = {
-  on: "On",
-  off: "Off",
+  on: "Enabled",
+  off: "Disabled",
   unknown: "Unknown",
 };
 
@@ -115,7 +115,10 @@ export function servedIssuers(
 /** An issuer that stops answering, and why. */
 export interface LostIssuer {
   origin: string;
-  /** `off`: the next release has OAuth off. `dropped`: the next deployment leaves the origin out. */
+  /**
+   * `dropped`: the next deployment leaves the origin out, so it refuses every
+   * sign-in. `off`: it keeps the origin, and its release has OAuth off.
+   */
   reason: "off" | "dropped";
 }
 
@@ -129,19 +132,15 @@ export function lostIssuers(current: ServedIssuers | undefined, next: ServedIssu
   if (!isOAuthServerEnabled()) return [];
   if (current === undefined || current.oauth !== "on" || next.oauth === "unknown") return [];
   return current.origins.flatMap((origin): LostIssuer[] => {
-    if (next.oauth === "off") return [{ origin, reason: "off" }];
-    return next.origins.includes(origin) ? [] : [{ origin, reason: "dropped" }];
+    if (!next.origins.includes(origin)) return [{ origin, reason: "dropped" }];
+    return next.oauth === "off" ? [{ origin, reason: "off" }] : [];
   });
 }
 
-/**
- * A primary origin's issuer, as Project Settings shows it. `server_off` while
- * the server runs without its OAuth authorization server, whatever the
- * release says.
- */
+/** What Project Settings shows under a primary origin. */
 export type OriginIssuer =
   | { state: "on"; issuer: string; metadata: string }
-  | { state: "off" | "unknown" | "not_deployed" | "server_off" };
+  | { state: "not_deployed" };
 
 /**
  * What the project's primary origins answer as issuers: the live primary
@@ -160,12 +159,16 @@ export async function readProjectIssuers(
   return { projectId, live: live && servedIssuers(live, await deploymentOAuth(live)) };
 }
 
-/** The issuer a primary origin answers as now. */
-export function originIssuer(issuers: ProjectIssuers, origin: string): OriginIssuer {
+/**
+ * The issuer a primary origin answers as now, or that nothing is deployed to
+ * it. `undefined` for an origin that is served without a known issuer, and
+ * for every origin while the server runs without OAuth.
+ */
+export function originIssuer(issuers: ProjectIssuers, origin: string): OriginIssuer | undefined {
   const { live, projectId } = issuers;
-  if (!isOAuthServerEnabled()) return { state: "server_off" };
+  if (!isOAuthServerEnabled()) return undefined;
   if (live === undefined || !live.origins.includes(origin)) return { state: "not_deployed" };
-  if (live.oauth !== "on") return { state: live.oauth };
+  if (live.oauth !== "on") return undefined;
   return {
     state: "on",
     issuer: issuerUrl(origin, projectId),

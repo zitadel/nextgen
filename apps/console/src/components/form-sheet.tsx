@@ -24,16 +24,6 @@ export const SHEET_LABEL_ROW = "flex w-full items-center gap-2";
  * its own 12px under it: a `legend` sits outside the fieldset's flex gap.
  */
 export const SHEET_LEGEND = "font-serif text-sm leading-5 font-normal";
-/**
- * A choice card: the label's own card
- * styling, at the design's 12px inset. `p-3!`: the label's `[&>*]:data-[slot=field]:p-4` is a variant
- * and out-specifies a plain `p-3`. The chosen card keeps the input border; the
- * label's own `border-primary` is a solid highlight the design does not draw.
- * The card's text is the sans face: the label it sits in is the display face,
- * which its children would inherit.
- */
-export const SHEET_CHOICE_CARD =
-  "font-sans has-data-[state=checked]:border-input [&>*]:data-[slot=field]:p-3!";
 
 /**
  * The right-side drawer a resource is added from (decisions log D15).

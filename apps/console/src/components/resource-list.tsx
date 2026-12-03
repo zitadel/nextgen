@@ -224,7 +224,7 @@ export const RESOURCE_CELL_MUTED =
 // The row's copy button rests hidden and shows on the row's hover or its own
 // focus, so a keyboard reaches it; where there is no hover it always shows.
 // The row needs the `group` class for the hover.
-const ROW_COPY =
+export const ROW_COPY =
   "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
 /**

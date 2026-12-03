@@ -3,34 +3,30 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
-import { CARD_ACTION_BUTTON, DetailRow, DetailRows, DetailSection } from "@/components/detail-page";
+import {
+  CARD_ACTION_BUTTON,
+  DETAIL_VALUE_EMPTY,
+  DetailRow,
+  DetailRows,
+  DetailSection,
+} from "@/components/detail-page";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FORM_DIALOG_BODY, FormDialog, FormDialogFooter } from "@/components/form-dialog";
-import { SHEET_CHOICE_CARD } from "@/components/form-sheet";
 import { OriginLink } from "@/components/origin-link";
-import { RowMenu } from "@/components/resource-list";
+import { RadioBox } from "@/components/radio-box";
+import { ROW_COPY, RowMenu } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
 import { describeError } from "@/lib/api-error";
 import { KIND_LABEL } from "@/features/deployments/deployment";
-import {
-  type IssuerLoss,
-  IssuerLossAlert,
-} from "@/features/deployments/components/issuer-loss-alert";
-import { OAuthStatusBadge } from "@/features/deployments/components/oauth-status-badge";
-import { type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
+import { IssuerLossAlert } from "@/features/deployments/components/issuer-loss-alert";
+import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
+import { type OAuthState, type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
 import type { OriginIssuersRead } from "@/features/project-settings/api";
 import { isOAuthServerEnabled } from "@/runtime/runtime";
 
@@ -40,7 +36,7 @@ type OriginKind = Origin["kind"];
 /** The kinds in the order the form offers them and the rows take. */
 const KINDS: OriginKind[] = ["primary", "preview"];
 
-/** What each kind is for, on its choice card. */
+/** What each kind is for, on its box. */
 const KIND_SUMMARY: Record<OriginKind, string> = {
   primary: "Your app's live URL",
   preview: "A pattern for preview deployments",
@@ -71,12 +67,12 @@ const KIND_HINT: Record<OriginKind, string> = {
  * the form sends what was typed and shows the refusal's own message inline
  * (ADR 030), so the console never forks the validation.
  *
- * **A primary origin says what it answers as an OAuth issuer**: the issuer URL
- * the SDK proxy serves and its metadata while the live deployment serves the
- * origin with OAuth on, otherwise Off or No live deployment, and Off on this
- * server while the server runs without OAuth at all. The setting is
- * the release's, so nothing here changes it; an edit or a remove that ends an
- * issuer says so before it is confirmed. A preview origin is never an issuer.
+ * **OAuth is the live release's setting**, one for every primary origin, so
+ * it is a row of its own over them, and nothing here changes it. A primary
+ * origin shows the issuer URL the SDK proxy serves and its metadata while the
+ * live deployment serves it with OAuth on, or that it has no live deployment.
+ * An edit or a remove that ends an issuer says so before it is confirmed. A
+ * preview origin is never an issuer.
  *
  * **An empty list is a state, not a gap.** The API admits only loopback origins
  * until the first pattern is added, so the line in place of the rows says so.
@@ -96,6 +92,25 @@ export function ProjectOrigins({
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const rows = sortOrigins(origins);
+  const oauth = rows.some((origin) => origin.kind === "primary") ? oauthStatus(issuers) : undefined;
+  const list = (
+    <DetailRows as="ul">
+      {rows.map((origin) => (
+        <OriginRow
+          key={origin.pattern}
+          projectId={projectId}
+          origin={origin}
+          issuer={
+            origin.kind !== "primary" || typeof issuers === "string"
+              ? undefined
+              : originIssuer(issuers, origin.pattern)
+          }
+          last={rows.length === 1}
+          onChanged={onChanged}
+        />
+      ))}
+    </DetailRows>
+  );
   return (
     <DetailSection
       title="Origins"
@@ -108,23 +123,18 @@ export function ProjectOrigins({
           No origins yet. Only a loopback origin is admitted until the first pattern is added.
         </p>
       ) : (
-        <DetailRows as="ul">
-          {rows.map((origin) => (
-            <OriginRow
-              key={origin.pattern}
-              projectId={projectId}
-              origin={origin}
-              issuer={
-                origin.kind !== "primary" || issuers === "platform"
-                  ? undefined
-                  : issuers === "unreadable"
-                    ? { state: isOAuthServerEnabled() ? "unknown" : "server_off" }
-                    : originIssuer(issuers, origin.pattern)
-              }
-              last={rows.length === 1}
-              onChanged={onChanged}
-            />
-          ))}
+        // The status leads the origins without being one: a row over their list.
+        <DetailRows>
+          {oauth && (
+            <DetailRow align="center" label={OAUTH_SERVER}>
+              {oauth === "server_off" ? (
+                <span className={DETAIL_VALUE_EMPTY}>Off on this server</span>
+              ) : (
+                <OAuthStatusBadge state={oauth} />
+              )}
+            </DetailRow>
+          )}
+          {list}
         </DetailRows>
       )}
       <div className="flex justify-end">
@@ -143,6 +153,17 @@ export function ProjectOrigins({
       </div>
     </DetailSection>
   );
+}
+
+/**
+ * The OAuth setting of the live primary release, whichever origins it serves. `undefined` with
+ * no live deployment, which is no release's setting, and on the platform
+ * project. While the server runs without OAuth, that stands in for it.
+ */
+function oauthStatus(issuers: OriginIssuersRead): OAuthState | "server_off" | undefined {
+  if (issuers === "platform") return undefined;
+  if (!isOAuthServerEnabled()) return "server_off";
+  return issuers === "unreadable" ? "unknown" : issuers.live?.oauth;
 }
 
 /** Primary patterns first, then by pattern, so a project's live origins lead. */
@@ -167,7 +188,7 @@ function OriginRow({
 }: {
   projectId: string;
   origin: Origin;
-  /** What a primary origin answers as an issuer; `undefined` for a preview and on the platform project. */
+  /** What a primary origin shows as an issuer (`originIssuer`); never for a preview. */
   issuer: OriginIssuer | undefined;
   /** Whether this is the project's only origin. */
   last: boolean;
@@ -180,7 +201,7 @@ function OriginRow({
   return (
     // With an issuer line under it, the label sits on the URL's line.
     <DetailRow align={issuer ? "control" : "center"} label={KIND_LABEL[origin.kind]}>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {isPattern ? (
@@ -237,7 +258,7 @@ function OriginRow({
 
 /**
  * Add a pattern to the project, or with `current` change that one. No
- * description under the title: the two choice cards say what each kind is
+ * description under the title: the two boxes say what each kind is
  * for.
  */
 function OriginDialog({
@@ -276,7 +297,7 @@ function OriginDialog({
 }
 
 /**
- * The origin form: the kind as two choice cards, then the URL. With
+ * The origin form: the kind as two boxes, then the URL. With
  * `current` it edits that origin, otherwise it adds one. The kind decides
  * what the server accepts, so the field's placeholder and hint follow it.
  */
@@ -302,18 +323,6 @@ function OriginForm({
   const [pattern, setPattern] = useState(current?.pattern ?? "");
   const next: Origin = { pattern: pattern.trim(), kind };
   const dirty = !current || next.pattern !== current.pattern || next.kind !== current.kind;
-  const losses: IssuerLoss[] =
-    issuer?.state === "on" && dirty
-      ? [
-          {
-            label: issuer.issuer,
-            reason:
-              next.kind !== "primary"
-                ? "a preview origin is not an issuer."
-                : "the new URL has no live deployment until the next deploy.",
-          },
-        ]
-      : [];
   // ADR 030: the refusal's own message is the human-facing string.
   const save = useSubmit(
     async () => {
@@ -349,30 +358,15 @@ function OriginForm({
             save.clearError();
           }}
         >
-          {KINDS.map((value) => {
-            const id = `${inputId}-${value}`;
-            return (
-              <FieldLabel key={value} htmlFor={id} className={SHEET_CHOICE_CARD}>
-                <Field orientation="horizontal" className="items-start">
-                  <RadioGroupItem
-                    value={value}
-                    id={id}
-                    // Named by the kind alone; what it is for is its description.
-                    aria-labelledby={`${id}-label`}
-                    aria-describedby={`${id}-description`}
-                  />
-                  <FieldContent className="gap-1">
-                    <FieldTitle id={`${id}-label`} className="leading-none font-medium">
-                      {KIND_LABEL[value]}
-                    </FieldTitle>
-                    <FieldDescription id={`${id}-description`} className="leading-5">
-                      {KIND_SUMMARY[value]}
-                    </FieldDescription>
-                  </FieldContent>
-                </Field>
-              </FieldLabel>
-            );
-          })}
+          {KINDS.map((value) => (
+            <RadioBox
+              key={value}
+              value={value}
+              label={KIND_LABEL[value]}
+              description={KIND_SUMMARY[value]}
+              control="start"
+            />
+          ))}
         </RadioGroup>
         {/* A refusal makes the field invalid and takes the hint's place, and
           `aria-describedby` carries it: `Field` wires up no description of
@@ -402,7 +396,16 @@ function OriginForm({
             <FieldDescription id={hintId}>{KIND_HINT[kind]}</FieldDescription>
           )}
         </Field>
-        <IssuerLossAlert losses={losses} />
+        {issuer?.state === "on" && dirty && (
+          <IssuerLossAlert
+            issuer={issuer.issuer}
+            reason={
+              next.kind === "primary"
+                ? "the new URL has no live deployment until the next deploy."
+                : "a preview origin is not an issuer."
+            }
+          />
+        )}
       </div>
 
       <FormDialogFooter>
@@ -494,7 +497,8 @@ function RemoveOriginDialog({
         issuer?.state === "on" && (
           <IssuerLossAlert
             className="mt-2"
-            losses={[{ label: issuer.issuer, reason: "a removed origin is not an issuer." }]}
+            issuer={issuer.issuer}
+            reason="a removed origin is not an issuer."
           />
         )
       }
@@ -519,57 +523,42 @@ function hostOf(origin: string): string {
 }
 
 /**
- * What a primary origin answers as an OAuth issuer, under its URL: the issuer
- * with a copy and its metadata while OAuth is on, otherwise the state.
+ * A primary origin's issuer under its URL, with a copy that shows on hover and
+ * focus, and its metadata; or that nothing is deployed to the origin.
  */
 function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }) {
-  if (issuer.state === "server_off") {
-    return (
-      <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
-        <span>OAuth</span>
-        <span>Off on this server</span>
-      </div>
-    );
-  }
-  if (issuer.state !== "on") {
-    return (
-      <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
-        <span>OAuth</span>
-        {issuer.state === "not_deployed" ? (
-          <span>No live deployment</span>
-        ) : (
-          <OAuthStatusBadge state={issuer.state} />
-        )}
-      </div>
-    );
+  if (issuer.state === "not_deployed") {
+    return <p className={DETAIL_VALUE_EMPTY}>No live deployment</p>;
   }
   return (
-    <dl className="flex min-w-0 flex-col gap-1 text-xs leading-4">
-      {/* The URL wraps rather than truncating: its tail, the project id, is
-          the part that tells two projects' issuers apart. */}
-      <div className="flex min-w-0 items-start gap-2">
-        <dt className="shrink-0 text-muted-foreground">Issuer URL</dt>
-        <dd className="flex min-w-0 items-start gap-1">
-          <span className="min-w-0 break-all text-foreground">{issuer.issuer}</span>
-          <CopyButton value={issuer.issuer} label={`Copy ${issuer.issuer}`} size="inline" />
-        </dd>
-      </div>
-      <div className="flex min-w-0">
-        <dt className="sr-only">Metadata</dt>
-        <dd className="min-w-0">
-          <Button asChild variant="link" size="xs" className="h-auto max-w-full px-0!">
-            <a
-              href={issuer.metadata}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open OAuth metadata for ${origin}`}
-            >
-              <ExternalLink aria-hidden className="text-muted-foreground" />
-              <span className="truncate">Open OAuth metadata</span>
-            </a>
-          </Button>
-        </dd>
-      </div>
+    <dl className="flex min-w-0 flex-col gap-1 text-sm leading-5">
+      <dt className="font-medium text-muted-foreground">Issuer URL</dt>
+      {/* The copy glyph sits 2px inside its 16px button, so it lands 6px after the URL. */}
+      <dd className="group flex min-w-0 items-center gap-1">
+        <span className="truncate text-foreground" title={issuer.issuer}>
+          {issuer.issuer}
+        </span>
+        <CopyButton
+          value={issuer.issuer}
+          label={`Copy ${issuer.issuer}`}
+          size="inline"
+          className={ROW_COPY}
+        />
+      </dd>
+      <dt className="sr-only">Metadata</dt>
+      <dd className="flex min-w-0">
+        <Button asChild variant="link" size="xs" className="h-6 max-w-full px-0!">
+          <a
+            href={issuer.metadata}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`OAuth metadata for ${origin}`}
+          >
+            <span className="truncate">OAuth metadata</span>
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
+      </dd>
     </dl>
   );
 }

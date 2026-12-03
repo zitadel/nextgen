@@ -67,7 +67,7 @@ test("lists a built release and opens the configuration it pins", async ({
 
   // The card under the pointers lists the deployment the server recorded,
   // with the origin it resolved `primary` to.
-  await expect(page.getByText("Deployment of this release")).toBeVisible();
+  await expect(page.getByText("Deployments of this release")).toBeVisible();
   await expect(page.getByRole("link", { name: origin })).toBeVisible();
 
   await expect(page.getByText(release.message)).toBeVisible();
@@ -139,13 +139,13 @@ test("rolls the primary origins back to a superseded deployment", async ({
   await superseded.getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("menuitem", { name: "Rollback" }).click();
 
-  const drawer = page.getByRole("dialog", { name: "Rollback deployment" });
+  const drawer = page.getByRole("dialog", { name: "Roll back deployment" });
   await expect(drawer).toBeVisible();
   // The live deployment the server reports, and the row's deployment chosen.
   await expect(drawer.getByText(second.id)).toBeVisible();
   await expect(drawer.getByRole("radio", { checked: true })).toBeVisible();
   await drawer.getByLabel("Message").fill("e2e rollback");
-  await drawer.getByRole("button", { name: "Rollback deployment" }).click();
+  await drawer.getByRole("button", { name: "Roll back deployment" }).click();
 
   // The rollback is a new deployment of the first release, live on the origin.
   await expect(page.getByText("Deployment rolled back")).toBeVisible();
@@ -179,7 +179,7 @@ test("revokes a release once nothing serves it, and refuses while one does", asy
   await page.goto(`/releases/${first.id}`);
   await page.getByRole("button", { name: `Actions for ${first.id}` }).click();
   await page.getByRole("menuitem", { name: "Revoke release" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Revoke" });
+  const confirm = page.getByRole("alertdialog", { name: "Revoke release" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Revoke release" }).click();
 
@@ -228,7 +228,7 @@ test("reads a deployed release's OAuth switch and gives its origin an issuer URL
   const projectId = zitadel.handle.projectId;
 
   await page.goto(`/releases/${release.id}?project=${projectId}`);
-  await expect(page.getByText("OAuth authorization server").locator("..")).toContainText("On");
+  await expect(page.getByText("OAuth authorization server").locator("..")).toContainText("Enabled");
 
   await page.goto(`/project/general?project=${projectId}`);
   const row = page
@@ -236,9 +236,7 @@ test("reads a deployed release's OAuth switch and gives its origin an issuer URL
     .getByRole("listitem")
     .filter({ hasText: origin });
   await expect(row.getByText(`${origin}/__nextgen/oauth/${projectId}`)).toBeVisible();
-  await expect(
-    row.getByRole("link", { name: `Open OAuth metadata for ${origin}` }),
-  ).toHaveAttribute(
+  await expect(row.getByRole("link", { name: `OAuth metadata for ${origin}` })).toHaveAttribute(
     "href",
     `${origin}/.well-known/oauth-authorization-server/__nextgen/oauth/${projectId}`,
   );

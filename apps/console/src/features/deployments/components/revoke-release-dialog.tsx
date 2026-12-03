@@ -135,7 +135,7 @@ function RevokeForm({
   return (
     <form onSubmit={submit}>
       <AlertDialogHeader className={DIALOG_HEADER}>
-        <AlertDialogTitle className={DIALOG_TITLE}>Revoke</AlertDialogTitle>
+        <AlertDialogTitle className={DIALOG_TITLE}>Revoke release</AlertDialogTitle>
         <AlertDialogDescription>
           This release will no longer be available for use after revocation.
         </AlertDialogDescription>

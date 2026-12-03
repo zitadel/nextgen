@@ -60,6 +60,13 @@ describe("lostIssuers", () => {
     ]);
   });
 
+  it("says dropped for an origin left out of a release with OAuth off, which refuses more", () => {
+    expect(lostIssuers(live, { oauth: "off", origins: [APP] })).toEqual([
+      { origin: APP, reason: "off" },
+      { origin: STAGING, reason: "dropped" },
+    ]);
+  });
+
   it("loses nothing while OAuth is not known to be on now, or the next state is unknown", () => {
     expect(lostIssuers(undefined, { oauth: "off", origins: [APP] })).toEqual([]);
     expect(lostIssuers({ ...live, oauth: "off" }, { oauth: "off", origins: [] })).toEqual([]);
@@ -88,31 +95,31 @@ describe("originIssuer", () => {
     });
   });
 
-  it("says off, unknown or no live deployment otherwise", () => {
+  it("says no live deployment for an origin nothing serves, and nothing without a known issuer", () => {
     expect(
       originIssuer({ projectId: "proj_1", live: { oauth: "off", origins: [APP] } }, APP),
-    ).toEqual({ state: "off" });
+    ).toBeUndefined();
     expect(
       originIssuer({ projectId: "proj_1", live: { oauth: "unknown", origins: [APP] } }, APP),
-    ).toEqual({ state: "unknown" });
+    ).toBeUndefined();
     expect(
       originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, STAGING),
     ).toEqual({ state: "not_deployed" });
     expect(originIssuer({ projectId: "proj_1" }, APP)).toEqual({ state: "not_deployed" });
   });
 
-  it("says the server is off, whatever the release says, while it runs without OAuth", () => {
+  it("says nothing, whatever the release says, while it runs without OAuth", () => {
     serverOAuth(false);
     expect(
       originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, APP),
-    ).toEqual({ state: "server_off" });
-    expect(originIssuer({ projectId: "proj_1" }, APP)).toEqual({ state: "server_off" });
+    ).toBeUndefined();
+    expect(originIssuer({ projectId: "proj_1" }, APP)).toBeUndefined();
   });
 
   it("reads a runtime document without the field as the server off", () => {
     _setRuntimeForTesting({ mode: "standalone" });
     expect(
       originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, APP),
-    ).toEqual({ state: "server_off" });
+    ).toBeUndefined();
   });
 });

@@ -462,7 +462,7 @@ describe("OAuth issuers", () => {
       expect(await item.findByText(issuer(origin))).toBeInTheDocument();
       expect(item.getByRole("button", { name: `Copy ${issuer(origin)}` })).toBeInTheDocument();
       expect(
-        item.getByRole("link", { name: `Open OAuth metadata for ${origin.pattern}` }),
+        item.getByRole("link", { name: `OAuth metadata for ${origin.pattern}` }),
       ).toHaveAttribute(
         "href",
         `${origin.pattern}/.well-known/oauth-authorization-server/__nextgen/oauth/${PROJECT_ID}`,
@@ -473,13 +473,28 @@ describe("OAuth issuers", () => {
     expect(preview.queryByText(/OAuth/)).toBeNull();
   });
 
-  it("says Off with OAuth off, and No live deployment for an origin nothing serves", async () => {
+  /** The status over the origins: the label's parent is the row. */
+  async function status() {
+    return (await (await origins()).findByText("OAuth authorization server")).parentElement;
+  }
+
+  it("says Enabled once, over the origins", async () => {
+    stubProject([PRIMARY, STAGING, PREVIEW]);
+    serveLive([PRIMARY, STAGING], true);
+    await renderProject();
+
+    expect(await status()).toHaveTextContent("OAuth authorization serverEnabled");
+    expect((await status())?.closest("li")).toBeNull();
+  });
+
+  it("says Disabled with OAuth off, and No live deployment for an origin nothing serves", async () => {
     stubProject([PRIMARY, NOT_SERVED]);
     serveLive([PRIMARY], false);
     await renderProject();
 
-    expect(await (await row(PRIMARY)).findByText("Off")).toBeInTheDocument();
+    expect(await status()).toHaveTextContent("Disabled");
     expect((await row(NOT_SERVED)).getByText("No live deployment")).toBeInTheDocument();
+    expect((await row(PRIMARY)).queryByText("No live deployment")).toBeNull();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
   });
 
@@ -489,20 +504,30 @@ describe("OAuth issuers", () => {
     serveLive([PRIMARY], true);
     await renderProject();
 
-    expect(await (await row(PRIMARY)).findByText("Off on this server")).toBeInTheDocument();
-    expect((await row(NOT_SERVED)).getByText("Off on this server")).toBeInTheDocument();
+    expect(await status()).toHaveTextContent("Off on this server");
+    expect(screen.queryByText("No live deployment")).toBeNull();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
-    expect(screen.queryByRole("link", { name: /Open OAuth metadata/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /OAuth metadata/ })).toBeNull();
   });
 
-  it("says No live deployment while nothing is deployed", async () => {
+  it("says No live deployment and no status while nothing is deployed", async () => {
     stubProject([PRIMARY]);
     await renderProject();
 
     expect(await (await row(PRIMARY)).findByText("No live deployment")).toBeInTheDocument();
+    expect(screen.queryByText("OAuth authorization server")).toBeNull();
   });
 
-  it("says Unknown when what the origins serve cannot be read", async () => {
+  it("says no status for a project with preview origins alone", async () => {
+    stubProject([PREVIEW]);
+    serveLive([PRIMARY], true);
+    await renderProject();
+
+    await row(PREVIEW);
+    expect(screen.queryByText("OAuth authorization server")).toBeNull();
+  });
+
+  it("says Unknown, and nothing of the origins, when the deployment cannot be read", async () => {
     stubProject([PRIMARY]);
     server.use(
       http.get("http://localhost/api/v1/deployments", () =>
@@ -511,7 +536,24 @@ describe("OAuth issuers", () => {
     );
     await renderProject();
 
-    expect(await (await row(PRIMARY)).findByText("Unknown")).toBeInTheDocument();
+    expect(await status()).toHaveTextContent("Unknown");
+    expect(screen.queryByText("No live deployment")).toBeNull();
+  });
+
+  it("says Unknown, and what is not deployed, when the settings cannot be read", async () => {
+    stubProject([PRIMARY, STAGING]);
+    serveLive([PRIMARY], true);
+    server.use(
+      http.get("http://localhost/api/v1/oauth_settings/:id", () =>
+        HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
+      ),
+    );
+    await renderProject();
+
+    expect(await status()).toHaveTextContent("Unknown");
+    expect((await row(PRIMARY)).queryByText("No live deployment")).toBeNull();
+    expect((await row(STAGING)).getByText("No live deployment")).toBeInTheDocument();
+    expect(screen.queryByText(/__nextgen/)).toBeNull();
   });
 
   it("names the issuer an edit ends before it is saved", async () => {
@@ -563,7 +605,7 @@ describe("OAuth issuers", () => {
     serveLive([PRIMARY, STAGING], false);
     await renderProject();
 
-    await (await row(STAGING)).findByText("Off");
+    expect(await status()).toHaveTextContent("Disabled");
     await userEvent.click(
       (await origins()).getByRole("button", { name: `Actions for ${STAGING.pattern}` }),
     );

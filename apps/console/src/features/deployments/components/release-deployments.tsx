@@ -13,7 +13,7 @@ import { type Deployment, KIND_LABEL } from "@/features/deployments/deployment";
  */
 export function ReleaseDeployments({ deployments }: { deployments: Deployment[] }) {
   return (
-    <DetailSection title="Deployment of this release">
+    <DetailSection title="Deployments of this release">
       {deployments.length === 0 ? (
         <p className={DETAIL_VALUE_EMPTY}>This release has not been deployed.</p>
       ) : (

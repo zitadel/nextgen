@@ -5,21 +5,14 @@ import { toast } from "sonner";
 import {
   FormSheet,
   FormSheetForm,
-  SHEET_CHOICE_CARD,
   SHEET_LABEL_ROW,
   SHEET_LEGEND,
   SHEET_SECTION,
 } from "@/components/form-sheet";
-import {
-  Field,
-  FieldContent,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from "@/components/ui/field";
+import { RadioBox } from "@/components/radio-box";
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { FieldOptionalIndicator } from "@/components/ui/field-optional-indicator";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -34,6 +27,7 @@ import { describeError } from "@/lib/api-error";
 import { OriginLink } from "@/components/origin-link";
 import {
   type Deployment,
+  KIND_LABEL,
   deployToPrimary,
   listPrimaryOrigins,
   livePrimaryDeployment,
@@ -48,8 +42,8 @@ import {
   releaseOAuth,
   servedIssuers,
 } from "@/features/deployments/oauth";
-import { IssuerLossAlert, lossesOf } from "./issuer-loss-alert";
-import { OAuthLine } from "./oauth-status-badge";
+import { OriginLossAlert } from "./issuer-loss-alert";
+import { OAuthStatusRow } from "./oauth-status";
 
 const RELEASE_TRIGGER =
   "w-full *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:text-left";
@@ -100,8 +94,9 @@ const COPY: Record<DeployIntent, { title: string; submit: string; done: string }
  * answers with that live deployment; the drawer recognises it and says so
  * rather than reporting a deployment that did not happen.
  *
- * Once a release is chosen the card says whether it turns OAuth on or off,
+ * Once a release is chosen a row under it says whether it has OAuth enabled,
  * and a warning names each origin that is an issuer now and stops being one.
+ * The deploy waits for both, so the warning is never skipped.
  */
 export function DeploySheet({
   children,
@@ -145,7 +140,6 @@ function DeployForm({
   const copy = COPY[intent];
   const projectId = useRequiredProjectScope();
   const releaseFieldId = useId();
-  const primaryId = useId();
   const messageId = useId();
   const [releases, setReleases] = useState<ReleaseSummary[] | undefined>(undefined);
   const [origins, setOrigins] = useState<string[] | undefined>(undefined);
@@ -202,17 +196,19 @@ function DeployForm({
   const options = release ? [release] : (releases ?? []);
   // A state read for an earlier choice is not this one's.
   const oauth = nextOAuth?.releaseId === releaseId ? nextOAuth.state : undefined;
+  // The chosen release's state, once the live one's is read too: until then
+  // it is not known which issuers the deploy ends.
+  const liveRead =
+    loadError !== undefined ||
+    (origins !== undefined && (live === undefined || liveOAuth !== undefined));
+  const checked = liveRead ? oauth : undefined;
   // The live read lists only the origins still primary, and a deploy goes to
   // all of them, so an issuer is lost only by the release turning OAuth off.
-  const losses = hasOriginIssuers(projectId)
-    ? lossesOf(
-        lostIssuers(servedIssuers(live, liveOAuth), {
-          oauth: oauth ?? "unknown",
-          origins: origins ?? [],
-        }),
-        () => "this release has OAuth off.",
-      )
-    : [];
+  const served = servedIssuers(live, liveOAuth);
+  const lost =
+    served && hasOriginIssuers(projectId)
+      ? lostIssuers(served, { oauth: checked ?? "unknown", origins: served.origins })
+      : [];
   const loading = origins === undefined || (!release && releases === undefined);
   const nothingToDeploy = !release && releases !== undefined && releases.length === 0;
 
@@ -233,7 +229,7 @@ function DeployForm({
     <FormSheetForm
       title={copy.title}
       submitLabel={copy.submit}
-      canSubmit={releaseId !== "" && origins !== undefined && origins.length > 0}
+      canSubmit={checked !== undefined && origins !== undefined && origins.length > 0}
       pending={deploy.pending}
       error={deploy.error ?? loadError}
       onSubmit={() => void deploy.run()}
@@ -277,6 +273,7 @@ function DeployForm({
             </p>
           )}
         </Field>
+        {releaseId !== "" && <OAuthStatusRow state={checked} />}
 
         <Separator />
 
@@ -287,19 +284,13 @@ function DeployForm({
           {/* One card, checked: the server deploys to primary origins only, and
               the card is where the preview choice slots in. */}
           <RadioGroup value="primary" aria-label="Deploy to">
-            <FieldLabel htmlFor={primaryId} className={SHEET_CHOICE_CARD}>
-              <Field orientation="horizontal">
-                <FieldContent className="gap-3">
-                  <FieldTitle className="leading-none">Primary</FieldTitle>
-                  <PrimaryOrigins origins={origins} />
-                  {releaseId !== "" && <OAuthLine state={oauth} />}
-                </FieldContent>
-                {/* Named outright: the card's links keep the wrapping label from naming it. */}
-                <RadioGroupItem value="primary" id={primaryId} aria-label="Primary" />
-              </Field>
-            </FieldLabel>
+            <RadioBox
+              value="primary"
+              label={KIND_LABEL.primary}
+              details={<PrimaryOrigins origins={origins} />}
+            />
           </RadioGroup>
-          <IssuerLossAlert losses={losses} />
+          <OriginLossAlert lost={lost} off="This release has OAuth disabled." />
         </FieldSet>
 
         <Separator />
@@ -315,7 +306,7 @@ function DeployForm({
             id={messageId}
             name="message"
             maxLength={1024}
-            placeholder="Describe the purpose of deployment"
+            placeholder="Describe the purpose of this deployment"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
           />

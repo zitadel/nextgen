@@ -11,7 +11,7 @@ import {
 } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { ReleaseDeployments } from "@/features/deployments/components/release-deployments";
-import { OAuthStatusBadge } from "@/features/deployments/components/oauth-status-badge";
+import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
 import { ReleaseStatusBadge } from "@/features/deployments/components/release-status-badge";
 import { formatDate } from "@/lib/date";
 import { listReleaseDeployments } from "@/features/deployments/deployment";
@@ -28,8 +28,8 @@ import {
  * Release detail: the header, the configuration the release pins, where it
  * went, and its metadata.
  *
- * Release content leads with whether the release turns the OAuth
- * authorization server on.
+ * Release content ends with whether the release has the OAuth authorization
+ * server enabled, directly below the OAuth settings it pins.
  *
  * The header's menu deploys the release, rolls back to it or revokes it; a
  * revoked release has no menu.
@@ -94,14 +94,14 @@ function ReleaseDetail() {
       <div className={`${DETAIL_BODY} ${DETAIL_STACK}`}>
         <DetailSection title="Release content">
           <DetailRows>
-            {/* Read from the pinned settings, so the operator need not open
-                their document; a release that pins none has it off. */}
-            <DetailRow align="center" label="OAuth authorization server">
-              <OAuthStatusBadge state={oauth} />
-            </DetailRow>
             {groups.map((group) => (
               <PointerGroupSection key={group.kind} group={group} />
             ))}
+            {/* Read from the pinned settings, so the operator need not open
+                their document; a release that pins none has it disabled. */}
+            <DetailRow align="center" label={OAUTH_SERVER}>
+              <OAuthStatusBadge state={oauth} />
+            </DetailRow>
           </DetailRows>
         </DetailSection>
 
