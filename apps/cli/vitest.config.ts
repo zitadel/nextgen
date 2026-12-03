@@ -66,6 +66,7 @@ const perFile = {
     "./tests/helpers/matchers.ts",
     "./tests/helpers/timers.ts",
     "./tests/helpers/console.ts",
+    "./tests/helpers/output-mode.ts",
   ],
   // The integration specs drive the built CLI against a `usePlatformMock()`
   // HTTP server. Under CI's parallel worker pool that mock occasionally
