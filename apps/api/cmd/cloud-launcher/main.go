@@ -734,18 +734,27 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 
 	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
-	// the project; without an OTLP endpoint of its own, the server exports to
-	// that site's Vercel OTLP intake with that key.
-	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" && os.Getenv("DD_API_KEY") != "" {
+	// the project. A deployment that names no OTLP endpoint of its own, for
+	// any signal, exports to that site's Vercel OTLP intake with that key; the
+	// key never goes to another backend, and replaces any headers meant for
+	// one. Telemetry is not worth an outage: without DD_SITE the server runs
+	// and exports nothing. A local run never exports to Datadog.
+	if deployed(r.env) && !otlpEndpointSet() {
+		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
 		site := strings.TrimSpace(os.Getenv("DD_SITE"))
-		if site == "" {
-			return nil, errors.New("DD_API_KEY is set without DD_SITE, the Datadog site to export to")
-		}
-		if err := os.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://vercel.integrations.otlp."+site); err != nil {
-			return nil, err
-		}
-		if err := setDefault("OTEL_EXPORTER_OTLP_HEADERS", "dd-api-key="+strings.TrimSpace(os.Getenv("DD_API_KEY"))); err != nil {
-			return nil, err
+		switch {
+		case key == "":
+		case site == "":
+			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
+		default:
+			for k, v := range map[string]string{
+				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
+				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
+			} {
+				if err := os.Setenv(k, v); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 
@@ -760,7 +769,8 @@ func prepareServer(extra []string) ([]string, error) {
 	// The cadence is short because Vercel pauses an instance between
 	// requests: what an exporter still holds then waits for the instance's
 	// next request, and is lost if Vercel shuts the instance down instead.
-	// The server shuts its exporters down on SIGTERM, which flushes them.
+	// The server shuts its exporters down on SIGTERM, which flushes them if
+	// Vercel's grace period outlasts the shutdown.
 	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
 	// delta also loses only its own interval when an instance goes away.
 	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" {
@@ -778,8 +788,35 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 		}
+		// Preview and production share the service name; the environment
+		// tells them apart (Datadog's env).
+		if deployed(r.env) {
+			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
+			if !strings.Contains(attrs, "deployment.environment") {
+				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
+				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	return append(args, extra...), nil
+}
+
+// otlpEndpointSet reports whether the environment names an OTLP endpoint,
+// for every signal or for one.
+func otlpEndpointSet() bool {
+	for _, key := range []string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+	} {
+		if os.Getenv(key) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // consoleOrigins is configured, comma separated, followed by every host

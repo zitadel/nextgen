@@ -286,7 +286,7 @@ Environment variables (add secrets with
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Preview; sensitive | preview's `admin-user.b64` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (Datadog EU: `https://vercel.integrations.otlp.datadoghq.eu`; Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric (delta) and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Datadog: `dd-api-key=<API key>`; Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
-| `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | without `OTEL_EXPORTER_OTLP_ENDPOINT`, the launcher exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`; an endpoint set on its own wins, and the key is not sent to it |
+| `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | a deployment that names no OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT` or a signal's own) exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`, replacing any `OTEL_EXPORTER_OTLP_HEADERS`; the key never goes to another endpoint. Without `DD_SITE` the server serves and exports nothing. A local run ignores both |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -746,8 +746,13 @@ the root admin.
   the Vercel spans a Trace Drain forwards.
   - Vercel pauses an instance between requests, so what an exporter holds
     then leaves with the instance's next request, or on SIGTERM when Vercel
-    shuts the instance down, which flushes the exporters. An instance that
-    is killed instead loses its last interval.
+    shuts the instance down. The server flushes its exporters last, after
+    the HTTP server and the database pool have shut down, so a short grace
+    period can cut the flush off: an instance's last interval (a second of
+    spans and logs, up to 10 seconds of metrics) can be lost.
+  - Preview and production export under the same service name; the
+    launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
+    Datadog shows as `env`.
   - Vercel's own request metrics (`vercel.*` in Datadog) come from the
     Vercel integration, not from the server: compare their request count
     with the server's spans to see what an export lost.

@@ -141,6 +141,10 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"DD_SITE",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_HEADERS",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_RESOURCE_ATTRIBUTES",
 		"PORT",
 		"VERCEL_BRANCH_URL",
 		"VERCEL_ENV",
@@ -816,38 +820,52 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 }
 
 func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
-	prepare := func(t *testing.T) error {
+	prepare := func(t *testing.T, env map[string]string) {
 		t.Helper()
+		setLauncherEnv(t, t.TempDir())
 		t.Setenv("VERCEL_ENV", "production")
 		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
 		t.Setenv("PORT", "34567")
+		for k, v := range env {
+			t.Setenv(k, v)
+		}
 		_, err := prepareServer(nil)
-		return err
+		require.NoError(t, err)
 	}
 
 	t.Run("integration", func(t *testing.T) {
-		setLauncherEnv(t, t.TempDir())
-		t.Setenv("DD_API_KEY", "key123")
-		t.Setenv("DD_SITE", "datadoghq.eu")
-		require.NoError(t, prepare(t))
+		prepare(t, map[string]string{
+			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
+			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
+		})
 		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"))
+		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
 	})
-	t.Run("an endpoint of its own wins", func(t *testing.T) {
-		setLauncherEnv(t, t.TempDir())
-		t.Setenv("DD_API_KEY", "key123")
-		t.Setenv("DD_SITE", "datadoghq.eu")
-		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com/otlp")
-		require.NoError(t, prepare(t))
-		assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "the key goes only to Datadog")
+	for name, key := range map[string]string{
+		"an endpoint of its own wins":      "OTEL_EXPORTER_OTLP_ENDPOINT",
+		"a signal's own endpoint wins too": "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+	} {
+		t.Run(name, func(t *testing.T) {
+			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
+			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
+			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
+		})
+	}
+	t.Run("no site exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 	})
-	t.Run("no site", func(t *testing.T) {
-		setLauncherEnv(t, t.TempDir())
-		t.Setenv("DD_API_KEY", "key123")
-		require.ErrorContains(t, prepare(t), "DD_SITE")
+	t.Run("a blank key exports nothing", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	})
+	t.Run("a local run never exports to Datadog", func(t *testing.T) {
+		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	})
 }
 
