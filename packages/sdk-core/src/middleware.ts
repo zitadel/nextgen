@@ -11,10 +11,9 @@
 
 import type { ZitadelJwtPayload } from "./jwt.js";
 
-import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
 import { joinURL } from "ufo";
 
-import { DEFAULT_PROXY_PATH } from "./config.js";
 import { isJwtShaped, verifyJwt } from "./jwt.js";
 
 /**

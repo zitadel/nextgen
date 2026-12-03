@@ -2212,4 +2212,10 @@ describe("the middleware module's imports", () => {
 
     expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
   });
+
+  it("does not import the config module, which loads the generated API client", () => {
+    const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+
+    expect(source).not.toContain('from "./config.js"');
+  });
 });
