@@ -23,6 +23,14 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   needs; a root script finds the server's module through `SERVER_MODULE_DIR`
   (`scripts/server-build.mjs`). `@zitadel/cloud` (`apps/cloud`) holds the
   hosted cloud's launcher and schemas; its `dev` is `pnpm run cloud`.
+- A root shape gives every package the task's edges, script or not, so a
+  task only some packages have is defined in their `turbo.json`. Each SDK's
+  `docs:api` (TypeDoc; never cached, so every run prints its output; the
+  `ci` script names it) depends on its `build`. As a root shape, that edge
+  reached the Go modules too and ran their built-in `go build ./...`, the
+  server's beside the console build it embeds.
+  `scripts/task-graph.test.mjs` holds the tasks to the packages with the
+  script.
 - The Go modules in `go.work` are packages too
   (`experimentalGoWorkspaces`), named after the last element of their module
   path, a major-version suffix keeping the element before it: `nextgen`
@@ -32,7 +40,9 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   array (`experimentalTaskCommand`, no shell, run in the module). Turbo adds
   `build`, `test`, `lint` (go vet), `format` (go fmt, which rewrites) and
   `dev` to every module; a module replaces the ones it uses and drops the
-  rest with `"extends": false`. `defaults` and
+  rest with `"extends": false`. A dropped built-in is gone only from what a
+  run names: a `dependsOn` that reaches it (`build`, `^build`) runs turbo's
+  own command again, with no edges. `defaults` and
   `design-tokens` have no `turbo.json` of their own (the design tokens share
   `@zitadel/design-tokens`'s, and `packages/config/defaults` ships to npm), so
   they keep the cheap built-ins and the root replaces their `format` by name.
@@ -69,7 +79,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
 
 - A task writes only its own output, which git ignores, and may empty it
   first (`orval --clean`, Vite's `emptyOutDir`, `build-binary`'s `bin/`). A
-  task that reads that output depends on its task.
+  task that reads that output depends on its task. A cache hit writes too:
+  turbo restores each file as `.turbo-restore-<pid>-<n>` and renames it, so
+  a reader without the edge fails beside a restore as beside a build (`go
+  build` lists the temporary file for `//go:embed all:dist`, then cannot
+  open it). `scripts/task-graph.test.mjs` holds every task that compiles
+  the server module to the console's build.
 - No task writes a committed file during a run. Committed generated files
   (the server's Go and OpenAPI output, the design tokens) are source to every
   task, which lists them as `inputs`. Their `generate` is the tool a person

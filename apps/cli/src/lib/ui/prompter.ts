@@ -219,7 +219,7 @@ export class DrawnPrompter implements Prompter {
    * @returns The question's message, safe to draw.
    */
   private spelled(question: AnyQuestion): string {
-    return escapeControlCharacters(question.message);
+    return escapeControlCharacters(question.message, { keepLayout: false });
   }
 
   /**

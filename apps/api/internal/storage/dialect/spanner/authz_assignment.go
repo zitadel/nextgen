@@ -32,6 +32,18 @@ INSERT INTO authz_assignments (
     @p14, @p15, @p16, @p17
 ) THEN RETURN created_at, updated_at`
 
+	// Served by the principal index on authz_assignments.
+	listActiveAuthzAssignmentsByPrincipalStmt = `
+SELECT id, project_id, catalog_id,
+       principal_type, principal_id, object_type, relation,
+       scope_kind, scope_team_id, scope_resource_id,
+       grantor_type, grantor_id, delegation_id,
+       expires_at, revoked_at, created_at, updated_at
+FROM authz_assignments
+WHERE principal_type = @p1 AND principal_id = @p2
+  AND revoked_at IS NULL
+ORDER BY project_id, created_at, id`
+
 	listActiveAuthzAssignmentsByRelationStmt = `
 SELECT id, project_id, catalog_id,
        principal_type, principal_id, object_type, relation,
@@ -167,6 +179,17 @@ func (s authzAssignmentStatements) ListAuthzAssignments(ctx context.Context, pro
 func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error) {
 	var assignments []*domain.AuthzAssignment
 	err := s.db.Query(ctx, buildStatement(listActiveAuthzAssignmentsByRelationStmt, projectID, objectType, relation).statement(), func(iter *spanner.RowIterator) error {
+		var qErr error
+		assignments, qErr = collectRows(iter, scanAuthzAssignment)
+		return qErr
+	})
+	return assignments, err
+}
+
+// ListActiveAuthzAssignmentsByPrincipal implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	var assignments []*domain.AuthzAssignment
+	err := s.db.Query(ctx, buildStatement(listActiveAuthzAssignmentsByPrincipalStmt, principalType.String(), principalID).statement(), func(iter *spanner.RowIterator) error {
 		var qErr error
 		assignments, qErr = collectRows(iter, scanAuthzAssignment)
 		return qErr

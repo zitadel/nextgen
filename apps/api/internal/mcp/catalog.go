@@ -32,10 +32,12 @@ type operation struct {
 	queryParams []parameter
 	// body is the JSON request body, nil when the operation takes none.
 	body *requestBody
-	// secret says a project secret authenticates it: its security names the
-	// oauth2 scheme. An operation only a session cookie authenticates, and one
-	// that needs no credential, is not an operator's.
-	secret bool
+	// bearer says a bearer authenticates it: its security names the oauth2
+	// scheme, which a project secret and a token issued for a person are
+	// sent under. Which of them the API takes on it is the API's to say
+	// (Credential.Covers). An operation only a session cookie authenticates,
+	// and one that needs no credential, is no tool.
+	bearer bool
 	// scopes are the scopes that requirement names: what a bearer must carry
 	// for the API to answer the operation.
 	scopes []string
@@ -53,9 +55,15 @@ type operation struct {
 	// the person first (x-zitadel-unasked): it ends something that gives
 	// access, and a client that cannot ask its user must still be able to
 	// end it.
-	unasked       bool
-	returnsSecret bool
-	appPlane      bool
+	unasked bool
+	// asksWhereItCan says the endpoint asks the person before this call
+	// where the client can answer, and sends it unasked where it cannot
+	// (x-zitadel-asks): a call that is not destructive but hands out a
+	// credential under a scope of its own, which the person ticked on
+	// purpose (ADR 094 §5, ADR 095 §5).
+	asksWhereItCan bool
+	returnsSecret  bool
+	appPlane       bool
 	// tags are the spec's tags of the operation, which name the tool set it
 	// is in.
 	tags []string
@@ -64,7 +72,7 @@ type operation struct {
 // asks reports whether the endpoint asks the person at the client before it
 // sends the operation's call (ADR 092 §6).
 func (op operation) asks() bool {
-	return op.destructive && !op.unasked
+	return (op.destructive && !op.unasked) || op.asksWhereItCan
 }
 
 type parameter struct {
@@ -100,7 +108,8 @@ const (
 	answersOther answerKind = iota
 	// answersResource is one resource as a JSON object.
 	answersResource
-	// answersPage is a page of resources: one list, and next_page_token.
+	// answersPage is a page of resources: one list, and what the page says
+	// beside it, such as next_page_token.
 	answersPage
 )
 
@@ -148,9 +157,11 @@ type documentOperation struct {
 	ReadOnly      bool                        `json:"x-zitadel-read-only"`
 	Destructive   bool                        `json:"x-zitadel-destructive"`
 	Unasked       bool                        `json:"x-zitadel-unasked"`
+	Asks          bool                        `json:"x-zitadel-asks"`
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
+	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
 }
 
@@ -209,6 +220,13 @@ func readCatalog(r io.Reader) (*catalog, error) {
 			}
 			op.bodyPages = c.bodyHas(op, pageToken)
 			op.answers = c.answerOf(declared.Responses, doc.Components.Responses)
+			if declared.Lists != "" {
+				listed, err := c.listedBy(op, declared.Lists, declared.Responses, doc.Components.Responses)
+				if err != nil {
+					return nil, err
+				}
+				op.answers = listed
+			}
 			c.operations = append(c.operations, op)
 		}
 	}
@@ -217,31 +235,35 @@ func readCatalog(r io.Reader) (*catalog, error) {
 
 func newOperation(method, path string, declared documentOperation, shared []documentParam, components map[string]documentParam) (operation, error) {
 	op := operation{
-		id:            declared.OperationID,
-		method:        method,
-		path:          path,
-		summary:       declared.Summary,
-		description:   firstSentence(declared.Description),
-		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
-		readOnly:      method == http.MethodGet || declared.ReadOnly,
-		destructive:   method == http.MethodDelete || declared.Destructive,
-		unasked:       declared.Unasked,
-		returnsSecret: declared.ReturnsSecret,
-		appPlane:      declared.Plane == "app",
-		tags:          declared.Tags,
+		id:             declared.OperationID,
+		method:         method,
+		path:           path,
+		summary:        declared.Summary,
+		description:    firstSentence(declared.Description),
+		agentNote:      strings.Join(strings.Fields(declared.AgentNote), " "),
+		readOnly:       method == http.MethodGet || declared.ReadOnly,
+		destructive:    method == http.MethodDelete || declared.Destructive,
+		unasked:        declared.Unasked,
+		asksWhereItCan: declared.Asks,
+		returnsSecret:  declared.ReturnsSecret,
+		appPlane:       declared.Plane == "app",
+		tags:           declared.Tags,
 	}
 	if op.id == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
 	}
 	for _, requirement := range declared.Security {
 		if scopes, ok := requirement["oauth2"]; ok {
-			op.secret = true
+			op.bearer = true
 			op.scopes = scopes
 		}
 	}
 	for _, param := range append(slices.Clone(shared), declared.Parameters...) {
 		own := true
 		if name, ok := strings.CutPrefix(param.Ref, parameterRefPrefix); ok {
+			if name == sessionProjectParameter {
+				continue
+			}
 			resolved, found := components[name]
 			if !found {
 				return operation{}, fmt.Errorf("%s refers to the parameter %s, which the document lacks", op.id, name)
@@ -266,6 +288,14 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 	return op, nil
 }
 
+// sessionProjectParameter is the document's parameter that holds a browser's
+// session cookie to the project of the app that sends it, since a browser
+// sends one cookie to every app on its host. A bearer belongs to one project
+// and is sent by the client that holds it, so the parameter could only refuse
+// a tool's call, and its project_id would read as the project to act on.
+// No tool takes it.
+const sessionProjectParameter = "session-project-id"
+
 // pageToken is the field a call sends to ask for the next page, and
 // nextPageToken the one a page answers it with.
 const (
@@ -286,6 +316,35 @@ func (c *catalog) bodyHas(op operation, property string) bool {
 	properties, _ := schema["properties"].(map[string]any)
 	_, found := properties[property]
 	return found
+}
+
+// listedBy is the answer of an operation that marks, in x-zitadel-lists, the
+// list its resources come in, where the answer is no page by answerOf's rule
+// (search: results beside its scope, and no next_page_token). fields then cuts
+// each listed resource and keeps what the answer says beside them, as a page
+// keeps next_page_token. A mark that names no list of the answer is a fault
+// of the document.
+func (c *catalog) listedBy(op operation, list string, responses map[string]documentResponse, components map[string]documentResponse) (answer, error) {
+	if op.answers.kind != answersResource {
+		return answer{}, fmt.Errorf("%s marks x-zitadel-lists %q, and does not answer a JSON object", op.id, list)
+	}
+	for status, response := range responses {
+		if !strings.HasPrefix(status, "2") {
+			continue
+		}
+		if name, ok := strings.CutPrefix(response.Ref, responseRefPrefix); ok {
+			response = components[name]
+		}
+		media, ok := response.Content["application/json"]
+		if !ok {
+			continue
+		}
+		properties, _ := c.resolve(media.Schema)["properties"].(map[string]any)
+		if property, ok := properties[list]; ok && c.resolve(property)["type"] == "array" {
+			return answer{kind: answersPage, items: list}, nil
+		}
+	}
+	return answer{}, fmt.Errorf("%s marks x-zitadel-lists %q, which its answer does not hold as a list", op.id, list)
 }
 
 // answerOf reads what an operation's success response is: the first 2xx
@@ -362,13 +421,15 @@ func objectSchema(schema map[string]any) bool {
 	return false
 }
 
-// offered reports whether an operation can be a tool at all: a project secret
-// authenticates it, it needs nothing only a browser carries, and an operator
-// has a use for it (ADR 092 §4). What its answer holds does not decide: an
-// operation that answers with a credential is a tool whose description says
-// so, and the caller's credential decides who is shown it.
+// offered reports whether an operation can be a tool at all: a bearer
+// authenticates it, it needs nothing only a browser carries, and an
+// application does not call it while one of its users signs in (ADR 092 §4).
+// What its answer holds does not decide: an operation that answers with a
+// credential is a tool whose description says so. The caller's credential
+// decides who is shown it: a person's own reads are a person's token's, never
+// a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.secret && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.
@@ -426,6 +487,11 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 			return nil, fmt.Errorf("%s, body: %w", op.id, err)
 		}
 		properties[bodyArgument] = property
+		// A client that checks a call against the schema asks for the body
+		// the API cannot answer without, rather than sending none.
+		if op.body.required {
+			required = append(required, bodyArgument)
+		}
 	}
 	if op.takesFields() {
 		// Bare, without a description: the server's instructions say what

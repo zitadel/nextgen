@@ -51,7 +51,8 @@ it answers the same request over HTTP.
    on. Pass a project's ID as `project_id` to work in it.
 3. `search` finds a user, team, schema, login flow or identity provider by
    the text a person would type. Without `project_id`, a person's token reads
-   only their 10 newest projects; `more_projects` says there are more.
+   only their 10 newest projects: `searched_project_ids` names the ones it
+   read, and `more_projects` says there are more.
 4. `listDeployments` with `live: true` and `expand: ["release"]` says which
    release each origin serves now. `listProjectMembers` says who can act on
    the project.
