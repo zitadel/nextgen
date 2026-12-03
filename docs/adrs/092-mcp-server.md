@@ -154,10 +154,13 @@ its tools may change, and on by default.
   Adding them is a later decision, against the budget.
 - **A result can be cut to the fields the agent needs.** A tool whose
   operation answers a resource, or a page of them (an object that declares
-  `next_page_token` and one list), takes `fields`: dot-paths, as the CLI's
-  `--fields` takes them. The endpoint asks the API as it always does and cuts
-  the answer: each resource keeps those paths, nested as they were, and a page
-  keeps `next_page_token`. A path a resource does not carry is left out of it;
+  `next_page_token` and one list, or one whose operation names its list in
+  `x-zitadel-lists`, as `search` names `results`), takes `fields`: dot-paths,
+  as the CLI's `--fields` takes them. The endpoint asks the API as it always
+  does and cuts the answer: each resource keeps those paths, nested as they
+  were, and a page keeps what it says beside its list (`next_page_token`;
+  `search`'s `searched_project_ids`, `more_projects` and
+  `incomplete_types`). A path a resource does not carry is left out of it;
   one that matched nothing in a non-empty answer is named in a second text
   beside the result, so a misspelt path does not read as data the project
   lacks, and as data in the result's `_meta` under `zitadel.com/fields`

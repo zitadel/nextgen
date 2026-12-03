@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -610,4 +611,21 @@ func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
 		_, ok := schema["properties"].(map[string]any)[fieldsArgument]
 		assert.Equal(t, takes, ok, id)
 	}
+}
+
+// search names its list in x-zitadel-lists, so fields cuts each result; a
+// mark that names no list of the answer stops the catalog, rather than
+// cutting an answer the mark does not describe.
+func TestListMarkNamesAListOfTheAnswer(t *testing.T) {
+	t.Parallel()
+	search := operationNamed(t, embeddedCatalog(t), "search")
+	assert.Equal(t, answer{kind: answersPage, items: "results"}, search.answers)
+
+	const document = `{"paths":{"/things":{"get":{"operationId":"listThings","x-zitadel-lists":"%s",` +
+		`"responses":{"200":{"content":{"application/json":{"schema":{"type":"object","properties":` +
+		`{"things":{"type":"array","items":{"type":"object"}},"total":{"type":"integer"}}}}}}}}}}}`
+	_, err := readCatalog(strings.NewReader(fmt.Sprintf(document, "things")))
+	require.NoError(t, err)
+	_, err = readCatalog(strings.NewReader(fmt.Sprintf(document, "total")))
+	require.ErrorContains(t, err, `listThings marks x-zitadel-lists "total"`)
 }

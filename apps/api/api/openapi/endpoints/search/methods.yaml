@@ -1,6 +1,7 @@
 post:
   operationId: search
   x-zitadel-read-only: true
+  x-zitadel-lists: results
   x-zitadel-agent-note: >-
     Signed in as a person and without `project_id`, it reads only the 10 newest
     projects you can act on: `searched_project_ids` names those it read,

@@ -184,6 +184,14 @@ no command answers to.
 - The MCP endpoint's tool for it tells the agent that the answer holds a
   credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
 
+## Answers that list resources — `x-zitadel-lists`
+
+- An operation that answers a list of resources beside other fields, without
+  `next_page_token` (as `search` answers `results`), names the list in
+  `x-zitadel-lists`, so the MCP endpoint's `fields` cuts each listed resource
+  and keeps the rest; the server's MCP tests fail on a name its answer does
+  not hold as a list ([ADR 092 §2](../../../../docs/adrs/092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
+
 ## Notes for agents — `x-zitadel-agent-note`
 
 - Where an agent would guess wrong from the first sentence, the only one the
