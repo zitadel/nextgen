@@ -1,8 +1,9 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { cleanup, render, renderHook, waitFor } from "@solidjs/testing-library";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
-import { afterEach, describe, expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { createSession } from "../index";
 
@@ -27,16 +28,27 @@ function Name() {
 }
 
 /**
- * Disposes every owner and waits out the store's one-second hold, so the next test starts from loading.
+ * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
+ *
+ * A test releases its subscribers on real timers, which starts the store's one-second hold there.
+ * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
+ * forgets the answer without waiting.
  */
-afterEach(async () => {
-  applySession(null);
-  if (!vi.isFakeTimers()) {
-    vi.useFakeTimers();
-  }
-  cleanup();
-  await vi.advanceTimersByTimeAsync(1000);
-  vi.useRealTimers();
+const it = mockIt.extend<{ forgetSession: undefined }>({
+  forgetSession: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      vi.useFakeTimers();
+      applySession(null);
+      cleanup();
+      const release = sessionStore().subscribe(() => {});
+      release();
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.useRealTimers();
+    },
+    { auto: true },
+  ],
 });
 
 describe("createSession()", () => {

@@ -1,9 +1,10 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { createSignal, render, type Signal } from "@qwik.dev/core";
 import { applySession, clearSession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
-import { afterEach, describe, expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { SessionHarness } from "./session-harness";
 
@@ -35,19 +36,30 @@ const status = (host: HTMLElement): string =>
   host.querySelector("[data-status]")?.textContent ?? "";
 
 /**
- * Removes every page and waits out the store's one-second hold, so the next test starts from loading.
+ * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
+ *
+ * A test releases its subscribers on real timers, which starts the store's one-second hold there.
+ * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
+ * forgets the answer without waiting.
  */
-afterEach(async () => {
-  if (!vi.isFakeTimers()) {
-    vi.useFakeTimers();
-  }
-  for (const page of pages.splice(0)) {
-    page.cleanup();
-  }
-  document.body.replaceChildren();
-  clearSession();
-  await vi.advanceTimersByTimeAsync(1000);
-  vi.useRealTimers();
+const it = mockIt.extend<{ forgetSession: undefined }>({
+  forgetSession: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      vi.useFakeTimers();
+      for (const page of pages.splice(0)) {
+        page.cleanup();
+      }
+      document.body.replaceChildren();
+      clearSession();
+      const release = sessionStore().subscribe(() => {});
+      release();
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.useRealTimers();
+    },
+    { auto: true },
+  ],
 });
 
 describe("useSession()", () => {
