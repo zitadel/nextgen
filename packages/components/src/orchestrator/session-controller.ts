@@ -184,6 +184,10 @@ export class SessionController implements ReactiveController {
       const session = await getSession(client, project.projectId);
       // A live session of another project: nobody to show here.
       if (session === null) return;
+      // A 200 without a session id is not a session: fail the load like any other error.
+      if (typeof session.session_id !== "string" || session.session_id === "") {
+        throw new Error("GET /sessions/me answered without a session_id");
+      }
       this.display = session.user?.display ?? "";
       this.identifier = session.user?.identifier ?? "";
       this.userId = session.user_id ?? "";

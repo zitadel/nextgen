@@ -194,6 +194,18 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("shows the error, not a signed-in visitor, when a 200 carries no session_id", async () => {
+    server.use(http.get(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.json({})));
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".title")?.textContent?.trim()).not.toBe(
+      "Signed in as",
+    );
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Could not load the session. Please try again.",
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
