@@ -20,6 +20,7 @@ says what the policy stack ships and what follows.
 | 3 | Constraints: the pre-auth projection, how it reaches a login form today, the read endpoint | [`3-constraints.md`](3-constraints.md) |
 | 4 | Authoring: `.zitadel/policies/`, the CLI commands, testing a policy | [`4-authoring.md`](4-authoring.md) |
 |   | Catalog: every guarded operation, its template, and the function that evaluates it | [`catalog.md`](catalog.md) |
+|   | Security defaults: hard-coded rules customers may want set differently, and the order to make them settings | [`security-defaults.md`](security-defaults.md) |
 
 ## Scope
 
