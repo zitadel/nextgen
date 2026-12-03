@@ -11,7 +11,6 @@ import { Telemetry, type TelemetryDeps } from "@/lib/telemetry";
 import { DO_NOT_TRACK, ZITADEL_TELEMETRY } from "@/lib/telemetry/consent";
 import { markNoticed, profileDue } from "@/lib/telemetry/identity";
 import { SignedInUser } from "@/cli/telemetry/signed-in-user";
-import { userHash } from "@/lib/telemetry/dimensions/user-hash";
 import type { RunWatcher } from "@/lib/wizard";
 
 import {
@@ -23,6 +22,8 @@ import {
   firstSeenProperties,
   FIRST_RUN_NOTICE,
   serverKindOf,
+  signedInProperties,
+  USER_HASH_KEY,
   vercelEventKeys,
 } from "./properties";
 
@@ -230,18 +231,17 @@ export function Telemetered<
     }
 
     /**
-     * The hashed id of the user signed in to this run's server, for an enabled client. It is undefined when
+     * The id of the user signed in to this run's server, for an enabled client. It is undefined when
      * telemetry is off, when no sign-in is kept, or when the command has not resolved its server yet.
      *
-     * @returns The user hash, or `undefined`.
+     * @returns The user's id, or `undefined`.
      */
-    private signedInHash(): string | undefined {
+    private signedInId(): string | undefined {
       const server = this.meta?.source;
       if (this.reportClient?.enabled !== true || server === undefined) {
         return undefined;
       }
-      const signedIn = SignedInUser.at(server, this.env).id();
-      return signedIn === undefined ? undefined : userHash.value(signedIn);
+      return SignedInUser.at(server, this.env).id();
     }
 
     /**
@@ -254,7 +254,7 @@ export function Telemetered<
           ...this.reportFacts(),
           status: result.status,
           duration_ms: Date.now() - this.reportStartedAt,
-          user_hash: this.signedInHash(),
+          ...signedInProperties(this.signedInId()),
         });
       });
 
@@ -279,7 +279,7 @@ export function Telemetered<
             reason: failure.code,
             exit_code: failure.exitCode,
             duration_ms: Date.now() - this.reportStartedAt,
-            user_hash: this.signedInHash(),
+            ...signedInProperties(this.signedInId()),
           });
         });
       }
@@ -321,6 +321,7 @@ export function Telemetered<
         flag: reporting,
         debug: this.meta.debug,
         vercelKeys: vercelEventKeys((this.constructor as typeof Reporting).headline),
+        userKey: USER_HASH_KEY,
       });
       this.reportClient = client;
       if (!client.enabled) {
