@@ -113690,6 +113690,7 @@ type SearchResult struct {
 	//  - a schema: its `title`, else its `objectType`, else its `id`
 	//  - a flow definition: its name
 	//  - an identity provider connection: its `display_name`, else its `slug`
+	//  - an application: its `name`, else its `slug`
 	Title string `json:"title"`
 	// A second line that tells two titles apart, absent when there is nothing to add:
 	//
@@ -113697,6 +113698,7 @@ type SearchResult struct {
 	//  - a schema shown by its `title`: its `objectType`
 	//  - a flow definition: the purposes it handles
 	//  - an identity provider connection shown by its `display_name`: its `slug`
+	//  - an application shown by its `name`: its `slug`
 	Subtitle OptString `json:"subtitle"`
 }
 
@@ -113758,6 +113760,7 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 //   - `schema`: a user schema at its newest revision, matched on its `title` and its `objectType`
 //   - `flow_definition`: a flow definition at its newest revision, matched on its name
 //   - `idp`: an identity provider connection, matched on its `slug` and its `display_name`
+//   - `application`: an application, matched on its `slug` and its `name`
 //
 // Ref: #
 type SearchResultType string
@@ -113768,6 +113771,7 @@ const (
 	SearchResultTypeSchema         SearchResultType = "schema"
 	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
 	SearchResultTypeIdp            SearchResultType = "idp"
+	SearchResultTypeApplication    SearchResultType = "application"
 )
 
 // AllValues returns all SearchResultType values.
@@ -113778,6 +113782,7 @@ func (SearchResultType) AllValues() []SearchResultType {
 		SearchResultTypeSchema,
 		SearchResultTypeFlowDefinition,
 		SearchResultTypeIdp,
+		SearchResultTypeApplication,
 	}
 }
 
@@ -113793,6 +113798,8 @@ func (s SearchResultType) MarshalText() ([]byte, error) {
 	case SearchResultTypeFlowDefinition:
 		return []byte(s), nil
 	case SearchResultTypeIdp:
+		return []byte(s), nil
+	case SearchResultTypeApplication:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -113816,6 +113823,9 @@ func (s *SearchResultType) UnmarshalText(data []byte) error {
 		return nil
 	case SearchResultTypeIdp:
 		*s = SearchResultTypeIdp
+		return nil
+	case SearchResultTypeApplication:
+		*s = SearchResultTypeApplication
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

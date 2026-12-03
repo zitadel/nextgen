@@ -290,6 +290,7 @@ func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 		domain.SearchResultTypeSchema:         "ListSchemas",
 		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
 		domain.SearchResultTypeIDP:            "QueryIdps",
+		domain.SearchResultTypeApplication:    "QueryApplications",
 	}
 	spec := bundledOperations(t)
 	for _, resultType := range api.SearchResultTypeUser.AllValues() {

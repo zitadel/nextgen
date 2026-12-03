@@ -60,6 +60,8 @@ type ServedApplicationClient struct {
 
 type ListApplicationsInput struct {
 	ProjectID string
+	// ID narrows the list to the application with this id.
+	ID        string
 	Sorting   *Sorting // optional; defaults to created_at asc
 	Filters   []Filter
 	Limit     int
@@ -288,6 +290,9 @@ func (s *applicationService) List(ctx context.Context, input ListApplicationsInp
 
 	filters := make([]database.Filter[domain.ApplicationField], 0, len(input.Filters)+1)
 	filters = append(filters, database.Equal(database.Col(domain.ApplicationFieldProjectID), input.ProjectID))
+	if input.ID != "" {
+		filters = append(filters, database.Equal(database.Col(domain.ApplicationFieldID), input.ID))
+	}
 	for _, f := range input.Filters {
 		filter, err := applicationFilter(f)
 		if err != nil {
