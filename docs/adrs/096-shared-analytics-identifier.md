@@ -1,0 +1,24 @@
+# ADR 096: A Hashed User Id as the Shared Analytics Identifier
+
+> **Status:** Proposed
+> **Date:** 2026-12-03
+
+## Context
+
+The CLI sends its product analytics under a random install id that is never linked to a person. The console sends its analytics under its own identifiers. A developer's journey across the CLI and the console cannot be followed, because the two never share an identifier.
+
+[`docs/product-analytics.md`](../product-analytics.md) requires an explicit decision, consent, and an update to the CLI's telemetry rules and user notice before CLI activity may be linked to a developer. This ADR records that decision.
+
+## Decision
+
+1. A CLI run that holds a sign-in for its server sends the SHA-256 of the signed-in user's id as the `user_hash` dimension of its outcome events. The console sends the same value for the same user. Nothing else about the person is sent, and never the id itself.
+2. Events before sign-in carry no `user_hash`. This ADR does not add an alias from the install id to the hashed id. An alias would join earlier events, but it is a separate decision, and it is not part of this ADR.
+3. `distinct_id` stays the install id. The hashed id is a property, so the people in the analytics tool are not merged by this change alone.
+4. The telemetry rules in `apps/cli/AGENTS.md` and the event catalog in `docs/product-analytics-events.yaml` name `user_hash` as the one exception to the rule against identifying values.
+
+## Consequences
+
+- Events from one person's CLI runs and console sessions after sign-in can be joined on `user_hash`.
+- A person who signs out or uses no session sends events without `user_hash`.
+- The hash is not a secret. Anyone who knows a user id can compute it, so a user id must never be published in a place where the hash can be matched against it.
+- The console side needs its own change, in the hosted add-on, before the join works end to end.
