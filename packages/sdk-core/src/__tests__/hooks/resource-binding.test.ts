@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createResourceBinding } from "../../hooks/resource-binding.js";
-import type { BindableStore } from "../../hooks/resource-binding.js";
+import type { ZitadelBindableStore } from "../../hooks/resource-binding.js";
 
 interface Item {
   readonly value: string;
@@ -10,7 +10,7 @@ interface Item {
 /**
  * A minimal store: it keeps its listeners, counts its refreshes, and publishes a change on demand.
  */
-class ListStore implements BindableStore<Item> {
+class ListStore implements ZitadelBindableStore<Item> {
   /**
    * The listeners subscribed now.
    */

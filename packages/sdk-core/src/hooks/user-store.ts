@@ -14,25 +14,25 @@ export interface ZitadelUserStore {
   /**
    * Returns the current snapshot. The same object is returned until the snapshot changes.
    */
-  getSnapshot: () => ZitadelUserSnapshot;
+  readonly getSnapshot: () => ZitadelUserSnapshot;
   /**
    * Returns the snapshot to render on a server and to hydrate from: always `loading`.
    */
-  getServerSnapshot: () => ZitadelUserSnapshot;
+  readonly getServerSnapshot: () => ZitadelUserSnapshot;
   /**
    * Listens for changes and returns the function that stops listening. It is not called on connect.
    *
    * @param listener - Called with the snapshot after each change.
    */
-  subscribe: (listener: (snapshot: ZitadelUserSnapshot) => void) => () => void;
+  readonly subscribe: (listener: (snapshot: ZitadelUserSnapshot) => void) => () => void;
   /**
    * Reads the session again and resolves with the user snapshot of the newest read. It never rejects.
    */
-  refresh: () => Promise<ZitadelUserSnapshot>;
+  readonly refresh: () => Promise<ZitadelUserSnapshot>;
   /**
    * Resolves with the newest answer once no read is running, reading one if needed. It never rejects.
    */
-  settled: () => Promise<ZitadelUserSnapshot>;
+  readonly settled: () => Promise<ZitadelUserSnapshot>;
 }
 
 /**

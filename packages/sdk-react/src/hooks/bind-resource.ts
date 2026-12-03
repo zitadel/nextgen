@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
   type ZitadelResourceResult,
@@ -84,7 +84,7 @@ function insideComponent(): boolean {
  */
 export function useBindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): ZitadelResourceResult<S> {
   requireHookContext(hook, insideComponent());
   const binding = useMemo(() => createResourceBinding(store), [store]);

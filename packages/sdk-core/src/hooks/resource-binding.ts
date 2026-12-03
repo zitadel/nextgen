@@ -9,8 +9,9 @@ import { userStore } from "./user-store.js";
  * A store a binding reads: a snapshot, a server snapshot for hydration, subscriptions and a refresh.
  *
  * @typeParam S - The snapshot of the resource.
+ * @internal
  */
-export interface BindableStore<S> {
+export interface ZitadelBindableStore<S> {
   /**
    * Returns the current snapshot. It returns the same object until the snapshot changes.
    */
@@ -48,7 +49,7 @@ export interface ZitadelResourceRefresh<S> {
    *
    * @returns The snapshot of the newest read.
    */
-  refresh: () => Promise<S>;
+  readonly refresh: () => Promise<S>;
 }
 
 /**
@@ -89,7 +90,9 @@ export type ZitadelResourceKind = keyof ZitadelResourceSnapshots;
  * The store of each resource. A framework that can pass only serializable values, as Qwik's QRLs
  * can, names a resource by kind and looks its store up here.
  */
-const STORES: { [K in ZitadelResourceKind]: () => BindableStore<ZitadelResourceSnapshots[K]> } = {
+const STORES: {
+  [K in ZitadelResourceKind]: () => ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
+} = {
   session: sessionStore,
   user: userStore,
 };
@@ -105,7 +108,7 @@ const STORES: { [K in ZitadelResourceKind]: () => BindableStore<ZitadelResourceS
  */
 export function resourceStore<K extends ZitadelResourceKind>(
   kind: K,
-): BindableStore<ZitadelResourceSnapshots[K]> {
+): ZitadelBindableStore<ZitadelResourceSnapshots[K]> {
   return STORES[kind]();
 }
 
@@ -116,6 +119,8 @@ export function resourceStore<K extends ZitadelResourceKind>(
  * It is the one place that decides what a subscription does: starting it subscribes and delivers
  * the current snapshot at once, starting it again does nothing, and once stopped it never starts,
  * so a lifecycle callback that runs after the component is gone connects nothing.
+ *
+ * @internal
  */
 export interface ZitadelResourceConnection {
   /**
@@ -138,8 +143,9 @@ export interface ZitadelResourceConnection {
  * nothing to look up.
  *
  * @typeParam S - The snapshot of the resource.
+ * @internal
  */
-export interface ResourceBinding<S extends object> {
+export interface ZitadelResourceBinding<S extends object> {
   /**
    * The snapshot a server renders and a hydration starts from.
    */
@@ -199,10 +205,11 @@ export interface ResourceBinding<S extends object> {
  *
  * @param store - The store, such as `sessionStore()`.
  * @returns The binding.
+ * @internal
  */
 export function createResourceBinding<S extends object>(
-  store: BindableStore<S>,
-): ResourceBinding<S> {
+  store: ZitadelBindableStore<S>,
+): ZitadelResourceBinding<S> {
   const initial = store.getServerSnapshot();
   const snapshot = (): S => store.getSnapshot();
   const refresh = (): Promise<S> => store.refresh();

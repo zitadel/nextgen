@@ -22,8 +22,8 @@ export { requireHookContext } from "./hooks/guard.js";
 export {
   createResourceBinding,
   resourceStore,
-  type BindableStore,
-  type ResourceBinding,
+  type ZitadelBindableStore,
+  type ZitadelResourceBinding,
   type ZitadelResourceConnection,
   type ZitadelResourceKind,
   type ZitadelResourceRefresh,

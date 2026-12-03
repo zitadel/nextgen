@@ -1,7 +1,7 @@
 import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
   type ZitadelResourceResult,
@@ -20,7 +20,7 @@ import {
  */
 export function bindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): ZitadelResourceResult<S> {
   const insideComponent = getOwner() !== null;
   requireHookContext(hook, insideComponent);

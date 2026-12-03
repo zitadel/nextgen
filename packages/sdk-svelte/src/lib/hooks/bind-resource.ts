@@ -1,7 +1,7 @@
 import { getContext } from "svelte";
 import { derived, type Readable, readable } from "svelte/store";
 import {
-  type BindableStore,
+  type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
   type ZitadelResourceRefresh,
@@ -42,7 +42,7 @@ function insideComponent(): boolean {
  */
 export function bindResource<S extends object>(
   hook: string,
-  store: BindableStore<S>,
+  store: ZitadelBindableStore<S>,
 ): Readable<ZitadelResourceResult<S>> & ZitadelResourceRefresh<S> {
   requireHookContext(hook);
   const hydrating = insideComponent();

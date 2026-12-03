@@ -65,26 +65,26 @@ export interface ZitadelSessionStore {
   /**
    * Returns the current snapshot. The same object is returned until the snapshot changes.
    */
-  getSnapshot: () => ZitadelSessionSnapshot;
+  readonly getSnapshot: () => ZitadelSessionSnapshot;
   /**
    * Returns the snapshot to render on a server and to hydrate from: always `loading`.
    */
-  getServerSnapshot: () => ZitadelSessionSnapshot;
+  readonly getServerSnapshot: () => ZitadelSessionSnapshot;
   /**
    * Listens for changes and returns the function that stops listening. It is not called on connect.
    *
    * @param listener - Called with the snapshot after each change.
    */
-  subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
+  readonly subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
   /**
    * Reads the session again and resolves with the answer of the newest read. An answer from a read
    * that began earlier is never shown. It never rejects.
    */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
+  readonly refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
    * Resolves with the newest answer once no read is running, reading one if needed. It never rejects.
    */
-  settled: () => Promise<ZitadelSessionSnapshot>;
+  readonly settled: () => Promise<ZitadelSessionSnapshot>;
 }
 
 const loading: ZitadelSessionSnapshot = Object.freeze({
@@ -208,7 +208,11 @@ function read(): void {
       reads.current = undefined;
     }
   });
-  reads.current = current;
+  // A subscriber may have started a newer read while the refreshing snapshot was published above;
+  // that read is the one to wait for, so an older read never takes its place.
+  if (generation === reads.generation) {
+    reads.current = current;
+  }
 }
 
 /**

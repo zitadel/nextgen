@@ -37,7 +37,11 @@ describe("sessionStore()", () => {
     const store = sessionStore();
     const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
-      expect(store.getSnapshot().error?.code).toBe("session.no_project");
+      expect(store.getSnapshot()).toMatchObject({
+        status: "error",
+        session: null,
+        error: { code: "session.no_project" },
+      });
     });
     const before = store.getSnapshot();
 
@@ -235,6 +239,49 @@ describe("sessionStore()", () => {
     const snapshot = await store.refresh();
 
     expect(snapshot.error?.code).toBe("session.read_failed");
+  });
+
+  it("keeps the last answer when a refresh fails, and reports the failure beside it", async ({
+    mock,
+  }) => {
+    applySession(BOB);
+    const store = sessionStore();
+    const before = await store.refresh();
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot).toMatchObject({
+      status: "authenticated",
+      session: before.session,
+      error: { code: "session.read_failed" },
+      isRefreshing: false,
+    });
+  });
+
+  it("answers a refresh with the newest read when a subscriber refreshes while it is notified", async ({
+    mock,
+    worker,
+  }) => {
+    applySession(BOB);
+    const store = sessionStore();
+    await store.refresh();
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    worker.events.on("response:mocked", gate.open);
+    const nested = { started: false };
+    const unsubscribe = store.subscribe((snapshot) => {
+      if (snapshot.isRefreshing && !nested.started) {
+        nested.started = true;
+        void store.refresh();
+      }
+    });
+
+    const snapshot = await store.refresh();
+    unsubscribe();
+    worker.events.removeListener("response:mocked", gate.open);
+
+    expect(snapshot).toMatchObject({ status: "authenticated", isRefreshing: false });
   });
 
   it("answers a refresh with a read of its own, not with a read that began before it", async ({
