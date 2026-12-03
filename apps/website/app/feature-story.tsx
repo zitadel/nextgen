@@ -5,7 +5,16 @@ import { ConnectAgentLink, FeatureRequest, StartButtons } from "./cta";
 import { SECTION_TITLE } from "./feature-sections";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
-import { type LinkRow, LinkRows, PlannedTag, TitleBlock, TopLight, Unbroken } from "./sections";
+import {
+  FeatureTags,
+  type LinkRow,
+  LinkRows,
+  PlannedTag,
+  TitleBlock,
+  TopLight,
+  Unbroken,
+  V4Note,
+} from "./sections";
 import { SiteFooter } from "./site-footer";
 import type { Run } from "./showcase/runs";
 import { SiteHeader } from "./site-header";
@@ -146,7 +155,7 @@ function Related({
     >
       <span>Related:</span>
       {featureOf(slug).related.map((other, index) => {
-        const { name, status } = featureOf(other);
+        const { name, status, inV4 } = featureOf(other);
         return (
           <span key={other} className="inline-flex items-center gap-2">
             {index > 0 && (
@@ -160,7 +169,7 @@ function Related({
             >
               {name}
             </a>
-            {status === "planned" && <PlannedTag />}
+            <FeatureTags planned={status === "planned"} inV4={inV4} />
           </span>
         );
       })}
@@ -272,7 +281,9 @@ export function FeatureFrame({
           name={feature.name}
           title={feature.title}
           planned={feature.status === "planned"}
+          inV4={feature.inV4}
         />
+        {feature.status === "planned" && feature.inV4 && <V4Note name={feature.name} />}
 
         {children}
 

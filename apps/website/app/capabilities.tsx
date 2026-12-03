@@ -1,6 +1,6 @@
 import { links } from "./links";
 import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
-import { PlannedTag } from "./sections";
+import { FeatureTags } from "./sections";
 import { CARD } from "./stills";
 
 /** The arrow that shows when an entry is pointed at or focused; left out where four boxes are too narrow for it beside a name and its tag. */
@@ -61,7 +61,7 @@ export function Capabilities() {
                         which never breaks. */}
                     <span className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary leading-6">
                       <span className="whitespace-nowrap">{feature.name}</span>
-                      {feature.status === "planned" && <PlannedTag />}
+                      <FeatureTags planned={feature.status === "planned"} inV4={feature.inV4} />
                       <Arrow />
                     </span>
                     <span className="text-pretty text-sm text-text-secondary leading-6">

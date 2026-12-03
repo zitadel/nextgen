@@ -18,8 +18,8 @@ const files = sessions
 // The platform's pages. A feature not built yet says so after its name, as
 // its Planned tag does.
 const featurePages = FEATURES.map(
-  ({ slug, name, status, line }) =>
-    `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
+  ({ slug, name, status, inV4, line }) =>
+    `- [${name}](${featurePath(slug)})${status === "planned" ? (inV4 ? " (planned; in Zitadel v4 today)" : " (planned)") : ""}: ${line}`,
 );
 
 // The questions about Zitadel Next as a whole, word for word (message.ts).

@@ -20,9 +20,11 @@ export type FeatureSlug =
   | "multi-tenancy"
   | "enterprise-sso"
   | "scim"
+  | "saml"
   | "project-access"
   | "policies"
   | "oauth-server"
+  | "authorization"
   | "agent-identity"
   | "releases"
   | "events"
@@ -42,8 +44,10 @@ export type Feature = {
   status?: "planned";
   /**
    * Prototype B: a planned feature Zitadel v4 has today, as Choose a
-   * version's table says (choose-version/features.ts). Its page says so over
-   * its closing (FeatureRequest, cta.tsx).
+   * version's table says (choose-version/features.ts). Wherever the Planned
+   * tag shows, the In v4 tag (V4Tag in sections.tsx) shows beside it; its
+   * page says so under its title (V4Note) and over its closing
+   * (FeatureRequest, cta.tsx).
    */
   inV4?: boolean;
   /** The page's H1. */
@@ -149,8 +153,25 @@ export const FEATURES: readonly Feature[] = [
     line: "When a customer adds or removes someone in Okta or Entra ID, that person will join or leave the customer's team in your app.",
     metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",
     description:
-      "SCIM provisioning is planned for Zitadel Next: a customer's directory adds people to its team in your app and removes them again. Today enterprise SSO creates each person at their first sign-in.",
+      "SCIM provisioning is planned: a customer's directory adds people to its team in your app and removes them again. Today enterprise SSO creates each person at their first sign-in.",
     related: ["enterprise-sso", "multi-tenancy"],
+  },
+  {
+    slug: "saml",
+    group: "Your customers",
+    name: "SAML",
+    // Neither side is built: a customer's SAML provider, nor Zitadel as a
+    // SAML provider for other apps (choose-version/features.ts: SAML
+    // identity providers and SAML 2.0 identity provider, both on the
+    // roadmap, both in v4).
+    status: "planned",
+    inV4: true,
+    title: "Sign-in for customers on SAML.",
+    line: "Many companies' sign-in still speaks SAML. Their people will sign in to your app with it, and your apps that need SAML will sign in through yours.",
+    metaTitle: "SAML single sign-on for B2B apps, on the roadmap — Zitadel",
+    description:
+      "SAML is planned: connect a customer's SAML identity provider so their people sign in with their work accounts, and use Zitadel as the SAML provider for apps that need it.",
+    related: ["enterprise-sso", "scim"],
   },
   {
     slug: "oauth-server",
@@ -178,6 +199,23 @@ export const FEATURES: readonly Feature[] = [
     description:
       "Planned: identity for the AI agents you build into your product. Today each can be an app of its own, with its own OAuth client.",
     related: ["oauth-server", "events"],
+  },
+  {
+    slug: "authorization",
+    group: "Your apps & agents",
+    // Roles for your app's users, which your app checks: not Project access,
+    // which is who of your colleagues may change the project. What ships is
+    // project administration roles only (choose-version/features.ts: roles
+    // and grants, partial; in v4).
+    name: "Authorization",
+    status: "planned",
+    inV4: true,
+    title: "Decide what each user may do in your app.",
+    line: "Roles you define for your app, given to users and to whole customer teams, and in the token your app checks.",
+    metaTitle: "Roles and authorization for your app's users, on the roadmap — Zitadel",
+    description:
+      "Authorization is planned: define your app's roles, give them to users and to customer teams, and read them from the token your app checks.",
+    related: ["multi-tenancy", "oauth-server"],
   },
   {
     slug: "project-access",
