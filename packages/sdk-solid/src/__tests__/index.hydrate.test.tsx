@@ -3,7 +3,7 @@ import { render, waitFor } from "@solidjs/testing-library";
 import { applyTerminalResume } from "@zitadel/api-mock";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import { ZitadelLogin } from "../index";
 import { widgetTags } from "@zitadel/sdk-core/types";
@@ -13,8 +13,6 @@ function stepTitle(login: Element | null): string | undefined {
 }
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {});
-
   it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = { projectId: "t0-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");

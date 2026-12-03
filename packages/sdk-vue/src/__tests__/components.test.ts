@@ -20,7 +20,7 @@ import {
   widgetNames,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 import { createSSRApp, defineComponent, h, nextTick, shallowRef, type Ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 
@@ -375,8 +375,6 @@ describe("ZitadelSession", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {});
-
   it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = { projectId: "t26-0", proxyPath: "https://flow.test.invalid" };
     const app = () =>
@@ -744,8 +742,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,

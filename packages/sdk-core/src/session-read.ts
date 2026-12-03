@@ -1,7 +1,6 @@
 import type { GetMySession200 } from "@zitadel/api/generated/model";
-import { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 
-import { getZitadelConfig } from "./config.js";
+import { DEFAULT_PROXY_PATH, getZitadelConfig } from "./config.js";
 import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import type { ZitadelClientAuthResult } from "./middleware.js";

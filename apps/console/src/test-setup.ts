@@ -22,7 +22,7 @@ configure({ asyncUtilTimeout: 5_000 });
 // a worker. A file that bound another base then leaked it into later files:
 // CI fetched `http://localhost:3000/api` while MSW waited on
 // `http://localhost/api`. Each test file therefore configures one base, and
-// no spec may bind another, since the slot cannot be cleared.
+// no spec may bind another.
 
 // Reads cached for the signed-in person (`GET /users/me/projects`) would
 // otherwise carry one test's mocked answer into the next.
