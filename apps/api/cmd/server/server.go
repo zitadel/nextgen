@@ -1236,6 +1236,20 @@ func idleTimeout(configured time.Duration) time.Duration {
 	return configured
 }
 
+// embeddedConsole serves the console this binary embeds at prefix. The mux's
+// tests serve the console's source page in its place, so the server's tests
+// compile without its build (-tags noconsole).
+var embeddedConsole = func(prefix string) (http.Handler, error) {
+	if err := console.ValidateDist(); err != nil {
+		return nil, err
+	}
+	handler, err := console.Handler(prefix)
+	if err != nil {
+		return nil, fmt.Errorf("build console UI handler: %w", err)
+	}
+	return handler, nil
+}
+
 func buildHTTPMux(
 	cfg ServerConfig,
 	reqIdGen middleware.RequestIDGenerator,
@@ -1250,12 +1264,9 @@ func buildHTTPMux(
 	mux := http.NewServeMux()
 
 	if cfg.ConsoleEnabled {
-		if err := console.ValidateDist(); err != nil {
-			return nil, err
-		}
-		consoleHandler, err := console.Handler(cfg.ConsolePath)
+		consoleHandler, err := embeddedConsole(cfg.ConsolePath)
 		if err != nil {
-			return nil, fmt.Errorf("build console UI handler: %w", err)
+			return nil, err
 		}
 		mux.Handle(cfg.ConsolePath, consoleHandler)
 		mux.Handle(cfg.ConsolePath+"/", consoleHandler)

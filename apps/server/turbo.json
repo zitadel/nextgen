@@ -82,10 +82,12 @@
         "$TURBO_ROOT$/redocly.yaml"
       ]
     },
-    // go vet compiles //go:embed all:dist, so the console build goes first (a
-    // concurrent build can emptyOutDir the placeholder).
+    // vet, the analysis (in lint) and the tests compile with -tags noconsole
+    // (their scripts), so none of them embeds the console's dist or waits for
+    // its build: only the binaries do. The mux's tests serve the console's
+    // source page in its place.
     "vet": {
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
     // The custom go/analysis checks and the Biome lint of the JavaScript
@@ -93,7 +95,7 @@
     // other static checks (vet, format, openapi, check-generate,
     // check-pow-vectors), so `turbo run lint` runs them all.
     "lint": {
-      "dependsOn": ["go-sources", "go-tests", "check-generate", "check-pow-vectors", "@zitadel/console#build", "vet", "format", "openapi"],
+      "dependsOn": ["go-sources", "go-tests", "check-generate", "check-pow-vectors", "vet", "format", "openapi"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": [
         "$TURBO_ROOT$/scripts/go-lint.mjs",
@@ -132,7 +134,7 @@
         "$TURBO_ROOT$/apps/api/go.sum"
       ]
     },
-    // The test binary embeds the console's dist. The checks (format, vet,
+    // The checks (format, vet,
     // lint, openapi, check-generate, check-pow-vectors) read nothing test
     // writes and gate nothing: they run beside it. Go's result cache stays off
     // (-count=1 in the script): the drift tests read files outside the module,
@@ -140,7 +142,7 @@
     // replayed -v log.
     "test:unit": {
       "outputLogs": "new-only",
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
     // The database lanes talk to a database whose state no hash sees, so
@@ -150,7 +152,7 @@
     // selects it in CI (`--affected`).
     "test:postgres": {
       "cache": false,
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*"]
     },
@@ -160,7 +162,7 @@
     // with each one.
     "test:spanner": {
       "cache": false,
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH", "ZITADEL_TEST_SPANNER_INSTANCE"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*", "GOOGLE_*", "CLOUDSDK_*", "SPANNER_EMULATOR_HOST"]
     },
@@ -171,7 +173,7 @@
     },
     "test:sqlite": {
       "outputLogs": "new-only",
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "passThroughEnv": ["ZITADEL_TEST_*"]
     },

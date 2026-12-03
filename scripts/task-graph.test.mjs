@@ -223,9 +223,11 @@ describe.sequential("task graph cache and ordering contracts", () => {
   // restores a cached console build file by file, each under a temporary name
   // it then renames. A Go command that compiles the embed beside that lists a
   // temporary file and fails to open it. The module's own tasks are
-  // @zitadel/server's, which wait for the console; turbo's built-in `go
-  // build ./...` waits for nothing, and a `dependsOn: ["build"]` reaching
-  // the module brings it back though apps/api/turbo.json drops it.
+  // @zitadel/server's: the binaries wait for the console, and vet, the
+  // analysis and the tests compile with -tags noconsole, which leaves the
+  // embed out. turbo's built-in `go build ./...` waits for nothing, and a
+  // `dependsOn: ["build"]` reaching the module brings it back though
+  // apps/api/turbo.json drops it.
   test("nothing compiles the server module beside the console build it embeds", () => {
     const consoleBuild = "@zitadel/console#build";
     const embedDir = "apps/api/internal/staticui/console/dist";
@@ -273,8 +275,31 @@ describe.sequential("task graph cache and ordering contracts", () => {
         ...SERVER_PLATFORM_PACKAGES.map(({ packageName }) => `${packageName}#build-binary`),
       ]),
     );
-    for (const { taskId } of compiles) {
-      expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+    // A task leaves the console out only where every step of it that compiles
+    // does: one plain `go test` after a `-tags noconsole` step reads the embed.
+    // go-lint.test.mjs checks that go-lint.mjs passes its tags to every run.
+    const leavesTheConsoleOut = (command) =>
+      command
+        .split("&&")
+        .filter((step) =>
+          /\bgo (build|vet|test|run) |scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(
+            step,
+          ),
+        )
+        .every((step) => /-tags[ =]\S*\bnoconsole\b|go-lint\.mjs \S*\bnoconsole\b/.test(step));
+    for (const { taskId, command } of compiles) {
+      if (!leavesTheConsoleOut(command)) {
+        expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+      }
+    }
+    // The checks and the tests wait for no console build.
+    for (const taskId of [
+      "@zitadel/server#vet",
+      "@zitadel/server#lint",
+      "@zitadel/server#test:unit",
+      "@zitadel/server#test:sqlite",
+    ]) {
+      expect(after(taskId).has(consoleBuild), taskId).toBe(false);
     }
   });
 
