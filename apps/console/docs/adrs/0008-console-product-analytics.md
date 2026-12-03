@@ -2,8 +2,8 @@
 
 > **Status:** Proposed (page views implemented)
 > **Date:** 2026-12-02
-> **Implementation state:** §1 to §4 are implemented. §5, the user both the
-> CLI and the console name, is open.
+> **Implementation state:** §1 to §4 are implemented. The user both the CLI
+> and the console name (§4) is [ADR 096](../../../../docs/adrs/096-shared-analytics-identifier.md)'s.
 > **Scope:** `apps/console` and the server's `/console/runtime.json`. Amends
 > [Console ADR 0006](0006-cloud-addon.md): the cloud's add-on is no longer
 > the only place analytics leave the console from. Amends
@@ -96,8 +96,9 @@ no property for it and cannot withhold it.
 
 While someone is signed in, an event also carries the SHA-256 of their user
 id as `$user_id` and `distinct_id`. The id itself never leaves the browser.
-It is the value proposed for the CLI's signed-in runs, so Mixpanel can
-follow one person from the CLI into the console. Product accepted this for
+It is the value the CLI sends for a run that holds a sign-in
+([ADR 096](../../../../docs/adrs/096-shared-analytics-identifier.md)), so
+Mixpanel can follow one person from the CLI into the console. Product accepted this for
 self-hosted servers too; the server's off switch stops it with everything
 else.
 

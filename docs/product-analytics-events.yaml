@@ -66,8 +66,9 @@ properties:
     type: string
     description: >-
       The SHA-256 of the signed-in user's id, sent only by a CLI run that holds
-      a sign-in for its server. It lets the CLI's events be joined with the
-      console's events for the same person. Never the id itself.
+      a sign-in for its server. Mixpanel receives it as `$user_id`, the name
+      the Console sends the same value under, so the two can be joined on one
+      person. Never the id itself.
 
   # Interface and location
   page:
@@ -375,8 +376,8 @@ properties:
     type: string
     description: >-
       Only while someone is signed in to the Console: the SHA-256 of their
-      user id as lowercase hex, never the id itself. It is the value planned
-      for the CLI's signed-in runs, so the two can be joined on one person.
+      user id as lowercase hex, never the id itself. It is the value of the
+      CLI's `user_hash`, so the two can be joined on one person.
   $screen_width:
     type: number
     description: The width of the browser's screen in pixels.

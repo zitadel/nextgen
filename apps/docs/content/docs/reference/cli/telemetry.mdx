@@ -63,7 +63,7 @@ Run a command with `--debug` to see each event on stderr before it is sent.
 | `server_kind` | The kind of server it talked to: `cloud`, `local`, `self_hosted`, `none` for a command that talks to no server, or `unknown`, never its URL. |
 | `invocation_id` | A random ID that ties one run's events together. |
 | `distinct_id` | The [install ID](#the-install-id). On a completed or failed event from a run that holds a sign-in, Mixpanel receives the hashed user ID here instead, and the install ID as `$device_id`. Other events keep the install ID. |
-| `user_hash` | Only on a completed or failed event from a run that holds a sign-in for the server it talked to: the SHA-256 of your user ID, never the ID itself. Mixpanel does not receive this property name; it receives the hash as `distinct_id` and `$user_id`. It will let the CLI's events be joined with the Console's events for the same person once the Console sends the same value. See [the signed-in user](#the-signed-in-user). |
+| `user_hash` | Only on a completed or failed event from a run that holds a sign-in for the server it talked to: the SHA-256 of your user ID, never the ID itself. Mixpanel does not receive this property name; it receives the hash as `distinct_id` and `$user_id`. [The Console](#the-console) sends the same value, so the CLI's events can be joined with the Console's events for the same person. See [the signed-in user](#the-signed-in-user). |
 
 Some commands add what they did, as counts and fixed values:
 
@@ -97,7 +97,7 @@ Nothing that identifies you or your machine: no name, email address, server URL,
 
 ## The signed-in user
 
-A run that holds a sign-in for the server it talked to adds the SHA-256 of your user ID to its completed and failed events, read from the sign-in `zitadel login` keeps in your config directory. Mixpanel receives it as `distinct_id` and `$user_id` on those events; started and other events keep the install ID. The Console will send the same value once its side ships, so the two can then be joined; until then the hash is only in CLI events. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. Signing out stops the hash on your later events, but Mixpanel may still attribute the install's other events to you, because one event that carries both IDs links them. Profile attributes, such as your operating system and country, are still written to the install's profile, not to your user's profile.
+A run that holds a sign-in for the server it talked to adds the SHA-256 of your user ID to its completed and failed events, read from the sign-in `zitadel login` keeps in your config directory. Mixpanel receives it as `distinct_id` and `$user_id` on those events; started and other events keep the install ID. [The Console](#the-console) sends the same value while you are signed in to it, so the two can be joined. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. Signing out stops the hash on your later events, but Mixpanel may still attribute the install's other events to you, because one event that carries both IDs links them. Profile attributes, such as your operating system and country, are still written to the install's profile, not to your user's profile.
 
 ## The install ID
 
@@ -125,7 +125,7 @@ To see what it decided, run a command with `--debug`: it prints `[telemetry] con
 
 ## The console
 
-The console sends one event to Mixpanel, `viewed_page`, each time you open a page. It says which kind of page that was, as the route's pattern (`/users/$userId`), never the address: no ID, name or search term. It also carries the server's version, whether the server is local, self-hosted or the hosted cloud, the size of the browser's screen, and a random ID kept in the browser's local storage. While you are signed in, it also carries the SHA-256 of your user ID, never the ID itself, which ties the browser's ID to your account in Mixpanel. No location is derived from the request. Mixpanel also records the browser's `User-Agent`, which every request carries.
+The console sends one event to Mixpanel, `viewed_page`, each time you open a page. It says which kind of page that was, as the route's pattern (`/users/$userId`), never the address: no ID, name or search term. It also carries the server's version, whether the server is local, self-hosted or the hosted cloud, the size of the browser's screen, and a random ID kept in the browser's local storage. While you are signed in, it also carries the SHA-256 of your user ID, never the ID itself, which ties the browser's ID to your account in Mixpanel. It is the value the CLI sends for [the signed-in user](#the-signed-in-user). No location is derived from the request. Mixpanel also records the browser's `User-Agent`, which every request carries.
 
 This applies to the console of a server you run yourself too. To turn it off, set `console.analytics.enabled: false` in the server's configuration, or `NEXTGEN_CONSOLE_ANALYTICS_ENABLED=false` in its environment. The console then sends nothing and stores no ID. The CLI's settings above do not change what the console sends.
 
