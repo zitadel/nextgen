@@ -8,6 +8,7 @@
  */
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Spelling } from "@/lib/suggestion";
+import { MCP_CONFIG_FILE, MCP_SERVER_NAME, mcpEndpointOf } from "./mcp-client";
 
 const MARKER_BEGIN = "<!-- zitadel:guidance:begin -->";
 const MARKER_END = "<!-- zitadel:guidance:end -->";
@@ -115,6 +116,12 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
   // app that protects a checkout cannot tell whether the visitor returns to it.
   const returnPathParagraph =
     "After sign-in the login goes to the path in its page's `?next=` parameter, ahead of `post-sign-in-url`, so a visitor a protected route sent to sign in lands back on that route; a page of your own can read `next` to tell them why they must sign in. Set `force-post-sign-in-url` (SDK wrappers: `forcePostSignInUrl`) on a login whose page uses `next` for something else.";
+  // The endpoint is the server's, so a project on the mock server has none.
+  const endpoint = mcpEndpointOf(ctx.server);
+  const mcpParagraph =
+    endpoint === undefined
+      ? ""
+      : `\n\nAn MCP client started in this directory is connected to the project through \`${MCP_CONFIG_FILE}\`, as the server \`${MCP_SERVER_NAME}\`: the server's endpoint ${endpoint}, which offers each operation of the API as a tool and asks the person before a call that deletes, revokes, rolls back or deploys. Claude Code reads the project secret from \`.zitadel/secret\` through the file's \`headersHelper\`, once you trust the folder; the Copilot agent in VS Code sends \`ZITADEL_PROJECT_SECRET\` from the environment it was started in. With a shell, the CLI does the same work and costs the context less.`;
   return `## Authentication (Zitadel)
 
 This app's login is managed by Zitadel. Local config is the source of truth for what the login collects and how sign-in works (step 3 below). The app files setup generated are yours to change, from the pages to the request boundary that protects routes in a server-rendered app: \`doctor\` reports a file you changed as \`edited\`, or as \`adopted\` once you delete its \`zitadel-cli: managed-file\` comment, and \`doctor --fix\` restores only a missing file, never one you changed.
@@ -138,7 +145,7 @@ ${themingParagraph}
 
 ${sessionStateParagraph}
 
-${returnPathParagraph}
+${returnPathParagraph}${mcpParagraph}
 
 Machine-readable dialect (read these before authoring flow or schema edits):
 

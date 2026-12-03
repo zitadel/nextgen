@@ -66,7 +66,20 @@ with `=`: `--seed false` is refused.
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
 | `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `auth.client.admit` [policy](../design/policies/catalog.md#authclientadmit); a list no policy takes stops the start. |
+| `oauth.consent_skip` | `NEXTGEN_OAUTH_CONSENT_SKIP` | `true` | Whether a remembered consent skips the consent step for a client whose identity is assured: one with a secret, or one whose answer goes to an https host off the person's device ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)). Off, every client is asked, with the person's last answer ticked. Turn it off while a deployment's people cannot reach revoking a consent; the hosted cloud runs with it off. |
+| `oauth.first_party_clients` | `NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS` | empty | The clients the platform project's issuer asks no consent, by client ID, as a list in YAML and separated by commas in the environment: the deployment's own, such as the Console's and the CLI's. On that issuer an application's `first_party` flag decides nothing, since an admin of the platform project may publish an application; every other project's issuer keeps the flag. Empty asks every client of the platform issuer for consent. A client with a metadata document is always asked for consent, so a URL here stops the start, as does a client named twice. |
 | `oauth.client_documents` | `NEXTGEN_OAUTH_CLIENT_DOCUMENTS` | `true` | With `oauth.enabled`, the platform project's issuer serves a client nobody registered: one that presents the URL of its [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) as its `client_id`, as Claude, ChatGPT, Codex, VS Code and Zed do when they connect to the MCP endpoint. Such a client holds no secret, and the person is asked for consent on every sign-in. Set it to `false` and only the clients of the project's applications sign people in; the issuer's metadata then no longer lists `client_id_metadata_document_supported`. A customer project's issuer serves no such client either way. |
+
+## Personal access tokens
+
+A person of the platform project creates a personal access token for a CI
+job or an agent with no person at hand: a bearer that acts as them, held to
+the scopes it was given, for at most 90 days
+([ADR 095](../adrs/095-personal-access-tokens.md)).
+
+| YAML key                         | Environment                              | Default | Description |
+| -------------------------------- | ---------------------------------------- | ------- | ----------- |
+| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
 
 ## MCP
 
@@ -83,15 +96,17 @@ tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
   server adds or hides a tool. A project secret covers every scope, so a
   client that holds one is shown the tools that create, change and delete as
   well.
-- An operation an application's backend calls while a user signs in, and one
-  whose response carries a credential, is never a tool. Neither is one whose
-  input alone outweighs what a tool may cost every session: `buildRelease`,
-  which takes the files of `.zitadel/`. An agent publishes each kind of config
-  with its own tool and calls `createRelease`.
+- An operation an application's backend calls while a user signs in is never
+  a tool. One whose response carries a credential is a tool whose description
+  says so: `publishApplication`, `createInvitation` and `createProjectClaim`.
+  `buildRelease` is no tool either: its input alone, the files of
+  `.zitadel/`, outweighs what a tool may cost every session. An agent
+  publishes each kind of config with its own tool and calls `createRelease`.
 - A tool that deletes, revokes, rolls back or deploys asks the person at the
   client to confirm first. A client that speaks a protocol revision before
   `2026-07-28` cannot be asked, and gets an error result that says nothing was
-  sent.
+  sent. `cancelInvitation` is the exception: it is sent without the question,
+  so that any client can end an invitation's link.
 - The tools are built on the first request that carries a credential the
   server accepts, so a server no agent connects to pays nothing for them.
 - With `oauth.enabled` on a server with a platform project, the endpoint

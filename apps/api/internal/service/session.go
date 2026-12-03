@@ -449,6 +449,7 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		EntityID:   tokenID,
 		UserID:     stringValue(userID),
 		SessionID:  sessionID,
+		ClientID:   clientID,
 		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: clientID},
 	}
 	if userID != nil && *userID != "" {

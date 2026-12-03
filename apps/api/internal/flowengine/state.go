@@ -84,6 +84,16 @@ type State struct {
 	// consent step instead.
 	Consent ConsentProgress `json:",omitempty"`
 
+	// ConsentScopes are the scopes the person granted on the consent step,
+	// which the request's code is issued for. Nil until the person accepts,
+	// and when no consent was asked.
+	ConsentScopes []string `json:",omitempty"`
+
+	// ConsentDigest is the digest of the client the consent step showed,
+	// which an answer is remembered for only while the client is unchanged
+	// (ADR 082, amendment of 2026-12-02).
+	ConsentDigest string `json:",omitempty"`
+
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:
 	// show` flows that end on a success screen.

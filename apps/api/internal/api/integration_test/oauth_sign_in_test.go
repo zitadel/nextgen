@@ -170,8 +170,11 @@ type flowAnswer struct {
 			} `json:"client"`
 			Resource string `json:"resource"`
 			Scopes   []struct {
-				Name    string `json:"name"`
-				TextKey string `json:"text_key"`
+				Name     string `json:"name"`
+				TextKey  string `json:"text_key"`
+				Group    string `json:"group"`
+				Access   string `json:"access"`
+				Selected bool   `json:"selected"`
 			} `json:"scopes"`
 		} `json:"consent"`
 	} `json:"step"`
@@ -196,6 +199,9 @@ func authRequestFor(t *testing.T, f signInFixture, clientID string) (*domain.Aut
 		Scopes:      []string{"user.read", "project.read"},
 		Resource:    "https://api.acme.test/api/v1",
 		Issuer:      signInIssuerOrigin + "/oauth/" + f.project.ID,
+		// The person answers the step in every test, which a consent
+		// another test remembered would skip for this client.
+		Prompt: "consent",
 	}
 	nonce, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
 		Create(middleware.WithCorrelation(t.Context()), request)
@@ -219,7 +225,7 @@ type signedIn struct {
 }
 
 // submit sends action to the flow and returns what it answers.
-func (s signedIn) submit(t *testing.T, action string, fields map[string]string) (*http.Response, []byte) {
+func (s signedIn) submit(t *testing.T, action string, fields map[string]any) (*http.Response, []byte) {
 	t.Helper()
 	submission := map[string]any{"action": action}
 	if fields != nil {
@@ -231,7 +237,7 @@ func (s signedIn) submit(t *testing.T, action string, fields map[string]string) 
 }
 
 // next is submit for a step the flow takes.
-func (s signedIn) next(t *testing.T, action string, fields map[string]string) signedIn {
+func (s signedIn) next(t *testing.T, action string, fields map[string]any) signedIn {
 	t.Helper()
 	resp, raw := s.submit(t, action, fields)
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
@@ -254,9 +260,9 @@ func signIn(t *testing.T, f signInFixture, request *domain.AuthRequest, cookie *
 	require.NoError(t, json.Unmarshal(opened, &flow.flowAnswer))
 	require.Equal(t, "identifier", flow.Step.Name)
 
-	flow = flow.next(t, "submit", map[string]string{"email": f.email})
+	flow = flow.next(t, "submit", map[string]any{"email": f.email})
 	require.Equal(t, "password", flow.Step.Name)
-	return flow.next(t, "submit", map[string]string{"x-auth-methods#password": f.password})
+	return flow.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
 }
 
 // redirected checks the flow ended in a redirect to the request's client,
@@ -413,7 +419,13 @@ func TestSignInAsksForConsent(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, refused.StatusCode, string(body))
 		assert.Equal(t, domain.ErrFlowInvalidAction().Code, errorCode(body))
 
-		done := asked.next(t, "accept", nil)
+		// An accept that names no scopes is refused, since the request asks
+		// for an API's: the person chooses those, and the step stays.
+		unnamed, body := asked.submit(t, "accept", nil)
+		require.Equal(t, http.StatusBadRequest, unnamed.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowConsentScopesInvalid().Code, errorCode(body))
+
+		done := asked.next(t, "accept", map[string]any{"scopes": []string{"user.read", "project.read"}})
 		query := redirected(t, done, request)
 		require.NotEmpty(t, query.Get("code"))
 		f.exchange(t, done)
@@ -520,6 +532,9 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 			"redirect_uri":  {redirectOf(signInPartnerClient)},
 			"response_type": {"code"},
 			"state":         {"state-of-the-client"},
+			// The person answers the step in every run, which a
+			// remembered consent of an earlier run would skip.
+			"prompt": {"consent"},
 		}
 		resp, raw := browser(t, http.MethodGet, "/oauth/"+f.project.ID+"/authorize?"+query.Encode(), nil)
 		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))

@@ -5,6 +5,7 @@
     "local-runtime",
     "deploy",
     "investigate-with-events",
+    "connect-an-agent",
     "troubleshooting",
     "---Sign-in---",
     "edit-login-flow",
@@ -18,6 +19,7 @@
     "---Users and access---",
     "manage-project-access",
     "migrate-user-schema",
+    "personal-access-tokens",
     "---Testing---",
     "test-your-app",
     "test-policies"

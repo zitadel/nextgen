@@ -370,6 +370,11 @@ async function resetDirectory(path, input) {
   await mkdirFn(input)(path, { recursive: true });
 }
 
+// Each log line carries its time (`pretty-timestamped`, which only the `log`
+// key honours, not the deprecated `logs` list), so a request in verdaccio.log
+// lines up with the same one in the lane's npm debug logs: Verdaccio answers a
+// proxied tarball 200 before it asks npmjs, and an uplink that then stalls
+// past `timeout` reaches npm only as an aborted body, which npm does not retry.
 async function writeVerdaccioConfig(path, storagePath, input) {
   await writeFileFn(input)(
     path,
@@ -397,8 +402,7 @@ packages:
     publish: $all
     unpublish: $all
     proxy: npmjs
-logs:
-  - { type: stdout, format: pretty, level: http }
+log: { type: stdout, format: pretty-timestamped, level: http }
 `,
   );
 }

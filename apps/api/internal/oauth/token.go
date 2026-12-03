@@ -214,6 +214,16 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 	return token, settings.DeploymentID, nil
 }
 
+// resourceFor is the resource a token request names as the issuer reads it:
+// the platform project's issuer reads a URL below a narrowed identifier as
+// that identifier, as it read the authorization request's.
+func (s opServer) resourceFor(c *client, requested string) string {
+	if c.projectID != domain.PlatformProjectID {
+		return requested
+	}
+	return s.platformAPI.resourceOf(requested)
+}
+
 // CodeExchange redeems an authorization code for an access token, and for a
 // refresh token when the request was granted offline_access. The library
 // has already checked that the client may use the grant.
@@ -226,7 +236,9 @@ func (s opServer) CodeExchange(ctx context.Context, r *op.ClientRequest[oidc.Acc
 		Code:         r.Data.Code,
 		RedirectURI:  r.Data.RedirectURI,
 		CodeVerifier: r.Data.CodeVerifier,
-		Resource:     r.Form.Get("resource"),
+		// Read as the authorization request's was, which only the platform
+		// project's issuer narrows.
+		Resource: s.resourceFor(c, r.Form.Get("resource")),
 	})
 	if err != nil {
 		return nil, codeError(err)
@@ -247,7 +259,7 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 	token := c.refreshing
 	// RFC 8707 §2.2: a refresh may name the resource again, and only the one
 	// the grant is for.
-	if resource := r.Form.Get("resource"); resource != "" && resource != token.Resource {
+	if resource := s.resourceFor(c, r.Form.Get("resource")); resource != "" && resource != token.Resource {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource is not the one the grant was given for")
 	}
 	defined, err := s.definedScopes(c.projectID == domain.PlatformProjectID, token.Resource)

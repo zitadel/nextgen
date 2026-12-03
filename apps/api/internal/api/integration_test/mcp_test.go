@@ -59,9 +59,16 @@ func newMCPServer(t *testing.T) *httptest.Server {
 
 func connectMCP(t *testing.T, server *httptest.Server, project *domain.Project) *sdk.ClientSession {
 	t.Helper()
+	return connectMCPAt(t, server, "", project)
+}
+
+// connectMCPAt connects to a URL below the endpoint, which chooses the tool
+// sets it lists.
+func connectMCPAt(t *testing.T, server *httptest.Server, below string, project *domain.Project) *sdk.ClientSession {
+	t.Helper()
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
 		&sdk.StreamableClientTransport{
-			Endpoint:   server.URL,
+			Endpoint:   server.URL + below,
 			HTTPClient: &http.Client{Transport: projectSecret{secret: harness.ProjectSecret(t, project)}},
 		}, nil)
 	require.NoError(t, err)
@@ -69,9 +76,11 @@ func connectMCP(t *testing.T, server *httptest.Server, project *domain.Project) 
 	return session
 }
 
+// mcpText is a result's answer: its first block. A note may follow it, as
+// beside an empty page of a project the call left out.
 func mcpText(t *testing.T, result *sdk.CallToolResult) string {
 	t.Helper()
-	require.Len(t, result.Content, 1)
+	require.NotEmpty(t, result.Content)
 	content, ok := result.Content[0].(*sdk.TextContent)
 	require.True(t, ok)
 	return content.Text
@@ -104,6 +113,7 @@ func TestMCPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, result.IsError, mcpText(t, result))
 		assert.Contains(t, mcpText(t, result), `"users"`)
+		assert.Equal(t, project.ID, result.Meta["zitadel.com/project_id"], "a call that names no project says which it read")
 	})
 
 	t.Run("a request the API refuses is an error result with the API's error", func(t *testing.T) {
@@ -128,6 +138,19 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.True(t, result.IsError, mcpText(t, result))
 	})
 
+	t.Run("a project secret is no person: it is shown none of a person's own reads, and a call is refused", func(t *testing.T) {
+		listed, err := session.ListTools(t.Context(), nil)
+		require.NoError(t, err)
+		for _, tool := range listed.Tools {
+			assert.NotContains(t, []string{"getMyUser", "listMyProjects", "listMyTeams", "getMyUserSchema", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState", "listMySessions"}, tool.Name)
+		}
+
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getMyUser"})
+		require.NoError(t, err)
+		assert.True(t, result.IsError, mcpText(t, result))
+		assert.Contains(t, mcpText(t, result), `"status":401`)
+	})
+
 	t.Run("an id cannot name another operation's path", func(t *testing.T) {
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 			Name:      "getUser",
@@ -138,18 +161,103 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.NotContains(t, mcpText(t, result), project.Name)
 	})
 
-	t.Run("a project secret is shown every tool, as its scope covers every operation", func(t *testing.T) {
+	t.Run("a project secret is shown every tool but a person's own reads, as its scope covers every operation", func(t *testing.T) {
 		var names []string
 		for tool, err := range session.Tools(t.Context(), nil) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser"} {
+		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "publishApplication", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, names, name)
 		}
-		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim", "createSession"} {
-			assert.NotContains(t, names, name, "its response carries a credential")
+		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
+	})
+
+	t.Run("a URL that chooses tool sets lists theirs, and refuses a write when it reads only", func(t *testing.T) {
+		narrowed := connectMCPAt(t, server, "/x/projects,teams/readonly", project)
+		var names []string
+		for tool, err := range narrowed.Tools(t.Context(), nil) {
+			require.NoError(t, err)
+			names = append(names, tool.Name)
 		}
+		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam"}, names)
+
+		read, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
+		require.NoError(t, err)
+		require.False(t, read.IsError, mcpText(t, read))
+		assert.Contains(t, mcpText(t, read), project.ID)
+
+		write, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createTeam",
+			Arguments: map[string]any{"body": map[string]any{"name": "refused-" + helpers.ProjectName()}},
+		})
+		require.NoError(t, err)
+		require.True(t, write.IsError)
+		assert.Contains(t, mcpText(t, write), "reads only")
+
+		teams, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryTeams"})
+		require.NoError(t, err)
+		require.False(t, teams.IsError, mcpText(t, teams))
+		assert.NotContains(t, mcpText(t, teams), "refused-", "nothing was created")
+	})
+
+	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name: "publishApplication",
+			Arguments: map[string]any{"body": map[string]any{"application": map[string]any{
+				"slug": "shop",
+				"name": "Shop",
+				"clients": []any{map[string]any{
+					"slug":          "web",
+					"type":          "confidential",
+					"grant_types":   []any{"authorization_code"},
+					"redirect_uris": []any{"https://web.example.com/callback"},
+				}},
+			}}},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var published struct {
+			ClientSecrets []struct {
+				Client string `json:"client"`
+				Secret string `json:"secret"`
+			} `json:"client_secrets"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &published))
+		require.Len(t, published.ClientSecrets, 1)
+		assert.Equal(t, "web", published.ClientSecrets[0].Client)
+		assert.NotEmpty(t, published.ClientSecrets[0].Secret)
+	})
+
+	t.Run("a project's claim is started through its tool, which answers with the link", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "createProjectClaim"})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var claim struct {
+			ClaimURL string `json:"claim_url"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &claim))
+		assert.NotEmpty(t, claim.ClaimURL)
+	})
+
+	t.Run("an invitation is created through its tool, which answers with the link", func(t *testing.T) {
+		claimed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		claimProject(t, claimed.ID)
+		result, err := connectMCP(t, server, claimed).CallTool(t.Context(), &sdk.CallToolParams{
+			Name: "createInvitation",
+			Arguments: map[string]any{"body": map[string]any{
+				"type":           "project_member",
+				"project_member": map[string]any{"relation": "viewer"},
+			}},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var invitation struct {
+			Link string `json:"link"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &invitation))
+		assert.NotEmpty(t, invitation.Link)
 	})
 
 	t.Run("a write is the operation's own request, and the API records it", func(t *testing.T) {

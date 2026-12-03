@@ -153,8 +153,6 @@ const REMOVALS_ON_A_WRITE_SCOPE = {
     "a null in setVariables removes a variable under variable.write, and whoever may overwrite a value can already destroy it",
   removeProjectPreview: "ends a preview early and keeps its deployments in the history",
   revokeRelease: "marks the release revoked and keeps it",
-  cancelInvitation:
-    "every invitation operation stays on project.write until the permission catalog decides invitation scopes",
 };
 
 test("an operation that removes names its resource's own `.delete` scope", async () => {

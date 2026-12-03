@@ -168,6 +168,37 @@ type ApplicationClientSecret struct {
 	CreatedAt           time.Time
 }
 
+// ApplicationClientSecretOverlap is how long the secrets a client held keep
+// working after a rotation that keeps them: long enough to deploy the new
+// secret everywhere the client runs, so the rotation signs nobody out.
+const ApplicationClientSecretOverlap = 24 * time.Hour
+
+// LiveApplicationClientSecrets returns the secrets of one client that still
+// authenticate it at now. secrets must be ordered by CreatedAt, oldest first,
+// as storage lists them.
+//
+// A secret stops working [ApplicationClientSecretOverlap] after a newer one
+// was issued: a rotation that keeps the previous secrets leaves them beside
+// the new one, and the time decides, so no job has to remove them. A rotation
+// that revokes them deletes them instead.
+//
+// now is the authenticating server's clock; CreatedAt is the one storage set:
+// the database's on PostgreSQL and Spanner, the server's on SQLite. A skew
+// between the two moves the end of a kept secret by the skew: a database
+// clock behind the servers ends it early, one ahead ends it late.
+func LiveApplicationClientSecrets(secrets []*ApplicationClientSecret, now time.Time) []*ApplicationClientSecret {
+	cutoff := now.Add(-ApplicationClientSecretOverlap)
+	first := 0
+	for i, secret := range secrets {
+		// The newest secret issued before the cutoff is the oldest that
+		// works: every secret older than it was replaced long enough ago.
+		if !secret.CreatedAt.After(cutoff) {
+			first = i
+		}
+	}
+	return secrets[first:]
+}
+
 func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs []byte, secretGen secrets.Generator) (app *Application, clients []*ApplicationClient, plainSecrets []string, err error) {
 	if err := ValidateRegisteredApplication(doc); err != nil {
 		return nil, nil, nil, err

@@ -22,6 +22,10 @@ const authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.
 	` FROM zitadel_nextgen.auth_attempts aa` +
 	` LEFT JOIN zitadel_nextgen.checks c ON aa.project_id = c.project_id AND aa.id = c.auth_attempt_id`
 
+// A factor that comes with the time it was verified at keeps it: a step-up
+// attempt inherits its session's factors, and stamping those as verified now
+// would let whoever holds the session make an old sign-in look recent
+// without proving anything.
 const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
 	` INSERT INTO zitadel_nextgen.auth_attempts (project_id, id, required_checks, time_to_live, session_id, internal, deployment_id, release_id, flow_id, correlation_id)` +
 	` VALUES ($1, $2, $3::SMALLINT[], $4::INTERVAL, $5, $6, $7, $8, $10, $11)` +
@@ -30,9 +34,9 @@ const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
 	` INSERT INTO zitadel_nextgen.checks (project_id, auth_attempt_id, id, type, challenge_payload, factor_payload, last_challenged_at, last_verified_at)` +
 	` SELECT ia.project_id, ia.id, checks.id, checks.type, checks.challenge_payload, checks.factor_payload,` +
 	` CASE WHEN checks.is_challenge THEN NOW() ELSE NULL END,` +
-	` CASE WHEN checks.is_factor AND NOT checks.is_challenge THEN NOW() ELSE NULL END` +
+	` CASE WHEN checks.is_factor AND NOT checks.is_challenge THEN COALESCE(checks.last_verified_at, NOW()) ELSE NULL END` +
 	` FROM inserted_attempt ia` +
-	` JOIN LATERAL jsonb_to_recordset(COALESCE($9::JSONB, '[]'::JSONB)) AS checks(id TEXT, type SMALLINT, challenge_payload JSONB, factor_payload JSONB, is_challenge BOOLEAN, is_factor BOOLEAN) ON TRUE` +
+	` JOIN LATERAL jsonb_to_recordset(COALESCE($9::JSONB, '[]'::JSONB)) AS checks(id TEXT, type SMALLINT, challenge_payload JSONB, factor_payload JSONB, is_challenge BOOLEAN, is_factor BOOLEAN, last_verified_at TIMESTAMPTZ) ON TRUE` +
 	` RETURNING id, type, last_challenged_at, last_verified_at` +
 	`) SELECT ia.id, ia.created_at, ic.id, ic.type, ic.last_challenged_at, ic.last_verified_at` +
 	` FROM inserted_attempt ia` +
