@@ -1,10 +1,11 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
-import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { useSession } from "../index";
 
@@ -28,12 +29,25 @@ function Name() {
 }
 
 /**
- * Unmounts every view and waits out the store's one-second hold, so the next test starts from loading.
+ * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
+ *
+ * The test's views are unmounted by the shared setup before this teardown runs, and that unmount
+ * started the store's one-second hold on real timers. Holding and releasing the store again on fake
+ * timers starts the hold anew, and advancing past it forgets the answer without waiting.
  */
-afterEach(async () => {
-  cleanup();
-  applySession(null);
-  await new Promise((resolve) => setTimeout(resolve, 1100));
+const it = mockIt.extend<{ forgetSession: undefined }>({
+  forgetSession: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      vi.useFakeTimers();
+      const release = sessionStore().subscribe(() => {});
+      release();
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.useRealTimers();
+    },
+    { auto: true },
+  ],
 });
 
 describe("useSession()", () => {

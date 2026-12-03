@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createResourceBinding } from "../../hooks/resource-binding.js";
 import type { BindableStore } from "../../hooks/resource-binding.js";
@@ -8,64 +8,109 @@ interface Item {
 }
 
 /**
- * A store that records its listeners, so a test can publish a change to them.
+ * A minimal store: it keeps its listeners, counts its refreshes, and publishes a change on demand.
  */
-function fakeStore(value: string) {
-  const listeners = new Set<() => void>();
-  const current: { snapshot: Item } = { snapshot: { value } };
-  const refresh = vi.fn(() => Promise.resolve(current.snapshot));
-  const store: BindableStore<Item> = {
-    getSnapshot: () => current.snapshot,
-    getServerSnapshot: () => ({ value: "server" }),
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    refresh,
+class ListStore implements BindableStore<Item> {
+  /**
+   * The listeners subscribed now.
+   */
+  readonly listeners = new Set<() => void>();
+
+  /**
+   * How many times `refresh()` has run.
+   */
+  refreshes = 0;
+
+  /**
+   * The current snapshot.
+   */
+  private snapshot: Item;
+
+  /**
+   * @param value - The value of the first snapshot.
+   */
+  constructor(value: string) {
+    this.snapshot = { value };
+  }
+
+  /**
+   * @returns The current snapshot.
+   */
+  getSnapshot = (): Item => {
+    return this.snapshot;
   };
-  const publish = (next: string): void => {
-    current.snapshot = { value: next };
-    for (const listener of listeners) {
+
+  /**
+   * @returns The snapshot a server renders.
+   */
+  getServerSnapshot = (): Item => {
+    return { value: "server" };
+  };
+
+  /**
+   * @param listener - Called after each change.
+   * @returns The function that removes the listener.
+   */
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /**
+   * @returns The current snapshot, after counting the refresh.
+   */
+  refresh = (): Promise<Item> => {
+    this.refreshes += 1;
+    return Promise.resolve(this.snapshot);
+  };
+
+  /**
+   * Replaces the snapshot and tells every listener.
+   *
+   * @param next - The value of the new snapshot.
+   */
+  publish(next: string): void {
+    this.snapshot = { value: next };
+    for (const listener of this.listeners) {
       listener();
     }
-  };
-  return { store, listeners, refresh, publish };
+  }
 }
 
 describe("createResourceBinding()", () => {
   it("takes its initial snapshot from the store's server snapshot", () => {
-    const { store } = fakeStore("live");
+    const store = new ListStore("live");
 
     expect(createResourceBinding(store).initial).toEqual({ value: "server" });
   });
 
   it("delivers each change to the listener, and stops after disconnect", () => {
-    const { store, listeners, publish } = fakeStore("live");
+    const store = new ListStore("live");
     const seen: string[] = [];
     const binding = createResourceBinding(store);
 
     const disconnect = binding.connect((snapshot) => {
       seen.push(snapshot.value);
     });
-    publish("changed");
+    store.publish("changed");
     disconnect();
-    publish("after");
+    store.publish("after");
 
-    expect({ seen, left: listeners.size }).toEqual({ seen: ["changed"], left: 0 });
+    expect({ seen, left: store.listeners.size }).toEqual({ seen: ["changed"], left: 0 });
   });
 
   it("refreshes the store it is bound to", async () => {
-    const { store, refresh } = fakeStore("live");
+    const store = new ListStore("live");
 
     await createResourceBinding(store).refresh();
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(store.refreshes).toBe(1);
   });
 
   it("reports the store's current snapshot", () => {
-    const { store } = fakeStore("now");
+    const store = new ListStore("now");
 
     expect(createResourceBinding(store).snapshot()).toEqual({ value: "now" });
   });
