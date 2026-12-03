@@ -20,6 +20,9 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Anmelden",
   "identifier.description": "Gib deine E-Mail-Adresse ein, um fortzufahren",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Weiter zu {client}",
   "identifier.description.custom_identifier": "Gib deine Daten ein, um fortzufahren",
   "identifier.field.email": "E-Mail",
   "identifier.field.email.placeholder": "du@beispiel.de",
@@ -43,6 +46,7 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Konto erstellen",
   "choose-register.description": "Wähle, wie du dich registrieren möchtest",
+  "choose-register.description.client": "Weiter zu {client}",
   "choose-register.action.register-with-password": "Mit Passwort registrieren",
   "choose-register.action.register-with-passkey": "Mit Passkey registrieren",
 
@@ -155,6 +159,7 @@ export const de: Locale = {
   "register.title": "Konto erstellen",
   // Leer per Design — die Registrierungskarte hat keine Unterzeile.
   "register.description": "Gib deine Daten ein, um loszulegen",
+  "register.description.client": "Weiter zu {client}",
   "register.field.email": "E-Mail",
   "register.field.email.placeholder": "du@beispiel.de",
   "register.field.password": "Passwort",

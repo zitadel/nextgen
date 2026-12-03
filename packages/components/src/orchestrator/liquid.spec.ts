@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createLiquidEngine, localiseFlowErrorKeys } from "./liquid.js";
+import { createLiquidEngine, localiseFlowErrorKeys, stepTexts } from "./liquid.js";
 import { en as fullLocale } from "./locales/en.js";
 import { builtinLocales } from "../locales.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
@@ -92,6 +92,34 @@ describe("LiquidJS engine", () => {
         consent: { client: { name: "{0}" } },
       }),
     ).toBe("Authorize {0}");
+  });
+
+  it("the | t filter names the client the flow answers, on a step that asks for no consent", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "identifier.description.client": "to continue to {client}" },
+    });
+    const subtitle = "{{ key | t: identity.display_name }}";
+    const key = "identifier.description.client";
+
+    expect(
+      engine.parseAndRenderSync(subtitle, {
+        key,
+        consent: null,
+        client: { name: "Acme <Reports>" },
+      }),
+    ).toBe("to continue to Acme &lt;Reports&gt;");
+    // The consent step's own client is the one it names.
+    expect(
+      engine.parseAndRenderSync(subtitle, {
+        key,
+        consent: { client: { name: "Acme Reports" } },
+        client: { name: "Another name" },
+      }),
+    ).toBe("to continue to Acme Reports");
+    // A flow that answers no client has nobody to name.
+    expect(engine.parseAndRenderSync(subtitle, { key, consent: null, client: null })).toBe(
+      "to continue to {client}",
+    );
   });
 
   it("consentChoices words and groups each scope, as the server ticks it", async () => {
@@ -966,6 +994,49 @@ describe("LiquidJS engine", () => {
  * `FlowFieldValidationErrors.StepError()` in
  * `internal/domain/flow_field_resolver.go`).
  */
+describe("stepTexts", () => {
+  const texts = {
+    "identifier.description": "Enter your email to continue",
+    "identifier.description.client": "to continue to {client}",
+    "identifier.description.custom_identifier": "Enter your details to continue",
+    "password.description": "Enter your password",
+  };
+  const email = [
+    { name: "email", type: "email", text_key: "identifier.field.email", autocomplete: "username" },
+  ] as const;
+  const employeeNumber = [
+    { name: "number", type: "text", text_key: "identifier.field.number", autocomplete: "username" },
+  ] as const;
+
+  it("describes a step by the application, in a flow that answers a client", () => {
+    for (const description_key of ["identifier.description", "identifier.description.sso"]) {
+      expect(stepTexts({ description_key }, email, texts, true).description_key).toBe(
+        "identifier.description.client",
+      );
+    }
+  });
+
+  it("puts the application before the wording for an identifier that is not an email", () => {
+    const description_key = "identifier.description";
+
+    expect(stepTexts({ description_key }, employeeNumber, texts, true).description_key).toBe(
+      "identifier.description.client",
+    );
+    expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
+      "identifier.description.custom_identifier",
+    );
+  });
+
+  it("keeps the step's own description where the locale names no application for it", () => {
+    expect(
+      stepTexts({ description_key: "password.description" }, [], texts, true).description_key,
+    ).toBe("password.description");
+    expect(
+      stepTexts({ description_key: "identifier.description" }, email, texts).description_key,
+    ).toBe("identifier.description");
+  });
+});
+
 describe("provider names are server data", () => {
   // The provider list rides in a single-quoted attribute, and a connection
   // may legitimately be named `O'Reilly`. The JSON filter does not escape

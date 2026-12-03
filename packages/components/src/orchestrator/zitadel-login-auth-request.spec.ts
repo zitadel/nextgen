@@ -170,6 +170,42 @@ describe("the request's handle", () => {
   });
 });
 
+describe("the application that asks", () => {
+  function subtitle(): string | undefined {
+    return root().querySelector(".zl-card-subtitle")?.textContent?.trim();
+  }
+
+  it("is named on the step that asks who signs in", async () => {
+    await open("/login?auth_request=authreq_1");
+
+    expect(root().querySelector(".zl-card-title")?.textContent).toBe("Sign in");
+    expect(subtitle()).toBe("to continue to Acme Reports");
+  });
+
+  it("leaves a later step its own description", async () => {
+    await open("/login?auth_request=authreq_1");
+    await answerField("email", "alice@example.com");
+    await vi.waitFor(() =>
+      expect(root().querySelector('zl-field[type="password"]')).not.toBeNull(),
+    );
+
+    expect(subtitle()).not.toContain("Acme Reports");
+  });
+
+  it("is not named when the page was not opened for a request", async () => {
+    await open("/login");
+
+    expect(subtitle()).toBe("Enter your email to continue");
+  });
+
+  it("is not named in a description the host wrote itself", async () => {
+    element.locales = { en: { "identifier.description": "Use your work email" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Use your work email");
+  });
+});
+
 describe("a request this browser cannot answer", () => {
   it("says what happened and what to do, in place of the server's message", async () => {
     const failed = vi.fn();

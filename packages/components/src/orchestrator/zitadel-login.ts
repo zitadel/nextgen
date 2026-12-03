@@ -1468,11 +1468,14 @@ export class ZitadelLogin extends ZitadelSurface {
       step.notice && !translations.isHidden(step.notice)
         ? stepNotice(step.notice, fields, this.resolveLocale())
         : undefined;
+    // The application the visitor signs in to, when the flow answers an OAuth
+    // client's authorization request.
+    const client = this.response?.client ?? null;
     const context: LiquidContext = {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale()),
+        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale(), client !== null),
       },
       fields,
       actions,
@@ -1485,6 +1488,7 @@ export class ZitadelLogin extends ZitadelSurface {
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
       consent: step.consent ?? null,
+      client,
       messages:
         notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),

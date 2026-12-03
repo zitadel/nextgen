@@ -23,7 +23,7 @@ import type {
 } from "@zitadel/api/generated/model";
 import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
-import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
+import { CUSTOM_IDENTIFIER_SUFFIX, REQUESTING_CLIENT_SUFFIX } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
@@ -306,19 +306,30 @@ type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
  * above an "Employee number" field. The variant replaces the `.sso` one too:
  * a provider sentence may name the email as well, and leaving the providers
  * out of the subtitle is the smaller loss, as they show on the step anyway.
+ *
+ * A flow that answers an OAuth client's authorization request (`forClient`)
+ * describes a step with its `<step>.description.client` variant where the
+ * locale has one: which application the visitor signs in to. It comes before
+ * the other two, since the step's field and providers say the rest themselves.
  */
 export function stepTexts(
   texts: StepTexts,
   fields: readonly CreateFlow201StepFieldsItem[],
   locale: Locale,
+  forClient = false,
 ): StepTexts {
   const key = texts.description_key;
-  if (!key || !collectsCustomIdentifier(fields)) return texts;
+  if (!key) return texts;
   const plain = key.endsWith(SSO_DESCRIPTION_SUFFIX) ? key.slice(0, -".sso".length) : key;
-  const variant = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
-  return plain.endsWith(".description") && locale[variant] !== undefined
-    ? { ...texts, description_key: variant }
-    : texts;
+  if (!plain.endsWith(".description")) return texts;
+  const suffixes = [
+    ...(forClient ? [REQUESTING_CLIENT_SUFFIX] : []),
+    ...(collectsCustomIdentifier(fields) ? [CUSTOM_IDENTIFIER_SUFFIX] : []),
+  ];
+  const variant = suffixes
+    .map((suffix) => `${plain}${suffix}`)
+    .find((candidate) => locale[candidate] !== undefined);
+  return variant === undefined ? texts : { ...texts, description_key: variant };
 }
 
 /**
@@ -376,19 +387,22 @@ function fieldLabelFallback(key: string): string | undefined {
 /** What a render's scope lets a filter read. */
 type RenderScope = { getSync?: (path: string[]) => unknown };
 
-/** Where a text names the client of the consent step. */
+/** Where a text names the OAuth client the flow answers. */
 const CLIENT_PLACEHOLDER = "{client}";
 
 /**
- * Puts the consent step's client in a text that names it (`{client}`, as
- * `consent.title` does). The name comes from the step and not from an
- * argument of the template's, so a template written before the consent step
- * existed, which passes the visitor's name to every title, still shows who
- * asks. On any other step the placeholder stays as it is.
+ * Puts the client in a text that names it (`{client}`, as `consent.title`
+ * does): the consent step's, or on any other step the client whose
+ * authorization request the flow answers. The name comes from the flow and
+ * not from an argument of the template's, so a template written before the
+ * consent step existed, which passes the visitor's name to every title, still
+ * shows who asks. In a flow that answers no client the placeholder stays as
+ * it is.
  */
 function nameClient(text: string, scope: RenderScope | undefined): string {
   if (!text.includes(CLIENT_PLACEHOLDER)) return text;
-  const name = scope?.getSync?.(["consent", "client", "name"]);
+  const name =
+    scope?.getSync?.(["consent", "client", "name"]) ?? scope?.getSync?.(["client", "name"]);
   return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, name) : text;
 }
 
