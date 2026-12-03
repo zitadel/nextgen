@@ -57,7 +57,7 @@ Known limits of every resource hook, from
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
 - A sign-in completed in place needs `refresh()` after the app's handoff exchange: the store reads again on
-  `zitadel-signout` and `zitadel-configured`, never on `zitadel-flow-complete`, which fires before the cookie.
+  `zitadel-signout`, and on `zitadel-configured` while it holds `session.no_project`, never on `zitadel-flow-complete`, which fires before the cookie.
 
 ## The contract spec and its cache
 

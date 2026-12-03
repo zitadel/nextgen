@@ -1,4 +1,4 @@
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it as mockIt, type SetupWorker } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
@@ -210,6 +210,22 @@ describe("sessionStore()", () => {
     });
     gate.open();
     unsubscribe();
+  });
+
+  it("reads nothing more when a project is configured while it already holds an answer", async ({
+    mock,
+  }) => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+    const snapshot = await store.refresh();
+    unsubscribe();
+
+    expect(snapshot.error?.code).toBe("session.read_failed");
   });
 
   it("keeps its answer when a sign-in completes, before the sign-in has a session cookie", async () => {

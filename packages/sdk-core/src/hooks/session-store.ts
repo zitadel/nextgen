@@ -223,20 +223,35 @@ async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
 }
 
 /**
- * The events after which the store reads again. A sign-out fires once the server has ended the session,
- * and the configuration event once a project is known. `zitadel-flow-complete` is not one of them: it
- * fires before the sign-in is exchanged for the session cookie, so a read then would answer signed out.
+ * Reads again once a project is known, when the store holds the answer that none was. A store that
+ * mounted after `configureZitadel()` already read with the project, so the event, which fires a
+ * moment after the call, would only repeat that read.
  */
-const events = ["zitadel-signout", ZITADEL_CONFIGURED_EVENT];
+function readOnceConfigured(): void {
+  if (($session.value ?? loading).error?.code === "session.no_project") {
+    read();
+  }
+}
+
+/**
+ * The events after which the store reads again, and what each one runs. A sign-out fires once the
+ * server has ended the session, and the configuration event once a project is known.
+ * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
+ * session cookie, so a read then would answer signed out.
+ */
+const events: ReadonlyArray<readonly [string, () => void]> = [
+  ["zitadel-signout", read],
+  [ZITADEL_CONFIGURED_EVENT, readOnceConfigured],
+];
 
 onMount($session, () => {
   read();
-  for (const event of events) {
-    document.addEventListener(event, read);
+  for (const [event, handler] of events) {
+    document.addEventListener(event, handler);
   }
   return () => {
-    for (const event of events) {
-      document.removeEventListener(event, read);
+    for (const [event, handler] of events) {
+      document.removeEventListener(event, handler);
     }
     // Forget the answer, so a later mount never shows an identity the server may have ended. The
     // reads begun before now are abandoned: their answers are dropped, and the next mount reads again.
