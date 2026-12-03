@@ -809,7 +809,9 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
 			return err
 		}); err != nil {
-			return nil, fmt.Errorf("SetPeriodic %s: %w", service.JobNameSessionsGC, err)
+			// Soft-fail: a background sweeper must not stop sign-in. The next
+			// boot (or a later successful SetPeriodic) installs the schedule.
+			slog.Warn("jobs: could not SetPeriodic sessions.gc; starting without the schedule", slogctx.Err(err))
 		}
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.

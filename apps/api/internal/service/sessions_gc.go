@@ -55,7 +55,8 @@ func (c SessionsGCConfig) Validate() error {
 }
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
-// sessions, emit session.expired (system actor), bounded per run.
+// sessions (and their refresh grants), emit session.expired (system actor),
+// draining batches until a short page or the context ends.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -64,48 +65,63 @@ type SessionsGC struct {
 	batchSize int
 }
 
-// NewSessionsGC builds a reaper that deletes at most cfg.BatchSize expired
-// sessions per Perform.
+// NewSessionsGC builds a reaper that deletes expired sessions in pages of
+// cfg.BatchSize until a page returns fewer than that limit.
 func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 	cfg = ApplySessionsGCDefaults(cfg)
 	return &SessionsGC{pool: pool, batchSize: cfg.BatchSize}
 }
 
-// Perform deletes up to batchSize sessions with expires_at < now via
-// DeleteSessions, emits Path B session.expired for each returned row, and
-// logs the deleted count. Idempotent under at-least-once.
+// Perform deletes expired sessions in batches of batchSize via DeleteSessions,
+// clears refresh grants for each deleted session (ADR 082 §9), emits Path B
+// session.expired, and logs the total deleted count. Stops when a batch
+// returns fewer than batchSize rows or ctx is done. Idempotent under
+// at-least-once.
 func (g *SessionsGC) Perform(ctx context.Context) error {
 	now := time.Now().UTC()
-	var deleted []*domain.Session
-	err := g.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		stmts := tx.Statements()
-		var err error
-		deleted, err = stmts.DeleteSessions(ctx, &database.ListOptions[domain.SessionField]{
-			Filter: database.LessThan(database.Col(domain.SessionFieldExpiresAt), now),
-			Pagination: database.Page[domain.SessionField]{
-				Limit: uint32(g.batchSize),
-				OrderBy: database.OrderBy[domain.SessionField]{
-					Columns: []database.Column[domain.SessionField]{
-						database.Col(domain.SessionFieldExpiresAt),
-						database.Col(domain.SessionFieldID),
+	total := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var deleted []*domain.Session
+		err := g.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+			stmts := tx.Statements()
+			var err error
+			deleted, err = stmts.DeleteSessions(ctx, &database.ListOptions[domain.SessionField]{
+				Filter: database.LessThan(database.Col(domain.SessionFieldExpiresAt), now),
+				Pagination: database.Page[domain.SessionField]{
+					Limit: uint32(g.batchSize),
+					OrderBy: database.OrderBy[domain.SessionField]{
+						Columns: []database.Column[domain.SessionField]{
+							database.Col(domain.SessionFieldExpiresAt),
+							database.Col(domain.SessionFieldID),
+						},
 					},
 				},
-			},
+			})
+			if err != nil {
+				return fmt.Errorf("sessions.gc delete expired: %w", err)
+			}
+			for _, session := range deleted {
+				if err := stmts.DeleteRefreshGrantsBySessionID(ctx, session.ProjectID, session.ID); err != nil {
+					return fmt.Errorf("sessions.gc delete refresh grants for %s: %w", session.ID, err)
+				}
+				if err := emitSessionExpired(ctx, stmts, session); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("sessions.gc delete expired: %w", err)
+			return err
 		}
-		for _, session := range deleted {
-			if err := emitSessionExpired(ctx, stmts, session); err != nil {
-				return err
-			}
+		total += len(deleted)
+		if len(deleted) < g.batchSize {
+			break
 		}
-		return nil
-	})
-	if err != nil {
-		return err
 	}
-	zlog.Info(ctx, "sessions.gc: deleted sessions", slog.Int("deleted", len(deleted)))
+	zlog.Info(ctx, "sessions.gc: deleted sessions", slog.Int("deleted", total))
 	return nil
 }
 

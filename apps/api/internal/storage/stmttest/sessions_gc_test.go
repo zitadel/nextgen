@@ -16,19 +16,31 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// TestSessionsGC_RunDueOnce_ReapsExpiredSession mirrors sessions-gc.feature:
-// pre-expired session → SetPeriodic + RunDueOnce → session gone + session.expired.
+// TestSessionsGC_RunDueOnce_ReapsExpiredSession: pre-expired session with a
+// refresh grant → SetPeriodic + RunDueOnce → session and grant gone +
+// session.expired event.
 func TestSessionsGC_RunDueOnce_ReapsExpiredSession(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
-		projectID := uniqueProjectID(t)
-		require.NoError(t, d.stmts.CreateProject(t.Context(), newTestProject(projectID)))
-		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), projectID) })
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		userID := "user_sessions_gc_" + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "GC User")))
 
 		session, err := domain.NewSession(projectID, nil)
 		require.NoError(t, err)
+		session.UserID = &userID
 		session.TimeToLive = time.Nanosecond
 		require.NoError(t, d.stmts.CreateSession(t.Context(), session))
 		sessionID := session.ID
+
+		grant := domain.RefreshGrant{
+			ProjectID: projectID,
+			TokenID:   "tkn_gc_" + uniqueSuffix(t),
+			ClientID:  "client_1",
+			UserID:    userID,
+			SessionID: sessionID,
+			ExpiresAt: authRequestNow().Add(time.Hour),
+		}
+		require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &grant))
 
 		_, err = d.stmts.GetSessionByID(t.Context(), projectID, sessionID)
 		require.NoError(t, err)
@@ -56,6 +68,9 @@ func TestSessionsGC_RunDueOnce_ReapsExpiredSession(t *testing.T) {
 
 		_, err = d.stmts.GetSessionByID(t.Context(), projectID, sessionID)
 		require.ErrorIs(t, err, domain.ErrSessionNotFound())
+
+		_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, grant.ID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "GC must clear refresh grants with the session")
 
 		events, err := d.stmts.ListEvents(t.Context(), &database.ListOptions[domain.EventField]{
 			Filter: database.And(

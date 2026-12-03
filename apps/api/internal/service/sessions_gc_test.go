@@ -39,6 +39,7 @@ func TestSessionsGC_Perform_EmitsAndDeletes(t *testing.T) {
 					return []*domain.Session{expired}, nil
 				},
 			)
+			stmts.EXPECT().DeleteRefreshGrantsBySessionID(gomock.Any(), expired.ProjectID, expired.ID).Return(nil)
 			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, ev *domain.Event) error {
 					assert.Equal(t, domain.EventTypeSessionExpired, ev.EventType)
@@ -76,28 +77,45 @@ func TestSessionsGC_Perform_IdempotentEmpty(t *testing.T) {
 	require.NoError(t, gc.Perform(t.Context()))
 }
 
-func TestSessionsGC_Perform_RespectsBatchSize(t *testing.T) {
+func TestSessionsGC_Perform_DrainsUntilShortPage(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool := servicemocks.NewMockStatementPool(ctrl)
 
-	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+	full := []*domain.Session{
+		{ProjectID: "proj_1", ID: "sess_a", ExpiresAt: time.Now().UTC().Add(-time.Minute)},
+		{ProjectID: "proj_1", ID: "sess_b", ExpiresAt: time.Now().UTC().Add(-time.Minute)},
+	}
+	short := []*domain.Session{
+		{ProjectID: "proj_1", ID: "sess_c", ExpiresAt: time.Now().UTC().Add(-time.Minute)},
+	}
+	batches := [][]*domain.Session{full, short}
+	call := 0
+
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).Times(2).DoAndReturn(
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			tx := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			tx.EXPECT().Statements().Return(stmts).AnyTimes()
+			batch := batches[call]
+			call++
 			stmts.EXPECT().DeleteSessions(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
 					assert.Equal(t, uint32(2), opts.Pagination.Limit)
-					return nil, nil
+					return batch, nil
 				},
 			)
+			for _, session := range batch {
+				stmts.EXPECT().DeleteRefreshGrantsBySessionID(gomock.Any(), session.ProjectID, session.ID).Return(nil)
+				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
+			}
 			return fn(ctx, tx)
 		},
 	)
 
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 2})
 	require.NoError(t, gc.Perform(t.Context()))
+	assert.Equal(t, 2, call)
 }
 
 func TestApplySessionsGCDefaults(t *testing.T) {
