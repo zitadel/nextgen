@@ -96,7 +96,7 @@ Nothing that identifies you or your machine: no name, email address, server URL,
 
 ## The signed-in user
 
-A run that holds a sign-in for the server it talked to adds `user_hash` to its completed event: the SHA-256 of your user ID, read from the sign-in `zitadel login` keeps in your config directory. The hash is the same value the Console sends for you, so the two can be joined. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it.
+A run that holds a sign-in for the server it talked to adds `user_hash` to its completed event: the SHA-256 of your user ID, read from the sign-in `zitadel login` keeps in your config directory. The Console will send the same value once its side ships, so the two can then be joined; until then the hash is only in CLI events. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. The hash stays on a run's events until you sign out, even if the session has expired.
 
 ## The install ID
 

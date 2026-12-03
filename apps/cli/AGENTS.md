@@ -385,7 +385,7 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
 
 1. Note it with `this.annotate({ … })` as the run learns it, or return it from `describe()`
    once the run is over. It reaches the events fired after it, so not `started`. Never
-   fetch data just to note it.
+   fetch data just to note it, except `user_hash`, which reads the sign-in file on a completed run (ADR 096).
 2. Name it `snake_case`; a boolean starts with `is_`, `has_`, `dry_` or
    `non_`. Leave out empty values; `compact()` drops them.
 3. List it under its command in the

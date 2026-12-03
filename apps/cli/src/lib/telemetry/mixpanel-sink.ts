@@ -17,6 +17,22 @@ export type MixpanelSettings = {
 };
 
 /** Sends events and profiles to the Mixpanel project a token names. */
+/**
+ * Maps an event's payload to Mixpanel's identity fields: the install id becomes `$device_id`, and the
+ * hashed user id, when the event carries one, becomes `$user_id`. `user_hash` itself is not sent.
+ *
+ * @param payload - The event's properties, with `distinct_id` and optionally `user_hash`.
+ * @returns The properties Mixpanel receives.
+ */
+export function identifiedProperties(payload: Properties): Properties {
+  const { user_hash: userHash, ...rest } = payload;
+  return {
+    ...rest,
+    $device_id: payload.distinct_id,
+    ...(userHash === undefined ? {} : { $user_id: userHash }),
+  };
+}
+
 export class MixpanelSink implements TelemetrySink {
   readonly destination = "mixpanel" as const;
 
@@ -46,12 +62,7 @@ export class MixpanelSink implements TelemetrySink {
   }
 
   track(event: string, payload: Properties): void {
-    const { user_hash: userHash, ...rest } = payload;
-    const identified: Properties = {
-      ...rest,
-      $device_id: payload.distinct_id,
-      ...(userHash === undefined ? {} : { $user_id: userHash }),
-    };
+    const identified = identifiedProperties(payload);
     trace(this.debug, () => {
       return `${event} ${JSON.stringify(identified)}`;
     });

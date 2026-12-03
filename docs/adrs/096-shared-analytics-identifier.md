@@ -20,5 +20,5 @@ The CLI sends its product analytics under a random install id that is never link
 
 - Events from one person's CLI runs and console sessions after sign-in can be joined on `user_hash`.
 - A person who signs out or uses no session sends events without `user_hash`.
-- The hash is not a secret. Anyone who knows a user id can compute it, so a user id must never be published in a place where the hash can be matched against it.
+- The hash is not keyed, so anyone who knows a user id can compute its hash and find that user's events. Team admins can see member ids, so this path is real. Whether this residual risk is acceptable, or a keyed scheme is needed, is an open decision.
 - The console side needs its own change, in the hosted add-on, before the join works end to end.

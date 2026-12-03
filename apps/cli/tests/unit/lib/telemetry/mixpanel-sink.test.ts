@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { describe, expect, vi } from "vitest";
 
-import { MixpanelSink } from "@/lib/telemetry/mixpanel-sink";
+import { identifiedProperties, MixpanelSink } from "@/lib/telemetry/mixpanel-sink";
 import { it as fixtures } from "@tests/fixtures";
 
 /**
@@ -46,5 +46,25 @@ describe("MixpanelSink behind a proxy", () => {
 
     expect(sink).toBeDefined();
     expect(proxy.connects).toHaveLength(1);
+  });
+});
+
+describe("identifiedProperties", () => {
+  it("sends the install id as the device and the hashed user id as the user", () => {
+    expect(
+      identifiedProperties({ distinct_id: "install-1", user_hash: "abc", command: "status" }),
+    ).toEqual({
+      distinct_id: "install-1",
+      command: "status",
+      $device_id: "install-1",
+      $user_id: "abc",
+    });
+  });
+
+  it("sends no user id for an event from a run without a sign-in", () => {
+    expect(identifiedProperties({ distinct_id: "install-1" })).toEqual({
+      distinct_id: "install-1",
+      $device_id: "install-1",
+    });
   });
 });

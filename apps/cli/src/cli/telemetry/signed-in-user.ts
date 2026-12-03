@@ -48,7 +48,8 @@ export class SignedInUser {
     if (!parsed.success) {
       return undefined;
     }
-    return parsed.data.servers[new URL(this.server).origin]?.user_id;
+    const userId = parsed.data.servers[new URL(this.server).origin]?.user_id;
+    return userId === undefined || userId === "" ? undefined : userId;
   }
 
   /**

@@ -34,4 +34,13 @@ describe("SignedInUser", () => {
   it("is undefined when no sign-in is kept for the server", ({ dir }) => {
     expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBeUndefined();
   });
+
+  it("is undefined when the stored user id is empty", async ({ dir }) => {
+    const env = { XDG_CONFIG_HOME: dir };
+    const path = signInsPath(telemetryConfigDir(env) ?? "");
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, JSON.stringify({ version: 1, servers: { [SERVER]: { user_id: "" } } }));
+
+    expect(SignedInUser.at(SERVER, env).id()).toBeUndefined();
+  });
 });

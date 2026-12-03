@@ -235,7 +235,8 @@ export function Telemetered<
      */
     protected override emit(result: CommandResult): JsonEnvelope {
       this.reportGuard(() => {
-        const signedIn = SignedInUser.at(this.meta.source, this.env).id();
+        const enabled = this.reportClient?.enabled === true;
+        const signedIn = enabled ? SignedInUser.at(this.meta.source, this.env).id() : undefined;
         const hash = signedIn === undefined ? undefined : userHash.value(signedIn);
         this.reportTrack(CLI_COMMAND_COMPLETED, {
           ...this.reportNotes,
