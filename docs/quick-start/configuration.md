@@ -360,6 +360,7 @@ instrumentation:
 | `instrumentation.metric.exporter.insecure`          | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE`          | `false` | Plain-text connection for `grpc` and `http`     |
 | `instrumentation.metric.exporter.batch_duration`    | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION`    | `60s`   | Interval between exports for push exporters     |
 | `instrumentation.metric.exporter.google_project_id` | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID` | unset   | Google Cloud project for the `google` exporter  |
+| `instrumentation.metric.drop`                       | `NEXTGEN_INSTRUMENTATION_METRIC_DROP`                       | unset   | Instruments that record and export nothing      |
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
@@ -376,6 +377,14 @@ instrumentation:
   box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
   `/metrics` on `localhost:9464`, or on the host and port
   `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `drop` lists instruments by name, comma-separated in the environment, for
+  a backend that bills per series. A dropped instrument records nothing; a
+  statement outside a traced request then also skips the stack walk that
+  names it. With tracing on, the spans cover what the two duration
+  histograms measure: every request and every storage statement is a span,
+  timed and named the same way, though only for the requests the trace
+  fraction samples. A name that is not one of the instruments below, or
+  one of the API's request instruments, stops the server from starting.
 - `exporter.batch_duration` is how often a push exporter (`stdout`, `stderr`,
   `grpc`, `http`, `google`) sends what it collected. Left unset, the
   OpenTelemetry default applies: `OTEL_METRIC_EXPORT_INTERVAL`, or 60 seconds.

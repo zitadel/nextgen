@@ -137,4 +137,7 @@ type TraceConfig struct {
 
 type MetricConfig struct {
 	Exporter zotel.ExporterConfig `mapstructure:"exporter"`
+	// Drop names instruments that record and export nothing, for a backend
+	// that bills per series and already derives them from spans.
+	Drop []string `mapstructure:"drop"`
 }

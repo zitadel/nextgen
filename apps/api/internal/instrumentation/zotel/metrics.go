@@ -19,6 +19,7 @@ type MetricsConfig struct {
 	TraceIdFraction float64
 	TraceExporter   ExporterConfig
 	MetricExporter  ExporterConfig
+	DropMetrics     []string
 	LogExporter     ExporterConfig
 }
 
@@ -47,7 +48,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 	}
 	otel.SetTracerProvider(tracerProvider)
 
-	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, otelResource)
+	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, otelResource)
 	if err != nil {
 		return nil, err
 	}
