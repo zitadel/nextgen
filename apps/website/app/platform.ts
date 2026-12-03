@@ -40,6 +40,12 @@ export type Feature = {
    * Planned (PlannedTag in sections.tsx), "(planned)" in /llms.txt.
    */
   status?: "planned";
+  /**
+   * Prototype B: a planned feature Zitadel v4 has today, as Choose a
+   * version's table says (choose-version/features.ts). Its page says so over
+   * its closing (FeatureRequest, cta.tsx).
+   */
+  inV4?: boolean;
   /** The page's H1. */
   title: string;
   /** The line under it. */
@@ -137,6 +143,8 @@ export const FEATURES: readonly Feature[] = [
     name: "SCIM",
     // Nothing of it is built yet.
     status: "planned",
+    // features.ts: "SCIM 2.0 provisioning", available in v4.
+    inV4: true,
     title: "A customer's directory keeps its team current.",
     line: "When a customer adds or removes someone in Okta or Entra ID, that person will join or leave the customer's team in your app.",
     metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",

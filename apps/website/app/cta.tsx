@@ -199,7 +199,16 @@ export function GetStartedButton() {
  * It opens zitadel.com's contact page with the feature named; a click reports
  * `clicked_link` to `feature_request`.
  */
-export function FeatureRequest({ slug, name }: { slug: string; name: string }) {
+export function FeatureRequest({
+  slug,
+  name,
+  inV4 = false,
+}: {
+  slug: string;
+  name: string;
+  /** Prototype B: Zitadel v4 has it today, so the line says where. */
+  inV4?: boolean;
+}) {
   return (
     <section aria-label={`Request ${name}`} className="px-6 pb-14 md:pb-20">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-xl border border-window-border bg-tint/[0.03] p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
@@ -207,6 +216,19 @@ export function FeatureRequest({ slug, name }: { slug: string; name: string }) {
           <strong className="font-medium text-text-primary">Need {name}?</strong> We ship new
           features fast, without promising dates, so you can start building on Zitadel today. What
           people ask for decides what comes next: tell us what you would use it for.
+          {inV4 && (
+            <>
+              {" "}
+              Need it in production now? Zitadel v4 has it today:{" "}
+              <a
+                href={links.chooseVersion}
+                className="text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary"
+              >
+                compare the versions
+              </a>
+              .
+            </>
+          )}
         </p>
         <a
           href={`${links.contact}?feature=${encodeURIComponent(slug)}`}
