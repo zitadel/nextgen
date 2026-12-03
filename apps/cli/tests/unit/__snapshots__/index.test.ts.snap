@@ -34,7 +34,6 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "verbose",
   ],
   "application:create": [
-    "application-env-file",
     "color",
     "cwd",
     "debug",
@@ -47,7 +46,6 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "origin",
     "preset",
     "redirect-uri",
-    "server",
     "telemetry",
     "verbose",
   ],

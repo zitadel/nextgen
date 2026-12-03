@@ -3474,7 +3474,7 @@
     {
       "id": "application create",
       "group": "Sign-in",
-      "description": "Register an application and its first OIDC client on the project.",
+      "description": "Declare a web Application and confidential Client in the project (then set the secret and deploy).",
       "args": [],
       "flags": [
         {
@@ -3484,7 +3484,7 @@
         },
         {
           "name": "preset",
-          "description": "Client kind (website backend, browser-only, or installed app).",
+          "description": "Client kind (website backend; spa and native are coming soon).",
           "type": "option",
           "options": [
             "web",
@@ -3500,20 +3500,9 @@
         },
         {
           "name": "origin",
-          "description": "Allowed browser origin; spa only (repeatable).",
+          "description": "Allowed browser origin; spa only when available (repeatable).",
           "type": "option",
           "multiple": true
-        },
-        {
-          "name": "application-env-file",
-          "description": "Write credentials to this file after create.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
         },
         {
           "name": "env",
@@ -3535,9 +3524,6 @@
       "examples": [
         {
           "command": "application create --name \"Acme Dashboard\" --preset web --redirect-uri http://localhost:3000/auth/callback"
-        },
-        {
-          "command": "application create --name Acme --preset web --redirect-uri http://localhost:3000/callback --application-env-file .env.local"
         }
       ]
     },
