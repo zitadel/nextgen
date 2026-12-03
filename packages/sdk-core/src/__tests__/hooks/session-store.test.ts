@@ -370,4 +370,17 @@ describe("sessionStore()", () => {
       });
     },
   );
+
+  whenConfigured("hands a new subscriber the current snapshot at once", async () => {
+    const store = sessionStore();
+    await store.settled();
+    const seen: { first?: ZitadelSessionSnapshot } = {};
+
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.first ??= snapshot;
+    });
+    unsubscribe();
+
+    expect(seen.first).toBe(store.getSnapshot());
+  });
 });

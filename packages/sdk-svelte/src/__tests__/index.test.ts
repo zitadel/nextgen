@@ -20,10 +20,11 @@ import {
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { hydrate, unmount } from "svelte";
+import { get } from "svelte/store";
 import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
-import { businessLocales } from "../lib/index";
+import { businessLocales, sessionStore, userStore } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
 import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
@@ -52,6 +53,16 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
 }
 
 describeSharedConfigHelpers(sdk);
+
+describe("the exported stores keep Svelte's store contract", () => {
+  it("sessionStore() hands a subscriber its current snapshot at once", () => {
+    expect(get(sessionStore())).toMatchObject({ status: expect.any(String) });
+  });
+
+  it("userStore() hands a subscriber its current snapshot at once", () => {
+    expect(get(userStore())).toMatchObject({ status: expect.any(String) });
+  });
+});
 
 describe("the exported props types describe what the components accept", () => {
   it("ZitadelLoginProps is accepted by ZitadelLogin", () => {

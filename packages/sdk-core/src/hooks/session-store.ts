@@ -84,7 +84,8 @@ export interface ZitadelSessionStore {
    */
   readonly getServerSnapshot: () => ZitadelSessionSnapshot;
   /**
-   * Listens for changes and returns the function that stops listening. It is not called on connect.
+   * Calls the listener at once with the current snapshot, then after each change, as a Svelte store
+   * does, and returns the function that stops listening.
    *
    * @param listener - Called with the snapshot after each change.
    * @returns The function that stops listening.
@@ -161,6 +162,24 @@ function publish(snapshot: ZitadelSessionSnapshot): void {
   } catch (error) {
     // A subscriber threw. That is the subscriber's failure, not the read's: the answer stands, and the
     // read, `refresh()` and `settled()` go on as if it had not.
+    console.error("[zitadel] a session store subscriber threw:", error);
+  }
+}
+
+/**
+ * Hands a new subscriber the current snapshot, as a Svelte store does on subscribe. A subscriber that
+ * throws is the subscriber's failure, not the store's, so it is logged and the subscription stands,
+ * as it does for a later change.
+ *
+ * @param listener - The new subscriber.
+ * @param snapshot - The current snapshot.
+ *
+ * @internal
+ */
+export function handOver<S>(listener: (snapshot: S) => void, snapshot: S): void {
+  try {
+    listener(snapshot);
+  } catch (error) {
     console.error("[zitadel] a session store subscriber threw:", error);
   }
 }
@@ -353,6 +372,7 @@ const browserStore: ZitadelSessionStore = {
   getServerSnapshot: () => loading,
   subscribe: (listener) => {
     const stop = $session.listen(listener);
+    handOver(listener, $session.value ?? loading);
     void ensureAnswer();
     return stop;
   },

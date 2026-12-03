@@ -175,9 +175,9 @@ export interface ZitadelResourceBinding<S extends object> {
   first(lifecycle: Pick<ZitadelHookLifecycle, "mounted">): S;
   /**
    * Subscribes the listener to the store's changes and returns the function that unsubscribes. The
-   * listener is not called on connect; call it yourself for the current snapshot.
+   * listener is called at once with the current snapshot, then after each change.
    *
-   * @param listener - Called with the snapshot after each change.
+   * @param listener - Called with the current snapshot, then with the snapshot after each change.
    * @returns The function that disconnects.
    */
   connect(listener: (snapshot: S) => void): () => void;

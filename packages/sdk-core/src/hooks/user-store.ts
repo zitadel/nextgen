@@ -1,6 +1,7 @@
 import {
   $user,
   currentSession,
+  handOver,
   sessionStore,
   userView,
   type ZitadelUserSnapshot,
@@ -24,7 +25,8 @@ export interface ZitadelUserStore {
    */
   readonly getServerSnapshot: () => ZitadelUserSnapshot;
   /**
-   * Listens for changes and returns the function that stops listening. It is not called on connect.
+   * Calls the listener at once with the current snapshot, then after each change, as a Svelte store
+   * does, and returns the function that stops listening.
    *
    * @param listener - Called with the snapshot after each change.
    * @returns The function that stops listening.
@@ -69,6 +71,7 @@ const browserStore: ZitadelUserStore = {
   getServerSnapshot: () => loading,
   subscribe: (listener) => {
     const stop = $user.listen(listener);
+    handOver(listener, userView(currentSession()));
     void sessionStore().settled();
     return stop;
   },

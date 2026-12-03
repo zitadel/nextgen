@@ -3,7 +3,7 @@ import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, describe, expect, vi } from "vitest";
 
-import { sessionStore, userStore } from "../../session.js";
+import { sessionStore, userStore, type ZitadelUserSnapshot } from "../../session.js";
 
 const PROJECT_ID = "user-proj";
 
@@ -136,5 +136,18 @@ describe("userStore()", () => {
     expect(user.getSnapshot().isRefreshing).toBe(true);
     await pending;
     unsubscribe();
+  });
+
+  it("hands a new subscriber the current snapshot at once", async () => {
+    const store = userStore();
+    await store.settled();
+    const seen: { first?: ZitadelUserSnapshot } = {};
+
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.first ??= snapshot;
+    });
+    unsubscribe();
+
+    expect(seen.first).toBe(store.getSnapshot());
   });
 });
