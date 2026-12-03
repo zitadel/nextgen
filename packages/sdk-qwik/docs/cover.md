@@ -44,7 +44,7 @@ component's JSX, not built at render time from a tag name. What happens where:
   on your own origin (change it with `proxyPath`). Your app, or its dev server,
   has to forward that path to the API.
 - **Events and the QRL callbacks.** Each `on...$` prop is a Qwik QRL. Qwik loads
-  it the first time it is needed and runs it asynchronously, and the widgets
+  the handler the first time it is needed and runs it asynchronously, and the widgets
   navigate right after `zitadel-flow-complete`, `zitadel-flow-redirect` and
   `zitadel-signout` without waiting for it. Async work in a callback, such as a
   handoff-token exchange, can therefore be cut off when the page changes, and an

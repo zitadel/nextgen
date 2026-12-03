@@ -320,9 +320,9 @@ type Qrlify<H> = {
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
  *
- * A callback may return a promise, but the widget does not wait for it: a Qwik callback is a QRL
- * that loads lazily, so the widget navigates without waiting and async work the callback starts can
- * be cut off when the page changes. Only `zitadel-flow-complete`, `zitadel-flow-redirect` and
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run and registered its
+ * `waitUntil`, and async work the callback starts can be cut off when the page changes. Only `zitadel-flow-complete`, `zitadel-flow-redirect` and
  * `zitadel-signout` navigate; the other events carry no `waitUntil`, so nothing waits for them.
  *
  * @example
@@ -443,8 +443,8 @@ export const ZitadelLogin = component$<ZitadelLoginProps>((props) => {
  *
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
- * is present, and the handle wins when both are set. `onSignout$` may be async: the widget waits
- * for it, for at most two seconds, before it navigates.
+ * is present, and the handle wins when both are set. `onSignout$` may be async, but the widget does
+ * not wait for it: a Qwik callback loads lazily, so async work it starts can be cut off.
  */
 export type ZitadelLogoutProps = ZitadelLogoutConfig &
   ZitadelWidgetAttributes &
@@ -530,8 +530,8 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
  *
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
- * is present, and the handle wins when both are set. `onSignout$` may be async: the widget waits
- * for it, for at most two seconds, before it navigates.
+ * is present, and the handle wins when both are set. `onSignout$` may be async, but the widget does
+ * not wait for it: a Qwik callback loads lazily, so async work it starts can be cut off.
  */
 export type ZitadelSessionProps = ZitadelSessionConfig &
   ZitadelWidgetAttributes &
