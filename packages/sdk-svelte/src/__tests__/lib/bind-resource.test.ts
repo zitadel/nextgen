@@ -175,4 +175,21 @@ describe("useBindResource()", () => {
 
     expect(value.status).toBe("authenticated");
   });
+
+  it("hands a subscriber outside a component the store's answer once", async () => {
+    applySession(SIGNED_IN);
+    const warm = sessionStore();
+    const unwarm = warm.subscribe(() => {});
+    await warm.refresh();
+    const seen: string[] = [];
+
+    const stop = bindResource("useThing", sessionStore()).subscribe((value) => {
+      seen.push(value.status);
+    });
+    await warm.settled();
+    stop();
+    unwarm();
+
+    expect(seen).toEqual(["authenticated"]);
+  });
 });

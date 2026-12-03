@@ -53,12 +53,13 @@ export function bindResource<S extends object>(
     const disconnect = binding.connect(set);
     if (!hydrating) {
       set(binding.snapshot());
+    } else {
+      queueMicrotask(() => {
+        if (link.active) {
+          set(binding.snapshot());
+        }
+      });
     }
-    queueMicrotask(() => {
-      if (link.active) {
-        set(binding.snapshot());
-      }
-    });
     return () => {
       link.active = false;
       disconnect();
