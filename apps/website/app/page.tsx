@@ -8,6 +8,7 @@ import { Capabilities } from "./capabilities";
 import { CommandWords } from "./command-line";
 import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { ConnectAgentLink, StartButtons } from "./cta";
+import { Paths } from "./paths";
 import { links } from "./links";
 import { SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
@@ -148,6 +149,8 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        <Paths />
 
         <Part
           id="how-it-works"
