@@ -1,6 +1,6 @@
 import { links } from "./links";
 
-// Prototype C, ask once: one quiet row under the hero that sends each kind of
+// Alternative, not proposed: one quiet row under the hero that sends each kind of
 // visitor on, the June website strategy's "audience orientation". Not a gate
 // and not a choice of version: a new visitor can ignore it and scroll on.
 // Goes against AGENTS.md's front-page order (the hero, then How it works) on
