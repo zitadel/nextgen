@@ -58,7 +58,7 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 			http.Error(w, "missing origin", http.StatusBadRequest)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "_zflow", Value: "sealed-" + strings.TrimPrefix(r.URL.Path, "/flows/"), Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "sealed-" + strings.TrimPrefix(r.URL.Path, "/flows/"), Path: "/"})
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
@@ -82,7 +82,7 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 		if resp.StatusCode != 200 || string(body) != `{"ok":true}` {
 			t.Fatalf("response %d %q", resp.StatusCode, body)
 		}
-		if got := resp.Header.Values("Set-Cookie"); len(got) != 1 || !strings.HasPrefix(got[0], "_zflow=sealed-") {
+		if got := resp.Header.Values("Set-Cookie"); len(got) != 1 || !strings.HasPrefix(got[0], "_zflow_1=sealed-") {
 			t.Fatalf("Set-Cookie not rebuilt from k6's cookies: %q", got)
 		}
 	}
@@ -119,7 +119,7 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 // cookie parameter.
 func TestDoerStoresCookiesInTheJar(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.SetCookie(w, &http.Cookie{Name: "_zflow", Value: "v1", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "v1", Path: "/"})
 	}))
 	defer srv.Close()
 	vu, _ := testVU(t)
@@ -131,16 +131,17 @@ func TestDoerStoresCookiesInTheJar(t *testing.T) {
 	u := req.URL
 	var found bool
 	for _, c := range vu.State().CookieJar.Cookies(u) {
-		found = found || (c.Name == "_zflow" && c.Value == "v1")
+		found = found || (c.Name == "_zflow_1" && c.Value == "v1")
 	}
 	if !found {
-		t.Fatalf("jar does not hold _zflow: %v", vu.State().CookieJar.Cookies(u))
+		t.Fatalf("jar does not hold _zflow_1: %v", vu.State().CookieJar.Cookies(u))
 	}
 }
 
 // TestDoerSendsJarCookiesOnTheNextRequest: what one response set is sent on
-// the next request without the caller naming it, and a cookie the generated
-// client sets explicitly is sent as given, not doubled from the jar.
+// the next request without the caller naming it, and the flow cookie a
+// journey attaches (harness.WithFlowCookie) is sent as given, not doubled
+// from the jar.
 func TestDoerSendsJarCookiesOnTheNextRequest(t *testing.T) {
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,17 +150,18 @@ func TestDoerSendsJarCookiesOnTheNextRequest(t *testing.T) {
 			got = append(got, c.Name+"="+c.Value)
 		}
 		seen = append(seen, strings.Join(got, ";"))
-		http.SetCookie(w, &http.Cookie{Name: "_zflow", Value: "from-server", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "from-server", Path: "/"})
 	}))
 	defer srv.Close()
 	vu, _ := testVU(t)
 	d := &doer{st: vu.State(), ctx: vu.Context, origin: "http://origin.test", lane: "test"}
 	do := func(cookie string) {
 		t.Helper()
-		req, _ := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpSubmitIdent), http.MethodPost, srv.URL+"/flows/1/submit", strings.NewReader("{}"))
+		ctx := harness.WithOp(t.Context(), harness.OpSubmitIdent)
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "_zflow", Value: cookie})
+			ctx = harness.WithFlowCookie(ctx, &http.Cookie{Name: "_zflow_1", Value: cookie})
 		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/flows/1/submit", strings.NewReader("{}"))
 		if _, err := d.Do(req); err != nil {
 			t.Fatal(err)
 		}
@@ -167,7 +169,7 @@ func TestDoerSendsJarCookiesOnTheNextRequest(t *testing.T) {
 	do("")
 	do("")
 	do("explicit")
-	want := []string{"", "_zflow=from-server", "_zflow=explicit"}
+	want := []string{"", "_zflow_1=from-server", "_zflow_1=explicit"}
 	if fmt.Sprint(seen) != fmt.Sprint(want) {
 		t.Errorf("server saw cookies %q, want %q", seen, want)
 	}

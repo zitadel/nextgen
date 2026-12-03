@@ -1,0 +1,41 @@
+type: object
+required: [client_id, name, redirect_host, first_party]
+description: |
+  The OAuth client whose authorization request the flow answers
+  (`auth_request_id`), as it stood when the flow started. A page shows it so
+  the user knows what they sign in to. The name is the client's own text:
+  show it as text, never as markup.
+properties:
+  client_id:
+    type: string
+    description: The client's `client_id`.
+    example: client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D
+  application_id:
+    type: string
+    description: |
+      The project's application the client belongs to, which also picks
+      the flow definition by its `audience.app_ids`. Absent for a client
+      that identifies itself by the URL of its metadata document.
+    example: app_01JZ8C6Q2B4Y8F2K7N9T5W3X1D
+  name:
+    type: string
+    description: The client's name, or its application's.
+    example: Acme Reports
+  redirect_host:
+    type: string
+    description: |
+      Host, and port when it has one, of the redirect URI the answer goes
+      to.
+    example: reports.acme.example
+  document_host:
+    type: string
+    description: |
+      Host, and port when it has one, that serves the client's metadata
+      document: the one party that vouches for `name`. Present only for a
+      client that nobody registered with the project.
+    example: claude.ai
+  first_party:
+    type: boolean
+    description: |
+      `true` for the project's own client, which is asked no consent unless
+      its request says `prompt=consent`.

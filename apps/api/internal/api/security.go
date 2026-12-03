@@ -462,7 +462,8 @@ func isRejectedToken(err error) bool {
 // handler takes a security error without a domain server fault for a refused
 // credential. Collapsing a failure into a 401 would tell every client its
 // session is dead during an outage, and SDKs clear their session cookie on a
-// 401.
+// 401. A caller that refuses a rejected credential its own way asks
+// [isRejectedToken] first, and this for every other failure.
 func introspectionFailure(err error) error {
 	if isRejectedToken(err) {
 		return ogenerrors.ErrSecurityRequirementIsNotSatisfied

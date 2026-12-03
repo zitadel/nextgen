@@ -370,7 +370,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
 
       const setCookie = [
         `${LOOPBACK_SESSION_COOKIE}=${opaqueToken}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`,
-        `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       ];
       res.setHeader("Set-Cookie", setCookie);
       const body: ExchangeHandoff200 = {
@@ -476,7 +475,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });
@@ -545,7 +543,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });

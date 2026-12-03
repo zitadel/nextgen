@@ -1298,6 +1298,33 @@ describe("a flow that answers an authorization request", () => {
     expect(next.redirect_uri).toBeUndefined();
   });
 
+  test("every response names the client that asks, as the server does", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: request.id,
+    });
+    const { id, next } = await signIn(request.id);
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+
+    const named = {
+      client_id: "client_reports",
+      name: "Acme Reports",
+      redirect_host: "reports.acme.example",
+      first_party: false,
+    };
+    expect(start.client).toEqual(named);
+    expect(next.client).toEqual(named);
+    expect(done.client).toEqual(named);
+    const plain = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    expect(plain.client).toBeUndefined();
+  });
+
   test("accepting ends in the client's redirect, with the code and the handoff", async () => {
     mock.openAuthRequest(request);
     const { id, next } = await signIn(request.id);

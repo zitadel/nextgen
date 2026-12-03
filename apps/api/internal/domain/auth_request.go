@@ -9,10 +9,13 @@ const (
 	// PrefixAuthRequest prefixes a stored authorization request's id, the
 	// handle the login page receives as auth_request (ADR 081 §8).
 	PrefixAuthRequest ResourcePrefix = "authreq"
-	// AuthRequestTTL is how long a request's binding cookie lives, and how
-	// far ahead its row's expires_at is set. Nothing refuses or deletes an
-	// expired row yet. It is one authentication attempt's lifetime for now; a
-	// flow that keeps moving has no fixed length.
+	// AuthRequestTTL is how long a request stays open: its binding cookie
+	// lives that long, and its row's expires_at is set that far ahead. It
+	// counts from the authorization endpoint, whatever the flow that answers
+	// the request does: the flow cookie is renewed on every step, the
+	// request is not, so a sign-in that takes longer cannot be answered and
+	// the client starts again (ADR 081, amendment of 2026-12-02). Nothing
+	// deletes an expired row yet.
 	AuthRequestTTL = AuthAttemptTTL
 	// AuthCodeTTL is how long an authorization code can be redeemed.
 	AuthCodeTTL = time.Minute
@@ -77,16 +80,23 @@ type AuthRequest struct {
 	// (RFC 8707): the token's audience. Empty for a request that names none,
 	// whose token is for the client.
 	Resource string
-	// Prompt is the request's `prompt` parameter as the client sent it,
-	// space-separated: `consent` shows the consent step to a client that a
-	// remembered consent would let skip it (ADR 082, amendment of
-	// 2026-12-02). Empty when the request sent none.
-	Prompt string
 	// CodeChallenge is the S256 PKCE challenge, empty without PKCE.
 	CodeChallenge string
-	Issuer        string
-	DeploymentID  string
-	ReleaseID     string
+	// Prompt are the request's `prompt` values the server knows
+	// ([AuthRequestPrompts]), in the order the client sent them. `consent`
+	// also shows the consent step to a client a remembered consent would let
+	// skip it (ADR 082, amendment of 2026-12-02).
+	Prompt []string
+	// MaxAge is how long ago the person may last have signed in for the
+	// request to be answered without a new sign-in, nil for no limit.
+	// `prompt=login` sets it to 0.
+	MaxAge *time.Duration
+	// LoginHint is the identifier the login pre-fills, empty for none
+	// (ADR 081 §8.5).
+	LoginHint    string
+	Issuer       string
+	DeploymentID string
+	ReleaseID    string
 	// BindingHash is the hash of the nonce in the cookie that binds the
 	// request to the browser that started it (ADR 081 §8.3).
 	BindingHash string
@@ -104,6 +114,27 @@ type AuthRequest struct {
 	// (ADR 048, amendment of 2026-11-26). Empty for a request stored before
 	// chains.
 	CorrelationID string
+}
+
+// The `prompt` values a request may carry: OpenID Connect Core §3.1.2.1's,
+// and `create` of Initiating User Registration via OpenID Connect.
+const (
+	AuthRequestPromptNone          = "none"
+	AuthRequestPromptLogin         = "login"
+	AuthRequestPromptConsent       = "consent"
+	AuthRequestPromptSelectAccount = "select_account"
+	AuthRequestPromptCreate        = "create"
+)
+
+// AuthRequestPrompts are the `prompt` values the server keeps on a request.
+// It ignores any other, as OpenID Connect leaves an unknown value to the
+// provider.
+var AuthRequestPrompts = []string{
+	AuthRequestPromptNone,
+	AuthRequestPromptLogin,
+	AuthRequestPromptConsent,
+	AuthRequestPromptSelectAccount,
+	AuthRequestPromptCreate,
 }
 
 // NewAuthRequestBinding mints the nonce of the cookie that binds a request to
