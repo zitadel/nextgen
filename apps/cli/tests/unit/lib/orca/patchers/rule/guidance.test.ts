@@ -292,7 +292,7 @@ describe("guidance content", () => {
     ],
     [
       "next",
-      '`configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-next/components` at module scope of a client module that every page loads (for example the client component that renders the header)',
+      '`configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "", proxyPath: "/__nextgen" })` from `@zitadel/sdk-next/components` at module scope of a client module that every page loads (for example the client component that renders the header)',
     ],
   ])("tells %s to configure the SDK on every page the hook is used", (id, sentence) => {
     expect(agentsFor(id)).toContain(sentence);

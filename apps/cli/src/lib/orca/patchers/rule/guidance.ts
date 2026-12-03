@@ -171,7 +171,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     ctx.framework.id === "next"
       ? `Your app's own chrome (header navigation, account menus) reads session state with the \`useSession()\` hook from \`@zitadel/sdk-next/components\`. ${HOOK_READS} ${configureOnEveryPage(
           "only inside its widgets' dynamic imports",
-          "process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID",
+          'process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? ""',
           "@zitadel/sdk-next/components",
           "client module",
         )} ${HOOK_STATUS} In Server Components, \`getAuth()\` from \`@zitadel/sdk-next/server\` works too, on every page: the request boundary's \`matcher\` covers every route, which also makes \`protectedRoutes\` the one list of routes that need a sign-in (a protected route that a narrower \`matcher\` leaves out stays public). ${HOOK_FRESHNESS}`
