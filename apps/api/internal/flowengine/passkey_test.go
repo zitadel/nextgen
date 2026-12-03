@@ -624,6 +624,96 @@ func TestFlowStateMachine_Process_PasskeyRegisterIssueThenVerify(t *testing.T) {
 	assert.Equal(t, []string{"register"}, verified.State.History, "audit history records the visit even after an irreversible advance")
 }
 
+// An enrollment the attempt service refuses for lack of a credential check
+// renders on the step: nothing is pending, so the person can sign in first.
+func TestFlowStateMachine_Process_PasskeyRegisterUnmetRequirementsOnIssueKeepsStep(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	def := passkeyRegisterDefinition()
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().
+		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
+		Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+
+	refused, err := w.sm.Process(t.Context(), served(def), start.State, flowengine.SubmitInput{
+		Action:    flowengine.ActionPasskeyRegister,
+		PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	require.NotNil(t, refused.Step.Failure)
+	assert.ErrorIs(t, refused.Step.Failure.Cause, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Nil(t, refused.Step.Challenge)
+	assert.Nil(t, refused.State.PendingChallenge)
+	assert.Equal(t, "register", refused.State.CurrentStep)
+}
+
+// The same refusal on the verify leg drops the pending ceremony, so a retry
+// after signing in issues a fresh challenge.
+func TestFlowStateMachine_Process_PasskeyRegisterUnmetRequirementsOnVerifyClearsChallenge(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	def := passkeyRegisterDefinition()
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().
+		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
+		Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: "user-1", Options: []byte(`{}`)}, nil)
+	w.authAttemptService.EXPECT().
+		VerifyChallenge(gomock.Any(), verifiesChallenge(domain.AuthCheckTypePasskeyRegistration, nil)).
+		Return("", domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+
+	issued, err := w.sm.Process(t.Context(), served(def), start.State, flowengine.SubmitInput{
+		Action:    flowengine.ActionPasskeyRegister,
+		PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, issued.State.PendingChallenge)
+
+	refused, err := w.sm.Process(t.Context(), served(def), issued.State, flowengine.SubmitInput{
+		Action: flowengine.ActionPasskeyRegister,
+		ChallengeResponse: &flowengine.ChallengeResponse{
+			ChallengeID: "reg-1",
+			Method:      flowengine.ChallengeMethodPasskeyRegister,
+			Proof:       []byte(`{}`),
+		},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	require.NotNil(t, refused.Step.Failure)
+	assert.ErrorIs(t, refused.Step.Failure.Cause, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Nil(t, refused.Step.Challenge)
+	assert.Nil(t, refused.State.PendingChallenge)
+	assert.Equal(t, "register", refused.State.CurrentStep)
+}
+
 // The sign-up proof rides only on a submission that can create a user: a
 // passkey registration takes it with the attestation, not with the action
 // that asks for the ceremony.

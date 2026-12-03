@@ -78,6 +78,11 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorUnmetAuthenticationRequirements reports a passkey
+	// enrollment for an existing user before the flow checked a credential
+	// of that user, such as one only named by an identifier. The user stays
+	// on the step and has to sign in first.
+	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not

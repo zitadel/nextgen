@@ -29,22 +29,62 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 		assert.Equal(t, "user_minted01", userID)
 	})
 
-	t.Run("pinned user factor targets that user", func(t *testing.T) {
+	t.Run("pinned user factor alone is refused", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
 		}
 
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
-		require.NoError(t, err)
-		assert.False(t, provisional)
-		assert.Equal(t, "user-1", userID)
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 
-		userID, provisional, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
-		require.NoError(t, err)
-		assert.False(t, provisional)
-		assert.Equal(t, "user-1", userID)
+		_, _, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
+
+	t.Run("pinned user with only pending credential challenges is refused", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{
+				&domain.AuthFactorUser{UserID: "user-1"},
+				domain.SetAuthChallengePassword("ch-pw-1", time.Now(), time.Time{}, 0),
+				domain.SetAuthChallengePasskey("ch-pk-1", time.Now(), time.Time{}, 0),
+			},
+		}
+
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	for _, tt := range []struct {
+		name     string
+		checks   []domain.AuthCheck
+		internal bool
+	}{
+		{name: "pinned user with a password targets that user", checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}},
+		{name: "pinned user with a passkey targets that user", checks: []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: "user-1"}}},
+		{name: "pinned user with an SSO sign-in targets that user", checks: []domain.AuthCheck{&domain.AuthFactorSSO{ConnectionID: "conn-1", LinkID: "link-1"}}},
+		{name: "pinned user with an earlier passkey registration targets that user", checks: []domain.AuthCheck{&domain.AuthFactorPasskeyRegistration{UserID: "user-1", CredentialID: "cred-1"}}},
+		{name: "pinned user on an internal attempt targets that user", internal: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			attempt := &domain.AuthAttempt{
+				ProjectID: "proj", ID: "att-1",
+				Internal: tt.internal,
+				Checks:   append([]domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}, tt.checks...),
+			}
+
+			userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+			require.NoError(t, err)
+			assert.False(t, provisional)
+			assert.Equal(t, "user-1", userID)
+
+			userID, provisional, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
+			require.NoError(t, err)
+			assert.False(t, provisional)
+			assert.Equal(t, "user-1", userID)
+		})
+	}
 
 	t.Run("pinned user factor rejects a different requested user", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
@@ -114,7 +154,11 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 		challenge.UserID = "user-1"
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
-			Checks: []domain.AuthCheck{challenge},
+			Checks: []domain.AuthCheck{
+				challenge,
+				&domain.AuthFactorUser{UserID: "user-1"},
+				&domain.AuthFactorPassword{},
+			},
 		}
 		return attempt, challenge
 	}
@@ -187,7 +231,25 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
-	t.Run("matching pinned user stays valid", func(t *testing.T) {
+	t.Run("matching pinned user with a credential stays valid", func(t *testing.T) {
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
+		challenge.UserID = "user-a"
+		challenge.Provisional = false
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{
+				challenge,
+				&domain.AuthFactorUser{UserID: "user-a"},
+				&domain.AuthFactorPassword{},
+			},
+		}
+
+		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		require.NoError(t, err)
+		assert.Same(t, challenge, got)
+	})
+
+	t.Run("pinned user without a credential is refused", func(t *testing.T) {
 		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
 		challenge.UserID = "user-a"
 		challenge.Provisional = false
@@ -197,6 +259,37 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 				challenge,
 				&domain.AuthFactorUser{UserID: "user-a"},
 			},
+		}
+
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	t.Run("pinned user on an internal attempt stays valid", func(t *testing.T) {
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
+		challenge.UserID = "user-a"
+		challenge.Provisional = false
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Internal: true,
+			Checks: []domain.AuthCheck{
+				challenge,
+				&domain.AuthFactorUser{UserID: "user-a"},
+			},
+		}
+
+		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		require.NoError(t, err)
+		assert.Same(t, challenge, got)
+	})
+
+	t.Run("provisional ceremony needs no credential", func(t *testing.T) {
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
+		challenge.UserID = "user_prov01"
+		challenge.Provisional = true
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{challenge},
 		}
 
 		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")

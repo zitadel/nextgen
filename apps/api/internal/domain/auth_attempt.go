@@ -57,6 +57,11 @@ func ErrAuthAttemptStaleChallenge() Error {
 	return newError(PrefixAuthAttempt.ErrorCodePrefix("stale_challenge"), "The challenge is stale or was re-issued.", nil, nil)
 }
 
+// ErrAuthAttemptUnmetAuthenticationRequirements returns an error indicating that the action needs a completed authentication check on the attempt first.
+func ErrAuthAttemptUnmetAuthenticationRequirements() Error {
+	return newError(PrefixAuthAttempt.ErrorCodePrefix("unmet_authentication_requirements"), "The user must complete an authentication check before this action.", nil, nil)
+}
+
 // AuthAttempt represents the object defined [here](https://github.com/zitadel/nextgen/blob/15bd7f438d709fcd5205a163e24374f6f667b68f/docs/design/api/resource-map.md#auth-flows)
 // It is short-lived and should therefore be stored near the client, do not store PII data in it.
 //
@@ -354,13 +359,15 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 
 // PreparePasskeyRegistrationChallenge validates that a passkey registration
 // challenge can be issued and resolves the user handle for the ceremony.
-// Unlike password, no prior user factor is required: registration is how a
+// Without a user factor no prior check is required: registration is how a
 // user comes to exist in the first place.
 //
 // With a pinned user factor the enrollment targets that user (requestedUserID
-// must match when set) and the ceremony is not provisional. Without one the
-// ceremony is provisional: every authenticated path persists a user factor —
-// including discoverable passkey login — so an unpinned attempt has no user.
+// must match when set), the ceremony is not provisional, and the attempt must
+// have passed a credential check (see [AuthAttempt.canEnrollForPinnedUser]).
+// Without one the ceremony is provisional: every authenticated path persists
+// a user factor (discoverable passkey login too), so an unpinned attempt has
+// no user.
 // A non-empty requestedUserID is kept by the caller only when
 // [AuthAttempt.HasProvisionalRegistrationHandle] confirms it is the handle of
 // the attempt's own in-flight ceremony (a re-issued challenge); any other
@@ -375,9 +382,23 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 		if requestedUserID != "" && requestedUserID != userCheck.UserID {
 			return "", false, ErrAuthAttemptInvalidRequest().WithMessage("The registration user must match the authenticated user.")
 		}
+		if err := a.canEnrollForPinnedUser(); err != nil {
+			return "", false, err
+		}
 		return userCheck.UserID, false, nil
 	}
 	return requestedUserID, true, nil
+}
+
+// canEnrollForPinnedUser refuses a passkey enrollment for an existing user
+// unless the attempt proved it is that user. A user factor alone comes from
+// the identifier, which anyone who knows the email can submit. An internal
+// attempt is the management-plane enrollment, authorized by its caller.
+func (a *AuthAttempt) canEnrollForPinnedUser() error {
+	if a.Internal || a.hasVerifiedCredential() {
+		return nil
+	}
+	return ErrAuthAttemptUnmetAuthenticationRequirements()
 }
 
 // HasProvisionalRegistrationHandle reports whether the attempt's current
@@ -525,6 +546,11 @@ func (a *AuthAttempt) PreparePasskeyRegistrationVerification(challengeID string)
 	}
 	if !registrationChallenge.Provisional && hasUserFactor && userCheck.UserID != registrationChallenge.UserID {
 		return nil, ErrAuthAttemptStaleChallenge()
+	}
+	if !registrationChallenge.Provisional {
+		if err := a.canEnrollForPinnedUser(); err != nil {
+			return nil, err
+		}
 	}
 	return registrationChallenge, nil
 }

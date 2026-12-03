@@ -8,6 +8,7 @@ content:
         - $ref: '../../../../../components/schemas/errors/att-invalid_request.yaml'
         - $ref: '../../../../../components/schemas/errors/att-invalid_state.yaml'
         - $ref: '../../../../../components/schemas/errors/att-not_found.yaml'
+        - $ref: '../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
         - $ref: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../../../components/schemas/errors/internal.yaml'
@@ -24,6 +25,7 @@ content:
           att.invalid_request: '../../../../../components/schemas/errors/att-invalid_request.yaml'
           att.invalid_state: '../../../../../components/schemas/errors/att-invalid_state.yaml'
           att.not_found: '../../../../../components/schemas/errors/att-not_found.yaml'
+          att.unmet_authentication_requirements: '../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
           auth.unauthorized: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../../../components/schemas/errors/internal.yaml'
@@ -42,6 +44,8 @@ content:
         $ref: '../../../../../components/examples/errors/att-invalid_state.yaml'
       att.not_found:
         $ref: '../../../../../components/examples/errors/att-not_found.yaml'
+      att.unmet_authentication_requirements:
+        $ref: '../../../../../components/examples/errors/att-unmet_authentication_requirements.yaml'
       auth.unauthorized:
         $ref: '../../../../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

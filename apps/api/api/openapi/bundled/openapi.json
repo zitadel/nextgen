@@ -15123,6 +15123,26 @@
           }
         ]
       },
+      "att-unmet_authentication_requirements": {
+        "description": "The user must complete an authentication check before this action.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "begin-user-passkey-registration-response": {
         "type": "object",
         "description": "The started registration ceremony.",
@@ -29591,6 +29611,13 @@
           "message": "The auth attempt was not found."
         }
       },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The user must complete an authentication check before this action."
+        }
+      },
       "att-invalid_proof": {
         "summary": "att.invalid_proof",
         "value": {
@@ -31419,6 +31446,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31453,6 +31483,7 @@
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -31477,6 +31508,9 @@
               },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -31537,6 +31571,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31586,6 +31623,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -31623,6 +31661,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -33727,6 +33768,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
@@ -33873,6 +33917,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
@@ -33945,6 +33990,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
@@ -34301,6 +34349,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34323,6 +34374,7 @@
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -34343,6 +34395,9 @@
               },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34389,6 +34444,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -34440,6 +34498,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -34477,6 +34536,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"

@@ -310,6 +310,8 @@ func authAttemptErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrAuthAttemptInvalidRequest().Code,
 		domain.ErrAuthAttemptInvalidProof().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
+	case domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrAuthAttemptInvalidState().Code,
 		domain.ErrAuthAttemptAlreadyCompleted().Code,
 		domain.ErrAuthAttemptNotCompleted().Code,

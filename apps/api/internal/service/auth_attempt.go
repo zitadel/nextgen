@@ -797,9 +797,10 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		// be server-minted: a caller-supplied handle is kept only when it
 		// matches the attempt's own in-flight provisional ceremony (a
 		// re-issued challenge); any other handle is replaced by a fresh mint.
-		// Enrollment for an existing user always rides a verified user factor
-		// on the attempt — every authenticated path persists one, including
-		// discoverable passkey login — so store-existence is never consulted.
+		// Enrollment for an existing user rides the attempt's user factor
+		// plus a verified credential (or an internal attempt), which
+		// PreparePasskeyRegistrationChallenge requires, so store-existence
+		// is never consulted.
 		if provisional && userID != "" && !attempt.HasProvisionalRegistrationHandle(userID) {
 			userID = ""
 		}

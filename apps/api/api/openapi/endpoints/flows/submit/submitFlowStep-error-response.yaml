@@ -12,6 +12,7 @@ content:
         - $ref: '../../../components/schemas/errors/att-not_found.yaml'
         - $ref: '../../../components/schemas/errors/att-proof_rejected.yaml'
         - $ref: '../../../components/schemas/errors/att-stale_challenge.yaml'
+        - $ref: '../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
         - $ref: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
         - $ref: '../../../components/schemas/errors/clientdoc-invalid.yaml'
         - $ref: '../../../components/schemas/errors/clientdoc-not_admitted.yaml'
@@ -68,6 +69,7 @@ content:
           att.not_found: '../../../components/schemas/errors/att-not_found.yaml'
           att.proof_rejected: '../../../components/schemas/errors/att-proof_rejected.yaml'
           att.stale_challenge: '../../../components/schemas/errors/att-stale_challenge.yaml'
+          att.unmet_authentication_requirements: '../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
           authreq.code_not_issued: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
           clientdoc.invalid: '../../../components/schemas/errors/clientdoc-invalid.yaml'
           clientdoc.not_admitted: '../../../components/schemas/errors/clientdoc-not_admitted.yaml'
@@ -130,6 +132,8 @@ content:
         $ref: '../../../components/examples/errors/att-proof_rejected.yaml'
       att.stale_challenge:
         $ref: '../../../components/examples/errors/att-stale_challenge.yaml'
+      att.unmet_authentication_requirements:
+        $ref: '../../../components/examples/errors/att-unmet_authentication_requirements.yaml'
       authreq.code_not_issued:
         $ref: '../../../components/examples/errors/authreq-code_not_issued.yaml'
       clientdoc.invalid:

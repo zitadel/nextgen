@@ -103,7 +103,10 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
 			Return(&domain.AuthAttempt{
 				ProjectID: "proj", ID: "att-1",
-				Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+				Checks: []domain.AuthCheck{
+					&domain.AuthFactorUser{UserID: passkeyUserID},
+					&domain.AuthFactorPassword{},
+				},
 			}, nil)
 		expectListUserPasskeys(stmts, []*domain.UserPasskey{{
 			ProjectID:    "proj",
@@ -428,6 +431,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		stmts := mocks.NewMockAllStatements(ctrl)
 		attempt, options := registrationChallengeAttempt(t, passkeyUserID, false, time.Now())
 		attempt.SetCheck(&domain.AuthFactorUser{UserID: passkeyUserID})
+		attempt.SetCheck(&domain.AuthFactorPassword{})
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 
 		var createdPasskey *domain.CreateUserPasskey

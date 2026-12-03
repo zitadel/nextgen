@@ -380,6 +380,15 @@ func TestErrorResponseUnavailableIs503(t *testing.T) {
 	require.Equal(t, api.ErrorCode("unavailable"), got.Response.Code)
 }
 
+func TestErrorResponseUnmetAuthenticationRequirementsIs403(t *testing.T) {
+	t.Parallel()
+
+	got := errorResponse(domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+	require.Equal(t, http.StatusForbidden, got.StatusCode)
+	require.Equal(t, api.ErrorCode("att.unmet_authentication_requirements"), got.Response.Code)
+}
+
 func TestErrorResponseInternalStays500(t *testing.T) {
 	t.Parallel()
 
