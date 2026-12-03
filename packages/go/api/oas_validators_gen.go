@@ -21109,6 +21109,8 @@ func (s SessionExpiredEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

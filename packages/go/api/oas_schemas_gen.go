@@ -32781,8 +32781,8 @@ type Event struct {
 	RequestAPIEvent                     RequestAPIEvent
 	SchemaCreatedEvent                  SchemaCreatedEvent
 	SessionDeletedEvent                 SessionDeletedEvent
-	SessionExpiredEvent              SessionExpiredEvent
 	SessionEstablishedEvent             SessionEstablishedEvent
+	SessionExpiredEvent                 SessionExpiredEvent
 	TeamCreatedEvent                    TeamCreatedEvent
 	TeamDeactivatedEvent                TeamDeactivatedEvent
 	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
@@ -32848,8 +32848,8 @@ const (
 	RequestAPIEventEvent                     EventType = "request.api"
 	SchemaCreatedEventEvent                  EventType = "schema.created"
 	SessionDeletedEventEvent                 EventType = "session.deleted"
-	SessionExpiredEventEvent              EventType = "session.expired"
 	SessionEstablishedEventEvent             EventType = "session.established"
+	SessionExpiredEventEvent                 EventType = "session.expired"
 	TeamCreatedEventEvent                    EventType = "team.created"
 	TeamDeactivatedEventEvent                EventType = "team.deactivated"
 	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
@@ -117432,9 +117432,16 @@ type SessionExpiredEvent struct {
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
 	// An ID that correlates the events of one login flow.
-	FlowID   OptNilString      `json:"flow_id"`
-	Metadata OptEventMetadata  `json:"metadata"`
-	Payload  EmptyEventPayload `json:"payload"`
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       EmptyEventPayload `json:"payload"`
 }
 
 // GetID returns the value of ID.
@@ -117540,6 +117547,11 @@ func (s *SessionExpiredEvent) GetSessionID() OptNilString {
 // GetFlowID returns the value of FlowID.
 func (s *SessionExpiredEvent) GetFlowID() OptNilString {
 	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *SessionExpiredEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
 }
 
 // GetMetadata returns the value of Metadata.
@@ -117657,6 +117669,11 @@ func (s *SessionExpiredEvent) SetFlowID(val OptNilString) {
 	s.FlowID = val
 }
 
+// SetCorrelationID sets the value of CorrelationID.
+func (s *SessionExpiredEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
 // SetMetadata sets the value of Metadata.
 func (s *SessionExpiredEvent) SetMetadata(val OptEventMetadata) {
 	s.Metadata = val
@@ -117732,6 +117749,7 @@ const (
 	SessionExpiredEventCategoryAdmin   SessionExpiredEventCategory = "admin"
 	SessionExpiredEventCategoryEntity  SessionExpiredEventCategory = "entity"
 	SessionExpiredEventCategorySignal  SessionExpiredEventCategory = "signal"
+	SessionExpiredEventCategoryPolicy  SessionExpiredEventCategory = "policy"
 )
 
 // AllValues returns all SessionExpiredEventCategory values.
@@ -117743,6 +117761,7 @@ func (SessionExpiredEventCategory) AllValues() []SessionExpiredEventCategory {
 		SessionExpiredEventCategoryAdmin,
 		SessionExpiredEventCategoryEntity,
 		SessionExpiredEventCategorySignal,
+		SessionExpiredEventCategoryPolicy,
 	}
 }
 
@@ -117760,6 +117779,8 @@ func (s SessionExpiredEventCategory) MarshalText() ([]byte, error) {
 	case SessionExpiredEventCategoryEntity:
 		return []byte(s), nil
 	case SessionExpiredEventCategorySignal:
+		return []byte(s), nil
+	case SessionExpiredEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -117786,6 +117807,9 @@ func (s *SessionExpiredEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case SessionExpiredEventCategorySignal:
 		*s = SessionExpiredEventCategorySignal
+		return nil
+	case SessionExpiredEventCategoryPolicy:
+		*s = SessionExpiredEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -133063,6 +133087,7 @@ func (*WebhookDelivered) requestApiRes()                     {}
 func (*WebhookDelivered) schemaCreatedRes()                  {}
 func (*WebhookDelivered) sessionDeletedRes()                 {}
 func (*WebhookDelivered) sessionEstablishedRes()             {}
+func (*WebhookDelivered) sessionExpiredRes()                 {}
 func (*WebhookDelivered) teamCreatedRes()                    {}
 func (*WebhookDelivered) teamDeactivatedRes()                {}
 func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
@@ -133138,6 +133163,7 @@ func (*WebhookNotDelivered) requestApiRes()                     {}
 func (*WebhookNotDelivered) schemaCreatedRes()                  {}
 func (*WebhookNotDelivered) sessionDeletedRes()                 {}
 func (*WebhookNotDelivered) sessionEstablishedRes()             {}
+func (*WebhookNotDelivered) sessionExpiredRes()                 {}
 func (*WebhookNotDelivered) teamCreatedRes()                    {}
 func (*WebhookNotDelivered) teamDeactivatedRes()                {}
 func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}

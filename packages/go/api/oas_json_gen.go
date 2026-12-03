@@ -57281,6 +57281,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -172616,6 +172622,12 @@ func (s *SessionExpiredEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -172627,7 +172639,7 @@ func (s *SessionExpiredEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSessionExpiredEvent = [23]string{
+var jsonFieldsNameOfSessionExpiredEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -172649,8 +172661,9 @@ var jsonFieldsNameOfSessionExpiredEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes SessionExpiredEvent from json.
@@ -172882,6 +172895,16 @@ func (s *SessionExpiredEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -172893,7 +172916,7 @@ func (s *SessionExpiredEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -172914,7 +172937,7 @@ func (s *SessionExpiredEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -173032,6 +173055,8 @@ func (s *SessionExpiredEventCategory) Decode(d *jx.Decoder) error {
 		*s = SessionExpiredEventCategoryEntity
 	case SessionExpiredEventCategorySignal:
 		*s = SessionExpiredEventCategorySignal
+	case SessionExpiredEventCategoryPolicy:
+		*s = SessionExpiredEventCategoryPolicy
 	default:
 		*s = SessionExpiredEventCategory(v)
 	}
