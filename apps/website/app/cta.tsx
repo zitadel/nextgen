@@ -204,8 +204,9 @@ export function FeatureRequest({ slug, name }: { slug: string; name: string }) {
     <section aria-label={`Request ${name}`} className="px-6 pb-14 md:pb-20">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-xl border border-window-border bg-tint/[0.03] p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
         <p className="max-w-2xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
-          <strong className="font-medium text-text-primary">Need {name}?</strong> What people ask
-          for decides what we build next. Tell us what you would use it for.
+          <strong className="font-medium text-text-primary">Need {name}?</strong> We ship new
+          features fast, without promising dates, so you can start building on Zitadel today. What
+          people ask for decides what comes next: tell us what you would use it for.
         </p>
         <a
           href={`${links.contact}?feature=${encodeURIComponent(slug)}`}
