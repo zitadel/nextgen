@@ -590,16 +590,15 @@ function procState(pid: number): string | undefined {
  * another user's process under a `/proc` mounted with `hidepid`.
  */
 function procStat(pid: number): { state: string; pgrp: number } | "unreadable" | undefined {
-  let stat: string;
   try {
-    stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    // `pid (comm) state ppid pgrp …`: comm can hold spaces and parentheses, so
+    // the fields are counted from the last `)`.
+    const [state, , pgrp] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    return state === undefined ? "unreadable" : { state, pgrp: Number(pgrp) };
   } catch (error) {
     return isErrno(error, "ENOENT") || isErrno(error, "ESRCH") ? undefined : "unreadable";
   }
-  // `pid (comm) state ppid pgrp …`: comm can hold spaces and parentheses, so
-  // the fields are counted from the last `)`.
-  const [state, , pgrp] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  return state === undefined ? "unreadable" : { state, pgrp: Number(pgrp) };
 }
 
 /**
