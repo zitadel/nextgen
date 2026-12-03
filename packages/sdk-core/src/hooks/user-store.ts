@@ -13,24 +13,33 @@ import {
 export interface ZitadelUserStore {
   /**
    * Returns the current snapshot. The same object is returned until the snapshot changes.
+   *
+   * @returns The current snapshot.
    */
   readonly getSnapshot: () => ZitadelUserSnapshot;
   /**
    * Returns the snapshot to render on a server and to hydrate from: always `loading`.
+   *
+   * @returns The `loading` snapshot.
    */
   readonly getServerSnapshot: () => ZitadelUserSnapshot;
   /**
    * Listens for changes and returns the function that stops listening. It is not called on connect.
    *
    * @param listener - Called with the snapshot after each change.
+   * @returns The function that stops listening.
    */
   readonly subscribe: (listener: (snapshot: ZitadelUserSnapshot) => void) => () => void;
   /**
    * Reads the session again and resolves with the user snapshot of the newest read. It never rejects.
+   *
+   * @returns The user snapshot of the newest read.
    */
   readonly refresh: () => Promise<ZitadelUserSnapshot>;
   /**
    * Resolves with the newest answer once no read is running, reading one if needed. It never rejects.
+   *
+   * @returns The newest user snapshot.
    */
   readonly settled: () => Promise<ZitadelUserSnapshot>;
 }
@@ -41,6 +50,9 @@ export interface ZitadelUserStore {
  */
 const loading: ZitadelUserSnapshot = userView(sessionStore().getServerSnapshot());
 
+/**
+ * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
+ */
 const serverStore: ZitadelUserStore = {
   getSnapshot: () => loading,
   getServerSnapshot: () => loading,
@@ -49,6 +61,9 @@ const serverStore: ZitadelUserStore = {
   settled: () => Promise.resolve(loading),
 };
 
+/**
+ * The store that a browser gets: the user view of the page's one session read.
+ */
 const browserStore: ZitadelUserStore = {
   getSnapshot: () => userView(currentSession()),
   getServerSnapshot: () => loading,

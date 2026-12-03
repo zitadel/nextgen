@@ -72,29 +72,41 @@ export interface ZitadelSessionSnapshot {
 export interface ZitadelSessionStore {
   /**
    * Returns the current snapshot. The same object is returned until the snapshot changes.
+   *
+   * @returns The current snapshot.
    */
   readonly getSnapshot: () => ZitadelSessionSnapshot;
   /**
    * Returns the snapshot to render on a server and to hydrate from: always `loading`.
+   *
+   * @returns The `loading` snapshot.
    */
   readonly getServerSnapshot: () => ZitadelSessionSnapshot;
   /**
    * Listens for changes and returns the function that stops listening. It is not called on connect.
    *
    * @param listener - Called with the snapshot after each change.
+   * @returns The function that stops listening.
    */
   readonly subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
   /**
    * Reads the session again and resolves with the answer of the newest read. An answer from a read
    * that began earlier is never shown. It never rejects.
+   *
+   * @returns The session snapshot of the newest read.
    */
   readonly refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
    * Resolves with the newest answer once no read is running, reading one if needed. It never rejects.
+   *
+   * @returns The newest session snapshot.
    */
   readonly settled: () => Promise<ZitadelSessionSnapshot>;
 }
 
+/**
+ * The snapshot before any answer has arrived.
+ */
 const loading: ZitadelSessionSnapshot = Object.freeze({
   status: "loading",
   session: null,
@@ -320,6 +332,9 @@ export function sessionStore(): ZitadelSessionStore {
   return browserStore;
 }
 
+/**
+ * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
+ */
 const serverStore: ZitadelSessionStore = {
   getSnapshot: () => loading,
   getServerSnapshot: () => loading,
@@ -328,6 +343,9 @@ const serverStore: ZitadelSessionStore = {
   settled: () => Promise.resolve(loading),
 };
 
+/**
+ * The store that a browser gets: the page's one session read, shared by every component.
+ */
 const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.value ?? loading,
   getServerSnapshot: () => loading,
