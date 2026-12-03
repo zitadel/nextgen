@@ -357,10 +357,19 @@ properties:
     type: string
     description: >-
       The CLI's install id, a random UUID tied to no account or machine; from
-      the Console, the browser's random id, kept in its local storage.
+      the Console, the browser's random id, kept in its local storage, until
+      someone signs in: then it is `$user_id`.
   $device_id:
     type: string
-    description: The Console's `distinct_id` again, as Mixpanel names an id tied to no account.
+    description: >-
+      The Console browser's random id, as Mixpanel names an id tied to no
+      account. Sent with `$user_id`, it joins the browser to the person.
+  $user_id:
+    type: string
+    description: >-
+      Only while someone is signed in to the Console: the SHA-256 of their
+      user id as lowercase hex, never the id itself. It is the value planned
+      for the CLI's signed-in runs, so the two can be joined on one person.
   $screen_width:
     type: number
     description: The width of the browser's screen in pixels.
@@ -731,7 +740,7 @@ components:
           also stores the request's `User-Agent`, which is no property the
           console sends.
         destinations: [mixpanel]
-        properties: [page, view, environment, distinct_id, $device_id, $insert_id, $screen_width, $screen_height]
+        properties: [page, view, environment, distinct_id, $device_id, $user_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
         status: planned
         plan: "#2233"

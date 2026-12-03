@@ -1,6 +1,6 @@
 /**
  * Everything the console knows about Mixpanel (Console ADR 0008): the
- * endpoint, the projects, the shape of a request and the browser's id. Only
+ * endpoint, the projects, the shape of a request, the browser's id and the person's hash. Only
  * `./send` calls it, once it has decided that this page sends analytics, so
  * another destination replaces this file and nothing else in the console.
  *
@@ -27,7 +27,7 @@ const PROJECT_TOKENS = {
   development: "0fb432b08a9797b87b0eebcbee11706e",
 };
 
-/** Holds the browser's random id: tied to no account, and written only when an event is sent. */
+/** Holds the browser's random id, written only when an event is sent. */
 export const DEVICE_ID_STORAGE_KEY = "zitadel.console.analytics-id";
 
 /** Kept for the page when storage is unavailable, so one visit is still one visitor. */
@@ -46,24 +46,65 @@ function deviceId(): string {
   }
 }
 
+/** The last person's hash, so a session hashes its id once. */
+let hashed: { userId: string; hash: Promise<string | undefined> } | undefined;
+
 /**
- * Posts one event to `project`. Never throws and never waits: a failed
- * delivery is dropped.
+ * The SHA-256 of a user id as lowercase hex: what the CLI sends for the same
+ * person, so Mixpanel joins the two. The id itself never leaves the browser.
+ * `undefined` where the browser cannot hash, as on a page not served securely.
+ */
+function userHash(userId: string): Promise<string | undefined> {
+  if (hashed?.userId !== userId) {
+    const hash = Promise.resolve()
+      .then(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(userId)))
+      .then((digest) =>
+        Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+      )
+      .catch(() => undefined);
+    hashed = { userId, hash };
+  }
+  return hashed.hash;
+}
+
+/**
+ * Posts one event to `project`, keyed by the hash of `userId` when someone is
+ * signed in and by the browser's id otherwise. Never throws and never waits:
+ * a failed delivery is dropped.
  */
 export function postToMixpanel(
   project: keyof typeof PROJECT_TOKENS,
   event: string,
   properties: Readonly<Record<string, string | number | boolean>>,
+  userId?: string,
+): void {
+  // The time is the event's, not the moment its hash is ready.
+  const time = Date.now();
+  if (userId === undefined) {
+    post(project, event, properties, time, undefined);
+    return;
+  }
+  void userHash(userId).then((user) => post(project, event, properties, time, user));
+}
+
+function post(
+  project: keyof typeof PROJECT_TOKENS,
+  event: string,
+  properties: Readonly<Record<string, string | number | boolean>>,
+  time: number,
+  user: string | undefined,
 ): void {
   try {
-    const id = deviceId();
+    const device = deviceId();
     const payload = {
       event,
       properties: {
         token: PROJECT_TOKENS[project],
-        time: Date.now(),
-        distinct_id: id,
-        $device_id: id,
+        time,
+        // With both ids on one event Mixpanel joins the browser to the person.
+        distinct_id: user ?? device,
+        $device_id: device,
+        ...(user ? { $user_id: user } : {}),
         // Mixpanel drops a second event with the same id, so a retried
         // request counts once.
         $insert_id: crypto.randomUUID(),

@@ -119,7 +119,7 @@ To see what it decided, run a command with `--debug`: it prints `[telemetry] con
 
 ## The console
 
-The console sends one event to Mixpanel, `viewed_page`, each time you open a page. It says which kind of page that was, as the route's pattern (`/users/$userId`), never the address: no ID, name or search term. It also carries the server's version, whether the server is local, self-hosted or the hosted cloud, the size of the browser's screen, and a random ID kept in the browser's local storage, which is tied to no account. No location is derived from the request. Mixpanel also records the browser's `User-Agent`, which every request carries.
+The console sends one event to Mixpanel, `viewed_page`, each time you open a page. It says which kind of page that was, as the route's pattern (`/users/$userId`), never the address: no ID, name or search term. It also carries the server's version, whether the server is local, self-hosted or the hosted cloud, the size of the browser's screen, and a random ID kept in the browser's local storage. While you are signed in, it also carries the SHA-256 of your user ID, never the ID itself, which ties the browser's ID to your account in Mixpanel. No location is derived from the request. Mixpanel also records the browser's `User-Agent`, which every request carries.
 
 This applies to the console of a server you run yourself too. To turn it off, set `console.analytics.enabled: false` in the server's configuration, or `NEXTGEN_CONSOLE_ANALYTICS_ENABLED=false` in its environment. The console then sends nothing and stores no ID. The CLI's settings above do not change what the console sends.
 

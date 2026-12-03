@@ -1,3 +1,4 @@
+import { signedInUserId } from "@/auth/session";
 import { type ConsoleRuntime, getRuntime } from "@/runtime/runtime";
 
 import { postToMixpanel } from "./mixpanel";
@@ -69,16 +70,22 @@ function currentTarget(): AnalyticsTarget | undefined {
  * Sends `event` with the console's header, or does nothing when this page
  * sends no analytics. Never throws and never waits: a failed delivery is
  * dropped, so analytics cannot change what the console does.
+ *
+ * `userId` is the person signed in, if anyone is. Only a hash of it leaves the
+ * browser, the one the CLI sends for the same person, so a journey can be
+ * followed from one to the other.
  */
 export function sendEvent(
   event: string,
   properties: AnalyticsProperties,
   target: AnalyticsTarget | undefined = currentTarget(),
+  userId: string | undefined = signedInUserId(),
 ): void {
   if (!target) return;
-  postToMixpanel(target.environment, event, {
-    ...target.header,
-    environment: target.environment,
-    ...properties,
-  });
+  postToMixpanel(
+    target.environment,
+    event,
+    { ...target.header, environment: target.environment, ...properties },
+    userId,
+  );
 }

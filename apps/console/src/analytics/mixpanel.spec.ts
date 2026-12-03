@@ -56,6 +56,37 @@ describe("postToMixpanel", () => {
     expect(second.$insert_id).not.toBe(first.$insert_id);
   });
 
+  it("names nobody, and keys the event by the browser, while no one is signed in", () => {
+    postToMixpanel("development", "viewed_page", { page: "/login" });
+
+    const { properties } = sentEvent();
+    expect(properties.distinct_id).toBe(properties.$device_id);
+    expect(properties).not.toHaveProperty("$user_id");
+  });
+
+  it("keys a signed-in person's event by the hash of their id, never the id", async () => {
+    postToMixpanel("development", "viewed_page", { page: "/users" }, "usr_1");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    // The SHA-256 of `usr_1`, as the CLI computes it for the same person.
+    const hash = "ac9852aff2e92a734c6c3f72ac9270f1d0661639b6080ee5e964182d0181a7a1";
+    const { properties } = sentEvent();
+    expect(properties.$user_id).toBe(hash);
+    expect(properties.distinct_id).toBe(hash);
+    expect(properties.$device_id).toBe(localStorage.getItem(DEVICE_ID_STORAGE_KEY));
+    expect(JSON.stringify(properties)).not.toContain("usr_1");
+  });
+
+  it("still sends, keyed by the browser, where the browser cannot hash", async () => {
+    const { randomUUID } = crypto;
+    vi.stubGlobal("crypto", { randomUUID: randomUUID.bind(crypto) });
+
+    postToMixpanel("development", "viewed_page", { page: "/users" }, "usr_2");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(sentEvent().properties).not.toHaveProperty("$user_id");
+  });
+
   it("never throws: not without storage, and not when the request fails", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("blocked");

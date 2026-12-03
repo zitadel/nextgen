@@ -84,21 +84,26 @@ sends to the development project, with `environment` saying which, as the
 CLI does. A delivery that fails is
 dropped: analytics never changes what the console does.
 
-### 4. A random id per browser
+### 4. A random id per browser, and a hash of the person signed in
 
 The sender keeps one random id in the browser's local storage, written the
-first time it sends. It is tied to no account, and no location is derived
+first time it sends, and sends it as `$device_id`. No location is derived
 from the request's address (`ip=0`). Mixpanel stores the request's
 `User-Agent` with each event, as it does for any request: the console adds
 no property for it and cannot withhold it.
 
-### 5. Open: the same user from the CLI and the console
+While someone is signed in, an event also carries the SHA-256 of their user
+id as `$user_id` and `distinct_id`. The id itself never leaves the browser.
+It is the value proposed for the CLI's signed-in runs, so Mixpanel can
+follow one person from the CLI into the console. Product accepted this for
+self-hosted servers too; the server's off switch stops it with everything
+else.
 
-Following a developer from the CLI into the console needs both to name the
-same pseudonymous user. The CLI's install id and the console's browser id
-are unrelated today, so a funnel spans one surface only. What that id is
-built from, and how earlier CLI activity joins it, is decided in #2125; the
-sender takes it as one more property when it is.
+Mixpanel joins a browser's id to the person the first time one event
+carries both. It then counts that browser's other events as that person's
+too: the ones from before the sign-in, such as the sign-in page, and the
+ones after a sign-out. The hash is not keyed, so someone who knows a user
+id can compute it.
 
 ## Consequences
 

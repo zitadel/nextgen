@@ -32,7 +32,8 @@ describe("the console's Mixpanel events against the catalog", () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response());
     vi.stubGlobal("fetch", fetchMock);
 
-    sendEvent("viewed_page", { page: "/users", view: "list" }, target);
+    sendEvent("viewed_page", { page: "/users", view: "list" }, target, "usr_1");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
     const body = fetchMock.mock.calls[0]?.[1]?.body;
     if (!(body instanceof URLSearchParams)) throw new Error("no event was sent");

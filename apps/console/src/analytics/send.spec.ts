@@ -87,16 +87,27 @@ describe("sendEvent", () => {
     expect(localStorage.getItem(DEVICE_ID_STORAGE_KEY)).toBeNull();
   });
 
-  it("hands the event on with the header and its environment", () => {
-    sendEvent("viewed_page", { page: "/users", view: "list" }, target);
+  it("hands the event on with the header, its environment and who is signed in", () => {
+    sendEvent("viewed_page", { page: "/users", view: "list" }, target, "usr_1");
 
-    expect(postToMixpanel).toHaveBeenCalledExactlyOnceWith("development", "viewed_page", {
-      surface: "console",
-      console_version: "1.2.3",
-      server_kind: "local",
-      environment: "development",
-      page: "/users",
-      view: "list",
-    });
+    expect(postToMixpanel).toHaveBeenCalledExactlyOnceWith(
+      "development",
+      "viewed_page",
+      {
+        surface: "console",
+        console_version: "1.2.3",
+        server_kind: "local",
+        environment: "development",
+        page: "/users",
+        view: "list",
+      },
+      "usr_1",
+    );
+  });
+
+  it("names nobody while no session has been read", () => {
+    sendEvent("viewed_page", { page: "/login" }, target);
+
+    expect(vi.mocked(postToMixpanel).mock.calls[0]?.[3]).toBeUndefined();
   });
 });
