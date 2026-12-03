@@ -1,5 +1,5 @@
 // Package webhook holds the read plumbing every dialect shares for a
-// project's webhooks (ADR 096).
+// project's webhooks (ADR 097).
 package webhook
 
 import (

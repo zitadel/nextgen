@@ -8,10 +8,13 @@ resolves a [flow definition](/docs/reference/api/flow-definitions) and walks
 the user through its steps. Call these operations from a browser client.
 
 Start the flow, then repeat: read the current step and submit what the user
-entered. The server keeps the flow's state in the `_zflow` cookie. A browser
-sends it on its own; a client that is not a browser must capture the
+entered. The server keeps the flow's state in a cookie of its own,
+`_zflow_{flow_id}`, so two sign-ins in one browser do not end each other. A
+browser sends it on its own; a client that is not a browser must capture the
 `Set-Cookie` header and send it back. The flow's `id` can change between
-responses, so always use the one from the latest response.
+responses, and the cookie moves with it, so always use the one from the
+latest response. A browser keeps the cookies of at most three flows: starting
+a fourth ends the oldest.
 
 Until 1.0.0 the server also answers these operations at `/flow`, the
 collection's path before it became `/flows`: `POST /flow`,

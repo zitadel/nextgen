@@ -94,7 +94,7 @@ internal/flowengine   decisions: which step, which outcome, which ceremony, when
 
 | Concern | `flowengine` | `service` |
 | --- | --- | --- |
-| Entry definition | chooses among candidates (`EntryByName`, `EntryByAudience`) | reads the release pins and loads the candidates (`FlowService.Resolve`) |
+| Entry definition | chooses among candidates (`EntryByName`, `EntryByAudience`) | reads the release pins and loads the candidates (`FlowService.Resolve`); the handler says what to resolve, `prompt=create`'s registration first |
 | Start | builds the first `State` and step | resolves the user schema and session, mints the flow id, binds audit |
 | Definitions during a flow | reads the one the state names (`ActiveDefinition`) | provides the lookup by id (`Definitions`) |
 | Submission | validates, routes, runs actions and ceremonies | passes the request through |
@@ -111,6 +111,10 @@ Rules that keep the split:
 - A flow decision goes in `flowengine`, even when it needs data the service
   loads: the service loads it and passes it in.
 - The engine never touches the database, the cookie or the HTTP request directly.
+- The handler builds what `FlowService.Resolve` is asked from the request:
+  the page's purpose, name and hints, an authorization request's application,
+  and `prompt=create`'s registration before the page's purpose. It never
+  builds a `State` or a step.
 
 ## Internal components
 
@@ -123,7 +127,7 @@ The use-case surface the HTTP handler depends on. Four methods:
 | Method | Responsibility |
 |---|---|
 | `Resolve` | Read the revisions the release pins and let the engine pick the `FlowDefinition` to run: `Name` → the one pinned under it, checked by `flowengine.EntryByName`; otherwise all of them, ranked by `flowengine.EntryByAudience` (`entry_definition.go`). |
-| `Start` | Mint the `flow_*` and `sess_*` ids and hand them, with the deployment and release the request resolved to, to `stateMachine.Start`, which builds the `flowengine.State`. |
+| `Start` | Mint the `flow_*` and `sess_*` ids and hand them, with the deployment and release the request resolved to, to `stateMachine.Start`, which builds the `flowengine.State`. For an authorization request it first asks `stateMachine.AnswerWithoutSignIn`, which ends the flow at once with the code or a `prompt=none` refusal; without a definition, that refusal is all it does. |
 | `Submit` | Hand the request's `flowengine.Definitions` to `stateMachine.Process`, which loads the definition the state names. |
 | `GetStep` | Hand the request's `flowengine.Definitions` to `stateMachine.Render` (no advancement). |
 

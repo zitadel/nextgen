@@ -37,8 +37,27 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					CorrelationID: "chain_authorize",
 					// The API the token is for; the cases below name none.
 					Resource: "https://zitadel.example.com/api/v1",
-					// The prompt the flow reads; the cases below send none.
-					Prompt: "login consent",
+					// What the request asks of the sign-in; the cases below
+					// ask nothing.
+					Prompt:    []string{domain.AuthRequestPromptConsent, domain.AuthRequestPromptCreate},
+					MaxAge:    new(90 * time.Second),
+					LoginHint: "alice@example.com",
+				},
+			},
+			{
+				// prompt=login is a max_age of 0, which is a limit, not none.
+				name: "max_age_zero",
+				request: domain.AuthRequest{
+					ClientID:     "client_1",
+					RedirectURI:  "https://app.example.com/callback",
+					State:        "xyz",
+					Scopes:       []string{},
+					Prompt:       []string{domain.AuthRequestPromptLogin},
+					MaxAge:       new(time.Duration(0)),
+					Issuer:       "https://app.example.com/oauth/proj_1",
+					DeploymentID: "dep_1",
+					ReleaseID:    "rel_1",
+					BindingHash:  domain.HashSecret("nonce"),
 				},
 			},
 			{
@@ -224,6 +243,46 @@ func TestAuthRequestStatements_SetCodeRefusesExpiredRequest(t *testing.T) {
 		got, err := d.stmts.GetAuthRequest(t.Context(), request.ProjectID, request.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &request, got)
+	})
+}
+
+// An expired request gets no code; one that has a code, expired already or
+// is unknown is left as it was.
+func TestAuthRequestStatements_Expire(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		t.Run("open", func(t *testing.T) {
+			request := createAuthRequest(t, d)
+			now := authRequestNow()
+
+			require.NoError(t, d.stmts.ExpireAuthRequest(t.Context(), request.ProjectID, request.ID, now))
+			got, err := d.stmts.GetAuthRequest(t.Context(), request.ProjectID, request.ID)
+			require.NoError(t, err)
+			request.ExpiresAt = now
+			assert.Equal(t, &request, got)
+
+			withCode := request
+			setCode(&withCode, "code_1")
+			err = d.stmts.SetAuthRequestCode(t.Context(), &withCode, now)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			err = d.stmts.ExpireAuthRequest(t.Context(), request.ProjectID, request.ID, now)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "it expired already")
+		})
+		t.Run("with a code", func(t *testing.T) {
+			request := createAuthRequest(t, d)
+			setCode(&request, "code_1")
+			require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &request, authRequestNow()))
+
+			err := d.stmts.ExpireAuthRequest(t.Context(), request.ProjectID, request.ID, authRequestNow())
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			got, err := d.stmts.GetAuthRequest(t.Context(), request.ProjectID, request.ID)
+			require.NoError(t, err)
+			assert.Equal(t, &request, got)
+		})
+		t.Run("unknown", func(t *testing.T) {
+			request := createAuthRequest(t, d)
+			err := d.stmts.ExpireAuthRequest(t.Context(), request.ProjectID, "authreq_unknown", authRequestNow())
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
 	})
 }
 
