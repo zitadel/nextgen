@@ -88,7 +88,7 @@ Our goal is to understand developer and administrator journeys across interfaces
 
 The CLI currently uses an anonymous installation ID that is not linked to an account. These guidelines do not change that behaviour. Linking CLI activity to a developer requires an explicit implementation decision, appropriate consent, and updates to the CLI’s telemetry rules and user notice.
 
-Proposed: a run that holds a sign-in sends the SHA-256 of the signed-in user's id as its `distinct_id`, so the CLI and the console can be joined on one identifier. The same value is computed on the console for the same user. Nothing else about the person is sent. Pending the decision, the install id stays the only identifier.
+Proposed: a run that holds a sign-in sends the SHA-256 of the signed-in user's id as its `distinct_id`, so the CLI and the console can be joined on one identifier. The same value is computed on the console for the same user. Before sign-in, events carry the install id. The sign-in event also sends one alias from the install id to that hashed user id, so earlier events join the person after the fact. That alias is the only new telemetry call the proposal adds. Nothing else about the person is sent.
 
 For interfaces where identification is permitted:
 
