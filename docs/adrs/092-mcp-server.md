@@ -464,7 +464,9 @@ sets one can sign in as that user.
   (`protocol_version`) and the one that can ask (`required_protocol_version`),
   and its hint tells the agent to ask the person to update the client, or to
   make the call themselves in the Console or with the CLI's `zitadel api`,
-  which asks them. A client that opens with `initialize` on such a revision
+  which asks them. A person's own call (`x-zitadel-self`, such as
+  `revokeMyPersonalAccessToken`) is pointed to the Console alone: the CLI
+  sends the project's secret, which is no person. A client that opens with `initialize` on such a revision
   is told the same in the server's instructions, so an agent learns it
   before its first such call. Decided by the owner on 2026-12-03: there is
   no fallback for such a client. The protocol's older question is a request

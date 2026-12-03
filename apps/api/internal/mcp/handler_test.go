@@ -962,6 +962,27 @@ func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 	}
 }
 
+// A person's own call (x-zitadel-self) is one the CLI cannot make: it sends
+// the project's secret, which is no person. The refusal points such a call to
+// the Console alone.
+func TestRefusedOwnCallIsNotSentToTheCLI(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	e := newEndpoint(t, everyScope, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"revokeMyPersonalAccessToken","arguments":{"personal_access_token_id":"pat_1"}}}`)
+
+	var result sdk.CallToolResult
+	resultOf(t, res, &result)
+	assert.True(t, result.IsError)
+	var answer map[string]any
+	require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
+	hint, _ := answer["hint"].(string)
+	assert.Contains(t, hint, "in the Console, signed in as themselves")
+	assert.NotContains(t, hint, "zitadel api")
+	assert.Empty(t, api.requests())
+}
+
 // A client that opens with initialize on a revision that cannot ask learns
 // which calls are refused as it connects, not at the first one. A client that
 // can ask is told nothing of the kind.
@@ -976,7 +997,7 @@ func TestInstructionsTellAClientThatCannotAskWhatIsRefused(t *testing.T) {
 	assert.Equal(t, "2025-06-18", opened.ProtocolVersion)
 	assert.True(t, strings.HasPrefix(opened.Instructions, instructions), "the endpoint's own instructions come first")
 	assert.Contains(t, opened.Instructions, "This client speaks MCP 2025-06-18, which cannot ask its user, so a call that needs the user's yes")
-	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later, or to make the call in the Console or with the zitadel CLI.")
+	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later, or to make the call in the Console, or with the zitadel CLI where the call is not one of their own (a /users/me operation).")
 
 	current := e.connect(t, &person{}).InitializeResult()
 	require.Equal(t, multiRoundTripVersion, current.ProtocolVersion, "the test client can ask")
