@@ -70,27 +70,14 @@ describe("postToMixpanel", () => {
     expect(properties).not.toHaveProperty("$user_id");
   });
 
-  it("keys a signed-in person's event by the hash of their id, never the id", async () => {
-    postToMixpanel("development", "viewed_page", { page: "/users" }, "usr_1");
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  it("keys an event that carries a user hash by it, and sends no property of that name", () => {
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "abc123" });
 
-    // The SHA-256 of `usr_1` as lowercase hex.
-    const hash = "ac9852aff2e92a734c6c3f72ac9270f1d0661639b6080ee5e964182d0181a7a1";
     const { properties } = sentEvent();
-    expect(properties.$user_id).toBe(hash);
-    expect(properties.distinct_id).toBe(hash);
+    expect(properties.$user_id).toBe("abc123");
+    expect(properties.distinct_id).toBe("abc123");
     expect(properties.$device_id).toBe(localStorage.getItem(DEVICE_ID_STORAGE_KEY));
-    expect(JSON.stringify(properties)).not.toContain("usr_1");
-  });
-
-  it("still sends, keyed by the browser, where the browser cannot hash", async () => {
-    const { randomUUID } = crypto;
-    vi.stubGlobal("crypto", { randomUUID: randomUUID.bind(crypto) });
-
-    postToMixpanel("development", "viewed_page", { page: "/users" }, "usr_2");
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-
-    expect(sentEvent().properties).not.toHaveProperty("$user_id");
+    expect(properties).not.toHaveProperty("user_hash");
   });
 
   it("never throws: not without storage, and not when the request fails", () => {

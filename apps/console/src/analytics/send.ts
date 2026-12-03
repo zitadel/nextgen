@@ -35,10 +35,26 @@ export function analyticsHeader(page: {
 }
 
 /**
- * Sends `event` with the console's header, keyed by a hash of the person
- * signed in, or does nothing when this page sends no analytics (Console ADR
- * 0008). Never throws and never waits: a failed delivery is dropped, so
- * analytics cannot change what the console does.
+ * The SHA-256 of a user id as lowercase hex: `user_hash`, the value the CLI
+ * sends for the same person (ADR 096). The id itself never leaves the browser.
+ * `undefined` where the browser cannot hash, as on a page not served securely.
+ */
+async function userHash(userId: string): Promise<string | undefined> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userId));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+      "",
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Sends `event` with the console's header and, while someone is signed in,
+ * their `user_hash`, or does nothing when this page sends no analytics
+ * (Console ADR 0008). Never throws and never waits: a failed delivery is
+ * dropped, so analytics cannot change what the console does.
  */
 export function sendEvent(event: string, properties: AnalyticsProperties): void {
   const header = analyticsHeader({
@@ -48,5 +64,16 @@ export function sendEvent(event: string, properties: AnalyticsProperties): void 
     automated: navigator.webdriver === true,
   });
   if (!header) return;
-  postToMixpanel(header.environment, event, { ...header, ...properties }, signedInUserId());
+  const userId = signedInUserId();
+  if (!userId) {
+    postToMixpanel(header.environment, event, { ...header, ...properties });
+    return;
+  }
+  void userHash(userId).then((user_hash) =>
+    postToMixpanel(header.environment, event, {
+      ...header,
+      ...properties,
+      ...(user_hash ? { user_hash } : {}),
+    }),
+  );
 }

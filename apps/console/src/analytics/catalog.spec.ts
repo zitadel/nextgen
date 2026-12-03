@@ -21,6 +21,12 @@ const catalogPath = join(import.meta.dirname, "../../../../docs/product-analytic
 /** What Mixpanel's track API takes beside an event's properties. */
 const TRANSPORT = ["token", "time"];
 
+/**
+ * How the catalog's `user_hash` reaches Mixpanel: in its identity fields
+ * beside the browser's id, not under its own name, as from the CLI (ADR 096).
+ */
+const IDENTITY = { user_hash: ["$user_id", "$device_id"] };
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -53,8 +59,15 @@ describe("the console's Mixpanel events against the catalog", () => {
 
     expect(listed.status).toBe("emitted");
     expect(listed.destinations).toEqual(["mixpanel"]);
+    expect(listed.properties).toContain("user_hash");
     expect(Object.keys(sent).sort()).toEqual(
-      [...TRANSPORT, ...header, ...listed.properties].sort(),
+      [
+        ...TRANSPORT,
+        ...header,
+        ...(listed.properties as string[]).flatMap((name) =>
+          name === "user_hash" ? IDENTITY.user_hash : [name],
+        ),
+      ].sort(),
     );
   });
 });

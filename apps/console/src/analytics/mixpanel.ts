@@ -1,7 +1,6 @@
 /**
  * Everything the console knows about Mixpanel (Console ADR 0008): the
- * endpoint, the projects, the shape of a request, the browser's id and the
- * person's hash. Only `./send` calls it, once it has decided that this page
+ * endpoint, the projects, the shape of a request and the browser's id. Only `./send` calls it, once it has decided that this page
  * sends analytics, so another destination replaces this file and nothing else
  * in the console.
  *
@@ -50,47 +49,16 @@ function deviceId(): string {
 }
 
 /**
- * The SHA-256 of a user id as lowercase hex, so a person reads as one across
- * the surfaces that send this hash. The id itself never leaves the browser.
- * `undefined` where the browser cannot hash, as on a page not served securely.
- */
-async function userHash(userId: string): Promise<string | undefined> {
-  try {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userId));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
-      "",
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Posts one event to `project`, keyed by the hash of `userId` when someone is
- * signed in and by the browser's id otherwise. Never throws and never waits:
- * a failed delivery is dropped.
+ * Posts one event to `project`. An event that carries `user_hash`, the hash
+ * of the person signed in, is keyed by it; any other by the browser's id. The
+ * hash reaches Mixpanel in its identity fields, not under that name, as from
+ * the CLI (ADR 096). Never throws and never waits: a failed delivery is
+ * dropped.
  */
 export function postToMixpanel(
   project: keyof typeof PROJECT_TOKENS,
   event: string,
-  properties: AnalyticsProperties,
-  userId?: string,
-): void {
-  // The time is the event's, not the moment its hash is ready.
-  const time = Date.now();
-  if (userId === undefined) {
-    post(project, event, properties, time, undefined);
-    return;
-  }
-  void userHash(userId).then((user) => post(project, event, properties, time, user));
-}
-
-function post(
-  project: keyof typeof PROJECT_TOKENS,
-  event: string,
-  properties: AnalyticsProperties,
-  time: number,
-  user: string | undefined,
+  { user_hash: user, ...properties }: AnalyticsProperties,
 ): void {
   try {
     const device = deviceId();
@@ -98,7 +66,7 @@ function post(
       event,
       properties: {
         token: PROJECT_TOKENS[project],
-        time,
+        time: Date.now(),
         // With both ids on one event Mixpanel joins the browser to the person.
         distinct_id: user ?? device,
         $device_id: device,

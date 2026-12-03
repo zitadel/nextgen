@@ -65,10 +65,11 @@ properties:
   user_hash:
     type: string
     description: >-
-      The SHA-256 of the signed-in user's id, sent only by a CLI run that holds
-      a sign-in for its server. Mixpanel receives it as `$user_id`, the name
-      the Console sends the same value under, so the two can be joined on one
-      person. Never the id itself.
+      The SHA-256 of the signed-in user's id as lowercase hex, never the id
+      itself: sent by a CLI run that holds a sign-in for its server, and by
+      the Console while someone is signed in, so the two can be joined on one
+      person. Mixpanel receives it as `$user_id` and `distinct_id`, with the
+      install's or the browser's id as `$device_id`, not under this name.
 
   # Interface and location
   page:
@@ -366,18 +367,7 @@ properties:
     description: >-
       The CLI's install id, a random UUID tied to no account or machine; from
       the Console, the browser's random id, kept in its local storage, until
-      someone signs in: then it is `$user_id`.
-  $device_id:
-    type: string
-    description: >-
-      The Console browser's random id, as Mixpanel names an id tied to no
-      account. Sent with `$user_id`, it joins the browser to the person.
-  $user_id:
-    type: string
-    description: >-
-      Only while someone is signed in to the Console: the SHA-256 of their
-      user id as lowercase hex, never the id itself. It is the value of the
-      CLI's `user_hash`, so the two can be joined on one person.
+      someone signs in: then it is `user_hash`.
   $screen_width:
     type: number
     description: The width of the browser's screen in pixels.
@@ -753,7 +743,7 @@ components:
           search alone sends nothing. Who sends it, and what Mixpanel stores
           beside these properties, is Console ADR 0008's.
         destinations: [mixpanel]
-        properties: [page, view, environment, distinct_id, $device_id, $user_id, $insert_id, $screen_width, $screen_height]
+        properties: [page, view, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
         status: planned
         plan: "#2233"

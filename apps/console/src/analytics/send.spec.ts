@@ -94,6 +94,26 @@ describe("sendEvent", () => {
       page: "/users",
       view: "list",
     });
-    expect(properties.$user_id).toMatch(/^[0-9a-f]{64}$/);
+    // The SHA-256 of `usr_1` as lowercase hex, as the CLI computes it.
+    expect(properties.$user_id).toBe(
+      "ac9852aff2e92a734c6c3f72ac9270f1d0661639b6080ee5e964182d0181a7a1",
+    );
+    expect(JSON.stringify(properties)).not.toContain("usr_1");
+  });
+
+  it("still sends, naming nobody, where the browser cannot hash", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      analytics: { server_kind: "local", environment: "development" },
+    });
+    vi.mocked(signedInUserId).mockReturnValue("usr_2");
+    const { randomUUID } = crypto;
+    vi.stubGlobal("crypto", { randomUUID: randomUUID.bind(crypto) });
+
+    sendEvent("viewed_page", { page: "/users" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
+    expect(JSON.parse(body.get("data") ?? "")[0].properties).not.toHaveProperty("$user_id");
   });
 });

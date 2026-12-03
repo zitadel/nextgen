@@ -94,8 +94,9 @@ POST, which reaches the proxy; no event property holds it. Mixpanel stores the r
 `User-Agent` with each event, as it does for any request: the console adds
 no property for it and cannot withhold it.
 
-While someone is signed in, an event also carries the SHA-256 of their user
-id as `$user_id` and `distinct_id`. The id itself never leaves the browser.
+While someone is signed in, an event also carries `user_hash`, the SHA-256
+of their user id, which Mixpanel receives as `$user_id` and `distinct_id`.
+The id itself never leaves the browser.
 It is the value the CLI sends for a run that holds a sign-in
 ([ADR 096](../../../../docs/adrs/096-shared-analytics-identifier.md)), so
 Mixpanel can follow one person from the CLI into the console. Product accepted this for
