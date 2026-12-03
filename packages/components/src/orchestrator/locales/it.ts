@@ -100,6 +100,45 @@ export const it: Locale = {
   "done.title": "Sei connesso",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
+  // without one the scope or the group itself is shown. Each API defines its
+  // own scopes, so their lines come from the app that asks for consent to it
+  // (its `locales`), not from here.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "Autorizza {client}",
+  "consent.description":
+    "Questa app chiede di agire per tuo conto. Controlla chi lo chiede prima di consentire.",
+  "consent.client": "App",
+  "consent.document": "Nome pubblicato da",
+  "consent.redirect": "Ti riporta a",
+  "consent.loopback_warning":
+    "La risposta va a un programma sul tuo dispositivo. Qualsiasi programma può usare il nome di questa app: consenti solo se hai avviato tu questo accesso.",
+  "consent.resource": "Chiede l'accesso a",
+  "consent.scopes": "Autorizzazioni",
+  "consent.no_scopes": "Nient'altro che farti accedere.",
+  "consent.access.read": "Vedere",
+  "consent.access.change": "Creare e modificare",
+  "consent.access.delete": "Eliminare",
+  "consent.count": "{granted} di {requested}",
+  "consent.details": "Mostra dettagli",
+  "consent.required": "Seleziona almeno un permesso per consentire, oppure rifiuta.",
+  "consent.offline_hint": "Togli la spunta per accedere di nuovo ogni volta che l'accesso scade.",
+  "consent.scope.offline_access": "Restare connesso fino al termine della sessione",
+  "consent.action.accept": "Consenti",
+  "consent.action.deny": "Nega",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "L'app ha bisogno di almeno uno dei permessi che chiede. Scegline uno oppure rifiuta.",
+  "error.auth_request_invalid":
+    "Questa richiesta di accesso è scaduta o è stata aperta in un altro browser. Torna all'app e ricomincia.",
+
   // --- Alias dei nomi step per il flusso login predefinito ---
   "password.title": "Accedi",
   "password.description": "Inserisci la tua password",

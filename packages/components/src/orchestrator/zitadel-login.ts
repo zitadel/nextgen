@@ -17,7 +17,7 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
-import type { ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
+import type { ZlConsent, ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
@@ -34,6 +34,7 @@ import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
+import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -132,6 +133,34 @@ function flowIdFromLocation(): string {
 const FLOW_QUERY_PARAM = "flow";
 
 /**
+ * The query parameter the authorization endpoint sends the browser to the
+ * login page with: the handle of the OAuth authorization request the sign-in
+ * answers.
+ */
+const AUTH_REQUEST_QUERY_PARAM = "auth_request";
+
+/**
+ * The handle of the authorization request this page was opened for, or `""`.
+ * Read from the URL each time it is needed rather than kept from mount: a
+ * restarted flow and a provider's callback both come back to the same URL,
+ * and both still answer the same request.
+ *
+ * The handle is not a capability: the server starts a flow for it only from
+ * the browser that holds the request's cookie, so a handle someone else put
+ * in a link opens nothing.
+ */
+function authRequestFromLocation(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  try {
+    return new URLSearchParams(window.location.search).get(AUTH_REQUEST_QUERY_PARAM) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * The page URL the callback sends the browser back to, with this flow's id
  * in the query so the reload resumes the flow (see {@link flowIdFromLocation}).
  * Set, not appended: a page already carrying `?flow=` from an earlier return
@@ -154,6 +183,11 @@ function clearFlowIdFromLocation(): void {
   url.searchParams.delete(FLOW_QUERY_PARAM);
   history.replaceState(history.state, "", url);
 }
+
+/** API error codes the element words itself, by the text key it shows for each. */
+const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
+  "flow.auth_request_invalid": "error.auth_request_invalid",
+};
 
 /** Autocomplete tokens that mark a field's value as a credential. */
 const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-time-code"];
@@ -837,12 +871,42 @@ export class ZitadelLogin extends ZitadelSurface {
   private async restoreValuesAfterRender(): Promise<void> {
     await this.updateComplete;
     const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
-      "zl-field, zl-select, zl-checkbox, zl-button",
+      "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
     );
     if (atoms) {
       await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
     }
     this.applyValuesToFields();
+    this.syncConsentAllow();
+  }
+
+  /** The consent step's choices of scopes, when the step offers any. */
+  private consentChoices(): ZlConsent[] {
+    if (!this.response?.step.consent) return [];
+    return Array.from(this.shadowRoot?.querySelectorAll<ZlConsent>("zl-consent") ?? []).filter(
+      (consent) => consent.choices.length > 0,
+    );
+  }
+
+  /**
+   * The consent step's choice of scopes, when the step offers one. A template
+   * that renders it more than once keeps the copies in step
+   * ({@link handleAtomEdited}), so the first speaks for all.
+   */
+  private consentChoice(): ZlConsent | null {
+    return this.consentChoices()[0] ?? null;
+  }
+
+  /**
+   * Granting no API scope of a step that offers some is a deny, which has its
+   * own action: allow stays off until the visitor ticks one, and deny is never
+   * held back.
+   */
+  private syncConsentAllow(): void {
+    const consent = this.consentChoice();
+    if (!consent) return;
+    const allow = this.shadowRoot?.querySelector<HTMLElement>('zl-button[action="accept"]');
+    allow?.toggleAttribute("disabled", !consent.allowsGrant);
   }
 
   override render() {
@@ -1043,10 +1107,12 @@ export class ZitadelLogin extends ZitadelSurface {
               "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
           );
         }
+        const authRequest = authRequestFromLocation();
         const request: CreateFlowBody = {
           project_id: cfg.projectId,
           purpose: this.purpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
+          ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
         wire = await apiStartFlow(client, request).catch((error: unknown) => {
           throw describeStartError(error, request);
@@ -1304,31 +1370,48 @@ export class ZitadelLogin extends ZitadelSurface {
     );
 
     if (typeof window === "undefined") return;
+    const handoffToken = response.handoff_token;
     if (behavior === "redirect" && response.redirect_uri) {
-      this.navigateTo(response.redirect_uri);
+      const redirectUri = response.redirect_uri;
+      // The answer to an authorization request carries a code that buys a
+      // token only once the session it is bound to holds the sign-in, so the
+      // handoff is exchanged before the browser leaves for the client. A
+      // refusal carries no handoff and leaves at once. Any other redirect is
+      // the host's own page, which takes the handoff from the event above.
+      if (handoffToken && authRequestFromLocation()) {
+        await this.exchangeThenNavigate(handoffToken, () => redirectUri);
+        return;
+      }
+      this.navigateTo(redirectUri);
       return;
     }
 
-    const handoffToken = response.handoff_token;
     if (behavior === "show" && handoffToken && this.postSignInUrl) {
-      this.loading = true;
-      try {
-        const { project: cfg, client } = resolveApi(
-          this.project,
-          this.projectAttrs,
-          "<zitadel-login>",
-        );
-        await exchangeSession(
-          client,
-          { handoff_token: handoffToken },
-          { project_id: cfg.projectId },
-        );
-        this.navigateTo(this.postSignInTarget());
-      } catch (error) {
-        this.handleTransportError(error);
-      } finally {
-        this.loading = false;
-      }
+      await this.exchangeThenNavigate(handoffToken, () => this.postSignInTarget());
+    }
+  }
+
+  /**
+   * Exchanges the handoff for the session, then sends the browser to
+   * `target`: always in that order, since the page it lands on, or the code
+   * it carries there, is good only once the session holds the sign-in. A
+   * failed exchange is reported and the browser stays. `target` is read after
+   * the exchange.
+   */
+  private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
+    this.loading = true;
+    try {
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
+      await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      this.navigateTo(target());
+    } catch (error) {
+      this.handleTransportError(error);
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -1404,6 +1487,7 @@ export class ZitadelLogin extends ZitadelSurface {
       // preview renders none at all: the atom starts its ceremony on connect.
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
+      consent: step.consent ?? null,
       messages:
         notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),
@@ -1562,6 +1646,12 @@ export class ZitadelLogin extends ZitadelSurface {
       if (f.type === "select" && !isAllowedSelectValue(f, value)) continue;
       fields[f.name] = f.type === "date_time" ? localDateTimeToRfc3339(value) : value;
     }
+    // The consent step has no fields: an allow names the granted scopes,
+    // as a list, under `scopes`.
+    const consent = this.consentChoice();
+    if (consent) {
+      fields[CONSENT_SCOPES_FIELD] = consent.formValue.split(" ").filter(Boolean);
+    }
     return fields;
   }
 
@@ -1614,9 +1704,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * in the detail. Also clears stale errors on the edited field.
    */
   private handleAtomEdited = (event: CustomEvent<{ name?: string }>): void => {
+    const atom = event.target;
+    // The consent step's choice, named or not: every copy of it shows the
+    // same grant, and allow follows it.
+    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
+      const edited = atom as ZlConsent;
+      for (const copy of this.consentChoices()) {
+        if (copy !== edited && copy.formValue !== edited.formValue) {
+          copy.formValue = edited.formValue;
+        }
+      }
+      this.syncConsentAllow();
+    }
     const name = event.detail?.name;
     if (!name) return;
-    const atom = event.target;
     if (atom instanceof HTMLElement && isFieldAtom(atom)) {
       this.formValues = { ...this.formValues, [name]: atom.formValue };
     }
@@ -1649,9 +1750,10 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
     // attribute value instead of interpolating into a CSS selector.
-    for (const field of root.querySelectorAll<HTMLElement & { invalid?: boolean; error?: string }>(
-      "zl-field",
-    )) {
+    for (const field of this.fieldAtoms() as (FieldAtom & {
+      invalid?: boolean;
+      error?: string;
+    })[]) {
       if (field.getAttribute("name") !== fieldName || !field.invalid) continue;
       field.invalid = false;
       field.error = "";
@@ -1725,6 +1827,15 @@ export class ZitadelLogin extends ZitadelSurface {
     const submitter = event.submitter as HTMLElement | null;
     const explicit = submitter?.getAttribute?.("action") ?? null;
     const action = explicit ?? this.findPrimaryAction();
+    // Enter reaches here past a disabled allow: granting no API scope is a
+    // deny, and the server refuses it as an allow. The visitor is taken to
+    // the choice, which says why, rather than left with a key that did
+    // nothing.
+    const consent = this.consentChoice();
+    if (action === "accept" && consent?.allowsGrant === false) {
+      void consent.showChoice();
+      return;
+    }
     void this.submit(action);
   };
 
@@ -1806,6 +1917,14 @@ export class ZitadelLogin extends ZitadelSurface {
   private moveFocusToFirstField(fieldsOnly = false): void {
     const root = this.shadowRoot;
     if (!root) return;
+    // The consent step puts focus on what is asked, never on a button: the
+    // Enter that sent the password must not also be the one that lets a
+    // client in. `<zl-consent>` takes the focus on its summary.
+    const consent = root.querySelector<HTMLElement>("zl-consent");
+    if (consent) {
+      if (!fieldsOnly) consent.focus();
+      return;
+    }
     const focusables = fieldsOnly
       ? this.fieldAtoms()
       : Array.from(
@@ -1992,6 +2111,12 @@ export class ZitadelLogin extends ZitadelSurface {
         await this.keepSignupForm(error, code, challengeResponse !== undefined);
         return;
       }
+      // The server refused the grant, which leaves its consent step standing:
+      // say why on it, and the visitor chooses again or denies.
+      if (code === "flow.consent_scopes_invalid" && this.response?.step.consent) {
+        await this.keepConsentStep(error);
+        return;
+      }
       this.handleTransportError(error);
     } finally {
       this.signupSolve = undefined;
@@ -2040,6 +2165,20 @@ export class ZitadelLogin extends ZitadelSurface {
     const step = { ...base.step, error: key };
     if (ceremony) delete step.challenge;
     await this.applyResponse({ ...base, step });
+    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  }
+
+  /**
+   * Keep the consent step the server refused a grant on
+   * (`flow.consent_scopes_invalid`), with the reason as its error. The
+   * visitor's choice stays as it was.
+   */
+  private async keepConsentStep(error: unknown): Promise<void> {
+    const current = this.response;
+    if (!current) return;
+    console.warn("[zitadel-login] consent grant refused:", error);
+    const key = "error.consent_scopes_invalid";
+    await this.applyResponse({ ...current, step: { ...current.step, error: key } });
     emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
   }
 
@@ -2125,13 +2264,24 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
+   * The words for an error the visitor can act on, in their language, or
+   * `undefined` to show what the server said. The server's own message for a
+   * sign-in link that is not this browser's to use says what happened; the
+   * visitor also needs to know what to do next.
+   */
+  private knownErrorText(error: unknown): string | undefined {
+    const key = KNOWN_ERROR_TEXT_KEYS[apiErrorCode(error) ?? ""];
+    return key ? this.resolveLocale()[key] : undefined;
+  }
+
+  /**
    * Logs an error and announces it with `zitadel-flow-error`.
    *
    * @param error - What was thrown.
    * @returns The message shown for it.
    */
   private reportError(error: unknown): string {
-    const message = errorMessage(error);
+    const message = this.knownErrorText(error) ?? errorMessage(error);
     console.error("[zitadel-login]", error);
     emit(this, "zitadel-flow-error", { message });
     return message;
@@ -2203,7 +2353,7 @@ export type LoginPreviewState = (typeof LOGIN_PREVIEW_STATES)[number];
  * without one renders it as `default`.
  */
 export function loginPreviewStatesFor(step: CreateFlow201Step): LoginPreviewState[] {
-  const flaggable = requiredFieldNames(step).length > 0;
+  const flaggable = fieldRuleErrorKeys(step, new Map()).length > 0;
   return LOGIN_PREVIEW_STATES.filter((state) => state !== "validation_error" || flaggable);
 }
 
@@ -2239,36 +2389,26 @@ function previewResponse(
   // banner.
   const error =
     state === "validation_error"
-      ? requiredFieldNames(base.step)
-          .map((name) => `error.${name}_required`)
-          .join("; ")
+      ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
 }
 
 /**
- * Names of the step's `required` fields. A checkbox always submits a real
- * boolean (`false` when unticked), so it is never required in this sense; a
- * must-accept boolean is enforced by the schema (`const: true`), not here.
- */
-function requiredFieldNames(step: CreateFlow201Step): string[] {
-  return (step.fields ?? [])
-    .filter((field) => field.type !== "checkbox" && field.required)
-    .map((field) => field.name);
-}
-
-/**
  * The error keys `values` earn against `step`'s required fields and length
  * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox not at all, since the server
- * applies no string rules to a boolean.
+ * judged only by `required`, and a checkbox only by whether the schema pins
+ * it to `const: true`, since the server applies no string rules to a boolean.
  */
 function fieldRuleErrorKeys(
   step: CreateFlow201Step,
   values: ReadonlyMap<string, string>,
 ): string[] {
   return (step.fields ?? []).flatMap((field) => {
-    if (field.type === "checkbox") return [];
+    if (field.type === "checkbox") {
+      const unticked = field.validation?.const === true && !values.get(field.name);
+      return unticked ? [`error.${field.name}_required`] : [];
+    }
     const value = values.get(field.name) ?? "";
     if (value === "") return field.required ? [`error.${field.name}_required`] : [];
     // A password is measured after NFC normalization, as the server and

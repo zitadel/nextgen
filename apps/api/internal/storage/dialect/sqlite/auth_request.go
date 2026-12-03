@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id`
+	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt`
 	authRequestColumns       = createAuthRequestColumns + `, code_hash, user_id, session_id, code_expires_at`
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
-	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?` +
+	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
 	redeemAuthRequestCodeStmt = `DELETE FROM auth_requests WHERE project_id = ? AND code_hash = ? RETURNING ` + authRequestColumns
 )
@@ -54,6 +54,8 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		now,
 		request.ExpiresAt.UnixNano(),
 		authattempt.EmptyStringArg(request.CorrelationID),
+		authattempt.EmptyStringArg(request.Resource),
+		authattempt.EmptyStringArg(request.Prompt),
 	); err != nil {
 		return wrapError(err)
 	}
@@ -77,11 +79,20 @@ func (s authRequestStatements) GetAuthRequest(ctx context.Context, projectID, id
 
 // SetAuthRequestCode implements [service.AuthRequestStatements].
 func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error {
+	scopes := request.Scopes
+	if scopes == nil {
+		scopes = []string{}
+	}
+	encoded, err := encodeJSON(scopes)
+	if err != nil {
+		return wrapError(err)
+	}
 	n, err := execAffected(ctx, s.client, setAuthRequestCodeStmt,
 		request.CodeHash,
 		request.UserID,
 		request.SessionID,
 		nullUnixNano(request.CodeExpiresAt),
+		encoded,
 		request.ProjectID,
 		request.ID,
 		now.UnixNano(),
@@ -116,7 +127,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		createdNano                 int64
 		expiresNano                 int64
 		codeHash, userID, sessionID sql.NullString
-		correlationID               sql.NullString
+		correlationID, resource     sql.NullString
+		prompt                      sql.NullString
 		codeExpiresNano             sql.NullInt64
 	)
 	if err := rows.Scan(
@@ -134,6 +146,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		&createdNano,
 		&expiresNano,
 		&correlationID,
+		&resource,
+		&prompt,
 		&codeHash,
 		&userID,
 		&sessionID,
@@ -151,6 +165,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	request.UserID = userID.String
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String
+	request.Resource = resource.String
+	request.Prompt = prompt.String
 	if codeExpiresNano.Valid {
 		request.CodeExpiresAt = new(timeFromUnixNano(codeExpiresNano.Int64))
 	}

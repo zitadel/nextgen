@@ -26,63 +26,66 @@ Usage
 Run a command below. Use \`zitadel <command> --help\` to see its options.
 
 Getting started
-  setup            Create a Zitadel project and scaffold local auth
-  claim            Claim this project to make it permanent
-  doctor           Verify local runtime and project state
-  skills           Give coding agents the Zitadel skills
-  tests            Add end-to-end tests of the sign-in
+  setup                  Create a Zitadel project and scaffold local auth
+  claim                  Claim this project to make it permanent
+  doctor                 Verify local runtime and project state
+  skills                 Give coding agents the Zitadel skills
+  tests                  Add end-to-end tests of the sign-in
 
 Local server
-  start            Start a local Zitadel server
-  stop             Stop the local Zitadel server
-  status           Summarize the local Zitadel server and project state
-  logs             Show local Zitadel server logs
-  console          Open the console of the server the project uses
-  reset            Delete the local Zitadel server runtime and data
-  eject            Remove managed files and local Zitadel state
+  start                  Start a local Zitadel server
+  stop                   Stop the local Zitadel server
+  status                 Summarize the local Zitadel server and project state
+  logs                   Show local Zitadel server logs
+  console                Open the console of the server the project uses
+  reset                  Delete the local Zitadel server runtime and data
+  eject                  Remove managed files and local Zitadel state
 
 Users and access
-  user             Create and manage users
-  team             Create and manage teams
-  grant            Manage access grants
-  session          View and revoke sessions
-  invitation       Invite people into the project with a link
+  user                   Create and manage users
+  team                   Create and manage teams
+  grant                  Manage access grants
+  session                View and revoke sessions
+  invitation             Invite people into the project with a link
+  login                  Sign in to a Zitadel server as yourself, in the browser
+  personal-access-token  Create, list and revoke your personal access tokens
+  logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
-  auth-method      Configure how users sign in
-  idp              Manage identity provider connections
-  schema           View user schemas
-  branding         Manage the login branding
-  flow-definition  View login flows
-  policy           View and test policies
-  application      Create and view applications
+  auth-method            Configure how users sign in
+  idp                    Manage identity provider connections
+  schema                 View user schemas
+  branding               Manage the login branding
+  flow-definition        View login flows
+  policy                 View and test policies
+  application            Create and view applications
 
 Project settings
-  project          View and update projects
-  env              Show and bind environments
-  origin           Manage the project's allowed origins
-  variable         Manage project variables
-  upgrade          Upgrade this project to the latest Zitadel release
-  settings         Change the project's protocol settings
+  project                View and update projects
+  env                    Show and bind environments
+  origin                 Manage the project's allowed origins
+  variable               Manage project variables
+  upgrade                Upgrade this project to the latest Zitadel release
+  settings               Change the project's protocol settings
 
 Releases
-  deploy           Apply your local configuration to Zitadel
-  preview          Deploy and manage pull-request preview URLs
-  pull             Rebuild your .zitadel/ files from a release
-  release          Build and manage releases
-  deployment       Deploy releases and roll them back
+  deploy                 Apply your local configuration to Zitadel
+  preview                Deploy and manage pull-request preview URLs
+  pull                   Rebuild your .zitadel/ files from a release
+  release                Build and manage releases
+  deployment             Deploy releases and roll them back
 
 API and events
-  event            View events
-  api              Call any operation of the Zitadel API
-  resources        List the resources this CLI manages
+  event                  View events
+  api                    Call any operation of the Zitadel API
+  resources              List the resources this CLI manages
 
 CLI
-  commands         List all zitadel commands
-  search           Search for a command
-  autocomplete     Display autocomplete installation instructions
-  version          Show the CLI version
-  which            Show which plugin a command is in
+  commands               List all zitadel commands
+  search                 Search for a command
+  autocomplete           Display autocomplete installation instructions
+  version                Show the CLI version
+  which                  Show which plugin a command is in
 
 Flags
   -h, --help  Show help for command

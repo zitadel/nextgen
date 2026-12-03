@@ -56,6 +56,12 @@ type SetPasswordInput struct {
 	// administrator must not learn whether a guess matches an old one. No
 	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
+	// NewUser is true when the set is part of creating the user, who does not
+	// exist when the password is checked.
+	NewUser bool
+	// EarlyCheck is true for a check ahead of the set itself, which checks
+	// again: its decision is not recorded.
+	EarlyCheck bool
 }
 
 type GetUserInput struct {
@@ -74,6 +80,11 @@ type PatchUserInput struct {
 	Attributes map[string]any
 	// DryRun answers what the patch would answer now and writes nothing.
 	DryRun bool
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by (domain.IdentifierChanged), a dry run
+	// included; its error refuses the patch (ADR 094 §4). It runs outside
+	// the write's transaction, with the state the patch was computed from.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type PatchMyUserInput struct {
@@ -212,6 +223,21 @@ type userService struct {
 	// builtinBases lets a filter on a built-in schema's `$id` match the users
 	// stored under any of its bases, the way schemaStore resolves one.
 	builtinBases domain.BuiltinSchemaBases
+	// tokenProjectID is the project whose people hold personal access
+	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
+	tokenProjectID string
+}
+
+// UserServiceOption configures what NewUserService builds.
+type UserServiceOption func(*userService)
+
+// WithPersonalAccessTokenProject names the project whose people hold
+// personal access tokens, the platform project (ADR 095 §1): setting a
+// password there ends the person's tokens (§3). Without it no password set
+// ends any, and none costs the delete: on Spanner that delete has no named
+// index on a token's user to hold it to that person's rows.
+func WithPersonalAccessTokenProject(projectID string) UserServiceOption {
+	return func(s *userService) { s.tokenProjectID = projectID }
 }
 
 // NewUserService returns the interface rather than *userService, deliberately
@@ -227,8 +253,9 @@ func NewUserService(
 	passwords PasswordGate,
 	refs UserRefResolver,
 	builtinBases domain.BuiltinSchemaBases,
+	opts ...UserServiceOption,
 ) UserService {
-	return &userService{
+	s := &userService{
 		v2Pool:       v2Pool,
 		schemaStore:  schemaStore,
 		hashers:      hashers,
@@ -236,6 +263,10 @@ func NewUserService(
 		refs:         refs,
 		builtinBases: builtinBases,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (err error) {
@@ -243,6 +274,11 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
+		// Every password set runs through here, whoever built its action, so
+		// this is where it learns whose tokens a new password ends.
+		if setPassword, ok := action.(*SetPasswordUserAction); ok {
+			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -282,6 +318,15 @@ func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ 
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
+		// The project's access check ran first, so the one reference a
+		// create can miss is the team: a membership's team is one of the
+		// user's own project, which the cover check relies on (ADR 094 §7).
+		// Spanner can report it at commit, so it is read here, not at the
+		// insert.
+		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok && input.TeamID != nil {
+			return nil, domain.ErrUserInvalid().WithParent(err).
+				WithMessage("team_id names no team of this project. Use the id of a team of the project the user is created in.")
+		}
 		unique, ok := errors.AsType[*database.UniqueError](err)
 		if !ok {
 			return nil, err
@@ -1116,7 +1161,9 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	defer end(&err)
 
 	action := NewSetUserPasswordAction(input, s.hashers, s.passwords)
-	return s.ApplyActions(ctx, action)
+	// A password set for the person by someone else is how they get back an
+	// account they lost: what they consented to before ends with it.
+	return s.ApplyActions(ctx, action, &endConsentsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1373,8 +1420,9 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 
 	// Compare rows, not spellings: the store resolves a built-in schema named
 	// under another base to the row the user may already be stored under.
+	currentSchema := targetSchema
 	if targetSchema.URL != user.SchemaURL {
-		currentSchema, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
+		currentSchema, err = o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to get the user's current schema from database")
 		}
@@ -1392,7 +1440,14 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 		AttributesPatch:        o.Attributes,
 		StoredUniqueTeamScopes: storedScopes,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if o.IdentifierChange != nil &&
+		domain.IdentifierChanged(currentSchema.Schema, targetSchema.Schema, user.Attributes, o.patch.Attributes.Attributes()) {
+		return o.IdentifierChange(ctx)
+	}
+	return nil
 }
 
 func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error {
@@ -1436,6 +1491,16 @@ type SetPasswordUserAction struct {
 
 	hash  string
 	check PasswordCheck
+	// tokenProjectID is the project whose people hold personal access
+	// tokens; [userService.ApplyActions] sets it.
+	tokenProjectID string
+}
+
+// EndPersonalAccessTokensIn names the project whose people hold personal
+// access tokens: a password set for a user of that project, other than their
+// creation, ends their tokens in its transaction (ADR 095 §3).
+func (o *SetPasswordUserAction) EndPersonalAccessTokensIn(projectID string) {
+	o.tokenProjectID = projectID
 }
 
 func NewSetUserPasswordAction(input SetPasswordInput, hashers ProjectHasherResolver, gate PasswordGate) *SetPasswordUserAction {
@@ -1486,6 +1551,16 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	}
 	if err := o.checkReplacedPassword(ctx, stmts); err != nil {
 		return err
+	}
+	// A new password is what a person, or an administrator for them, sets
+	// when they fear someone else got in. A personal access token created in
+	// the meantime must not outlive that (ADR 095 §3). A user being created
+	// holds none, and neither does anyone outside the project whose people
+	// hold them.
+	if !o.NewUser && o.tokenProjectID != "" && o.ProjectID == o.tokenProjectID {
+		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonPasswordSet, time.Now().UTC()); err != nil {
+			return err
+		}
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,
@@ -1553,7 +1628,7 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	// so there is no owner to keep. The check runs first: DeleteUserByID
 	// drops the membership edges it reads.
 	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID); err != nil {
+		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
 			return err
 		}
 	}

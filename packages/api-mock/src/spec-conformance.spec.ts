@@ -473,13 +473,15 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   test("GET /console/runtime.json names the project the console signs into", async () => {
     // Not in the OpenAPI spec: the Go server serves it from its root mux
     // (Console ADR 0004 §3). The console's mock dev loop boots on it, so the
-    // path and both fields are the contract. The platform project, so a
-    // console session can complete a claim (see the claim lifecycle below).
+    // path and its fields are the contract. The platform project, so a
+    // console session can complete a claim (see the claim lifecycle below),
+    // and OAuth on, so the console shows the issuers a release serves.
     const res = await fetch(`${BASE}/console/runtime.json`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       mode: "standalone",
       console_project_id: PLATFORM_PROJECT_ID,
+      oauth_enabled: true,
     });
   });
 
@@ -2310,6 +2312,82 @@ describe("api-mock releases and deployments", () => {
     expect(listed.policies).toEqual([]);
   });
 
+  test("evaluates a client admission policy as the OAuth server would, fetching nothing", async () => {
+    const project = await newProject("policy-evaluate-client");
+    const evaluate = (body: object): Promise<Response> =>
+      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ operation: "auth.client.admit", ...body }),
+      });
+    const decision = async (hosts: string[] | undefined, client_id: string): Promise<unknown> => {
+      const config = hosts === undefined ? {} : { document_hosts: hosts };
+      return (await evaluate({ config, input: { client_id } })).json();
+    };
+    const named = ["client.example.com", "agent.example.org:8443"];
+    const client = "https://client.example.com/oauth/client-metadata.json";
+
+    expect(await decision(named, client)).toEqual({ allowed: true });
+    expect(await decision(named, "https://agent.example.org:8443/client.json")).toEqual({
+      allowed: true,
+    });
+    expect(await decision(undefined, "https://other.example.com/client.json")).toEqual({
+      allowed: true,
+    });
+    for (const refused of [
+      "https://other.example.com/client.json",
+      // A host is matched whole, with the port its client IDs name.
+      "https://sub.client.example.com/client.json",
+      "https://agent.example.org/client.json",
+    ]) {
+      expect(await decision(named, refused), refused).toEqual({
+        allowed: false,
+        code: "clientdoc.not_admitted",
+      });
+    }
+    // No host named admits none.
+    expect(await decision([], client)).toEqual({ allowed: false, code: "clientdoc.not_admitted" });
+    // A default port a client ID spells out is part of its host, as on the
+    // server, which compares the host as written.
+    const spelled = ["client.example.com:443"];
+    expect(await decision(spelled, "https://client.example.com:443/client.json")).toEqual({
+      allowed: true,
+    });
+    expect(await decision(spelled, client)).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
+    expect(await decision(named, "https://client.example.com:443/client.json")).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
+    for (const noDocumentUrl of [
+      "http://client.example.com/client.json",
+      "https://client.example.com",
+      "https://Client.example.com/client.json",
+      "https://client.example.com/client.json#fragment",
+      "client_1",
+    ]) {
+      expect(await decision(named, noDocumentUrl), noDocumentUrl).toEqual({
+        allowed: false,
+        code: "clientdoc.invalid",
+      });
+    }
+
+    for (const malformed of [
+      { config: { hosts: named }, input: { client_id: client } },
+      { config: { document_hosts: ["https://client.example.com"] }, input: { client_id: client } },
+      { config: { document_hosts: ["Client.example.com"] }, input: { client_id: client } },
+      { config: { document_hosts: [client, client] }, input: { client_id: client } },
+      { config: { document_hosts: named }, input: { host: "client.example.com" } },
+      { config: { document_hosts: named }, input: { client_id: client, facts: {} } },
+    ]) {
+      const res = await evaluate(malformed);
+      expect(res.status, JSON.stringify(malformed)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
+    }
+  });
+
   test("builds a release whose bundle carries a policy, revising it only when it changes", async () => {
     const project = await newProject("release-build-policies");
     const policy = (min_length: number) => ({
@@ -3825,6 +3903,46 @@ describe("api-mock error paths — each refusal a handler names", () => {
       );
     });
 
+    test.each([
+      ["a path", "/dashboard"],
+      ["an absolute URL on the request origin", `${BASE}/dashboard?tab=1`],
+    ])("starts a flow whose redirect_uri is %s", async (_title, redirectUri) => {
+      const res = await send(
+        "POST",
+        "/flows",
+        { purpose: "login", project_id: "proj_error_paths", redirect_uri: redirectUri },
+        { origin: BASE },
+      );
+      expect(res.status).toBe(201);
+    });
+
+    test.each([
+      ["on another site", { redirect_uri: "https://evil.example/login" }, { origin: BASE }],
+      ["naming another host with //", { redirect_uri: "//evil.example/login" }, { origin: BASE }],
+      ["without a request origin", { redirect_uri: `${BASE}/dashboard` }, {}],
+      [
+        "whose host leaves out the origin's explicit default port",
+        { redirect_uri: "https://app.test/dashboard" },
+        { origin: "https://app.test:443" },
+      ],
+      [
+        "sent with auth_request_id",
+        { redirect_uri: `${BASE}/dashboard`, auth_request_id: "authreq_1" },
+        { origin: BASE },
+      ],
+    ])("refuses a redirect_uri %s", async (_title, fields, headers) => {
+      await expectRefusal(
+        await send(
+          "POST",
+          "/flows",
+          { purpose: "login", project_id: "proj_error_paths", ...fields },
+          headers,
+        ),
+        400,
+        "req.invalid",
+      );
+    });
+
     test("refuses a sign-up without its proof of work", async () => {
       const flow = await start("register");
       const password = (await (
@@ -3897,6 +4015,87 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(res.status).toBe(400);
       expect(((await res.json()) as { step: { error: string } }).step.error).toBe(
         "error.invalid_credentials",
+      );
+    });
+
+    test("answers an authorization request through the consent step, and refuses a handle nobody opened", async () => {
+      mock.openAuthRequest({
+        id: "authreq_in_process",
+        client: { client_id: "client_reports", name: "Acme Reports" },
+        redirect_uri: "https://reports.acme.example/callback",
+        state: "state-1",
+        resource: "https://zitadel.example/api/v1/mcp",
+        scopes: ["user.read"],
+      });
+      const start = await call("POST", "/flows", {
+        purpose: "login",
+        project_id: "proj_in_process",
+        auth_request_id: "authreq_in_process",
+      });
+      expect(start.status).toBe(201);
+      let flow = (await start.json()) as {
+        id: string;
+        session_token: string;
+        redirect_uri?: string;
+        step: { name: string };
+      };
+      for (const fields of [
+        { email: "in-process@example.com" },
+        { [PASSWORD_FIELD]: "hunter2-hunter2" },
+      ]) {
+        const res = await call("POST", `/flows/${flow.id}/submit`, {
+          session_token: flow.session_token,
+          action: "submit",
+          fields,
+        });
+        expect(res.status).toBe(200);
+        flow = (await res.json()) as typeof flow;
+      }
+      expect(flow.step.name).toBe("consent");
+      expect((await call("GET", `/flows/${flow.id}`)).status).toBe(200);
+
+      // An allow that grants what the request did not ask for is refused,
+      // and the step stays.
+      await expectRefusal(
+        await call("POST", `/flows/${flow.id}/submit`, {
+          session_token: flow.session_token,
+          action: "accept",
+          fields: { scopes: ["user.read", "user.delete"] },
+        }),
+        400,
+        "flow.consent_scopes_invalid",
+      );
+
+      // An allow must name what it grants when the request asks for an API
+      // scope.
+      await expectRefusal(
+        await call("POST", `/flows/${flow.id}/submit`, {
+          session_token: flow.session_token,
+          action: "accept",
+          fields: {},
+        }),
+        400,
+        "flow.consent_scopes_invalid",
+      );
+
+      const answered = await call("POST", `/flows/${flow.id}/submit`, {
+        session_token: flow.session_token,
+        action: "accept",
+        fields: { scopes: ["user.read"] },
+      });
+      expect(answered.status).toBe(200);
+      flow = (await answered.json()) as typeof flow;
+      expect(flow.step.name).toBe("done");
+      expect(flow.redirect_uri).toContain("https://reports.acme.example/callback?code=");
+
+      await expectRefusal(
+        await call("POST", "/flows", {
+          purpose: "login",
+          project_id: "proj_in_process",
+          auth_request_id: "authreq_of_nobody",
+        }),
+        400,
+        "flow.auth_request_invalid",
       );
     });
 
@@ -4817,6 +5016,92 @@ describe("api-mock teams, users and grants", () => {
         return grant.team;
       }),
     ).toEqual([{ team_id: teamId, name: "Support" }]);
+  });
+});
+
+describe("api-mock personal access tokens", () => {
+  const PATS = `${API}/users/me/personal_access_tokens`;
+
+  /** A request with `bearer` as the person's credential. */
+  const as = (bearer: string, init: RequestInit = {}): RequestInit => ({
+    ...init,
+    headers: {
+      authorization: `Bearer ${bearer}`,
+      "content-type": "application/json",
+      ...init.headers,
+    },
+  });
+
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+  const create = (bearer: string, body: Record<string, unknown> = {}) =>
+    fetch(
+      PATS,
+      as(bearer, {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Deploy from CI",
+          scopes: ["project.read"],
+          expires_at: inDays(30),
+          ...body,
+        }),
+      }),
+    );
+
+  test("creates one with its token, shown once, and lists it without", async () => {
+    const created = (await (await create("person_a")).json()) as { id: string; token: string };
+
+    const listed = (await (await fetch(PATS, as("person_a"))).json()) as {
+      personal_access_tokens: Record<string, unknown>[];
+    };
+
+    expect({
+      token: created.token,
+      listed: listed.personal_access_tokens.map((token) => [token.id, "token" in token]),
+    }).toEqual({ token: expect.stringMatching(/^zpat_/), listed: [[created.id, false]] });
+  });
+
+  test("lists and revokes only the caller's own", async () => {
+    const theirs = (await (await create("person_b")).json()) as { id: string };
+
+    const revoked = await fetch(`${PATS}/${theirs.id}`, as("person_c", { method: "DELETE" }));
+    const listed = (await (await fetch(PATS, as("person_c"))).json()) as {
+      personal_access_tokens: unknown[];
+    };
+
+    expect([revoked.status, listed.personal_access_tokens]).toEqual([404, []]);
+  });
+
+  test("revokes one, after which it is not listed", async () => {
+    const created = (await (await create("person_d")).json()) as { id: string };
+
+    const revoked = await fetch(`${PATS}/${created.id}`, as("person_d", { method: "DELETE" }));
+    const listed = (await (await fetch(PATS, as("person_d"))).json()) as {
+      personal_access_tokens: unknown[];
+    };
+
+    expect([revoked.status, listed.personal_access_tokens]).toEqual([204, []]);
+  });
+
+  test.each([
+    ["an expiry past 90 days", { expires_at: inDays(91) }],
+    ["the create scope", { scopes: ["personal_access_token.create"] }],
+  ])("refuses %s", async (_, body) => {
+    const res = await create("person_e", body);
+
+    expect(res.status).toBe(400);
+  });
+
+  test("refuses a PAT creating a PAT", async () => {
+    const res = await create("zpat_abc_def");
+
+    expect(res.status).toBe(401);
+  });
+
+  test("refuses a request without a credential", async () => {
+    const res = await fetch(PATS);
+
+    expect(res.status).toBe(401);
   });
 });
 

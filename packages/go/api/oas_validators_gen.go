@@ -567,6 +567,8 @@ func (s ApplicationClientSecretRotatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -712,6 +714,8 @@ func (s ApplicationCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -915,6 +919,8 @@ func (s ApplicationUpdatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1072,6 +1078,8 @@ func (s AuthAttemptCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1208,6 +1216,8 @@ func (s AuthAttemptHandedOffEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1517,6 +1527,8 @@ func (s AuthCheckFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1653,6 +1665,8 @@ func (s AuthCheckSucceededEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1791,6 +1805,8 @@ func (s AuthFactorPasskeyEnrolledEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1927,6 +1943,8 @@ func (s AuthFactorPasswordSetEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2095,6 +2113,8 @@ func (s AuthRequestCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2243,6 +2263,8 @@ func (s AuthRequestExchangeFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2299,6 +2321,8 @@ func (s AuthRequestExchangeFailedPayloadReason) Validate() error {
 	case "code_verifier_invalid":
 		return nil
 	case "code_verifier_unexpected":
+		return nil
+	case "resource_mismatch":
 		return nil
 	case "release_revoked":
 		return nil
@@ -2427,6 +2451,8 @@ func (s AuthSSOAuthorizationFailedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2565,6 +2591,8 @@ func (s AuthSSOExchangeFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2702,6 +2730,8 @@ func (s AuthSSOExchangeSucceededEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2804,6 +2834,17 @@ func (s *AuthTokenIssuedEvent) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Payload.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "payload",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2839,6 +2880,8 @@ func (s AuthTokenIssuedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2853,6 +2896,45 @@ func (s AuthTokenIssuedEventDelegationType) Validate() error {
 	case "pat_shared":
 		return nil
 	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AuthTokenIssuedPayload) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Type.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AuthTokenIssuedPayloadType) Validate() error {
+	switch s {
+	case "personal_access_token":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2941,6 +3023,17 @@ func (s *AuthTokenRevokedEvent) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Payload.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "payload",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2976,6 +3069,8 @@ func (s AuthTokenRevokedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2990,6 +3085,100 @@ func (s AuthTokenRevokedEventDelegationType) Validate() error {
 	case "pat_shared":
 		return nil
 	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AuthTokenRevokedPayload) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Reason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Type.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Count.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           1,
+					MaxSet:        false,
+					Max:           0,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "count",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AuthTokenRevokedPayloadReason) Validate() error {
+	switch s {
+	case "password_set":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s AuthTokenRevokedPayloadType) Validate() error {
+	switch s {
+	case "personal_access_token":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -3112,6 +3301,8 @@ func (s AuthzGrantedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -3249,6 +3440,8 @@ func (s AuthzRevokedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -3574,6 +3767,8 @@ func (s BrandingCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -4596,6 +4791,277 @@ func (s ClaimStatusResponse) Validate() error {
 	}
 }
 
+func (s *ClientAdmitConfig) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.DocumentHosts == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    64,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.DocumentHosts)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		if err := validate.UniqueItems(s.DocumentHosts); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.DocumentHosts {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(elem)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "document_hosts",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ClientAdmitEvaluateInput) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     255,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.ClientID)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "client_id",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ClientAdmitEvaluateRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Operation.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "operation",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Config.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "config",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Input.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "input",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ClientAdmitEvaluateRequestOperation) Validate() error {
+	switch s {
+	case "auth.client.admit":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *ClientAdmitPolicy) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.RevisionID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "revision_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.ProjectID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "project_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Operation.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "operation",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Config.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "config",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ClientAdmitPolicyInput) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Operation.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "operation",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Config.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "config",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ClientAdmitPolicyInputOperation) Validate() error {
+	switch s {
+	case "auth.client.admit":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ClientAdmitPolicyOperation) Validate() error {
+	switch s {
+	case "auth.client.admit":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CompleteClaimRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -4938,6 +5404,71 @@ func (s ConfigurationBundleSchemasItem) Validate() error {
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
 	}
+}
+
+func (s *Consent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Scopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.DeclinedScopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "declined_scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ConsentID) Validate() error {
+	alias := (string)(s)
+	if err := (validate.String{
+		MinLength:     0,
+		MinLengthSet:  false,
+		MaxLength:     0,
+		MaxLengthSet:  false,
+		Email:         false,
+		Hostname:      false,
+		Regex:         regexMap["^[a-zA-Z0-9_-]+$"],
+		MinNumeric:    0,
+		MinNumericSet: false,
+		MaxNumeric:    0,
+		MaxNumericSet: false,
+	}).Validate(string(alias)); err != nil {
+		return errors.Wrap(err, "string")
+	}
+	return nil
 }
 
 func (s *CreateApplicationRequest) Validate() error {
@@ -5308,6 +5839,36 @@ func (s *CreateFlowRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "schema_version",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.RedirectURI.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     2048,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "redirect_uri",
 			Error: err,
 		})
 	}
@@ -5959,6 +6520,149 @@ func (s CreateInvitationTeamMemberResponseType) Validate() error {
 	}
 }
 
+func (s *CreatePersonalAccessTokenRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     200,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Name)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "name",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Scopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    1,
+			MinLengthSet: true,
+			MaxLength:    100,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Scopes)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		if err := validate.UniqueItems(s.Scopes); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Scopes {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     100,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(elem)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreatePersonalAccessTokenResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Scopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreatePersonalAccessTokenResponseHeaders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Response.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "Response",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *CreateProjectRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -6220,6 +6924,29 @@ func (s *CreateSessionRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "project_id",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreateTeamMembershipRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.UserID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "user_id",
 			Error: err,
 		})
 	}
@@ -6561,6 +7288,8 @@ func (s DeploymentCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -7030,6 +7759,11 @@ func (s *DeploymentVariablesNotSecretDetails) Validate() error {
 
 func (s EvaluatePolicyRequest) Validate() error {
 	switch s.Type {
+	case ClientAdmitEvaluateRequestEvaluatePolicyRequest:
+		if err := s.ClientAdmitEvaluateRequest.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case PasswordSetEvaluateRequestEvaluatePolicyRequest:
 		if err := s.PasswordSetEvaluateRequest.Validate(); err != nil {
 			return err
@@ -7227,6 +7961,16 @@ func (s Event) Validate() error {
 			return err
 		}
 		return nil
+	case PolicyEvaluateAllowedEventEvent:
+		if err := s.PolicyEvaluateAllowedEvent.Validate(); err != nil {
+			return err
+		}
+		return nil
+	case PolicyEvaluateDeniedEventEvent:
+		if err := s.PolicyEvaluateDeniedEvent.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case PolicyUpdatedEventEvent:
 		if err := s.PolicyUpdatedEvent.Validate(); err != nil {
 			return err
@@ -7289,6 +8033,11 @@ func (s Event) Validate() error {
 		return nil
 	case TeamDeactivatedEventEvent:
 		if err := s.TeamDeactivatedEvent.Validate(); err != nil {
+			return err
+		}
+		return nil
+	case TeamMembershipUpdatedEventEvent:
+		if err := s.TeamMembershipUpdatedEvent.Validate(); err != nil {
 			return err
 		}
 		return nil
@@ -7388,6 +8137,8 @@ func (s *EventMetadataAuthorization) Validate() error {
 func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
 	case "platform_operator":
+		return nil
+	case "owning_team_recovery":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -8447,6 +9198,8 @@ func (s FlowSignupChallengeConsumedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -8583,6 +9336,8 @@ func (s FlowSignupChallengeIssuedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -8731,6 +9486,24 @@ func (s *FlowStep) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Consent.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "consent",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -8846,6 +9619,84 @@ func (s FlowStepComplete) Validate() error {
 	case "redirect":
 		return nil
 	case "show":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FlowStepConsent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Scopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Scopes {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FlowStepConsentScopesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Access.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "access",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FlowStepConsentScopesItemAccess) Validate() error {
+	switch s {
+	case "read":
+		return nil
+	case "change":
+		return nil
+	case "delete":
+		return nil
+	case "offline":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -9052,6 +9903,8 @@ func (s FlowdefCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -9189,6 +10042,8 @@ func (s FlowdefDeletedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -9325,6 +10180,8 @@ func (s FlowdefUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10279,6 +11136,8 @@ func (s IdpCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -10426,6 +11285,8 @@ func (s IdpIdentityLinkCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10595,6 +11456,8 @@ func (s IdpUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10783,6 +11646,8 @@ func (s InvitationAcceptedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -11099,6 +11964,8 @@ func (s InvitationCancelledEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -11263,6 +12130,8 @@ func (s InvitationCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -12075,6 +12944,8 @@ func (s InvitationRejectedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -12535,6 +13406,8 @@ func (s ListEventsCategoryItem) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -12729,6 +13602,69 @@ func (s ListInvitationsType) Validate() error {
 	}
 }
 
+func (s *ListMyConsentsResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Consents == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Consents {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "consents",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ListMyConsentsResponseHeaders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Response.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "Response",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *ListMyProjectsResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -12770,6 +13706,69 @@ func (s *ListMyProjectsResponse) Validate() error {
 }
 
 func (s *ListMyProjectsResponseHeaders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Response.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "Response",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ListPersonalAccessTokensResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.PersonalAccessTokens == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.PersonalAccessTokens {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "personal_access_tokens",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ListPersonalAccessTokensResponseHeaders) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}
@@ -13337,6 +14336,8 @@ func (s OAuthSettingsCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -13504,6 +14505,8 @@ func (s OriginAddedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -13686,6 +14689,8 @@ func (s OriginRemovedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -14507,8 +15512,67 @@ func (s PatchUserRequestAttributes) Validate() error {
 	return nil
 }
 
+func (s *PersonalAccessToken) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Scopes == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s PersonalAccessTokenID) Validate() error {
+	alias := (string)(s)
+	if err := (validate.String{
+		MinLength:     0,
+		MinLengthSet:  false,
+		MaxLength:     0,
+		MaxLengthSet:  false,
+		Email:         false,
+		Hostname:      false,
+		Regex:         regexMap["^tkn_[a-zA-Z0-9_-]+$"],
+		MinNumeric:    0,
+		MinNumericSet: false,
+		MaxNumeric:    0,
+		MaxNumericSet: false,
+	}).Validate(string(alias)); err != nil {
+		return errors.Wrap(err, "string")
+	}
+	return nil
+}
+
 func (s Policy) Validate() error {
 	switch s.Type {
+	case ClientAdmitPolicyPolicy:
+		if err := s.ClientAdmitPolicy.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case PasswordSetPolicyPolicy:
 		if err := s.PasswordSetPolicy.Validate(); err != nil {
 			return err
@@ -14641,12 +15705,292 @@ func (s PolicyCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
 }
 
 func (s PolicyCreatedEventDelegationType) Validate() error {
+	switch s {
+	case "direct":
+		return nil
+	case "delegated":
+		return nil
+	case "pat_shared":
+		return nil
+	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *PolicyEvaluateAllowedEvent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ProjectID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "project_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Category.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "category",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ActorType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "actor_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.DelegationType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "delegation_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Metadata.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "metadata",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s PolicyEvaluateAllowedEventActorType) Validate() error {
+	switch s {
+	case "human":
+		return nil
+	case "service":
+		return nil
+	case "system":
+		return nil
+	case "agent":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s PolicyEvaluateAllowedEventCategory) Validate() error {
+	switch s {
+	case "request":
+		return nil
+	case "auth":
+		return nil
+	case "session":
+		return nil
+	case "admin":
+		return nil
+	case "entity":
+		return nil
+	case "signal":
+		return nil
+	case "policy":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s PolicyEvaluateAllowedEventDelegationType) Validate() error {
+	switch s {
+	case "direct":
+		return nil
+	case "delegated":
+		return nil
+	case "pat_shared":
+		return nil
+	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *PolicyEvaluateDeniedEvent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ProjectID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "project_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Category.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "category",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ActorType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "actor_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.DelegationType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "delegation_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Metadata.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "metadata",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s PolicyEvaluateDeniedEventActorType) Validate() error {
+	switch s {
+	case "human":
+		return nil
+	case "service":
+		return nil
+	case "system":
+		return nil
+	case "agent":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s PolicyEvaluateDeniedEventCategory) Validate() error {
+	switch s {
+	case "request":
+		return nil
+	case "auth":
+		return nil
+	case "session":
+		return nil
+	case "admin":
+		return nil
+	case "entity":
+		return nil
+	case "signal":
+		return nil
+	case "policy":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s PolicyEvaluateDeniedEventDelegationType) Validate() error {
 	switch s {
 	case "direct":
 		return nil
@@ -14683,6 +16027,8 @@ func (s PolicyID) Validate() error {
 
 func (s PolicyOperation) Validate() error {
 	switch s {
+	case "auth.client.admit":
+		return nil
 	case "auth.factor.password.set":
 		return nil
 	case "user.create":
@@ -14828,6 +16174,8 @@ func (s PolicyUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15070,6 +16418,8 @@ func (s PreviewRemovedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -15218,6 +16568,8 @@ func (s ProjectCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -15354,6 +16706,8 @@ func (s ProjectDeletedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15892,6 +17246,8 @@ func (s ProjectUpdatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -15946,6 +17302,11 @@ func (s *PublishIdpOK) Validate() error {
 
 func (s PublishPolicyRequest) Validate() error {
 	switch s.Type {
+	case ClientAdmitPolicyInputPublishPolicyRequest:
+		if err := s.ClientAdmitPolicyInput.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case PasswordSetPolicyInputPublishPolicyRequest:
 		if err := s.PasswordSetPolicyInput.Validate(); err != nil {
 			return err
@@ -17009,6 +18370,29 @@ func (s *QuerySessionsResponse) Validate() error {
 	return nil
 }
 
+func (s *QuerySessionsResponseHeaders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Response.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "Response",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *QueryTeamsRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -17675,6 +19059,8 @@ func (s ReleaseCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18038,6 +19424,8 @@ func (s ReleaseRevokedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18287,6 +19675,8 @@ func (s RequestAPIEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -18586,6 +19976,40 @@ func (s *RollbackDeploymentRequest) Validate() error {
 	return nil
 }
 
+func (s *RotateClientSecretRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.PreviousSecrets.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "previous_secrets",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s RotateClientSecretRequestPreviousSecrets) Validate() error {
+	switch s {
+	case "revoke":
+		return nil
+	case "keep_one_day":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *RuntimeGate) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18839,6 +20263,8 @@ func (s SchemaCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19078,6 +20504,45 @@ func (s *SearchResponse) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if s.SearchedProjectIds == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    0,
+			MaxLengthSet: false,
+		}).ValidateLength(len(s.SearchedProjectIds)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		if err := validate.UniqueItems(s.SearchedProjectIds); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.SearchedProjectIds {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "searched_project_ids",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -19275,6 +20740,8 @@ func (s SessionDeletedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19411,6 +20878,8 @@ func (s SessionEstablishedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -19895,6 +21364,8 @@ func (s TeamCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20032,6 +21503,8 @@ func (s TeamDeactivatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20143,6 +21616,230 @@ func (s *TeamLocator) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *TeamMembership) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s TeamMembershipStatus) Validate() error {
+	switch s {
+	case "pending":
+		return nil
+	case "active":
+		return nil
+	case "inactive":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *TeamMembershipUpdatedEvent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ProjectID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "project_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Category.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "category",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ActorType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "actor_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.DelegationType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "delegation_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Metadata.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "metadata",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Payload.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "payload",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s TeamMembershipUpdatedEventActorType) Validate() error {
+	switch s {
+	case "human":
+		return nil
+	case "service":
+		return nil
+	case "system":
+		return nil
+	case "agent":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s TeamMembershipUpdatedEventCategory) Validate() error {
+	switch s {
+	case "request":
+		return nil
+	case "auth":
+		return nil
+	case "session":
+		return nil
+	case "admin":
+		return nil
+	case "entity":
+		return nil
+	case "signal":
+		return nil
+	case "policy":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s TeamMembershipUpdatedEventDelegationType) Validate() error {
+	switch s {
+	case "direct":
+		return nil
+	case "delegated":
+		return nil
+	case "pat_shared":
+		return nil
+	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *TeamMembershipUpdatedPayload) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s TeamMembershipUpdatedPayloadStatus) Validate() error {
+	switch s {
+	case "pending":
+		return nil
+	case "active":
+		return nil
+	case "inactive":
+		return nil
+	case "removed":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *TeamResponse) Validate() error {
@@ -20295,6 +21992,8 @@ func (s TeamUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -20721,6 +22420,8 @@ func (s UserCreateFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20977,6 +22678,8 @@ func (s UserCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -21113,6 +22816,8 @@ func (s UserDeletedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -21744,6 +23449,8 @@ func (s UserUpdatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -22004,6 +23711,8 @@ func (s VariableRemovedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -22223,6 +23932,8 @@ func (s VariableSetEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

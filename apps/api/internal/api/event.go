@@ -2,16 +2,20 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (api.ListEventsRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), eventsAccess, opRead); err != nil {
+	clientVisible, err := h.requireEventsAccess(ctx, string(params.ProjectID))
+	if err != nil {
 		return nil, err
 	}
 
@@ -93,7 +97,7 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 		Events: make([]api.Event, 0, len(result.Events)),
 	}
 	for _, e := range result.Events {
-		item, err := eventToAPI(e)
+		item, err := eventToAPIFor(e, clientVisible)
 		if err != nil {
 			return nil, err
 		}
@@ -106,14 +110,92 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 }
 
 func (h *Handler) GetEvent(ctx context.Context, params api.GetEventParams) (api.GetEventRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), eventsAccess, opRead); err != nil {
+	clientVisible, err := h.requireEventsAccess(ctx, string(params.ProjectID))
+	if err != nil {
 		return nil, err
 	}
 	event, err := h.eventService.Get(ctx, string(params.ProjectID), params.EventID, h.eventsPlatformOperator)
 	if err != nil {
 		return nil, err
 	}
-	return eventToAPI(event)
+	return eventToAPIFor(event, clientVisible)
+}
+
+// requireEventsAccess gates an events read on the project's viewer role and
+// then asks whether the caller also administers the project, who alone is
+// answered the IP and user agent a request came from (ADR 094, escalation
+// path 6: as for sessions). The second Check runs only once the gate allowed,
+// through the gate's resolver, so it adds one statement to a read and none to
+// a refusal.
+func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (clientVisible bool, err error) {
+	if h == nil || h.pool == nil {
+		return false, domain.ErrInternal(errors.New("authz statements not configured"))
+	}
+	stmts := h.pool.Statements()
+	r := resolver.New()
+	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
+	if err != nil {
+		return false, mapCeilingError(err, eventsAccess, opRead, nil)
+	}
+	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
+		return false, err
+	}
+	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
+	if err != nil {
+		return false, err
+	}
+	return admin == resolver.DecisionAllow, nil
+}
+
+// eventToAPIFor is eventToAPI for a caller who may or may not read the IP and
+// user agent a request came from (requireEventsAccess).
+func eventToAPIFor(e *domain.Event, clientVisible bool) (*api.Event, error) {
+	if clientVisible {
+		return eventToAPI(e)
+	}
+	redacted, err := withoutRequestClient(e)
+	if err != nil {
+		return nil, err
+	}
+	return eventToAPI(redacted)
+}
+
+// withoutRequestClient is e with the IP and user agent dropped from its
+// metadata's client, every other key kept as stored.
+func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
+	if len(e.Metadata) == 0 {
+		return e, nil
+	}
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(e.Metadata, &metadata); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to decode event metadata")
+	}
+	raw, ok := metadata["client"]
+	if !ok {
+		return e, nil
+	}
+	var client map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &client); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to decode event metadata")
+	}
+	delete(client, "ip")
+	delete(client, "user_agent")
+	if len(client) == 0 {
+		delete(metadata, "client")
+	} else {
+		encodedClient, err := json.Marshal(client)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to encode event metadata")
+		}
+		metadata["client"] = encodedClient
+	}
+	encoded, err := json.Marshal(metadata)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to encode event metadata")
+	}
+	redacted := *e
+	redacted.Metadata = encoded
+	return &redacted, nil
 }
 
 // eventsPlatformOperator is the events gate's question about a project nobody

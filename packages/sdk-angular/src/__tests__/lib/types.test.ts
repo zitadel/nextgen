@@ -1,4 +1,5 @@
 import type { InputSignalWithTransform, Type } from "@angular/core";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
@@ -8,7 +9,7 @@ import type {
   ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../../lib/types";
 
@@ -89,6 +90,7 @@ const logoutKeys: KeysOf<ZitadelLogoutProps> = {
   postSignOutUrl: true,
   theme: true,
   onSignout: true,
+  onSessionError: true,
 };
 
 const sessionKeys: KeysOf<ZitadelSessionProps> = {
@@ -102,6 +104,7 @@ const sessionKeys: KeysOf<ZitadelSessionProps> = {
   theme: true,
   suppressHeader: true,
   onSignout: true,
+  onSessionError: true,
 };
 
 describe("the exported props types describe what the components accept", () => {

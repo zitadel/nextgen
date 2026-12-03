@@ -14,12 +14,12 @@ import (
 )
 
 const (
-	authRequestColumns    = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id`
+	authRequestColumns    = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id, resource, prompt`
 	createAuthRequestStmt = `INSERT INTO zitadel_nextgen.auth_requests` +
-		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING created_at`
+		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING created_at`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND id = $2`
-	setAuthRequestCodeStmt = `UPDATE zitadel_nextgen.auth_requests SET code_hash = $3, user_id = $4, session_id = $5, code_expires_at = $6` +
+	setAuthRequestCodeStmt = `UPDATE zitadel_nextgen.auth_requests SET code_hash = $3, user_id = $4, session_id = $5, code_expires_at = $6, scopes = $8` +
 		` WHERE project_id = $1 AND id = $2 AND code_hash IS NULL AND expires_at > $7`
 	redeemAuthRequestCodeStmt = `DELETE FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND code_hash = $2 RETURNING ` + authRequestColumns
 )
@@ -54,6 +54,8 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.BindingHash,
 		request.ExpiresAt,
 		authattempt.EmptyStringArg(request.CorrelationID),
+		authattempt.EmptyStringArg(request.Resource),
+		authattempt.EmptyStringArg(request.Prompt),
 	).Scan(&request.CreatedAt); err != nil {
 		return wrapError(err)
 	}
@@ -83,6 +85,7 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 		request.SessionID,
 		request.CodeExpiresAt,
 		now,
+		scopesArg(request.Scopes),
 	)
 	if err != nil {
 		return wrapError(err)
@@ -106,11 +109,21 @@ func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projec
 	return request, nil
 }
 
+// scopesArg is the scopes column's value: never NULL, an empty array for
+// none.
+func scopesArg(scopes []string) []string {
+	if scopes == nil {
+		return []string{}
+	}
+	return scopes
+}
+
 func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 	var (
 		request                     domain.AuthRequest
 		codeHash, userID, sessionID *string
-		correlationID               *string
+		correlationID, resource     *string
+		prompt                      *string
 	)
 	if err := row.Scan(
 		&request.ProjectID,
@@ -131,10 +144,14 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		&sessionID,
 		&request.CodeExpiresAt,
 		&correlationID,
+		&resource,
+		&prompt,
 	); err != nil {
 		return nil, err
 	}
 	request.CorrelationID = gu.Value(correlationID)
+	request.Resource = gu.Value(resource)
+	request.Prompt = gu.Value(prompt)
 	request.CodeHash = gu.Value(codeHash)
 	request.UserID = gu.Value(userID)
 	request.SessionID = gu.Value(sessionID)

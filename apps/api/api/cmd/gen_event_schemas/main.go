@@ -43,12 +43,13 @@ var payloadByEventType = map[string]string{
 	"user.updated":       "user-updated-payload.yaml",
 	"user.deleted":       "empty-event-payload.yaml",
 
-	"team.created":     "team-payload.yaml",
-	"team.updated":     "team-payload.yaml",
-	"team.deactivated": "empty-event-payload.yaml",
+	"team.created":            "team-payload.yaml",
+	"team.updated":            "team-payload.yaml",
+	"team.deactivated":        "empty-event-payload.yaml",
+	"team.membership.updated": "team-membership-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
-	"auth.token.revoked": "empty-event-payload.yaml",
+	"auth.token.revoked": "auth-token-revoked-payload.yaml",
 
 	"session.established": "session-established-payload.yaml",
 	"session.deleted":     "session-deleted-payload.yaml",
@@ -78,6 +79,9 @@ var payloadByEventType = map[string]string{
 
 	"policy.created": "policy-payload.yaml",
 	"policy.updated": "policy-payload.yaml",
+
+	"policy.evaluate.denied":  "policy-decision-payload.yaml",
+	"policy.evaluate.allowed": "policy-decision-payload.yaml",
 
 	"release.created": "release-created-payload.yaml",
 	"release.revoked": "release-revoked-payload.yaml",
@@ -159,10 +163,14 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.updated": {description: "A team was updated. The payload holds the fields that changed, " +
 		"with their new values."},
 	"team.deactivated": {description: "A team was deactivated."},
+	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
+		"The payload's `status` is the membership's new state."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
-		"Those events carry the session's `session_id` and no `entity_id`."},
+		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
+		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"and a payload with the `reason`, the `type` and the `count` of tokens that ended."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted":     {description: "A session was revoked."},
@@ -209,6 +217,14 @@ var webhookByEventType = map[string]webhookDoc{
 	"policy.updated": {description: "A project published a new revision of its policy for an operation. The " +
 		"payload holds the new revision and its settings."},
 
+	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +
+		"that is too short. The payload names the policy revision and the rules that failed. The event is written " +
+		"separately from the refusal and can be missing for one."},
+	"policy.evaluate.allowed": {description: "A project's policy admitted an operation. The event is written when " +
+		"the policy decides: the operation can still fail afterwards, and its own event, joined by `request_id`, " +
+		"says that it happened. Sent only by a server that records every policy decision; by default only refusals " +
+		"are recorded."},
+
 	"release.created": {description: "A release was created. A [release](/docs/concepts/repo-config) is an immutable " +
 		"build of the project's configuration, which a deployment makes live."},
 	"release.revoked": {description: "A release was revoked."},
@@ -218,9 +234,11 @@ var webhookByEventType = map[string]webhookDoc{
 	"application.updated": {description: "An application was revised, through the API or by a release build. " +
 		"The payload holds the new " +
 		"revision, the name when it changed, and the clients the revision added."},
-	"application.client_secret.rotated": {description: "A retry of `publishApplication` (`POST /applications`) with the " +
-		"same `Idempotency-Key` replaced the secrets of the clients the first request created. The payload holds " +
-		"those clients and the application's newest revision."},
+	"application.client_secret.rotated": {description: "A client's secret was replaced: by " +
+		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`), or by a retry " +
+		"of `publishApplication` (`POST /applications`) with the same `Idempotency-Key`, which replaces the secrets of " +
+		"the clients the first request created. The payload holds those clients, the application's newest revision " +
+		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
 	"idp.created": {description: "An identity provider (IdP) connection was created."},
 	"idp.updated": {description: "An IdP connection was revised. The payload holds the new " +

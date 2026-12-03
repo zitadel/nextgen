@@ -105,6 +105,45 @@ export const en: Record<string, string> = {
   "done.title": "You're signed in",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
+  // without one the scope or the group itself is shown. Each API defines its
+  // own scopes, so their lines come from the app that asks for consent to it
+  // (its `locales`), not from here.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "Authorize {client}",
+  "consent.description":
+    "This app is asking to act for you. Check who is asking before you allow it.",
+  "consent.client": "App",
+  "consent.document": "Name published by",
+  "consent.redirect": "Returns you to",
+  "consent.loopback_warning":
+    "This goes to a program on your device. Any program on it can use this app's name, so allow it only if you started this sign-in yourself.",
+  "consent.resource": "Asks for access to",
+  "consent.scopes": "Permissions",
+  "consent.no_scopes": "Nothing beyond signing you in.",
+  "consent.access.read": "View",
+  "consent.access.change": "Create and change",
+  "consent.access.delete": "Delete",
+  "consent.count": "{granted} of {requested}",
+  "consent.details": "Show details",
+  "consent.required": "Tick at least one permission to allow, or deny.",
+  "consent.offline_hint": "Untick it to sign in again each time access runs out.",
+  "consent.scope.offline_access": "Stay connected until your session ends",
+  "consent.action.accept": "Allow",
+  "consent.action.deny": "Deny",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "The app needs at least one of the permissions it asks for. Choose one, or deny.",
+  "error.auth_request_invalid":
+    "This sign-in request has expired or was opened in another browser. Go back to the app and start again.",
+
   // --- Step-name aliases used by the default login flow ---
   "password.title": "Sign in",
   "password.description": "Enter your password",

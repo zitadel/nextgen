@@ -75,6 +75,7 @@ func TestAuthRequestService_Create(t *testing.T) {
 			assert.Equal(t, new("auth_request"), event.EntityType)
 			assert.Equal(t, new("authreq_1"), event.EntityID)
 			assert.JSONEq(t, `{"client_id":"shop"}`, string(event.Payload))
+			assert.Equal(t, "shop", event.ClientID, "the endpoint authenticates no bearer, so the event names the client itself")
 		})
 	}
 }
@@ -87,12 +88,24 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 		sessionID string
 		// deploymentID is the stored request's; the code names it first.
 		deploymentID string
-		getErr       error
-		setErr       error
-		wantErr      error
+		// granted is what the person granted on the consent step, nil when
+		// no consent was asked; wantScopes is what the code is issued for.
+		granted    []string
+		wantScopes []string
+		// codeHash is the stored request's, set when it was answered already.
+		codeHash string
+		getErr   error
+		setErr   error
+		wantErr  error
 	}{
-		{name: "issued", userID: "user_1", sessionID: "sess_1", deploymentID: "dep_1"},
-		{name: "issued_without_deployment", userID: "user_1", sessionID: "sess_1"},
+		{name: "issued", userID: "user_1", sessionID: "sess_1", deploymentID: "dep_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
+		{name: "issued_for_the_granted_scopes", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access", "user.read"}, wantScopes: []string{"user.read", "offline_access"}},
+		{name: "granted_scope_not_requested", userID: "user_1", sessionID: "sess_1", granted: []string{"user.read", "user.delete"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
+		{name: "granted_no_api_scope", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
+		// Another flow answered the request and narrowed its scopes: a second
+		// code is refused as one, not as a grant outside the narrowed scopes.
+		{name: "already_answered", userID: "user_1", sessionID: "sess_1", codeHash: "hash", granted: []string{"user.write"}, wantErr: domain.ErrAuthCodeNotIssued()},
+		{name: "issued_without_deployment", userID: "user_1", sessionID: "sess_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
 		{name: "unknown_request", userID: "user_1", sessionID: "sess_1", getErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrAuthCodeNotIssued()},
 		{name: "read_unavailable", userID: "user_1", sessionID: "sess_1", getErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable()},
 		{name: "read_fails", userID: "user_1", sessionID: "sess_1", getErr: errors.New("boom"), wantErr: domain.ErrInternal(nil)},
@@ -116,9 +129,10 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			if tt.userID != "" && tt.sessionID != "" {
 				pool.EXPECT().Statements().Return(stmts).AnyTimes()
 				stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").
-					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID}, tt.getErr)
+					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: tt.codeHash}, tt.getErr)
 			}
-			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil {
+			refused := errors.Is(tt.wantErr, domain.ErrFlowConsentScopesInvalid()) || tt.codeHash != ""
+			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil && !refused {
 				stmts.EXPECT().SetAuthRequestCode(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, r *domain.AuthRequest, now time.Time) error {
 					stored, storedNow = r, now
 					return tt.setErr
@@ -126,7 +140,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			}
 
 			code, err := service.NewAuthRequestService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).
-				IssueCode(t.Context(), "proj_1", "authreq_1", tt.userID, tt.sessionID)
+				IssueCode(t.Context(), "proj_1", "authreq_1", tt.userID, tt.sessionID, tt.granted)
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 				assert.Empty(t, code)
@@ -140,6 +154,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			assert.Equal(t, domain.HashSecret(code), stored.CodeHash)
 			assert.Equal(t, "user_1", stored.UserID)
 			assert.Equal(t, "sess_1", stored.SessionID)
+			assert.Equal(t, tt.wantScopes, stored.Scopes, "in the request's order")
 			require.NotNil(t, stored.CodeExpiresAt)
 			// The statement refuses a request expired at storedNow.
 			assert.WithinDuration(t, time.Now(), storedNow, 5*time.Second)
@@ -192,6 +207,15 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 	}{
 		// activeSession expires in an hour, after the token.
 		{name: "issued", reach: reachIssue},
+		{
+			// A request that names an API gets a token for the API, which
+			// names the session the API checks on every call.
+			name: "issued_for_an_api",
+			change: func(r *domain.AuthRequest, _ *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+			},
+			reach: reachIssue,
+		},
 		{
 			// The token never outlives its session.
 			name: "issued_until_the_session_expires",
@@ -275,6 +299,33 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			change:     func(_ *domain.AuthRequest, in *service.RedeemCodeInput) { in.RedirectURI += "/" },
 			wantErr:    domain.ErrAuthCodeRedirectURIMismatch(),
 			wantReason: domain.AuthRequestExchangeReasonRedirectURIMismatch,
+		},
+		{
+			// RFC 8707 §2.2: the token request may name the request's
+			// resource again, and no other.
+			name: "resource_named_again",
+			change: func(r *domain.AuthRequest, in *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+				in.Resource = r.Resource
+			},
+			reach: reachIssue,
+		},
+		{
+			name: "other_resource",
+			change: func(r *domain.AuthRequest, in *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+				in.Resource = "https://zitadel.example.com/api/v1/mcp"
+			},
+			wantErr:    domain.ErrAuthCodeResourceMismatch(),
+			wantReason: domain.AuthRequestExchangeReasonResourceMismatch,
+		},
+		{
+			name: "resource_for_a_request_without_one",
+			change: func(_ *domain.AuthRequest, in *service.RedeemCodeInput) {
+				in.Resource = "https://zitadel.example.com/api/v1"
+			},
+			wantErr:    domain.ErrAuthCodeResourceMismatch(),
+			wantReason: domain.AuthRequestExchangeReasonResourceMismatch,
 		},
 		{
 			name:       "verifier_missing",
@@ -395,6 +446,8 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				},
 			)
 
+			keys.EXPECT().GetProjectCrypter(gomock.Any(), "proj_1", domain.EncryptionKeyPurposeToken).Return(testTokenCrypter, nil)
+
 			request := &domain.AuthRequest{
 				ProjectID:     "proj_1",
 				ID:            "authreq_1",
@@ -473,7 +526,9 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			}
 
 			before := time.Now()
-			token, expiresIn, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), input)
+			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), input)
+			token, expiresIn := issued.AccessToken, issued.ExpiresIn
+			assert.Empty(t, issued.RefreshToken, "no request here was granted offline_access")
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 				assert.Empty(t, token)
@@ -504,6 +559,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				assert.Equal(t, new("sess_1"), event.SessionID)
 				assert.Nil(t, event.ActorID, "the user did not act")
 				assert.JSONEq(t, `{"client_id":"`+input.ClientID+`","reason":"`+tt.wantReason+`"}`, string(event.Payload))
+				assert.Equal(t, input.ClientID, event.ClientID, "the client that presented the code")
 				return
 			}
 			require.NoError(t, err)
@@ -540,12 +596,16 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"client_id": "shop",
 				"jti":       "tkn_1",
 			}
+			if request.Resource != "" {
+				want["aud"] = []any{request.Resource}
+				want[service.AccessTokenSessionClaim] = "sess_1"
+			}
 			wantPayload := `{"client_id":"shop"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
 				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
 			}
-			assert.Equal(t, want, claims, "no nbf or sid, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]
@@ -555,6 +615,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			assert.Equal(t, new("sess_1"), event.SessionID)
 			assert.Equal(t, new("user_1"), event.UserID)
 			assert.JSONEq(t, wantPayload, string(event.Payload))
+			assert.Equal(t, "shop", event.ClientID)
 		})
 	}
 }
@@ -569,14 +630,13 @@ func TestAuthRequestService_RedeemCodeWithoutSigner(t *testing.T) {
 	signerErr := domain.ErrInternal(errors.New("boom")).WithMessage("failed to load the signing key")
 	keys.EXPECT().GetProjectSigner(gomock.Any(), "proj_1", domain.SigningKeyPurposeToken, gomock.Any()).Return(nil, signerErr)
 
-	token, expiresIn, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
+	issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
 		ProjectID: "proj_1",
 		ClientID:  "shop",
 		Code:      redeemCode,
 	})
 	assert.Equal(t, signerErr, err)
-	assert.Empty(t, token)
-	assert.Zero(t, expiresIn)
+	assert.Zero(t, issued)
 }
 
 func activeSession(userID *string) *domain.Session {
