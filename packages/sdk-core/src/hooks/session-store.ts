@@ -1,5 +1,5 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
-import { atom, computed, onMount } from "nanostores";
+import { atom, computed } from "nanostores";
 
 import { DEFAULT_PROXY_PATH, getZitadelConfig } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
@@ -57,8 +57,9 @@ export interface ZitadelSessionSnapshot {
  * The page's session store.
  *
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
- * for the page; it reads when something subscribes, and forgets the answer one second after the
- * last subscriber leaves.
+ * for the page: it reads when something first subscribes and keeps the answer for the rest of the
+ * page's life. It reads again on `refresh()`, on sign-out, and when a later subscriber finds no
+ * answer.
  */
 export interface ZitadelSessionStore {
   /**
@@ -94,8 +95,7 @@ const loading: ZitadelSessionSnapshot = Object.freeze({
 });
 
 /**
- * The page's session. Its lifecycle is nanostores' `onMount`: the first subscriber starts it, and
- * it is dropped one second after the last subscriber leaves.
+ * The page's session. It is kept for the life of the page; nothing drops it when subscribers leave.
  */
 const $session = atom<ZitadelSessionSnapshot>(loading);
 
@@ -213,23 +213,45 @@ function read(): Promise<ZitadelSessionSnapshot> {
   return newestAnswer();
 }
 
-onMount($session, () => {
-  void read();
+/**
+ * Whether the store listens for the page events that change the session.
+ */
+const events: { listening: boolean } = { listening: false };
+
+/**
+ * Starts listening, once per page, for the events that change the session. The listeners stay for
+ * the life of the page, so a sign-out is seen even while nothing subscribes.
+ */
+function listenForChanges(): void {
+  if (events.listening) {
+    return;
+  }
+  events.listening = true;
   const onEvent = (): void => {
     void read();
   };
   document.addEventListener("zitadel-signout", onEvent);
   document.addEventListener("zitadel-flow-complete", onEvent);
-  return () => {
-    document.removeEventListener("zitadel-signout", onEvent);
-    document.removeEventListener("zitadel-flow-complete", onEvent);
-    // Forget the answer, and drop any read still running, so a later mount never shows an identity
-    // the server may have ended.
-    reads.generation += 1;
-    reads.current = undefined;
-    $session.set(loading);
-  };
-});
+}
+
+/**
+ * Resolves with an answer, reading only when the store has none and no read runs. A failed read
+ * is not an answer, so a later caller reads again.
+ *
+ * @returns The newest snapshot. It never rejects.
+ */
+function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
+  listenForChanges();
+  const current = $session.get();
+  const answered = current.status === "authenticated" || current.status === "unauthenticated";
+  if (answered && !reads.current) {
+    return Promise.resolve(current);
+  }
+  if (reads.current) {
+    return newestAnswer();
+  }
+  return read();
+}
 
 /**
  * The page's session store. Components share it: every call returns the same store.
@@ -268,14 +290,17 @@ const serverStore: ZitadelSessionStore = {
 const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.get(),
   getServerSnapshot: () => loading,
-  subscribe: (listener) => $session.listen(listener),
-  refresh: () => read(),
+  subscribe: (listener) => {
+    const stop = $session.listen(listener);
+    void ensureAnswer();
+    return stop;
+  },
+  refresh: () => {
+    listenForChanges();
+    return read();
+  },
   settled: () => {
-    const current = $session.get();
-    if (current.status !== "loading" && !reads.current) {
-      return Promise.resolve(current);
-    }
-    return reads.current ? newestAnswer() : read();
+    return ensureAnswer();
   },
 };
 

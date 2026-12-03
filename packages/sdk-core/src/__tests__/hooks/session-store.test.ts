@@ -11,17 +11,6 @@ const BOB = {
   user: { user_id: "user-1", display: "Bob" },
 };
 
-/**
- * Releases the store on fake timers and waits out its one-second hold, so the next read starts cold.
- */
-async function forgetStore(): Promise<void> {
-  vi.useFakeTimers();
-  const unsubscribe = sessionStore().subscribe(() => {});
-  unsubscribe();
-  await vi.advanceTimersByTimeAsync(1000);
-  vi.useRealTimers();
-}
-
 describe("sessionStore()", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -73,7 +62,7 @@ describe("sessionStore()", () => {
     expect(second.session).toBe(first.session);
   });
 
-  it("forgets its answer one second after the last subscriber leaves", async () => {
+  it("keeps its answer after the last subscriber leaves", async () => {
     applySession(BOB);
     vi.useFakeTimers();
     const store = sessionStore();
@@ -83,40 +72,35 @@ describe("sessionStore()", () => {
     });
 
     unsubscribe();
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(store.getSnapshot().status).toBe("loading");
-  });
-
-  it("keeps the answer a subscriber that comes back within the second still sees", async () => {
-    applySession(BOB);
-    vi.useFakeTimers();
-    const store = sessionStore();
-    const unsubscribe = store.subscribe(() => {});
-    await vi.waitFor(() => {
-      expect(store.getSnapshot().status).toBe("authenticated");
-    });
-
-    unsubscribe();
-    await vi.advanceTimersByTimeAsync(500);
-    const again = store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(store.getSnapshot().status).toBe("authenticated");
-    again();
+  });
+
+  it("sees a sign-out while nothing subscribes", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+    unsubscribe();
+
+    applySession(null);
+    document.dispatchEvent(new Event("zitadel-signout"));
+    const snapshot = await store.settled();
+
+    expect(snapshot.status).toBe("unauthenticated");
   });
 
   it("answers a refresh with a read of its own, not with a read that began before it", async ({
     mock,
   }) => {
-    await forgetStore();
     applySession(null);
     mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
     const store = sessionStore();
-    const unsubscribe = store.subscribe(() => {});
+    void store.refresh();
     applySession(BOB);
 
     const snapshot = await store.refresh();
-    unsubscribe();
 
     expect(snapshot.status).toBe("authenticated");
   });
