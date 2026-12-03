@@ -773,16 +773,31 @@ func prepareServer(extra []string) ([]string, error) {
 	// Vercel's grace period outlasts the shutdown.
 	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
 	// delta also loses only its own interval when an instance goes away.
-	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" {
+	// A signal exports when the generic endpoint or its own is set; one with
+	// neither stays off, and an exporter type set explicitly wins.
+	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
+	exporting := false
+	for _, signal := range []struct{ name, otel, batch string }{
+		{"TRACE", "TRACES", "1s"},
+		{"METRIC", "METRICS", "10s"},
+		{"LOG", "LOGS", "1s"},
+	} {
+		if !generic && os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") == "" {
+			continue
+		}
+		exporting = true
+		prefix := "NEXTGEN_INSTRUMENTATION_" + signal.name + "_EXPORTER_"
+		if err := setDefault(prefix+"TYPE", "http"); err != nil {
+			return nil, err
+		}
+		if err := setDefault(prefix+"BATCH_DURATION", signal.batch); err != nil {
+			return nil, err
+		}
+	}
+	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":                   "nextgen-cloud",
-			"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE":            "http",
-			"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION":  "1s",
-			"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE":           "http",
-			"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION": "10s",
-			"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE":              "http",
-			"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION":    "1s",
-			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE":      "delta",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
+			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
@@ -804,13 +819,17 @@ func prepareServer(extra []string) ([]string, error) {
 }
 
 // otlpEndpointSet reports whether the environment names an OTLP endpoint,
-// for every signal or for one.
+// for every signal or for one, in OpenTelemetry's variables or the server's
+// own exporter configuration.
 func otlpEndpointSet() bool {
 	for _, key := range []string{
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 	} {
 		if os.Getenv(key) != "" {
 			return true
