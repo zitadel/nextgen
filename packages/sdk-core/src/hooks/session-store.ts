@@ -76,12 +76,12 @@ export interface ZitadelSessionStore {
    */
   subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
   /**
-   * Reads the session again, or joins the read that is running, and resolves with the newest answer.
+   * Reads the session again and resolves with the newest answer; a read that began earlier is dropped.
    * It never rejects.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
-   * Resolves with the first answer, reading it if needed. It never rejects.
+   * Resolves with the newest answer once no read runs, reading one if needed. It never rejects.
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }
@@ -100,9 +100,10 @@ const loading: ZitadelSessionSnapshot = Object.freeze({
 const $session = atom<ZitadelSessionSnapshot>(loading);
 
 /**
- * The read that is running, shared by every caller that asks while it runs.
+ * The reads of the session. Each read takes the next generation, and only the newest one publishes,
+ * so an answer from a read that began earlier never replaces a newer one.
  */
-const running: { read?: Promise<ZitadelSessionSnapshot> } = {};
+const reads: { generation: number; current?: Promise<void> } = { generation: 0 };
 
 /**
  * Publishes a snapshot to every subscriber.
@@ -128,52 +129,71 @@ function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
 }
 
 /**
- * Runs one read of the session for the configured project, sharing it with any read that runs.
+ * Asks the server for the session of the configured project.
  *
- * @returns The snapshot of the read. It never rejects.
+ * @returns The snapshot of the answer. It never rejects.
+ */
+async function answer(): Promise<ZitadelSessionSnapshot> {
+  try {
+    const config = getZitadelConfig();
+    if (!config?.projectId) {
+      return failed({
+        code: "session.no_project",
+        message: "No project id is known: call configureZitadel() before reading the session.",
+      });
+    }
+    const auth = await getSession({
+      projectId: config.projectId,
+      proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
+    });
+    return auth.isAuthenticated
+      ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
+      : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
+  } catch (error) {
+    return failed({
+      code: "session.read_failed",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Waits until no read runs, so the answer is the newest read's.
+ *
+ * @returns The snapshot once no read runs. It never rejects.
+ */
+async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
+  while (reads.current) {
+    await reads.current;
+  }
+  return $session.get();
+}
+
+/**
+ * Starts a read of the session for the configured project. It replaces any read still running,
+ * whose answer is then dropped.
+ *
+ * @returns The snapshot of the newest read. It never rejects.
  */
 function read(): Promise<ZitadelSessionSnapshot> {
-  if (running.read) {
-    return running.read;
-  }
+  reads.generation += 1;
+  const generation = reads.generation;
   const previous = $session.get();
   if (previous.status !== "loading") {
     publish(Object.freeze({ ...previous, isRefreshing: true }));
   }
-  running.read = (async (): Promise<ZitadelSessionSnapshot> => {
-    try {
-      const config = getZitadelConfig();
-      if (!config?.projectId) {
-        publish(
-          failed({
-            code: "session.no_project",
-            message: "No project id is known: call configureZitadel() before reading the session.",
-          }),
-        );
-        return $session.get();
-      }
-      const auth = await getSession({
-        projectId: config.projectId,
-        proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
-      });
-      publish(
-        auth.isAuthenticated
-          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-          : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
-      );
-    } catch (error) {
-      publish(
-        failed({
-          code: "session.read_failed",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
+  const run = answer().then((snapshot) => {
+    if (generation === reads.generation) {
+      publish(snapshot);
     }
-    return $session.get();
-  })().finally(() => {
-    running.read = undefined;
   });
-  return running.read;
+  reads.current = run;
+  void run.finally(() => {
+    if (reads.current === run) {
+      reads.current = undefined;
+    }
+  });
+  return newestAnswer();
 }
 
 onMount($session, () => {
@@ -186,7 +206,10 @@ onMount($session, () => {
   return () => {
     document.removeEventListener("zitadel-signout", onEvent);
     document.removeEventListener("zitadel-flow-complete", onEvent);
-    // Forget the answer, so a later mount never shows an identity the server may have ended.
+    // Forget the answer, and drop any read still running, so a later mount never shows an identity
+    // the server may have ended.
+    reads.generation += 1;
+    reads.current = undefined;
     $session.set(loading);
   };
 });
@@ -232,10 +255,10 @@ const browserStore: ZitadelSessionStore = {
   refresh: () => read(),
   settled: () => {
     const current = $session.get();
-    if (current.status !== "loading" && !running.read) {
+    if (current.status !== "loading" && !reads.current) {
       return Promise.resolve(current);
     }
-    return read();
+    return reads.current ? newestAnswer() : read();
   },
 };
 
