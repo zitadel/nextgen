@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,4 +52,49 @@ func TestConsentService_RevokeMineOfAConsentThePersonDoesNotHave(t *testing.T) {
 
 	err := svc.RevokeMine(t.Context(), service.RevokeMyConsentInput{ProjectID: "proj_1", UserID: "user_1", ConsentID: "consent_other"})
 	assert.ErrorIs(t, err, domain.ErrConsentNotFound())
+}
+
+// Revoking all ends the person's grants whichever client holds them, and
+// writes one auth.token.revoked that counts them, so disconnecting every app
+// leaves a trail. Ending none writes nothing, and a failure is no success.
+func TestConsentService_RevokeAllMine(t *testing.T) {
+	t.Parallel()
+	newService := func(t *testing.T) (service.ConsentService, *servicemocks.MockAllStatements) {
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+		pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+				return fn(ctx, statementer)
+			},
+		)
+		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+		return service.NewConsentService(service.NewPool(pool)), stmts
+	}
+	input := service.RevokeAllMyConsentsInput{ProjectID: "proj_1", UserID: "user_1"}
+
+	t.Run("ends_and_records", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts := newService(t)
+		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(3), nil)
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+			assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)
+			assert.JSONEq(t, `{"reason":"apps_disconnected","count":3}`, string(event.Payload))
+			return nil
+		})
+		require.NoError(t, svc.RevokeAllMine(t.Context(), input))
+	})
+	t.Run("nothing_to_end", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts := newService(t)
+		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+		require.NoError(t, svc.RevokeAllMine(t.Context(), input))
+	})
+	t.Run("fails", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts := newService(t)
+		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), errors.New("connection reset"))
+		assert.ErrorIs(t, svc.RevokeAllMine(t.Context(), input), domain.ErrInternal(nil))
+	})
 }

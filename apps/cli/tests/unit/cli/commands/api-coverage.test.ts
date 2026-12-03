@@ -119,6 +119,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // on their own credential, revoked on their session only.
   listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
+  revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",

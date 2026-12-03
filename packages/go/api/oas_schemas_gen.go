@@ -11193,6 +11193,7 @@ func (*AuthUnauthorized) listMyProjectsRes()       {}
 func (*AuthUnauthorized) listMySessionsRes()       {}
 func (*AuthUnauthorized) listMyTeamsRes()          {}
 func (*AuthUnauthorized) revokeMyConsentRes()      {}
+func (*AuthUnauthorized) revokeMyConsentsRes()     {}
 func (*AuthUnauthorized) revokeMySessionRes()      {}
 
 // Additional error-specific context.
@@ -31898,6 +31899,7 @@ func (*ErrorDetails) listFlowDefinitionsRes()        {}
 func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
 func (*ErrorDetails) revokeMyConsentRes()            {}
+func (*ErrorDetails) revokeMyConsentsRes()           {}
 func (*ErrorDetails) revokeMySessionRes()            {}
 func (*ErrorDetails) rollbackDeploymentRes()         {}
 func (*ErrorDetails) submitFlowStepRes()             {}
@@ -109545,6 +109547,276 @@ func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes() {}
 type RevokeMyConsentNoContent struct{}
 
 func (*RevokeMyConsentNoContent) revokeMyConsentRes() {}
+
+// RevokeMyConsentsErrorResponse represents sum type.
+type RevokeMyConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RevokeMyConsentsErrorResponseType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+}
+
+// RevokeMyConsentsErrorResponseType is oneOf type of RevokeMyConsentsErrorResponse.
+type RevokeMyConsentsErrorResponseType string
+
+// Possible values for RevokeMyConsentsErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyConsentsErrorResponse     RevokeMyConsentsErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedRevokeMyConsentsErrorResponse    RevokeMyConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "evt.invalid"
+	InternalRevokeMyConsentsErrorResponse            RevokeMyConsentsErrorResponseType = "internal"
+	NotImplementedRevokeMyConsentsErrorResponse      RevokeMyConsentsErrorResponseType = "not_implemented"
+	ReqInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyConsentsErrorResponse RevokeMyConsentsErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyConsentsErrorResponse         RevokeMyConsentsErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyConsentsErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyConsentsErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsInternal reports whether RevokeMyConsentsErrorResponse is Internal.
+func (s RevokeMyConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyConsentsErrorResponse is NotImplemented.
+func (s RevokeMyConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyConsentsErrorResponse is ReqInvalid.
+func (s RevokeMyConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyConsentsErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyConsentsErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyConsentsErrorResponse is Unavailable.
+func (s RevokeMyConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyConsentsErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyConsentsErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyConsentsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyConsentsErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyConsentsErrorResponse(v AuthCsrfInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyConsentsErrorResponse to AuthUnauthorized.
+func (s *RevokeMyConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyConsentsErrorResponse(v AuthUnauthorized) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyConsentsErrorResponse to EvtInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyConsentsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyConsentsErrorResponse(v EvtInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeMyConsentsErrorResponse to Internal.
+func (s *RevokeMyConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyConsentsErrorResponse is Internal.
+func (s RevokeMyConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from Internal.
+func NewInternalRevokeMyConsentsErrorResponse(v Internal) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyConsentsErrorResponse to NotImplemented.
+func (s *RevokeMyConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentsErrorResponse is NotImplemented.
+func (s RevokeMyConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyConsentsErrorResponse(v NotImplemented) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyConsentsErrorResponse to ReqInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyConsentsErrorResponse is ReqInvalid.
+func (s RevokeMyConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyConsentsErrorResponse(v ReqInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyConsentsErrorResponse to SessProjectMismatch.
+func (s *RevokeMyConsentsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyConsentsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyConsentsErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyConsentsErrorResponse(v SessProjectMismatch) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyConsentsErrorResponse to Unavailable.
+func (s *RevokeMyConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentsErrorResponse is Unavailable.
+func (s RevokeMyConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from Unavailable.
+func NewUnavailableRevokeMyConsentsErrorResponse(v Unavailable) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyConsentsErrorResponseStatusCode wraps RevokeMyConsentsErrorResponse with StatusCode.
+type RevokeMyConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyConsentsErrorResponseStatusCode) GetResponse() RevokeMyConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyConsentsErrorResponseStatusCode) SetResponse(val RevokeMyConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes() {}
+
+// RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
+type RevokeMyConsentsNoContent struct{}
+
+func (*RevokeMyConsentsNoContent) revokeMyConsentsRes() {}
 
 // RevokeMyPersonalAccessTokenErrorResponse represents sum type.
 type RevokeMyPersonalAccessTokenErrorResponse struct {

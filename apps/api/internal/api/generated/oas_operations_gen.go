@@ -109,6 +109,7 @@ const (
 	RemoveProjectOriginOperation             OperationName = "RemoveProjectOrigin"
 	RemoveProjectPreviewOperation            OperationName = "RemoveProjectPreview"
 	RevokeMyConsentOperation                 OperationName = "RevokeMyConsent"
+	RevokeMyConsentsOperation                OperationName = "RevokeMyConsents"
 	RevokeMyPersonalAccessTokenOperation     OperationName = "RevokeMyPersonalAccessToken"
 	RevokeMySessionOperation                 OperationName = "RevokeMySession"
 	RevokeReleaseOperation                   OperationName = "RevokeRelease"

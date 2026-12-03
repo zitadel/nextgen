@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -20,6 +21,16 @@ type ConsentService interface {
 	// grant its client holds for them. A consent the person does not have is
 	// [domain.ErrConsentNotFound].
 	RevokeMine(ctx context.Context, input RevokeMyConsentInput) error
+	// RevokeAllMine ends every grant, unredeemed code and consent of the
+	// person, a first-party client's that never asked for consent included
+	// (ADR 082, amendment of 2026-12-03). A person with none is no error.
+	RevokeAllMine(ctx context.Context, input RevokeAllMyConsentsInput) error
+}
+
+// RevokeAllMyConsentsInput names the person.
+type RevokeAllMyConsentsInput struct {
+	ProjectID string
+	UserID    string
 }
 
 // ListMyConsentsInput names the person and the page.
@@ -95,30 +106,60 @@ func (s *consentService) RevokeMine(ctx context.Context, input RevokeMyConsentIn
 	return nil
 }
 
-// endConsentsAction revokes every consent of a person, as revokeMyConsent
-// revokes one: each client's refresh grants and unredeemed codes for them
-// end with it. It runs where the person's password is replaced for them
-// (ADR 082, amendment of 2026-12-02): the reset that gives back an account
-// someone else may have held.
-type endConsentsAction struct {
+// endUserGrantsAction ends every grant, unredeemed code and consent of a
+// person, whichever client holds it. It runs where the person's password is
+// replaced for them (ADR 082, amendments of 2026-12-02 and 2026-12-03): the
+// reset that gives back an account someone else may have held, who may have
+// connected a client of their own, consented or first-party.
+type endUserGrantsAction struct {
 	ProjectID string
 	UserID    string
 }
 
-func (a *endConsentsAction) Prepare(context.Context) error { return nil }
+func (a *endUserGrantsAction) Prepare(context.Context) error { return nil }
 
-func (a *endConsentsAction) Apply(ctx context.Context, stmts AllStatements) error {
-	consents, err := stmts.ListUserConsents(ctx, a.ProjectID, a.UserID)
+func (a *endUserGrantsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	return endUserGrants(ctx, stmts, a.ProjectID, a.UserID, domain.AuthTokenRevokedReasonPasswordSet)
+}
+
+// endUserGrants ends every grant, unredeemed code and consent of a person
+// and writes one auth.token.revoked with reason and the number of grants
+// that ended, so a person who fears someone got in leaves a trail. Ending
+// none writes nothing.
+func endUserGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
+	ended, err := stmts.EndUserGrants(ctx, projectID, userID)
 	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to list the consents to end")
+		return domain.ErrInternal(err).WithMessage("failed to end the person's grants")
 	}
-	for _, consent := range consents {
-		if _, err := stmts.RevokeConsent(ctx, a.ProjectID, a.UserID, consent.ID); err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				continue
-			}
-			return domain.ErrInternal(err).WithMessage("failed to end a consent")
+	if ended == 0 {
+		return nil
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: refreshGrantEntity,
+		UserID:     userID,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: reason, Count: ended},
+	})
+}
+
+// RevokeAllMine implements [ConsentService].
+func (s *consentService) RevokeAllMine(ctx context.Context, input RevokeAllMyConsentsInput) (err error) {
+	ctx, end := startSpan(ctx, "ConsentService.RevokeAllMine")
+	defer end(&err)
+
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return endUserGrants(ctx, tx.Statements(), input.ProjectID, input.UserID, domain.AuthTokenRevokedReasonAppsDisconnected)
+	})
+	if err != nil {
+		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
+			return domain.ErrUnavailable().WithParent(err)
 		}
+		if _, ok := errors.AsType[domain.Error](err); ok {
+			return err
+		}
+		return domain.ErrInternal(err).WithMessage("failed to end the grants")
 	}
 	return nil
 }

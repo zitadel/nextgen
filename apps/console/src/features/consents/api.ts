@@ -62,6 +62,16 @@ export async function revokeConnectedApp(app: ConnectedApp): Promise<void> {
   }
 }
 
+/**
+ * Disconnects every app at once (`DELETE /users/me/consents`): every consent
+ * ends, and every refresh token any client holds for the person, the
+ * project's own apps that never asked for consent included. Personal access
+ * tokens stay.
+ */
+export async function revokeAllConnectedApps(): Promise<void> {
+  await api.revokeMyConsents(consoleSessionProject());
+}
+
 async function goneIsDone(call: Promise<void>): Promise<void> {
   try {
     await call;
