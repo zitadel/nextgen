@@ -477,6 +477,47 @@ func TestSearchConfiguration(t *testing.T) {
 	})
 }
 
+// An application is found by its slug and by the name of its newest
+// revision, and by its id; a revision's new name replaces the old one.
+func TestSearchApplications(t *testing.T) {
+	t.Parallel()
+
+	f := newApplicationFixture(t)
+	t.Cleanup(func() {
+		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), f.project.ID)
+	})
+	appID := f.create(t, api.Application{Slug: "partner-shop", Name: "Checkout", Clients: []api.ApplicationClient{webClient("web", "")}}).ID
+	apps := []api.SearchResultType{api.SearchResultTypeApplication}
+	search := func(t *testing.T, query string) *api.SearchResponse {
+		t.Helper()
+		return searchResults(t, f.client, &api.SearchRequest{Query: query, Types: apps},
+			api.SearchParams{ProjectID: api.NewOptProjectID(api.ProjectID(f.project.ID))})
+	}
+
+	got := search(t, "shop")
+	require.Equal(t, []api.SearchResult{{
+		Type:      api.SearchResultTypeApplication,
+		ID:        appID,
+		ProjectID: api.ProjectID(f.project.ID),
+		Title:     "Checkout",
+		Subtitle:  api.NewOptString("partner-shop"),
+	}}, got.Results)
+	assert.Equal(t, []string{appID}, searchResultIDs(search(t, "checkout").Results))
+	assert.Equal(t, []string{appID}, searchResultIDs(search(t, appID).Results))
+
+	f.revise(t, api.Application{Slug: "partner-shop", Name: "Storefront", Clients: []api.ApplicationClient{webClient("web", "")}})
+	assert.Empty(t, search(t, "checkout").Results, "the old name is no longer the application's")
+	got = search(t, "storefront")
+	require.Equal(t, []string{appID}, searchResultIDs(got.Results))
+	assert.Equal(t, "Storefront", got.Results[0].Title)
+
+	got = searchResults(t, f.client, &api.SearchRequest{
+		Query: "partner",
+		Types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeTeam},
+	}, api.SearchParams{ProjectID: api.NewOptProjectID(api.ProjectID(f.project.ID))})
+	assert.Empty(t, got.Results, "an application stays out of a search for other types")
+}
+
 // A Console session that names no project searches the projects the person
 // can act on, the ones listMyProjects lists, and every result says which
 // project it is in. Grants decide, project by project, and the search reads at
