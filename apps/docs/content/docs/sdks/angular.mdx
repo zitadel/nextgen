@@ -119,6 +119,7 @@ Each component event reaches the callback input in the last column. The callback
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 

@@ -199,6 +199,9 @@ func authRequestFor(t *testing.T, f signInFixture, clientID string) (*domain.Aut
 		Scopes:      []string{"user.read", "project.read"},
 		Resource:    "https://api.acme.test/api/v1",
 		Issuer:      signInIssuerOrigin + "/oauth/" + f.project.ID,
+		// The person answers the step in every test, which a consent
+		// another test remembered would skip for this client.
+		Prompt: "consent",
 	}
 	nonce, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
 		Create(middleware.WithCorrelation(t.Context()), request)
@@ -529,6 +532,9 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 			"redirect_uri":  {redirectOf(signInPartnerClient)},
 			"response_type": {"code"},
 			"state":         {"state-of-the-client"},
+			// The person answers the step in every run, which a
+			// remembered consent of an earlier run would skip.
+			"prompt": {"consent"},
 		}
 		resp, raw := browser(t, http.MethodGet, "/oauth/"+f.project.ID+"/authorize?"+query.Encode(), nil)
 		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))

@@ -108,6 +108,7 @@ The components are plain custom elements, so each event is a DOM `CustomEvent` t
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session |
 
 ```vue
 <zitadel-login :project="project" post-sign-in-url="/admin" @zitadel-flow-complete="track" />

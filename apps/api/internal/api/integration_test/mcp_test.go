@@ -76,9 +76,11 @@ func connectMCPAt(t *testing.T, server *httptest.Server, below string, project *
 	return session
 }
 
+// mcpText is a result's answer: its first block, which carries any note the
+// endpoint adds under _notes.
 func mcpText(t *testing.T, result *sdk.CallToolResult) string {
 	t.Helper()
-	require.Len(t, result.Content, 1)
+	require.NotEmpty(t, result.Content)
 	content, ok := result.Content[0].(*sdk.TextContent)
 	require.True(t, ok)
 	return content.Text
@@ -111,6 +113,7 @@ func TestMCPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, result.IsError, mcpText(t, result))
 		assert.Contains(t, mcpText(t, result), `"users"`)
+		assert.Equal(t, project.ID, result.Meta["zitadel.com/project_id"], "a call that names no project says which it read")
 	})
 
 	t.Run("a request the API refuses is an error result with the API's error", func(t *testing.T) {
@@ -135,6 +138,19 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.True(t, result.IsError, mcpText(t, result))
 	})
 
+	t.Run("a project secret is no person: it is shown none of a person's own reads, and a call is refused", func(t *testing.T) {
+		listed, err := session.ListTools(t.Context(), nil)
+		require.NoError(t, err)
+		for _, tool := range listed.Tools {
+			assert.NotContains(t, []string{"getMyUser", "listMyProjects", "listMyTeams", "getMyUserSchema", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState", "listMySessions"}, tool.Name)
+		}
+
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getMyUser"})
+		require.NoError(t, err)
+		assert.True(t, result.IsError, mcpText(t, result))
+		assert.Contains(t, mcpText(t, result), `"status":401`)
+	})
+
 	t.Run("an id cannot name another operation's path", func(t *testing.T) {
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 			Name:      "getUser",
@@ -145,7 +161,7 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.NotContains(t, mcpText(t, result), project.Name)
 	})
 
-	t.Run("a project secret is shown every tool, as its scope covers every operation", func(t *testing.T) {
+	t.Run("a project secret is shown every tool but a person's own reads, as its scope covers every operation", func(t *testing.T) {
 		var names []string
 		for tool, err := range session.Tools(t.Context(), nil) {
 			require.NoError(t, err)

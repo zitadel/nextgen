@@ -363,10 +363,11 @@ const Base = defineComponent({
  * when the widget is about to navigate away, and a {@link ZitadelFlowErrorDetail} when the flow
  * fails. A template writes them as listeners, `@flow-error="onError"`, which Vue hands the
  * component as the `onFlowError` prop; a render function passes the `onFlowError` prop itself.
- * The component declares no `emits`, so the callback is called directly and what it returns is
- * registered on the detail's `waitUntil`: an `async` handler finishes before the widget navigates,
- * for at most two seconds. Only the `onFlowComplete` and `onFlowRedirect` details carry
- * `waitUntil`; a promise returned from the others is ignored, as it is in every other SDK.
+ *
+ * A callback may return a promise. The component registers it on the `waitUntil` of the event
+ * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
+ * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
+ * events carry no `waitUntil`, so nothing waits for them.
  *
  * On the server, and on edge runtimes where the element is not defined, the component renders the
  * tag with its `project-id` and `proxy-path` attributes and nothing inside. The flow itself renders

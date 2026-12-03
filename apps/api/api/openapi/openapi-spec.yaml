@@ -95,7 +95,8 @@ tags:
       Applications authenticate their users via Zitadel, each through its
       OAuth clients. A registered application is written through the API as
       one revisioned document. These operations create or revise a registered
-      application, query applications and read one by ID.
+      application, query applications, read one by ID and replace a client's
+      secret.
   - name: Policies
     description: |
       A policy holds the settings an operation is checked against, such as a
@@ -192,16 +193,26 @@ paths:
     $ref: endpoints/users/by_id/teams/methods.yaml
   /users/me:
     $ref: endpoints/users/me/methods.yaml
+  /users/me/consents:
+    $ref: endpoints/users/me/consents/methods.yaml
+  /users/me/consents/{consent_id}:
+    $ref: endpoints/users/me/consents/by_id/methods.yaml
   /users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
   /users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
+  /users/me/personal_access_tokens:
+    $ref: endpoints/users/me/personal_access_tokens/methods.yaml
+  /users/me/personal_access_tokens/{personal_access_token_id}:
+    $ref: endpoints/users/me/personal_access_tokens/by_id/methods.yaml
   /users/me/projects:
     $ref: endpoints/users/me/projects/methods.yaml
   /users/me/schema:
     $ref: endpoints/users/me/schema/methods.yaml
+  /users/me/sessions:
+    $ref: endpoints/users/me/sessions/methods.yaml
   /users/me/teams:
     $ref: endpoints/users/me/teams/methods.yaml
   /flows:
@@ -298,6 +309,8 @@ paths:
     $ref: endpoints/applications/query/methods.yaml
   /applications/{application_id}:
     $ref: endpoints/applications/by_id/methods.yaml
+  /applications/{application_id}/client_secret/rotate:
+    $ref: endpoints/applications/by_id/client_secret/rotate/methods.yaml
   /applications/revisions/{revision_id}:
     $ref: endpoints/applications/revisions/by_id/methods.yaml
   /policies:

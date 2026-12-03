@@ -120,7 +120,10 @@ func (s applicationStatements) CreateApplication(ctx context.Context, entity *do
 		entity.CreatedAt, entity.UpdatedAt = timeFromUnixNano(now), timeFromUnixNano(now)
 		entity.Document = document
 		rsi := newResourceScopeStatements(tx)
-		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID))
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID)); err != nil {
+			return err
+		}
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 
@@ -161,7 +164,8 @@ func (s applicationStatements) ReviseApplication(ctx context.Context, entity *do
 		}
 		// Set last; see the postgres dialect.
 		entity.RevisionID, entity.UpdatedAt, entity.Document = revisionID, timeFromUnixNano(now), document
-		return nil
+		// The revision's name is what search shows from now on.
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 

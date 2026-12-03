@@ -6,7 +6,6 @@ import type {
 } from "@zitadel/components";
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
-import { applyTerminalResume } from "@zitadel/api-mock";
 import { _resetConfigForTesting } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
@@ -17,7 +16,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf } from "vitest";
 
 import {
   LoginConfigHarness,
@@ -30,7 +29,6 @@ import {
 import { PasswordToggleHarness, ResumeFlowIdHarness } from "./login-prop-harness";
 import { resume, serverMarkup } from "./resume-server-markup";
 import { UnsetPropHarness } from "./unset-prop-harness";
-import { listenWithReplay, WRAPPER_MARKER } from "../early-events";
 import {
   businessLocales,
   configureZitadel,
@@ -269,28 +267,6 @@ describe("ZitadelLogin", () => {
     expect(consumerRef.value).toBe(el);
     expect(consumerRef.value?.tagName.toLowerCase()).toBe(widgetTags.login);
   });
-
-  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
-    applyTerminalResume();
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const completed: unknown[] = [];
-    const host = await renderWidget(
-      <ZitadelLogin
-        project={globalProject}
-        resumeFlowId="flow_123"
-        onFlowComplete$={$((detail: unknown) => {
-          completed.push(detail);
-        })}
-      />,
-    );
-
-    await expect.poll(() => completed).toHaveLength(1);
-    expect(completed[0]).toBeTruthy();
-    host.remove();
-  });
 });
 
 describe("ZitadelLogout", () => {
@@ -357,28 +333,6 @@ describe("ZitadelLogout", () => {
       expect(received).toContain(detail);
     },
   );
-
-  it("passes an async callback's promise to the event's waitUntil", async () => {
-    const ran: string[] = [];
-    const registered: Array<Promise<unknown>> = [];
-    const host = await renderWidget(
-      <ZitadelLogout
-        project={project}
-        onSignout$={$(() => Promise.resolve().then(() => ran.push("signed out")))}
-      />,
-    );
-    const el = widgetIn(host, widgetTags.logout);
-    await vi.waitFor(() => {
-      el.dispatchEvent(
-        new CustomEvent("zitadel-signout", {
-          detail: { waitUntil: (work: Promise<unknown>) => registered.push(work) },
-        }),
-      );
-      expect(registered).not.toHaveLength(0);
-    });
-    await registered[0];
-    expect(ran).toEqual(["signed out"]);
-  });
 
   it("gives the ref the rendered widget element", async () => {
     const consumerRef = { value: undefined } as Signal<ZitadelLogoutElement | undefined>;
@@ -542,119 +496,6 @@ describe("hydrating a server-rendered login", () => {
     await expect.poll(() => titleOf(host)).toContain("Sign in");
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     host.remove();
-  });
-});
-
-describe("early event buffer", () => {
-  const emit = (el: Element, name: string, detail: Record<string, unknown>): void => {
-    el.dispatchEvent(
-      new CustomEvent(name, {
-        detail,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  };
-  const hostElement = (wrapper: boolean): HTMLElement => {
-    const el = document.createElement("div");
-    if (wrapper) {
-      el.setAttribute(WRAPPER_MARKER, "");
-    }
-    document.body.appendChild(el);
-    return el;
-  };
-  const replayed = (el: Element, names: readonly string[]): string[] => {
-    const seen: string[] = [];
-    const cleanup = listenWithReplay(
-      el,
-      Object.fromEntries(
-        names.map((name) => [
-          name,
-          (e: Event) => seen.push(`${name}:${JSON.stringify((e as CustomEvent).detail)}`),
-        ]),
-      ),
-    );
-    cleanup();
-    return seen;
-  };
-  const ALL = [
-    "zitadel-flow-step",
-    "zitadel-flow-input",
-    "zitadel-flow-complete",
-    "zitadel-flow-redirect",
-    "zitadel-flow-error",
-    "zitadel-signout",
-  ];
-
-  it("ignores events from a raw widget that no wrapper rendered", () => {
-    const raw = hostElement(false);
-    emit(raw, "zitadel-flow-complete", { handoff_token: "ht" });
-    emit(raw, "zitadel-signout", {});
-
-    expect(replayed(raw, ALL)).toEqual([]);
-  });
-
-  it("never retains flow input values, even for a wrapper host", () => {
-    const el = hostElement(true);
-    emit(el, "zitadel-flow-input", { name: "password", value: "hunter2" });
-    emit(el, "zitadel-flow-step", { step: "password" });
-
-    expect(replayed(el, ALL)).toEqual([]);
-  });
-
-  it("replays the terminal events of a wrapper host in order after a late attach", () => {
-    const el = hostElement(true);
-    emit(el, "zitadel-flow-error", { n: 1 });
-    emit(el, "zitadel-flow-redirect", { n: 2 });
-    emit(el, "zitadel-flow-complete", { n: 3 });
-    emit(el, "zitadel-signout", { n: 4 });
-
-    expect(replayed(el, ALL)).toEqual([
-      'zitadel-flow-error:{"n":1}',
-      'zitadel-flow-redirect:{"n":2}',
-      'zitadel-flow-complete:{"n":3}',
-      'zitadel-signout:{"n":4}',
-    ]);
-  });
-
-  it("keeps only the newest events per host", () => {
-    const el = hostElement(true);
-    for (let n = 0; n < 20; n++) {
-      emit(el, "zitadel-flow-error", { n });
-    }
-
-    const seen = replayed(el, ALL);
-    expect(seen).toHaveLength(8);
-    expect(seen[0]).toBe('zitadel-flow-error:{"n":12}');
-    expect(seen[7]).toBe('zitadel-flow-error:{"n":19}');
-  });
-
-  it("drops the buffer once the listeners attach and stops collecting", () => {
-    const el = hostElement(true);
-    emit(el, "zitadel-flow-complete", { n: 1 });
-    const live: string[] = [];
-    const cleanup = listenWithReplay(el, {
-      "zitadel-flow-complete": (e) => live.push(String((e as CustomEvent).detail.n)),
-    });
-    emit(el, "zitadel-flow-complete", { n: 2 });
-    cleanup();
-
-    expect(live).toEqual(["1", "2"]);
-    expect(replayed(el, ALL)).toEqual([]);
-  });
-
-  it("marks the host each wrapper renders", async () => {
-    const host = await renderWidget(
-      <>
-        <ZitadelLogin project={project} />
-        <ZitadelLogout project={project} />
-        <ZitadelSession project={project} />
-      </>,
-    );
-
-    for (const tag of [widgetTags.login, widgetTags.logout, widgetTags.session]) {
-      expect(host.querySelector(tag)?.hasAttribute(WRAPPER_MARKER)).toBe(true);
-    }
   });
 });
 

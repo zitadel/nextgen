@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -164,6 +165,123 @@ func TestAccessTokenEndsWithItsSession(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status, body)
 }
 
+// A person's own reads take a token issued for the person (ADR 094 §6): with
+// the scope of what each reads it answers what the person's session answers,
+// without it the token is refused naming the scope, and a project secret,
+// which is no person, is answered as a request without a credential, as it
+// was before these reads took a bearer.
+func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	cookie := sessionCookieOf(t, session)
+	secret := harness.ProjectSecret(t, project)
+
+	for _, read := range []struct{ path, scope string }{
+		{"/users/me", "user.read"},
+		{"/users/me/projects", "project.read"},
+		{"/users/me/teams", "team.read"},
+		{"/users/me/schema", "schema.read"},
+		{"/users/me/passkeys", "user.read"},
+		{"/users/me/identity_links", "user.read"},
+		{"/users/me/password", "user.read"},
+		{"/users/me/sessions", "session.read"},
+	} {
+		t.Run(read.path, func(t *testing.T) {
+			t.Parallel()
+			cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodGet, read.path, "")
+			require.Equal(t, http.StatusOK, cookieStatus, cookieBody)
+
+			status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, read.scope), http.MethodGet, read.path, "")
+			require.Equal(t, http.StatusOK, status, body)
+			assert.JSONEq(t, cookieBody, body, "the token reads what the person's session reads")
+
+			other := map[string]bool{"user.read": true, "project.read": true, "team.read": true, "schema.read": true}
+			delete(other, read.scope)
+			var others []string
+			for scope := range other {
+				others = append(others, scope)
+			}
+			status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, others...), http.MethodGet, read.path, "")
+			require.Equal(t, http.StatusForbidden, status, body)
+			assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+			assert.Contains(t, body, read.scope, "the refusal names the scope to ask for")
+
+			status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, read.scope), http.MethodGet, read.path+"?project_id="+project.ID, "")
+			require.Equal(t, http.StatusForbidden, status, body)
+			assert.Equal(t, "sess.project_mismatch", errorCode([]byte(body)), "a token is held to its project as a session is")
+
+			status, body = bearerCall(t, secret, http.MethodGet, read.path, "")
+			require.Equal(t, http.StatusUnauthorized, status, body)
+			noneStatus, noneBody := cookieRequest(t, nil, http.MethodGet, read.path, "", nil)
+			assert.Equal(t, noneStatus, status)
+			assert.Equal(t, errorCode([]byte(noneBody)), errorCode([]byte(body)), "a secret is answered as a request without a credential")
+			assert.Equal(t, errorMessage(t, noneBody), errorMessage(t, body))
+			assert.Equal(t, "Missing or invalid session token.", errorMessage(t, body))
+		})
+	}
+
+	t.Run("the person is the one the token was issued to, and their projects are theirs", func(t *testing.T) {
+		t.Parallel()
+		status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "user.read"), http.MethodGet, "/users/me", "")
+		require.Equal(t, http.StatusOK, status, body)
+		var me struct {
+			ID string `json:"id"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(body), &me))
+		assert.Equal(t, *session.UserID, me.ID)
+
+		status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "project.read"), http.MethodGet, "/users/me/projects", "")
+		require.Equal(t, http.StatusOK, status, body)
+		assert.Contains(t, body, project.ID, "the project the person administers, not only their home project")
+	})
+}
+
+// A person lists their own sessions with a token carrying session.read: every
+// session of theirs in the project they signed in to, and no other user's,
+// whatever the person may administer.
+func TestAccessTokenListsThePersonsOwnSessions(t *testing.T) {
+	t.Parallel()
+	_, session := personOn(t, harness.SeedProjectAdmin)
+	platform := harness.EnsurePlatformProject(t)
+	another := harness.CreateActiveSession(t, platform.ID, *session.UserID)
+	stranger := harness.CreateActiveSession(t, platform.ID, platformUser(t))
+	// The platform project outlives the test (internal/AGENTS.md).
+	t.Cleanup(func() {
+		for _, made := range []*domain.Session{another, stranger} {
+			_ = harness.EnsureSessionService(t).Delete(context.Background(), service.DeleteSessionInput{ProjectID: made.ProjectID, SessionID: made.ID})
+		}
+	})
+
+	status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "session.read"), http.MethodGet, "/users/me/sessions?limit=100", "")
+	require.Equal(t, http.StatusOK, status, body)
+	var listed struct {
+		Sessions []struct {
+			SessionID string `json:"session_id"`
+			UserID    string `json:"user_id"`
+		} `json:"sessions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &listed))
+	var ids []string
+	for _, own := range listed.Sessions {
+		assert.Equal(t, *session.UserID, own.UserID, "only the person's own sessions")
+		ids = append(ids, own.SessionID)
+	}
+	assert.Contains(t, ids, session.ID, "the session the token was issued in")
+	assert.Contains(t, ids, another.ID, "and the person's other sessions")
+	assert.NotContains(t, ids, stranger.ID, "never another user's")
+	assert.NotContains(t, body, `"token"`, "a session is listed without its token")
+}
+
+// errorMessage is the message of an error response.
+func errorMessage(t *testing.T, body string) string {
+	t.Helper()
+	var details struct {
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &details), body)
+	return details.Message
+}
+
 // Through the MCP endpoint a person's token is shown the tools its scopes
 // cover among the operations the API takes it on, and the API still answers
 // a call to a tool it was not shown.
@@ -210,6 +328,42 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, hidden.IsError, "the API refuses the call the list left out")
 		assert.Contains(t, mcpText(t, hidden), "auth.scope_insufficient")
+	})
+
+	t.Run("a person's own reads are tools its scopes decide", func(t *testing.T) {
+		t.Parallel()
+		mcpSession, err := connect(t, helpers.EndpointAudience, "user.read", "project.read")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = mcpSession.Close() })
+
+		listed, err := mcpSession.ListTools(t.Context(), nil)
+		require.NoError(t, err)
+		names := make([]string, 0, len(listed.Tools))
+		for _, tool := range listed.Tools {
+			names = append(names, tool.Name)
+		}
+		for _, shown := range []string{"getMyUser", "listMyProjects", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState"} {
+			assert.Contains(t, names, shown)
+		}
+		assert.NotContains(t, names, "listMySessions", "session.read is not among the scopes")
+		assert.NotContains(t, names, "listMyTeams", "team.read is not among the scopes")
+		assert.NotContains(t, names, "getMyUserSchema", "schema.read is not among the scopes")
+
+		me, err := mcpSession.CallTool(t.Context(), &sdk.CallToolParams{Name: "getMyUser"})
+		require.NoError(t, err)
+		require.False(t, me.IsError, mcpText(t, me))
+		assert.Contains(t, mcpText(t, me), *session.UserID)
+
+		mine, err := mcpSession.CallTool(t.Context(), &sdk.CallToolParams{Name: "listMyProjects"})
+		require.NoError(t, err)
+		require.False(t, mine.IsError, mcpText(t, mine))
+		assert.Contains(t, mcpText(t, mine), project.ID)
+
+		teams, err := mcpSession.CallTool(t.Context(), &sdk.CallToolParams{Name: "listMyTeams"})
+		require.NoError(t, err)
+		require.True(t, teams.IsError, "the API refuses the call the list left out")
+		assert.Contains(t, mcpText(t, teams), "auth.scope_insufficient")
+		assert.Contains(t, mcpText(t, teams), "team.read")
 	})
 
 	t.Run("a token for a client is refused before anything is listed", func(t *testing.T) {

@@ -19,7 +19,13 @@ type FlowEngineDeps struct {
 	// answers.
 	AuthRequests AuthRequestService
 	// Clients finds the client such a request names, for its consent.
-	Clients        RequestClients
+	Clients RequestClients
+	// SecretScopes names the scopes a consent never remembers; nil
+	// remembers every scope.
+	SecretScopes SecretScopesOf
+	// NoConsentSkip asks every client for consent, a remembered answer only
+	// ticking the step (ADR 082, amendment of 2026-12-02).
+	NoConsentSkip  bool
 	Users          UserService
 	IDPConnections IDPConnectionService
 	Keys           KeyService
@@ -33,6 +39,10 @@ type FlowEngineDeps struct {
 
 // NewFlowEngine builds the flow engine with the collaborators the service provides.
 func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
+	authRequests := NewFlowAuthRequests(deps.AuthRequests, deps.Clients, deps.DB, deps.SecretScopes)
+	if deps.NoConsentSkip {
+		authRequests = authRequests.WithoutConsentSkip()
+	}
 	return flowengine.New(flowengine.Deps{
 		Schemas: deps.Schemas,
 		// The raw statements: the engine only hands this store to the
@@ -52,6 +62,6 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
 		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
 		Passwords:     deps.Passwords,
-		AuthRequests:  NewFlowAuthRequests(deps.AuthRequests, deps.Clients, deps.DB),
+		AuthRequests:  authRequests,
 	})
 }
