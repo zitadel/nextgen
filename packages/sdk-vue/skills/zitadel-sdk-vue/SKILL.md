@@ -75,20 +75,22 @@ Logout and the signed-in session card take the same `:project` handle:
   your host must proxy that path to the Zitadel backend. For local development
   you can instead point `proxyPath` straight at the backend cross-origin, e.g.
   `proxyPath: 'http://localhost:8080'` (the `zitadel start` local runtime port).
-- For your own UI (navigation, account menus, route guards), read who is signed
-  in with the `useSession()` composable, passing the same `project`. It returns
-  `status`, `session`, `error` and `isRefreshing` as refs, plus `refresh()`. It
-  reads in the browser only: on a server and during hydration it is `loading`,
-  which is unknown, not signed out, and its `error` status means no answer yet,
-  so never redirect to sign-in on `error` and keep no auth state of your own.
-  Sign-out can refresh the UI in place: the sign-out handler of the stock
-  session card runs after the session cookie is cleared, so calling `refresh`
-  there updates every component. The stock login widget sets the session cookie
-  only when `post-sign-in-url` is set, after its flow-complete event, so a
-  `refresh` inside the flow-complete handler reads the previous state; read the
-  session after the next page load instead. The zero-argument form reads the
-  project that `configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has
-  the options, the result fields and the statuses.
+- For your own UI (navigation, account menus), read who is signed in with the
+  `useSession()` composable, passing the same `project`. A route guard or loader
+  is not a component: there, await `sessionStore().settled()` in the browser. It
+  returns `status`, `session`, `error` and `isRefreshing` as refs, plus
+  `refresh()`. It reads in the browser only: on a server and during hydration it
+  is `loading`, which is unknown, not signed out, and its `error` status means
+  no answer yet, so never redirect to sign-in on `error` and keep no auth state
+  of your own. Sign-out can refresh the UI in place: the sign-out handler of the
+  stock session card runs after the session cookie is cleared, so calling
+  `refresh` there updates every component. The stock login widget sets the
+  session cookie only when `post-sign-in-url` is set, after its flow-complete
+  event, so a `refresh` inside the flow-complete handler reads the previous
+  state; read the session after the next page load instead. The zero-argument
+  form reads the project that `configureZitadel()` set up in this browser page.
+  A mounted hook reads again only on `refresh`. The README has the options, the
+  result fields and the statuses.
 
 ## Widget props and events
 

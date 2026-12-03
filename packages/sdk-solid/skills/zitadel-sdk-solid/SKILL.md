@@ -66,20 +66,22 @@ import { ZitadelLogout, ZitadelSession } from '@zitadel/sdk-solid';
 The widget's events reach you as the callbacks listed under Widget props and
 events.
 
-For your own UI (navigation, account menus, route guards), read who is signed in
-with the `createSession()` primitive, passing the same `project`, and read its
-fields by property access (`session.status`) so they stay reactive. It reads in
-the browser only: on a server and during hydration it is `loading`, which is
-unknown, not signed out, and its `error` status means no answer yet, so never
-redirect to sign-in on `error` and keep no auth state of your own. Sign-out can
-refresh the UI in place: the sign-out handler of the stock session card runs
-after the session cookie is cleared, so calling `refresh` there updates every
-component. The stock login widget sets the session cookie only when
-`post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside
-the flow-complete handler reads the previous state; read the session after the
-next page load instead. The zero-argument form reads the project that
-`configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has the options,
-the result fields and the statuses.
+For your own UI (navigation, account menus), read who is signed in with the
+`createSession()` primitive, passing the same `project`, and read its fields by
+property access (`session.status`) so they stay reactive. A route guard or
+loader is not a component: there, await `sessionStore().settled()` in the
+browser. It reads in the browser only: on a server and during hydration it is
+`loading`, which is unknown, not signed out, and its `error` status means no
+answer yet, so never redirect to sign-in on `error` and keep no auth state of
+your own. Sign-out can refresh the UI in place: the sign-out handler of the
+stock session card runs after the session cookie is cleared, so calling
+`refresh` there updates every component. The stock login widget sets the session
+cookie only when `post-sign-in-url` is set, after its flow-complete event, so a
+`refresh` inside the flow-complete handler reads the previous state; read the
+session after the next page load instead. The zero-argument form reads the
+project that `configureZitadel()` set up in this browser page. A mounted hook
+reads again only on `refresh`. The README has the options, the result fields and
+the statuses.
 
 **Same-origin proxy.** The widgets call `${proxyPath}/…` same-origin
 (default `/__nextgen`). For local development the CLI dev proxy covers this;
