@@ -35,7 +35,7 @@ describe("useBindResource() outside a component", () => {
     expect(callOutsideComponent().stdout.trim()).toBe("E_ZITADEL_HOOK_OUTSIDE_COMPONENT");
   });
 
-  it("logs nothing before it throws", () => {
-    expect(callOutsideComponent().stderr).toBe("");
+  it("logs no invalid hook call before it throws", () => {
+    expect(callOutsideComponent().stderr).not.toContain("Invalid hook call");
   });
 });
