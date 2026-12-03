@@ -255,6 +255,8 @@ export const de: Locale = {
   "error.outcome_unhandled":
     "Dieser Schritt konnte nicht fortgesetzt werden. Bitte versuche es erneut.",
   "error.sign_in_first": "Bitte melde dich zuerst bei deinem Konto an.",
+  "error.unmet_authentication_requirements":
+    "Melde dich zuerst an und richte dann deinen Passkey ein.",
   "error.signup_check_failed": "Wir konnten dein Konto nicht erstellen. Bitte versuche es erneut.",
   "error.signup_rate_limited":
     "Zu viele Versuche. Bitte warte eine Minute und versuche es dann erneut.",

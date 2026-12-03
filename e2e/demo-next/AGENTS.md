@@ -37,9 +37,11 @@ On each framework, the lanes prove that:
   unauthenticated traffic back to `/login`.
 
 The real lane adds registration, password sign-in and authenticated
-navigation against real storage. It covers no passkeys: it seeds the shipped
-`password-first` flow, and the journey's `passkey-first` lane covers the
-passkey round trip.
+navigation against real storage, on the shipped `password-first` flow. The
+journey's `passkey-first` lane covers the passkey round trip.
+
+- Name a spec `passkey-enrollment-*.spec.ts` when it needs the flow that the
+  `passkey-enrollment-flow` setup deploys after every other spec has finished.
 
 ## What does not
 

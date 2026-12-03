@@ -25,6 +25,8 @@ import {
 const appDir = import.meta.dirname;
 const zitadelPort = Number(process.env.REAL_ZITADEL_PORT ?? 8092);
 const appOrigin = process.env.REAL_APP_ORIGIN ?? "http://localhost:3002";
+const passkeyEnrollmentSpecs = /passkey-enrollment-[^/]*\.spec\.ts$/;
+const desktopChrome = chromiumProjects?.[0]?.use;
 
 export default defineConfig({
   ...e2eTimeouts,
@@ -47,5 +49,20 @@ export default defineConfig({
       env: nextAppEnv,
     },
   }),
-  projects: chromiumProjects,
+  // The passkey enrollment specs need their own flow on the shared project:
+  // the setup project deploys it once every other spec has finished.
+  projects: [
+    { name: "chromium", use: desktopChrome, testIgnore: passkeyEnrollmentSpecs },
+    {
+      name: "passkey-enrollment-flow",
+      testMatch: /passkey-enrollment\.setup\.ts$/,
+      dependencies: ["chromium"],
+    },
+    {
+      name: "passkey-enrollment",
+      use: desktopChrome,
+      testMatch: passkeyEnrollmentSpecs,
+      dependencies: ["passkey-enrollment-flow"],
+    },
+  ],
 });

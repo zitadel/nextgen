@@ -270,6 +270,7 @@ export const en: Record<string, string> = {
   "error.sso_user_not_found": "There is no account for this sign-in yet.",
   "error.outcome_unhandled": "This step could not continue. Please try again.",
   "error.sign_in_first": "Please sign in to your account first.",
+  "error.unmet_authentication_requirements": "Sign in first, then set up your passkey.",
   // The sign-up check before a password account is created, and its limits.
   "error.signup_check_failed": "We couldn't create your account. Please try again.",
   "error.signup_rate_limited": "Too many attempts. Please wait a minute and try again.",
