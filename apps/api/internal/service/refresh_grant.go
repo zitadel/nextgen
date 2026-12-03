@@ -274,6 +274,7 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		SessionID:  &grant.SessionID,
 		ActorID:    &grant.UserID,
 		ActorType:  &actorType,
+		ClientID:   grant.ClientID,
 		Payload:    domain.AuthTokenIssuedPayload{Scopes: token.Scopes, ClientID: grant.ClientID},
 	}); err != nil {
 		return "", err
@@ -325,6 +326,7 @@ func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.Ref
 		EntityID:   grant.ID,
 		UserID:     grant.UserID,
 		SessionID:  &grant.SessionID,
+		ClientID:   grant.ClientID,
 		Payload:    domain.AuthTokenRevokedPayload{},
 	})
 }

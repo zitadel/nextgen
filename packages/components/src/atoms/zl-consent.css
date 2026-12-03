@@ -4,12 +4,15 @@
   display: block;
 }
 
-/* Label over value, so a long API identifier or scope line wraps on its own
-   row rather than squeezing a column. */
+/* Label beside value, every row alike: who asks, where the answer goes and
+   the API read as one block. A value too long for its line wraps in full:
+   the end of a host is what tells one site from another, so no value is
+   ever cut. */
 .zr-consent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zl-spacing-3);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--zl-spacing-2) var(--zl-spacing-3);
   margin: 0;
   font-family: var(--zl-font-family-sans);
   font-size: var(--zl-text-sm-size);
@@ -20,9 +23,26 @@
 .zr-consent:focus {
   outline: none;
 }
+/* A row lays nothing out itself: its label and value are cells of the
+   summary's grid, so the labels share a column. */
 .zr-consent__row {
-  display: flex;
-  flex-direction: column;
+  display: contents;
+}
+.zr-consent__row > dd {
+  text-align: end;
+}
+/* The permissions are a list, not a value: under their label, full width,
+   and after everything said of who asks. */
+.zr-consent__row--stacked > dt,
+.zr-consent__row--stacked > dd {
+  grid-column: 1 / -1;
+  order: 2;
+}
+.zr-consent__row--stacked > dt {
+  margin-block-start: var(--zl-spacing-2);
+}
+.zr-consent__row--stacked > dd {
+  text-align: start;
 }
 .zr-consent dt {
   color: var(--zl-muted-foreground);
@@ -38,13 +58,162 @@
   margin: 0;
   padding-inline-start: var(--zl-spacing-5);
 }
-/* Said under where the answer goes, when that is a program on the visitor's
-   own device: plain weight, so it reads as a sentence and not as a value.
+/* Said of where the answer goes, when that is a program on the visitor's
+   own device. It stays in that host's row, so a screen reader reads it with
+   the host, and is shown after the last of the rows (`order`), so the values
+   stay one block. Plain weight, so it reads as a sentence and not as a value.
    The warning colour marks it as a rule beside the text, which keeps the
    text's own contrast. */
 .zr-consent dd.zr-consent__warning {
-  margin-block-start: var(--zl-spacing-2);
+  grid-column: 1 / -1;
+  order: 1;
   padding-inline-start: var(--zl-spacing-3);
   border-inline-start: 2px solid var(--zl-warning);
   font-weight: var(--zl-font-weight-normal);
+  text-align: start;
+}
+
+/* The visitor's choice of scopes: one section per access (view, create and
+   change, delete), then staying connected on its own. A section is a line
+   that grants all of it, says how much of it is granted and opens its scopes.
+   Native checkboxes, painted with the primary colour, so agents, password
+   managers and screen readers drive real controls. */
+.zr-consent__choice-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-2);
+  font-weight: var(--zl-font-weight-normal);
+}
+.zr-consent__section {
+  border: 1px solid var(--zl-input);
+  border-radius: var(--zl-radius-md);
+}
+.zr-consent__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zl-spacing-2);
+  padding: var(--zl-spacing-2) var(--zl-spacing-3);
+}
+.zr-consent__section-choice {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: var(--zl-font-weight-medium);
+}
+/* How much of the section is granted. Marked once anything is, so a section
+   that lets a client change or delete stands out from one that does not. */
+.zr-consent__count {
+  flex: none;
+  color: var(--zl-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.zr-consent__count[data-granted="some"] {
+  color: var(--zl-card-foreground);
+}
+.zr-consent__toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--zl-spacing-6);
+  block-size: var(--zl-spacing-6);
+  padding: 0;
+  border: 0;
+  border-radius: var(--zl-radius-md);
+  background: none;
+  color: var(--zl-muted-foreground);
+  cursor: pointer;
+}
+.zr-consent__toggle:hover {
+  background: var(--zl-secondary);
+  color: var(--zl-secondary-foreground);
+}
+.zr-consent__toggle:focus-visible,
+.zr-consent__choice input:focus-visible {
+  outline: var(--zl-focus-width) solid var(--zl-ring);
+  outline-offset: var(--zl-focus-offset);
+}
+.zr-consent__toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* Points to the side while closed and down while open. Mirrored with the
+   writing direction by the logical border. The corner is the arrow's tip, so
+   the square is moved back from it to put the arrow, not the square, in the
+   middle of the button. */
+.zr-consent__chevron {
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(-45deg) translate(-15%, -15%);
+}
+.zr-consent__toggle[aria-expanded="true"] .zr-consent__chevron {
+  transform: rotate(45deg) translate(-15%, -15%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zr-consent__chevron {
+    transition: transform 120ms ease-out;
+  }
+}
+/* Read by a screen reader as the button's name, with the section's heading. */
+.zr-consent__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.zr-consent__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-1);
+  padding: var(--zl-spacing-2) var(--zl-spacing-3);
+  border-block-start: 1px solid var(--zl-input);
+}
+.zr-consent__choices[hidden] {
+  display: none;
+}
+.zr-consent__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zl-spacing-2);
+  color: var(--zl-card-foreground);
+  cursor: pointer;
+}
+/* A box of one size in every browser, in the middle of its label's first
+   line, so it stays there when the label wraps. */
+.zr-consent__choice input {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin: 0;
+  margin-block-start: calc((var(--zl-text-sm-leading) - 1em) / 2);
+  accent-color: var(--zl-primary);
+}
+.zr-consent__choice-text {
+  display: flex;
+  flex-direction: column;
+}
+/* Balanced, so the last line is not a word or two on its own. */
+.zr-consent__hint {
+  color: var(--zl-muted-foreground);
+  text-wrap: balance;
+}
+/* In line with the sections' checkboxes, which sit inside a border, and
+   set off from them: it is no section, and it is not about the API. */
+.zr-consent__offline {
+  padding-inline: calc(var(--zl-spacing-3) + 1px);
+  padding-block-start: var(--zl-spacing-2);
+}
+
+/* Why Allow waits: shown while no API scope is ticked. The element stays
+   when empty, so a screen reader hears it when the words appear. */
+.zr-consent__required {
+  margin: 0;
+  color: var(--zl-muted-foreground);
+  font-weight: var(--zl-font-weight-normal);
+}
+.zr-consent__required:empty {
+  display: none;
 }

@@ -529,6 +529,9 @@ func TestSearchAcrossProjects(t *testing.T) {
 		assert.Equal(t, api.ProjectID(administered), projects[administeredTeam])
 		assert.False(t, got.MoreProjects)
 		assert.Empty(t, got.IncompleteTypes)
+		assert.Contains(t, got.SearchedProjectIds, api.ProjectID(viewed))
+		assert.Contains(t, got.SearchedProjectIds, api.ProjectID(administered))
+		assert.NotContains(t, got.SearchedProjectIds, api.ProjectID(foreign), "a project the person cannot act on is not searched")
 	})
 
 	t.Run("the limit counts every project's matches together", func(t *testing.T) {
@@ -545,6 +548,7 @@ func TestSearchAcrossProjects(t *testing.T) {
 			api.SearchParams{ProjectID: api.NewOptProjectID(api.ProjectID(administered))})
 		assert.Equal(t, []string{administeredTeam}, searchResultIDs(got.Results))
 		assert.False(t, got.MoreProjects)
+		assert.Equal(t, []api.ProjectID{api.ProjectID(administered)}, got.SearchedProjectIds)
 	})
 
 	t.Run("a project the person cannot act on is not found, named or not", func(t *testing.T) {
@@ -568,14 +572,15 @@ func TestSearchAcrossProjects(t *testing.T) {
 		t.Parallel()
 		many := harness.CreateUserWithTeam(t, platform.ID)
 		var first, last string
+		var firstProject, lastProject string
 		for i := range 11 {
 			projectID := newProject(t, false)
 			harness.SeedProjectViewer(t, projectID, many)
 			team := createTeam(t, projectID, "Nebula "+strconv.Itoa(i))
 			if i == 0 {
-				first = team
+				first, firstProject = team, projectID
 			}
-			last = team
+			last, lastProject = team, projectID
 		}
 		got := searchResults(t, sessionClientForUser(t, many), &api.SearchRequest{Query: "nebula", Types: teams, LimitPerType: api.NewOptInt(20)},
 			api.SearchParams{})
@@ -584,6 +589,9 @@ func TestSearchAcrossProjects(t *testing.T) {
 		assert.Len(t, got.Results, 10)
 		assert.Contains(t, searchResultIDs(got.Results), last)
 		assert.NotContains(t, searchResultIDs(got.Results), first)
+		assert.Len(t, got.SearchedProjectIds, 10, "the newest ten are named as searched")
+		assert.Equal(t, api.ProjectID(lastProject), got.SearchedProjectIds[0], "newest first")
+		assert.NotContains(t, got.SearchedProjectIds, api.ProjectID(firstProject))
 		assert.True(t, got.MoreProjects)
 		assert.Equal(t, teams, got.IncompleteTypes)
 	})

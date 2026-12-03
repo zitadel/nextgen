@@ -25,6 +25,12 @@ const (
 	opRead accessOp = iota
 	opWrite
 	opDelete
+	// opAdminRead is a read only the project's admins make: it changes
+	// nothing, so a miss answers as a read does, and asks admin.
+	opAdminRead
+	// opAdminWrite is a write only the project's admins make, as ADR 094
+	// §4's credential tier: it asks admin, and misses as a write does.
+	opAdminWrite
 )
 
 // errResourceGone means path.id has no RSI row in the caller's project scope.
@@ -44,7 +50,7 @@ func projectRelation(op accessOp) string {
 		return domain.ProjectRoleViewer
 	case opWrite:
 		return domain.ProjectRoleEditor
-	case opDelete:
+	case opDelete, opAdminRead, opAdminWrite:
 		return domain.ProjectRoleAdmin
 	default:
 		return domain.ProjectRoleAdmin
@@ -69,10 +75,34 @@ type resourceAccess struct {
 	// clients sign in to it. On the reserved platform project only its admins
 	// write it (requirePlatformConfigurationAdmin).
 	configuration bool
+	// object, when set, is the catalog type a by-id Check names instead of
+	// the resource's project, for a resource whose access differs from its
+	// project's roles (ADR 094 §1): the Check asks the resource itself.
+	object *objectRelations
+}
+
+// objectRelations are the relations a resource with relations of its own is
+// asked by each op, on its own catalog type.
+type objectRelations struct {
+	objectType string
+	relations  map[accessOp]string
+}
+
+// relation is what op asks of the resource; an op the resource does not name
+// is a programming error, refused rather than asked of the project.
+func (o *objectRelations) relation(op accessOp) (string, error) {
+	relation, ok := o.relations[op]
+	if !ok {
+		return "", domain.ErrInternal(nil).WithMessage("authz: " + o.objectType + " names no relation for this operation")
+	}
+	return relation, nil
 }
 
 func (res resourceAccess) miss(op accessOp) error {
 	if op == opWrite {
+		return res.writeMiss()
+	}
+	if op == opAdminWrite {
 		return res.writeMiss()
 	}
 	return res.readMiss()
@@ -109,15 +139,23 @@ var teamAccess = resourceAccess{
 	denied:    domain.ErrTeamPermissionDenied,
 }
 
-// sessionAccess gates operator session get/list/revoke. Create/exchange stay
-// on the runtime plane. MVP: same project.write ceiling + project relation
-// Check as other management resources (replacing the old fail-closed session.*
-// scope gate until #420).
+// sessionAccess gates session get and revoke (ADR 094 §3). A session is read
+// and ended by its own user, by an admin of its project and by operators: the
+// by-id Check asks session#reader or session#revoker, which the resolver
+// answers from the session's row. The list asks admin on the project
+// (requireSessionListAccess). Create and exchange stay on the runtime plane.
 var sessionAccess = resourceAccess{
 	kind:      domain.ResourceKindSession,
 	readMiss:  domain.ErrSessionNotFound,
 	writeMiss: domain.ErrSessionNotFound,
 	denied:    domain.ErrSessionPermissionDenied,
+	object: &objectRelations{
+		objectType: domain.AuthzObjectTypeSession,
+		relations: map[accessOp]string{
+			opRead:   domain.AuthzRelationSessionReader,
+			opDelete: domain.AuthzRelationSessionRevoker,
+		},
+	},
 }
 
 var brandingAccess = resourceAccess{
@@ -458,7 +496,7 @@ func requireProjectAccessAfterRSI(ctx context.Context, stmts service.AuthzResolv
 }
 
 func requireProjectAccessMapped(ctx context.Context, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) error {
-	dec, err := checkProjectAccess(ctx, resolver.New(), stmts, projectID, op, rsi)
+	dec, err := checkAccess(ctx, resolver.New(), stmts, projectID, res, op, rsi)
 	if err != nil {
 		return mapCeilingError(err, res, op, rsi)
 	}
@@ -543,6 +581,14 @@ func projectCheckRequest(scope ScopeContext, projectID string, op accessOp, rsi 
 // Ceiling failures are errAuthzNoScope / errAuthzPreviewDenied; Check
 // failures are already domain.ErrInternal.
 func checkProjectAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
+	var projectRoles resourceAccess // no relations of its own: the project role op implies
+	return checkAccess(ctx, r, stmts, projectID, projectRoles, op, rsi)
+}
+
+// checkAccess is checkProjectAccess for res: a by-id Check of a resource with
+// relations of its own (resourceAccess.object) asks that relation of the
+// resource, anything else the project role op implies.
+func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return resolver.DecisionUnspecified, errAuthzNoScope
@@ -550,7 +596,15 @@ func checkProjectAccess(ctx context.Context, r *resolver.Resolver, stmts service
 	if err := credentialCeiling(scope, projectID); err != nil {
 		return resolver.DecisionUnspecified, err
 	}
-	dec, path, err := r.CheckPath(ctx, stmts, projectCheckRequest(scope, projectID, op, rsi))
+	req := projectCheckRequest(scope, projectID, op, rsi)
+	if res.object != nil && rsi != nil {
+		relation, err := res.object.relation(op)
+		if err != nil {
+			return resolver.DecisionUnspecified, err
+		}
+		req.ObjectType, req.Relation = res.object.objectType, relation
+	}
+	dec, path, err := r.CheckPath(ctx, stmts, req)
 	if err != nil {
 		return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
@@ -651,6 +705,39 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 		return nil
 	}
 	return denied().WithMessage(msg)
+}
+
+// expandScopes names, for each expand the API declares, the scope of the
+// resource it reads beside the operation's own, keyed by the expand's schema
+// and value. A person's grants may waive that scope for their Console
+// session; a token issued for them still needs it, since its scopes are a
+// ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
+// spec's expands, so a new expand names its scope here.
+var expandScopes = map[string]string{
+	"deployment-expand/release":          "release.read",
+	"flow-definition-expand/user_schema": "schema.read",
+	"grant-expand/principal":             "user.read",
+	"invitation-expand/inviter":          "user.read",
+	"schema-expand/in_use":               "user.read",
+	"user-expand/lifecycle_owner_team":   "team.read",
+	"user-expand/teams":                  "team_membership.read",
+}
+
+// requireExpandCeiling refuses an expand to a token issued for a person
+// without the scope of what the expand reads ([expandScopes]). It is no
+// check of what the person may read: the expand's own check still runs.
+func requireExpandCeiling(ctx context.Context, schema, value string) error {
+	scope, known := expandScopes[schema+"/"+value]
+	if !known {
+		if withinCeiling(ctx, "") {
+			return nil
+		}
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token cannot use expand=" + value + ": no scope covers it yet.")
+	}
+	if withinCeiling(ctx, scope) {
+		return nil
+	}
+	return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which expand=" + value + " needs.")
 }
 
 // withinCeiling reports whether the credential may use scope at all. Only a
@@ -854,6 +941,50 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 			return "", err
 		}
 		return "", domain.ErrTeamPermissionDenied().WithParent(err)
+	}
+	return projectID, nil
+}
+
+// requireTeamMembershipChange gates adding a member to a team, or removing
+// one, which ends what the membership conferred (ADR 094 §7, #3470). On a
+// team of the platform project that owns a project, membership in the team
+// stands in for admin on the team's own project, and an operator may always
+// act; on any other team the gate is requireTeamAdmin's. Either way the
+// membership must not confer more than the caller holds (requireTeamHeld). A
+// caller the admin Check found no foothold for is told the team does not
+// exist, whatever it owns.
+func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string, adding bool) (projectID string, err error) {
+	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
+	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
+		return "", gateErr
+	}
+	stmts := h.pool.Statements()
+	if projectID == "" {
+		scope, err := lookupResourceScope(ctx, stmts, "", teamID, teamAccess)
+		if err != nil {
+			return "", domain.ErrInternal(err).WithMessage("resource scope lookup failed")
+		}
+		projectID = scope.ProjectID
+	}
+	if !h.platformHomed(projectID) {
+		// A team of any other project is its home project's (cover.go).
+		if gateErr != nil {
+			return "", gateErr
+		}
+		return projectID, nil
+	}
+	held, owned, err := teamHoldings(ctx, stmts, teamID)
+	if err != nil {
+		return "", err
+	}
+	if len(owned) == 0 && gateErr != nil {
+		return "", gateErr
+	}
+	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil && adding); err != nil {
+		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
+			return "", gateErr
+		}
+		return "", err
 	}
 	return projectID, nil
 }

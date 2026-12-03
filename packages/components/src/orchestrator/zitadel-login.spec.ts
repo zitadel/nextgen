@@ -3728,8 +3728,23 @@ describe("<zitadel-login preview-state>", () => {
         ]),
       ),
     ).toContain("validation_error");
-    // An optional field, a must-accept checkbox, or no fields at all: an empty
-    // submit flags nothing, so the state would look like `default`.
+    // A checkbox the user must tick is flagged when left unticked.
+    expect(
+      loginPreviewStatesFor(
+        step([
+          {
+            name: "terms",
+            type: "checkbox",
+            text_key: "profile.field.terms",
+            required: true,
+            validation: { const: true },
+          },
+        ]),
+      ),
+    ).toContain("validation_error");
+    // An optional field, a required checkbox without `const: true`, or no
+    // fields at all: an empty submit flags nothing, so the state would look
+    // like `default`.
     expect(
       loginPreviewStatesFor(
         step([

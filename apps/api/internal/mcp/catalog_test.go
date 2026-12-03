@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -13,11 +14,21 @@ import (
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 )
 
-// listBudget is the most the whole tool list may weigh, in bytes of JSON, as
-// a client whose credential carries every scope is shown it. Every session
-// carries the list in the agent's context, so growth is a cost someone has to
-// decide on (ADR 092 §3).
-const listBudget = 130_000
+// The list is charged to every session's context (ADR 092 §3), so what it
+// may hold is a decision, held by three checks with toolBudget, the most one
+// tool may weigh before it is listed only by name.
+const (
+	// readListBudget is the most the list a default consent yields may
+	// weigh, in bytes of JSON: a person's token with every scope that reads,
+	// which is what the consent screen starts with ticked.
+	readListBudget = 80_000
+	// listCeiling is the most tools a credential with every scope may be
+	// listed on a URL that chooses no set. Clients that load every tool
+	// refuse past a count, and count every server's tools: VS Code at 128
+	// per request, Windsurf at 100. A person past one narrows the list by
+	// URL.
+	listCeiling = 100
+)
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -52,11 +63,13 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "a create", id: "createUser", offered: true},
 		{name: "a delete", id: "deleteUser", offered: true},
 		{name: "an operation an application calls while a user signs in", id: "createAuthAttempt"},
-		{name: "an operation that returns a client secret", id: "publishApplication"},
-		{name: "an operation that returns a session token", id: "createSession"},
-		{name: "an operation that returns a link anyone can redeem", id: "createInvitation"},
-		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim"},
+		{name: "an operation that returns a client secret", id: "publishApplication", offered: true},
+		{name: "an operation that returns a link anyone can redeem", id: "createInvitation", offered: true},
+		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim", offered: true},
+		{name: "an application's operation that returns a session token", id: "createSession"},
 		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
+		{name: "a person's own read, which a person's token authenticates too", id: "getMyUser", offered: true, readOnly: true},
+		{name: "the projects a person can act on", id: "listMyProjects", offered: true, readOnly: true},
 		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,6 +125,48 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
 
+// The endpoint asks before every destructive call but the ones the spec marks
+// x-zitadel-unasked. Which those are is a decision, so they are named here:
+// cancelInvitation ends an invitation's link, and a client that cannot ask
+// its user must still be able to end one (ADR 092 §6).
+func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var unasked []string
+	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			continue
+		}
+		if !op.unasked {
+			assert.Equal(t, op.destructive, op.asks(), op.id)
+			continue
+		}
+		unasked = append(unasked, op.id)
+		assert.True(t, op.destructive, "%s is marked unasked, which only a destructive operation can be", op.id)
+		assert.False(t, op.asks(), op.id)
+	}
+	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+}
+
+// A call that is not destructive is asked about where the client can ask
+// only when the spec marks it x-zitadel-asks. Which those are is a decision:
+// createMyPersonalAccessToken hands out a credential that leaves the
+// audience of the token that created it, so the person is asked where the
+// client can ask them (ADR 094 §5, ADR 095 §5).
+func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var marked []string
+	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			marked = append(marked, op.id)
+			assert.False(t, op.destructive, "%s destroys, so it is asked about everywhere", op.id)
+			assert.True(t, op.asks(), op.id)
+		}
+	}
+	assert.Equal(t, []string{"createMyPersonalAccessToken"}, marked)
+}
+
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -122,8 +177,33 @@ func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	require.True(t, ok)
 	assert.Contains(t, properties, "user_id")
 	assert.Contains(t, properties, bodyArgument)
-	assert.Equal(t, []string{"user_id"}, schema["required"])
+	assert.Equal(t, []string{"user_id", bodyArgument}, schema["required"])
 	assert.Equal(t, false, schema["additionalProperties"])
+}
+
+// A body the operation requires is required of the call: a client that
+// checks the call against the schema asks for it, where one that does not
+// would send no body and be refused by the API (ADR 092 §2).
+func TestInputSchemaRequiresTheBodyTheOperationRequires(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	checked := 0
+	for _, op := range c.operations {
+		if !op.offered() || op.body == nil {
+			continue
+		}
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err)
+		required, _ := schema["required"].([]string)
+		assert.Equal(t, op.body.required, slices.Contains(required, bodyArgument), op.id)
+		if op.body.required {
+			checked++
+		}
+	}
+	assert.Positive(t, checked, "some tool's operation requires its body")
+	for _, id := range []string{"search", "evaluatePolicy"} {
+		assert.True(t, operationNamed(t, c, id).body.required, id)
+	}
 }
 
 // A call may leave project_id out, since the credential names a project.
@@ -139,6 +219,50 @@ func TestInputSchemaNeverRequiresTheProject(t *testing.T) {
 	project, ok := properties[projectArgument].(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, projectDefault, project["description"])
+}
+
+// The default is said only where it holds: on a project_id the endpoint fills
+// in, and on the document's shared optional one. search declares its own,
+// which a person's credential leaves to mean the projects they can act on,
+// so its tool says what the operation says and not the default.
+func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	describes := func(id string) any {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		properties, ok := schema["properties"].(map[string]any)
+		require.True(t, ok)
+		project, ok := properties[projectArgument].(map[string]any)
+		require.True(t, ok, id)
+		return project["description"]
+	}
+	assert.Equal(t, projectDefault, describes("listProjectMembers"), "a required one, which the endpoint fills in")
+	assert.Equal(t, projectDefault, describes("queryUsers"), "the document's shared optional one")
+	search := describes("search")
+	assert.NotEqual(t, projectDefault, search)
+	assert.Contains(t, search, "The project to search")
+}
+
+// A person's own reads take the parameter that holds a browser's session to
+// the project of the app that sends it. A bearer belongs to one project, so
+// the parameter could only refuse a tool's call, and its project_id would
+// read as the project to act on: no tool takes it.
+func TestNoToolTakesTheSessionsProject(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, id := range []string{"getMyUser", "listMyProjects", "listMyTeams"} {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		properties, ok := schema["properties"].(map[string]any)
+		require.True(t, ok)
+		assert.NotContains(t, properties, projectArgument, id)
+	}
+	schema, err := c.inputSchema(operationNamed(t, c, "listMyProjects"))
+	require.NoError(t, err)
+	properties, ok := schema["properties"].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, properties, "name_contains", "the operation's own parameters stay")
 }
 
 // Every tool's schema stands alone: a reference points into its own $defs,
@@ -273,45 +397,150 @@ func TestRewriteTellsNamesAndDataFromKeywords(t *testing.T) {
 	}, rewritten)
 }
 
-func TestToolListStaysWithinItsBudget(t *testing.T) {
-	t.Parallel()
+// shownBy is what a plain connection lists to a credential that carries the
+// scopes allows says, and what the list weighs as a client gets it.
+func shownBy(t *testing.T, allows func(scope string) bool) ([]string, int) {
+	t.Helper()
 	offerings, err := embeddedCatalog(t).tools()
 	require.NoError(t, err)
-	listed := make([]any, 0, len(offerings))
+	var names []string
+	var listed []any
 	for _, offering := range offerings {
+		if !(selection{}).includes(offering) || slices.ContainsFunc(offering.op.scopes, func(scope string) bool { return !allows(scope) }) {
+			continue
+		}
+		names = append(names, offering.op.id)
 		listed = append(listed, offering.tool)
 	}
 	encoded, err := json.Marshal(listed)
 	require.NoError(t, err)
-
-	t.Logf("%d tools weigh %d bytes", len(listed), len(encoded))
-	assert.Less(t, len(encoded), listBudget)
+	return names, len(encoded)
 }
 
-// One tool may not outweigh toolBudget, since every session pays for it. An
-// operation that does is left out, and this names each one, so that the next
-// operation to grow past the budget is dropped by a decision and not by
-// surprise.
-func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
+// The list a default consent yields stays within readListBudget: it is what
+// most sessions of a person's agent carry.
+func TestToolListADefaultConsentYieldsStaysWithinItsBudget(t *testing.T) {
 	t.Parallel()
-	c := embeddedCatalog(t)
-	offerings, err := c.tools()
+	names, weight := shownBy(t, func(scope string) bool { return strings.HasSuffix(scope, ".read") })
+	t.Logf("a credential with every scope that reads is listed %d tools, %d bytes", len(names), weight)
+	assert.Less(t, weight, readListBudget)
+}
+
+// The whole list stays under listCeiling tools, so a client that loads every
+// tool can still connect another server beside it.
+func TestToolListStaysUnderItsCeiling(t *testing.T) {
+	t.Parallel()
+	names, weight := shownBy(t, everyScope)
+	t.Logf("a credential with every scope is listed %d tools, %d bytes", len(names), weight)
+	assert.LessOrEqual(t, len(names), listCeiling)
+}
+
+// One tool may not outweigh toolBudget in a list every session carries. A
+// tool that does is heavy: it is in a set of its own, named after it, and
+// listed only where the URL names that set. This names each one, so that the
+// next tool to grow past the budget leaves the plain list by a decision and
+// not by surprise.
+func TestOnlyTheseToolsAreHeavy(t *testing.T) {
+	t.Parallel()
+	offerings, err := embeddedCatalog(t).tools()
 	require.NoError(t, err)
-	listed := map[string]bool{}
+	var heavy []string
 	for _, offering := range offerings {
-		listed[offering.op.id] = true
-	}
-	var outweighing []string
-	for _, op := range c.operations {
-		if op.offered() && !listed[op.id] {
-			outweighing = append(outweighing, op.id)
+		encoded, err := json.Marshal(offering.tool)
+		require.NoError(t, err)
+		assert.Equal(t, len(encoded) > toolBudget, offering.heavy, offering.op.id)
+		if offering.heavy {
+			heavy = append(heavy, offering.op.id)
+			assert.Equal(t, setName(offering.op.id), offering.set, "a heavy tool's set is named after it")
 		}
 	}
 
 	// buildRelease takes the files of .zitadel/ as written on disk, and its
-	// input repeats the schema of every kind of config. An agent publishes
-	// each kind with its own tool and then calls createRelease.
-	assert.Equal(t, []string{"buildRelease"}, outweighing)
+	// input repeats the schema of every kind of config.
+	assert.Equal(t, []string{"buildRelease"}, heavy)
+}
+
+// The tool sets are the spec's tags, each operation in the set of its one
+// tag. A set's name is in the URL a person configures a client with, so it is
+// contract: renaming a tag, or adding one, breaks or changes a configured
+// URL, and is decided here.
+func TestToolSetsAreTheSpecsTags(t *testing.T) {
+	t.Parallel()
+	sets, err := ToolSets(openapibundled.Reader())
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"applications", "branding", "build_release", "deployments", "events",
+		"flow_definitions", "grants", "identity_providers", "invitations",
+		"oauth_settings", "policies", "previews", "projects", "releases",
+		"schemas", "search", "sessions", "teams", "users", "variables",
+	}, sets)
+	for _, op := range embeddedCatalog(t).operations {
+		if op.offered() {
+			assert.Len(t, op.tags, 1, "%s is in the set of its one tag", op.id)
+		}
+	}
+}
+
+func TestSetName(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Users": "users", "Flow Definitions": "flow_definitions", "OAuth Settings": "oauth_settings",
+		"Identity Providers": "identity_providers", "buildRelease": "build_release", "getOAuthSettings": "get_oauth_settings",
+	} {
+		assert.Equal(t, want, setName(in), in)
+	}
+}
+
+// A note goes into the tool's description after the operation's first
+// sentence, on one line, so an agent reads what it would otherwise get wrong.
+func TestToolDescriptionCarriesTheAgentNote(t *testing.T) {
+	t.Parallel()
+	op := operationNamed(t, embeddedCatalog(t), "search")
+	require.NotEmpty(t, op.agentNote)
+	assert.NotContains(t, op.agentNote, "\n")
+	description := tool(op, nil).Description
+	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /search. "+op.agentNote), description)
+}
+
+// An operation that answers with a credential is a tool like any other, and
+// its description tells the agent what to do with the answer. The ones an
+// application calls while a user signs in stay out, by their plane.
+func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	offerings, err := c.tools()
+	require.NoError(t, err)
+	var saying []string
+	for _, offering := range offerings {
+		says := strings.Contains(offering.tool.Description, secretNote)
+		assert.Equal(t, offering.op.returnsSecret, says, offering.op.id)
+		if says {
+			saying = append(saying, offering.op.id)
+		}
+	}
+	slices.Sort(saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	for _, op := range c.operations {
+		if op.returnsSecret && op.appPlane {
+			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)
+		}
+	}
+}
+
+// noteBudget is the most one agent note may weigh: a sentence or two, since
+// every session pays for it in the list (ADR 092 §3).
+const noteBudget = 400
+
+func TestAgentNotesStayShort(t *testing.T) {
+	t.Parallel()
+	for _, op := range embeddedCatalog(t).operations {
+		if op.agentNote == "" {
+			continue
+		}
+		assert.LessOrEqual(t, len(op.agentNote), noteBudget, op.id)
+		assert.True(t, strings.HasSuffix(op.agentNote, "."), "%s: a note ends a sentence", op.id)
+		assert.True(t, op.offered(), "%s: a note on an operation no client is offered reaches nobody", op.id)
+	}
 }
 
 func TestFirstSentence(t *testing.T) {
@@ -334,4 +563,69 @@ func TestFirstSentence(t *testing.T) {
 			assert.Equal(t, tt.want, firstSentence(tt.markdown))
 		})
 	}
+}
+
+func TestCatalogReadsWhatAnOperationAnswers(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, tt := range []struct {
+		id      string
+		answers answer
+	}{
+		{id: "listEvents", answers: answer{kind: answersPage, items: "events"}},
+		{id: "queryUsers", answers: answer{kind: answersPage, items: "users"}},
+		{id: "getUser", answers: answer{kind: answersResource}},
+		// A oneOf of the event types is still one resource.
+		{id: "getEvent", answers: answer{kind: answersResource}},
+		{id: "createUser", answers: answer{kind: answersResource}},
+		{id: "deleteUser", answers: answer{}},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.answers, operationNamed(t, c, tt.id).answers)
+		})
+	}
+}
+
+// The fields argument is the endpoint's own, so no operation may take a
+// parameter of that name, which its tool could then not pass on.
+func TestNoOperationTakesAParameterCalledFields(t *testing.T) {
+	t.Parallel()
+	for _, op := range embeddedCatalog(t).operations {
+		for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+			assert.NotEqual(t, fieldsArgument, param.name, op.id)
+		}
+	}
+}
+
+func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for id, takes := range map[string]bool{
+		"listEvents": true, "queryUsers": true, "getUser": true, "deleteUser": false,
+		// Their answers hold a credential shown once, which a path could cut.
+		"publishApplication": false, "createInvitation": false, "createProjectClaim": false,
+	} {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		_, ok := schema["properties"].(map[string]any)[fieldsArgument]
+		assert.Equal(t, takes, ok, id)
+	}
+}
+
+// search names its list in x-zitadel-lists, so fields cuts each result; a
+// mark that names no list of the answer stops the catalog, rather than
+// cutting an answer the mark does not describe.
+func TestListMarkNamesAListOfTheAnswer(t *testing.T) {
+	t.Parallel()
+	search := operationNamed(t, embeddedCatalog(t), "search")
+	assert.Equal(t, answer{kind: answersPage, items: "results"}, search.answers)
+
+	const document = `{"paths":{"/things":{"get":{"operationId":"listThings","x-zitadel-lists":"%s",` +
+		`"responses":{"200":{"content":{"application/json":{"schema":{"type":"object","properties":` +
+		`{"things":{"type":"array","items":{"type":"object"}},"total":{"type":"integer"}}}}}}}}}}}`
+	_, err := readCatalog(strings.NewReader(fmt.Sprintf(document, "things")))
+	require.NoError(t, err)
+	_, err = readCatalog(strings.NewReader(fmt.Sprintf(document, "total")))
+	require.ErrorContains(t, err, `listThings marks x-zitadel-lists "total"`)
 }

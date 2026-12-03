@@ -1,0 +1,22 @@
+title: AuthTokenRevokedPayload
+type: object
+description: |
+  Payload for `auth.token.revoked` events. Empty for one revoked token and for
+  a session's tokens. When setting a person's password ended their personal
+  access tokens, one event stands for all of them and says so.
+properties:
+  reason:
+    type: string
+    enum:
+      - password_set
+    description: Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+  type:
+    type: string
+    enum:
+      - personal_access_token
+    description: The kind of token that ended, with `reason`.
+  count:
+    type: integer
+    format: int64
+    minimum: 1
+    description: How many tokens that had not expired ended, with `reason`.
