@@ -45,9 +45,8 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	renamed.Template = api.NewOptString("google")
 	f.revise(t, renamed)
 
-	stepResp, err := f.client.GetFlowStep(t.Context(), api.GetFlowStepParams{
+	stepResp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), api.GetFlowStepParams{
 		FlowID: flowHeaders.Response.ID,
-		Zflow:  mustExtractZflow(t, flowHeaders.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))

@@ -1,12 +1,21 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, vi } from "vitest";
 
 import { type FlowReport, Telemetered } from "@/cli/telemetry/telemetered";
 import { ZitadelError } from "@/lib/errors";
 import { BaseCommand, type Facts } from "@/cli/core/base";
 import type { Telemetry, TelemetryDeps } from "@/lib/telemetry";
-import { loadOrCreateIdentity, markNoticed, type StoredIdentity } from "@/lib/telemetry/identity";
+import {
+  loadOrCreateIdentity,
+  markNoticed,
+  type StoredIdentity,
+  telemetryConfigDir,
+} from "@/lib/telemetry/identity";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import type { RunWatcher } from "@/lib/wizard";
 import { it as fixtures } from "@tests/fixtures";
+import { aSignIn } from "@tests/helpers/sign-in";
 import { aConfigAt } from "@tests/helpers/suggestions";
 
 /** What one event was sent with, and the destinations it was limited to. */
@@ -61,6 +70,8 @@ class TestCommand extends Telemetered(BaseCommand) {
   public optOut = false;
   public learned: Facts = {};
   public consentFlag: boolean | undefined;
+  /** The payload property the reporter names as the user, as it passed to `createTelemetry`. */
+  public userKey: string | undefined;
   /** Whether a person is at the terminal, answering what the run would. */
   public interactive = false;
   public watchdogs = 0;
@@ -69,6 +80,7 @@ class TestCommand extends Telemetered(BaseCommand) {
 
   protected override createTelemetry(deps: TelemetryDeps): Telemetry {
     this.consentFlag = deps.flag;
+    this.userKey = deps.userKey;
     this.recorder.enabled = deps.flag !== false && !this.optOut;
     this.recorder.record = this.olderInstall
       ? { distinctId: "an-earlier-install" }
@@ -113,8 +125,8 @@ class TestCommand extends Telemetered(BaseCommand) {
     throw new Error("unused");
   }
 
-  public async open(flags: Record<string, unknown> = {}): Promise<void> {
-    await this.toMeta(flags, { source: "mock" });
+  public async open(flags: Record<string, unknown> = {}, source = "mock"): Promise<void> {
+    await this.toMeta(flags, { source });
   }
 
   public complete(): void {
@@ -154,7 +166,7 @@ const FLOW: FlowReport = {
  * live, so a test never touches the real one. The install's id is minted first, as the real
  * client does before the mixin asks about its profile.
  */
-const it = fixtures.extend<{ configHome: string }>({
+const it = fixtures.extend<{ configHome: string; signIns: SignInStore }>({
   configHome: [
     async ({ dir }, use) => {
       vi.stubEnv("XDG_CONFIG_HOME", dir);
@@ -164,6 +176,13 @@ const it = fixtures.extend<{ configHome: string }>({
     },
     { auto: true },
   ],
+  signIns: async ({ configHome }, use) => {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome });
+    if (configDir === undefined) {
+      throw new Error("the test's config home does not resolve");
+    }
+    await use(new SignInStore(signInsPath(configDir)));
+  },
 });
 
 function makeCommand(): TestCommand {
@@ -499,3 +518,62 @@ describe("Telemetered wizard flow", () => {
     expect(cmd.recorder.sent.at(-1)?.properties).toMatchObject({ provider_type: "google" });
   });
 });
+
+describe("Telemetered user hash", () => {
+  const SERVER = "https://zitadel.example";
+
+  it("tags the completed event with the hash of the signed-in user", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
+  });
+
+  it("names the hash as the user the sink identifies events by", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+
+    expect(cmd.userKey).toBe("user_hash");
+  });
+
+  it("tags the failed event with the hash too", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    await cmd.failWith(new Error("boom"));
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
+  });
+
+  it("sends no hash for a run with no sign-in at its server", async ({ signIns }) => {
+    await signIns.write("https://other.example", aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBeUndefined();
+  });
+
+  it("sends nothing at all when telemetry is opted out", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    cmd.optOut = true;
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(names(cmd)).toEqual([]);
+  });
+});
+
+/**
+ * The SHA-256 of a value, as the user hash dimension computes it.
+ *
+ * @param value - The value to hash.
+ * @returns The hex digest.
+ */
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}

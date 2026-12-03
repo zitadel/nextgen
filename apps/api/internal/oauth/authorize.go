@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -38,6 +40,10 @@ const (
 	// clients that encrypt their sign-in's properties into state, and raising
 	// it later breaks no client.
 	maxStateBytes = 2048
+	// maxLoginHintBytes bounds the login_hint a request stores. An
+	// identifier is an address, a phone number or a name, and none is
+	// longer than an address's 254 bytes.
+	maxLoginHintBytes = 254
 	// temporarilyUnavailable tells the client it may retry (RFC 6749
 	// §4.1.2.1). The library has no constructor for it.
 	temporarilyUnavailable = "temporarily_unavailable"
@@ -183,13 +189,12 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		Scopes:        scopes,
 		Resource:      resource,
 		CodeChallenge: req.CodeChallenge,
+		Prompt:        slices.DeleteFunc(slices.Clone([]string(req.Prompt)), func(prompt string) bool { return !slices.Contains(domain.AuthRequestPrompts, prompt) }),
+		MaxAge:        maxAge(req.MaxAge),
+		LoginHint:     loginHint(req.LoginHint),
 		Issuer:        issuer.URL.String(),
 		DeploymentID:  c.settings.DeploymentID,
 		ReleaseID:     c.settings.ReleaseID,
-		// The flow reads prompt=consent, which shows the consent step to a
-		// client a remembered consent would let skip it (ADR 082, amendment
-		// of 2026-12-02).
-		Prompt: storedPrompt(req.Prompt),
 	}
 	nonce, err := s.authRequests.Create(ctx, request)
 	if errors.Is(err, domain.ErrUnavailable()) {
@@ -227,6 +232,37 @@ func withIssuerInRefusals(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(&refusalWriter{ResponseWriter: w, issuer: issuer.URL.String()}, r)
+	})
+}
+
+// withCrossSitePostAsGet answers an authorization request POSTed from
+// another site, or from a browser that does not say where from, with a 303
+// to the same request as a GET. A browser sends no SameSite=Lax cookie with
+// another site's POST, so the binding cookies it holds would go uncounted
+// and none would expire: maxBindingCookies would not hold. The top-level GET
+// that follows the 303 sends them. A POST from the issuer's own site sends
+// them already, and goes on.
+func withCrossSitePostAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		site := r.Header.Get("Sec-Fetch-Site")
+		if !ok || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, AuthorizePath) ||
+			site == "same-origin" || site == "same-site" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// The library would parse the form again and find it empty, and
+		// answer the query alone.
+		if err := r.ParseForm(); err != nil {
+			err := oidc.ErrInvalidRequest().WithDescription("error parsing form").WithParent(err)
+			keepError(r.Context(), err)
+			op.WriteError(w, r, err, nil)
+			return
+		}
+		// Form holds the query and the body, a parameter sent in both twice,
+		// so the GET refuses it as repeatedParameter does the POST.
+		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
 }
 
@@ -321,20 +357,6 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Any client but the project's own is asked for consent, and its
-	// prompt=consent shows the step even where the person's remembered
-	// consent would skip it (ADR 082, amendment of 2026-12-02). The
-	// project's own client is asked none, so it cannot ask for one yet.
-	// TODO(#2795): show a first-party client's consent.
-	if c.firstParty && slices.Contains(req.Prompt, oidc.PromptConsent) {
-		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported for a first-party client yet")
-	}
-	// Silent sign-in does not exist yet, so a request that forbids a page
-	// cannot be answered without one.
-	// TODO(#2795): store prompt and decide this on POST /flow (ADR 081 §8).
-	if slices.Contains(req.Prompt, oidc.PromptNone) {
-		return oidc.ErrInteractionRequired().WithDescription("silent sign-in is not supported yet")
-	}
 	// PKCE is required of a public client, which has no secret to prove
 	// itself with, and optional for a confidential one (ADR 082 §2).
 	if c.public && req.CodeChallenge == "" {
@@ -355,6 +377,27 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	return nil
 }
 
+// maxAge is the request's max_age as a duration, nil for none. `prompt=login`
+// arrives as 0: the library sets it. A max_age too long to be a duration is
+// no limit.
+func maxAge(seconds *uint) *time.Duration {
+	if seconds == nil || *seconds > uint(math.MaxInt64/int64(time.Second)) {
+		return nil
+	}
+	return new(time.Duration(*seconds) * time.Second)
+}
+
+// loginHint is the request's login_hint, or "" when it is not one the server
+// stores: text every dialect holds, of at most maxLoginHintBytes. A hint
+// leaves the sign-in to the provider (OpenID Connect Core §3.1.2.1), so
+// another one is ignored rather than refused.
+func loginHint(hint string) string {
+	if !storable(hint) || len(hint) > maxLoginHintBytes {
+		return ""
+	}
+	return hint
+}
+
 // ProtectedAPI is an API an issuer's tokens may be issued for (RFC 8707).
 type ProtectedAPI struct {
 	// Identifiers are the values of `resource` that name the API. A token
@@ -369,22 +412,6 @@ type ProtectedAPI struct {
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
-}
-
-// storedPrompt is the request's prompt as the flow reads it: the values
-// OpenID Connect defines, space-separated, in the order sent. Others are
-// dropped, so the column holds no text the client chose.
-func storedPrompt(prompt []string) string {
-	kept := make([]string, 0, len(prompt))
-	for _, value := range prompt {
-		switch value {
-		case oidc.PromptNone, oidc.PromptLogin, oidc.PromptConsent, oidc.PromptSelectAccount:
-			if !slices.Contains(kept, value) {
-				kept = append(kept, value)
-			}
-		}
-	}
-	return strings.Join(kept, " ")
 }
 
 // resourceOf is the resource a request names, as the issuer reads it: an

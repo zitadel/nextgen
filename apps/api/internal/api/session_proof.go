@@ -37,10 +37,7 @@ func (h Handler) provenSessionID(ctx context.Context, projectID, sessionID, sess
 		if isRejectedToken(err) {
 			return nil, notProven
 		}
-		if domain.IsServerFault(err) {
-			return nil, err
-		}
-		return nil, domain.ErrInternal(err)
+		return nil, introspectionFailure(err)
 	}
 	if domain.ValidateSessionToken(token) != nil || token.ProjectID != projectID {
 		return nil, notProven

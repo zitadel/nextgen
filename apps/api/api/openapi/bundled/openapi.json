@@ -2458,7 +2458,7 @@
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the `_zflow` cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing\nthe flow's orchestration state (current step, collected data, history).\nThe server is stateless between requests: all flow state lives in this\ncookie. The browser sends it automatically on subsequent requests.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
         "tags": [
           "Flows"
         ],
@@ -2583,9 +2583,10 @@
     "/flows/{flow_id}": {
       "get": {
         "operationId": "getFlowStep",
+        "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Get the current step of a flow",
-        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2593,9 +2594,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/flow-id"
-          },
-          {
-            "$ref": "#/components/parameters/flow-cookie"
           }
         ],
         "responses": {
@@ -2680,9 +2678,10 @@
     "/flows/{flow_id}/submit": {
       "post": {
         "operationId": "submitFlowStep",
+        "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe response sets an updated encrypted `HttpOnly` cookie (`_zflow`)\nwith the new flow state. The server is stateless: all orchestration\nstate is carried in this cookie between requests.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but `_zflow` is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2690,9 +2689,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/flow-id"
-          },
-          {
-            "$ref": "#/components/parameters/flow-cookie"
           },
           {
             "name": "Origin",
@@ -15733,7 +15729,8 @@
         "properties": {
           "login_name": {
             "type": "string",
-            "description": "Submits the identifier step automatically. Maps to the OIDC `login_hint`."
+            "maxLength": 254,
+            "description": "Pre-fills the identifier field until the user types one. It is never\nsubmitted for the user: a link anyone can craft starts no identifier\nlookup. An authorization request's `login_hint` takes its place. At\nmost 254 characters, as the flow's cookie carries it.\n"
           },
           "team_id": {
             "type": "string",
@@ -15745,7 +15742,7 @@
           },
           "app_id": {
             "type": "string",
-            "description": "Scopes to a specific application."
+            "description": "Scopes to a specific application. A flow for an authorization\nrequest (`auth_request_id`) is scoped to the request's application\ninstead, and to none for a client of no application.\n"
           }
         }
       },
@@ -15804,7 +15801,7 @@
           },
           "auth_request_id": {
             "type": "string",
-            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nSuch a flow ends in a `redirect` to the client, whatever its terminal\nstep says: `redirect_uri` is the client's registered redirect URI with\n`code`, `state` and `iss`. Exchange the `handoff_token` before\nnavigating there, because the code buys a token only once the session\nit is bound to holds the sign-in. For a client that is not the\nproject's own, the server inserts a `consent` step before that\n(`step.consent`).\n"
+            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nA request expires 15 minutes after the authorization endpoint\nredirected the browser, however long its flow takes. The flow's own\ncookie is renewed on every step, the request is not: a sign-in that\nis still going at minute 15 fails on the step that would answer the\nrequest, with the same `400`.\n\nThe request shapes the flow. One that says `prompt=create` starts the\nproject's registration in place of `purpose`: in the definition\n`flow_definition_name` names, else in the one the audience picks. It\nsigns the user in as `purpose` says when the project has no\nregistration. Its `login_hint` takes the place of `hint.login_name`.\n\nA flow that signs the user in ends in a `redirect` to the client,\nwhatever its terminal step says: `redirect_uri` is the client's\nregistered redirect URI with `code`, `state` and `iss`. Exchange the\n`handoff_token` before navigating there, because the code buys a\ntoken only once the session it is bound to holds the sign-in. For a\nclient that is not the project's own, and for the project's own when\nthe request says `prompt=consent`, the server inserts a `consent`\nstep before that (`step.consent`).\n\nA user already signed in needs no page to sign in. A flow of purpose\n`login` ends at once in a `redirect` that carries the code, with no\n`handoff_token`, when the browser's session cookie holds an active\nsession of the project and all of these hold:\n\n- its user is active, of the flow definition's user schema, and the\n  one the request's `login_hint` names, when it names one;\n- the user last signed in within the request's `max_age`;\n- the client holds a secret, or its answer goes to an `https` address\n  that is not a loopback one;\n- the client needs no consent, or the user already gave it for every\n  scope the request asks.\n\n`prompt=login`, `prompt=select_account` and `prompt=create` ask for a\npage all the same. A request that says `prompt=none` and cannot be\nanswered so ends at once too, with `error=login_required`, or\n`error=consent_required` when the client needs consent. So does one\nno flow definition resolves for, with `error=login_required`. A\nrefusal spends the request: a later flow for it is refused with\n`400`. A flow that ends at once runs against no session of its own:\n`session_id` is the live session's, or empty for a refusal. It has\nno `handoff_token` and sets no flow cookie, so navigate to\n`redirect_uri` at once; for a refusal it carries `error` in place of\n`code`.\n"
           },
           "redirect_uri": {
             "type": "string",
@@ -15815,6 +15812,106 @@
             "$ref": "#/components/schemas/flow-hint"
           }
         }
+      },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "authreq-code_not_issued": {
+        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "authreq.code_not_issued"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-invalid": {
+        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-not_admitted": {
+        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.not_admitted"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-unavailable": {
+        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.unavailable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "enc_key-decrypt_failed": {
         "description": "Failed to decrypt data\n\nError code: enc_key.decrypt_failed\n",
@@ -15828,6 +15925,26 @@
               "code": {
                 "type": "string",
                 "const": "enc_key.decrypt_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-not_found": {
+        "description": "Deployment: not found\n\nError code: dep.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.not_found"
               }
             },
             "required": [
@@ -15888,6 +16005,26 @@
               "code": {
                 "type": "string",
                 "const": "flow.auth_request_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-consent_scopes_invalid": {
+        "description": "The granted scopes must be some of the requested ones, with at least one API scope\n\nError code: flow.consent_scopes_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.consent_scopes_invalid"
               }
             },
             "required": [
@@ -15988,6 +16125,26 @@
               "code": {
                 "type": "string",
                 "const": "tkn.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
               }
             },
             "required": [
@@ -16836,6 +16993,47 @@
           }
         }
       },
+      "flow-client": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "redirect_host",
+          "first_party"
+        ],
+        "description": "The OAuth client whose authorization request the flow answers\n(`auth_request_id`), as it stood when the flow started. A page shows it so\nthe user knows what they sign in to. The name is the client's own text:\nshow it as text, never as markup.\n",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "The client's `client_id`.",
+            "example": "client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+          },
+          "application_id": {
+            "type": "string",
+            "description": "The project's application the client belongs to, which also picks\nthe flow definition by its `audience.app_ids`. Absent for a client\nthat identifies itself by the URL of its metadata document.\n",
+            "example": "app_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+          },
+          "name": {
+            "type": "string",
+            "description": "The client's name, or its application's.",
+            "example": "Acme Reports"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "Host, and port when it has one, of the redirect URI the answer goes\nto.\n",
+            "example": "reports.acme.example"
+          },
+          "document_host": {
+            "type": "string",
+            "description": "Host, and port when it has one, that serves the client's metadata\ndocument: the one party that vouches for `name`. Present only for a\nclient that nobody registered with the project.\n",
+            "example": "claude.ai"
+          },
+          "first_party": {
+            "type": "boolean",
+            "description": "`true` for the project's own client, which is asked no consent unless\nits request says `prompt=consent`.\n"
+          }
+        }
+      },
       "flow-response": {
         "type": "object",
         "description": "The state of a flow, with its handle, its session and the step to render.",
@@ -16847,16 +17045,16 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Flow handle. Use this as the path parameter for subsequent\nsubmit/event calls. May change between responses when a\nflow pivot or pop occurs.\n",
+            "description": "Flow handle. Use this as the path parameter for subsequent\nsubmit/event calls. May change between responses when a\nflow pivot or pop occurs. Empty when a `prompt=none` request is\nrefused because no flow can start for it: nothing is left to submit.\n",
             "example": "flow_01H8Z"
           },
           "session_id": {
             "type": "string",
-            "description": "Underlying session ID. Stable across all stacked flows."
+            "description": "Underlying session ID. Stable across all stacked flows. Empty when a\nflow for an authorization request ends as it starts with a refusal,\nwhich no session is behind; the browser's live session when it ends\nwith the code.\n"
           },
           "session_token": {
             "type": "string",
-            "description": "Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today."
+            "description": "Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state today."
           },
           "step": {
             "$ref": "#/components/schemas/flow-step"
@@ -16864,6 +17062,10 @@
           "branding": {
             "$ref": "#/components/schemas/branding",
             "description": "Resolved branding inherited from the app → team → project hierarchy.\nDetermined at flow creation based on audience context. Does not change between steps.\n"
+          },
+          "client": {
+            "$ref": "#/components/schemas/flow-client",
+            "description": "The client whose authorization request the flow answers. Present on\nevery response of a flow started with `auth_request_id`, absent on\nany other.\n"
           },
           "redirect_uri": {
             "type": "string",
@@ -16880,26 +17082,6 @@
             "description": "Expiry timestamp for `handoff_token`. Only present when\n`handoff_token` is set.\n"
           }
         }
-      },
-      "app-client_not_found": {
-        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "att-not_completed": {
         "description": "The auth attempt must be completed for any further action.\n\nError code: att.not_completed\n",
@@ -16921,106 +17103,6 @@
           }
         ]
       },
-      "authreq-code_not_issued": {
-        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "authreq.code_not_issued"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-invalid": {
-        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-not_admitted": {
-        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.not_admitted"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-unavailable": {
-        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.unavailable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-not_found": {
-        "description": "Deployment: not found\n\nError code: dep.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-completed": {
         "description": "Flow has already completed\n\nError code: flow.completed\n",
         "allOf": [
@@ -17033,26 +17115,6 @@
               "code": {
                 "type": "string",
                 "const": "flow.completed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "flow-consent_scopes_invalid": {
-        "description": "The granted scopes must be some of the requested ones, with at least one API scope\n\nError code: flow.consent_scopes_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flow.consent_scopes_invalid"
               }
             },
             "required": [
@@ -17331,7 +17393,7 @@
         "properties": {
           "session_token": {
             "type": "string",
-            "description": "Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today."
+            "description": "Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state today."
           },
           "action": {
             "type": "string",
@@ -18615,26 +18677,6 @@
               "code": {
                 "type": "string",
                 "const": "claim.personal_team_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
               }
             },
             "required": [
@@ -30949,11 +30991,53 @@
           "message": "project: missing id"
         }
       },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
+        }
+      },
+      "authreq-code_not_issued": {
+        "summary": "authreq.code_not_issued",
+        "value": {
+          "code": "authreq.code_not_issued",
+          "message": "auth request: the request is unknown or already has a code"
+        }
+      },
+      "clientdoc-invalid": {
+        "summary": "clientdoc.invalid",
+        "value": {
+          "code": "clientdoc.invalid",
+          "message": "client document: the client metadata document cannot be used"
+        }
+      },
+      "clientdoc-not_admitted": {
+        "summary": "clientdoc.not_admitted",
+        "value": {
+          "code": "clientdoc.not_admitted",
+          "message": "client document: this server does not admit clients whose document that host serves"
+        }
+      },
+      "clientdoc-unavailable": {
+        "summary": "clientdoc.unavailable",
+        "value": {
+          "code": "clientdoc.unavailable",
+          "message": "client document: the client metadata document could not be fetched"
+        }
+      },
       "enc_key-decrypt_failed": {
         "summary": "enc_key.decrypt_failed",
         "value": {
           "code": "enc_key.decrypt_failed",
           "message": "failed to decrypt data"
+        }
+      },
+      "dep-not_found": {
+        "summary": "dep.not_found",
+        "value": {
+          "code": "dep.not_found",
+          "message": "deployment: not found"
         }
       },
       "enc_key-encrypt_failed": {
@@ -30975,6 +31059,13 @@
         "value": {
           "code": "flow.auth_request_invalid",
           "message": "this sign-in request expired or was opened in another browser"
+        }
+      },
+      "flow-consent_scopes_invalid": {
+        "summary": "flow.consent_scopes_invalid",
+        "value": {
+          "code": "flow.consent_scopes_invalid",
+          "message": "the granted scopes must be some of the requested ones, with at least one API scope"
         }
       },
       "flowdef-not_found": {
@@ -31012,18 +31103,18 @@
           "message": "the token is not valid"
         }
       },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
+        }
+      },
       "enc_key-unknown_alg": {
         "summary": "enc_key.unknown_alg",
         "value": {
           "code": "enc_key.unknown_alg",
           "message": "unsupported encryption algorithm"
-        }
-      },
-      "app-client_not_found": {
-        "summary": "app.client_not_found",
-        "value": {
-          "code": "app.client_not_found",
-          "message": "application: no client serving the request holds this client_id"
         }
       },
       "att-not_completed": {
@@ -31033,53 +31124,11 @@
           "message": "The auth attempt must be completed for any further action."
         }
       },
-      "authreq-code_not_issued": {
-        "summary": "authreq.code_not_issued",
-        "value": {
-          "code": "authreq.code_not_issued",
-          "message": "auth request: the request is unknown or already has a code"
-        }
-      },
-      "clientdoc-invalid": {
-        "summary": "clientdoc.invalid",
-        "value": {
-          "code": "clientdoc.invalid",
-          "message": "client document: the client metadata document cannot be used"
-        }
-      },
-      "clientdoc-not_admitted": {
-        "summary": "clientdoc.not_admitted",
-        "value": {
-          "code": "clientdoc.not_admitted",
-          "message": "client document: this server does not admit clients whose document that host serves"
-        }
-      },
-      "clientdoc-unavailable": {
-        "summary": "clientdoc.unavailable",
-        "value": {
-          "code": "clientdoc.unavailable",
-          "message": "client document: the client metadata document could not be fetched"
-        }
-      },
-      "dep-not_found": {
-        "summary": "dep.not_found",
-        "value": {
-          "code": "dep.not_found",
-          "message": "deployment: not found"
-        }
-      },
       "flow-completed": {
         "summary": "flow.completed",
         "value": {
           "code": "flow.completed",
           "message": "flow has already completed"
-        }
-      },
-      "flow-consent_scopes_invalid": {
-        "summary": "flow.consent_scopes_invalid",
-        "value": {
-          "code": "flow.consent_scopes_invalid",
-          "message": "the granted scopes must be some of the requested ones, with at least one API scope"
         }
       },
       "flow-cookie_expired": {
@@ -31283,13 +31332,6 @@
         "value": {
           "code": "claim.personal_team_not_active",
           "message": "The user's personal team in the platform project is not active."
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
         }
       },
       "origin-not_found": {
@@ -34325,10 +34367,28 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/att-invalid_request"
                 },
                 {
+                  "$ref": "#/components/schemas/authreq-code_not_issued"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-not_admitted"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-unavailable"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
@@ -34341,6 +34401,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/flowdef-not_found"
@@ -34391,6 +34454,9 @@
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
                 },
                 {
@@ -34400,12 +34466,19 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
+                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.purpose_mismatch": "#/components/schemas/flowdef-purpose_mismatch",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -34422,17 +34495,36 @@
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
               "att.invalid_request": {
                 "$ref": "#/components/examples/att-invalid_request"
               },
+              "authreq.code_not_issued": {
+                "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "clientdoc.invalid": {
+                "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.not_admitted": {
+                "$ref": "#/components/examples/clientdoc-not_admitted"
+              },
+              "clientdoc.unavailable": {
+                "$ref": "#/components/examples/clientdoc-unavailable"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
@@ -34445,6 +34537,9 @@
               },
               "flow.auth_request_invalid": {
                 "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "flowdef.not_found": {
                 "$ref": "#/components/examples/flowdef-not_found"
@@ -34493,6 +34588,9 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -43993,20 +44091,11 @@
         "name": "flow_id",
         "in": "path",
         "required": true,
-        "description": "Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit.\nUsed to look up the correct flow state from the encrypted cookie,\nwhich can hold multiple concurrent flows. May change between responses\nwhen a flow pivot or pop occurs — always use the `id` from the latest response.\n",
+        "description": "Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit.\nNames the flow's encrypted cookie, `_zflow_{flow_id}`, which holds its\nstate; each flow in a browser has its own. May change between responses\nwhen a flow pivot or pop occurs — always use the `id` from the latest response.\n",
         "schema": {
           "type": "string"
         },
         "example": "flow_01KWH8Q5NZT7F0N9WD3P2E4YM7"
-      },
-      "flow-cookie": {
-        "name": "_zflow",
-        "in": "cookie",
-        "required": true,
-        "description": "Encrypted flow state cookie set by `POST /flows` or the previous\n`POST /flows/{flow_id}/submit`. The cookie holds the sealed state of one\nflow; the `{flow_id}` path parameter must name that flow, any other id is\nrefused.\n\nBrowsers send this automatically; non-browser clients must capture the\n`Set-Cookie` header and resend it.\n",
-        "schema": {
-          "type": "string"
-        }
       },
       "attempt-id": {
         "name": "attempt_id",
@@ -44310,7 +44399,7 @@
         "example": "private, no-store"
       },
       "set-cookie-flow": {
-        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always `_zflow`, the encrypted flow state: HttpOnly,\nSecure, SameSite=Strict, Path=/. Starting a flow and every submit\nresponse that returns a step rotate it, including validation failures; a\nsubmission refused with an error sets no cookie. `GET /flows/{flow_id}`\nsets it only when the render resolved a parked SSO identity. The\n`sso-redirect` response appends the browser-binding cookie the callback\nchecks.\n",
+        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always the flow's cookie, `_zflow_{id}` for the\nresponse's `id`, holding the encrypted flow state: HttpOnly, Secure,\nSameSite=Strict, Path=/. Starting a flow and every submit response that\nreturns a step rotate it, including validation failures; a submission\nrefused with an error sets no cookie. `GET /flows/{flow_id}` sets it only\nwhen the render resolved a parked SSO identity. A response whose `id`\ndiffers from the request's deletes the cookie under the old one. Starting\na flow deletes the oldest flow cookies the request carried, so a browser\nholds at most three. The `sso-redirect` response appends the\nbrowser-binding cookie the callback checks.\n",
         "schema": {
           "type": "array",
           "items": {
@@ -44321,13 +44410,13 @@
           "step": {
             "summary": "Any step response",
             "value": [
-              "_zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
             ]
           },
           "sso-redirect": {
             "summary": "The sso-redirect step adds the binding cookie",
             "value": [
-              "_zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
               "__Host-_zsso=<nonce>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900"
             ]
           }
