@@ -60,6 +60,19 @@ describe("sessionStore()", () => {
     expect(snapshot).toMatchObject({ status: "authenticated", session: { display: "Bob" } });
   });
 
+  it("keeps the same session object when a refresh finds the same user", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    const first = await store.settled();
+
+    const second = await store.refresh();
+    unsubscribe();
+
+    expect(second).toMatchObject({ status: "authenticated", session: first.session });
+    expect(second.session).toBe(first.session);
+  });
+
   it("forgets its answer one second after the last subscriber leaves", async () => {
     applySession(BOB);
     vi.useFakeTimers();

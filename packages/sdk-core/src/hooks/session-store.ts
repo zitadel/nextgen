@@ -108,10 +108,27 @@ const reads: { generation: number; current?: Promise<void> } = { generation: 0 }
 /**
  * Publishes a snapshot to every subscriber.
  *
+ * A read that finds the same user as the last one keeps the last `session` object, so a framework
+ * that compares by reference sees no change and re-renders nothing that depends only on it.
+ *
  * @param snapshot - The new snapshot.
  */
 function publish(snapshot: ZitadelSessionSnapshot): void {
-  $session.set(Object.freeze(snapshot));
+  const previous = $session.get().session;
+  const next = snapshot.session;
+  const unchanged =
+    previous !== null &&
+    next !== null &&
+    previous.userId === next.userId &&
+    previous.identifier === next.identifier &&
+    previous.identifierProperty === next.identifierProperty &&
+    previous.display === next.display;
+  $session.set(
+    Object.freeze({
+      ...snapshot,
+      session: unchanged ? previous : next,
+    }),
+  );
 }
 
 /**
