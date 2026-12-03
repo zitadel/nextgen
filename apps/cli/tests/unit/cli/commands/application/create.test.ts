@@ -555,5 +555,4 @@ describe("application create, run by a person", () => {
     ) as { clients: { redirect_uris: string[] }[] };
     expect(written.clients[0]?.redirect_uris).toEqual([custom]);
   });
-
 });

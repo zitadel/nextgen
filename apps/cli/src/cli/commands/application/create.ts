@@ -350,14 +350,20 @@ function redirectUriProblem(value: string): string | undefined {
 }
 
 /**
- * Keeps the redirect URI as the person typed it (trim + drop C0 controls
- * only). The server stores validated strings without WHATWG href rewriting.
+ * Keeps the redirect URI as the person typed it (trim + drop C0 / DEL by
+ * code point). The server stores validated strings without WHATWG href
+ * rewriting.
  *
  * @param value - A URI that already passed {@link redirectUriProblem}.
  * @returns The cleaned URI.
  */
 function normalizeRedirectUri(value: string): string {
-  return value.trim().replaceAll(/[\u0000-\u001F\u007F]/gu, "");
+  return [...value.trim()]
+    .filter((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return code >= 0x20 && code !== 0x7f;
+    })
+    .join("");
 }
 
 /**
