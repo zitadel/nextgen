@@ -307,7 +307,8 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
     } catch (error) {
       return isErrno(error, "EPERM");
     }
-    return procState(pid) !== "Z";
+    const state = procState(pid);
+    return state === undefined || !exited(state);
   }
 
   /**
@@ -570,7 +571,8 @@ async function readBytes(path: string, position: number, length: number): Promis
 
 /**
  * A process's state letter from `/proc/<pid>/stat` (`Z` for a zombie), or
- * `undefined` where there is no `/proc` or the process is gone.
+ * `undefined` where there is no `/proc`, the process is gone, or its entry
+ * cannot be read.
  *
  * A process that has exited stays a zombie until its parent collects it, and a
  * zombie still answers `kill(pid, 0)`. The server and its launcher are not the
@@ -584,6 +586,14 @@ function procState(pid: number): string | undefined {
 }
 
 /**
+ * Whether a `/proc` state letter is that of a process that has exited: a
+ * zombie (`Z`), or one its parent is collecting right now (`X`).
+ */
+function exited(state: string): boolean {
+  return state === "Z" || state === "X";
+}
+
+/**
  * The state and process group of a process, read from `/proc/<pid>/stat`:
  * `undefined` where there is no such entry (no `/proc`, or the process is
  * gone), `"unreadable"` where the entry is there but cannot be read, such as
@@ -594,8 +604,11 @@ function procStat(pid: number): { state: string; pgrp: number } | "unreadable" |
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
     // `pid (comm) state ppid pgrp …`: comm can hold spaces and parentheses, so
     // the fields are counted from the last `)`.
-    const [state, , pgrp] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-    return state === undefined ? "unreadable" : { state, pgrp: Number(pgrp) };
+    const [state = "", , pgrp = ""] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    if (!/^[A-Za-z]$/.test(state) || !/^\d+$/.test(pgrp)) {
+      return "unreadable";
+    }
+    return { state, pgrp: Number(pgrp) };
   } catch (error) {
     return isErrno(error, "ENOENT") || isErrno(error, "ESRCH") ? undefined : "unreadable";
   }
@@ -603,9 +616,11 @@ function procStat(pid: number): { state: string; pgrp: number } | "unreadable" |
 
 /**
  * Whether a process group that answers a signal has a member that has not
- * exited (see {@link procState}). Where `/proc` cannot be listed, or holds an
- * entry that cannot be read and so might be a live member, the signal's
- * answer stands.
+ * exited (see {@link procState}). Only `/proc` showing members of the group,
+ * every one of them exited, overrules the signal's answer: where `/proc` cannot
+ * be listed, holds an entry that cannot be read and so might be a live member,
+ * or shows no member at all (another pid namespace's `/proc`, or one that
+ * hides other users' processes), the signal's answer stands.
  */
 function groupHasLiveMember(pgid: number): boolean {
   const pids = readOrUndefined(() => {
@@ -614,16 +629,25 @@ function groupHasLiveMember(pgid: number): boolean {
   if (pids === undefined) {
     return true;
   }
-  return pids.some((entry) => {
-    if (!/^\d+$/.test(entry)) {
-      return false;
-    }
-    const stat = procStat(Number(entry));
-    if (stat === "unreadable") {
-      return true;
-    }
-    return stat !== undefined && stat.pgrp === pgid && stat.state !== "Z";
+  const stats = pids
+    .filter((entry) => {
+      return /^\d+$/.test(entry);
+    })
+    .map((entry) => {
+      return procStat(Number(entry));
+    });
+  if (stats.includes("unreadable")) {
+    return true;
+  }
+  const members = stats.filter((stat): stat is { state: string; pgrp: number } => {
+    return typeof stat === "object" && stat.pgrp === pgid;
   });
+  return (
+    members.length === 0 ||
+    members.some((member) => {
+      return !exited(member.state);
+    })
+  );
 }
 
 /** What `read` returns, or `undefined` where it throws. */

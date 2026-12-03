@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -314,15 +314,39 @@ describe("local server binary helpers", () => {
     expect(kill).toHaveBeenCalledWith(-12345, "SIGTERM");
     expect(kill).toHaveBeenCalledWith(-12345, "SIGKILL");
   });
+});
 
-  it.skipIf(process.platform !== "linux")(
-    "counts a server that has exited as gone, even while nothing has collected it",
-    async ({ daemon }) => {
-      const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
-      // `setsid` gives `sleep 0` a process group of its own, as the server has, and `exec` leaves
-      // it a parent that never collects it: it stays a zombie, as an orphaned server does where
-      // PID 1 collects nothing, as in a container started without an init.
-      const parent = real.spawn("sh", ["-c", "setsid sleep 0 & echo $!; exec sleep 30"], {
+/**
+ * The real `spawn`: this file mocks `node:child_process`, and the mock reaches the `daemon`
+ * fixture's import of it too, so these tests start their processes with this and hand them over
+ * with `daemon.adopt`.
+ */
+async function realSpawn(): Promise<typeof spawn> {
+  const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+  return real.spawn;
+}
+
+/** The process group `/proc/<pid>/stat` puts a process in. */
+function processGroupOf(pid: number): number {
+  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]);
+}
+
+describe.skipIf(process.platform !== "linux")(
+  "when a server has exited and nothing collects it",
+  () => {
+    /**
+     * Starts a process that leads a process group of its own, as the server does, and exits at
+     * once under a parent that never collects it, as an orphaned server does where PID 1 collects
+     * nothing (a container started without an init).
+     *
+     * @returns Its pid, once it is a zombie that leads its group alone.
+     */
+    async function aZombieGroupLeader(daemon: Daemons): Promise<number> {
+      const spawnReal = await realSpawn();
+      // `setsid` gives `sleep 0` a group of its own, and `exec` leaves it a parent that never
+      // collects it.
+      const parent = spawnReal("sh", ["-c", "setsid sleep 0 & echo $!; exec sleep 30"], {
         detached: true,
         stdio: ["ignore", "pipe", "ignore"],
       });
@@ -330,15 +354,91 @@ describe("local server binary helpers", () => {
       const [line] = await once(parent.stdout, "data");
       const exited = Number(String(line).trim());
       await vi.waitFor(() => {
-        expect(readFileSync(`/proc/${exited}/stat`, "utf8")).toMatch(/\) Z /);
+        // Where `setsid` forked, `$!` is a process that leads no group, and the group scan would go
+        // untested.
+        const stat = readFileSync(`/proc/${exited}/stat`, "utf8");
+        if (!stat.includes(") Z ") || processGroupOf(exited) !== exited) {
+          throw new Error(
+            `${String(exited)} is not yet a zombie that leads its own group: ${stat}`,
+          );
+        }
+      });
+      return exited;
+    }
+
+    it("counts the server as gone", async ({ daemon }) => {
+      const exited = await aZombieGroupLeader(daemon);
+
+      const running = BinaryLauncher.isPidRunning(exited);
+
+      expect(running).toBe(false);
+    });
+
+    it("counts its process group as gone", async ({ daemon }) => {
+      const exited = await aZombieGroupLeader(daemon);
+
+      const running = BinaryLauncher.isRunning(exited);
+
+      expect(running).toBe(false);
+    });
+  },
+);
+
+describe.skipIf(process.platform !== "linux")(
+  "when a server has exited and left a process in its group",
+  () => {
+    /**
+     * Starts a process group whose leader has exited and been collected while another member runs
+     * on, as a server's group is when the server exits before a helper it started.
+     *
+     * @returns The group's id, which is the pid of the leader that is gone.
+     */
+    async function aGroupWithoutItsLeader(daemon: Daemons): Promise<number> {
+      const spawnReal = await realSpawn();
+      // With job control, bash starts the pipeline in a group of its own, led by `sleep 0`. bash
+      // is no member of that group and collects both, so `sleep 30` is left in it alone, under a
+      // parent that collects it once the test ends it.
+      const shell = spawnReal("bash", ["-c", "set -m; sleep 0 | sleep 30 & echo $!; wait"], {
+        detached: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      const [line] = await once(shell.stdout, "data");
+      const group = processGroupOf(Number(String(line).trim()));
+      daemon.adopt(group);
+      await vi.waitFor(() => {
+        // Where bash runs without job control, the group is the shell's, and its leader stays.
+        if (existsSync(`/proc/${String(group)}`)) {
+          throw new Error(`the leader of group ${String(group)} has not yet been collected`);
+        }
+      });
+      return group;
+    }
+
+    it("counts its process group as running", async ({ daemon }) => {
+      const group = await aGroupWithoutItsLeader(daemon);
+
+      const running = BinaryLauncher.isRunning(group);
+
+      expect(running).toBe(true);
+    });
+
+    it("counts its process group as running where /proc shows none of its members", () => {
+      // Above the largest pid Linux hands out, so /proc never holds it, as a /proc of another pid
+      // namespace does not.
+      const unseen = 2 ** 22 + 1;
+      vi.spyOn(process, "kill").mockImplementation((pid: number) => {
+        if (pid > 0) {
+          throw errno("ESRCH");
+        }
+        return true;
       });
 
-      expect(BinaryLauncher.isPidRunning(exited)).toBe(false);
-      expect(BinaryLauncher.isRunning(exited)).toBe(false);
-      expect(BinaryLauncher.isRunning(parent.pid ?? 0)).toBe(true);
-    },
-  );
-});
+      const running = BinaryLauncher.isRunning(unseen);
+
+      expect(running).toBe(true);
+    });
+  },
+);
 
 describe("reading a server's log file", () => {
   /** Where a server's log goes in `dir`, holding `content` if any is given. */
