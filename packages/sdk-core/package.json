@@ -62,7 +62,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@nanostores/query": "catalog:",
     "@zitadel/api": "workspace:*",
     "nanostores": "catalog:",
     "ufo": "catalog:"

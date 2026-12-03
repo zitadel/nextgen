@@ -8,15 +8,7 @@
  * @packageDocumentation
  */
 export * from "./session-read.js";
-export {
-  sessionStore,
-  type ZitadelSessionError,
-  type ZitadelSessionErrorCode,
-  type ZitadelSessionSnapshot,
-  type ZitadelSessionStatus,
-  type ZitadelSessionStore,
-  type ZitadelUserSnapshot,
-} from "./hooks/session-store.js";
+export * from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
