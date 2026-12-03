@@ -120,14 +120,13 @@ func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts, ve
 // "dev+" and its commit, are "development", so our own work stays out of
 // customer data.
 func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) string {
-	released := facts.Version != "dev" && !strings.HasPrefix(facts.Version, "dev+")
-	if facts.OnVercel {
-		released = vercelEnv == "production"
-	}
-	if released {
+	switch {
+	case facts.OnVercel && vercelEnv == "production",
+		!facts.OnVercel && facts.Version != "dev" && !strings.HasPrefix(facts.Version, "dev+"):
 		return "production"
+	default:
+		return "development"
 	}
-	return "development"
 }
 
 // runtimeResolver produces the current runtime document. Resolved per

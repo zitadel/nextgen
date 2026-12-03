@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { NOT_FOUND_PAGE, watchPageViews } from "./page-views";
+import { watchPageViews } from "./page-views";
 
 /**
  * A tree of the console's shapes: a pathless layout, a list with a detail
@@ -81,11 +81,14 @@ describe("watchPageViews", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("reports an address no route matches as not found, never the address", async () => {
-    const { send } = await watched("/nowhere/user_secret");
+  it.each(["/nowhere/user_secret", "/users/user_secret/typo", "/branding/typo"])(
+    "reports %s, which no route matches in full, as not found",
+    async (entry) => {
+      const { send } = await watched(entry);
 
-    expect(send).toHaveBeenCalledWith("viewed_page", { page: NOT_FOUND_PAGE });
-  });
+      expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", { page: "not_found" });
+    },
+  );
 
   it("stops when told to", async () => {
     const { router, send, stop } = await watched("/users");

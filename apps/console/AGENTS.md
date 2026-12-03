@@ -119,10 +119,8 @@ between files are the sign the component is missing.
   [`docs/product-analytics-events.yaml`](../../docs/product-analytics-events.yaml) in the same change.
 - Never add tracking code to a screen: `src/analytics` reports every page from
   the router ([ADR 0008](docs/adrs/0008-console-product-analytics.md)).
-- Send to Mixpanel only through `sendEvent` (`src/analytics/send.ts`), which
-  sends nothing while the server's `console.analytics.enabled` is off.
-- Keep everything Mixpanel-specific in `src/analytics/mixpanel.ts`: only
-  `send.ts` imports it.
+- Send to Mixpanel only through `sendEvent` (`src/analytics/send.ts`); keep
+  everything Mixpanel-specific in `mixpanel.ts` beside it, which only it imports.
 
 ## Code layout
 

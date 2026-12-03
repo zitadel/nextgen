@@ -58,8 +58,8 @@ type ConsoleConfig struct {
 // analytics (Console ADR 0008).
 type ConsoleAnalyticsConfig struct {
 	// Enabled lets the console send its page views to Zitadel's product
-	// analytics. On by default; off, the console loads no analytics code,
-	// stores no identifier and sends nothing.
+	// analytics. On by default; off, the console stores no identifier and
+	// sends nothing.
 	Enabled bool `mapstructure:"enabled"`
 }
 

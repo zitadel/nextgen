@@ -47,6 +47,13 @@ server:
 #   # or:
 #   # spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
 
+# console:
+#   analytics:
+#     # Lets the console send its page views to Zitadel's product analytics
+#     # (env: NEXTGEN_CONSOLE_ANALYTICS_ENABLED). Off, the console sends
+#     # nothing and stores no ID.
+#     enabled: true
+
 password_hasher:
   # Algorithm used to hash new passwords/secrets. Defaults to argon2id
   # (RFC 9106). Existing hashes made with any of the verifiers below still

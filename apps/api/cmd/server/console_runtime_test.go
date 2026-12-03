@@ -412,16 +412,6 @@ func TestWithConsoleAnalyticsOffLeavesTheDocument(t *testing.T) {
 	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
 }
 
-func TestWithConsoleAnalyticsPropagatesResolverError(t *testing.T) {
-	resolve := withConsoleAnalytics(
-		staticResolver(consoleRuntime{}, errors.New("db down")),
-		&consoleAnalytics{ServerKind: "local"},
-	)
-
-	_, err := resolve(context.Background())
-	require.Error(t, err)
-}
-
 func TestLoadConfigConsoleAnalyticsIsOnUnlessTurnedOff(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")

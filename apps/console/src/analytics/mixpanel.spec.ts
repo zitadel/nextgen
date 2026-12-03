@@ -27,7 +27,13 @@ describe("postToMixpanel", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(`${MIXPANEL_ENDPOINT}?ip=0`);
-    expect(init).toMatchObject({ method: "POST", credentials: "omit", keepalive: true });
+    expect(init).toMatchObject({
+      method: "POST",
+      credentials: "omit",
+      // No `Referer` naming the console's origin, a self-hosted server's address.
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+    });
     expect(init?.body).toBeInstanceOf(URLSearchParams);
 
     const { event, properties } = sentEvent();
@@ -68,7 +74,7 @@ describe("postToMixpanel", () => {
     postToMixpanel("development", "viewed_page", { page: "/users" }, "usr_1");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-    // The SHA-256 of `usr_1`, as the CLI computes it for the same person.
+    // The SHA-256 of `usr_1` as lowercase hex.
     const hash = "ac9852aff2e92a734c6c3f72ac9270f1d0661639b6080ee5e964182d0181a7a1";
     const { properties } = sentEvent();
     expect(properties.$user_id).toBe(hash);

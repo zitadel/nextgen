@@ -1,46 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { signedInUserId } from "@/auth/session";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
 
-import { DEVICE_ID_STORAGE_KEY, postToMixpanel } from "./mixpanel";
-import {
-  type AnalyticsEnvironment,
-  type AnalyticsTarget,
-  resolveAnalyticsTarget,
-  sendEvent,
-} from "./send";
+import { DEVICE_ID_STORAGE_KEY } from "./mixpanel";
+import { analyticsHeader, sendEvent } from "./send";
 
-vi.mock("./mixpanel", async (original) => ({
-  ...(await original<typeof import("./mixpanel")>()),
-  postToMixpanel: vi.fn(),
-}));
+vi.mock("@/auth/session", () => ({ signedInUserId: vi.fn() }));
 
-const released: AnalyticsEnvironment = {
+const released = {
   analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
   mode: "production",
   production: true,
   automated: false,
-};
+} as const;
 
 /** Console ADR 0008: who sends analytics, and as which environment. */
-describe("resolveAnalyticsTarget", () => {
-  it("sends nothing when the server's document carries no analytics", () => {
-    expect(resolveAnalyticsTarget({ ...released, analytics: undefined })).toBeUndefined();
+describe("analyticsHeader", () => {
+  it("is absent when the server's document carries no analytics", () => {
+    expect(analyticsHeader({ ...released, analytics: undefined })).toBeUndefined();
   });
 
-  it("sends nothing under a test runner or a scripted browser", () => {
-    expect(resolveAnalyticsTarget({ ...released, mode: "test" })).toBeUndefined();
-    expect(resolveAnalyticsTarget({ ...released, automated: true })).toBeUndefined();
+  it("is absent under a test runner or a scripted browser", () => {
+    expect(analyticsHeader({ ...released, mode: "test" })).toBeUndefined();
+    expect(analyticsHeader({ ...released, automated: true })).toBeUndefined();
   });
 
-  it("gives a released build the header and the production environment", () => {
-    expect(resolveAnalyticsTarget(released)).toEqual({
+  it("names the surface, the server and production for a released build", () => {
+    expect(analyticsHeader(released)).toEqual({
+      surface: "console",
+      console_version: "1.2.3",
+      server_kind: "self_hosted",
       environment: "production",
-      header: { surface: "console", console_version: "1.2.3", server_kind: "self_hosted" },
     });
-    expect(resolveAnalyticsTarget({ ...released, production: false })?.environment).toBe(
-      "development",
-    );
+    expect(analyticsHeader({ ...released, production: false })?.environment).toBe("development");
   });
 
   it("keeps a deployment the server calls development out of production", () => {
@@ -51,63 +44,56 @@ describe("resolveAnalyticsTarget", () => {
       environment: "development",
     } as const;
 
-    expect(resolveAnalyticsTarget({ ...released, analytics })?.environment).toBe("development");
+    expect(analyticsHeader({ ...released, analytics })?.environment).toBe("development");
   });
 });
 
 describe("sendEvent", () => {
-  const target: AnalyticsTarget = {
-    environment: "development",
-    header: { surface: "console", console_version: "1.2.3", server_kind: "local" },
-  };
+  const fetchMock = vi.fn<typeof fetch>(async () => new Response());
 
   beforeEach(() => {
-    vi.mocked(postToMixpanel).mockClear();
+    fetchMock.mockClear();
+    vi.stubGlobal("fetch", fetchMock);
+    // Under Vitest's own mode no page sends anything.
+    vi.stubEnv("MODE", "development");
     localStorage.clear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it("leaves the browser untouched when the page sends no analytics", () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response());
-    vi.stubGlobal("fetch", fetchMock);
-    // What a spec's page resolves to on its own, even with analytics on:
-    _setRuntimeForTesting({
-      mode: "standalone",
-      analytics: { server_kind: "local", environment: "development" },
-    });
+  it("leaves the browser untouched while the server has analytics off", () => {
+    _setRuntimeForTesting({ mode: "standalone" });
 
     sendEvent("viewed_page", { page: "/users" });
-    sendEvent("viewed_page", { page: "/users" }, undefined);
 
-    expect(postToMixpanel).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(localStorage.getItem(DEVICE_ID_STORAGE_KEY)).toBeNull();
   });
 
-  it("hands the event on with the header, its environment and who is signed in", () => {
-    sendEvent("viewed_page", { page: "/users", view: "list" }, target, "usr_1");
+  it("sends the event with the header, keyed by a hash of who is signed in", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      analytics: { server_kind: "local", server_version: "1.2.3", environment: "development" },
+    });
+    vi.mocked(signedInUserId).mockReturnValue("usr_1");
 
-    expect(postToMixpanel).toHaveBeenCalledExactlyOnceWith(
-      "development",
-      "viewed_page",
-      {
-        surface: "console",
-        console_version: "1.2.3",
-        server_kind: "local",
-        environment: "development",
-        page: "/users",
-        view: "list",
-      },
-      "usr_1",
-    );
-  });
+    sendEvent("viewed_page", { page: "/users", view: "list" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-  it("names nobody while no session has been read", () => {
-    sendEvent("viewed_page", { page: "/login" }, target);
-
-    expect(vi.mocked(postToMixpanel).mock.calls[0]?.[3]).toBeUndefined();
+    const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
+    const { event, properties } = JSON.parse(body.get("data") ?? "")[0];
+    expect(event).toBe("viewed_page");
+    expect(properties).toMatchObject({
+      surface: "console",
+      console_version: "1.2.3",
+      server_kind: "local",
+      environment: "development",
+      page: "/users",
+      view: "list",
+    });
+    expect(properties.$user_id).toMatch(/^[0-9a-f]{64}$/);
   });
 });

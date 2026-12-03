@@ -2,11 +2,6 @@ import type { AnyRouter } from "@tanstack/react-router";
 
 import { type AnalyticsProperties, sendEvent } from "./send";
 
-const ROOT_ROUTE_ID = "__root__";
-
-/** `page` when the address matches no route. */
-export const NOT_FOUND_PAGE = "not_found";
-
 type PageView = { page: string; view?: "list" | "details" };
 
 /**
@@ -32,13 +27,16 @@ export function watchPageViews(
  * `/users/$userId`, never the address, so it holds no id and no search
  * parameter. `view` is `details` for a route that ends in a parameter and
  * `list` for one that has such a route beneath it; other pages have none.
- * An address no route matches is `not_found`.
+ * An address no route matches in full is `not_found`.
  */
-export function pageView(router: AnyRouter): PageView {
+function pageView(router: AnyRouter): PageView {
   const match = router.state.matches.at(-1);
-  // An address no route matches leaves the root as the deepest match. A
-  // resource its screen could not find keeps the screen's pattern.
-  if (!match || match.routeId === ROOT_ROUTE_ID) return { page: NOT_FOUND_PAGE };
+  // The router matches as much of an address as it can and shows "not found"
+  // for the rest, so `/users/u1/typo` still ends in the user's route. A
+  // resource its screen could not find matches in full and keeps its pattern.
+  if (!match || depth(match.pathname) !== depth(router.state.location.pathname)) {
+    return { page: "not_found" };
+  }
   const page = withoutTrailingSlash(match.fullPath);
   if (lastSegment(page).startsWith("$")) return { page, view: "details" };
   const hasDetails = Object.keys(router.routesByPath).some((path) => {
@@ -49,6 +47,11 @@ export function pageView(router: AnyRouter): PageView {
     );
   });
   return hasDetails ? { page, view: "list" } : { page };
+}
+
+/** How many segments a path has, whatever they hold. */
+function depth(path: string): number {
+  return path.split("/").filter(Boolean).length;
 }
 
 function withoutTrailingSlash(path: string): string {

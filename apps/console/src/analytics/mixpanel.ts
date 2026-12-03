@@ -1,19 +1,22 @@
 /**
  * Everything the console knows about Mixpanel (Console ADR 0008): the
- * endpoint, the projects, the shape of a request, the browser's id and the person's hash. Only
- * `./send` calls it, once it has decided that this page sends analytics, so
- * another destination replaces this file and nothing else in the console.
+ * endpoint, the projects, the shape of a request, the browser's id and the
+ * person's hash. Only `./send` calls it, once it has decided that this page
+ * sends analytics, so another destination replaces this file and nothing else
+ * in the console.
  *
  * It is one request per event to Mixpanel's track API, written here instead
  * of taken from Mixpanel's browser library, which would bring autocapture and
  * session recording into the console.
  */
 
+import type { AnalyticsProperties } from "./send";
+
 /**
  * The hosted cloud's proxy to Mixpanel's EU track API (`/telemetry/mixpanel/*`
  * in the repo-root vercel.json), the one the CLI sends through. A self-hosted
  * console reaches it across origins, which its Content-Security-Policy allows
- * (`AnalyticsOrigin` in apps/api/internal/staticui/console/console.go).
+ * (`analyticsOrigin` in apps/api/internal/staticui/console/console.go).
  */
 export const MIXPANEL_ENDPOINT = "https://preview.zitadel.com/telemetry/mixpanel/track";
 
@@ -46,25 +49,20 @@ function deviceId(): string {
   }
 }
 
-/** The last person's hash, so a session hashes its id once. */
-let hashed: { userId: string; hash: Promise<string | undefined> } | undefined;
-
 /**
- * The SHA-256 of a user id as lowercase hex: what the CLI sends for the same
- * person, so Mixpanel joins the two. The id itself never leaves the browser.
+ * The SHA-256 of a user id as lowercase hex, so a person reads as one across
+ * the surfaces that send this hash. The id itself never leaves the browser.
  * `undefined` where the browser cannot hash, as on a page not served securely.
  */
-function userHash(userId: string): Promise<string | undefined> {
-  if (hashed?.userId !== userId) {
-    const hash = Promise.resolve()
-      .then(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(userId)))
-      .then((digest) =>
-        Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
-      )
-      .catch(() => undefined);
-    hashed = { userId, hash };
+async function userHash(userId: string): Promise<string | undefined> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userId));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+      "",
+    );
+  } catch {
+    return undefined;
   }
-  return hashed.hash;
 }
 
 /**
@@ -75,7 +73,7 @@ function userHash(userId: string): Promise<string | undefined> {
 export function postToMixpanel(
   project: keyof typeof PROJECT_TOKENS,
   event: string,
-  properties: Readonly<Record<string, string | number | boolean>>,
+  properties: AnalyticsProperties,
   userId?: string,
 ): void {
   // The time is the event's, not the moment its hash is ready.
@@ -90,7 +88,7 @@ export function postToMixpanel(
 function post(
   project: keyof typeof PROJECT_TOKENS,
   event: string,
-  properties: Readonly<Record<string, string | number | boolean>>,
+  properties: AnalyticsProperties,
   time: number,
   user: string | undefined,
 ): void {
@@ -115,11 +113,14 @@ function post(
     };
     // A form-encoded body needs no preflight, which the proxy does not answer
     // for JSON. `ip=0`: no location is derived from the request's address.
+    // No `Referer`, which would name the console's origin, a self-hosted
+    // server's address. Chromium still names it in `Origin` on a POST.
     void fetch(`${MIXPANEL_ENDPOINT}?ip=0`, {
       method: "POST",
       body: new URLSearchParams({ data: JSON.stringify([payload]) }),
       mode: "no-cors",
       credentials: "omit",
+      referrerPolicy: "no-referrer",
       keepalive: true,
     }).catch(() => undefined);
   } catch {

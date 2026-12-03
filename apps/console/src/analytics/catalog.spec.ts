@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 
-import { type AnalyticsTarget, sendEvent } from "./send";
+import { signedInUserId } from "@/auth/session";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
+
+import { sendEvent } from "./send";
+
+vi.mock("@/auth/session", () => ({ signedInUserId: vi.fn() }));
 
 /**
  * `docs/product-analytics-events.yaml` is the contract for what the console
@@ -16,13 +21,9 @@ const catalogPath = join(import.meta.dirname, "../../../../docs/product-analytic
 /** What Mixpanel's track API takes beside an event's properties. */
 const TRANSPORT = ["token", "time"];
 
-const target: AnalyticsTarget = {
-  environment: "production",
-  header: { surface: "console", console_version: "1.2.3", server_kind: "self_hosted" },
-};
-
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("the console's Mixpanel events against the catalog", () => {
@@ -32,7 +33,15 @@ describe("the console's Mixpanel events against the catalog", () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response());
     vi.stubGlobal("fetch", fetchMock);
 
-    sendEvent("viewed_page", { page: "/users", view: "list" }, target, "usr_1");
+    // Under Vitest's own mode no page sends anything.
+    vi.stubEnv("MODE", "development");
+    _setRuntimeForTesting({
+      mode: "standalone",
+      analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
+    });
+    vi.mocked(signedInUserId).mockReturnValue("usr_1");
+
+    sendEvent("viewed_page", { page: "/users", view: "list" });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
     const body = fetchMock.mock.calls[0]?.[1]?.body;

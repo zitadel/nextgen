@@ -88,7 +88,9 @@ dropped: analytics never changes what the console does.
 
 The sender keeps one random id in the browser's local storage, written the
 first time it sends, and sends it as `$device_id`. No location is derived
-from the request's address (`ip=0`). Mixpanel stores the request's
+from the request's address (`ip=0`), and the request carries no `Referer`.
+Chromium still names the console's origin in the `Origin` header of the
+POST, which reaches the proxy; no event property holds it. Mixpanel stores the request's
 `User-Agent` with each event, as it does for any request: the console adds
 no property for it and cannot withhold it.
 
