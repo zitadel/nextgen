@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 
 import { baseTest } from "@zitadel/vitest-config";
 import { aliases } from "./tests/helpers/aliases";
+import { sharedGraphTests } from "./tests/helpers/isolation";
 import { PORT_WORKERS } from "./tests/helpers/ports";
 
 /** Three quarters of the cores, at least one: 3 workers on CI's 4-core runners. */
@@ -18,6 +19,9 @@ const WORKERS = Math.max(Math.floor((availableParallelism() * 3) / 4), 1);
  * still writing into the fixture directory the next one clears.
  */
 const TIMEOUT = process.env.CI ? 60_000 : 20_000;
+
+/** The unit tests that share a module graph per worker (tests/helpers/isolation.ts). */
+const SHARED = sharedGraphTests(import.meta.dirname);
 
 export default defineConfig({
   cacheDir: ".vitest",
@@ -54,10 +58,30 @@ export default defineConfig({
       TF_BUILD: "",
       CODEBUILD_BUILD_ID: "",
     },
-    // Both suffixes, for the same reason the shared base matches both: a
-    // renamed suite must not vanish silently. Specs are `*.spec.ts`, unit
-    // tests `*.test.ts` (tests/AGENTS.md).
-    include: ["tests/**/*.{test,spec}.ts"],
+    // Each project names its own files: `extends: true` adds a project's
+    // arrays to the root's, so an `include` here would put every file in
+    // both. `baseTest`'s `src/**` pattern matches nothing in this package.
+    //
+    // A file gets a fresh module graph unless it is one of `SHARED`, which
+    // load the CLI once per worker instead of once per file: most of what a
+    // fresh graph costs, for files that cannot tell the difference.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "@zitadel/cli",
+          // Both suffixes, for the same reason the shared base matches both: a
+          // renamed suite must not vanish silently. Specs are `*.spec.ts`, unit
+          // tests `*.test.ts` (tests/AGENTS.md).
+          include: ["tests/**/*.{test,spec}.ts"],
+          exclude: SHARED,
+        },
+      },
+      {
+        extends: true,
+        test: { name: "@zitadel/cli (shared graph)", include: SHARED, isolate: false },
+      },
+    ],
     // Before anything runs, ends the fake servers an interrupted earlier run
     // left on ports from the test band (tests/helpers/stale-servers.ts).
     globalSetup: ["./tests/helpers/stale-servers.ts"],

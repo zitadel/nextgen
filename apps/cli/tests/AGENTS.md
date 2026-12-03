@@ -267,6 +267,13 @@ it stays here deliberately rather than by oversight.
 - A value used more than once, or whose meaning is not obvious, is a named
   constant.
 
+## Module isolation
+
+- A unit test file that names none of the markers in
+  [`helpers/isolation.ts`](helpers/isolation.ts) shares its worker's module graph
+  with other files: leave no state behind, or name a marker (`vi.mock` usually)
+  and it gets a fresh graph.
+
 ## Ports and network
 
 - A port handed to the CLI comes from the `port` fixture, or `nextPort()` where a helper picks one
