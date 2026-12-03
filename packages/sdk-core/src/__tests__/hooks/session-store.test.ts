@@ -267,4 +267,21 @@ describe("sessionStore()", () => {
     expect(store.getSnapshot().status).toBe("loading");
     await vi.advanceTimersByTimeAsync(1000);
   });
+
+  it("answers a refresh with a read of its own, not with a read that began before it", async ({
+    mock,
+  }) => {
+    await forgetStore();
+    vi.useRealTimers();
+    applySession(null);
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    applySession(BOB);
+
+    const snapshot = await store.refresh();
+    unsubscribe();
+
+    expect(snapshot.status).toBe("authenticated");
+  });
 });
