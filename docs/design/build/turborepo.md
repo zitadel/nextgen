@@ -83,8 +83,10 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   turbo restores each file as `.turbo-restore-<pid>-<n>` and renames it, so
   a reader without the edge fails beside a restore as beside a build (`go
   build` lists the temporary file for `//go:embed all:dist`, then cannot
-  open it). `scripts/task-graph.test.mjs` holds every task that compiles
-  the server module to the console's build.
+  open it). The server's binaries wait for the console's build; vet, the
+  analysis and the Go tests compile with `-tags noconsole`, which leaves the
+  embed out, so they start without it. `scripts/task-graph.test.mjs` holds
+  both.
 - No task writes a committed file during a run. Committed generated files
   (the server's Go and OpenAPI output, the design tokens) are source to every
   task, which lists them as `inputs`. Their `generate` is the tool a person
