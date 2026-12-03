@@ -219,6 +219,87 @@ describe.sequential("task graph cache and ordering contracts", () => {
     }
   });
 
+  // The server embeds the console's build (`//go:embed all:dist`), and turbo
+  // restores a cached console build file by file, each under a temporary name
+  // it then renames. A Go command that compiles the embed beside that lists a
+  // temporary file and fails to open it. The module's own tasks are
+  // @zitadel/server's, which wait for the console; turbo's built-in `go
+  // build ./...` waits for nothing, and a `dependsOn: ["build"]` reaching
+  // the module brings it back though apps/api/turbo.json drops it.
+  test("nothing compiles the server module beside the console build it embeds", () => {
+    const consoleBuild = "@zitadel/console#build";
+    const embedDir = "apps/api/internal/staticui/console/dist";
+    const after = (taskId, seen = new Set()) => {
+      for (const dependency of baseline.get(taskId).dependencies) {
+        if (!seen.has(dependency)) after(dependency, seen.add(dependency));
+      }
+      return seen;
+    };
+    const ran = [...baseline.values()].filter(({ command }) => command !== "<NONEXISTENT>");
+
+    // One task writes the embed directory.
+    const writers = ran
+      .filter(({ directory, resolvedTaskDefinition }) =>
+        resolvedTaskDefinition.outputs.some((output) =>
+          join(directory, output).startsWith(embedDir),
+        ),
+      )
+      .map(({ taskId }) => taskId);
+    expect(writers).toEqual([consoleBuild]);
+
+    // The Go module itself runs nothing.
+    expect(ran.filter((task) => task.package === "nextgen").map(({ taskId }) => taskId)).toEqual(
+      [],
+    );
+
+    // What compiles the module: the server's build, vet, analysis and tests,
+    // and each platform's binary. The proof-of-work run compiles only its own
+    // package, and the hosted cloud's launcher leaves the console out
+    // (-tags noconsole).
+    const compiles = ran.filter(
+      ({ taskId, command }) =>
+        taskId !== "@zitadel/server#test:pow" &&
+        (/cd \.\.\/api && go (build|vet|test|run) /.test(command) ||
+          /scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(command)),
+    );
+    expect(compiles.map(({ taskId }) => taskId)).toEqual(
+      expect.arrayContaining([
+        "@zitadel/server#build",
+        "@zitadel/server#vet",
+        "@zitadel/server#lint",
+        "@zitadel/server#test:unit",
+        "@zitadel/server#test:sqlite",
+        "@zitadel/server#test:postgres",
+        ...SERVER_PLATFORM_PACKAGES.map(({ packageName }) => `${packageName}#build-binary`),
+      ]),
+    );
+    for (const { taskId } of compiles) {
+      expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+    }
+  });
+
+  // `docs:api` is a task of the packages that have the script, not a root
+  // shape: on every package, its `build` edge reached the Go modules too.
+  test("the API reference is a task of the SDKs that build one, after their build", () => {
+    const withScript = execFileSync("git", ["ls-files", "-z", "*package.json"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+      .split("\0")
+      // The root's script of that name is the entry point that runs them.
+      .filter((file) => file && file !== "package.json")
+      .map((file) => JSON.parse(readFileSync(join(root, file), "utf8")))
+      .filter(({ scripts }) => scripts?.["docs:api"])
+      .map(({ name }) => `${name}#docs:api`)
+      .sort();
+    expect(withScript.length).toBeGreaterThan(10);
+    const tasks = [...baseline.values()].filter(({ task }) => task === "docs:api");
+    expect(tasks.map(({ taskId }) => taskId).sort()).toEqual(withScript);
+    for (const task of tasks) {
+      expect(task.dependencies, task.taskId).toContain(`${task.package}#build`);
+    }
+  });
+
   // Generated files are committed: no task writes them during a run, so no
   // task waits for generation. `generate` rewrites them and is never cached;
   // `check-generate` only compares, and caches by its inputs and the Go

@@ -905,3 +905,26 @@ func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 		})
 	}
 }
+
+// The request keeps its prompt for the flow, which shows the consent step on
+// prompt=consent even where a remembered consent would skip it (ADR 082,
+// amendment of 2026-12-02). Only the values OpenID Connect defines are kept.
+func TestAuthorizeStoresThePrompt(t *testing.T) {
+	t.Parallel()
+	store := &authRequests{}
+	mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI})
+
+	rec := send(t, mux, http.MethodGet, "/oauth/authorize"+authorizeQuery(map[string]string{
+		"resource": "https://api.example.com/api/v1", "scope": "user.read", "prompt": "login select_account",
+	}), "api.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	require.Len(t, store.stored, 1)
+	assert.Equal(t, "login select_account", store.stored[0].Prompt)
+}
+
+func TestStoredPrompt(t *testing.T) {
+	t.Parallel()
+	assert.Empty(t, storedPrompt(nil))
+	assert.Equal(t, "consent login", storedPrompt([]string{"consent", "frobnicate", "login", "consent"}))
+}

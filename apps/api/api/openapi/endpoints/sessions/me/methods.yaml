@@ -1,5 +1,6 @@
 get:
   operationId: getMySession
+  x-zitadel-self: true
   summary: Get my session
   description: |
     Returns the current state of the caller's session, including its factors and all currently satisfied assurance levels.
@@ -59,6 +60,7 @@ get:
 
 delete:
   operationId: revokeMySession
+  x-zitadel-self: true
   summary: Revoke my session
   description: |
     Revokes the caller's own session by deleting it, which signs the user out.

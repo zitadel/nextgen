@@ -156,11 +156,10 @@ shared cases once" above).
   changeset's `**Breaking:**` paragraph with it.
 - **Brace every control statement.** `biome lint --only=style/useBlockStatements`
   finds the rest.
-- **Only `sdk-qwik` buffers the widgets' early events** (`early-events.ts`), because its
-  listeners attach in a visible task that runs after the element upgrades. The others bind in
-  the hydration pass, so they need none; every widget SDK carries the case that proves it
-  ("a flow that finishes before the callbacks attach" in `sdk-core`'s contract spec), and a
-  second `early-events.ts` fails that guard.
+- **`sdk-qwik` has no early-event buffer, by decision.** Its callbacks are lazy QRLs, so a
+  terminal event can be missed or its async work cut off; the limit is documented in its TSDoc
+  and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
+  and `LAZY_CALLBACK_SDKS` there names the exception.
 
 `sdk-core` has rules of its own: [`sdk-core/AGENTS.md`](sdk-core/AGENTS.md).
 

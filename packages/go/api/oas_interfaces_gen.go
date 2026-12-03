@@ -53,6 +53,10 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateMyPersonalAccessTokenRes interface {
+	createMyPersonalAccessTokenRes()
+}
+
 type CreateProjectClaimRes interface {
 	createProjectClaimRes()
 }
@@ -285,6 +289,10 @@ type ListInvitationsRes interface {
 	listInvitationsRes()
 }
 
+type ListMyConsentsRes interface {
+	listMyConsentsRes()
+}
+
 type ListMyIdentityLinksRes interface {
 	listMyIdentityLinksRes()
 }
@@ -293,8 +301,16 @@ type ListMyPasskeysRes interface {
 	listMyPasskeysRes()
 }
 
+type ListMyPersonalAccessTokensRes interface {
+	listMyPersonalAccessTokensRes()
+}
+
 type ListMyProjectsRes interface {
 	listMyProjectsRes()
+}
+
+type ListMySessionsRes interface {
+	listMySessionsRes()
 }
 
 type ListMyTeamsRes interface {
@@ -413,6 +429,14 @@ type RemoveProjectPreviewRes interface {
 	removeProjectPreviewRes()
 }
 
+type RevokeMyConsentRes interface {
+	revokeMyConsentRes()
+}
+
+type RevokeMyPersonalAccessTokenRes interface {
+	revokeMyPersonalAccessTokenRes()
+}
+
 type RevokeMySessionRes interface {
 	revokeMySessionRes()
 }
@@ -427,6 +451,10 @@ type RevokeSessionRes interface {
 
 type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
+}
+
+type RotateApplicationClientSecretRes interface {
+	rotateApplicationClientSecretRes()
 }
 
 type RotateWebhookSecretRes interface {

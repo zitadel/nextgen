@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -432,6 +433,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// Personal access tokens belong to the people of the reserved platform
+	// project (ADR 095 §1), so a password set there ends them, whether or
+	// not the server still serves any: a token made while they were on must
+	// not outlive a new password either. A deployment without that project
+	// names none.
+	var tokenProjectID string
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		tokenProjectID = domain.PlatformProjectID
+	}
 	userService := service.NewUserService(
 		serviceDBPool,
 		schemaStore,
@@ -439,6 +449,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		passwordPolicy,
 		userRefs,
 		builtinBases,
+		service.WithPersonalAccessTokenProject(tokenProjectID),
 	)
 
 	// The platform project's registration side effect (#527): every flow-created
@@ -495,8 +506,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
+		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
+	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		SecretScopes:   secretScopes,
+		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
@@ -599,6 +617,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	// Personal access tokens belong to the people of the reserved platform
+	// project, and live there (ADR 095 §1). A deployment without it serves
+	// none, as it signs no access token for a person either, and neither
+	// does one that has not switched them on.
+	var personalAccessTokens service.PersonalAccessTokenService
+	if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
+		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
+	}
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -631,6 +658,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
+			WithPersonalAccessTokenService(personalAccessTokens).
 			WithWebhookService(service.NewWebhookService(serviceDBPool, keyService, egressPolicy)).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -659,6 +688,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return err
 		}
 		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+		// The CLI signs in to the platform issuer as the client whose
+		// document that issuer serves, and which it answers from memory
+		// (ADR 095 §5).
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			if err := clientDirectory.ServeCLIClient(oauth.CLIClientID(publicBase)); err != nil {
+				return err
+			}
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
@@ -1025,6 +1062,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
 	v.SetDefault("oauth.enabled", false)
+	// Off, as oauth.enabled is: no personal access token is created or
+	// taken (ADR 095).
+	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
@@ -1033,6 +1073,12 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty: a document from any host is admitted. Naming hosts makes the
 	// platform project's client admission policy of them.
 	v.SetDefault("oauth.client_document_hosts", []string{})
+	// Empty (ADR 094 §8): the platform project's issuer asks every client for
+	// consent until the configuration names the deployment's own.
+	v.SetDefault("oauth.first_party_clients", []string{})
+	// On (ADR 082, amendment of 2026-12-02): a remembered consent skips the
+	// step for a client whose identity is assured.
+	v.SetDefault("oauth.consent_skip", true)
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.
@@ -1352,6 +1398,29 @@ func platformLoginPath(publicBase *url.URL, consolePath string) string {
 // (RFC 8707): the URL its operations are served under.
 func apiAudience(publicBase *url.URL) string {
 	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// platformSecretScopes names, for the platform's API by either of its
+// identifiers, the scopes a consent never remembers: those of the operations
+// that answer with a credential (ADR 082, amendment of 2026-12-02). No other
+// API declares any yet.
+func platformSecretScopes(base string) (service.SecretScopesOf, error) {
+	publicBase, err := url.Parse(base)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(base)
+	if err != nil {
+		return nil, err
+	}
+	publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+	identifiers := []string{apiAudience(publicBase), endpointAudience(publicBase)}
+	return func(resource string) ([]string, error) {
+		if !slices.Contains(identifiers, resource) {
+			return nil, nil
+		}
+		return api.SecretScopes()
+	}, nil
 }
 
 // endpointAudience is the identifier of the MCP endpoint: its URL, which is
