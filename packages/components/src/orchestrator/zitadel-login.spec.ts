@@ -47,6 +47,12 @@ import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
 
+/**
+ * Where `@zitadel/api/config` keeps the `configureZitadel()` project, which
+ * has no reset; cleared to mount an element nothing configures.
+ */
+const PROJECT_SLOT = Symbol.for("@zitadel/api/config:currentProject");
+
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
 
@@ -344,6 +350,68 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
       body: { purpose: "login", project_id: "demo-project" },
+    });
+  });
+
+  describe("a project configured after the startup error", () => {
+    /**
+     * Mounts an element nothing configures and lets more turns pass than the
+     * one the element waits for, so it reports the missing project.
+     *
+     * @returns The element, showing its startup error.
+     */
+    async function mountUnconfigured(): Promise<ZitadelLogin> {
+      const slots = globalThis as Record<symbol, unknown>;
+      const slot = slots[PROJECT_SLOT];
+      Reflect.deleteProperty(slots, PROJECT_SLOT);
+      onTestFinished(() => {
+        slots[PROJECT_SLOT] = slot;
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      host.appendChild(element);
+      await element.updateComplete;
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      await element.updateComplete;
+      vi.useRealTimers();
+      expect(element.shadowRoot?.querySelector("zl-alert")?.textContent).toContain(
+        "requires a configured project",
+      );
+      return element;
+    }
+
+    it.each([
+      [
+        "the project property",
+        (element: ZitadelLogin) => {
+          element.project = testProject;
+        },
+      ],
+      [
+        "the project-id attribute",
+        (element: ZitadelLogin) => {
+          element.setAttribute("proxy-path", API_BASE);
+          element.setAttribute("project-id", "demo-project");
+        },
+      ],
+      [
+        "configureZitadel()",
+        () => {
+          configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
+        },
+      ],
+    ])("starts the flow once %s sets one", async (_label, configure) => {
+      const element = await mountUnconfigured();
+      configure(element);
+
+      const field = await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      expect(field.getAttribute("name")).toBe("email");
     });
   });
 
