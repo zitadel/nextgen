@@ -60,6 +60,9 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
+      personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
+      personal_access_token.delete: Permission to revoke your own personal access tokens
       auth_attempt.read: Permission to read authentication attempts
       auth_attempt.write: Permission to create and manage authentication attempts
   clientCredentials:
@@ -119,5 +122,8 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
+      personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
+      personal_access_token.delete: Permission to revoke your own personal access tokens
       auth_attempt.read: Permission to read authentication attempts
       auth_attempt.write: Permission to create and manage authentication attempts

@@ -4,6 +4,7 @@ package stmttest
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // searchEntryIDs is what a search of kind for prefix finds, as resource id and
@@ -30,9 +32,9 @@ func searchEntryIDs(t *testing.T, stmts service.AllStatements, kind domain.Resou
 	return found
 }
 
-// The statements that write a team, a flow definition, a user schema and a
-// connection keep their search entry current, and a search reads one range of
-// them: the texts starting with the prefix, in text order.
+// The statements that write a team, a flow definition, a user schema, a
+// connection and an application keep their search entry current, and a search
+// reads one range of them: the texts starting with the prefix, in text order.
 func TestSearchEntryStatements(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("a team is found by its name and its later words, and renamed", func(t *testing.T) {
@@ -139,6 +141,45 @@ func TestSearchEntryStatements(t *testing.T) {
 			require.Len(t, matches, 1)
 			assert.Equal(t, "Partner Gateway", matches[0].Title)
 			assert.Equal(t, "partner-sso", matches[0].Subtitle)
+		})
+
+		t.Run("an application is found by its newest name, and a failed revise keeps it", func(t *testing.T) {
+			projectID := ensureProject(t, d.stmts)
+			slug := "partner-shop-" + uniqueSuffix(t)
+			named := func(name string, clients ...*domain.ApplicationClient) []byte {
+				var document map[string]any
+				require.NoError(t, json.Unmarshal(applicationDocument(slug, clients...), &document))
+				document["name"] = name
+				encoded, err := json.Marshal(document)
+				require.NoError(t, err)
+				return encoded
+			}
+			web := &domain.ApplicationClient{Slug: "web"}
+			application := &domain.Application{ProjectID: projectID, Slug: slug, Document: named("Checkout Desk", web)}
+			require.NoError(t, d.stmts.CreateApplication(t.Context(), application, []*domain.ApplicationClient{web}))
+
+			assert.Equal(t, []string{application.ID + " checkout desk"}, searchEntryIDs(t, d.stmts, domain.ResourceKindApplication, projectID, "checkout"))
+			assert.Equal(t, []string{application.ID + " desk"}, searchEntryIDs(t, d.stmts, domain.ResourceKindApplication, projectID, "desk"))
+
+			application.Document = named("Storefront", web)
+			require.NoError(t, d.stmts.ReviseApplication(t.Context(), application, nil))
+			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindApplication, projectID, "checkout"))
+			matches, _, err := d.stmts.SearchEntries(unfilteredListCtx(t), domain.ResourceKindApplication, projectID, "store", 20)
+			require.NoError(t, err)
+			require.Len(t, matches, 1)
+			assert.Equal(t, "Storefront", matches[0].Title)
+			assert.Equal(t, slug, matches[0].Subtitle)
+
+			// A revise that trips the client_id index rolls back its search
+			// entry with it: the new name is not found, the old one still is.
+			holder := &domain.ApplicationClient{Slug: "web", ClientID: "held-" + uniqueSuffix(t)}
+			createApplication(t, d.stmts, projectID, "holder-"+uniqueSuffix(t), holder)
+			worker := &domain.ApplicationClient{Slug: "worker", ClientID: holder.ClientID}
+			application.Document = named("Kiosk", web, worker)
+			err = d.stmts.ReviseApplication(t.Context(), application, []*domain.ApplicationClient{worker})
+			require.ErrorIs(t, err, new(database.UniqueError))
+			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindApplication, projectID, "kiosk"))
+			assert.Equal(t, []string{application.ID + " storefront"}, searchEntryIDs(t, d.stmts, domain.ResourceKindApplication, projectID, "store"))
 		})
 
 		t.Run("a search without a list filter is refused", func(t *testing.T) {

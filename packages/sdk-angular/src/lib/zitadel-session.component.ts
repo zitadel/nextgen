@@ -57,6 +57,7 @@ import "@zitadel/components";
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
     (zitadel-signout)="forwardSignout($event)"
+    (zitadel-session-error)="forwardSessionError($event)"
   ></zitadel-session>`,
 })
 export class ZitadelSession {
@@ -204,6 +205,15 @@ export class ZitadelSession {
   readonly onSignout = input<ZitadelSessionHandlers["onSignout"]>();
 
   /**
+   * The callback the component runs with the `zitadel-session-error` detail when loading the
+   * session or signing out fails with something other than the backend's no-session answer.
+   *
+   * It is an input, bound as `[onSessionError]="onSessionError"`, for the same reason as
+   * {@link ZitadelSession.onSignout}.
+   */
+  readonly onSessionError = input<ZitadelSessionHandlers["onSessionError"]>();
+
+  /**
    * The value of the `proxy-path` attribute: the handle's path, else the discrete input.
    *
    * An empty path means the origin root, because the API client strips trailing slashes, but the
@@ -238,5 +248,16 @@ export class ZitadelSession {
    */
   forwardSignout(event: Event): void {
     withDetail(event, this.onSignout());
+  }
+
+  /**
+   * Hands a `zitadel-session-error` DOM event's detail to {@link ZitadelSession.onSessionError}.
+   *
+   * The template calls it, so you do not. It is public only because Angular templates read it.
+   *
+   * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
+   */
+  forwardSessionError(event: Event): void {
+    withDetail(event, this.onSessionError());
   }
 }

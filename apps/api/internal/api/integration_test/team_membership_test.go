@@ -37,20 +37,23 @@ func TestTeamMembership(t *testing.T) {
 	}
 	require.False(t, readsProject(t), "not a member yet")
 
-	added := addTeamMember(t, f.platformClient, team.ID, userID)
+	// The team owns the customer's project now, so a member is added by one
+	// of its members or an operator, not by the platform project's admins
+	// (ADR 094 §7).
+	added := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, team.ID, added.TeamID)
 	assert.Equal(t, userID, added.UserID)
 	assert.Equal(t, api.TeamMembershipStatusActive, added.Status)
 	assert.True(t, readsProject(t), "a member of the owning team reads the project")
 
-	again := addTeamMember(t, f.platformClient, team.ID, userID)
+	again := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added, again, "adding an active member changes nothing")
 
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.False(t, readsProject(t), "a removed member no longer reads the project")
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 
-	readded := addTeamMember(t, f.platformClient, team.ID, userID)
+	readded := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")
 	assert.True(t, readsProject(t))
 }

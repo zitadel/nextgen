@@ -26,6 +26,7 @@ import type {
   CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
+  GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
@@ -112,6 +113,20 @@ export type MockHandle = {
    * backend is unreachable.
    */
   failNextSessionReadWithNetworkError: () => void;
+  /**
+   * Make one sign-out (`DELETE /sessions/me`) fail as a network error, leaving the session as it
+   * was, then answer as usual again.
+   *
+   * Only the sign-out is affected, and only the next one. The request gets no response at all, so
+   * the caller's `fetch` rejects with a `TypeError`, as it does when the backend is unreachable.
+   */
+  failNextSignOutWithNetworkError: () => void;
+  /**
+   * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
+   * session as it was, then answer as usual again. For a server error on sign-out, as
+   * {@link MockHandle.refuseNextSessionRead} does for the session read.
+   */
+  refuseNextSignOut: (status: number, body: unknown) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -335,6 +350,8 @@ export function setupMockHandlers(
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
+  let signOutNetworkError = false;
+  let signOutRefusal: { status: number; body: unknown } | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -401,6 +418,8 @@ export function setupMockHandlers(
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
+    signOutNetworkError = false;
+    signOutRefusal = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -946,7 +965,7 @@ export function setupMockHandlers(
           { status: 401, headers },
         );
       }
-      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // As the server does (its inline refusal in server.ts): a malformed project id is a bad
       // request, and a session of another project is refused rather than handed over.
       const projectId = new URL(request.url).searchParams.get("project_id");
       if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
@@ -963,18 +982,49 @@ export function setupMockHandlers(
       }
       return HttpResponse.json(session, { headers });
     }),
-    http.get("*/sessions/me/csrf", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401, headers: { "Cache-Control": "private, no-store" } },
-      ),
-    ),
-    http.delete("*/sessions/me", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401 },
-      ),
-    ),
+    http.get("*/sessions/me/csrf", ({ request }) => {
+      const session = currentSession();
+      if (session?.state !== "active") {
+        return noSession();
+      }
+      return (
+        refuseForProject(request, session) ??
+        HttpResponse.json(
+          { csrf_token: csrfTokenOf(session) },
+          { headers: { "Cache-Control": "private, no-store" } },
+        )
+      );
+    }),
+    http.delete("*/sessions/me", ({ request }) => {
+      if (signOutNetworkError) {
+        signOutNetworkError = false;
+        return HttpResponse.error();
+      }
+      if (signOutRefusal) {
+        const refusal = signOutRefusal;
+        signOutRefusal = undefined;
+        return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status });
+      }
+      const session = currentSession();
+      if (session?.state !== "active") {
+        return noSession();
+      }
+      if (request.headers.get("x-zitadel-csrf") !== csrfTokenOf(session)) {
+        return HttpResponse.json(
+          {
+            code: "auth.csrf_invalid",
+            message: "The request failed cross-site request forgery validation.",
+          },
+          { status: 403 },
+        );
+      }
+      const refused = refuseForProject(request, session);
+      if (refused) {
+        return refused;
+      }
+      clearSession();
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
 
   return {
@@ -1001,8 +1051,64 @@ export function setupMockHandlers(
     failNextSessionReadWithNetworkError: () => {
       sessionReadNetworkError = true;
     },
+    failNextSignOutWithNetworkError: () => {
+      signOutNetworkError = true;
+    },
+    refuseNextSignOut: (status, body) => {
+      signOutRefusal = { status, body };
+    },
     failNextExchange: () => {
       exchangeFails = true;
     },
   };
+}
+
+/**
+ * The contract's 401 for a request without a live session. A session the server would not hold a
+ * user to reads like no session at all, so both get the same answer.
+ *
+ * @returns The 401 error envelope.
+ */
+function noSession(): Response {
+  return HttpResponse.json(
+    { code: "auth.unauthorized", message: "no session cookie" },
+    { status: 401, headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
+/**
+ * The CSRF token of a seeded session. The server derives it from the session cookie; in process
+ * there is no cookie, so it derives from the session id, which each seed makes unique, so a token
+ * from an earlier sign-in is refused.
+ *
+ * @param session - The live seeded session.
+ * @returns The token the CSRF read hands out and a sign-out must carry.
+ */
+function csrfTokenOf(session: GetMySession200): string {
+  return `csrf_${session.session_id}`;
+}
+
+/**
+ * The refusal the server answers a request on a live session with, as its inline refusal in
+ * `server.ts`: a malformed project id is a 400, a session of another project a 403.
+ *
+ * @param request - The intercepted request.
+ * @param session - The live seeded session.
+ * @returns The refusal, or `undefined` when the request may read or end the session.
+ */
+function refuseForProject(request: Request, session: GetMySession200): Response | undefined {
+  const projectId = new URL(request.url).searchParams.get("project_id");
+  if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+    return HttpResponse.json(
+      { code: "req.invalid", message: "project_id is not a valid project id." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (projectId !== null && projectId !== session.project_id) {
+    return HttpResponse.json(
+      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return undefined;
 }
