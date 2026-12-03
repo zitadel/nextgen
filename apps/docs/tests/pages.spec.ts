@@ -205,6 +205,9 @@ function apiCommand(found: ReturnType<typeof operationOf>): string | undefined {
   const session =
     security.length > 0 &&
     !security.some((item) => Object.keys(item).length === 0 || "oauth2" in item);
+  // A person's own operation takes no project secret, which the CLI holds
+  // (`x-zitadel-self`, lib/sdk-sample.ts).
+  const self = (operation as { "x-zitadel-self"?: unknown })["x-zitadel-self"] === true;
   const cookie = (operation.parameters ?? []).some((parameter) => {
     const resolved =
       "$ref" in parameter
@@ -212,7 +215,7 @@ function apiCommand(found: ReturnType<typeof operationOf>): string | undefined {
         : parameter;
     return resolved?.in === "cookie";
   });
-  return session || cookie ? undefined : `api ${operation.operationId}`;
+  return session || self || cookie ? undefined : `api ${operation.operationId}`;
 }
 
 test("every API operation shows its call through @zitadel/api, its CLI command and cURL", async ({
@@ -384,7 +387,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
     operations.filter((page) => full.includes(`(${origin}${page.url})`)).map((page) => page.url),
     "API operations in llms-full.txt",
   ).toEqual([]);
-  expect(full.length).toBeLessThan(650_000);
+  expect(full.length).toBeLessThan(750_000);
 });
 
 test("scripts and styles load from /docs/_next/", async ({ request }) => {

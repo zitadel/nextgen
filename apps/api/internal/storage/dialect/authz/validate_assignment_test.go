@@ -64,3 +64,43 @@ func TestValidateAssignment_PlatformShape(t *testing.T) {
 	scoped.ApplyScope(domain.NewTeamAssignmentScope("team_1"))
 	assert.ErrorIs(t, authz.ValidateAssignment(scoped), authz.ErrPlatformAssignmentShape)
 }
+
+// TestValidateAssignment_SessionsAreNeverAssigned holds escalation path 7 of
+// ADR 094: nobody grants themselves session#reader on another user's session,
+// and no assignment names a tupleset the resolver reads from a row.
+func TestValidateAssignment_SessionsAreNeverAssigned(t *testing.T) {
+	t.Parallel()
+
+	for _, relation := range []string{"reader", "revoker", "user", "project"} {
+		a := &domain.AuthzAssignment{
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_mallory",
+			ObjectType:    domain.AuthzObjectTypeSession,
+			Relation:      relation,
+		}
+		a.ApplyScope(domain.NewResourceAssignmentScope("sess_alice"))
+		assert.ErrorIs(t, authz.ValidateAssignment(a), authz.ErrImpliedAssignment, "session#%s", relation)
+		a.ApplyScope(domain.NewProjectAssignmentScope())
+		assert.ErrorIs(t, authz.ValidateAssignment(a), authz.ErrImpliedAssignment, "session#%s project-wide", relation)
+	}
+
+	for _, implied := range domain.AuthzImpliedTuplesets {
+		a := &domain.AuthzAssignment{
+			PrincipalType: domain.AuthzPrincipalTypeTeam,
+			PrincipalID:   "team_1",
+			ObjectType:    implied.ObjectType,
+			Relation:      implied.Relation,
+		}
+		a.ApplyScope(domain.NewProjectAssignmentScope())
+		assert.ErrorIs(t, authz.ValidateAssignment(a), authz.ErrImpliedAssignment, "%s#%s", implied.ObjectType, implied.Relation)
+	}
+
+	owningTeam := &domain.AuthzAssignment{
+		PrincipalType: domain.AuthzPrincipalTypeTeam,
+		PrincipalID:   "team_1",
+		ObjectType:    "project",
+		Relation:      "team",
+	}
+	owningTeam.ApplyScope(domain.NewProjectAssignmentScope())
+	require.NoError(t, authz.ValidateAssignment(owningTeam), "project#team is stored, not implied")
+}

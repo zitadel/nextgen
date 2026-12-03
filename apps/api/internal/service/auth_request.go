@@ -4,10 +4,10 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
-	"github.com/zitadel/oidc/v3/pkg/crypto"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -25,15 +25,19 @@ type AuthRequestService interface {
 	// session the login signed in. The code names the request's deployment
 	// first ([domain.NewAuthCode]). A request gets one code; an unknown
 	// request, an expired one, or one that already has a code returns
-	// [domain.ErrAuthCodeNotIssued].
-	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string) (code string, err error)
-	// RedeemCode consumes a code and returns the access token it is
-	// exchanged for and the token's lifetime, writing auth.token.issued. The
-	// token never outlives the session's ExpiresAt. A refused code is consumed
-	// too and writes auth.request.exchange.failed with the reason; an unknown
-	// code writes nothing. A server fault leaves the code redeemable. On every
-	// error expiresIn is 0.
-	RedeemCode(ctx context.Context, input RedeemCodeInput) (accessToken string, expiresIn time.Duration, err error)
+	// [domain.ErrAuthCodeNotIssued]. A non-nil scopes narrows the request
+	// to the scopes the person granted on the consent step, in the same write
+	// that stores the code: it must be a subset of the requested ones, or
+	// the code is not issued ([domain.ErrFlowConsentScopesInvalid]). Nil
+	// keeps the requested scopes.
+	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (code string, err error)
+	// RedeemCode consumes a code and returns the tokens it is exchanged for,
+	// writing auth.token.issued: an access token, and a refresh token when
+	// the request was granted `offline_access`. Neither outlives the
+	// session's ExpiresAt. A refused code is consumed too and writes
+	// auth.request.exchange.failed with the reason; an unknown code writes
+	// nothing. A server fault leaves the code redeemable.
+	RedeemCode(ctx context.Context, input RedeemCodeInput) (IssuedTokens, error)
 }
 
 // RedeemCodeInput is what a client presents to redeem a code.
@@ -45,6 +49,9 @@ type RedeemCodeInput struct {
 	Code         string
 	RedirectURI  string
 	CodeVerifier string
+	// Resource is the `resource` the token request names, empty when it
+	// names none. It must be the one the authorization request named.
+	Resource string
 }
 
 type authRequestService struct {
@@ -82,6 +89,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 			ProjectID:  request.ProjectID,
 			EntityType: "auth_request",
 			EntityID:   request.ID,
+			ClientID:   request.ClientID,
 			Payload:    domain.AuthRequestCreatedPayload{ClientID: request.ClientID},
 		})
 	}); err != nil {
@@ -94,7 +102,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 }
 
 // IssueCode implements [AuthRequestService].
-func (s *authRequestService) IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string) (_ string, err error) {
+func (s *authRequestService) IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (_ string, err error) {
 	ctx, end := startSpan(ctx, "AuthRequestService.IssueCode")
 	defer end(&err)
 
@@ -114,6 +122,19 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 		return "", domain.ErrInternal(err).WithMessage("failed to read the authorization request")
 	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
+	// A request gets one code: once it has one, its scopes are the ones that
+	// code was issued for, and no grant is checked against them.
+	if request.CodeHash != "" {
+		return "", domain.ErrAuthCodeNotIssued()
+	}
+	granted := request.Scopes
+	if scopes != nil {
+		// The engine checked the choice against the request it read; this
+		// is the request the code is issued for.
+		if granted, err = domain.ConsentGrant(request.Scopes, scopes); err != nil {
+			return "", err
+		}
+	}
 	code, hash, err := domain.NewAuthCode(request.DeploymentID)
 	if err != nil {
 		return "", err
@@ -125,6 +146,7 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 		CodeHash:      hash,
 		UserID:        userID,
 		SessionID:     sessionID,
+		Scopes:        granted,
 		CodeExpiresAt: new(now.Add(domain.AuthCodeTTL)),
 	}, now); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -139,20 +161,27 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 }
 
 // RedeemCode implements [AuthRequestService].
-func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInput) (_ string, _ time.Duration, err error) {
+func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInput) (_ IssuedTokens, err error) {
 	ctx, end := startSpan(ctx, "AuthRequestService.RedeemCode")
 	defer end(&err)
 
 	signer, err := s.keys.GetProjectSigner(ctx, input.ProjectID, domain.SigningKeyPurposeToken, (&jose.SignerOptions{}).WithType("at+jwt"))
 	if err != nil {
-		return "", 0, err
+		return IssuedTokens{}, err
+	}
+	// Read before the transaction, which on SQLite holds the one connection:
+	// whether the request asks for a refresh token is only known inside it.
+	crypter, err := s.keys.GetProjectCrypter(ctx, input.ProjectID, domain.EncryptionKeyPurposeToken)
+	if err != nil {
+		return IssuedTokens{}, err
 	}
 	codeHash := domain.HashSecret(input.Code)
-	var token string
-	var expiresIn time.Duration
-	var refusal error
+	var (
+		issued  IssuedTokens
+		refusal error
+	)
 	if err := s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		token, expiresIn, refusal = "", 0, nil
+		issued, refusal = IssuedTokens{}, nil
 		now := time.Now()
 		stmts := tx.Statements()
 		request, err := stmts.RedeemAuthRequestCode(ctx, input.ProjectID, codeHash)
@@ -183,48 +212,56 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				EntityID:   request.ID,
 				UserID:     request.UserID,
 				SessionID:  &request.SessionID,
+				ClientID:   input.ClientID,
 				Payload:    domain.AuthRequestExchangeFailedPayload{ClientID: input.ClientID, Reason: reason},
 			})
 		}
-		tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
+		// `offline_access` asks for the refresh token; the access token
+		// carries the API's scopes.
+		scopes := domain.APIScopes(request.Scopes)
+		var tokenID string
+		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
+			Issuer:    request.Issuer,
+			UserID:    request.UserID,
+			SessionID: request.SessionID,
+			ClientID:  request.ClientID,
+			Resource:  request.Resource,
+			Scopes:    scopes,
+		}, session, now)
 		if err != nil {
 			return err
 		}
-		// The token never outlives its session; a zero ExpiresAt never expires.
-		expiresAt := now.Add(domain.AccessTokenTTL)
-		if !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
-			expiresAt = session.ExpiresAt
+		issued.Scopes = request.Scopes
+		if slices.Contains(request.Scopes, oidc.ScopeOfflineAccess) {
+			issued.RefreshToken, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
+				ProjectID: request.ProjectID,
+				ClientID:  request.ClientID,
+				UserID:    request.UserID,
+				SessionID: request.SessionID,
+				Issuer:    request.Issuer,
+				Resource:  request.Resource,
+				Scopes:    request.Scopes,
+			}, session, now)
+			if err != nil {
+				return err
+			}
 		}
-		// Set field by field: oidc.NewAccessTokenClaims would add nbf.
-		token, err = crypto.Sign(&oidc.AccessTokenClaims{TokenClaims: oidc.TokenClaims{
-			Issuer:     request.Issuer,
-			Subject:    request.UserID,
-			Audience:   []string{request.ClientID},
-			ClientID:   request.ClientID,
-			IssuedAt:   oidc.FromTime(now),
-			Expiration: oidc.FromTime(expiresAt),
-			JWTID:      tokenID,
-		}, Scopes: request.Scopes}, signer)
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to sign the access token")
-		}
-		expiresIn = expiresAt.Sub(now)
-		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, request.Scopes, request.ClientID)
+		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID)
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
-			return "", 0, domain.ErrUnavailable().WithParent(err)
+			return IssuedTokens{}, domain.ErrUnavailable().WithParent(err)
 		}
 		// A server fault the callback named already says what failed. Any
 		// other domain error must not leave as a refusal, so it is wrapped.
 		if _, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(err) {
-			return "", 0, err
+			return IssuedTokens{}, err
 		}
-		return "", 0, domain.ErrInternal(err).WithMessage("failed to redeem the authorization code")
+		return IssuedTokens{}, domain.ErrInternal(err).WithMessage("failed to redeem the authorization code")
 	}
 	if refusal != nil {
-		return "", 0, refusal
+		return IssuedTokens{}, refusal
 	}
-	return token, expiresIn, nil
+	return issued, nil
 }
 
 // redemptionRefusal checks, in order, whether input may redeem the request
@@ -249,6 +286,9 @@ func redemptionRefusal(ctx context.Context, stmts AllStatements, request *domain
 	case subtle.ConstantTimeCompare([]byte(oidc.NewSHACodeChallenge(input.CodeVerifier)), []byte(request.CodeChallenge)) != 1:
 		return domain.AuthRequestExchangeReasonCodeVerifierInvalid, nil, nil
 	}
+	if input.Resource != "" && input.Resource != request.Resource {
+		return domain.AuthRequestExchangeReasonResourceMismatch, nil, nil
+	}
 	if request.ReleaseID != "" {
 		release, err := stmts.GetReleaseByID(ctx, request.ProjectID, request.ReleaseID)
 		if err != nil {
@@ -265,24 +305,15 @@ func redemptionRefusal(ctx context.Context, stmts AllStatements, request *domain
 	if err != nil {
 		return "", nil, err
 	}
-	if session.State() != domain.SessionStateActive || session.UserID == nil || *session.UserID != request.UserID {
+	if !sessionCarries(session, request.UserID, now) {
 		return domain.AuthRequestExchangeReasonSessionNotActive, nil, nil
 	}
-	// The token's exp stores whole seconds, so a session that ends within a
-	// second would give a token with exp equal to iat.
-	if !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(now.Add(time.Second)) {
-		return domain.AuthRequestExchangeReasonSessionNotActive, nil, nil
-	}
-	_, err = stmts.GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), request.ProjectID),
-		database.Equal(database.Col(domain.UserFieldID), request.UserID),
-		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-	), UserQueryOptions{})
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return domain.AuthRequestExchangeReasonUserNotActive, nil, nil
-	}
+	active, err := userIsActive(ctx, stmts, request.ProjectID, request.UserID)
 	if err != nil {
 		return "", nil, err
+	}
+	if !active {
+		return domain.AuthRequestExchangeReasonUserNotActive, nil, nil
 	}
 	return "", session, nil
 }
@@ -299,6 +330,8 @@ func refusalError(reason string) error {
 		return domain.ErrAuthCodeVerifierInvalid()
 	case domain.AuthRequestExchangeReasonCodeVerifierUnexpected:
 		return domain.ErrAuthCodeVerifierUnexpected()
+	case domain.AuthRequestExchangeReasonResourceMismatch:
+		return domain.ErrAuthCodeResourceMismatch()
 	}
 	return domain.ErrAuthCodeInvalid()
 }

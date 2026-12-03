@@ -20,6 +20,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -542,6 +543,27 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	refused := setFrom(previewURL)
 	require.IsType(t, &api.SetUserPasswordBadRequest{}, refused, helpers.MustMarshal(t, refused))
 	assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(refused.(*api.SetUserPasswordBadRequest).Code))
+
+	// The refusal is on record as the policy's decision: the revision, the
+	// failed rule, and the user the call was about, who exists.
+	listed, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(project.ID, 100))
+	require.NoError(t, err)
+	var denials []*domain.Event
+	for _, ev := range listed.Items {
+		if ev.EventType == domain.EventTypePolicyEvaluateDenied {
+			denials = append(denials, ev)
+		}
+	}
+	require.Len(t, denials, 1)
+	assert.Equal(t, domain.EventCategoryPolicy, denials[0].Category)
+	require.NotNil(t, denials[0].UserID)
+	assert.Equal(t, user.ID, *denials[0].UserID)
+	var decision domain.PolicyDecisionPayload
+	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
+	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.NotEmpty(t, decision.RevisionID)
+	assert.EqualValues(t, 12, decision.Violations["min_length"])
+
 	for _, origin := range []string{"", helpers.ConsoleOrigin, primaryOrigin} {
 		assert.IsType(t, &api.SetUserPasswordNoContent{}, setFrom(origin), "Origin %q", origin)
 	}

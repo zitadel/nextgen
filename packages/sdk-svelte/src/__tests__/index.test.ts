@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -21,7 +22,7 @@ import {
 } from "@zitadel/sdk-core/types";
 import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
@@ -305,7 +306,12 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    // The first spec in this file to wait for a rendered step, so it pays the widget's cold
+    // first render (LiquidJS, the locale, the mock flow), which outruns waitFor's 1 s default
+    // on a loaded CI runner. 4 s stays inside the project's 5 s per-test budget.
+    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"), {
+      timeout: 4_000,
+    });
   });
 });
 
@@ -609,6 +615,7 @@ afterEach(() => {
 });
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

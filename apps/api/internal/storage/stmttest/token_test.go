@@ -97,10 +97,11 @@ func TestTokenStatements_List_CursorNilExpiresAt(t *testing.T) {
 		ids := make([]string, 0, 3)
 		for range 3 {
 			tok := &domain.Token{
-				ProjectID: projectID,
-				UserID:    userID,
-				Type:      domain.TokenTypePersonalAccessToken,
-				ExpiresAt: nil,
+				ProjectID:  projectID,
+				UserID:     userID,
+				Type:       domain.TokenTypePersonalAccessToken,
+				ExpiresAt:  nil,
+				SecretHash: domain.HashSecret(uniqueSuffix(t)),
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			require.NotEmpty(t, tok.TokenID)
@@ -340,5 +341,150 @@ func TestTokenStatements_ListProjectPreview(t *testing.T) {
 		// Revoked, the lookup comes back empty and the caller mints a new one.
 		require.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, preview.TokenID))
 		assert.Empty(t, listPreview().Items)
+	})
+}
+
+// A personal access token's record keeps its name, the hash of its secret
+// and its creating client, lists by its owner, and goes with its owner
+// (ADR 095 §1, §3, §4).
+func TestTokenStatements_PersonalAccessToken(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		owner := "usr-pat-" + uniqueSuffix(t)
+		other := "usr-pat-other-" + uniqueSuffix(t)
+		for _, id := range []string{owner, other} {
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, id, id+"@example.com", "PAT User")))
+			t.Cleanup(func() { _ = d.stmts.DeleteUserByID(context.Background(), projectID, id) })
+		}
+
+		exp := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
+		newPAT := func(userID, name string) *domain.Token {
+			tok := &domain.Token{
+				ProjectID:  projectID,
+				UserID:     userID,
+				Type:       domain.TokenTypePersonalAccessToken,
+				Name:       name,
+				Scope:      []string{"project.read"},
+				ExpiresAt:  &exp,
+				SecretHash: domain.HashSecret(name),
+				ClientID:   "client_cli",
+			}
+			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
+			return tok
+		}
+		first := newPAT(owner, "Deploy from CI")
+		second := newPAT(owner, "Nightly report")
+		newPAT(other, "Someone else's")
+
+		got, err := d.stmts.GetTokenByID(t.Context(), projectID, first.TokenID)
+		require.NoError(t, err)
+		assert.Equal(t, "Deploy from CI", got.Name)
+		assert.Equal(t, domain.HashSecret("Deploy from CI"), got.SecretHash)
+		assert.Equal(t, "client_cli", got.ClientID)
+		assert.Equal(t, domain.TokenTypePersonalAccessToken, got.Type)
+		assert.Equal(t, owner, got.UserID)
+
+		listOwner := func() []*domain.Token {
+			result, err := d.stmts.ListTokens(t.Context(), &database.ListOptions[domain.TokenField]{
+				Filter: database.And(
+					database.Equal(database.Col(domain.TokenFieldProjectID), projectID),
+					database.Equal(database.Col(domain.TokenFieldUserID), owner),
+					database.Equal(database.Col(domain.TokenFieldType), domain.TokenTypePersonalAccessToken.String()),
+				),
+				Pagination: database.Page[domain.TokenField]{
+					Limit: 10,
+					OrderBy: database.OrderBy[domain.TokenField]{
+						Columns: []database.Column[domain.TokenField]{
+							database.Col(domain.TokenFieldCreatedAt),
+							database.Col(domain.TokenFieldTokenID),
+						},
+					},
+				},
+			})
+			require.NoError(t, err)
+			return result.Items
+		}
+		var names []string
+		for _, tok := range listOwner() {
+			names = append(names, tok.Name)
+		}
+		assert.ElementsMatch(t, []string{first.Name, second.Name}, names, "another person's token must not list")
+
+		// A session token stores no name.
+		sess := "sess-pat-" + uniqueSuffix(t)
+		session := &domain.Token{ProjectID: projectID, UserID: owner, Type: domain.TokenTypeSessionToken, SessionID: &sess, Scope: []string{}}
+		require.NoError(t, d.stmts.CreateToken(t.Context(), session))
+		gotSession, err := d.stmts.GetTokenByID(t.Context(), projectID, session.TokenID)
+		require.NoError(t, err)
+		assert.Empty(t, gotSession.Name)
+		assert.Empty(t, gotSession.SecretHash)
+		assert.Empty(t, gotSession.ClientID)
+
+		// Deleting the owner deletes their tokens with them.
+		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), projectID, owner))
+		_, err = d.stmts.GetTokenByID(t.Context(), projectID, first.TokenID)
+		var missing *database.NoRowFoundError
+		assert.ErrorAs(t, err, &missing)
+		assert.Empty(t, listOwner())
+	})
+}
+
+// TestTokenStatements_DeletePersonalAccessTokensByUserID pins what a password
+// set relies on (ADR 095 §3): it ends the person's personal access tokens
+// that have not expired, says how many, and touches nothing else.
+func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		newUser := func(label string) string {
+			userID := "usr-pat-end-" + label + "-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "PAT "+label)))
+			return userID
+		}
+		owner, other := newUser("owner"), newUser("other")
+
+		now := time.Now().UTC()
+		newPAT := func(userID string, expiresAt time.Time) *domain.Token {
+			tok := &domain.Token{
+				ProjectID:  projectID,
+				UserID:     userID,
+				Type:       domain.TokenTypePersonalAccessToken,
+				Name:       "CI",
+				Scope:      []string{"user.read"},
+				ExpiresAt:  &expiresAt,
+				SecretHash: domain.HashSecret(uniqueSuffix(t)),
+			}
+			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
+			t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })
+			return tok
+		}
+		live := []*domain.Token{newPAT(owner, now.Add(time.Hour)), newPAT(owner, now.Add(48*time.Hour))}
+		expired := newPAT(owner, now.Add(-time.Hour))
+		othersPAT := newPAT(other, now.Add(time.Hour))
+
+		sessionID := "sess-pat-end-" + uniqueSuffix(t)
+		sessionToken := &domain.Token{ProjectID: projectID, UserID: owner, Type: domain.TokenTypeSessionToken, SessionID: &sessionID, Scope: []string{}}
+		require.NoError(t, d.stmts.CreateToken(t.Context(), sessionToken))
+		t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, sessionToken.TokenID) })
+
+		ended, err := d.stmts.DeletePersonalAccessTokensByUserID(t.Context(), projectID, owner, now)
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, ended, "only the tokens that still worked are counted")
+
+		for _, tok := range live {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "a live PAT of the owner is gone")
+		}
+		for label, tok := range map[string]*domain.Token{
+			"an expired PAT stays for the purge": expired,
+			"another person's PAT":               othersPAT,
+			"the owner's session token":          sessionToken,
+		} {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.NoError(t, err, label)
+		}
+
+		again, err := d.stmts.DeletePersonalAccessTokensByUserID(t.Context(), projectID, owner, now)
+		require.NoError(t, err)
+		assert.Zero(t, again, "ending them again ends none")
 	})
 }
