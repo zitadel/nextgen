@@ -246,6 +246,9 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 			}
 		}
 		if versions > 0 && placed {
+			if regional {
+				return applyCockroachRegionalSteps(ctx, conn, false)
+			}
 			return nil
 		}
 		// A baseline that never recorded its versions did not finish, and a
@@ -311,7 +314,78 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		}
 	}
 	if regional {
-		return recordRegionalBaseline(ctx, conn, baseline)
+		if err := recordRegionalBaseline(ctx, conn, baseline); err != nil {
+			return err
+		}
+		return applyCockroachRegionalSteps(ctx, conn, true)
+	}
+	return nil
+}
+
+// cockroachRegionalSteps change a regional schema in place after its
+// baseline. Changing baseline_regional.sql changes its hash, which replaces
+// the schema and every row in it; a step keeps the data. Each step runs once
+// per schema, on a fresh baseline as on an existing one. New tables are
+// schema-locked, which refuses a locality change, so a step unlocks the
+// table around it.
+var cockroachRegionalSteps = []struct {
+	name  string
+	stmts []string
+}{
+	// Authorization is read on every request by columns that do not hold the
+	// row's region: a team's assignments, a project's tuplesets, the edges
+	// into a team. Regional rows made each check read every region, at the
+	// round trip to the farthest one, several times over. GLOBAL rows are
+	// read locally in every region; grants, memberships and scopes are
+	// written rarely and wait out the commit (about half a second). The
+	// tables hold ids and relation names, no personal data.
+	{"global authz_assignments", []string{
+		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = false)",
+		"ALTER TABLE " + SchemaName + ".authz_assignments SET LOCALITY GLOBAL",
+		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = true)",
+	}},
+	{"global authz_membership_edges", []string{
+		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = false)",
+		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET LOCALITY GLOBAL",
+		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = true)",
+	}},
+	{"global resource_scope_index", []string{
+		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = false)",
+		"ALTER TABLE " + SchemaName + ".resource_scope_index SET LOCALITY GLOBAL",
+		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = true)",
+	}},
+}
+
+const cockroachStepsTable = "public.zitadel_nextgen_regional_steps"
+
+// applyCockroachRegionalSteps runs the steps the schema has not seen. fresh
+// says the baseline was just applied, so steps recorded for a schema it
+// replaced run again.
+func applyCockroachRegionalSteps(ctx context.Context, conn *sql.Conn, fresh bool) error {
+	if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachStepsTable+" (name STRING PRIMARY KEY)"); err != nil {
+		return fmt.Errorf("create regional steps table: %w", err)
+	}
+	if fresh {
+		if _, err := conn.ExecContext(ctx, "DELETE FROM "+cockroachStepsTable+" WHERE true"); err != nil {
+			return fmt.Errorf("reset regional steps: %w", err)
+		}
+	}
+	for _, step := range cockroachRegionalSteps {
+		var done bool
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+cockroachStepsTable+" WHERE name = $1)", step.name).Scan(&done); err != nil {
+			return fmt.Errorf("check regional step %q: %w", step.name, err)
+		}
+		if done {
+			continue
+		}
+		for _, stmt := range step.stmts {
+			if _, err := conn.ExecContext(ctx, stmt); err != nil {
+				return fmt.Errorf("regional step %q: %w", step.name, err)
+			}
+		}
+		if _, err := conn.ExecContext(ctx, "INSERT INTO "+cockroachStepsTable+" (name) VALUES ($1)", step.name); err != nil {
+			return fmt.Errorf("record regional step %q: %w", step.name, err)
+		}
 	}
 	return nil
 }

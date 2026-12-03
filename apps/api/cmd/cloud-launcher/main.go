@@ -826,6 +826,13 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+			// The function region, so latency splits by where a request ran.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	return append(args, extra...), nil

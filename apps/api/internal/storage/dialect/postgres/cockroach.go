@@ -21,12 +21,19 @@ var cockroach atomic.Bool
 
 // detectCockroach reads the crdb_version parameter CockroachDB reports at
 // connection startup, so detection costs Postgres no round trip and keeps
-// Connect lazy. On CockroachDB it also looks for [uniqueClaimsTable] until
-// it finds it. It then runs next.
+// Connect lazy. On CockroachDB it turns generic plans off and looks for
+// [uniqueClaimsTable] until it finds it. It then runs next.
 func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.Context, *pgx.Conn) error {
 	return func(ctx context.Context, conn *pgx.Conn) error {
 		if conn.PgConn().ParameterStatus("crdb_version") != "" {
 			cockroach.Store(true)
+			// A generic plan is made without the placeholder values, so it
+			// cannot compute the home region from an id and reads every
+			// region, at the round trip to the farthest one. Under the
+			// default (auto) a statement switches to it after five runs.
+			if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_custom_plan"); err != nil {
+				return err
+			}
 			if !uniqueClaims.Load() {
 				var exists bool
 				if err := conn.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", uniqueClaimsTable).Scan(&exists); err != nil {
