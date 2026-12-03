@@ -121,6 +121,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_DROP",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_SERVICE_NAME",
@@ -785,7 +786,7 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 }
 
 func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
-	prepare := func(t *testing.T, endpoint string) {
+	prepare := func(t *testing.T, endpoint string, env ...string) {
 		t.Helper()
 		setLauncherEnv(t, t.TempDir())
 		t.Setenv("VERCEL_ENV", "production")
@@ -793,6 +794,9 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		t.Setenv("PORT", "34567")
 		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)
 		t.Setenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "stderr")
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
 		_, err := prepareServer(nil)
 		require.NoError(t, err)
 	}
@@ -802,6 +806,10 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"), "no exporter would retry localhost:4318")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+	})
+	t.Run("a drop of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "ogen.server.duration")
+		assert.Equal(t, "ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"))
 	})
 	t.Run("with", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp")
@@ -815,6 +823,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
+		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "a client's traceparent is not trusted")
 	})

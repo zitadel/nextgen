@@ -794,9 +794,14 @@ func prepareServer(extra []string) ([]string, error) {
 			return nil, err
 		}
 	}
+	// The request and statement duration histograms are dropped: their tags
+	// are the route and the statement method, about 16 billed series each
+	// per tag set on a backend that bills per series, and the backend
+	// already derives the same latency from the request and statement spans.
 	if exporting {
 		for key, value := range map[string]string{
 			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
+			"NEXTGEN_INSTRUMENTATION_METRIC_DROP":               "db.client.operation.duration,ogen.server.duration",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
