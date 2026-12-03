@@ -190,12 +190,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   check `application list` for the project's OAuth clients. A `client_secret`
   field the CLI knows belongs to an external sign-in provider's connection
   (`idp`, `auth-method sso`), which exists only once someone adds one.
-- **Applications are read only.** `zitadel application list` and
+- **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
-  through the API. Neither command returns a client secret, and the CLI has no
-  command that creates or changes an application.
+  through the API (including `application create`). Neither command returns a
+  client secret.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where
@@ -219,6 +219,20 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Applications.** `zitadel application create` registers an Application and
+  its first OIDC client through `POST /applications` (not a declared file under
+  `.zitadel/applications/`). Needs `--name`, `--preset web|spa|native`, and at
+  least one `--redirect-uri` (repeat for more). `--preset spa` also needs at
+  least one `--origin` (scheme+host only). Non-interactive, every required flag
+  must be present; missing ones are listed in one `E_VALIDATION`. Today only
+  `--preset web` succeeds: spa and native refuse with a clear message until the
+  server supports public clients. Success always prints a pasteable `.env`
+  block (`ZITADEL_ISSUER=<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`,
+  `ZITADEL_CLIENT_ID`, `ZITADEL_CLIENT_SECRET` for web, `ZITADEL_CALLBACK_URL`);
+  `--application-env-file <path>` writes those variables (distinct from the
+  global `--env-file` that reads CLI project credentials). The client secret is
+  shown only once. A slug a release already declares fails with `app.declared`.
+  The plural alias `applications create` works the same way.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,

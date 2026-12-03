@@ -1,5 +1,6 @@
 post:
   operationId: publishApplication
+  x-zitadel-cli: application create
   x-zitadel-returns-secret: true
   summary: Publish an application
   description: |

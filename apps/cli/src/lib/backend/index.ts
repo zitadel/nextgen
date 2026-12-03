@@ -27,6 +27,7 @@ export {
   UnavailableError,
   type UnavailableReason,
 } from "./errors";
+export { ApplicationService } from "./services/application";
 export { AuthAttemptService } from "./services/auth-attempt";
 export { BrandingService } from "./services/branding";
 export { ClaimService } from "./services/claim";
