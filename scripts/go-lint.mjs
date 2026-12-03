@@ -29,9 +29,13 @@ const INTEGRATION_TAGS = ["postgres_integration", "spanner_integration", "sqlite
 
 export async function main(tags = "") {
   const analyzers = ["run", "./tools/analyzers/cmd/analyzers", "./..."];
+  // The tags join the caller's GOFLAGS rather than replace them.
   const flags = (tag) => {
     const all = [tags, tag].filter(Boolean).join(",");
-    return all === "" ? {} : { GOFLAGS: `-tags=${all}` };
+    if (all === "") {
+      return {};
+    }
+    return { GOFLAGS: [process.env.GOFLAGS, `-tags=${all}`].filter(Boolean).join(" ") };
   };
   await run("go", analyzers, { cwd: moduleRoot, env: { ...process.env, ...flags("") } });
   for (const tag of INTEGRATION_TAGS) {
