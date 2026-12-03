@@ -15,7 +15,7 @@ import {
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import type { RunWatcher } from "@/lib/wizard";
 import { it as fixtures } from "@tests/fixtures";
-import { aSignIn } from "@tests/helpers/config";
+import { aSignIn } from "@tests/helpers/sign-in";
 import { aConfigAt } from "@tests/helpers/suggestions";
 
 /** What one event was sent with, and the destinations it was limited to. */
@@ -163,7 +163,7 @@ const FLOW: FlowReport = {
  * live, so a test never touches the real one. The install's id is minted first, as the real
  * client does before the mixin asks about its profile.
  */
-const it = fixtures.extend<{ configHome: string }>({
+const it = fixtures.extend<{ configHome: string; signIns: SignInStore }>({
   configHome: [
     async ({ dir }, use) => {
       vi.stubEnv("XDG_CONFIG_HOME", dir);
@@ -173,6 +173,13 @@ const it = fixtures.extend<{ configHome: string }>({
     },
     { auto: true },
   ],
+  signIns: async ({ configHome }, use) => {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome });
+    if (configDir === undefined) {
+      throw new Error("the test's config home does not resolve");
+    }
+    await use(new SignInStore(signInsPath(configDir)));
+  },
 });
 
 function makeCommand(): TestCommand {
@@ -512,10 +519,8 @@ describe("Telemetered wizard flow", () => {
 describe("Telemetered user hash", () => {
   const SERVER = "https://zitadel.example";
 
-  it("tags the completed event with the hash of the signed-in user", async ({ configHome }) => {
-    await new SignInStore(
-      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
-    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
+  it("tags the completed event with the hash of the signed-in user", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     cmd.complete();
@@ -523,10 +528,8 @@ describe("Telemetered user hash", () => {
     expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
   });
 
-  it("tags the failed event with the hash too", async ({ configHome }) => {
-    await new SignInStore(
-      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
-    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
+  it("tags the failed event with the hash too", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     await cmd.failWith(new Error("boom"));
@@ -534,10 +537,8 @@ describe("Telemetered user hash", () => {
     expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
   });
 
-  it("sends no hash for a run with no sign-in at its server", async ({ configHome }) => {
-    await new SignInStore(
-      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
-    ).write("https://other.example", aSignIn({ user_id: "user_dev" }));
+  it("sends no hash for a run with no sign-in at its server", async ({ signIns }) => {
+    await signIns.write("https://other.example", aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     cmd.complete();
@@ -545,10 +546,8 @@ describe("Telemetered user hash", () => {
     expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBeUndefined();
   });
 
-  it("sends nothing at all when telemetry is opted out", async ({ configHome }) => {
-    await new SignInStore(
-      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
-    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
+  it("sends nothing at all when telemetry is opted out", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     cmd.optOut = true;
     await cmd.open({}, SERVER);
