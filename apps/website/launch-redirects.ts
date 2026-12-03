@@ -30,7 +30,7 @@ export const LAUNCH_REDIRECTS: readonly LaunchRedirect[] = [
     from: "/login",
     kind: "v4",
     status: "decided",
-    note: "v4 sign-in. Linked from the header, /zitadel-v4, Choose a version and the console.",
+    note: "v4 sign-in. Linked from the footer, /zitadel-v4, Choose a version, planned features and the console.",
   },
   { from: "/register", kind: "v4", status: "decided", note: "v4 registration." },
   { from: "/admin/:path*", kind: "v4", status: "decided", note: "The v4 customer portal." },
