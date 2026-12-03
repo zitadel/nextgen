@@ -3,7 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -53,7 +57,11 @@ func notifiedPool(pool *eventPool) (*DB, *[]string) {
 	log := &[]string{}
 	pool.log = log
 	db := NewPool(pool)
+	// Under a lock: a transaction's projects are told at the same time.
+	var mu sync.Mutex
 	db.NotifyEventsStored(func(_ context.Context, projectID string, eventTypes []domain.EventType) {
+		mu.Lock()
+		defer mu.Unlock()
 		for _, eventType := range eventTypes {
 			*log = append(*log, "stored "+projectID+" "+string(eventType))
 		}
@@ -127,6 +135,42 @@ func TestDB_EventsStoredIsToldPerProject(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"stored proj_a user.created", "stored proj_b user.created"}, (*log)[3:])
+}
+
+// A batch of many projects' events waits for the slowest notification, not
+// for their sum: each is told while the others still are.
+func TestDB_ProjectsOfATransactionAreToldAtTheSameTime(t *testing.T) {
+	pool := &eventPool{log: &[]string{}}
+	db := NewPool(pool)
+	const projects = 8
+	var arrived sync.WaitGroup
+	arrived.Add(projects)
+	all := make(chan struct{})
+	go func() {
+		arrived.Wait()
+		close(all)
+	}()
+	var late atomic.Int32
+	db.NotifyEventsStored(func(context.Context, string, []domain.EventType) {
+		arrived.Done()
+		select {
+		case <-all:
+		case <-time.After(5 * time.Second):
+			late.Add(1)
+		}
+	})
+
+	err := db.Transaction(t.Context(), func(ctx context.Context, tx Statementer[AllStatements]) error {
+		for i := range projects {
+			if err := insert(fmt.Sprintf("proj_%d", i), domain.EventTypeUserCreated)(ctx, tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	require.NoError(t, err)
+	assert.Zero(t, late.Load(), "a notification waited for another to return")
 }
 
 // Outside a transaction an insert is committed as it returns.

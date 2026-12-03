@@ -207,6 +207,9 @@ type fakeWebhookSource struct {
 	leases      []string
 	filterReads int
 	filtersErr  error
+	// filtersTake is how long WebhookEventTypes takes, unless its context
+	// ends first.
+	filtersTake time.Duration
 
 	progress int
 	disabled []fakeDisable
@@ -262,7 +265,17 @@ func (f *fakeWebhookSource) LeaseDueWebhooks(_ context.Context, projectID, holde
 	return out, nil
 }
 
-func (f *fakeWebhookSource) WebhookEventTypes(_ context.Context, projectID string) ([]string, error) {
+func (f *fakeWebhookSource) WebhookEventTypes(ctx context.Context, projectID string) ([]string, error) {
+	f.mu.Lock()
+	take := f.filtersTake
+	f.mu.Unlock()
+	if take > 0 {
+		select {
+		case <-time.After(take):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.filterReads++

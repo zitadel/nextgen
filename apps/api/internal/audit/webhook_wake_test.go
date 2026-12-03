@@ -311,6 +311,68 @@ func TestWebhookShipper_AFailingHookIsBoundedAndPaused(t *testing.T) {
 	}
 }
 
+// Commits of one project at the same time cost the hook two calls, not one
+// each: the wake-ups that find one in flight return at once and share the
+// call it makes for them afterwards, since the round the first call started
+// may have read the table before their events were committed.
+func TestWebhookShipper_WakeUpsOfAProjectAtOnceShareTheHookCalls(t *testing.T) {
+	hook := newWakeHook(t)
+	release := make(chan struct{})
+	var once sync.Once
+	hook.answer(func(w http.ResponseWriter) {
+		<-release
+		w.WriteHeader(http.StatusAccepted)
+	})
+	src := newFakeWebhookSource(testWebhook("hook_a", "proj_a", "https://endpoint.example"))
+	shipper := newHookedWebhookShipper(src, http.DefaultClient, hook, &fakeClock{t: webhookT0})
+	wake := func() { shipper.Wake(t.Context(), "proj_a", []domain.EventType{domain.EventTypeUserCreated}) }
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		wake()
+	}()
+	require.Eventually(t, func() bool { return len(hook.received()) == 1 }, 5*time.Second, time.Millisecond)
+
+	start := time.Now()
+	var joined sync.WaitGroup
+	for range 31 {
+		joined.Go(wake)
+	}
+	joined.Wait()
+	assert.Less(t, time.Since(start), webhookWakeTimeout/2, "a wake-up that joins does not wait for the hook")
+	assert.Len(t, hook.received(), 1, "no call of their own")
+
+	once.Do(func() { close(release) })
+	<-first
+	assert.Len(t, hook.received(), 2, "one more call for all that joined")
+
+	wake()
+	assert.Len(t, hook.received(), 3, "and the next wake-up calls again")
+}
+
+// Reading the project's webhooks and calling the hook share one budget: a
+// slow read leaves the call what is left of it, not a budget of its own.
+func TestWebhookShipper_AWakeUpHasOneBudgetForTheReadAndTheCall(t *testing.T) {
+	hook := newWakeHook(t)
+	release := make(chan struct{})
+	defer close(release)
+	hook.answer(func(http.ResponseWriter) { <-release })
+	src := newFakeWebhookSource(testWebhook("hook_a", "proj_a", "https://endpoint.example"))
+	shipper := newHookedWebhookShipper(src, http.DefaultClient, hook, &fakeClock{t: webhookT0})
+	const budget = time.Second
+	shipper.wake.timeout = budget
+	src.filtersTake = budget / 2
+
+	start := time.Now()
+	shipper.Wake(t.Context(), "proj_a", []domain.EventType{domain.EventTypeUserCreated})
+	took := time.Since(start)
+
+	assert.GreaterOrEqual(t, took, budget/2)
+	assert.Less(t, took, budget+budget/3, "the read and the call together, not one budget each")
+}
+
 // Reading the project's webhooks fails: the wake-up is dropped, not the
 // request.
 func TestWebhookShipper_AWakeUpSurvivesAFailedRead(t *testing.T) {

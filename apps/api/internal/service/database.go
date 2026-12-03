@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -35,7 +36,8 @@ type DB struct {
 
 // EventsStoredFunc is told that events of eventTypes were stored in a
 // project and are committed. It must not fail and must not take long: it
-// runs in the request that wrote them.
+// runs in the request that wrote them. The projects of one transaction are
+// told at the same time, so it is safe to call from several goroutines.
 type EventsStoredFunc func(ctx context.Context, projectID string, eventTypes []domain.EventType)
 
 // NotifyEventsStored has notify told of every event written through the
@@ -65,9 +67,13 @@ func (p *DB) Transaction(ctx context.Context, callback func(ctx context.Context,
 	if err != nil || stored == nil {
 		return err
 	}
+	// Side by side: a batch of many projects' events (the request buffer's)
+	// waits for the slowest notification, not for their sum.
+	var told sync.WaitGroup
 	for projectID, eventTypes := range stored.byProject {
-		(*notify)(ctx, projectID, eventTypes)
+		told.Go(func() { (*notify)(ctx, projectID, eventTypes) })
 	}
+	told.Wait()
 	return nil
 }
 

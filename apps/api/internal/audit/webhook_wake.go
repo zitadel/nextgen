@@ -70,9 +70,10 @@ const (
 	// memory is dropped.
 	webhookFiltersLimit = 4096
 	// webhookWakeTimeout bounds what a wake-up adds to the request that
-	// stored the event: reading the project's webhooks and the call to the
-	// hook. After a call that failed none is made for webhookWakePause, so a
-	// hook that does not answer slows one request, not each.
+	// stored the event: reading the project's webhooks and the calls to the
+	// hook together. After a call that failed none is made for
+	// webhookWakePause, so a hook that does not answer slows one request, not
+	// each.
 	webhookWakeTimeout = 2 * time.Second
 	webhookWakePause   = 10 * time.Second
 )
@@ -87,6 +88,8 @@ type webhookWake struct {
 	// loops says that the shipper's loop runs and takes the wake-ups.
 	loops        bool
 	delay, every time.Duration
+	// timeout is webhookWakeTimeout.
+	timeout time.Duration
 	// signal tells the loop that pending is not empty.
 	signal chan struct{}
 
@@ -95,8 +98,19 @@ type webhookWake struct {
 	// types of the events stored.
 	pending map[string][]domain.EventType
 	filters map[string]webhookFilters
+	// calling are the projects a Wake is telling the hook of right now.
+	calling map[string]*webhookWakeFlight
 	// pausedUntil is until when no call to the hook is made.
 	pausedUntil time.Time
+}
+
+// webhookWakeFlight is a Wake that is telling the hook of a project. again
+// are the event types the wake-ups that arrived meanwhile stored: they make
+// no call of their own, and the flight makes one more for them, since the
+// round its first call started may have read the table before they were
+// committed.
+type webhookWakeFlight struct {
+	again []domain.EventType
 }
 
 // webhookFilters is WebhookSource.WebhookEventTypes of a project as read at.
@@ -112,9 +126,11 @@ func newWebhookWake(cfg WebhookWakeConfig) *webhookWake {
 		client:  &http.Client{Timeout: webhookWakeTimeout},
 		delay:   webhookWakeDelay,
 		every:   webhookWakeEvery,
+		timeout: webhookWakeTimeout,
 		signal:  make(chan struct{}, 1),
 		pending: map[string][]domain.EventType{},
 		filters: map[string]webhookFilters{},
+		calling: map[string]*webhookWakeFlight{},
 	}
 }
 
@@ -130,8 +146,10 @@ func (w *webhookWake) take() map[string][]domain.EventType {
 // Wake tells the shipper that events of eventTypes were stored in the
 // project, committed: service.DB calls it after each transaction that wrote
 // one. It never fails and returns at once, except on a server with a wake
-// hook, where it takes as long as the call to the hook, at most
-// webhookWakeTimeout.
+// hook, where it takes as long as reading the project's webhooks and the
+// call to the hook, at most webhookWakeTimeout for both. Wake-ups of a
+// project that arrive while one is telling the hook return at once and share
+// its next call, so a burst of commits costs the hook two calls, not one each.
 //
 //   - With the loop running, the project's webhooks get a round shortly,
 //     shared with whatever else is woken until then.
@@ -160,11 +178,34 @@ func (s *WebhookShipper) Wake(ctx context.Context, projectID string, eventTypes 
 	if w.cfg.URL == "" {
 		return
 	}
-	// The request may have ended, and the event is stored either way.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), webhookWakeTimeout)
+	w.mu.Lock()
+	if flight, ok := w.calling[projectID]; ok {
+		flight.again = append(flight.again, eventTypes...)
+		w.mu.Unlock()
+		return
+	}
+	flight := &webhookWakeFlight{}
+	w.calling[projectID] = flight
+	w.mu.Unlock()
+	// The request may have ended, and the event is stored either way. One
+	// budget for all of it: the read, the call, and the call for the wake-ups
+	// that joined.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), w.timeout)
 	defer cancel()
-	if len(s.wantedOf(ctx, map[string][]domain.EventType{projectID: eventTypes})) > 0 {
-		s.callWakeHook(ctx, projectID, time.Time{})
+	for {
+		if len(s.wantedOf(ctx, map[string][]domain.EventType{projectID: eventTypes})) > 0 {
+			s.callWakeHook(ctx, projectID, time.Time{})
+		}
+		w.mu.Lock()
+		eventTypes, flight.again = flight.again, nil
+		// Out of budget, what joined is dropped as any lost wake-up is: the
+		// next one or the scheduled round delivers.
+		if len(eventTypes) == 0 || ctx.Err() != nil {
+			delete(w.calling, projectID)
+			w.mu.Unlock()
+			return
+		}
+		w.mu.Unlock()
 	}
 }
 
@@ -235,7 +276,8 @@ type webhookWakeCall struct {
 // callWakeHook tells the hook, if the config names one, that the project
 // has something to deliver from notBefore on, or now when that is zero. It
 // is best effort: a call that fails is logged, and holds back the calls of
-// the next webhookWakePause.
+// the next webhookWakePause. The call ends with ctx, which is the caller's
+// whole budget.
 func (s *WebhookShipper) callWakeHook(ctx context.Context, projectID string, notBefore time.Time) {
 	w := s.wake
 	if w.cfg.URL == "" {
@@ -269,10 +311,6 @@ func (w *webhookWake) post(ctx context.Context, call webhookWakeCall) error {
 	if err != nil {
 		return err
 	}
-	// Not the caller's deadline alone: a delivery that failed as its budget
-	// ran out still asks for its next attempt.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), webhookWakeTimeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.cfg.URL, bytes.NewReader(body))
 	if err != nil {
 		return err

@@ -601,8 +601,12 @@ func (s *WebhookShipper) fail(ctx context.Context, hook *domain.Webhook, failure
 			return s.src.RecordWebhookFailure(ctx, hook, s.holder, failure.at, failure.status, nextAttemptAt)
 		})
 		if err == nil {
-			// No timer of this server's will make that attempt.
-			s.callWakeHook(ctx, hook.ProjectID, nextAttemptAt)
+			// No timer of this server's will make that attempt. A budget of
+			// its own: a delivery that failed as its budget ran out still
+			// asks for its next attempt.
+			wakeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.wake.timeout)
+			s.callWakeHook(wakeCtx, hook.ProjectID, nextAttemptAt)
+			cancel()
 		}
 		return err
 	}
