@@ -15,8 +15,6 @@ import type { ZitadelSessionResult } from "./types.js";
  * component leaves, the answer is kept for one second after that final leave and then dropped, so a
  * mount after that reads again, while a mount within that second keeps the answer.
  *
- * A second lookup for the same project through a different proxy path throws, so use one proxy path per project.
- *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
  * A failed read does not mean signed out either: the `error` status means no answer exists yet, and
