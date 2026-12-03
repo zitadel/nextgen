@@ -264,6 +264,30 @@ describe("<zitadel-logout>", () => {
     }
   });
 
+  it("leaves the page when sign-out targets the current url without a fragment", async () => {
+    signIn({ display: "Alice Liddell" });
+    window.history.replaceState(null, "", "/app/settings");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    try {
+      const element = mount();
+      element.postSignOutUrl = "/app/settings";
+      await flush(element);
+      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+      await element.updateComplete;
+      shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+      await vi.waitFor(() => expect(window.location.href).toBe("/app/settings"));
+      await flush(element);
+
+      expect(element.shadowRoot?.querySelector(".trigger")).not.toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("shows a fixed message, not the request's text, when sign-out fails on the server", async () => {
     mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
     const element = mount();
@@ -559,12 +583,20 @@ describe("<zitadel-logout>", () => {
 
   it("does not report the backend's no-session answer as an error", async () => {
     clearSession();
+    let release = () => {};
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
     const element = mount();
-    const heard = vi.fn();
-    element.addEventListener("zitadel-session-error", heard);
+    const heard: Event[] = [];
+    element.addEventListener("zitadel-session-error", (event) => heard.push(event));
+    await flush(element);
+    release();
     await flush(element);
 
-    expect(heard).not.toHaveBeenCalled();
+    expect(heard).toStrictEqual([]);
   });
 });
 

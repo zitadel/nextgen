@@ -46,7 +46,6 @@ import "../atoms/zl-icon.js";
  * applies automatically.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
-
 @customElement("zitadel-logout")
 export class ZitadelLogout extends ZitadelConfigured {
   static override styles = [
@@ -456,8 +455,9 @@ export class ZitadelLogout extends ZitadelConfigured {
 }
 
 /**
- * Whether a sign-out target unloads the page: another origin, path or query. A target that differs
- * only by its fragment, such as `#/login`, stays on the same document.
+ * Whether a sign-out target unloads the page: another origin, path or query, or no fragment at
+ * all, since assigning the current URL without one reloads it. A target that differs only by its
+ * fragment, such as `#/login`, stays on the same document.
  *
  * @param target - The app-supplied URL the sign-out navigates to.
  * @returns Whether navigating to the target leaves the current page.
@@ -468,7 +468,8 @@ function leavesDocument(target: string): boolean {
   return (
     next.origin !== current.origin ||
     next.pathname !== current.pathname ||
-    next.search !== current.search
+    next.search !== current.search ||
+    next.hash === ""
   );
 }
 
