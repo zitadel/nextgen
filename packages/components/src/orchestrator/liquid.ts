@@ -112,14 +112,11 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     "t",
     function tFilter(this: { context?: RenderScope }, key: unknown, ...args: unknown[]) {
       const requested = stringify(key);
-      // A step with providers asks for `<step>.description.sso`; when neither it
-      // nor the plain description exists, the plain key is the one to add.
-      const lookupKey =
-        requested.endsWith(SSO_DESCRIPTION_SUFFIX) &&
-        locale[requested] === undefined &&
-        locale[requested.slice(0, -".sso".length)] === undefined
-          ? requested.slice(0, -".sso".length)
-          : requested;
+      // A step that offers providers asks for `<step>.description.sso` (see
+      // `buildStep`). Only the steps whose plain text would mislead have one:
+      // every other step, and any locale written before the key existed, shows
+      // the plain description, which is also the key to add when both miss.
+      const lookupKey = locale[requested] === undefined ? plainDescription(requested) : requested;
       let template =
         locale[lookupKey] ??
         injectedKeyFallback(locale, lookupKey) ??
@@ -279,38 +276,35 @@ const INJECTED_KEY_FALLBACKS: ReadonlyArray<{ suffix: string; fallback: string }
   { suffix: ".action.back", fallback: "action.back" },
 ];
 
-const SSO_DESCRIPTION_SUFFIX = ".description.sso";
-
 function injectedKeyFallback(locale: Locale, key: string): string | undefined {
   for (const { suffix, fallback } of INJECTED_KEY_FALLBACKS) {
     if (key.endsWith(suffix)) return locale[fallback];
   }
-  // A step that offers providers asks for `<step>.description.sso` (see
-  // `buildStep`). Only the steps whose plain text would mislead need their own;
-  // every other step, and any locale written before the key existed, shows the
-  // plain description.
-  if (key.endsWith(SSO_DESCRIPTION_SUFFIX)) {
-    return locale[key.slice(0, -".sso".length)];
-  }
   return undefined;
+}
+
+/** A description's key without the `.sso` a step that offers providers asks for. */
+function plainDescription(key: string): string {
+  return key.endsWith(".description.sso") ? key.slice(0, -".sso".length) : key;
 }
 
 type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
 
 /**
- * A step's texts as the template renders them. A step that collects an
- * identifier other than an email address (a schema whose `x-identifier` is
- * `employee_number`, say) describes itself with the
- * `<step>.description.custom_identifier` variant where the locale has one,
- * since the plain sentence may name the email: "Enter your email to continue"
- * above an "Employee number" field. The variant replaces the `.sso` one too:
- * a provider sentence may name the email as well, and leaving the providers
- * out of the subtitle is the smaller loss, as they show on the step anyway.
+ * A step's texts as the template renders them: its description is replaced by
+ * the first of these variants that applies and that the locale has a text for.
  *
- * A flow that answers an OAuth client's authorization request (`forClient`)
- * describes a step with its `<step>.description.client` variant where the
- * locale has one: which application the visitor signs in to. It comes before
- * the other two, since the step's field and providers say the rest themselves.
+ * 1. `<step>.description.client`, in a flow that answers an OAuth client's
+ *    authorization request (`forClient`): which application the visitor signs
+ *    in to.
+ * 2. `<step>.description.custom_identifier`, on a step that collects an
+ *    identifier other than an email address (a schema whose `x-identifier` is
+ *    `employee_number`, say): the plain sentence may name the email, as in
+ *    "Enter your email to continue" above an "Employee number" field.
+ *
+ * Either one replaces the `.sso` description too. A provider sentence may name
+ * the email as well, and leaving the providers out of the subtitle is the
+ * smaller loss, as they show on the step anyway.
  */
 export function stepTexts(
   texts: StepTexts,
@@ -318,18 +312,18 @@ export function stepTexts(
   locale: Locale,
   forClient = false,
 ): StepTexts {
-  const key = texts.description_key;
-  if (!key) return texts;
-  const plain = key.endsWith(SSO_DESCRIPTION_SUFFIX) ? key.slice(0, -".sso".length) : key;
+  const plain = plainDescription(texts.description_key ?? "");
   if (!plain.endsWith(".description")) return texts;
-  const suffixes = [
-    ...(forClient ? [REQUESTING_CLIENT_SUFFIX] : []),
-    ...(collectsCustomIdentifier(fields) ? [CUSTOM_IDENTIFIER_SUFFIX] : []),
-  ];
-  const variant = suffixes
-    .map((suffix) => `${plain}${suffix}`)
-    .find((candidate) => locale[candidate] !== undefined);
-  return variant === undefined ? texts : { ...texts, description_key: variant };
+
+  const forApplication = `${plain}${REQUESTING_CLIENT_SUFFIX}`;
+  if (forClient && locale[forApplication] !== undefined) {
+    return { ...texts, description_key: forApplication };
+  }
+  const forCustomIdentifier = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
+  if (collectsCustomIdentifier(fields) && locale[forCustomIdentifier] !== undefined) {
+    return { ...texts, description_key: forCustomIdentifier };
+  }
+  return texts;
 }
 
 /**
@@ -391,18 +385,18 @@ type RenderScope = { getSync?: (path: string[]) => unknown };
 const CLIENT_PLACEHOLDER = "{client}";
 
 /**
- * Puts the client in a text that names it (`{client}`, as `consent.title`
- * does): the consent step's, or on any other step the client whose
- * authorization request the flow answers. The name comes from the flow and
- * not from an argument of the template's, so a template written before the
- * consent step existed, which passes the visitor's name to every title, still
- * shows who asks. In a flow that answers no client the placeholder stays as
- * it is.
+ * Fills `{client}` in a text with the name of the client the flow answers:
+ * the consent step's, else the flow's own. In a flow that answers no client
+ * the placeholder stays as it is.
+ *
+ * The name is read from the render's context and not from an argument of the
+ * template's, so a template that passes the visitor's name to every title
+ * still shows who asks.
  */
 function nameClient(text: string, scope: RenderScope | undefined): string {
   if (!text.includes(CLIENT_PLACEHOLDER)) return text;
-  const name =
-    scope?.getSync?.(["consent", "client", "name"]) ?? scope?.getSync?.(["client", "name"]);
+  const read = (path: string[]) => scope?.getSync?.(path);
+  const name = read(["consent", "client", "name"]) ?? read(["client", "name"]);
   return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, name) : text;
 }
 
