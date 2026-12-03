@@ -23,7 +23,7 @@ import {
 import * as React from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
@@ -273,8 +273,6 @@ describe("ZitadelSession", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {});
-
   it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = { projectId: "t22-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
@@ -550,8 +548,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,

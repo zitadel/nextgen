@@ -1,7 +1,7 @@
-import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
-import { DEFAULT_PROXY_PATH, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { atom, computed, onMount } from "nanostores";
 
+import { DEFAULT_PROXY_PATH, getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
 import { getSession } from "../session-read.js";
 
@@ -115,15 +115,27 @@ const reads: {
 /**
  * Publishes a snapshot to every subscriber.
  *
+ * A read that finds the same user as the last one keeps the last `session` object, so a framework
+ * that compares by reference sees no change and re-renders nothing that depends only on it.
+ *
  * @param snapshot - The new snapshot.
  */
 function publish(snapshot: ZitadelSessionSnapshot): void {
+  const previous = $session.get().session;
+  const next = snapshot.session;
+  const unchanged =
+    previous !== null &&
+    next !== null &&
+    previous.userId === next.userId &&
+    previous.identifier === next.identifier &&
+    previous.identifierProperty === next.identifierProperty &&
+    previous.display === next.display;
   try {
     // Freeze the identity and the error too, so no subscriber can change what every other one reads.
     $session.set(
       Object.freeze({
         ...snapshot,
-        session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
+        session: unchanged ? previous : next ? Object.freeze({ ...next }) : null,
         error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
       }),
     );

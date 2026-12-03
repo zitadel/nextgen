@@ -11,10 +11,29 @@
  */
 import {
   configureZitadel as configureApi,
+  DEFAULT_PROXY_PATH as API_DEFAULT_PROXY_PATH,
   getApi as getApiClient,
   getZitadelConfig as getApiConfig,
+  ZITADEL_CONFIGURED_EVENT as API_CONFIGURED_EVENT,
   type ZitadelApi,
 } from "@zitadel/api/config";
+
+/**
+ * The proxy path a project uses when `configureZitadel()` was given none.
+ *
+ * The SDKs read it here, so the API package's configuration is reached from this module only.
+ *
+ * @internal
+ */
+export const DEFAULT_PROXY_PATH: string = API_DEFAULT_PROXY_PATH;
+
+/**
+ * The name of the event `configureZitadel()` dispatches on `document` the first time it stores a
+ * project, so a store that read before the app configured can read again.
+ *
+ * @internal
+ */
+export const ZITADEL_CONFIGURED_EVENT: string = API_CONFIGURED_EVENT;
 
 /**
  * The input of `configureZitadel`: which project the app signs users in to and how the

@@ -19,7 +19,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
@@ -503,8 +503,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,
