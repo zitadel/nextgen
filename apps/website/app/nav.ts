@@ -17,6 +17,8 @@ export type NavEntry = {
   href: string;
   id?: string;
   planned?: boolean;
+  /** A planned feature Zitadel v4 has today. */
+  inV4?: boolean;
 };
 
 /** A menu's group of pages under its heading. */
@@ -35,15 +37,17 @@ export const NAV: readonly NavItem[] = [
     groups: FEATURE_GROUPS.map((group) => ({
       heading: group,
       entries: FEATURES.filter((feature) => feature.group === group).map(
-        ({ slug, name, status }) => ({
+        ({ slug, name, status, inV4 }) => ({
           label: name,
           href: featurePath(slug),
           id: slug,
           planned: status === "planned",
+          inV4,
         }),
       ),
     })),
   },
+  { kind: "link", label: "Pricing", href: links.pricing, id: "pricing" },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },
 ];

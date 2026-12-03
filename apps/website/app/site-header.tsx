@@ -1,13 +1,13 @@
 import { entryPath, readChangelog } from "./changelog/entries";
 import { DATE } from "./changelog/entry";
-import { GetStartedButton } from "./cta";
+import { GetStartedButton, SignInLink } from "./cta";
 import { Disclosure } from "./disclosure";
 import { GitHubMark } from "./github-mark";
 import { links } from "./links";
 import { Logo } from "./logo";
 import { NAV, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
-import { PlannedTag } from "./sections";
+import { FeatureTags } from "./sections";
 import { ThemeMenu, ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
@@ -38,7 +38,7 @@ function Group({ group, current }: { group: NavGroup; current?: string }) {
               className="flex h-9 items-center gap-2 whitespace-nowrap rounded-xl px-3 font-semibold text-sm text-text-primary leading-5 transition-colors hover:bg-tint/[0.06] aria-[current=page]:bg-tint/[0.06]"
             >
               {entry.label}
-              {entry.planned && <PlannedTag />}
+              <FeatureTags planned={entry.planned} inV4={entry.inV4} />
             </a>
           </li>
         ))}
@@ -137,7 +137,11 @@ function MenuIcon() {
 // panel too, under its own button: its newest entries (Recent). Below a laptop one
 // menu holds the top level: every menu's groups under their headings, then
 // the links, and below sm the theme. The bar keeps its place (h-16).
-export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug }) {
+export function SiteHeader({
+  current,
+}: {
+  current?: "changelog" | "pricing" | "zitadel-v4" | FeatureSlug;
+}) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = NAV.flatMap((item) => (item.kind === "link" ? [item] : []));
   return (
@@ -207,6 +211,7 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug })
           >
             <GitHubMark className="size-[1.125rem]" />
           </a>
+          <SignInLink />
           <GetStartedButton />
           <nav aria-label="Main" className="lg:hidden">
             <Disclosure

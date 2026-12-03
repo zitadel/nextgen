@@ -44,6 +44,34 @@ export function PlannedTag({ className = "" }: { className?: string }) {
 }
 
 /**
+ * The tag of a planned feature Zitadel v4 has today
+ * (platform.ts' `inV4`), after its Planned tag. As quiet as Planned, with
+ * the brand's hairline: it marks a state, so the accent is allowed.
+ */
+export function V4Tag({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-brand/50 px-1.5 font-sans font-semibold text-[0.625rem] text-text-secondary uppercase leading-4 tracking-[0.04em] ${className}`}
+    >
+      In v4
+    </span>
+  );
+}
+
+/** Both tags of a feature, Planned and, where v4 has it, In v4. */
+export function FeatureTags({ planned, inV4 }: { planned?: boolean; inV4?: boolean }) {
+  if (!planned) {
+    return null;
+  }
+  return (
+    <>
+      <PlannedTag />
+      {inV4 && <V4Tag />}
+    </>
+  );
+}
+
+/**
  * A page's title block: one heading on the page's own left edge, so the
  * title and everything under it read down one line. Its first line is the
  * page's name, as the menu has it, in a quiet ink; under it the claim in the
@@ -56,10 +84,12 @@ export function TitleBlock({
   name,
   title,
   planned = false,
+  inV4 = false,
 }: {
   name: string;
   title: string;
   planned?: boolean;
+  inV4?: boolean;
 }) {
   const sentences = title.match(/[^.?!]+[.?!]+/g)?.map((each) => each.trim()) ?? [title];
   return (
@@ -68,7 +98,9 @@ export function TitleBlock({
         <h1 id="page-title" className="page-title">
           <span className="flex items-center gap-3 text-text-muted">
             {name}
-            {planned && <PlannedTag />}
+            <span className="flex items-center gap-1.5">
+              <FeatureTags planned={planned} inV4={inV4} />
+            </span>
           </span>{" "}
           <span className="display-title">
             {sentences.map((sentence, index) => (
@@ -149,7 +181,13 @@ export function Part({
   );
 }
 
-export type LinkRow = { name: string; planned?: boolean; line: string; href: string };
+export type LinkRow = {
+  name: string;
+  planned?: boolean;
+  inV4?: boolean;
+  line: string;
+  href: string;
+};
 
 /**
  * Links set off by hairlines: each a name, with the Planned tag where it is
@@ -158,7 +196,7 @@ export type LinkRow = { name: string; planned?: boolean; line: string; href: str
 export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
   return (
     <ul className="border-border-primary border-b">
-      {rows.map(({ name, planned, line, href }) => (
+      {rows.map(({ name, planned, inV4, line, href }) => (
         <li key={href} className="border-border-primary border-t">
           <a
             href={href}
@@ -166,7 +204,7 @@ export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
           >
             <span className="flex flex-wrap items-center gap-x-2 font-semibold text-text-primary leading-7">
               {name}
-              {planned && <PlannedTag />}
+              <FeatureTags planned={planned} inV4={inV4} />
             </span>
             <span className="text-text-secondary leading-7 transition-colors group-hover:text-text-primary">
               {line}

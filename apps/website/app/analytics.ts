@@ -43,14 +43,35 @@ import {
  * the change history under the front page's You stay in charge, and
  * `closing` the front page's closing band.
  */
-export type Placement = "header" | "hero" | "decide" | "closing" | "feature" | "footer";
+export type Placement =
+  | "header"
+  | "hero"
+  | "decide"
+  | "closing"
+  | "feature"
+  | "footer"
+  | "planned"
+  | "choose_version"
+  | "v4_page";
 
 /**
  * Where a call to action leads, as a stable name, never a URL: `quickstart`
  * is the docs' quickstart, `sign_up` the cloud's sign-up and `contact`
- * zitadel.com's contact page; `connect_agent` is the MCP connection guide.
+ * zitadel.com's contact page; `connect_agent` is the MCP connection guide;
+ * `sign_in` the console's sign-in; `feature_request` a Planned page's Tell us
+ * you need it; `v4_sign_in` and `v4_register` Zitadel v4's own sign-in and
+ * registration. `planned` is a Planned page's request line, `choose_version`
+ * the Choose a version page and `v4_page` the page for v4 customers.
  */
-export type Target = "quickstart" | "sign_up" | "contact" | "connect_agent";
+export type Target =
+  | "quickstart"
+  | "sign_up"
+  | "sign_in"
+  | "contact"
+  | "connect_agent"
+  | "feature_request"
+  | "v4_sign_in"
+  | "v4_register";
 
 /** A tab of the front page's start window: with your agent, or in your terminal. */
 export type Tab = "with_agent" | "in_terminal";
@@ -117,7 +138,8 @@ export function snippetOf(command: string): Snippet | undefined {
 
 type Events = {
   copied_command: { snippet: Snippet; placement: Placement };
-  clicked_link: { target: Target; placement: Placement };
+  /** `feature`: the Planned feature a `feature_request` asks for, its platform.ts slug. */
+  clicked_link: { target: Target; placement: Placement; feature?: string };
   selected_tab: { tab: Tab; placement: Placement };
 };
 

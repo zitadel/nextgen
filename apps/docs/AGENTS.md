@@ -24,6 +24,15 @@ geometry.
 - After a change to `app/global.css`, if `next dev` keeps the old stylesheet,
   delete `.next/dev` and restart.
 
+## The way to Zitadel v4's docs
+
+- Every page has a banner over the layout (`app/docs/layout.tsx`):
+  "Running Zitadel v4? Go to the v4 docs". Never call these docs "the new
+  Zitadel's": they are Zitadel's docs. The sidebar lists v4's docs too, and the not-found page offers the same path on v4's docs,
+  where an old link most likely belongs.
+- v4's docs address is `v4DocsUrl` in `lib/shared.ts`, and only there.
+- Keep the banner without an `id`: a dismissible one adds an inline script.
+
 ## Everything under `/docs`
 
 The cloud routes only `/docs` and `/docs/(.*)` to this app (repo-root

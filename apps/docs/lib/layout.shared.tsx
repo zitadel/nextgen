@@ -1,10 +1,10 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
-import { History, House } from "lucide-react";
+import { BookMarked, History, House } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Logo } from "@/components/logo";
 
-import { docsRoute, gitConfig } from "./shared";
+import { docsRoute, gitConfig, v4DocsUrl } from "./shared";
 
 // The classes of the Spacious layout's own sidebar items (`itemVariants` in
 // fumadocs-ui's layouts/spacious/slots/sidebar), so these sit among them, and
@@ -47,8 +47,13 @@ export function baseOptions(): BaseLayoutProps {
       // The docs' home; on the cloud's host / is the website's start page.
       url: docsRoute,
     },
-    // The website's start page and its changelog, above the pages.
-    links: [hostLink("/", <House />, "Home"), hostLink("/changelog", <History />, "Changelog")],
+    // The website's start page and its changelog, above the pages, then the
+    // way to Zitadel v4's docs, another site.
+    links: [
+      hostLink("/", <House />, "Home"),
+      hostLink("/changelog", <History />, "Changelog"),
+      hostLink(v4DocsUrl, <BookMarked />, "Zitadel v4 docs"),
+    ],
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
   };
 }

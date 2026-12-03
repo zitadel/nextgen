@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Boxes, Plus } from "lucide-react";
 import { useCallback, useState } from "react";
 
+import { addon } from "@/addon";
 import { validateNextSearch } from "@/auth/session";
 import { useNavItems, useRequestedNavItem } from "@/app-shell/use-nav-items";
 import { NewProjectCard } from "@/features/projects/components/new-project-card";
@@ -191,8 +192,9 @@ function ProjectsScreen() {
 
       {none ? (
         <div className={`${RESOURCE_TABLE_TOP} flex flex-col gap-10`}>
-          <div className="max-w-xl">
+          <div className="flex max-w-xl flex-col gap-4">
             <NewProjectCard />
+            {addon.NoProjectsNote && <addon.NoProjectsNote />}
           </div>
           <ProjectLifecycle className="border-t border-border pt-10" />
         </div>

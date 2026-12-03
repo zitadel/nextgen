@@ -158,18 +158,130 @@ export function TalkLink({ placement, className }: { placement: Placement; class
 }
 
 /**
- * The header's one primary button, to the docs' quickstart, filled, at the
- * bar's height. A click reports `clicked_link`: the docs' page views cannot
- * say that the header sent the visitor.
+ * The header's Sign in, a quiet link to the console's sign-in beside Get
+ * started. A Zitadel v4 customer who follows it finds v4's own sign-in under
+ * the widget (apps/cloud-console's SignInNote).
+ */
+export function SignInLink() {
+  return (
+    <a
+      href={links.signIn}
+      onClick={() => trackEvent("clicked_link", { target: "sign_in", placement: "header" })}
+      className="inline-flex h-9 shrink-0 items-center rounded-xl px-2.5 font-semibold text-sm text-text-secondary transition-colors hover:text-text-primary max-sm:hidden"
+    >
+      Sign in
+    </a>
+  );
+}
+
+/**
+ * The header's one primary button, to the cloud's sign-up, filled, at the
+ * bar's height: most people expect an account first, and the console's first
+ * screen then offers the agent's prompt and the CLI. A click reports
+ * `clicked_link`: the console's page views cannot say that the header sent
+ * the visitor.
  */
 export function GetStartedButton() {
   return (
     <a
-      href={links.quickstart}
-      onClick={() => trackEvent("clicked_link", { target: "quickstart", placement: "header" })}
+      href={links.signUp}
+      onClick={() => trackEvent("clicked_link", { target: "sign_up", placement: "header" })}
       className="ml-1 inline-flex h-9 shrink-0 items-center rounded-xl bg-text-primary px-3 font-semibold text-background text-sm transition-opacity hover:opacity-85 sm:px-3.5"
     >
       Get started
     </a>
+  );
+}
+
+/**
+ * A Planned page's request line (feature-story.tsx' FeatureFrame), over its
+ * closing: what people ask for decides what ships next, so the page asks.
+ * It opens zitadel.com's contact page with the feature named; a click reports
+ * `clicked_link` to `feature_request`.
+ */
+export function FeatureRequest({
+  slug,
+  name,
+  inV4 = false,
+}: {
+  slug: string;
+  name: string;
+  /** Zitadel v4 has it today, so the line says where. */
+  inV4?: boolean;
+}) {
+  return (
+    <section aria-label={`Request ${name}`} className="px-6 pb-14 md:pb-20">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-xl border border-window-border bg-tint/[0.03] p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
+        <p className="max-w-2xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
+          <strong className="font-medium text-text-primary">Need {name}?</strong> We ship new
+          features fast, without promising dates, so you can start building on Zitadel today. What
+          people ask for decides what comes next: tell us what you would use it for.
+          {inV4 && (
+            <>
+              {" "}
+              Need it in production now? Zitadel v4 has it today: <V4Links slug={slug} />.
+            </>
+          )}
+        </p>
+        <a
+          href={`${links.contact}?feature=${encodeURIComponent(slug)}`}
+          onClick={() =>
+            trackEvent("clicked_link", {
+              target: "feature_request",
+              placement: "planned",
+              feature: slug,
+            })
+          }
+          className={`${BUTTON} ${OUTLINED} shrink-0 self-start sm:self-auto`}
+        >
+          Tell us you need it
+          <Arrow />
+        </a>
+      </div>
+    </section>
+  );
+}
+
+const V4_LINK =
+  "text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:decoration-text-primary";
+
+/**
+ * The two ways to Zitadel v4 from a planned feature it has
+ * today: straight to v4's registration, or the comparison first. A click on
+ * the first reports `clicked_link` to `v4_register`, with the feature.
+ */
+function V4Links({ slug }: { slug: string }) {
+  return (
+    <>
+      <a
+        href={links.v4Register}
+        onClick={() =>
+          trackEvent("clicked_link", { target: "v4_register", placement: "planned", feature: slug })
+        }
+        className={V4_LINK}
+      >
+        start with Zitadel v4
+      </a>{" "}
+      or{" "}
+      <a href={links.chooseVersion} className={V4_LINK}>
+        compare the versions
+      </a>
+    </>
+  );
+}
+
+/**
+ * The line under a planned feature's title when Zitadel v4 has
+ * it today (platform.ts' `inV4`), for whoever needs it in production before
+ * it ships here.
+ */
+export function V4Note({ slug, name }: { slug: string; name: string }) {
+  return (
+    <div className="px-6 pt-4">
+      <p className="mx-auto max-w-6xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
+        <span className="font-medium text-text-primary">Need {name} in production now?</span>{" "}
+        Zitadel v4 has it today: <V4Links slug={slug} />.
+      </p>
+    </div>
   );
 }

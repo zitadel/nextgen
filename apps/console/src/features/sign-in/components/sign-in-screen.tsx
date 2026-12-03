@@ -1,5 +1,7 @@
 import { ZitadelLogin } from "@zitadel/sdk-react";
 
+import { addon } from "@/addon";
+
 import {
   NoProjectYet,
   STANDALONE_BODY,
@@ -76,6 +78,7 @@ export function SignInScreen({
       ) : (
         <NoProjectSetupHint />
       )}
+      {addon.SignInNote && <addon.SignInNote purpose={purpose} />}
     </StandaloneScreen>
   );
 }

@@ -91,8 +91,28 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Show a figure only where it was measured, with the measurement beside it.
 - The ways to start (`app/cta.tsx`) are two buttons, Start in our cloud and
   Copy prompt for your agent, and quiet links; never more than three buttons
-  in a row. Run it yourself and the header's Get started open the docs'
-  quickstart.
+  in a row. Run it yourself opens the docs' quickstart.
+- The header ends in Sign in, a quiet link to the console's sign-in, and
+  Get started, the cloud's sign-up: most people expect an account first,
+  and the console's first screen offers the agent's prompt and the CLI.
+  Under the console's sign-in and sign-up, a line points Zitadel v4
+  customers to v4's own sign-in (`apps/cloud-console`'s `SignInNote`).
+- `launch-redirects.ts` maps every address today's zitadel.com serves to its
+  place at launch: the same page, a redirect, or Zitadel v4's portal
+  (`/login`, `/register`, `/admin`), which the domain's routing must send to
+  v4 before this website answers. Wire an entry into `next.config.ts` once it
+  is decided.
+- A Planned page ends, over its closing, in Tell us you need it
+  (`FeatureRequest`, `app/cta.tsx`): what people ask for decides what ships
+  next. It names no date: new features ship fast, and visitors can start
+  building today. Where Zitadel v4 has the feature today, it adds the way
+  there (`V4Links`: start with Zitadel v4, or compare the versions).
+- `/zitadel-v4` is the page for Zitadel v4 customers: where they sign in,
+  their docs, that their setup keeps working, and how to try the new Zitadel.
+  It says only what is true on launch day. Choose a version, this page, the
+  footer's Zitadel v4 column and a planned feature v4 has today are the only
+  places that link v4's sign-in and registration. The header has no Zitadel
+  v4 link.
 - Send existing-project visitors to `links.connectAgent`; the Events page's
   closing offers that connection instead of the app-setup prompt.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
@@ -162,9 +182,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A planned feature's page (SCIM) carries the Planned tag and explains, in
   the future tense, how the feature will work, from its design note; then
   one line on what works in its place today. No ways to start.
-- No feature page points to Zitadel v4 or says where an older product has
-  a feature: the founder struck every such line as not forward-looking.
-  Choose a version is the one page that compares versions. Leave Google
+- A feature page points to Zitadel v4 only while the feature is Planned and
+  v4 has it today (`inV4` in platform.ts): the In v4 tag beside Planned, and
+  one line under the title and in the request block. A built feature's page
+  never does. This replaces the founder's earlier rule that no feature page
+  points to v4, and needs his agreement before it merges. Choose a version is
+  the one page that compares versions. Leave Google
   Cloud Spanner out of the copy for now.
 - A customer's own provider coming into your app is Enterprise SSO, since
   "single sign-on" alone also means Zitadel as the provider (the OAuth
@@ -357,6 +380,46 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   of the users' installs, `zitadel skills add` and
   `npx skills add zitadel/nextgen --full-depth`.
 
+## The pricing page
+
+- `/pricing` shows the cloud's price list, which `app/pricing/catalog.ts`
+  reads from `apps/cloud-functions/src/pricing/catalog.json` when the site
+  builds; never type a price into the page.
+- The offer is three steps, Free, Add-ons and Enterprise: the cards
+  (`app/pricing/plans.ts`) and the comparison's columns keep that order.
+- Self-hosting is the same steps under the switch, never a section of its
+  own; show a block for one deployment with `parts.tsx`' classes, no script.
+- Enterprise is quoted, never listed: its cards say Custom and link
+  `links.contact`, and its column says Custom wherever a price would stand.
+- Give a new meter or line a group in `app/pricing/compare.ts`;
+  `compare.spec.ts` fails while one sits in Other.
+- Put an explanation in the page's questions, never under a price or a
+  section's title.
+- A feature's status comes from its Choose a version row, mapped in
+  `app/pricing/status.ts`; `status.spec.ts` fails on a feature with none.
+- Price only an add-on that works today, at least in part; one still to come
+  goes under What's coming with no price until it is Coming next.
+- Give the calculator a question for a meter in `app/pricing/estimate-inputs.ts`,
+  never a price; `estimate.spec.ts` fails on a sellable meter with none.
+- A field the page reads gets a type in `catalog.ts`; the specs run the
+  page's formatting over the real file, so a reshaped catalog fails there.
+- Zitadel is free for now: a notice over the cards says so before any
+  price, and that the prices are where pricing is heading and may change.
+
+## The plain pages
+
+- Contact, About, Blog and Legal (`/legal`, a page per document in
+  `app/legal/documents.ts`) share `app/simple-page.tsx`: the header, a
+  heading and a lead, cards, and the footer.
+- Content still to come is a `Placeholder`, a dashed box labelled so, never
+  copy that reads as final. A legal page links its current text in v4's docs
+  until the text moves here.
+- The blog moves here from the v4 website at launch with every post at its
+  address; until then `/blog` is a placeholder.
+- The footer's Company column holds About, Blog, Careers, the help center and
+  Talk to us; Legal holds the documents, Security, the trust center and
+  Licensing.
+
 ## Analytics
 
 - Send a custom event only through `app/analytics.ts`, and list it in
@@ -384,8 +447,11 @@ nothing serves ([ADR 076](../../docs/adrs/076-error-pages-and-unmatched-routes.m
 - `/llms.txt` (`app/llms.txt/route.ts`) links paths on the same host.
 - `/robots.txt` and `/sitemap.xml` (`app/crawlers.ts`) speak for the whole
   host; only production's build lets crawlers in. List a new page there.
-- `/.well-known/security.txt` redirects to zitadel.com's (`next.config.ts`),
-  the source `SECURITY.md` names; never serve a copy.
+- At launch this site answers zitadel.com, so it serves zitadel.com's
+  `/.well-known/security.txt` itself (`app/.well-known/security.txt/route.ts`)
+  and keeps zitadel.com's short addresses (`/chat`, `/trust`, `/careers`,
+  `/vulnerability`) as redirects in `next.config.ts`. Move the file's
+  Expires forward before it passes.
 
 ## Checks
 

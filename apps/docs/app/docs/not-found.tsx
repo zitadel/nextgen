@@ -3,6 +3,9 @@
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import { v4DocsUrl } from "@/lib/shared";
 
 /**
  * A docs path no page answers, inside the docs' own layout, so the sidebar
@@ -12,6 +15,14 @@ import Link from "next/link";
  */
 export default function NotFound() {
   const search = useSearchContext();
+  // An old link from before the launch is most likely a v4 page, which keeps
+  // its path on v4's docs: offer that page itself. Read after mounting, since
+  // this page is prerendered once for every unknown path.
+  const [v4Page, setV4Page] = useState(v4DocsUrl);
+  useEffect(() => {
+    const rest = window.location.pathname.replace(/^\/docs/, "");
+    setV4Page(`${v4DocsUrl}${rest}`);
+  }, []);
   return (
     <div className="flex min-h-[70vh] flex-1 flex-col items-center justify-center px-6 py-16 text-center">
       {/* A client component exports no metadata; React hoists this into the head. */}
@@ -37,6 +48,12 @@ export default function NotFound() {
           Go to the docs home
         </Link>
       </div>
+      <p className="mt-6 max-w-md text-pretty text-fd-muted-foreground text-sm">
+        Looking for a Zitadel v4 page?{" "}
+        <a href={v4Page} className="text-fd-foreground underline underline-offset-4">
+          Open it in the v4 docs
+        </a>
+      </p>
     </div>
   );
 }

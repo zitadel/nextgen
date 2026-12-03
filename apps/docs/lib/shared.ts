@@ -7,6 +7,10 @@ export const docsRoute = "/docs";
 export const docsImageRoute = "/docs/og";
 // Only reached through proxy.ts, which rewrites a page's Markdown URL here.
 export const docsContentRoute = "/llms.mdx/docs";
+// Zitadel v4's docs. They serve from zitadel.com/docs today and move at launch
+// to v4.zitadel.com/docs or zitadel.com/docs/v4 (not decided yet): change this
+// one constant then. Each v4 page keeps its path under it.
+export const v4DocsUrl = "https://zitadel.com/docs";
 
 export const gitConfig = {
   user: "zitadel",

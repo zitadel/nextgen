@@ -88,24 +88,41 @@ properties:
       `in_terminal` are the website front page's start window.
   placement:
     type: string
-    values: [header, hero, decide, closing, feature, footer]
+    values: [header, hero, decide, closing, feature, footer, planned, choose_version, v4_page]
     description: >-
       Where on its page a copy button or a call to action sits: `header` is
       the bar over every website page, `feature` the ways to start at the
       foot of a website feature page, on the page `page` names, `decide` the
-      change history under the front page's You stay in charge, and
-      `closing` the website front page's closing band.
+      change history under the front page's You stay in charge,
+      `closing` the website front page's closing band, `planned` a Planned
+      feature page's request line, `choose_version` the Choose a version page
+      and `v4_page` the page for Zitadel v4 customers.
   target:
     type: string
     values:
       - quickstart
       - sign_up
+      - sign_in
       - contact
       - connect_agent
+      - feature_request
+      - v4_sign_in
+      - v4_register
     description: >-
       Where a link leads, as a stable name, never a URL: `quickstart` is the
       docs' quickstart, `sign_up` the cloud's sign-up page and `contact`
-      zitadel.com's contact page. `connect_agent` is the MCP connection guide.
+      zitadel.com's contact page. `connect_agent` is the MCP connection guide,
+      `sign_in` the console's sign-in, `feature_request` a Planned page's
+      Tell us you need it, and `v4_sign_in` and `v4_register` Zitadel v4's
+      own sign-in and registration.
+
+  feature:
+    type: string
+    description: >-
+      The Planned feature a `feature_request` click asks for, or a
+      `v4_register` click from its page goes to v4 for, as its slug in
+      the website's platform.ts, such as `scim`. Counted per feature, it is a
+      vote for what to build next, whether or not the person then writes.
 
   # Attribution
   utm_source:
@@ -830,11 +847,12 @@ components:
         status: emitted
         trigger: >-
           A call to action is clicked: Start in our cloud, Run it yourself and
-          Talk to us on the front page or at the foot of a feature page, or
-          the header's Get started, or Connect your agent on the homepage or
-          Events page.
+          Talk to us on the front page, at the foot of a feature page or on the
+          page for v4 customers, or the header's Sign in or Get started, a
+          Planned page's Tell us you need it, or Connect your agent on the
+          homepage or Events page.
         destinations: [vercel]
-        properties: [page, target, placement]
+        properties: [page, target, placement, feature]
       selected_tab:
         status: emitted
         trigger: >-

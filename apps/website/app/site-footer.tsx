@@ -37,20 +37,42 @@ const COLUMNS: readonly Column[] = [
       { label: "Issues", href: links.issues },
       { label: "Discord", href: links.discord },
       { label: "Changelog", href: links.changelog },
+      { label: "Pricing", href: links.pricing },
       { label: "Choose a version", href: links.chooseVersion },
-      { label: "zitadel.com", href: links.zitadel },
-      // The way to talk to us, on every page (the header has none).
+    ],
+  },
+  {
+    // Zitadel v4 has no place in the header or on the front page: its
+    // customers find their way here, on the console's sign-in, in the docs'
+    // banner, on Choose a version and on a planned feature v4 has today.
+    title: "Zitadel v4",
+    links: [
+      { label: "Sign in to v4", href: links.v4SignIn },
+      { label: "v4 docs", href: links.v4Docs },
+      { label: "For v4 customers", href: links.forV4 },
+    ],
+  },
+  {
+    // Who builds Zitadel, and the way to talk to us, on every page (the
+    // header has none).
+    title: "Company",
+    links: [
+      { label: "About", href: links.about },
+      { label: "Blog", href: links.blog },
+      { label: "Careers", href: links.careers },
+      { label: "Help center", href: links.help },
       { label: "Talk to us", href: links.contact },
     ],
   },
   {
-    // Zitadel's policies, how to report a vulnerability, its trust center,
-    // and the split licensing: the server's AGPL beside the SDKs' and
-    // components' MIT (repo-root LICENSING.md).
+    // Zitadel's policies (legal/documents.ts), how to report a
+    // vulnerability, its trust center, and the split licensing: the server's
+    // AGPL beside the SDKs' and components' MIT (repo-root LICENSING.md).
     title: "Legal",
     links: [
       { label: "Privacy", href: links.privacy },
       { label: "Terms", href: links.terms },
+      { label: "All legal", href: links.legal },
       { label: "Security", href: links.security },
       { label: "Trust center", href: links.trust },
       { label: "Licensing", href: links.licensing },
@@ -106,7 +128,7 @@ export function SiteFooter() {
         </div>
         <nav
           aria-label="Footer"
-          className="grid grid-cols-2 gap-x-8 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+          className="grid grid-cols-2 gap-x-8 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9"
         >
           {[...MENU_COLUMNS, ...COLUMNS].map((column) => (
             <Block key={column.title} column={column} />
