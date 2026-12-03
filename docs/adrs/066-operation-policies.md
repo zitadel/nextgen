@@ -767,18 +767,22 @@ that cannot go ahead yet, but can after the user does more, such as a sign-in
 that needs a second factor. It is not added. A decision is `allow` or `deny`,
 and a rule has no field that says what happens when it fails.
 
-A rule cannot know what happens after it fails. When a sign-in fails an `mfa`
-rule, a user who has a passkey is asked for it, and a user who has no second
-method cannot go on. The decision is the same in both cases. The difference
-is in the user's methods, and the policy does not see them.
+Saying what happens after a failed rule is not the policy's job:
+
+- A rule is a yes/no check. What the user has to do next is another kind of
+  answer: a list of methods, "enroll one" or "ask an administrator".
+- Callers act differently on the same failed rule. A sign-in keeps the
+  attempt open, and a token refresh refuses.
+- A rule says what a request must show, not how to get there. That is why a
+  new sign-in method needs no change to a policy.
 
 So the two have separate jobs:
 
 | | The policy | The operation |
 |---|---|---|
-| Knows | The settings and the context of one request | The user, the user's methods and its own state |
 | Answers | Does the request meet the rules? | What happens now? |
-| On a failed rule | Reports it in `violations` | Rejects the request, or keeps it open and asks the user for more |
+| Returns | `allow`, or `deny` with the failed rules in `violations` | Its own response, with what the caller can do next |
+| On a failed rule | Reports it | Rejects the request, or keeps it open and asks the user for more |
 
 The policy never names a method, adds a step to a flow or says what the user
 should do next. The operation never goes ahead on a `deny`.
