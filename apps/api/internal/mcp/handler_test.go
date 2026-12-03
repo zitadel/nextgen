@@ -901,21 +901,86 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 	}
 }
 
-// A client on an earlier protocol revision takes a question as a request of
-// the server's own, which a stateless endpoint has no connection to send on.
-func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
-	t.Parallel()
-	api := &fakeAPI{status: http.StatusNoContent}
-	e := newEndpoint(t, everyScope, api)
-
-	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
-
+// resultOf decodes the result of the one JSON-RPC answer res carries, sent as
+// JSON or as the one event of a stream, into result.
+func resultOf(t *testing.T, res *http.Response, result any) {
+	t.Helper()
+	require.Equal(t, http.StatusOK, res.StatusCode)
 	body, err := io.ReadAll(res.Body)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, res.StatusCode)
-	assert.Contains(t, string(body), "this client cannot ask its user to confirm, so it was not sent")
-	assert.Contains(t, string(body), `"isError":true`)
-	assert.Empty(t, api.requests())
+	message := string(body)
+	for line := range strings.Lines(message) {
+		if data, ok := strings.CutPrefix(line, "data: "); ok {
+			message = data
+		}
+	}
+	var answer struct {
+		Result json.RawMessage `json:"result"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(message), &answer), "the answer: %s", body)
+	require.NotEmpty(t, answer.Result, "the answer holds a result: %s", body)
+	require.NoError(t, json.Unmarshal(answer.Result, result))
+}
+
+// A client on an earlier protocol revision takes a question as a request of
+// the server's own, which a stateless endpoint has no connection to send on.
+// The call is not sent, and the answer says which revision can ask and where
+// the person makes the call instead, so the agent can tell them.
+func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, version, spoken string
+	}{
+		{name: "a client that names its revision", version: "2025-06-18", spoken: "MCP 2025-06-18"},
+		{name: "a client that names none", version: "", spoken: "an MCP revision before 2026-07-28"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusNoContent}
+			e := newEndpoint(t, everyScope, api)
+
+			res := e.post(t, testSecret, tc.version, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
+
+			var result sdk.CallToolResult
+			resultOf(t, res, &result)
+			assert.True(t, result.IsError)
+			var answer map[string]any
+			require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
+			assert.Equal(t, "deleteUser needs its user's yes, and this client speaks "+tc.spoken+", which cannot ask its user, so it was not sent", answer["message"])
+			assert.Equal(t, "2026-07-28", answer["required_protocol_version"])
+			if tc.version == "" {
+				assert.NotContains(t, answer, "protocol_version", "a client that names no revision is not told one")
+			} else {
+				assert.Equal(t, tc.version, answer["protocol_version"])
+			}
+			hint, _ := answer["hint"].(string)
+			assert.Contains(t, hint, "update this client to one that speaks MCP 2026-07-28 or later")
+			assert.Contains(t, hint, "in the Console")
+			assert.Contains(t, hint, "`zitadel api deleteUser`")
+			assert.Empty(t, api.requests())
+		})
+	}
+}
+
+// A client that opens with initialize on a revision that cannot ask learns
+// which calls are refused as it connects, not at the first one. A client that
+// can ask is told nothing of the kind.
+func TestInstructionsTellAClientThatCannotAskWhatIsRefused(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"old","version":"0"}}}`)
+
+	var opened sdk.InitializeResult
+	resultOf(t, res, &opened)
+	assert.Equal(t, "2025-06-18", opened.ProtocolVersion)
+	assert.True(t, strings.HasPrefix(opened.Instructions, instructions), "the endpoint's own instructions come first")
+	assert.Contains(t, opened.Instructions, "This client speaks MCP 2025-06-18, which cannot ask its user, so a call that needs the user's yes")
+	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later, or to make the call in the Console or with the zitadel CLI.")
+
+	current := e.connect(t, &person{}).InitializeResult()
+	require.Equal(t, multiRoundTripVersion, current.ProtocolVersion, "the test client can ask")
+	assert.NotContains(t, current.Instructions, "cannot ask its user")
 }
 
 // cancelInvitation is destructive and marked unasked: the endpoint sends it

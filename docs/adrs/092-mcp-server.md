@@ -460,7 +460,18 @@ sets one can sign in as that user.
   instance shares, which the endpoint does not have.
 - A client on an earlier revision takes a question as a request of the
   server's own, which an endpoint without sessions has no connection to send
-  on. It gets an error result that says so, and nothing is sent.
+  on. Nothing is sent. Its error result names the revision the client speaks
+  (`protocol_version`) and the one that can ask (`required_protocol_version`),
+  and its hint tells the agent to ask the person to update the client, or to
+  make the call themselves in the Console or with the CLI's `zitadel api`,
+  which asks them. A client that opens with `initialize` on such a revision
+  is told the same in the server's instructions, so an agent learns it
+  before its first such call. Decided by the owner on 2026-12-03: there is
+  no fallback for such a client. The protocol's older question is a request
+  of the server's own, which the SDK refuses to send in stateless mode
+  ("stateless servers cannot make requests"), and an endpoint with sessions
+  would hold each one on the instance that opened it, which a deployment of
+  several instances cannot promise.
 - The client speaks for its user: a client that answers yes without asking is
   outside what a server can see. That is why §5 exists and this is the second
   guard, not the first.
@@ -643,19 +654,23 @@ takes an access token the platform project's issuer signed for a person
   `vscode.dev`, `zed.dev`, `goose-docs.ai`, `antigravity.google`), so no
   other host is fetched from. A client connects to the cloud's public base: the platform
   issuer answers there only.
+- **Remembered consent** ([#3574](https://github.com/zitadel/nextgen/pull/3574),
+  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)).
+  A client whose answer goes to an `https` host is asked once for what it
+  was granted; one that returns to a loopback address is asked each time,
+  with the person's last choice ticked. A first-party client is asked when
+  its request says `prompt=consent`.
+- **A sign-in answered from a live session**
+  ([#3568](https://github.com/zitadel/nextgen/pull/3568), ADR 081's
+  amendments of 2026-12-02). A browser already signed in is answered without
+  a page.
+- **A person ends a grant.** `listMyConsents` lists the clients a person
+  consented to, and `revokeMyConsent` ends one: that client's refresh
+  grants and unredeemed codes end with it
+  ([#3574](https://github.com/zitadel/nextgen/pull/3574)).
 
 **Not built, and what keeps a client from signing a person in today:**
 
-- **Remembered consent** is decided in
-  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent),
-  Proposed: a client whose answer goes to an `https` host asks once for what
-  it was granted, one that returns to a loopback address is asked each time
-  with the person's last choice ticked, and a person lists and revokes their
-  consents. A first-party client still cannot ask for consent with
-  `prompt=consent`. The screen lists the scopes by name: the platform's
-  scopes have no lines of their own yet.
-- **A live session.** Someone already signed in to the Console signs in
-  again for a client: no request is answered from a session.
 - **The rest of the admission policy.**
   [ADR 082 §9](082-oauth-and-oidc-server.md#9-registration) also has it
   decide whether a client that returns to a loopback address is admitted,
@@ -677,8 +692,9 @@ takes an access token the platform project's issuer signed for a person
   and using it does not extend it, so a connected agent asks the person to
   sign in again every day. A client the project vouches for could keep its
   grant longer; none can be named yet.
-- **Revoking a refresh token** (RFC 7009), and a list a person ends a
-  grant from.
+- **Revoking a refresh token** (RFC 7009): a client cannot end its own
+  grant at the token endpoint; the person ends it by revoking their
+  consent.
 
 MCP needs none of OpenID Connect.
 
@@ -764,8 +780,8 @@ to, without a separate install.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
-   documents and the policy that names their hosts, then the cloud (built),
-   remembered consent (decided in ADR 082's amendment of 2026-12-02).
+   documents and the policy that names their hosts, then the cloud, and
+   remembered consent (built).
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10, built).
 
@@ -874,9 +890,11 @@ to, without a separate install.
    open). The count ceiling is what a decision next falls on: with ADR
    094 step 5's six new tools the list is about 97, and the addition after
    it passes 100.
-5. Which client made a call through the endpoint? Its `request.api` event
-   says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
-   the client's user agent; nothing names the MCP client otherwise.
+5. Answered: which client made a call through the endpoint. Its `request.api`
+   event says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and
+   a call made with a person's token names the OAuth client in the event's
+   `client_id`, which the security handler takes from the token. A project
+   secret is no client's, so its calls name none.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).

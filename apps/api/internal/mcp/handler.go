@@ -501,6 +501,12 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 			case *sdk.InitializeResult:
 				opened := *answered
 				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, unlisted(offered, from))
+				// A client that opens with initialize may speak a revision
+				// that cannot ask its user: it learns now which calls are
+				// refused, not at the first one.
+				if opened.ProtocolVersion < multiRoundTripVersion {
+					opened.Instructions += " " + cannotAskNote(opened.ProtocolVersion)
+				}
 				return &opened, nil
 			case *sdk.DiscoverResult:
 				opened := *answered
@@ -917,17 +923,14 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		}
 		return failure(map[string]any{"message": op.id + " was not confirmed, so it was not sent"})
 	}
-	if outer.Header.Get(protocolVersionHeader) < multiRoundTripVersion {
+	if version := outer.Header.Get(protocolVersionHeader); version < multiRoundTripVersion {
 		// A call the spec marks x-zitadel-asks is asked about where the
 		// client can ask, and sent where it cannot: its own scope, which the
 		// person ticked, is the gate (ADR 094 §5).
 		if op.asksWhereItCan {
 			return nil
 		}
-		return failure(map[string]any{
-			"message": op.id + " needs its user's yes, and this client cannot ask its user to confirm, so it was not sent",
-			"hint":    "A person can run it with the zitadel CLI, which asks them.",
-		})
+		return cannotAsk(op, version)
 	}
 	return &sdk.CallToolResult{
 		InputRequests: sdk.InputRequestMap{
@@ -945,6 +948,45 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		},
 		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
 	}
+}
+
+// cannotAsk answers a call that needs its user's yes from a client on a
+// revision before [multiRoundTripVersion], which takes a question as a
+// request of the server's own: a stateless endpoint has no connection to send
+// one on, so nothing is sent. The answer names the revision that can ask and
+// where the person makes the call instead, so the agent can tell them
+// (ADR 092 §6). version is the client's revision, empty when it named none.
+func cannotAsk(op operation, version string) *sdk.CallToolResult {
+	answer := map[string]any{
+		"message":                   fmt.Sprintf("%s needs its user's yes, and this client speaks %s, which cannot ask its user, so it was not sent", op.id, spokenRevision(version)),
+		"required_protocol_version": multiRoundTripVersion,
+		"hint": fmt.Sprintf("Ask the user to update this client to one that speaks MCP %s or later, which can ask them, "+
+			"or to make the call themselves: in the Console, or with the zitadel CLI's `zitadel api %s`, which sends it with the project's secret and asks them first.",
+			multiRoundTripVersion, op.id),
+	}
+	if version != "" {
+		answer["protocol_version"] = version
+	}
+	return failure(answer)
+}
+
+// spokenRevision names the protocol revision a client speaks: the one its
+// request names, or an earlier one than [multiRoundTripVersion] when it names
+// none.
+func spokenRevision(version string) string {
+	if version == "" {
+		return "an MCP revision before " + multiRoundTripVersion
+	}
+	return "MCP " + version
+}
+
+// cannotAskNote is what the server tells a client on a revision before
+// [multiRoundTripVersion] as it connects: the calls [cannotAsk] refuses, and
+// what the agent tells the person instead.
+func cannotAskNote(version string) string {
+	return fmt.Sprintf("This client speaks %s, which cannot ask its user, so a call that needs the user's yes (one that deletes, revokes, rolls back, deploys or replaces a password) is refused and not sent. "+
+		"For such a call, tell the user to update the client to one that speaks MCP %s or later, or to make the call in the Console or with the zitadel CLI.",
+		spokenRevision(version), multiRoundTripVersion)
 }
 
 // maxShownArguments bounds the arguments a question shows, in bytes.
