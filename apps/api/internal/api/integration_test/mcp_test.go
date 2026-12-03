@@ -76,9 +76,11 @@ func connectMCPAt(t *testing.T, server *httptest.Server, below string, project *
 	return session
 }
 
+// mcpText is a result's answer: its first block. A note may follow it, as
+// beside an empty page of a project the call left out.
 func mcpText(t *testing.T, result *sdk.CallToolResult) string {
 	t.Helper()
-	require.Len(t, result.Content, 1)
+	require.NotEmpty(t, result.Content)
 	content, ok := result.Content[0].(*sdk.TextContent)
 	require.True(t, ok)
 	return content.Text
@@ -111,6 +113,7 @@ func TestMCPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, result.IsError, mcpText(t, result))
 		assert.Contains(t, mcpText(t, result), `"users"`)
+		assert.Equal(t, project.ID, result.Meta["zitadel.com/project_id"], "a call that names no project says which it read")
 	})
 
 	t.Run("a request the API refuses is an error result with the API's error", func(t *testing.T) {

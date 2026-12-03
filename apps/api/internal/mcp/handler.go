@@ -702,14 +702,20 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 }
 
 // defaultsProject reports whether the call leaves out a project_id that the
-// credential's project stands in for: a path's, a required query's, or the
-// optional one the document shares, which the API fills in the same way. An
-// optional project_id an operation declares itself, as search does, means
-// what that operation says, and is no such default.
+// credential's project certainly stands in for: a path's or a required
+// query's, which the endpoint fills in, or the optional one the document
+// shares on an operation that answers a page, which the API fills in the
+// same way. Elsewhere the API may read another project: a person's read of
+// one resource by id finds it in whichever project holds it. An optional
+// project_id an operation declares itself, as search does, means what that
+// operation says.
 func (op operation) defaultsProject(args map[string]json.RawMessage) bool {
 	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
-		if param.name != projectArgument || (!param.required && param.own) {
+		if param.name != projectArgument {
 			continue
+		}
+		if !param.required && (param.own || op.answers.kind != answersPage) {
+			return false
 		}
 		raw, given := args[param.name]
 		if !given || string(raw) == "null" {

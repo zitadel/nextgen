@@ -1289,17 +1289,21 @@ func TestCallThatNamesAProjectOrReadsFurtherGetsNoProjectNote(t *testing.T) {
 	for name, call := range map[string]*sdk.CallToolParams{
 		"named":  {Name: "listEvents", Arguments: map[string]any{"project_id": "proj_2"}},
 		"search": {Name: "search", Arguments: map[string]any{"body": map[string]any{"query": "nobody"}}},
+		// A person's read of one resource by id finds it in whichever
+		// project holds it, so the credential's project may not be the one
+		// it read.
+		"by id": {Name: "getSchema", Arguments: map[string]any{"schema_id": "schema_1"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			api := &fakeAPI{status: http.StatusOK, body: `{"events":[],"results":[]}`}
+			api := &fakeAPI{status: http.StatusOK, body: `{"events":[],"results":[],"id":"schema_1"}`}
 			session := newEndpoint(t, everyScope, api).connect(t, &person{})
 
 			result, err := session.CallTool(t.Context(), call)
 
 			require.NoError(t, err)
 			assert.NotContains(t, result.Meta, "zitadel.com/project_id")
-			assert.JSONEq(t, `{"events":[],"results":[]}`, textOf(t, result))
+			assert.JSONEq(t, `{"events":[],"results":[],"id":"schema_1"}`, textOf(t, result))
 		})
 	}
 }
