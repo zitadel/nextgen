@@ -103,7 +103,8 @@ describe("userStore()", () => {
   it("a settled user view reflects a sign-out made after it was read", async () => {
     applySession(BOB);
     const store = userStore();
-    await store.settled();
+    const before = await store.refresh();
+    expect(before.user).toMatchObject({ userId: "user-1", display: "Bob" });
 
     applySession(null);
     await sessionStore().refresh();
