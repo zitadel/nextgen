@@ -185,7 +185,9 @@ describe("login flow detail", () => {
     );
     await renderAt("/flow-definitions/flow_1");
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Canvas" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Flow diagram" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Step identifier" })).toBeInTheDocument();
   });
 
@@ -197,9 +199,10 @@ describe("login flow detail", () => {
     await renderAt("/flow-definitions/flow_1");
 
     expect(await screen.findByRole("heading", { name: "Default login" })).toBeInTheDocument();
-    // The card is titled by the schema the flow signs into: its name opens it,
-    // and the revision it resolves to sits beside it.
-    expect(screen.getByRole("heading", { level: 2, name: "User schema" })).toBeInTheDocument();
+    // The first card says what the flow is for and names the schema it signs
+    // into: the name opens it, and the revision it resolves to sits beside it.
+    expect(screen.getByRole("heading", { level: 2, name: "Flow details" })).toBeInTheDocument();
+    expect(screen.getByText("Login + Register")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minimal" })).toHaveAttribute(
       "href",
       scopedPath("/schemas/sch_1"),

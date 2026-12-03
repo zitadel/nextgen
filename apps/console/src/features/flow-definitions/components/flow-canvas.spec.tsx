@@ -31,8 +31,8 @@ describe("FlowCanvas", () => {
     const done = within(screen.getByRole("article", { name: "Step done" }));
     expect(done.getByText("complete")).toBeInTheDocument();
     expect(done.getByText("show")).toBeInTheDocument();
-    // The transition's name is on its arrow, beside the button that fires it.
-    const canvas = within(screen.getByRole("region", { name: "Flow canvas" }));
+    // The transition's name is on its connector, beside the button that fires it.
+    const canvas = within(screen.getByRole("region", { name: "Flow diagram" }));
     expect(canvas.getAllByText("submit")).toHaveLength(2);
   });
 
@@ -90,7 +90,7 @@ describe("FlowCanvas", () => {
 
   it("zooms by ctrl or cmd and the wheel, and leaves a plain wheel to scroll", () => {
     render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
-    const region = screen.getByRole("region", { name: "Flow canvas" });
+    const region = screen.getByRole("region", { name: "Flow diagram" });
     const plain = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true });
     act(() => {
       region.dispatchEvent(plain);
@@ -114,7 +114,7 @@ describe("FlowCanvas", () => {
   it("zooms by the keyboard while the canvas has focus", async () => {
     const user = userEvent.setup();
     render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
-    screen.getByRole("region", { name: "Flow canvas" }).focus();
+    screen.getByRole("region", { name: "Flow diagram" }).focus();
     const level = screen.getByRole("status", { name: "Zoom" });
     await user.keyboard("-");
     expect(level).toHaveTextContent("90%");
@@ -125,7 +125,23 @@ describe("FlowCanvas", () => {
     expect(level).toHaveTextContent("100%");
   });
 
-  it("opens full screen at 100% and leaves it by Escape or by its button", async () => {
+  it("lists what the canvas responds to behind the help button", async () => {
+    const user = userEvent.setup();
+    render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
+    const help = screen.getByRole("button", { name: "Canvas controls" });
+    expect(screen.queryByRole("dialog", { name: "Controls" })).not.toBeInTheDocument();
+
+    await user.click(help);
+    const controls = within(screen.getByRole("dialog", { name: "Controls" }));
+    expect(controls.getByText("Highlight transitions")).toBeInTheDocument();
+    expect(controls.getByText("Reset zoom")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Controls" })).not.toBeInTheDocument();
+    expect(help).toHaveFocus();
+  });
+
+  it("opens full screen fitted and leaves it by Escape or by its button", async () => {
     const user = userEvent.setup();
     render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
     const open = screen.getByRole("button", { name: "Full screen" });
@@ -154,7 +170,7 @@ describe("FlowCanvas", () => {
       cancelable: true,
     });
     act(() => {
-      screen.getByRole("region", { name: "Flow canvas" }).dispatchEvent(zooming);
+      screen.getByRole("region", { name: "Flow diagram" }).dispatchEvent(zooming);
     });
     expect(zooming.defaultPrevented).toBe(true);
     expect(screen.getByRole("status", { name: "Zoom" })).toHaveTextContent("86%");

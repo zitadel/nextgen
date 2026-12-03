@@ -1,12 +1,12 @@
 import { graphlib, layout } from "@dagrejs/dagre";
 
-import type { FlowDefinition, FlowStep } from "./model";
-import { type CanvasPoint, sampleSpline, spline } from "./spline";
+import { type FlowDefinition, type FlowStep, flowPurposes } from "./model";
+import { type CanvasPoint, type Waypoint, orthogonal, risers, roundedPath } from "./orthogonal";
 
 /**
- * Geometry for the read-only flow canvas: one card per step, laid out left to
- * right, an arrow per transition. A pure function of the definition and the
- * measured card sizes; nothing about the drawing is stored.
+ * Geometry for the read-only flow diagram: one card per step, laid out left to
+ * right, a connector per transition. A pure function of the definition and
+ * the measured card sizes; nothing about the drawing is stored.
  */
 
 export const CANVAS_CARD_WIDTH = 240;
@@ -19,19 +19,20 @@ const HEADER_HEIGHT = 32;
 const BODY_INSET = 12;
 const ROW_GAP = 8;
 const FOOTER_HEIGHT = 28;
-const ROW_HEIGHT = { field: 52, button: 32, divider: 16, provider: 32, link: 20 } as const;
+const ROW_HEIGHT = { field: 56, button: 32, divider: 16, provider: 32, link: 24 } as const;
 
-const PILL_HEIGHT = 28;
-/** One character of the 11px mono labels, to size them before they render. */
-const LABEL_CHAR = 6.7;
+/** A purpose's badge and a connector's label: the design system's 20px Badge. */
+export const CANVAS_BADGE_HEIGHT = 20;
+/** One character of the badges' 12px mono text, and their padding and border, to size them before they render. */
+const BADGE_CHAR = 7.3;
+const BADGE_CHROME = 18;
 
-/** Purpose arrows that run back under the cards: first lane's gap, its step, the gap between arrows. */
-const LANE_GAP = 12;
-const LANE_SINK = 24;
-const LANE_SPACING = 18;
-const MAX_SINKS = 8;
-/** Room under the lowest arc for its label. */
-const LABEL_ROOM = 24;
+/** How near a card's corner a connector may leave or enter it. */
+const PORT_INSET = 12;
+/** A waypoint this close to the one before it is levelled with it, so the connector does not jog. */
+const SNAP = 8;
+/** The gap between two connectors standing in the same space between columns. */
+const LANE_SPACING = 12;
 
 export type SketchRowKind = keyof typeof ROW_HEIGHT;
 
@@ -56,7 +57,8 @@ export interface StepSketch {
   estimate: CardSize;
 }
 
-export type CanvasEdgeKind = "action" | "outcome" | "purpose" | "entry";
+/** What fires a transition; `purpose` is the arrow from a purpose into its entry step. */
+export type CanvasEdgeKind = "action" | "outcome" | "purpose";
 
 export type { CanvasPoint };
 
@@ -68,7 +70,7 @@ export interface CanvasEdge {
   to: string;
   /** SVG path data. */
   path: string;
-  /** The transition's name; an entry arrow has none. */
+  /** The transition's name; a purpose's arrow has none. */
   label?: string;
   labelAt?: CanvasPoint;
 }
@@ -82,7 +84,7 @@ export interface CanvasCard {
   sketch: StepSketch;
 }
 
-/** A purpose's entry pill, by its top-left corner. */
+/** A purpose's badge, by its top-left corner. */
 export interface CanvasPill {
   purpose: string;
   id: string;
@@ -144,19 +146,12 @@ function estimateSize(rows: SketchRow[], footer: boolean): CardSize {
 
 const pillId = (purpose: string) => `purpose:${purpose}`;
 
-/** A transition's arrow id. Names may hold any character, so the pair is encoded, not joined. */
+/** A transition's connector id. Names may hold any character, so the pair is encoded, not joined. */
 export function edgeId(from: string, label: string): string {
   return JSON.stringify([from, label]);
 }
 
-interface Box {
-  name: string;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
+/** A placed node, by its centre. */
 interface PlacedNode {
   x: number;
   y: number;
@@ -164,66 +159,78 @@ interface PlacedNode {
   height: number;
 }
 
+/** A connector before its vertical runs have a place to stand. */
+interface Route {
+  id: string;
+  kind: CanvasEdgeKind;
+  from: string;
+  to: string;
+  label?: string;
+  points: Waypoint[];
+  /** The waypoint the label sits on. */
+  labelPoint?: Waypoint;
+}
+
 /**
- * Positions for every card, pill and arrow. A step missing from `sizes` is
- * placed by its estimate. Purpose transitions stay out of the ranking: they
- * may point left, and the cycle would pull a pill away from its entry step.
- * They are routed by {@link PurposeRouter} once the rest is placed.
+ * Positions for every card, purpose and connector. A step missing from
+ * `sizes` is placed by its estimate. A transition to a purpose is drawn to
+ * that purpose's entry step, where the flow goes on. dagre ranks and orders
+ * the nodes and reserves a level run for each connector through every column
+ * it crosses; the connectors are then drawn square through those runs.
  */
 export function layoutFlowCanvas(
   definition: FlowDefinition,
   sizes: Readonly<Record<string, CardSize>> = {},
 ): FlowCanvasLayout {
   const steps = definition.steps ?? [];
-  const purposes = Object.entries(definition.purposes ?? {});
+  // In the fixed order: the ranking follows the order nodes are added in, and
+  // the server's own order changes from one read to the next.
+  const declared: Record<string, string | undefined> = definition.purposes ?? {};
+  const purposes = flowPurposes(definition).map((purpose) => [purpose, declared[purpose]] as const);
   const stepNames = new Set(steps.map((step) => step.name));
   const sketches = new Map(steps.map((step) => [step.name, stepSketch(step)]));
   const sizeOf = (name: string): CardSize | undefined =>
     sizes[name] ?? sketches.get(name)?.estimate;
+  const entryOf = new Map<string, string>();
+  for (const [purpose, entry] of purposes) {
+    if (entry && stepNames.has(entry)) entryOf.set(purpose, entry);
+  }
 
   const graph = new graphlib.Graph({ multigraph: true });
   graph.setGraph({
     rankdir: "LR",
     nodesep: 44,
-    ranksep: 64,
-    edgesep: 22,
+    ranksep: 72,
+    edgesep: 28,
     marginx: 28,
     marginy: 36,
   });
   graph.setDefaultEdgeLabel(() => ({}));
   for (const [purpose] of purposes) {
-    graph.setNode(pillId(purpose), { width: pillWidth(purpose), height: PILL_HEIGHT });
+    graph.setNode(pillId(purpose), { width: badgeWidth(purpose), height: CANVAS_BADGE_HEIGHT });
   }
   for (const name of sketches.keys()) {
     graph.setNode(name, { width: CANVAS_CARD_WIDTH, height: sizeOf(name)?.height ?? 0 });
   }
 
   const meta = new Map<string, { kind: CanvasEdgeKind; label?: string }>();
-  for (const [purpose, entry] of purposes) {
-    if (!entry || !stepNames.has(entry)) continue;
+  for (const [purpose, entry] of entryOf) {
     const id = `entry:${purpose}`;
-    meta.set(id, { kind: "entry" });
+    meta.set(id, { kind: "purpose" });
     graph.setEdge(pillId(purpose), entry, {}, id);
   }
-  const jumps: { from: string; label: string; purpose: string }[] = [];
-  const declared = new Set(purposes.map(([purpose]) => purpose));
   for (const step of steps) {
     const actionNames = new Set((step.actions ?? []).map((action) => action.name));
     for (const [label, transition] of Object.entries(step.transitions ?? {})) {
-      if (transition.purpose) {
-        if (declared.has(transition.purpose)) {
-          jumps.push({ from: step.name, label, purpose: transition.purpose });
-        }
-        continue;
-      }
+      const target = transition.purpose ? entryOf.get(transition.purpose) : transition.target;
       // A cross-flow target names no step here, so there is nothing to point at.
-      if (!transition.target || !stepNames.has(transition.target)) continue;
+      if (!target || !stepNames.has(target)) continue;
       const id = edgeId(step.name, label);
       meta.set(id, { kind: actionNames.has(label) ? "action" : "outcome", label });
       graph.setEdge(
         step.name,
-        transition.target,
-        { width: labelWidth(label), height: 20, labelpos: "c" },
+        target,
+        { width: badgeWidth(label), height: CANVAS_BADGE_HEIGHT, labelpos: "c" },
         id,
       );
     }
@@ -235,69 +242,61 @@ export function layoutFlowCanvas(
     const { x = 0, y = 0, width, height } = graph.node(name);
     return { x, y, width, height };
   };
-  const edges: CanvasEdge[] = graph.edges().map((ref) => {
+  const routes: Route[] = graph.edges().map((ref) => {
     const id = ref.name ?? `${ref.v}->${ref.w}`;
-    const { kind, label } = meta.get(id) ?? { kind: "entry" as const };
+    const { kind, label } = meta.get(id) ?? { kind: "purpose" as const };
     const edge = graph.edge(ref);
-    const points: CanvasPoint[] = (edge.points ?? []).map(({ x, y }: CanvasPoint) => ({ x, y }));
-    // An action's arrow leaves from its control, on the side it heads to; one
-    // whose control was not found leaves from the card's edge.
-    const port = label === undefined ? undefined : sizeOf(ref.v)?.ports[label];
-    if (kind === "action" && port !== undefined && points.length > 1) {
-      const from = node(ref.v);
-      const side = (points[1]?.x ?? from.x) >= from.x ? 1 : -1;
-      points[0] = {
-        x: from.x + (side * CANVAS_CARD_WIDTH) / 2,
-        y: from.y - from.height / 2 + port,
-      };
-    }
-    return {
-      id,
-      kind,
-      from: ref.v,
-      to: ref.w,
-      path: spline(points),
-      label,
-      labelAt: label === undefined ? undefined : { x: edge.x ?? 0, y: edge.y ?? 0 },
+    const [from, to] = [node(ref.v), node(ref.w)];
+    const inner: Waypoint[] = (edge.points ?? []).slice(1, -1).map(({ x, y }: CanvasPoint) => ({
+      x,
+      y,
+    }));
+    // dagre places the label on one of the points it routes the edge through.
+    const labelPoint =
+      label === undefined
+        ? undefined
+        : inner.reduce<Waypoint | undefined>(
+            (nearest, point) =>
+              !nearest || Math.abs(point.x - (edge.x ?? 0)) < Math.abs(nearest.x - (edge.x ?? 0))
+                ? point
+                : nearest,
+            undefined,
+          );
+    if (labelPoint && label !== undefined) labelPoint.half = badgeWidth(label) / 2;
+
+    // An action's connector leaves from its control, on the side it heads to;
+    // any other leaves level with where it is going, as far as the card reaches.
+    const first = inner[0] ?? to;
+    const out = first.x >= from.x ? 1 : -1;
+    const port = kind === "action" && label !== undefined ? sizeOf(ref.v)?.ports[label] : undefined;
+    const start: Waypoint = {
+      x: from.x + (out * from.width) / 2,
+      y: port === undefined ? within(first.y, from) : from.y - from.height / 2 + port,
     };
+    let before = start;
+    for (const point of inner) {
+      if (Math.abs(point.y - before.y) < SNAP) point.y = before.y;
+      before = point;
+    }
+    const side = to.x >= before.x ? -1 : 1;
+    const end: Waypoint = { x: to.x + (side * to.width) / 2, y: within(before.y, to) };
+    return { id, kind, from: ref.v, to: ref.w, label, points: [start, ...inner, end], labelPoint };
   });
 
-  const boxes: Box[] = steps.map((step) => {
-    const { x, y, height } = node(step.name);
-    const half = CANVAS_CARD_WIDTH / 2;
-    return {
-      name: step.name,
-      left: x - half,
-      right: x + half,
-      top: y - height / 2,
-      bottom: y + height / 2,
-    };
-  });
-  const router = new PurposeRouter(graph.graph().height ?? 0, boxes);
-  for (const jump of jumps) {
-    const from = node(jump.from);
-    const port = sizeOf(jump.from)?.ports[jump.label] ?? from.height / 2;
-    const { points, labelAt } = router.route(
-      jump.from,
-      from,
-      port,
-      node(pillId(jump.purpose)),
-      jump.label,
-    );
-    edges.push({
-      id: edgeId(jump.from, jump.label),
-      kind: "purpose",
-      from: jump.from,
-      to: pillId(jump.purpose),
-      path: spline(points),
-      label: jump.label,
-      labelAt,
-    });
-  }
+  const lanes = assignLanes(routes);
+  const edges: CanvasEdge[] = routes.map((route, index) => ({
+    id: route.id,
+    kind: route.kind,
+    from: route.from,
+    to: route.to,
+    path: roundedPath(orthogonal(route.points, lanes[index] ?? new Map())),
+    label: route.label,
+    labelAt: route.labelPoint && { x: route.labelPoint.x, y: route.labelPoint.y },
+  }));
 
   return {
     width: graph.graph().width ?? 0,
-    height: router.height,
+    height: graph.graph().height ?? 0,
     cards: steps.map((step) => {
       const { x, y, height } = node(step.name);
       return {
@@ -314,104 +313,62 @@ export function layoutFlowCanvas(
         purpose,
         id: pillId(purpose),
         x: x - width / 2,
-        y: y - PILL_HEIGHT / 2,
+        y: y - CANVAS_BADGE_HEIGHT / 2,
         width,
-        height: PILL_HEIGHT,
+        height: CANVAS_BADGE_HEIGHT,
       };
     }),
     edges,
   };
 }
 
+/** `y`, kept on the side of `node` and off its corners; a node too short for that is met at its middle. */
+function within(y: number, node: PlacedNode): number {
+  const reach = node.height / 2 - PORT_INSET;
+  if (reach <= 0) return node.y;
+  return Math.min(node.y + reach, Math.max(node.y - reach, y));
+}
+
 /**
- * Routes purpose arrows by hand, in one of three shapes by where the pill sits:
- * ahead of the card, in its column, or behind it. Arrows behind it run in
- * lanes under every card, each lower than the last, and grow the canvas.
+ * Where each connector's vertical runs stand: per route, the x of the run
+ * after each waypoint that needs one. Runs between the same two columns share
+ * the space between them, spread about its middle so no two lie on one line.
  */
-class PurposeRouter {
-  height: number;
-  private lane: number;
-  private readonly boxes: Box[];
-
-  constructor(graphHeight: number, boxes: Box[]) {
-    this.boxes = boxes;
-    this.height = graphHeight;
-    this.lane = graphHeight + LANE_GAP;
-  }
-
-  route(
-    name: string,
-    from: PlacedNode,
-    port: number,
-    pill: PlacedNode,
-    label: string,
-  ): { points: CanvasPoint[]; labelAt: CanvasPoint } {
-    const right = from.x + CANVAS_CARD_WIDTH / 2;
-    const pillLeft = pill.x - pill.width / 2;
-    if (pillLeft >= right) return this.ahead(from, port, pill, right, pillLeft);
-    if (Math.abs(pill.x - from.x) < CANVAS_CARD_WIDTH / 2)
-      return this.sameColumn(from, pill, label);
-    return this.behind(name, from, pill);
-  }
-
-  /** The pill is to the right: out of the control, across, and in. */
-  private ahead(from: PlacedNode, port: number, pill: PlacedNode, right: number, pillLeft: number) {
-    const portY = from.y - from.height / 2 + port;
-    const mid = (right + pillLeft) / 2;
-    return {
-      points: [
-        { x: right, y: portY },
-        { x: mid, y: portY },
-        { x: mid, y: pill.y },
-        { x: pillLeft, y: pill.y },
-      ],
-      labelAt: { x: mid, y: (portY + pill.y) / 2 },
-    };
-  }
-
-  /** The pill shares the card's column: a short arrow from the edge facing it. */
-  private sameColumn(from: PlacedNode, pill: PlacedNode, label: string) {
-    const up = pill.y < from.y;
-    const start = from.y + ((up ? -1 : 1) * from.height) / 2;
-    const end = pill.y + ((up ? 1 : -1) * PILL_HEIGHT) / 2;
-    return {
-      points: [
-        { x: pill.x, y: start },
-        { x: pill.x, y: end },
-      ],
-      labelAt: { x: pill.x + labelWidth(label) / 2 + 6, y: (start + end) / 2 + 10 },
-    };
-  }
-
-  /**
-   * The pill is behind the card: an arc down from the card, under every row
-   * and up into the pill, sunk lane by lane until it clears every other card.
-   * A card straight under this one is never cleared by sinking, so then the
-   * first lane is kept.
-   */
-  private behind(name: string, from: PlacedNode, pill: PlacedNode) {
-    const others = this.boxes.filter((box) => box.name !== name);
-    const arc = (depth: number) => [
-      { x: from.x, y: from.y + from.height / 2 },
-      { x: from.x, y: depth },
-      { x: pill.x, y: depth },
-      { x: pill.x, y: pill.y + PILL_HEIGHT / 2 },
-    ];
-    const first = this.lane;
-    let points = arc(this.lane);
-    for (let sunk = 0; sunk < MAX_SINKS && crossesBox(points, others); sunk++) {
-      this.lane += LANE_SINK;
-      points = arc(this.lane);
+function assignLanes(routes: Route[]): Map<number, number>[] {
+  const lanes = routes.map(() => new Map<number, number>());
+  const spaces = new Map<
+    string,
+    { route: number; index: number; low: number; high: number; y: number }[]
+  >();
+  routes.forEach((route, at) => {
+    for (const riser of risers(route.points)) {
+      const [a, b] = [route.points[riser.index], route.points[riser.index + 1]];
+      if (!a || !b) continue;
+      // Waypoints of one column share an x, so the pair names the space.
+      const columns = [Math.round(a.x), Math.round(b.x)].sort((one, two) => one - two).join(":");
+      const runs = spaces.get(columns) ?? [];
+      runs.push({
+        route: at,
+        index: riser.index,
+        low: Math.min(riser.from, riser.to),
+        high: Math.max(riser.from, riser.to),
+        y: Math.min(a.y, b.y),
+      });
+      spaces.set(columns, runs);
     }
-    if (crossesBox(points, others)) {
-      this.lane = first;
-      points = arc(this.lane);
-    }
-    const lowest = sampleSpline(points).reduce((low, point) => (point.y > low.y ? point : low));
-    this.height = Math.max(this.height, lowest.y + LABEL_ROOM);
-    this.lane += LANE_SPACING;
-    return { points, labelAt: lowest };
+  });
+  for (const runs of spaces.values()) {
+    const low = Math.max(...runs.map((run) => run.low));
+    const high = Math.min(...runs.map((run) => run.high));
+    const spacing = Math.min(LANE_SPACING, Math.max(0, high - low) / (runs.length + 1));
+    runs
+      .sort((one, two) => one.y - two.y)
+      .forEach((run, position) => {
+        const middle = low < high ? (low + high) / 2 : (run.low + run.high) / 2;
+        lanes[run.route]?.set(run.index, middle + (position - (runs.length - 1) / 2) * spacing);
+      });
   }
+  return lanes;
 }
 
 /** What stays lit while a step is hovered or focused; everything else dims. */
@@ -421,37 +378,21 @@ export interface CanvasHighlight {
 }
 
 /**
- * The step, the transitions into and out of it and the steps at their other
- * ends. A purpose transition counts through its pill: one out of the step
- * lights the pill, its entry arrow and the entry step, and one into a pill
- * the step is the entry of lights the step it leaves.
+ * The step, the transitions into and out of it, the steps at their other
+ * ends and the purposes the step is the entry of.
  */
 export function highlightStep(canvas: FlowCanvasLayout, step: string): CanvasHighlight {
   const nodes = new Set([step]);
   const edges = new Set<string>();
-  const light = (edge: CanvasEdge, other: string) => {
-    edges.add(edge.id);
-    nodes.add(other);
-  };
-  const entries = canvas.edges.filter((edge) => edge.kind === "entry");
-  const ownPills = new Set(entries.filter((edge) => edge.to === step).map((edge) => edge.from));
-  const targetPills = new Set<string>();
   for (const edge of canvas.edges) {
-    if (edge.kind === "entry") continue;
-    if (edge.from === step) {
-      light(edge, edge.to);
-      if (edge.kind === "purpose") targetPills.add(edge.to);
-    } else if (edge.to === step || ownPills.has(edge.to)) {
-      light(edge, edge.from);
-    }
-  }
-  for (const edge of entries) {
-    if (edge.to === step) light(edge, edge.from);
-    else if (targetPills.has(edge.from)) light(edge, edge.to);
+    if (edge.from !== step && edge.to !== step) continue;
+    edges.add(edge.id);
+    nodes.add(edge.from === step ? edge.to : edge.from);
   }
   return { nodes, edges };
 }
 
+/** Whether two measurements agree to the pixel, so a re-measure that changes nothing re-lays nothing. */
 /** Whether two measurements agree to the pixel, so a re-measure that changes nothing re-lays nothing. */
 export function sameCardSizes(
   current: Readonly<Record<string, CardSize>>,
@@ -470,19 +411,7 @@ export function sameCardSizes(
   });
 }
 
-function pillWidth(purpose: string): number {
-  return purpose.length * LABEL_CHAR + 30;
-}
-
-function labelWidth(label: string): number {
-  return label.length * LABEL_CHAR + 14;
-}
-
-function crossesBox(points: CanvasPoint[], boxes: Box[]): boolean {
-  return sampleSpline(points).some((point) =>
-    boxes.some(
-      (box) =>
-        point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom,
-    ),
-  );
+/** The width of a badge holding `text`: a purpose's, or a connector's label. */
+function badgeWidth(text: string): number {
+  return Math.ceil(text.length * BADGE_CHAR + BADGE_CHROME);
 }

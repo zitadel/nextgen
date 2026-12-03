@@ -35,14 +35,22 @@ const PURPOSE_LABELS: Record<string, string> = {
 };
 
 /**
+ * The purposes a definition declares, in the fixed order. The server writes
+ * them in no order of its own, so anything drawn from them sorts them first.
+ */
+export function flowPurposes(definition: FlowDefinition): string[] {
+  const purposes = Object.keys(definition.purposes ?? {});
+  const known = PURPOSE_ORDER.filter((purpose) => purposes.includes(purpose));
+  const rest = purposes.filter((purpose) => !PURPOSE_ORDER.includes(purpose)).sort();
+  return [...known, ...rest];
+}
+
+/**
  * `{ login, register }` → `Login + Register`. An unlabelled purpose still shows,
  * humanised — the enum can grow server-side and dropping it would under-report.
  */
 export function flowPurposeSummary(definition: FlowDefinition): string {
-  const purposes = Object.keys(definition.purposes ?? {});
-  const known = PURPOSE_ORDER.filter((purpose) => purposes.includes(purpose));
-  const rest = purposes.filter((purpose) => !PURPOSE_ORDER.includes(purpose)).sort();
-  return [...known, ...rest]
+  return flowPurposes(definition)
     .map((purpose) => PURPOSE_LABELS[purpose] ?? humanise(purpose))
     .join(" + ");
 }
