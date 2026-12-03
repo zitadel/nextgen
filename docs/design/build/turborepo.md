@@ -133,11 +133,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `dependsOn`, so the script's own build can reuse cached package builds and
   the graph shows what the task needs: `//#server`,
   `@zitadel/console#dev:real`, `@zitadel/cloud#dev`.
-- A task that opens Chromium depends on its package's `install-browsers`
-  (`playwright install chromium`, never cached), so a run installs it only
-  when such a task runs: the browser test suites, the e2e lanes,
-  `@zitadel/testing#test:integration`. The conformance fixtures share the
-  suite's (`@zitadel/conformance#install-browsers`).
+- A browser test suite, and `@zitadel/testing#test:integration`, runs
+  `playwright install chromium` first in its own script, so a replay from the
+  cache installs nothing. The e2e lanes depend on their package's
+  `install-browsers` (never cached), one install for every lane; the
+  conformance fixtures share the suite's
+  (`@zitadel/conformance#install-browsers`).
 - A package imports only its own files and the workspace packages its
   `package.json` declares, each through its exports, never a relative path
   into its folder; `turbo boundaries` checks it in CI. Shared config
