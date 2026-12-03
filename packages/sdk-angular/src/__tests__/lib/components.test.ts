@@ -9,6 +9,7 @@ import { Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -52,10 +53,10 @@ describe("ZitadelLogin", () => {
 
   it("binds discrete projectId/proxyPath", async () => {
     const { container } = await render(ZitadelLogin, {
-      inputs: { projectId: "t1-0", proxyPath: "/__nextgen" },
+      inputs: { projectId: "proj-test", proxyPath: "/__nextgen" },
     });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.projectId).toBe("t1-0");
+    expect(el!.projectId).toBe("proj-test");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -135,10 +136,10 @@ describe("ZitadelLogout", () => {
 
   it("binds discrete projectId/proxyPath", async () => {
     const { container } = await render(ZitadelLogout, {
-      inputs: { projectId: "t8-0", proxyPath: "/__nextgen" },
+      inputs: { projectId: "proj-test", proxyPath: "/__nextgen" },
     });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(el!.projectId).toBe("t8-0");
+    expect(el!.projectId).toBe("proj-test");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -212,10 +213,10 @@ describe("ZitadelSession", () => {
 
   it("binds discrete projectId/proxyPath", async () => {
     const { container } = await render(ZitadelSession, {
-      inputs: { projectId: "t13-0", proxyPath: "/__nextgen" },
+      inputs: { projectId: "proj-test", proxyPath: "/__nextgen" },
     });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(el!.projectId).toBe("t13-0");
+    expect(el!.projectId).toBe("proj-test");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -353,8 +354,16 @@ describe("server-rendered widget config, framework specifics", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
+  afterEach(() => {
+    _resetConfigForTesting();
+  });
+
   it("shows the step the server serves for a resumed flow id", async () => {
-    const template = `<zitadel-auth-login resumeFlowId="flow_123" project-id="hyd-1" proxy-path="/__nextgen" />`;
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
+    const template = `<zitadel-auth-login resumeFlowId="flow_123" />`;
     const html = await commands.renderServer(template);
     const host = document.body;
     host.innerHTML = html
@@ -367,7 +376,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login resumeFlowId="flow_123" [projectId]="'hyd-1'" [proxyPath]="'/__nextgen'" />`,
+      template,
     })
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
@@ -377,7 +386,11 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const template = `<zitadel-auth-login purpose="register" project-id="hyd-2" proxy-path="/__nextgen" />`;
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
+    const template = `<zitadel-auth-login purpose="register" />`;
     const html = await commands.renderServer(template);
     document.body.innerHTML = html
       .slice(html.indexOf("<body"), html.indexOf("</body>"))
@@ -387,7 +400,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login purpose="register" [projectId]="'hyd-2'" [proxyPath]="'/__nextgen'" />`,
+      template,
     })
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
@@ -399,8 +412,12 @@ describe("hydrating a server-rendered login", () => {
 
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
     applyTerminalResume();
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
     const completed: unknown[] = [];
-    const template = `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" project-id="hyd-3" proxy-path="/__nextgen" />`;
+    const template = `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" />`;
     const html = await commands.renderServer(template);
     const host = document.body;
     host.innerHTML = html
@@ -411,7 +428,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" [projectId]="'hyd-3'" [proxyPath]="'/__nextgen'" />`,
+      template,
     })
     class Root {
       readonly record = (detail: unknown): void => {
@@ -425,11 +442,12 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
     const { container } = await render(ZitadelLogin, {
-      inputs: {
-        project: { projectId: "t-register", proxyPath: "https://flow.test.invalid" },
-        purpose: "register",
-      },
+      inputs: { purpose: "register" },
     });
 
     await waitFor(() =>
@@ -440,11 +458,11 @@ describe("hydrating a server-rendered login", () => {
 
 describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
-    const keyedProject = {
-      projectId: "t25-0",
+    const keyedProject = configureZitadel({
+      projectId: "proj-keyed",
       proxyPath: "https://flow.test.invalid",
       publishableKey: "pk_test_123",
-    };
+    });
     const { container } = await render(ZitadelLogin, { inputs: { project: keyedProject } });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
 
@@ -623,6 +641,8 @@ async function renderAttributes(
   return attributesOf(html, widgetTags[widget]);
 }
 
-afterEach(() => {});
+afterEach(() => {
+  _resetConfigForTesting();
+});
 
 describeServerRenderCases(SDK, renderAttributes);
