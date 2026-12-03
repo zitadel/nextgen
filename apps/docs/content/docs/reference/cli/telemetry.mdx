@@ -63,6 +63,7 @@ Run a command with `--debug` to see each event on stderr before it is sent.
 | `server_kind` | The kind of server it talked to: `cloud`, `local`, `self_hosted`, `none` for a command that talks to no server, or `unknown`, never its URL. |
 | `invocation_id` | A random ID that ties one run's events together. |
 | `distinct_id` | The [install ID](#the-install-id). |
+| `user_hash` | Only when the run holds a sign-in for the server it talked to: the SHA-256 of your user ID, never the ID itself. It lets the CLI's events be joined with the Console's events for the same person. See [the signed-in user](#the-signed-in-user). |
 
 Some commands add what they did, as counts and fixed values:
 
@@ -92,6 +93,10 @@ Mixpanel is told not to locate you by your IP address (`ip: 0`); the country com
 ## What it never sends
 
 Nothing that identifies you or your machine: no name, email address, server URL, project or resource ID, file path, secret, variable, or error message. Every value is a fixed name, a boolean, a count or a version. Vercel locates an event by the IP address it comes from.
+
+## The signed-in user
+
+A run that holds a sign-in for the server it talked to adds `user_hash` to its completed event: the SHA-256 of your user ID, read from the sign-in `zitadel login` keeps in your config directory. The hash is the same value the Console sends for you, so the two can be joined. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it.
 
 ## The install ID
 
