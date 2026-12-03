@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { z } from "zod";
@@ -12,39 +11,57 @@ const SignInFileSchema = z.object({
 });
 
 /**
- * The SHA-256 of the user id of the sign-in kept for `server`, as the `user_hash` dimension sends it.
- * The id itself is never returned, and a run with no sign-in, or no config directory, has none.
- *
- * @param env - The process environment, which names the config directory.
- * @param server - The server the run talked to, as a URL, or empty when it talked to none.
- * @returns The hash, or `undefined` when no sign-in is kept for the server.
+ * The user signed in to a server, as the sign-in file keeps it. Telemetry reads it to tag a run, and
+ * never sends the id itself.
  */
-export function signedInUserHash(env: NodeJS.ProcessEnv, server: string): string | undefined {
-  const dir = telemetryConfigDir(env);
-  if (dir === undefined || !URL.canParse(server)) {
-    return undefined;
-  }
-  const parsed = SignInFileSchema.safeParse(readSignInFile(signInsPath(dir)));
-  if (!parsed.success) {
-    return undefined;
-  }
-  const stored = parsed.data.servers[new URL(server).origin];
-  if (stored === undefined) {
-    return undefined;
-  }
-  return createHash("sha256").update(stored.user_id).digest("hex");
-}
+export class SignedInUser {
+  private readonly server: string;
+  private readonly env: NodeJS.ProcessEnv;
 
-/**
- * Reads the sign-in file as JSON, or `undefined` when it is missing or not JSON.
- *
- * @param path - The sign-in file.
- * @returns The parsed value, or `undefined`.
- */
-function readSignInFile(path: string): unknown {
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return undefined;
+  private constructor(server: string, env: NodeJS.ProcessEnv) {
+    this.server = server;
+    this.env = env;
+  }
+
+  /**
+   * The user signed in to `server` in this environment.
+   *
+   * @param server - The server the run talked to, as a URL, or empty when it talked to none.
+   * @param env - The process environment, which names the config directory.
+   * @returns The user, bound to the server and the environment.
+   */
+  static at(server: string, env: NodeJS.ProcessEnv): SignedInUser {
+    return new SignedInUser(server, env);
+  }
+
+  /**
+   * The id of the user signed in to the server, read from the sign-in file.
+   *
+   * @returns The user id, or `undefined` when no sign-in is kept for the server.
+   */
+  id(): string | undefined {
+    const dir = telemetryConfigDir(this.env);
+    if (dir === undefined || !URL.canParse(this.server)) {
+      return undefined;
+    }
+    const parsed = SignInFileSchema.safeParse(SignedInUser.readFile(signInsPath(dir)));
+    if (!parsed.success) {
+      return undefined;
+    }
+    return parsed.data.servers[new URL(this.server).origin]?.user_id;
+  }
+
+  /**
+   * Reads the sign-in file as JSON.
+   *
+   * @param path - The sign-in file.
+   * @returns The parsed value, or `undefined` when the file is missing or not JSON.
+   */
+  private static readFile(path: string): unknown {
+    try {
+      return JSON.parse(readFileSync(path, "utf8"));
+    } catch {
+      return undefined;
+    }
   }
 }

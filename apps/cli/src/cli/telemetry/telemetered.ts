@@ -10,7 +10,8 @@ import type { GlobalOptions } from "@/cli/core";
 import { Telemetry, type TelemetryDeps } from "@/lib/telemetry";
 import { DO_NOT_TRACK, ZITADEL_TELEMETRY } from "@/lib/telemetry/consent";
 import { markNoticed, profileDue } from "@/lib/telemetry/identity";
-import { signedInUserHash } from "@/cli/telemetry/signed-in-user";
+import { SignedInUser } from "@/cli/telemetry/signed-in-user";
+import { userHash } from "@/lib/telemetry/dimensions/user-hash";
 import type { RunWatcher } from "@/lib/wizard";
 
 import {
@@ -234,13 +235,14 @@ export function Telemetered<
      */
     protected override emit(result: CommandResult): JsonEnvelope {
       this.reportGuard(() => {
-        const userHash = signedInUserHash(this.env, this.meta.source);
+        const signedIn = SignedInUser.at(this.meta.source, this.env).id();
+        const hash = signedIn === undefined ? undefined : userHash.value(signedIn);
         this.reportTrack(CLI_COMMAND_COMPLETED, {
           ...this.reportNotes,
           ...this.reportFacts(),
           status: result.status,
           duration_ms: Date.now() - this.reportStartedAt,
-          ...(userHash === undefined ? {} : { user_hash: userHash }),
+          ...(hash === undefined ? {} : { user_hash: hash }),
         });
       });
 
