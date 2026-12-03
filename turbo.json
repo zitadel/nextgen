@@ -178,11 +178,12 @@
     },
 
     // ---- Task shapes several packages share.
-    // Chromium for the browser-mode Vitest projects; the `test` task of those
-    // packages depends on it so the test gate provisions it in CI. Never
-    // cached, so its inputs only decide when it counts as affected: the
-    // Playwright version, which the manifest and the lockfile pin. With the
-    // whole package as input, a README edit made every browser test affected.
+    // Chromium for the e2e lanes and the conformance fixtures, which share one
+    // install per package; a browser test suite installs it in its own
+    // script instead, so a cache hit installs nothing. Never cached, so its
+    // inputs only decide when it counts as affected: the Playwright version,
+    // which the manifest and the lockfile pin. With the whole package as
+    // input, a README edit made every lane affected.
     "install-browsers": {
       "cache": false,
       "inputs": ["package.json"]

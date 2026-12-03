@@ -19,7 +19,7 @@
       "dependsOn": ["@zitadel/sdk-react#build"]
     },
     "test": {
-      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": ["@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
     // The declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.

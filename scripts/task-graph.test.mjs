@@ -343,8 +343,10 @@ describe.sequential("task graph cache and ordering contracts", () => {
   // depend on every public package's own build and on each server platform
   // package's binary, and so wait for no test (tools/release/turbo.json).
   // A browser project launches the Playwright shell another package's
-  // install-browsers may still be writing, and the exec fails with ETXTBSY.
-  test("every suite that opens a browser waits for the browser install", () => {
+  // install may still be writing, and the exec fails with ETXTBSY. The suite
+  // runs the install itself, which waits on Playwright's lock, so a suite
+  // turbo replays from the cache installs nothing.
+  test("every suite that opens a browser installs the browser first", () => {
     const browserPackages = [...baseline.keys()]
       .flatMap((taskId) => taskId.match(/^(.+)#test$/)?.slice(1, 2) ?? [])
       .filter((pkg) => {
@@ -356,7 +358,10 @@ describe.sequential("task graph cache and ordering contracts", () => {
     expect(browserPackages.length).toBeGreaterThan(10);
 
     for (const pkg of browserPackages) {
-      expect(baseline.get(`${pkg}#test`).dependencies, pkg).toContain(`${pkg}#install-browsers`);
+      expect(baseline.get(`${pkg}#test`).command, pkg).toMatch(/^playwright install chromium && /);
+      expect(baseline.get(`${pkg}#test`).dependencies, pkg).not.toContain(
+        `${pkg}#install-browsers`,
+      );
     }
   });
 

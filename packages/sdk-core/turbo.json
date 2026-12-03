@@ -26,7 +26,6 @@
     // import @zitadel/api-mock from its dist.
     "test": {
       "dependsOn": [
-        "install-browsers",
         "@zitadel/components#build",
         "@zitadel/api-mock#build",
         "build"
