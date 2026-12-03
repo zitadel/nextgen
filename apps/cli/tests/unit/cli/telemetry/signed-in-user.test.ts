@@ -4,8 +4,10 @@ import { describe, expect } from "vitest";
 
 import { SignedInUser } from "@/cli/telemetry/signed-in-user";
 import { userHash } from "@/lib/telemetry/dimensions/user-hash";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { it } from "@tests/fixtures";
-import { writeSignIn } from "@tests/helpers/sign-in";
+import { aSignIn } from "@tests/helpers/config";
 
 /** The server a test signs in to. */
 const SERVER = "https://zitadel.example";
@@ -15,7 +17,10 @@ const USER_ID = "user_dev";
 
 describe("SignedInUser", () => {
   it("is the SHA-256 of the user id of the sign-in kept for the server", async ({ dir }) => {
-    await writeSignIn(dir, SERVER, USER_ID);
+    await new SignInStore(signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: dir }) ?? "")).write(
+      SERVER,
+      aSignIn({ user_id: USER_ID }),
+    );
 
     const hash = userHash.value(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id() ?? "");
 
@@ -27,13 +32,19 @@ describe("SignedInUser", () => {
   });
 
   it("is undefined when the stored user id is empty", async ({ dir }) => {
-    await writeSignIn(dir, SERVER, "");
+    await new SignInStore(signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: dir }) ?? "")).write(
+      SERVER,
+      aSignIn({ user_id: "" }),
+    );
 
     expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBeUndefined();
   });
 
   it("is undefined when the stored user id is only whitespace", async ({ dir }) => {
-    await writeSignIn(dir, SERVER, "   ");
+    await new SignInStore(signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: dir }) ?? "")).write(
+      SERVER,
+      aSignIn({ user_id: "   " }),
+    );
 
     expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBeUndefined();
   });

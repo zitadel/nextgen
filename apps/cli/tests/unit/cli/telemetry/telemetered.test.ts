@@ -6,11 +6,17 @@ import { type FlowReport, Telemetered } from "@/cli/telemetry/telemetered";
 import { ZitadelError } from "@/lib/errors";
 import { BaseCommand, type Facts } from "@/cli/core/base";
 import type { Telemetry, TelemetryDeps } from "@/lib/telemetry";
-import { loadOrCreateIdentity, markNoticed, type StoredIdentity } from "@/lib/telemetry/identity";
+import {
+  loadOrCreateIdentity,
+  markNoticed,
+  type StoredIdentity,
+  telemetryConfigDir,
+} from "@/lib/telemetry/identity";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import type { RunWatcher } from "@/lib/wizard";
 import { it as fixtures } from "@tests/fixtures";
+import { aSignIn } from "@tests/helpers/config";
 import { aConfigAt } from "@tests/helpers/suggestions";
-import { writeSignIn } from "@tests/helpers/sign-in";
 
 /** What one event was sent with, and the destinations it was limited to. */
 type Sent = {
@@ -507,7 +513,9 @@ describe("Telemetered user hash", () => {
   const SERVER = "https://zitadel.example";
 
   it("tags the completed event with the hash of the signed-in user", async ({ configHome }) => {
-    await writeSignIn(configHome, SERVER, "user_dev");
+    await new SignInStore(
+      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
+    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     cmd.complete();
@@ -516,7 +524,9 @@ describe("Telemetered user hash", () => {
   });
 
   it("tags the failed event with the hash too", async ({ configHome }) => {
-    await writeSignIn(configHome, SERVER, "user_dev");
+    await new SignInStore(
+      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
+    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     await cmd.failWith(new Error("boom"));
@@ -525,7 +535,9 @@ describe("Telemetered user hash", () => {
   });
 
   it("sends no hash for a run with no sign-in at its server", async ({ configHome }) => {
-    await writeSignIn(configHome, "https://other.example", "user_dev");
+    await new SignInStore(
+      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
+    ).write("https://other.example", aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     await cmd.open({}, SERVER);
     cmd.complete();
@@ -534,7 +546,9 @@ describe("Telemetered user hash", () => {
   });
 
   it("sends nothing at all when telemetry is opted out", async ({ configHome }) => {
-    await writeSignIn(configHome, SERVER, "user_dev");
+    await new SignInStore(
+      signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? ""),
+    ).write(SERVER, aSignIn({ user_id: "user_dev" }));
     const cmd = makeCommand();
     cmd.optOut = true;
     await cmd.open({}, SERVER);
