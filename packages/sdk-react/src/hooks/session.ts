@@ -26,11 +26,13 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
  *
- * Use it for header navigation, account menus and route guards, where the stock
- * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
+ * Use it for header navigation, account menus and other UI, where the stock
+ * {@link ZitadelSession} card is not enough. A route guard or loader is not a component: there,
+ * await {@link sessionStore}`().settled()` in the browser. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * is on the page shares that one read, so a header, a menu and a guard cause one request. The
+ * is on the page shares that one read, so a header, a menu and a profile link cause one
+ * request. The
  * project comes from `configureZitadel()`, and the answer is kept for the rest of the page's life,
  * so a component that mounts later reuses it instead of asking again. The store reads again on
  * refresh, on sign-out, and when a later mount finds that the last read failed. A mounted hook
