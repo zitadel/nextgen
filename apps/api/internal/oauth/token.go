@@ -23,9 +23,17 @@ const maxClientIDLength = 255
 // UUID, 40 characters.
 const maxDeploymentIDLength = 64
 
-// VerifyClient authenticates the client of a token request with its client
-// secret, sent with HTTP Basic or in the form (RFC 6749 §2.3.1). The request
-// comes from the client's backend, not through the SDK proxy, so it carries no
+// RefreshStore reads and renews the refresh tokens of a project's grants.
+type RefreshStore interface {
+	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
+	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
+}
+
+// VerifyClient finds the client of a token request and authenticates it: a
+// confidential client with its client secret, sent with HTTP Basic or in the
+// form (RFC 6749 §2.3.1), a public client with nothing, since PKCE proves it
+// on a code and its refresh tokens rotate (ADR 082 §2). The request comes
+// from the client's backend, not through the SDK proxy, so it carries no
 // forwarded headers and the project comes from the path alone.
 func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCredentials]) (_ op.Client, err error) {
 	// The library authenticates the client of every endpoint it serves with
@@ -52,12 +60,12 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	refused := func(cause error) error {
 		return op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client authentication failed").WithParent(cause), http.StatusUnauthorized)
 	}
-	projectID, _, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
+	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
 	if err != nil {
 		return nil, refused(err)
 	}
-	if r.Data.ClientAssertion != "" || r.Data.ClientAssertionType != "" || r.Data.ClientSecret == "" {
-		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("the client must authenticate with its client secret"), http.StatusUnauthorized)
+	if r.Data.ClientAssertion != "" || r.Data.ClientAssertionType != "" {
+		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client assertions are not supported"), http.StatusUnauthorized)
 	}
 	// A lookup with text a dialect cannot hold fails as a 500, and the code's
 	// refusal event would store the client ID. No client holds an ID longer
@@ -65,63 +73,242 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	if !storable(r.Data.ClientID) || len(r.Data.ClientID) > maxClientIDLength {
 		return nil, refused(nil)
 	}
-	// The code names the deployment that served its authorization request
-	// (domain.NewAuthCode). A declared client's secret is a variable of that
-	// deployment; a registered client ignores it. Text no dialect stores, or
-	// longer than any deployment ID, names none.
-	deploymentID := domain.AuthCodeDeploymentID(r.Form.Get("code"))
-	// Every grant comes here: a stray code on another grant must not choose
-	// the deployment.
-	if r.Form.Get("grant_type") != string(oidc.GrantTypeCode) ||
-		!storable(deploymentID) || len(deploymentID) > maxDeploymentIDLength {
-		deploymentID = ""
+	// A declared client's secret is a variable of the deployment that serves
+	// it; a registered client ignores the deployment. Every grant comes
+	// here, and each names its deployment in its own way: a stray code on
+	// another grant must not choose it.
+	var (
+		deploymentID string
+		refreshing   *domain.RefreshToken
+	)
+	switch oidc.GrantType(r.Form.Get("grant_type")) {
+	case oidc.GrantTypeCode:
+		// The code names the deployment that served its authorization
+		// request (domain.NewAuthCode). Text no dialect stores, or longer
+		// than any deployment ID, names none.
+		deploymentID = domain.AuthCodeDeploymentID(r.Form.Get("code"))
+		if !storable(deploymentID) || len(deploymentID) > maxDeploymentIDLength {
+			deploymentID = ""
+		}
+		// A client with a document is admitted by the policy of the
+		// deployment it is looked up in, before its document is fetched. The
+		// code is not redeemed yet, so the deployment it names is the
+		// caller's word: such a client is looked up with none, which holds
+		// it to the project's current policy. Otherwise whoever sends a
+		// made-up code would choose an older release's policy and have a
+		// document fetched that today's does not admit.
+		if domain.IsClientDocumentID(r.Data.ClientID) {
+			deploymentID = ""
+		}
+	case oidc.GrantTypeRefreshToken:
+		refreshing, deploymentID, err = s.refreshDeployment(ctx, projectID, platform, r.Form.Get("refresh_token"))
+		if err != nil {
+			return nil, err
+		}
 	}
-	served, err := s.clients.AuthenticateClient(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret)
-	switch {
-	case errors.Is(err, domain.ErrApplicationClientNotFound()), errors.Is(err, domain.ErrApplicationClientSecretInvalid()):
-		return nil, refused(err)
-	// The request names no deployment that serves a declared client: none,
-	// one the project does not have, or one whose release was revoked, as at
-	// the authorization endpoint.
-	case errors.Is(err, domain.ErrReleaseNotDeployed(nil)), errors.Is(err, domain.ErrDeploymentNotFound()),
-		errors.Is(err, domain.ErrReleaseRevoked()):
-		return nil, refused(err)
-	case errors.Is(err, domain.ErrUnavailable()):
-		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
-	case err != nil:
-		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
+	if err != nil {
+		return nil, err
 	}
-	c := newClient(r.Data.ClientID, served.Document)
+	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
+	c.refreshing = refreshing
 	return c, nil
 }
 
-// CodeExchange redeems an authorization code for an access token. The library
+// tokenClientDocument resolves the client of a token request once. Without
+// a secret only a public client passes; with one, AuthenticateClient checks
+// it. A refusal says nothing a caller did not send: an unknown client that
+// sends no secret gets the answer of a confidential one, so the endpoint
+// does not tell which client IDs exist.
+func (s opServer) tokenClientDocument(
+	ctx context.Context,
+	projectID, deploymentID, clientID, secret string,
+	refused func(error) error,
+) (domain.ApplicationClientDocument, error) {
+	// fault is the answer to a lookup the server could not complete, or nil
+	// when err is none or means "no such client here".
+	fault := func(err error) error {
+		switch {
+		case err == nil,
+			errors.Is(err, domain.ErrApplicationClientNotFound()),
+			errors.Is(err, domain.ErrApplicationNotFound()),
+			errors.Is(err, domain.ErrApplicationClientSecretInvalid()),
+			// A document that describes no client is no client, and neither
+			// is one the project's policy does not, or no longer, admit.
+			errors.Is(err, domain.ErrClientDocumentInvalid("")),
+			errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
+			return nil
+		// The request names no deployment that serves a declared client:
+		// none, one the project does not have, or one whose release was
+		// revoked, as at the authorization endpoint.
+		case errors.Is(err, domain.ErrReleaseNotDeployed(nil)),
+			errors.Is(err, domain.ErrDeploymentNotFound()),
+			errors.Is(err, domain.ErrReleaseRevoked()):
+			return nil
+		// The host of the client's document does not answer: the client
+		// must not read that as its own refusal and drop its grant.
+		case errors.Is(err, domain.ErrUnavailable()), errors.Is(err, domain.ErrClientDocumentUnavailable("")):
+			return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		}
+		return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	}
+	if secret == "" {
+		doc, err := s.clients.Client(ctx, projectID, deploymentID, clientID)
+		if answer := fault(err); answer != nil {
+			return domain.ApplicationClientDocument{}, answer
+		}
+		// A client with a document has no secret to send, so one whose
+		// document cannot be used is told no more than that it is refused.
+		if err != nil && domain.IsClientDocumentID(clientID) {
+			return domain.ApplicationClientDocument{}, refused(err)
+		}
+		if err != nil || !doc.IsPublic() {
+			return domain.ApplicationClientDocument{}, op.NewStatusError(
+				oidc.ErrInvalidClient().WithDescription("the client must authenticate with its client secret").WithParent(err),
+				http.StatusUnauthorized,
+			)
+		}
+		return doc, nil
+	}
+	served, err := s.clients.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
+	if answer := fault(err); answer != nil {
+		return domain.ApplicationClientDocument{}, answer
+	}
+	if err != nil {
+		return domain.ApplicationClientDocument{}, refused(err)
+	}
+	return served.Document, nil
+}
+
+// refreshDeployment opens the refresh token of a refresh request and finds
+// the deployment that serves its client: the newest one to the issuer the
+// grant was given at (ADR 081 §10), never the one that served the sign-in.
+// An issuer whose authorization server is off by now serves no grant. No
+// token is nil without an error: the library answers that itself.
+func (s opServer) refreshDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
+	if sealed == "" {
+		return nil, "", nil
+	}
+	if s.refreshTokens == nil {
+		return nil, "", oidc.ErrUnsupportedGrantType()
+	}
+	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
+	if err != nil {
+		return nil, "", refreshError(err)
+	}
+	issuerURL, err := url.Parse(token.Issuer)
+	if err != nil {
+		return nil, "", oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
+	}
+	settings, err := s.settings.Get(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	switch {
+	case errors.Is(err, domain.ErrUnavailable()):
+		return nil, "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	case err != nil:
+		return nil, "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	case !settings.Enabled:
+		return nil, "", oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").
+			WithParent(errors.New("the authorization server is off at the grant's issuer"))
+	}
+	return token, settings.DeploymentID, nil
+}
+
+// resourceFor is the resource a token request names as the issuer reads it:
+// the platform project's issuer reads a URL below a narrowed identifier as
+// that identifier, as it read the authorization request's.
+func (s opServer) resourceFor(c *client, requested string) string {
+	if c.projectID != domain.PlatformProjectID {
+		return requested
+	}
+	return s.platformAPI.resourceOf(requested)
+}
+
+// CodeExchange redeems an authorization code for an access token, and for a
+// refresh token when the request was granted offline_access. The library
 // has already checked that the client may use the grant.
 func (s opServer) CodeExchange(ctx context.Context, r *op.ClientRequest[oidc.AccessTokenRequest]) (_ *op.Response, err error) {
 	defer func() { keepError(ctx, err) }()
 	c := r.Client.(*client)
-	token, expiresIn, err := s.authRequests.RedeemCode(ctx, service.RedeemCodeInput{
+	tokens, err := s.authRequests.RedeemCode(ctx, service.RedeemCodeInput{
 		ProjectID:    c.projectID,
 		ClientID:     c.id,
 		Code:         r.Data.Code,
 		RedirectURI:  r.Data.RedirectURI,
 		CodeVerifier: r.Data.CodeVerifier,
+		// Read as the authorization request's was, which only the platform
+		// project's issuer narrows.
+		Resource: s.resourceFor(c, r.Form.Get("resource")),
 	})
 	if err != nil {
 		return nil, codeError(err)
 	}
+	return tokenResponse(tokens), nil
+}
+
+// RefreshToken answers a refresh token with a new access token and the
+// refresh token that replaces it (RFC 6749 §6). VerifyClient has opened the
+// token and authenticated the client; the library has checked that the
+// client may use the grant.
+func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.RefreshTokenRequest]) (_ *op.Response, err error) {
+	defer func() { keepError(ctx, err) }()
+	c := r.Client.(*client)
+	if s.refreshTokens == nil || c.refreshing == nil {
+		return nil, oidc.ErrUnsupportedGrantType()
+	}
+	token := c.refreshing
+	// RFC 8707 §2.2: a refresh may name the resource again, and only the one
+	// the grant is for.
+	if resource := s.resourceFor(c, r.Form.Get("resource")); resource != "" && resource != token.Resource {
+		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource is not the one the grant was given for")
+	}
+	defined, err := s.definedScopes(c.projectID == domain.PlatformProjectID, token.Resource)
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := s.refreshTokens.Refresh(ctx, service.RefreshInput{
+		Token:     token,
+		ClientID:  c.id,
+		Defined:   defined,
+		Requested: r.Data.Scopes,
+	})
+	if err != nil {
+		return nil, refreshError(err)
+	}
+	return tokenResponse(tokens), nil
+}
+
+// tokenResponse is the answer of the token endpoint to a grant (RFC 6749
+// §5.1).
+func tokenResponse(tokens service.IssuedTokens) *op.Response {
 	response := op.NewResponse(&oidc.AccessTokenResponse{
-		AccessToken: token,
+		AccessToken: tokens.AccessToken,
 		TokenType:   oidc.BearerToken,
 		// Whole seconds, rounded down, so a client never holds the token
 		// longer than its session.
-		ExpiresIn: uint64(expiresIn / time.Second),
+		ExpiresIn:    uint64(tokens.ExpiresIn / time.Second),
+		RefreshToken: tokens.RefreshToken,
+		Scope:        tokens.Scopes,
 	})
-	// RFC 6749 section 5.1; Cache-Control: no-store is set for every OAuth
-	// route (httputil.WithForwardedNoStore).
+	// Cache-Control: no-store is set for every OAuth route
+	// (httputil.WithForwardedNoStore).
 	response.Header.Set("Pragma", "no-cache")
-	return response, nil
+	return response
+}
+
+// refreshError is the answer to a refresh that failed with err. A refusal
+// is invalid_grant, with one description whatever ended the grant; anything
+// else is a server fault.
+func refreshError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrRefreshTokenInvalid()):
+		return oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").WithParent(err)
+	case errors.Is(err, domain.ErrRefreshScopeNotGranted()):
+		return oidc.ErrInvalidScope().WithDescription("a requested scope was not granted").WithParent(err)
+	case errors.Is(err, domain.ErrUnavailable()):
+		return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	}
+	return oidc.ErrServerError().WithParent(err)
 }
 
 // codeError is the answer to a redemption that failed with err. A refusal is
@@ -137,6 +324,8 @@ func codeError(err error) error {
 		return oidc.ErrInvalidGrant().WithDescription("code_verifier does not match the code_challenge").WithParent(err)
 	case errors.Is(err, domain.ErrAuthCodeVerifierUnexpected()):
 		return oidc.ErrInvalidGrant().WithDescription("code_verifier was sent, but the authorization request had no code_challenge").WithParent(err)
+	case errors.Is(err, domain.ErrAuthCodeResourceMismatch()):
+		return (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource does not match the authorization request").WithParent(err)
 	case errors.Is(err, domain.ErrAuthCodeInvalid()):
 		return oidc.ErrInvalidGrant().WithDescription("the code is invalid, expired or already used").WithParent(err)
 	case errors.Is(err, domain.ErrUnavailable()):

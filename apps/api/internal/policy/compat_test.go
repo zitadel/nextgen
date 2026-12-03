@@ -15,10 +15,12 @@ import (
 )
 
 // normalizedExpression parses a CEL expression and prints it back, so
-// whitespace and redundant parentheses do not count as a change.
+// whitespace and redundant parentheses do not count as a change. Macro calls
+// are tracked, so an expression with one (`all`, `exists`) prints back as it
+// was written.
 func normalizedExpression(t *testing.T, expr string) string {
 	t.Helper()
-	env, err := cel.NewEnv()
+	env, err := cel.NewEnv(cel.EnableMacroCallTracking())
 	require.NoError(t, err)
 	parsed, iss := env.Parse(expr)
 	require.NoError(t, iss.Err(), expr)
@@ -34,6 +36,12 @@ func TestNormalizedExpression(t *testing.T) {
 	assert.NotEqual(t,
 		normalizedExpression(t, "config.min_length <= config.max_length"),
 		normalizedExpression(t, "config.min_length < config.max_length"))
+	assert.Equal(t,
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z]+$'))"),
+		normalizedExpression(t, "config.hosts.all( h,  (h.matches('^[a-z]+$')) )"))
+	assert.NotEqual(t,
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z]+$'))"),
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z0-9]+$'))"))
 }
 
 // compatRecord is what stored instances may depend on, per operation.
@@ -45,9 +53,9 @@ type compatRecord struct {
 // TestTemplates_StayCompatible guards stored instances across server
 // upgrades. An instance is validated when it is published and bound again
 // whenever it is resolved, so a template that removes a setting, changes its
-// type, narrows its bounds, drops a value from its enum, or adds or changes a
-// config rule would turn an instance that was valid into one that fails every
-// evaluation of its operation.
+// type, narrows its bounds, drops a value from its enum, lets an array hold
+// less, or adds or changes a config rule would turn an instance that was
+// valid into one that fails every evaluation of its operation.
 //
 // testdata/settings_compat.json records the settings an instance may hold and
 // the config rules it was checked against, and must equal the templates, so
@@ -87,6 +95,14 @@ func TestTemplates_StayCompatible(t *testing.T) {
 			}
 			for _, value := range was.Enum {
 				assert.Contains(t, now.Enum, value, "%s: value %q of %q was removed", operation, value, name)
+			}
+			// An array that held more entries, or longer ones, than the
+			// template now takes no longer binds.
+			if was.MaxItems != nil && assert.NotNil(t, now.MaxItems, "%s: setting %q lost max_items", operation, name) {
+				assert.GreaterOrEqual(t, *now.MaxItems, *was.MaxItems, "%s: max_items of %q was lowered", operation, name)
+			}
+			if was.MaxLength != nil && assert.NotNil(t, now.MaxLength, "%s: setting %q lost max_length", operation, name) {
+				assert.GreaterOrEqual(t, *now.MaxLength, *was.MaxLength, "%s: max_length of %q was lowered", operation, name)
 			}
 		}
 		for _, rule := range tpl.ConfigRules {

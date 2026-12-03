@@ -8,6 +8,7 @@ const handle: InstanceHandle = {
   projectId: "proj_1",
   projectSecret: "secret_1",
   schemaId: "sch_1",
+  previewSecret: "preview_1",
 };
 
 describe("applyAppEnvTemplate", () => {
@@ -19,7 +20,8 @@ describe("applyAppEnvTemplate", () => {
   });
 
   it("fails on a field the handle does not carry instead of dropping the var", () => {
-    expect(() => applyAppEnvTemplate({ PREVIEW: "previewSecret" }, handle)).toThrow(
+    const { previewSecret: _unset, ...bare } = handle;
+    expect(() => applyAppEnvTemplate({ PREVIEW: "previewSecret" }, bare)).toThrow(
       /maps "PREVIEW" to handle field "previewSecret"/,
     );
   });
@@ -38,6 +40,7 @@ describe("applyAppEnvTemplate", () => {
       ZITADEL_URL: "http://localhost:8092",
       ZITADEL_PROJECT_ID: "proj_1",
       VITE_ZITADEL_PROJECT_ID: "proj_1",
+      VITE_ZITADEL_PUBLISHABLE_KEY: "preview_1",
       ZITADEL_PROJECT_SECRET: "secret_1",
     });
   });

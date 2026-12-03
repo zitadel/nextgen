@@ -8,12 +8,14 @@ export { Policy } from "@/lib/zitadel/resources/policies/policy";
 export { SignupPolicy } from "@/lib/zitadel/resources/policies/signup";
 export { PolicyTest } from "@/lib/zitadel/resources/policies/suite";
 export {
+  CLIENT_ADMIT_POLICY_OPERATION,
   PASSWORD_POLICY_OPERATION,
   POLICY_FILE_SUFFIX,
   POLICY_TEST_SUFFIX,
   type PasswordMinLength,
   type PolicyCase,
   type PolicyCaseResult,
+  type PolicyConfig,
   type PolicyExpectation,
   type PolicyOperation,
   USER_CREATE_POLICY_OPERATION,

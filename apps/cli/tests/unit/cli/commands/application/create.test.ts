@@ -355,7 +355,7 @@ describe("application create, run by a person", () => {
     expect(talk.asked()).toEqual([
       "What's your product called?",
       "What are you connecting first?",
-      "Sign-in callback URL",
+      "What is your app's sign-in callback URL?",
       "Add another redirect URI?",
     ]);
     expect(talk.asked()).not.toContain("Write credentials to a .env file?");

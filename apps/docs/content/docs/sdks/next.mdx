@@ -60,7 +60,7 @@ Setup installs the SDK. To add it yourself, run:
       <File name="package.json" />
     </Files>
 
-    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`. When setup created the app itself, it also replaces `app/page.tsx` with a redirect to `/login`, and writes a `layout.tsx` beside the login, register and profile pages that sets their browser tab titles.
+    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)). When setup created the app itself, it also replaces `app/page.tsx` with a redirect to `/login`, and writes a `layout.tsx` beside the login, register and profile pages that sets their browser tab titles.
   </Tab>
   <Tab>
     Create `proxy.ts` next to your `app` directory (at the project root, or in `src/` when you use `src/app`) and call the middleware. On Next 15, name the file `middleware.ts` and the function `middleware`.
@@ -165,6 +165,7 @@ Each component event reaches the callback in the last column. The callback recei
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```tsx
 <ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />

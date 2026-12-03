@@ -11,7 +11,7 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 The Angular SDK (`@zitadel/sdk-angular`) is the single-page-app wrapper for the shared Zitadel login and logout components, exposed as standalone components. It provides the `zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session` tags.
 
 <Callout title="SPA proxy requirement" type="warn">
-  An Angular single-page app has no server of its own. In development, the CLI writes a dev-server proxy config (`proxy.conf.cjs`) instead of Vite middleware. Production needs a same-origin proxy for `/__nextgen/*` that adds the project secret to the session exchange, and to no other call, and only to a request from your own site. The session exchange is the call that turns a completed sign-in into a session. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
+  An Angular single-page app has no server of its own. In development, the CLI writes a dev-server proxy config (`proxy.conf.cjs`) instead of Vite middleware. Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
 </Callout>
 
 ## Prerequisites
@@ -19,7 +19,7 @@ The Angular SDK (`@zitadel/sdk-angular`) is the single-page-app wrapper for the 
 - Node.js 24 or newer. Run `node --version` to check.
 - Angular 19 or newer. To create a new Angular app, use a Node version the Angular CLI accepts ([Node versions](/docs/get-started/quickstart#node-versions)).
 - A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The project ID, the project secret and the server URL. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `ZITADEL_URL`. The dev proxy stops with an error when `ZITADEL_URL` or `ZITADEL_PROJECT_SECRET` is missing.
+- The project ID, the publishable key and the server URL. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PUBLISHABLE_KEY` and `ZITADEL_URL`. The launcher stops with an error when `ZITADEL_PUBLISHABLE_KEY` is missing, and the dev proxy when `ZITADEL_URL` is.
 
 ## Install the SDK
 
@@ -62,7 +62,7 @@ Setup installs the SDK. To add it yourself, run:
       <File name="package.json" />
     </Files>
 
-    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`.
+    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
   </Tab>
   <Tab>
     Configure Zitadel once and pass the handle to the standalone component. Replace `proj_123` with your project ID, which setup writes to `.env.local` as `ZITADEL_PROJECT_ID`:
@@ -119,6 +119,7 @@ Each component event reaches the callback input in the last column. The callback
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 
@@ -138,8 +139,8 @@ The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and
 
 <Steps>
   <Step>The Angular wrapper renders the underlying custom element, which calls the configured proxy path on the same origin.</Step>
-  <Step>In development, the generated dev-server proxy forwards `/__nextgen/*` to Zitadel and adds the project secret to the session exchange, and to no other call.</Step>
-  <Step>In production, you supply the same-origin proxy yourself. The generated app sends no credential, and a plain rewrite cannot add the project secret ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
+  <Step>In development, the generated dev-server proxy forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
+  <Step>In production, you supply the same-origin proxy yourself, as a plain rewrite too ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
 </Steps>
 
 ## Build for production

@@ -164,6 +164,20 @@ func encodeCreateInvitationRequest(
 	return nil
 }
 
+func encodeCreateMyPersonalAccessTokenRequest(
+	req *CreatePersonalAccessTokenRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateProjectRequest(
 	req *CreateProjectRequest,
 	r *http.Request,
@@ -208,6 +222,20 @@ func encodeCreateSessionRequest(
 
 func encodeCreateTeamRequest(
 	req *CreateTeamRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateTeamMembershipRequest(
+	req *CreateTeamMembershipRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -528,6 +556,20 @@ func encodeRollbackDeploymentRequest(
 		if req.Set {
 			req.Encode(e)
 		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRotateApplicationClientSecretRequest(
+	req *RotateClientSecretRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)

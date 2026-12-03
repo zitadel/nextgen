@@ -10,7 +10,7 @@ import PolicyTestCommand, {
   type PolicyUnderTest,
 } from "@/cli/commands/policy/test";
 import { PolicyService, type ZitadelClient } from "@/lib/backend";
-import { PolicyTest, SignupPolicy } from "@/lib/zitadel";
+import { CLIENT_ADMIT_POLICY_OPERATION, Policy, PolicyTest, SignupPolicy } from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
 import { answering } from "@tests/helpers/api-answers";
 import { it } from "@tests/fixtures";
@@ -303,6 +303,83 @@ describe("PolicyTestCommand.runPolicyTests", () => {
         ],
       ]);
       expect(results[0]?.cases[0]?.passed).toBe(true);
+    });
+  });
+
+  describe("with a client admission test file", () => {
+    it("sends each case with the hosts its policy names", async ({ server, client }) => {
+      const evaluated = answering(server, "evaluatePolicy", ({ body }) => {
+        const admitted = "client_id" in body.input && body.input.client_id.includes("//client.");
+        return admitted ? { allowed: true } : { allowed: false, code: "clientdoc.not_admitted" };
+      });
+      const service = new PolicyService(client, PROJECT_ID);
+      const path = PolicyTest.fileName(CLIENT_ADMIT_POLICY_OPERATION);
+      const test = PolicyTest.of({
+        path,
+        body: {
+          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          cases: [
+            {
+              name: "a client the policy names",
+              input: { client_id: "https://client.example.com/oauth/client-metadata.json" },
+              expect: { allowed: true },
+            },
+            {
+              name: "a client on another host",
+              input: { client_id: "https://other.example.com/oauth/client-metadata.json" },
+              expect: { allowed: false, code: "clientdoc.not_admitted" },
+            },
+          ],
+        },
+      });
+      const policies = new Map<string, PolicyUnderTest>([
+        [
+          CLIENT_ADMIT_POLICY_OPERATION,
+          {
+            config: { document_hosts: ["client.example.com"] },
+            source: { file: Policy.fileName(CLIENT_ADMIT_POLICY_OPERATION) },
+          },
+        ],
+      ]);
+
+      const results = await aCommand().runCases(service, [test], policies);
+
+      expect(evaluated.map(({ body }) => body)).toEqual([
+        {
+          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          config: { document_hosts: ["client.example.com"] },
+          input: { client_id: "https://client.example.com/oauth/client-metadata.json" },
+        },
+        {
+          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          config: { document_hosts: ["client.example.com"] },
+          input: { client_id: "https://other.example.com/oauth/client-metadata.json" },
+        },
+      ]);
+      expect(results[0]?.cases.map((result) => result.passed)).toEqual([true, true]);
+    });
+
+    it("sends no list when the operation has no policy", async ({ server, client }) => {
+      const evaluated = answering(server, "evaluatePolicy", { allowed: true });
+      const service = new PolicyService(client, PROJECT_ID);
+      const test = PolicyTest.of({
+        path: PolicyTest.fileName(CLIENT_ADMIT_POLICY_OPERATION),
+        body: {
+          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          cases: [
+            {
+              name: "any client",
+              input: { client_id: "https://other.example.com/oauth/client-metadata.json" },
+              expect: { allowed: true },
+            },
+          ],
+        },
+      });
+
+      await aCommand().runCases(service, [test], new Map());
+
+      // No list is not an empty list, which would admit nobody.
+      expect(evaluated.map(({ body }) => body.config)).toEqual([{}]);
     });
   });
 });

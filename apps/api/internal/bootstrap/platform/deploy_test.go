@@ -84,7 +84,7 @@ func TestDrift(t *testing.T) {
 func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
 	const builtinBase = "https://example.com/api/schemas"
 
-	bundle, err := platformBundle(builtinBase, false)
+	bundle, err := platformBundle(builtinBase, OAuth{})
 	require.NoError(t, err)
 
 	assert.Equal(t, domain.PlatformProjectID, bundle.ProjectID)
@@ -105,8 +105,26 @@ func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
 	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, bundle.Policies[1].Config)
 	assert.Nil(t, bundle.OAuth, "oauth.enabled off: the platform issuer stays off")
 
-	bundle, err = platformBundle(builtinBase, true)
+	bundle, err = platformBundle(builtinBase, OAuth{Enabled: true})
 	require.NoError(t, err)
 	assert.Equal(t, &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}, bundle.OAuth)
 	assert.Len(t, bundle.FlowDefinitions, len(defaults), "the login flows stay with the OAuth settings")
+	assert.Len(t, bundle.Policies, 2, "no host named: no client admission policy, so a document from any host is admitted")
+}
+
+// oauth.client_document_hosts becomes the platform project's client
+// admission policy, and only where the platform issuer is on.
+func TestPlatformBundleCarriesTheClientAdmissionPolicy(t *testing.T) {
+	const builtinBase = "https://example.com/api/schemas"
+	hosts := []string{"claude.ai", "chatgpt.com"}
+
+	bundle, err := platformBundle(builtinBase, OAuth{Enabled: true, ClientDocumentHosts: hosts})
+	require.NoError(t, err)
+	require.Len(t, bundle.Policies, 3)
+	assert.Equal(t, service.OperationClientAdmit, bundle.Policies[2].Operation)
+	assert.Equal(t, map[string]any{"document_hosts": hosts}, bundle.Policies[2].Config)
+
+	bundle, err = platformBundle(builtinBase, OAuth{ClientDocumentHosts: hosts})
+	require.NoError(t, err)
+	assert.Len(t, bundle.Policies, 2, "oauth.enabled off: no issuer admits a client")
 }

@@ -88,6 +88,9 @@ compiler and validator are in [`internal/authz/`](../authz/).
   compiler mutations onto the catalog tables; `PersistCatalogVersion` stores
   catalog versions.
 - Authz assignment IDs (`asgn_…`) mint like every other resource ID.
+- Never write an assignment naming a session or an implied tupleset
+  (`domain.AuthzImpliedTuplesets`): the resolver reads those from the object's
+  row, and `ValidateAssignment` refuses them ([ADR 094 §2](../../../../docs/adrs/094-project-permission-model.md#2-the-catalog)).
 - The edge table keeps FK, CHECK and cascade parity across the three
   dialects; a behaviour change needs `stmttest` coverage.
 
