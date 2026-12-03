@@ -265,8 +265,16 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
 	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
-	assert.Equal(t, "api", get(t, mounted, mcp.Path+"/x").Header().Get("X-Test-Handler"))
 	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+
+	// The URLs below the endpoint that choose its tool sets are its own, and
+	// one its grammar has no place for is its refusal, not the API's.
+	sets := serve(t, mounted, http.MethodPost, mcp.Path+"/x/users/readonly")
+	assert.Equal(t, http.StatusUnauthorized, sets.Code)
+	assert.Empty(t, sets.Header().Get("X-Test-Handler"))
+	stray := get(t, mounted, mcp.Path+"/x")
+	assert.Equal(t, http.StatusNotFound, stray.Code)
+	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
 }
 
 // With something signing tokens for it, the MCP endpoint names its metadata in
@@ -304,6 +312,15 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		"bearer_methods_supported": ["header"]
 	}`, metadata.Body.String())
 	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
+
+	// A URL below the endpoint is a resource of its own: its challenge and
+	// its metadata name it (RFC 9728 §3.3).
+	narrowed := serve(t, discovering, http.MethodPost, mcp.Path+"/readonly")
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp/readonly"`,
+		narrowed.Header().Get("WWW-Authenticate"))
+	below := get(t, discovering, mcp.MetadataPath+"/readonly")
+	require.Equal(t, http.StatusOK, below.Code, below.Body.String())
+	assert.Contains(t, below.Body.String(), `"resource":"https://api.example.com/api/v1/mcp/readonly"`)
 
 	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
 }
@@ -469,6 +486,40 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 		forwarded.Header.Set("Cookie", "zitadel_session=tok")
 		mux.ServeHTTP(httptest.NewRecorder(), forwarded)
 		assert.Empty(t, found, "https leaves the loopback cookie unread at %s", path)
+	}
+}
+
+// The flow handlers read the browser's cookies only through
+// api.WithFlowCookies and api.WithBrowserSessionCookie: a chain without the
+// first refuses every flow but a new one, and without the second a signed-in
+// browser always gets the login page. The session cookie is read after
+// api.WithLoopbackSessionCookie gave a loopback cookie its canonical name.
+// Pinned so neither can drop out of the chain or move above it unnoticed.
+func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
+	t.Parallel()
+	var flow, session string
+	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
+		doubleServers(t, func(string) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				w.WriteHeader(http.StatusTeapot)
+			}
+		}),
+		idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
+		nil, nil, nil)
+	require.NoError(t, err)
+
+	// Under the prefix and at the root alias (ADR 077).
+	for _, path := range []string{"/api/v1/flows", "/flows"} {
+		flow, session = "", ""
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
+		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
+		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
+		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)
 	}
 }
 

@@ -472,7 +472,7 @@ describe("api", () => {
       it("refuses an operation only an end user's session authenticates", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.api("getMyUser");
+        const result = await app.api("updateMyUser");
 
         expect(result).toFailWith("E_VALIDATION");
         expect(app.envelopeOf(result)).toEqual({
@@ -482,9 +482,22 @@ describe("api", () => {
           source: "http://mock.zitadel.test",
           code: "E_VALIDATION",
           message:
-            "getMyUser is authenticated by an end user's session cookie, and the CLI holds a project secret",
+            "updateMyUser is authenticated by an end user's session cookie, and the CLI holds a project secret",
           hint: "Call it from the app it belongs to, through the SDK; the api ls command marks what the CLI can call.",
           next_commands: [expectedPublicCliCommand(`api ls --cwd ${app.path}`)],
+        });
+      });
+
+      it("refuses an operation that reads the person who calls it, which a project secret is not", async () => {
+        const app = await aSetUpApp();
+
+        const result = await app.api("getMyUser");
+
+        expect(result).toFailWith("E_VALIDATION");
+        expect(app.envelopeOf(result)).toMatchObject({
+          code: "E_VALIDATION",
+          message:
+            "getMyUser reads the person who calls it, authenticated by their session cookie or a token issued for them, and the CLI holds a project secret, which is no person",
         });
       });
 

@@ -62,6 +62,13 @@ properties:
       server itself. `none` is a CLI command that talks to no server;
       `unknown` is an address that is not a URL.
 
+  user_hash:
+    type: string
+    description: >-
+      The SHA-256 of the signed-in user's id, sent only by a CLI run that holds
+      a sign-in for its server. It lets the CLI's events be joined with the
+      console's events for the same person. Never the id itself.
+
   # Interface and location
   page:
     type: string
@@ -398,7 +405,14 @@ properties:
     description: Whether `setup` was given a dev port.
   preset:
     type: string
-    description: The authentication preset chosen.
+    description: >-
+      A fixed choice the command settled: setup's authentication preset, or
+      `application create`'s client kind (`web`, `spa` or `native`).
+  is_oauth_enabled_now:
+    type: boolean
+    description: >-
+      Whether `application create` turned the local OAuth authorization server
+      on in project config on this run (takes effect on deploy).
   use_case:
     type: string
     description: The use case chosen.
@@ -558,12 +572,12 @@ components:
         status: emitted
         trigger: A command finished.
         destinations: [mixpanel, vercel]
-        properties: [status, duration_ms]
+        properties: [status, duration_ms, user_hash]
       cli_command_failed:
         status: emitted
         trigger: A command failed.
         destinations: [mixpanel, vercel]
-        properties: [status, reason, exit_code, duration_ms]
+        properties: [status, reason, exit_code, duration_ms, user_hash]
       invitation_created:
         status: emitted
         trigger: >-
@@ -658,6 +672,7 @@ components:
       variable:resolve: [variable_count]
       api: [operation, is_paginated]
       claim: [claim_outcome, poll_count, browser_opened]
+      application:create: [preset, is_oauth_enabled_now]
     profile:
       trigger: >-
         An install's first run, then whenever what the profile says changes (a new

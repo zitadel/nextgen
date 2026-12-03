@@ -53,7 +53,9 @@ func (r refreshRun) refresh(t *testing.T, refreshToken string) (*http.Response, 
 
 // grant runs the authorization code flow for scope, with the person
 // accepting the consent, and returns the token endpoint's answer to the
-// code, with the scopes the consent screen showed.
+// code, with the scopes the consent screen showed. It asks with
+// prompt=consent, so the step shows in every run, which a consent an
+// earlier run remembered would skip.
 func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, consented []string) {
 	t.Helper()
 	query := url.Values{
@@ -61,6 +63,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		"redirect_uri":  {redirectOf(r.clientID)},
 		"response_type": {"code"},
 		"state":         {"state-of-the-client"},
+		"prompt":        {"consent"},
 	}
 	if scope != "" {
 		query.Set("scope", scope)
@@ -84,7 +87,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		if answer.Step.Complete != "" {
 			return answer, nil
 		}
-		return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+		return answer, flowCookieFrom(t, resp)
 	}
 	flow, cookie := step("/flows", map[string]any{"project_id": r.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"

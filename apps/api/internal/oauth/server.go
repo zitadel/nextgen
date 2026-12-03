@@ -9,6 +9,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
 
@@ -51,6 +52,9 @@ type Config struct {
 type Handlers struct {
 	Metadata *op.MetadataHandler
 	OP       http.Handler
+	// CLIClient serves the CLI's client document on the platform issuer.
+	// Nil, the server has no platform project.
+	CLIClient http.Handler
 }
 
 // server holds what the issuer middleware shares between the handlers.
@@ -99,10 +103,14 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
-	return &Handlers{Metadata: metadata, OP: opHandler}
+	handlers := &Handlers{Metadata: metadata, OP: opHandler}
+	if cfg.PlatformEnabled && cfg.PublicBase != nil {
+		handlers.CLIClient = cliClientDocument(CLIClientID(cfg.PublicBase))
+	}
+	return handlers
 }
 
 // Mount registers the handlers on mux, each through wrap. Every pattern is
@@ -115,6 +123,9 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	mux.Handle("/.well-known/", metadata)
 	mux.Handle(Prefix+"/{tenant}"+oidc.DiscoveryEndpoint, metadata)
 	mux.Handle(Prefix+oidc.DiscoveryEndpoint, metadata)
+	if h.CLIClient != nil {
+		mux.Handle(http.MethodGet+" "+Prefix+domain.CLIClientDocumentPath, wrap(h.CLIClient))
+	}
 	mux.Handle(Prefix+"/", wrap(h.OP))
 }
 

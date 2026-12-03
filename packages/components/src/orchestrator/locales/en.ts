@@ -125,16 +125,11 @@ export const en: Record<string, string> = {
   "consent.resource": "Asks for access to",
   "consent.scopes": "Permissions",
   "consent.no_scopes": "Nothing beyond signing you in.",
-  "consent.presets": "Quick choice",
-  "consent.preset.read_only": "Read only",
-  "consent.preset.everything": "Everything requested",
-  "consent.change": "Change",
-  "consent.granted": "{granted} of {requested} permissions",
-  "consent.granted.none": "No permissions",
-  "consent.granted.stay_connected": "Stay connected",
-  "consent.granted.view": "View: {groups}",
-  "consent.granted.edit": "Edit: {groups}",
-  "consent.granted.delete": "Delete: {groups}",
+  "consent.access.read": "View",
+  "consent.access.change": "Create and change",
+  "consent.access.delete": "Delete",
+  "consent.count": "{granted} of {requested}",
+  "consent.details": "Show details",
   "consent.required": "Tick at least one permission to allow, or deny.",
   "consent.offline_hint": "Untick it to sign in again each time access runs out.",
   "consent.scope.offline_access": "Stay connected until your session ends",
@@ -247,7 +242,7 @@ export const en: Record<string, string> = {
   // --- Passkey errors ---
   // Covers both user dismissal and any close the browser reports as
   // NotAllowedError — it fires for login and registration ceremonies alike.
-  "error.passkey_cancelled": "The passkey prompt was closed before completing.",
+  "error.passkey_cancelled": "Passkey authentication failed.",
   "error.passkey_timeout": "The passkey request timed out. Please try again.",
   // Neutral: the identifier may not be an email, and the account may have no
   // password.

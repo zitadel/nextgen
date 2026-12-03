@@ -114,6 +114,30 @@ func TestSearchEntries(t *testing.T) {
 		assert.Empty(t, entry.Subtitle)
 	})
 
+	t.Run("an application is titled by its name, its slug beneath", func(t *testing.T) {
+		t.Parallel()
+		entry := domain.ApplicationSearchEntry(&domain.Application{
+			ProjectID: "proj_1",
+			ID:        "app_1",
+			Slug:      "web-shop",
+			Document:  []byte(`{"slug":"web-shop","name":"Partner Portal"}`),
+		})
+		assert.Equal(t, domain.ResourceKindApplication, entry.Kind)
+		assert.Equal(t, "app_1", entry.Key)
+		assert.Equal(t, "app_1", entry.ResourceID)
+		assert.Equal(t, "Partner Portal", entry.Title)
+		assert.Equal(t, "web-shop", entry.Subtitle)
+		assert.Equal(t, []string{"web-shop", "Partner Portal"}, entry.Names)
+
+		entry = domain.ApplicationSearchEntry(&domain.Application{Slug: "web-shop", Document: []byte(`{`)})
+		assert.Equal(t, "web-shop", entry.Title)
+		assert.Empty(t, entry.Subtitle)
+
+		entry = domain.ApplicationSearchEntry(&domain.Application{Slug: "shop", Document: []byte(`{"name":"shop"}`)})
+		assert.Equal(t, "shop", entry.Title)
+		assert.Empty(t, entry.Subtitle, "a name that is the slug adds nothing beneath it")
+	})
+
 	t.Run("a flow definition carries the purposes it handles", func(t *testing.T) {
 		t.Parallel()
 		entry := domain.FlowDefinitionSearchEntry(&domain.FlowDefinition{

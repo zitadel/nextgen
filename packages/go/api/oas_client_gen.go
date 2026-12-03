@@ -139,6 +139,17 @@ type Invoker interface {
 	// `att.stale_challenge`: begin a new registration. An unknown or already-consumed registration ID
 	// answers `att.not_found`.
 	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
 	// POST /users/{user_id}/passkeys/registrations/{registration_id}
 	CompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error)
 	// CreateAuthAttempt invokes createAuthAttempt operation.
@@ -272,7 +283,7 @@ type Invoker interface {
 	// serves is the target: the project's newest primary deployment when it names a primary origin, or the
 	// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
 	// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-	// user schemas and branding. The resolved deployment is sealed into the `_zflow` cookie so later steps
+	// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
 	// keep the same configuration.
 	//
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
@@ -295,9 +306,16 @@ type Invoker interface {
 	// The response contains an `id` field, the flow handle. Use it as the path parameter for all
 	// subsequent `/flows/{flow_id}/submit` calls.
 	//
-	// The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing the flow's orchestration
-	// state (current step, collected data, history). The server is stateless between requests: all flow
-	// state lives in this cookie. The browser sends it automatically on subsequent requests.
+	// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
+	// orchestration state (current step, collected data, history). The server is stateless between
+	// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
+	// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
+	// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
+	// beyond that, and ends their flows.
+	//
+	// A flow for an authorization request can end as it starts: the step is terminal, with
+	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+	// `auth_request_id`.
 	//
 	// POST /flows
 	CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error)
@@ -354,6 +372,32 @@ type Invoker interface {
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
+	//
+	// Creates a personal access token for the signed-in person and returns it once, with its record.
+	//
+	// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+	// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+	// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+	// each call the person's grants at that moment decide, and an operation that names a scope the token
+	// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+	//
+	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
+	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	//
+	// Authenticate with a console session cookie, or an access token issued for the person with the scope
+	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
+	// minutes of a sign-in in that session; later it answers `403 tkn.pat_sign_in_required`, and the
+	// person signs in again. Neither creates one when its session signed in before the person's current
+	// password was set: after a password set, the person signs in again first. Created with an access
+	// token, the PAT holds no scope that token lacks, and its record names the token's client. A personal
+	// access token never creates another. The person must be homed in the platform project. Cookie
+	// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
+	// hash of its secret. Records an `auth.token.issued` event.
+	//
+	// POST /users/me/personal_access_tokens
+	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject invokes createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -472,6 +516,19 @@ type Invoker interface {
 	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 	// active is refused with `409 team.user_not_active`: reactivate the user first.
 	//
+	// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
+	// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
+	// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
+	// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
+	// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
+	// exception: on a deployment that names no operator, an admin of the platform project adds a member to
+	// such a team that has no active member ([ADR 054] §8), and the request's events carry
+	// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
+	// to manage.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
+	//
 	// POST /teams/{team_id}/memberships
 	CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser invokes createUser operation.
@@ -482,6 +539,10 @@ type Invoker interface {
 	// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 	// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 	// another user already holds is refused with `409`; send a different value.
+	//
+	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
+	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+	// it.
 	//
 	// POST /users
 	CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
@@ -495,6 +556,17 @@ type Invoker interface {
 	// Complete the ceremony with `POST /users/{user_id}/passkeys/registrations/{registration_id}` within
 	// five minutes, using the `registration_id` this response returns. Credentials already registered for
 	// the user are excluded automatically.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// POST /users/{user_id}/passkeys/registrations
 	CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
@@ -510,7 +582,18 @@ type Invoker interface {
 	//
 	// A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 	// leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-	// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+	// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+	// whose deactivation would deactivate the last active member of a team that owns a project is refused
+	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+	// the deployment's platform project, a team that owns the lifecycle of an active account is
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+	//
+	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
+	// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
+	// least the role it gives, or the call answers `403 team.permission_denied` with
+	// `details.details.reason` `target_holds_more`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
@@ -542,6 +625,15 @@ type Invoker interface {
 	// which names those projects: add another member to the team with `createTeamMembership`
 	// (`POST /teams/{team_id}/memberships`), then try again.
 	//
+	// Removing a member ends the roles the team gave them, so it is held to the rule of
+	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
+	// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
+	// `target_holds_more`), and from a team that owns a project only one of its active members or an
+	// operator removes a member (reason `owning_team_members_only`), both answering
+	// `403 team.permission_denied`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
 	// DELETE /teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser invokes deleteUser operation.
@@ -553,6 +645,17 @@ type Invoker interface {
 	// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
 	// user that exists in no project succeeds without changing anything. Deleting the last active member
 	// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
@@ -715,8 +818,12 @@ type Invoker interface {
 	// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 	// returns the updated cookie; fetch the step again to obtain its puzzle.
 	//
-	// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-	// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+	// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
+	// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
+	//
+	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+	// `rel.revoked`.
 	//
 	// GET /flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
@@ -785,6 +892,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession invokes getMySession operation.
@@ -822,6 +932,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema invokes getMyUserSchema operation.
@@ -829,6 +942,9 @@ type Invoker interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -969,6 +1085,9 @@ type Invoker interface {
 	// satisfy. `assurance_levels[]` may shrink over time as factor freshness windows expire, without the
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
+	//
+	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
+	// viewer or an editor of the project is refused.
 	//
 	// GET /sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
@@ -1120,12 +1239,32 @@ type Invoker interface {
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListMyConsents invokes listMyConsents operation.
+	//
+	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+	// client was offered.
+	//
+	// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+	// one that returns to a loopback address is asked each time, with the last answer ticked.
+	// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+	//
+	// With `project_id`, the consents are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/consents
+	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks invokes listMyIdentityLinks operation.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 	// provider's subject and claims, the data it asserts about the account, are never returned.
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
@@ -1137,8 +1276,21 @@ type Invoker interface {
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
+	// ListMyPersonalAccessTokens invokes listMyPersonalAccessTokens operation.
+	//
+	// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+	// included, paginated with `limit` and `page_token`. A record never holds the token.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens; a token needs the scope `personal_access_token.read`.
+	//
+	// GET /users/me/personal_access_tokens
+	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects invokes listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1147,8 +1299,8 @@ type Invoker interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1161,13 +1313,36 @@ type Invoker interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
+	// ListMySessions invokes listMySessions operation.
+	//
+	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+	// the IP address and user agent it began with.
+	//
+	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	//
+	// With `project_id`, the sessions are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/sessions
+	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams invokes listMyTeams operation.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
@@ -1517,7 +1692,8 @@ type Invoker interface {
 	// Returns a page of a project's sessions.
 	//
 	// Sessions of every lifecycle state are returned; each carries its `state`. Requires the
-	// `session.read` scope.
+	// `session.read` scope and the admin role on the project: each session records the IP and user agent
+	// its user signed in from, so a viewer or an editor is refused.
 	//
 	// POST /sessions/query
 	QuerySessions(ctx context.Context, request *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error)
@@ -1584,6 +1760,33 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeMyConsent invokes revokeMyConsent operation.
+	//
+	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	//
+	// The client is asked for consent again at its next sign-in. An access token it already holds stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+	// personal access token the user created through the client.
+	//
+	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
+	// consent: a token issued to a client does not, as it does not end a session either.
+	//
+	// DELETE /users/me/consents/{consent_id}
+	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
+	// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
+	//
+	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+	// from the next call on.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens, the one revoked included; a token needs the scope
+	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession invokes revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
@@ -1628,9 +1831,9 @@ type Invoker interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// This is the operator revoke path. It requires the `session.delete` scope on a project-bound
-	// credential. End-user sign-out with the session cookie is `DELETE /sessions/me` (`sessionCookie`
-	// scheme).
+	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
+	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
@@ -1675,6 +1878,36 @@ type Invoker interface {
 	//
 	// POST /deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RotateApplicationClientSecret invokes rotateApplicationClientSecret operation.
+	//
+	// Replaces the secret of one confidential client of an application and returns the new secret once.
+	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+	// `getApplication` (`GET /applications/{application_id}`) returns it.
+	//
+	// `previous_secrets` says what becomes of the secrets the client holds now:
+	//
+	//  - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+	//    secret authenticates the client. Every app that still sends an old one fails to sign its users in
+	//    until it has the new secret, so update it right after the call.
+	//  - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+	//    on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+	//    call with `revoke` ends it sooner.
+	//
+	// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+	// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+	// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+	// new secret; the one the lost answer held stops working as `previous_secrets` says.
+	//
+	// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+	// the client, and when its previous secrets end.
+	//
+	// An application a release declares keeps its client's secret in a variable, so the call refuses it
+	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+	// project in `project_id`.
+	//
+	// POST /applications/{application_id}/client_secret/rotate
+	RotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// Search invokes search operation.
 	//
 	// Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -1693,6 +1926,7 @@ type Invoker interface {
 	//  - `schema`: the `title` and the `objectType` of a user schema
 	//  - `flow_definition`: its name
 	//  - `idp`: the `slug` and the `display_name` of an identity provider connection
+	//  - `application`: the `slug` and the `name` of an application, at its newest revision
 	//
 	// A user matches from the start of a value. Every other type matches from the start of a name or of a
 	// word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
@@ -1702,14 +1936,15 @@ type Invoker interface {
 	// `project_id` names the project to search. Without it, a project secret searches its own project, and
 	// a console session searches the projects the person can act on: the ones `listMyProjects`
 	// (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-	// `more_projects` says the person can act on more than that; search one of the others by naming it. A
-	// caller with access to part of a project finds only what that access covers.
+	// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
+	// found. `more_projects` says the person can act on more than that; search one of the others by naming
+	// it. A caller with access to part of a project finds only what that access covers.
 	//
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// preview secret is refused, as on every management operation. An access token issued for a person
 	// also needs the read scope of each type it names in `types`, the one that type's own list names:
-	// `user.read`, `team.read`, `schema.read`, `flow_definition.read` or `idp.read`. Without one the
-	// request answers `403` `auth.scope_insufficient` and names the scope.
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
+	// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -1729,6 +1964,11 @@ type Invoker interface {
 	// password the project's password policy refuses answers `user.password_policy_violation`; send one
 	// that meets the policy.
 	//
+	// Setting the password of a person in the platform project also ends every personal access token of
+	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
+	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
+	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 	// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -1745,6 +1985,17 @@ type Invoker interface {
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
 	//  - `409 rel.revoked`: the release that serves the origin is revoked.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /users/{user_id}/password
 	SetUserPassword(ctx context.Context, request *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error)
@@ -1778,8 +2029,9 @@ type Invoker interface {
 	// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
 	// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 	//
-	// The response sets an updated encrypted `HttpOnly` cookie (`_zflow`) with the new flow state. The
-	// server is stateless: all orchestration state is carried in this cookie between requests.
+	// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
+	// it again with the new flow state. The server is stateless: all orchestration state is carried in
+	// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
 	//
 	// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
 	// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
@@ -1791,7 +2043,8 @@ type Invoker interface {
 	//
 	// Important: The `id` in the response may differ from the `id` used in the request. This happens when
 	// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-	// parent flow). Always use the `id` from the latest response for the next request.
+	// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
+	// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
 	//
 	// # Flow completion
 	//
@@ -1812,7 +2065,7 @@ type Invoker interface {
 	// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 	// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 	//
-	//  - The flow state does not change, but `_zflow` is re-sealed like on every response, so its
+	//  - The flow state does not change, but its cookie is re-sealed like on every response, so its
 	//    ten-minute window restarts at this submission; the external sign-in and the return must complete
 	//    within it.
 	//  - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
@@ -1826,8 +2079,9 @@ type Invoker interface {
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
 	//
-	// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-	// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+	// `rel.revoked`.
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
@@ -1879,6 +2133,18 @@ type Invoker interface {
 	//
 	// `dry_run` is a body field so that a server from before it refuses the request as malformed
 	// (`400 req.invalid`) instead of applying the patch.
+	//
+	// A change to the attribute a sign-in identifies the user by (the one the schema designates with
+	// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
+	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
+	// project, the caller must also hold, on every other project, at least each role the user holds there,
+	// and be a platform operator when the user is one. A caller who does not answers
+	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+	// more. On the reserved platform project only an operator changes another user's identifier (reason
+	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
+	// dry run answers the same.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PATCH /users/{user_id}
 	UpdateUser(ctx context.Context, request *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error)
@@ -2769,7 +3035,18 @@ func (c *Client) sendCompleteProjectClaim(ctx context.Context, request *Complete
 // `att.stale_challenge`: begin a new registration. An unknown or already-consumed registration ID
 // answers `att.not_found`.
 //
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform operator when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only an
+// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+// admins may, under the same check. A user of any other project is that project's to manage, whatever
+// it holds elsewhere, and a user's own account is theirs.
+//
 // POST /users/{user_id}/passkeys/registrations/{registration_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) CompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error) {
 	res, err := c.sendCompleteUserPasskeyRegistration(ctx, request, params)
 	return res, err
@@ -3610,7 +3887,7 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 // serves is the target: the project's newest primary deployment when it names a primary origin, or the
 // newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
 // project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the `_zflow` cookie so later steps
+// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
@@ -3633,9 +3910,16 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 // The response contains an `id` field, the flow handle. Use it as the path parameter for all
 // subsequent `/flows/{flow_id}/submit` calls.
 //
-// The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing the flow's orchestration
-// state (current step, collected data, history). The server is stateless between requests: all flow
-// state lives in this cookie. The browser sends it automatically on subsequent requests.
+// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
+// orchestration state (current step, collected data, history). The server is stateless between
+// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
+// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
+// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
+// beyond that, and ends their flows.
+//
+// A flow for an authorization request can end as it starts: the step is terminal, with
+// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+// `auth_request_id`.
 //
 // POST /flows
 func (c *Client) CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error) {
@@ -4092,6 +4376,163 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
+//
+// Creates a personal access token for the signed-in person and returns it once, with its record.
+//
+// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+// each call the person's grants at that moment decide, and an operation that names a scope the token
+// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+//
+// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
+// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+//
+// Authenticate with a console session cookie, or an access token issued for the person with the scope
+// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
+// minutes of a sign-in in that session; later it answers `403 tkn.pat_sign_in_required`, and the
+// person signs in again. Neither creates one when its session signed in before the person's current
+// password was set: after a password set, the person signs in again first. Created with an access
+// token, the PAT holds no scope that token lacks, and its record names the token's client. A personal
+// access token never creates another. The person must be homed in the platform project. Cookie
+// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
+// hash of its secret. Records an `auth.token.issued` event.
+//
+// POST /users/me/personal_access_tokens
+func (c *Client) CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error) {
+	res, err := c.sendCreateMyPersonalAccessToken(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (res CreateMyPersonalAccessTokenRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createMyPersonalAccessToken"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateMyPersonalAccessTokenOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/personal_access_tokens"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateMyPersonalAccessTokenRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateMyPersonalAccessTokenResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -4843,7 +5284,20 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
+// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
+// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
+// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
+// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
+// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
+// exception: on a deployment that names no operator, an admin of the platform project adds a member to
+// such a team that has no active member ([ADR 054] §8), and the request's events carry
+// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
+// to manage.
+//
 // POST /teams/{team_id}/memberships
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 func (c *Client) CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error) {
 	res, err := c.sendCreateTeamMembership(ctx, request, params)
 	return res, err
@@ -5006,6 +5460,10 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 // `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 // `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 // another user already holds is refused with `409`; send a different value.
+//
+// With `team_id`, the new user joins that team, which confers its roles: the team rule of
+// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+// it.
 //
 // POST /users
 func (c *Client) CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error) {
@@ -5192,7 +5650,18 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 // five minutes, using the `registration_id` this response returns. Credentials already registered for
 // the user are excluded automatically.
 //
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform operator when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only an
+// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+// admins may, under the same check. A user of any other project is that project's to manage, whatever
+// it holds elsewhere, and a user's own account is theirs.
+//
 // POST /users/{user_id}/passkeys/registrations
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error) {
 	res, err := c.sendCreateUserPasskeyRegistration(ctx, request, params)
 	return res, err
@@ -5347,9 +5816,20 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 //
 // A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 // leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+// whose deactivation would deactivate the last active member of a team that owns a project is refused
+// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+// the deployment's platform project, a team that owns the lifecycle of an active account is
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+//
+// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
+// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
+// least the role it gives, or the call answers `403 team.permission_denied` with
+// `details.details.reason` `target_holds_more`.
 //
 // DELETE /teams/{team_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error) {
 	res, err := c.sendDeactivateTeam(ctx, params)
 	return res, err
@@ -5665,7 +6145,16 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 // which names those projects: add another member to the team with `createTeamMembership`
 // (`POST /teams/{team_id}/memberships`), then try again.
 //
+// Removing a member ends the roles the team gave them, so it is held to the rule of
+// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
+// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
+// `target_holds_more`), and from a team that owns a project only one of its active members or an
+// operator removes a member (reason `owning_team_members_only`), both answering
+// `403 team.permission_denied`.
+//
 // DELETE /teams/{team_id}/memberships/{user_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error) {
 	res, err := c.sendDeleteTeamMembership(ctx, params)
 	return res, err
@@ -5839,7 +6328,18 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 // user that exists in no project succeeds without changing anything. Deleting the last active member
 // of a project's owning team returns 409 `proj.last_owner` and changes nothing.
 //
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform operator when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only an
+// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+// admins may, under the same check. A user of any other project is that project's to manage, whatever
+// it holds elsewhere, and a user's own account is theirs.
+//
 // DELETE /users/{user_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error) {
 	res, err := c.sendDeleteUser(ctx, params)
 	return res, err
@@ -7646,8 +8146,12 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 // minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 // returns the updated cookie; fetch the step again to obtain its puzzle.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
+// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
+//
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // GET /flows/{flow_id}
 func (c *Client) GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error) {
@@ -7718,22 +8222,6 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
-	}
-
-	stage = "EncodeCookieParams"
-	cookie := uri.NewCookieEncoder(r)
-	{
-		// Encode "_zflow" parameter.
-		cfg := uri.CookieParameterEncodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-
-		if err := cookie.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Zflow))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode cookie")
-		}
 	}
 
 	stage = "SendRequest"
@@ -8559,6 +9047,9 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
+// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/password
 func (c *Client) GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error) {
 	res, err := c.sendGetMyPasswordState(ctx, params)
@@ -8640,10 +9131,21 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyPasswordStateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyPasswordStateOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -8655,6 +9157,7 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -8989,6 +9492,9 @@ func (c *Client) sendGetMySessionCsrfToken(ctx context.Context, params GetMySess
 //
 // With `project_id`, the user is returned only when the session belongs to that project.
 //
+// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me
 func (c *Client) GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error) {
 	res, err := c.sendGetMyUser(ctx, params)
@@ -9070,10 +9576,21 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyUserOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -9085,6 +9602,7 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -9127,6 +9645,9 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 // Returns the schema that validates the signed-in user's own record.
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
+//
+// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/schema
 func (c *Client) GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error) {
@@ -9209,10 +9730,21 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyUserSchemaOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyUserSchemaOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -9224,6 +9756,7 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -10680,6 +11213,9 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 // satisfy. `assurance_levels[]` may shrink over time as factor freshness windows expire, without the
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
+//
+// A session is read by its own user, by an admin of its project and by the deployment's operators. A
+// viewer or an editor of the project is refused.
 //
 // GET /sessions/{session_id}
 func (c *Client) GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error) {
@@ -13390,12 +13926,215 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 	return result, nil
 }
 
+// ListMyConsents invokes listMyConsents operation.
+//
+// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+// client was offered.
+//
+// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+// one that returns to a loopback address is asked each time, with the last answer ticked.
+// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+//
+// With `project_id`, the consents are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
+//
+// GET /users/me/consents
+func (c *Client) ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error) {
+	res, err := c.sendListMyConsents(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsParams) (res ListMyConsentsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMyConsents"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/me/consents"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMyConsentsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/consents"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyConsentsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListMyConsentsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMyConsentsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListMyIdentityLinks invokes listMyIdentityLinks operation.
 //
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 // provider's subject and claims, the data it asserts about the account, are never returned.
 //
 // With `project_id`, the links are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/identity_links
 func (c *Client) ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error) {
@@ -13518,10 +14257,21 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyIdentityLinksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyIdentityLinksOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13533,6 +14283,7 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13577,6 +14328,9 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 // and when it was registered, never the credential itself.
 //
 // With `project_id`, the passkeys are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/passkeys
 func (c *Client) ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error) {
@@ -13699,10 +14453,21 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyPasskeysOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyPasskeysOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13714,6 +14479,7 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13751,6 +14517,179 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 	return result, nil
 }
 
+// ListMyPersonalAccessTokens invokes listMyPersonalAccessTokens operation.
+//
+// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+// included, paginated with `limit` and `page_token`. A record never holds the token.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens; a token needs the scope `personal_access_token.read`.
+//
+// GET /users/me/personal_access_tokens
+func (c *Client) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error) {
+	res, err := c.sendListMyPersonalAccessTokens(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (res ListMyPersonalAccessTokensRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMyPersonalAccessTokens"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMyPersonalAccessTokensOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/personal_access_tokens"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyPersonalAccessTokensOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListMyPersonalAccessTokensOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMyPersonalAccessTokensResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListMyProjects invokes listMyProjects operation.
 //
 // Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -13759,8 +14698,8 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // creation time, and paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the session is the caller and the grants are
-// the answer, so the list spans projects.
+// one project the calling credential is bound to. Here the person signed in is the caller and the
+// grants are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 // the server together with the grants, so it reaches every project the user can act on, however many
@@ -13772,6 +14711,9 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 // console signs in to, which holds the console's accounts rather than an application's users. A
 // deployment without one lists the same projects either way.
+//
+// A token issued for the person reads the projects too, when it carries `project.read`. A project
+// secret is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/projects
 func (c *Client) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error) {
@@ -13945,10 +14887,21 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyProjectsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyProjectsOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13960,6 +14913,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13997,11 +14951,214 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 	return result, nil
 }
 
+// ListMySessions invokes listMySessions operation.
+//
+// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+// the IP address and user agent it began with.
+//
+// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+//
+// With `project_id`, the sessions are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+// secret is no person: it is answered `401`, as a request without a credential.
+//
+// GET /users/me/sessions
+func (c *Client) ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error) {
+	res, err := c.sendListMySessions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMySessions(ctx context.Context, params ListMySessionsParams) (res ListMySessionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMySessions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/me/sessions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMySessionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/sessions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMySessionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListMySessionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMySessionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListMyTeams invokes listMyTeams operation.
 //
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/teams
 func (c *Client) ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error) {
@@ -14124,10 +15281,21 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyTeamsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyTeamsOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -14139,6 +15307,7 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -18015,7 +19184,8 @@ func (c *Client) sendQueryProjects(ctx context.Context, request *QueryProjectsRe
 // Returns a page of a project's sessions.
 //
 // Sessions of every lifecycle state are returned; each carries its `state`. Requires the
-// `session.read` scope.
+// `session.read` scope and the admin role on the project: each session records the IP and user agent
+// its user signed in from, so a viewer or an editor is refused.
 //
 // POST /sessions/query
 func (c *Client) QuerySessions(ctx context.Context, request *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error) {
@@ -18936,6 +20106,325 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 	return result, nil
 }
 
+// RevokeMyConsent invokes revokeMyConsent operation.
+//
+// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+//
+// The client is asked for consent again at its next sign-in. An access token it already holds stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+// personal access token the user created through the client.
+//
+// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
+// consent: a token issued to a client does not, as it does not end a session either.
+//
+// DELETE /users/me/consents/{consent_id}
+func (c *Client) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error) {
+	res, err := c.sendRevokeMyConsent(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (res RevokeMyConsentRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeMyConsent"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/consents/{consent_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeMyConsentOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/consents/"
+	{
+		// Encode "consent_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "consent_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ConsentID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeMyConsentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeMyConsentResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
+//
+// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+// from the next call on.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens, the one revoked included; a token needs the scope
+// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+//
+// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+func (c *Client) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error) {
+	res, err := c.sendRevokeMyPersonalAccessToken(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (res RevokeMyPersonalAccessTokenRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeMyPersonalAccessToken"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens/{personal_access_token_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeMyPersonalAccessTokenOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/personal_access_tokens/"
+	{
+		// Encode "personal_access_token_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "personal_access_token_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.PersonalAccessTokenID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RevokeMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeMyPersonalAccessTokenResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // RevokeMySession invokes revokeMySession operation.
 //
 // Revokes the caller's own session by deleting it, which signs the user out.
@@ -19273,9 +20762,9 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
-// This is the operator revoke path. It requires the `session.delete` scope on a project-bound
-// credential. End-user sign-out with the session cookie is `DELETE /sessions/me` (`sessionCookie`
-// scheme).
+// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
+// project and to the deployment's operators. End-user sign-out with the session cookie is
+// `DELETE /sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
@@ -19629,6 +21118,195 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 	return result, nil
 }
 
+// RotateApplicationClientSecret invokes rotateApplicationClientSecret operation.
+//
+// Replaces the secret of one confidential client of an application and returns the new secret once.
+// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+// `getApplication` (`GET /applications/{application_id}`) returns it.
+//
+// `previous_secrets` says what becomes of the secrets the client holds now:
+//
+//   - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+//     secret authenticates the client. Every app that still sends an old one fails to sign its users in
+//     until it has the new secret, so update it right after the call.
+//   - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+//     on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+//     call with `revoke` ends it sooner.
+//
+// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+// new secret; the one the lost answer held stops working as `previous_secrets` says.
+//
+// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+// the client, and when its previous secrets end.
+//
+// An application a release declares keeps its client's secret in a variable, so the call refuses it
+// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+// project in `project_id`.
+//
+// POST /applications/{application_id}/client_secret/rotate
+func (c *Client) RotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error) {
+	res, err := c.sendRotateApplicationClientSecret(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (res RotateApplicationClientSecretRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("rotateApplicationClientSecret"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/applications/{application_id}/client_secret/rotate"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RotateApplicationClientSecretOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/client_secret/rotate"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeRotateApplicationClientSecretRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RotateApplicationClientSecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRotateApplicationClientSecretResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // Search invokes search operation.
 //
 // Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -19647,6 +21325,7 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 //   - `schema`: the `title` and the `objectType` of a user schema
 //   - `flow_definition`: its name
 //   - `idp`: the `slug` and the `display_name` of an identity provider connection
+//   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
 // word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
@@ -19656,14 +21335,15 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 // `project_id` names the project to search. Without it, a project secret searches its own project, and
 // a console session searches the projects the person can act on: the ones `listMyProjects`
 // (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-// `more_projects` says the person can act on more than that; search one of the others by naming it. A
-// caller with access to part of a project finds only what that access covers.
+// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
+// found. `more_projects` says the person can act on more than that; search one of the others by naming
+// it. A caller with access to part of a project finds only what that access covers.
 //
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read` or `idp.read`. Without one the
-// request answers `403` `auth.scope_insufficient` and names the scope.
+// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
+// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -19838,6 +21518,11 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // password the project's password policy refuses answers `user.password_policy_violation`; send one
 // that meets the policy.
 //
+// Setting the password of a person in the platform project also ends every personal access token of
+// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
+// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
+// records it, with `reason` `password_set` and the `count` of tokens that ended.
+//
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
 // `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 // one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -19855,7 +21540,18 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 //     `zitadel deploy`.
 //   - `409 rel.revoked`: the release that serves the origin is revoked.
 //
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform operator when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only an
+// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+// admins may, under the same check. A user of any other project is that project's to manage, whatever
+// it holds elsewhere, and a user's own account is theirs.
+//
 // PUT /users/{user_id}/password
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) SetUserPassword(ctx context.Context, request *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error) {
 	res, err := c.sendSetUserPassword(ctx, request, params)
 	return res, err
@@ -20193,8 +21889,9 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
 // makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 //
-// The response sets an updated encrypted `HttpOnly` cookie (`_zflow`) with the new flow state. The
-// server is stateless: all orchestration state is carried in this cookie between requests.
+// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
+// it again with the new flow state. The server is stateless: all orchestration state is carried in
+// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
 //
 // Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
 // `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
@@ -20206,7 +21903,8 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 //
 // Important: The `id` in the response may differ from the `id` used in the request. This happens when
 // a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request.
+// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
+// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
 //
 // # Flow completion
 //
@@ -20227,7 +21925,7 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but `_zflow` is re-sealed like on every response, so its
+//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
 //     ten-minute window restarts at this submission; the external sign-in and the return must complete
 //     within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
@@ -20241,8 +21939,9 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // POST /flows/{flow_id}/submit
 func (c *Client) SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error) {
@@ -20342,22 +22041,6 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 			return nil
 		}); err != nil {
 			return res, errors.Wrap(err, "encode header")
-		}
-	}
-
-	stage = "EncodeCookieParams"
-	cookie := uri.NewCookieEncoder(r)
-	{
-		// Encode "_zflow" parameter.
-		cfg := uri.CookieParameterEncodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-
-		if err := cookie.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Zflow))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode cookie")
 		}
 	}
 
@@ -20880,7 +22563,19 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 // `dry_run` is a body field so that a server from before it refuses the request as malformed
 // (`400 req.invalid`) instead of applying the patch.
 //
+// A change to the attribute a sign-in identifies the user by (the one the schema designates with
+// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
+// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
+// project, the caller must also hold, on every other project, at least each role the user holds there,
+// and be a platform operator when the user is one. A caller who does not answers
+// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+// more. On the reserved platform project only an operator changes another user's identifier (reason
+// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
+// dry run answers the same.
+//
 // PATCH /users/{user_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) UpdateUser(ctx context.Context, request *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error) {
 	res, err := c.sendUpdateUser(ctx, request, params)
 	return res, err

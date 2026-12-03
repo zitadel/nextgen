@@ -124,7 +124,10 @@ func (s applicationStatements) CreateApplication(ctx context.Context, entity *do
 			return err
 		}
 		rsi := newResourceScopeStatements(tx)
-		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID))
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindApplication, entity.ProjectID, entity.ID)); err != nil {
+			return err
+		}
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 
@@ -163,7 +166,8 @@ func (s applicationStatements) ReviseApplication(ctx context.Context, entity *do
 		// Set last: a failed client insert rolls the revision back, so the
 		// entity keeps the revision that is still newest.
 		entity.UpdatedAt, entity.RevisionID, entity.Document = updatedAt, revisionID, document
-		return nil
+		// The revision's name is what search shows from now on.
+		return writeSearchEntry(ctx, tx, domain.ApplicationSearchEntry(entity))
 	})
 }
 

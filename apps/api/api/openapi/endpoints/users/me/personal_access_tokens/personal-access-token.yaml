@@ -1,0 +1,46 @@
+title: PersonalAccessToken
+description: |
+  A personal access token's record: what it is called, what it may be used
+  for and until when. It never holds the token itself.
+type: object
+required:
+  - id
+  - name
+  - scopes
+  - created_at
+  - expires_at
+properties:
+  id:
+    $ref: ../../../../components/schemas/personal-access-token-id.yaml
+  name:
+    type: string
+    description: The name its owner gave it, to tell it from their others.
+    example: Deploy from CI
+  scopes:
+    type: array
+    description: |
+      The scopes it may be used with. They cap what its owner's grants allow
+      and never grant anything themselves.
+    items:
+      type: string
+    example:
+      - project.read
+      - deployment.read
+  created_at:
+    type: string
+    format: date-time
+    description: When it was created.
+    example: '2026-12-02T10:00:00Z'
+  expires_at:
+    type: string
+    format: date-time
+    description: When it stops working. A token past this time is refused.
+    example: '2027-03-02T10:00:00Z'
+  client_id:
+    description: |
+      The OAuth client of the access token it was created with, such as the
+      CLI or an MCP client. Null when it was created from a console session.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://claude.ai/oauth/mcp-client-metadata

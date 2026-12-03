@@ -121,16 +121,11 @@ export const de: Locale = {
   "consent.resource": "Fragt Zugriff an auf",
   "consent.scopes": "Berechtigungen",
   "consent.no_scopes": "Nichts außer dich anzumelden.",
-  "consent.presets": "Schnellauswahl",
-  "consent.preset.read_only": "Nur lesen",
-  "consent.preset.everything": "Alles Angefragte",
-  "consent.change": "Ändern",
-  "consent.granted": "{granted} von {requested} Berechtigungen",
-  "consent.granted.none": "Keine Berechtigungen",
-  "consent.granted.stay_connected": "Verbunden bleiben",
-  "consent.granted.view": "Ansehen: {groups}",
-  "consent.granted.edit": "Bearbeiten: {groups}",
-  "consent.granted.delete": "Löschen: {groups}",
+  "consent.access.read": "Ansehen",
+  "consent.access.change": "Erstellen und ändern",
+  "consent.access.delete": "Löschen",
+  "consent.count": "{granted} von {requested}",
+  "consent.details": "Details anzeigen",
   "consent.required": "Wähle mindestens eine Berechtigung, um zu erlauben, oder lehne ab.",
   "consent.offline_hint":
     "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
@@ -228,7 +223,7 @@ export const de: Locale = {
   "passkey.pending.status": "Warten auf deinen Passkey…",
 
   // --- Passkey-Fehler ---
-  "error.passkey_cancelled": "Die Passkey-Abfrage wurde vorzeitig geschlossen.",
+  "error.passkey_cancelled": "Passkey-Authentifizierung fehlgeschlagen.",
   "error.passkey_timeout": "Die Passkey-Anfrage hat zu lange gedauert. Bitte versuche es erneut.",
   "error.passkey_not_registered":
     "Dieser Passkey ist nicht registriert. Bitte melde dich auf andere Weise an.",

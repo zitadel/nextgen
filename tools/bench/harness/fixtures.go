@@ -213,5 +213,8 @@ type originDoer struct {
 
 func (d originDoer) Do(r *http.Request) (*http.Response, error) {
 	r.Header.Set("Origin", d.origin)
+	if cookie, ok := FlowCookieFromRequest(r); ok {
+		r.AddCookie(cookie)
+	}
 	return d.client.Do(r)
 }

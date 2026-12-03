@@ -88,8 +88,8 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * also delegates focus, and after each step swap focus moves to the first
  * field so screen-reader and keyboard users land in a sensible spot.
  *
- * Session/state: the server is stateless between requests — a `_zflow`
- * HttpOnly cookie carries orchestration state. We always run with
+ * Session/state: the server is stateless between requests — each flow's
+ * HttpOnly `_zflow_{flow_id}` cookie carries orchestration state. We always run with
  * `credentials: "include"` (set in `api-client.ts`). The flow handle (`id`)
  * may rotate on pivots/pops; we re-read it from every response.
  *
@@ -1087,15 +1087,12 @@ export class ZitadelLogin extends ZitadelSurface {
           wire = await getCurrentStep(client, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the
-          // required cookie (400), the cookie names another flow (404), or
-          // the flow finished in another tab (410). This is still the
-          // sign-in page, and a startup error would leave it with no way
-          // forward, so start over. Logged so a host passing a wrong handle
-          // does not get a silent restart.
-          const gone =
-            error instanceof ApiError &&
-            (error.status === 400 || error.status === 404 || error.status === 410);
+          // the external sign-in, so the browser no longer sends the flow's
+          // cookie (404), or the flow finished in another tab (410). This is
+          // still the sign-in page, and a startup error would leave it with
+          // no way forward, so start over. Logged so a host passing a wrong
+          // handle does not get a silent restart.
+          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
           if (!gone) throw error;
           console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
         }
@@ -1750,9 +1747,10 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
     // attribute value instead of interpolating into a CSS selector.
-    for (const field of root.querySelectorAll<HTMLElement & { invalid?: boolean; error?: string }>(
-      "zl-field",
-    )) {
+    for (const field of this.fieldAtoms() as (FieldAtom & {
+      invalid?: boolean;
+      error?: string;
+    })[]) {
       if (field.getAttribute("name") !== fieldName || !field.invalid) continue;
       field.invalid = false;
       field.error = "";
@@ -2352,7 +2350,7 @@ export type LoginPreviewState = (typeof LOGIN_PREVIEW_STATES)[number];
  * without one renders it as `default`.
  */
 export function loginPreviewStatesFor(step: CreateFlow201Step): LoginPreviewState[] {
-  const flaggable = requiredFieldNames(step).length > 0;
+  const flaggable = fieldRuleErrorKeys(step, new Map()).length > 0;
   return LOGIN_PREVIEW_STATES.filter((state) => state !== "validation_error" || flaggable);
 }
 
@@ -2388,36 +2386,26 @@ function previewResponse(
   // banner.
   const error =
     state === "validation_error"
-      ? requiredFieldNames(base.step)
-          .map((name) => `error.${name}_required`)
-          .join("; ")
+      ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
 }
 
 /**
- * Names of the step's `required` fields. A checkbox always submits a real
- * boolean (`false` when unticked), so it is never required in this sense; a
- * must-accept boolean is enforced by the schema (`const: true`), not here.
- */
-function requiredFieldNames(step: CreateFlow201Step): string[] {
-  return (step.fields ?? [])
-    .filter((field) => field.type !== "checkbox" && field.required)
-    .map((field) => field.name);
-}
-
-/**
  * The error keys `values` earn against `step`'s required fields and length
  * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox not at all, since the server
- * applies no string rules to a boolean.
+ * judged only by `required`, and a checkbox only by whether the schema pins
+ * it to `const: true`, since the server applies no string rules to a boolean.
  */
 function fieldRuleErrorKeys(
   step: CreateFlow201Step,
   values: ReadonlyMap<string, string>,
 ): string[] {
   return (step.fields ?? []).flatMap((field) => {
-    if (field.type === "checkbox") return [];
+    if (field.type === "checkbox") {
+      const unticked = field.validation?.const === true && !values.get(field.name);
+      return unticked ? [`error.${field.name}_required`] : [];
+    }
     const value = values.get(field.name) ?? "";
     if (value === "") return field.required ? [`error.${field.name}_required`] : [];
     // A password is measured after NFC normalization, as the server and

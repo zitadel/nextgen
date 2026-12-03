@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -38,6 +40,10 @@ const (
 	// clients that encrypt their sign-in's properties into state, and raising
 	// it later breaks no client.
 	maxStateBytes = 2048
+	// maxLoginHintBytes bounds the login_hint a request stores. An
+	// identifier is an address, a phone number or a name, and none is
+	// longer than an address's 254 bytes.
+	maxLoginHintBytes = 254
 	// temporarilyUnavailable tells the client it may retry (RFC 6749
 	// §4.1.2.1). The library has no constructor for it.
 	temporarilyUnavailable = "temporarily_unavailable"
@@ -153,6 +159,9 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	}
 	issuer, _ := IssuerFromContext(ctx)
 	resource := r.Form.Get("resource")
+	if issuer.Platform {
+		resource = s.platformAPI.resourceOf(resource)
+	}
 	scopes, err := s.grantedScopes(issuer, resource, c)
 	if err != nil {
 		return nil, err
@@ -180,6 +189,9 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		Scopes:        scopes,
 		Resource:      resource,
 		CodeChallenge: req.CodeChallenge,
+		Prompt:        slices.DeleteFunc(slices.Clone([]string(req.Prompt)), func(prompt string) bool { return !slices.Contains(domain.AuthRequestPrompts, prompt) }),
+		MaxAge:        maxAge(req.MaxAge),
+		LoginHint:     loginHint(req.LoginHint),
 		Issuer:        issuer.URL.String(),
 		DeploymentID:  c.settings.DeploymentID,
 		ReleaseID:     c.settings.ReleaseID,
@@ -220,6 +232,37 @@ func withIssuerInRefusals(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(&refusalWriter{ResponseWriter: w, issuer: issuer.URL.String()}, r)
+	})
+}
+
+// withCrossSitePostAsGet answers an authorization request POSTed from
+// another site, or from a browser that does not say where from, with a 303
+// to the same request as a GET. A browser sends no SameSite=Lax cookie with
+// another site's POST, so the binding cookies it holds would go uncounted
+// and none would expire: maxBindingCookies would not hold. The top-level GET
+// that follows the 303 sends them. A POST from the issuer's own site sends
+// them already, and goes on.
+func withCrossSitePostAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		site := r.Header.Get("Sec-Fetch-Site")
+		if !ok || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, AuthorizePath) ||
+			site == "same-origin" || site == "same-site" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// The library would parse the form again and find it empty, and
+		// answer the query alone.
+		if err := r.ParseForm(); err != nil {
+			err := oidc.ErrInvalidRequest().WithDescription("error parsing form").WithParent(err)
+			keepError(r.Context(), err)
+			op.WriteError(w, r, err, nil)
+			return
+		}
+		// Form holds the query and the body, a parameter sent in both twice,
+		// so the GET refuses it as repeatedParameter does the POST.
+		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
 }
 
@@ -314,20 +357,6 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Any client but the project's own is asked for consent on every request
-	// (ADR 082 §8), so its prompt=consent asks for what it gets. The
-	// project's own client is asked none, and the request's prompt is not
-	// stored for the flow to read, so it cannot ask for one yet.
-	// TODO(#2795): store prompt, and show a first-party client's consent.
-	if c.firstParty && slices.Contains(req.Prompt, oidc.PromptConsent) {
-		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported for a first-party client yet")
-	}
-	// Silent sign-in does not exist yet, so a request that forbids a page
-	// cannot be answered without one.
-	// TODO(#2795): store prompt and decide this on POST /flow (ADR 081 §8).
-	if slices.Contains(req.Prompt, oidc.PromptNone) {
-		return oidc.ErrInteractionRequired().WithDescription("silent sign-in is not supported yet")
-	}
 	// PKCE is required of a public client, which has no secret to prove
 	// itself with, and optional for a confidential one (ADR 082 §2).
 	if c.public && req.CodeChallenge == "" {
@@ -348,14 +377,59 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	return nil
 }
 
+// maxAge is the request's max_age as a duration, nil for none. `prompt=login`
+// arrives as 0: the library sets it. A max_age too long to be a duration is
+// no limit.
+func maxAge(seconds *uint) *time.Duration {
+	if seconds == nil || *seconds > uint(math.MaxInt64/int64(time.Second)) {
+		return nil
+	}
+	return new(time.Duration(*seconds) * time.Second)
+}
+
+// loginHint is the request's login_hint, or "" when it is not one the server
+// stores: text every dialect holds, of at most maxLoginHintBytes. A hint
+// leaves the sign-in to the provider (OpenID Connect Core §3.1.2.1), so
+// another one is ignored rather than refused.
+func loginHint(hint string) string {
+	if !storable(hint) || len(hint) > maxLoginHintBytes {
+		return ""
+	}
+	return hint
+}
+
 // ProtectedAPI is an API an issuer's tokens may be issued for (RFC 8707).
 type ProtectedAPI struct {
 	// Identifiers are the values of `resource` that name the API. A token
 	// carries the one its request named as its audience.
 	Identifiers []string
+	// Narrowed are identifiers whose URLs below them name the same API, as
+	// a client connected to one of them names it: the MCP endpoint's
+	// /x/{sets} and /readonly. Such a resource is read as the identifier it
+	// is below, which its token carries as its audience: the URL narrows
+	// what a client is offered, and the scopes what the token allows.
+	Narrowed []string
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
+}
+
+// resourceOf is the resource a request names, as the issuer reads it: an
+// identifier of the API it names a URL below, or the resource itself. Only a
+// path of lowercase letters, digits, underscores, commas and slashes is
+// below one, which is what the URLs below the MCP endpoint are made of, so
+// no query, fragment or dot segment makes another resource read as the API.
+func (a *ProtectedAPI) resourceOf(requested string) string {
+	if a == nil {
+		return requested
+	}
+	for _, identifier := range a.Narrowed {
+		below, ok := strings.CutPrefix(requested, identifier+"/")
+		if ok && strings.Trim(below, "abcdefghijklmnopqrstuvwxyz0123456789_,/") == "" {
+			return identifier
+		}
+	}
+	return requested
 }
 
 // invalidTarget is RFC 8707 §2's error for a resource the server does not

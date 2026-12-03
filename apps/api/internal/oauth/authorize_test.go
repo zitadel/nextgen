@@ -12,11 +12,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 )
 
@@ -98,6 +100,7 @@ func TestAuthorizeReachesTheLoginPage(t *testing.T) {
 	tests := []struct {
 		name          string
 		method        string
+		site          string
 		set           map[string]string
 		wantChallenge string
 		wantState     string
@@ -111,17 +114,16 @@ func TestAuthorizeReachesTheLoginPage(t *testing.T) {
 		// Another cookie and a loopback binding cookie do not count.
 		{name: "at_cookie_limit", cookies: "session=1; _zauth_authreq_x=n; " + bindingCookieNames(10), wantExpired: []string{"__Host-_zauth_authreq_00"}},
 		{name: "over_cookie_limit", cookies: bindingCookieNames(12), wantExpired: []string{"__Host-_zauth_authreq_00", "__Host-_zauth_authreq_01", "__Host-_zauth_authreq_02"}},
-		// A browser sends no Lax cookie with another site's form POST, so the
-		// limit expires nothing there, however many the browser holds.
-		// TODO(#2795): close this gap.
-		{name: "cross_site_post", method: http.MethodPost},
+		// A POST from the issuer's own site sends the browser's Lax cookies.
+		{name: "same_origin_post", method: http.MethodPost, site: "same-origin", cookies: bindingCookieNames(10), wantExpired: []string{"__Host-_zauth_authreq_00"}},
+		{name: "same_site_post", method: http.MethodPost, site: "same-site"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			store := &authRequests{}
 			mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
-			headers := map[string]string{"X-Forwarded-Proto": "https", "Accept": "text/html", "Cookie": tt.cookies}
+			headers := map[string]string{"X-Forwarded-Proto": "https", "Accept": "text/html", "Cookie": tt.cookies, "Sec-Fetch-Site": tt.site}
 
 			rec := send(t, mux, cmp.Or(tt.method, http.MethodGet), authorizePath+authorizeQuery(tt.set), "app.example.com", headers)
 
@@ -165,6 +167,118 @@ func TestAuthorizeOnLoopback(t *testing.T) {
 	assert.Equal(t, "_zauth_authreq_1=nonce; Path=/; Max-Age=900; HttpOnly; SameSite=Lax", rec.Header().Get("Set-Cookie"))
 	require.Len(t, store.stored, 1)
 	assert.Equal(t, "http://127.0.0.1:3000/callback", store.stored[0].RedirectURI)
+}
+
+// A browser sends no Lax cookie with another site's POST, so the binding
+// limit could not count the ones it holds. Such a POST, or one whose browser
+// does not say where it came from, is sent back as the same request in a
+// GET, which stores nothing itself. The GET sends the cookies, and the limit
+// holds.
+func TestAuthorizeAnswersACrossSitePostWithAGet(t *testing.T) {
+	t.Parallel()
+	form := url.Values{"client_id": {"shop"}, "redirect_uri": {callback}, "response_type": {"code"}, "state": {"xyz"}}
+	tests := []struct {
+		name         string
+		host         string
+		headers      map[string]string
+		query        string
+		body         string
+		wantLocation string
+	}{
+		{
+			name:         "cross_site",
+			host:         "app.example.com",
+			headers:      map[string]string{"X-Forwarded-Proto": "https", "Sec-Fetch-Site": "cross-site"},
+			body:         form.Encode(),
+			wantLocation: "https://app.example.com/oauth/proj_123/authorize?" + form.Encode(),
+		},
+		{
+			name:         "from_nowhere_it_names",
+			host:         "app.example.com",
+			headers:      map[string]string{"X-Forwarded-Proto": "https"},
+			body:         form.Encode(),
+			wantLocation: "https://app.example.com/oauth/proj_123/authorize?" + form.Encode(),
+		},
+		{
+			name:         "through_the_sdk_proxy",
+			host:         "internal:8080",
+			headers:      proxied,
+			body:         form.Encode(),
+			wantLocation: "https://app.example.com" + httputil.ProxyPrefix + "/oauth/proj_123/authorize?" + form.Encode(),
+		},
+		// The GET refuses a parameter the POST sent in its body and its query.
+		{
+			name:         "query_and_body",
+			host:         "app.example.com",
+			headers:      map[string]string{"X-Forwarded-Proto": "https"},
+			query:        "?state=abc",
+			body:         form.Encode(),
+			wantLocation: "https://app.example.com/oauth/proj_123/authorize?client_id=shop&redirect_uri=" + url.QueryEscape(callback) + "&response_type=code&state=xyz&state=abc",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+
+			rec := postForm(t, mux, authorizePath+tt.query, tt.host, tt.headers, tt.body)
+
+			require.Equal(t, http.StatusSeeOther, rec.Code, rec.Body.String())
+			assert.Equal(t, tt.wantLocation, rec.Header().Get("Location"))
+			assert.Empty(t, rec.Header().Get("Set-Cookie"))
+			assert.Empty(t, store.stored)
+		})
+	}
+
+	t.Run("the_get_expires_the_oldest_binding", func(t *testing.T) {
+		t.Parallel()
+		store := &authRequests{}
+		mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+		headers := map[string]string{"X-Forwarded-Proto": "https", "Sec-Fetch-Site": "cross-site"}
+
+		post := postForm(t, mux, authorizePath, "app.example.com", headers, form.Encode())
+		require.Equal(t, http.StatusSeeOther, post.Code, post.Body.String())
+		location, err := url.Parse(post.Header().Get("Location"))
+		require.NoError(t, err)
+		headers["Cookie"] = bindingCookieNames(10)
+		get := send(t, mux, http.MethodGet, location.RequestURI(), location.Host, headers)
+
+		require.Equal(t, http.StatusFound, get.Code, get.Body.String())
+		assert.Equal(t, []string{
+			"__Host-_zauth_authreq_1=nonce; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Lax",
+			"__Host-_zauth_authreq_00=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+		}, get.Header().Values("Set-Cookie"))
+		require.Len(t, store.stored, 1)
+	})
+
+	t.Run("a_body_that_does_not_parse", func(t *testing.T) {
+		t.Parallel()
+		store := &authRequests{}
+		mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+		headers := map[string]string{"X-Forwarded-Proto": "https", "Sec-Fetch-Site": "cross-site"}
+
+		rec := postForm(t, mux, authorizePath, "app.example.com", headers, "state=%zz")
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+		assert.Empty(t, rec.Header().Get("Location"))
+		assert.Contains(t, rec.Body.String(), `"error":"invalid_request"`)
+		assert.Empty(t, store.stored)
+	})
+}
+
+// postForm POSTs body as a form to path.
+func postForm(t *testing.T, h http.Handler, path, host string, headers map[string]string, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Host = host
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for k, v := range headers {
+		r.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
 }
 
 // A request without a scope is accepted. Until the server serves the
@@ -344,7 +458,7 @@ func TestAuthorizeLogs(t *testing.T) {
 		wantCause string
 		wantLine  string
 	}{
-		{name: "refusal", set: map[string]string{"prompt": "none", "state": "secret-state"}, wantLevel: "INFO", wantLine: "auth request redirect"},
+		{name: "refusal", set: map[string]string{"response_mode": "fragment", "state": "secret-state"}, wantLevel: "INFO", wantLine: "auth request redirect"},
 		{name: "unknown_client", set: map[string]string{"client_id": "nobody"}, wantLevel: "INFO", wantCause: "unknown client"},
 		// The library refuses these itself, between the server's two checks.
 		{name: "unregistered_redirect_uri", set: map[string]string{"redirect_uri": "https://evil.example/callback"}, wantLevel: "INFO", wantCause: "redirect_uri is missing in the client configuration"},
@@ -427,8 +541,8 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 		{name: "state_not_utf8", set: map[string]string{"state": "xyz\xff"}, wantError: "invalid_request"},
 		{name: "state_too_long", set: map[string]string{"state": strings.Repeat("s", 2049)}, wantError: "invalid_request"},
 		{name: "no_authorization_code_grant", set: map[string]string{"client_id": "no-codes"}, wantError: "unauthorized_client"},
-		{name: "prompt_consent_of_a_first_party_client", set: map[string]string{"client_id": "own", "prompt": "login consent"}, wantError: "unauthorized_client"},
-		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantError: "interaction_required"},
+		// The library refuses it; alone, prompt=none reaches the login.
+		{name: "prompt_none_with_another", set: map[string]string{"prompt": "none login"}, wantError: "invalid_request"},
 		{name: "fragment_mode", set: map[string]string{"response_mode": "fragment"}, wantError: "invalid_request"},
 		{name: "request_object", set: map[string]string{"request": "eyJhbGciOiJub25lIn0.e30."}, wantError: "request_not_supported"},
 		{name: "request_uri", set: map[string]string{"request_uri": "https://app.example.com/request.jwt"}, wantError: "request_uri_not_supported"},
@@ -465,18 +579,64 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 	}
 }
 
-// A client that is not the project's own is asked for consent on every
-// request, so one that says prompt=consent is let through to the login.
-func TestAuthorizeTakesPromptConsentFromAClientThatIsAskedAnyway(t *testing.T) {
+// What a request asks of the sign-in is stored for the flow that answers it
+// (ADR 081 §8.5): the prompt values the server knows, max_age, which
+// prompt=login sets to 0, and login_hint. A hint the server does not store
+// is ignored, not refused.
+func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 	t.Parallel()
-	store := &authRequests{}
-	mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+	tests := []struct {
+		name          string
+		set           map[string]string
+		wantPrompt    []string
+		wantMaxAge    *time.Duration
+		wantLoginHint string
+	}{
+		{name: "nothing", set: map[string]string{}},
+		{
+			name:       "prompt_login_is_max_age_0",
+			set:        map[string]string{"prompt": "login"},
+			wantPrompt: []string{"login"},
+			wantMaxAge: new(time.Duration(0)),
+		},
+		// The login page answers it without a page, or refuses it.
+		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantPrompt: []string{"none"}},
+		{
+			name:       "an_unknown_prompt_is_dropped",
+			set:        map[string]string{"prompt": "create unheard_of select_account"},
+			wantPrompt: []string{"create", "select_account"},
+		},
+		{name: "max_age", set: map[string]string{"max_age": "300"}, wantMaxAge: new(5 * time.Minute)},
+		{name: "a_max_age_no_duration_holds_is_none", set: map[string]string{"max_age": "18446744073709551615"}},
+		{name: "login_hint", set: map[string]string{"login_hint": "alice@example.com"}, wantLoginHint: "alice@example.com"},
+		{name: "a_login_hint_too_long_is_ignored", set: map[string]string{"login_hint": strings.Repeat("a", 255)}},
+		{name: "a_login_hint_with_nul_is_ignored", set: map[string]string{"login_hint": "alice\x00"}},
+		// The project's own client is asked no consent unless the request
+		// says so, which the flow reads from the stored prompt.
+		{
+			name:       "prompt_consent_of_a_first_party_client",
+			set:        map[string]string{"client_id": "own", "prompt": "login consent"},
+			wantPrompt: []string{"login", "consent"},
+			wantMaxAge: new(time.Duration(0)),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
 
-	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"prompt": "login consent"}), "app.example.com", browser)
+			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(tt.set), "app.example.com", browser)
 
-	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
-	assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
-	require.Len(t, store.stored, 1)
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
+			require.Len(t, store.stored, 1)
+			stored := store.stored[0]
+			assert.Equal(t, tt.wantPrompt, stored.Prompt)
+			assert.Equal(t, tt.wantMaxAge, stored.MaxAge)
+			assert.Equal(t, tt.wantLoginHint, stored.LoginHint)
+		})
+	}
 }
 
 // bindingCookieNames is the Cookie header of a browser holding n binding
@@ -516,6 +676,7 @@ func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
 // platformAPI is the server's own API as the platform issuer signs for it.
 var platformAPI = &ProtectedAPI{
 	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},
+	Narrowed:    []string{"https://api.example.com/api/v1/mcp"},
 	Scopes:      func() ([]string, error) { return []string{"team.read", "user.read", "user.write"}, nil },
 }
 
@@ -531,8 +692,16 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 		resource   string
 		scope      string
 		wantScopes []string
+		// wantResource is what is stored, when it is not the resource asked.
+		wantResource string
 	}{
 		{name: "the API and two of its scopes", resource: "https://api.example.com/api/v1", scope: "user.read team.read", wantScopes: []string{"user.read", "team.read"}},
+		// A client connected to a URL below the MCP endpoint, which chooses
+		// its tool sets, names that URL: it is read as the endpoint.
+		{name: "a URL below the MCP endpoint", resource: "https://api.example.com/api/v1/mcp/x/users,teams/readonly", scope: "user.read",
+			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
+		{name: "the MCP endpoint's URL that reads only", resource: "https://api.example.com/api/v1/mcp/readonly", scope: "user.read",
+			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
 		{name: "the MCP endpoint", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
 		{name: "no scope", resource: "https://api.example.com/api/v1", wantScopes: []string{}},
 		{name: "a scope asked for twice", resource: "https://api.example.com/api/v1", scope: "user.read user.read", wantScopes: []string{"user.read"}},
@@ -548,7 +717,7 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 
 			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
 			require.Len(t, store.stored, 1, rec.Header().Get("Location"))
-			assert.Equal(t, tt.resource, store.stored[0].Resource)
+			assert.Equal(t, cmp.Or(tt.wantResource, tt.resource), store.stored[0].Resource)
 			assert.Equal(t, tt.wantScopes, store.stored[0].Scopes)
 			assert.Equal(t, "https://api.example.com/oauth", store.stored[0].Issuer)
 		})
@@ -678,6 +847,14 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			resource: "https://other.example.com/api/v1", wantError: "invalid_target"},
 		{name: "a path under the API's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1/users", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint with a query", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/x/users?a=b", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint that climbs out of it", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/../users", wantError: "invalid_target"},
+		{name: "a name that only starts like the MCP endpoint's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcpx", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint at a customer project's issuer", path: authorizePath, host: "app.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/readonly", wantError: "invalid_target"},
 		{name: "a customer project's issuer has no API yet", path: authorizePath, host: "app.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1", wantError: "invalid_target"},
 		{name: "a server that signs for no API", path: "/oauth/authorize", host: "api.example.com",
@@ -887,4 +1064,21 @@ func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 			assert.Equal(t, "nonce", BindingNonce(next, "authreq_1"))
 		})
 	}
+}
+
+// The request keeps its prompt for the flow, which shows the consent step on
+// prompt=consent even where a remembered consent would skip it (ADR 082,
+// amendment of 2026-12-02). Only the values OpenID Connect defines are kept.
+func TestAuthorizeStoresThePrompt(t *testing.T) {
+	t.Parallel()
+	store := &authRequests{}
+	mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI})
+
+	rec := send(t, mux, http.MethodGet, "/oauth/authorize"+authorizeQuery(map[string]string{
+		"resource": "https://api.example.com/api/v1", "scope": "user.read", "prompt": "login select_account",
+	}), "api.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	require.Len(t, store.stored, 1)
+	assert.Equal(t, []string{"login", "select_account"}, store.stored[0].Prompt)
 }

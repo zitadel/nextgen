@@ -80,11 +80,11 @@ func TestUserCreatePolicy(t *testing.T) {
 		step := mustSubmitOK(t, client, start.Response.ID, mustExtractZflow(t, switched.SetCookie), "submit", email)
 		require.Equal(t, "register-password", step.Response.Step.Name)
 		cookie := mustExtractZflow(t, step.SetCookie)
-		done, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+		done, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), cookie), &api.FlowSubmitRequest{
 			Action:     "submit",
 			Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
 			GateProofs: currentSignupProofs(t, client, start.Response.ID, cookie),
-		}, api.SubmitFlowStepParams{FlowID: start.Response.ID, Zflow: cookie})
+		}, api.SubmitFlowStepParams{FlowID: start.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 		assert.Equal(t, "done", done.(*api.FlowResponseHeaders).Response.Step.Name)

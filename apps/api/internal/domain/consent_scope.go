@@ -66,6 +66,14 @@ func ConsentPreselected(scope string) bool {
 	return access == ScopeAccessRead || access == ScopeAccessOffline
 }
 
+// ConsentRequired reports whether scope is granted only on the consent step,
+// even to a first-party client that is otherwise asked none: a scope that
+// hands the client a credential of the person's that outlives its grant
+// (ADR 095 §5).
+func ConsentRequired(scope string) bool {
+	return scope == ScopePersonalAccessTokenCreate
+}
+
 // ConsentGrant checks chosen, the scopes a person granted on the consent
 // step, against requested, the ones the request asked for, and returns them
 // in the request's order. chosen must be a subset of requested, and when the

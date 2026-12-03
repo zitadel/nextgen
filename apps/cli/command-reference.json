@@ -2021,6 +2021,208 @@
       ]
     },
     {
+      "id": "login",
+      "group": "Users and access",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as personal-access-token create, use it.",
+      "args": [],
+      "flags": [
+        {
+          "name": "no-open",
+          "description": "Print the sign-in link instead of opening a browser.",
+          "type": "boolean"
+        },
+        {
+          "name": "timeout",
+          "description": "Seconds to wait for the browser. Defaults to 300.",
+          "type": "option",
+          "min": 1
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "login"
+        },
+        {
+          "command": "login --server https://example.zitadel.cloud"
+        },
+        {
+          "command": "login --no-open"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token create",
+      "group": "Users and access",
+      "description": "Create a personal access token for a CI job or an agent, acting as you.\n\nThe token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "A name that tells this token from your others.",
+          "type": "option"
+        },
+        {
+          "name": "scope",
+          "description": "A scope the token may be used with; repeat it for several. At most what your sign-in holds.",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "expires-in",
+          "description": "Days until the token stops working, 1 to 90. Defaults to 30.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token create --name \"Deploy from CI\" --scope deployment.read --scope release.read"
+        },
+        {
+          "command": "personal-access-token create --name \"Nightly report\" --scope project.read --expires-in 7 --json"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token list",
+      "group": "Users and access",
+      "description": "List your personal access tokens, newest first. A token is never shown again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token list"
+        },
+        {
+          "command": "personal-access-token list --all --json"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token revoke",
+      "group": "Users and access",
+      "description": "Revoke one of your personal access tokens, so it stops working at once.",
+      "args": [
+        {
+          "name": "token_id",
+          "description": "The token to revoke, tkn_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the token without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token revoke"
+        },
+        {
+          "command": "personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force"
+        }
+      ]
+    },
+    {
+      "id": "logout",
+      "group": "Users and access",
+      "description": "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with personal-access-token revoke.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "logout"
+        },
+        {
+          "command": "logout --server https://example.zitadel.cloud"
+        }
+      ]
+    },
+    {
       "id": "auth-method passkey disable",
       "group": "Sign-in",
       "description": "Disable passkey sign-in for a user schema.",
@@ -3270,6 +3472,62 @@
       ]
     },
     {
+      "id": "application create",
+      "group": "Sign-in",
+      "description": "Declare a web Application and confidential Client in the project (then set the secret and deploy).",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "Product name for the Application.",
+          "type": "option"
+        },
+        {
+          "name": "preset",
+          "description": "Client kind (website backend; spa and native are coming soon).",
+          "type": "option",
+          "options": [
+            "web",
+            "spa",
+            "native"
+          ]
+        },
+        {
+          "name": "redirect-uri",
+          "description": "Sign-in callback URL (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "origin",
+          "description": "Allowed browser origin; spa only when available (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "application create --name \"Acme Dashboard\" --preset web --redirect-uri http://localhost:3000/auth/callback"
+        }
+      ]
+    },
+    {
       "id": "project get",
       "group": "Project settings",
       "description": "Get one project by id.",
@@ -3579,7 +3837,7 @@
       "flags": [
         {
           "name": "project",
-          "description": "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN in the process environment.",
+          "description": "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.",
           "type": "option"
         },
         {

@@ -2,6 +2,13 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The API reference (docs/design/build/turborepo.md, "Layout"): TypeDoc
+    // compiles what `build` compiles and writes dist/api-docs. Never cached,
+    // so every run prints its whole output.
+    "docs:api": {
+      "cache": false,
+      "dependsOn": ["build"]
+    },
     // The edge tests import this package's built dist. The middleware and
     // edge specs run the cases of @zitadel/server-sdk-contract, the client edge
     // spec those of @zitadel/client-sdk-contract; each typecheck edge puts that

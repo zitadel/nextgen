@@ -1298,6 +1298,33 @@ describe("a flow that answers an authorization request", () => {
     expect(next.redirect_uri).toBeUndefined();
   });
 
+  test("every response names the client that asks, as the server does", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: request.id,
+    });
+    const { id, next } = await signIn(request.id);
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+
+    const named = {
+      client_id: "client_reports",
+      name: "Acme Reports",
+      redirect_host: "reports.acme.example",
+      first_party: false,
+    };
+    expect(start.client).toEqual(named);
+    expect(next.client).toEqual(named);
+    expect(done.client).toEqual(named);
+    const plain = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    expect(plain.client).toBeUndefined();
+  });
+
   test("accepting ends in the client's redirect, with the code and the handoff", async () => {
     mock.openAuthRequest(request);
     const { id, next } = await signIn(request.id);
@@ -1603,6 +1630,117 @@ describe("a seeded session", () => {
     const response = await fetch("http://localhost/api/v1/sessions/me");
 
     expect(response.status).toBe(200);
+  });
+
+  /**
+   * Reads the CSRF token the session hands out, as a widget does before it signs out.
+   *
+   * @returns The token.
+   */
+  async function csrfToken(): Promise<string> {
+    const response = await fetch("http://localhost/api/v1/sessions/me/csrf");
+    const { csrf_token } = (await response.json()) as { csrf_token: string };
+    return csrf_token;
+  }
+
+  test("ends the session when the sign-out carries the CSRF token", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+
+    expect(signedOut.status).toBe(204);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(401);
+  });
+
+  test("answers the CSRF read without a session with the contract's 401", async () => {
+    const response = await fetch("http://localhost/api/v1/sessions/me/csrf");
+
+    expect(response.status).toBe(401);
+  });
+
+  test.each([
+    ["without a token", {}],
+    ["with another token", { "x-zitadel-csrf": "csrf_forged" }],
+  ])("refuses a sign-out %s and keeps the session", async (_title, headers) => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers,
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "auth.csrf_invalid" });
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+
+  test("refuses a sign-out of another project and keeps the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "sess.project_mismatch" });
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+
+  test("fails one sign-out as a network error, leaving the session, then signs out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    mock.failNextSignOutWithNetworkError();
+
+    const failed = fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    await expect(failed).rejects.toThrow(TypeError);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(signedOut.status).toBe(204);
+  });
+
+  test("refuses a sign-out with the token of an earlier sign-in", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const earlier = await csrfToken();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": earlier },
+    });
+
+    expect(refused.status).toBe(403);
+  });
+
+  test("answers one sign-out with the refusal it was given, then signs out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(refused.status).toBe(500);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(signedOut.status).toBe(204);
   });
 });
 
