@@ -44,6 +44,7 @@ export const NAV: readonly NavItem[] = [
       ),
     })),
   },
+  { kind: "link", label: "Pricing", href: links.pricing, id: "pricing" },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },
 ];

@@ -137,7 +137,11 @@ function MenuIcon() {
 // panel too, under its own button: its newest entries (Recent). Below a laptop one
 // menu holds the top level: every menu's groups under their headings, then
 // the links, and below sm the theme. The bar keeps its place (h-16).
-export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug }) {
+export function SiteHeader({
+  current,
+}: {
+  current?: "changelog" | "pricing" | "zitadel-v4" | FeatureSlug;
+}) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = NAV.flatMap((item) => (item.kind === "link" ? [item] : []));
   return (

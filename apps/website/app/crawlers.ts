@@ -40,6 +40,7 @@ export function sitemapXml(entries: Pick<Entry, "slug" | "date">[]): string {
     { path: "/changelog", lastmod: entries[0] && day(entries[0].date) },
     { path: "/choose-version", lastmod: UPDATED },
     { path: "/zitadel-v4" },
+    { path: "/pricing" },
     ...entries.map((entry) => ({ path: entryPath(entry.slug), lastmod: day(entry.date) })),
   ];
   return [

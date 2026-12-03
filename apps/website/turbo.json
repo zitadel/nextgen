@@ -39,6 +39,7 @@
         "$TURBO_ROOT$/.changeset/config.json",
         "$TURBO_ROOT$/apps/*/CHANGELOG.md",
         "$TURBO_ROOT$/packages/*/CHANGELOG.md",
+        "$TURBO_ROOT$/apps/cloud-functions/src/pricing/catalog.json",
         "$TURBO_ROOT$/apps/cli/package.json",
         "$TURBO_ROOT$/apps/server/package.json"
       ],

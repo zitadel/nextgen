@@ -26,6 +26,9 @@ export const links = {
   contact: "https://zitadel.com/contact",
   llms: "/llms.txt",
   changelog: "/changelog",
+  pricing: "/pricing",
+  // The console of the cloud this page is served from, where a team upgrades.
+  console: "/console/",
   chooseVersion: "/choose-version",
   github: "https://github.com/zitadel/nextgen",
   issues: "https://github.com/zitadel/nextgen/issues",
