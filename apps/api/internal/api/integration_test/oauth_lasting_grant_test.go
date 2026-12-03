@@ -17,10 +17,15 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// lastingGrant writes the grant a client holds for the person signed in to
-// session, as a code redeemed with offline_access writes it, and ends it
-// when the test does.
+// lastingGrant writes the grant a client the person consented to holds for
+// the person signed in to session, as a code redeemed with offline_access
+// writes it, and ends it when the test does.
 func lastingGrant(t *testing.T, session *domain.Session) *domain.RefreshGrant {
+	t.Helper()
+	return storedGrant(t, session, true)
+}
+
+func storedGrant(t *testing.T, session *domain.Session, lasting bool) *domain.RefreshGrant {
 	t.Helper()
 	require.NotNil(t, session.UserID)
 	stmts := harness.EnsureServiceDB(t).Statements()
@@ -30,6 +35,7 @@ func lastingGrant(t *testing.T, session *domain.Session) *domain.RefreshGrant {
 		ClientID:  "client_test_agent",
 		UserID:    *session.UserID,
 		SessionID: session.ID,
+		Lasting:   lasting,
 		ExpiresAt: time.Now().Add(domain.RefreshTokenTTL),
 	}
 	require.NoError(t, stmts.CreateRefreshGrant(t.Context(), grant))
@@ -38,10 +44,12 @@ func lastingGrant(t *testing.T, session *domain.Session) *domain.RefreshGrant {
 	return grant
 }
 
-// An access token a refresh issued stands on the client's grant, not on the
-// session the grant was given in (ADR 082, amendment of 2026-12-03): it
-// reaches what the person's token reaches after they signed out, ends when
-// the grant does, and is no sign-in for what needs one.
+// An access token a lasting grant's refresh issued stands on the client's
+// grant, not on the session the grant was given in (ADR 082, amendment of
+// 2026-12-03): it reaches what the person's token reaches after they signed
+// out, ends when the grant does, and is no sign-in for what needs one. A
+// session-bound grant's refresh issues tokens that name their session, as a
+// code exchange does (TestAccessTokenEndsWithItsSession).
 func TestAccessTokenStandsOnItsGrant(t *testing.T) {
 	t.Parallel()
 
@@ -84,8 +92,8 @@ func TestAccessTokenStandsOnItsGrant(t *testing.T) {
 		"its person is deactivated": func(t *testing.T, grant *domain.RefreshGrant) {
 			require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), grant.ProjectID, grant.UserID))
 		},
-		// The grant was given without a remembered consent, so only the
-		// password set's own floor ends it.
+		// Revoking the consent would end it too; a password set ends it
+		// whatever the consent.
 		"its person's password is set": func(t *testing.T, grant *domain.RefreshGrant) {
 			require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
 				ProjectID: grant.ProjectID,
@@ -111,6 +119,17 @@ func TestAccessTokenStandsOnItsGrant(t *testing.T) {
 			require.Equal(t, http.StatusUnauthorized, status, body)
 		})
 	}
+
+	// Only a lasting grant stands in for its session: a token that names a
+	// session-bound grant is refused, whatever the grant.
+	t.Run("a session-bound grant stands for no token", func(t *testing.T) {
+		t.Parallel()
+		_, session := personOn(t, harness.SeedProjectAdmin)
+		grant := storedGrant(t, session, false)
+
+		status, body := bearerCall(t, harness.GrantAccessToken(t, grant, helpers.APIAudience, "user.read"), http.MethodGet, "/users/me", "")
+		require.Equal(t, http.StatusUnauthorized, status, body)
+	})
 
 	// A personal access token outlives what created it, so it needs a
 	// sign-in in a session (ADR 095 §3, §5). A grant's token carries none,

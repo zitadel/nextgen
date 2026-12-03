@@ -1410,19 +1410,27 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-  `create` stands on the sign-in itself, so it works only in the five
-  minutes after `zitadel login`; once the CLI has renewed its sign-in, it is
-  refused (`tkn.pat_sign_in_required`). After the person's password is set,
-  their tokens stop working and `create` is refused the same way. Either
-  way: run `zitadel login`, then create the token right away.
+  The person consents to the CLI, so its sign-in outlives their browser
+  session and lasts until they revoke the CLI under their connected apps,
+  their password is set, or it goes two weeks unused. `create` stands on
+  the sign-in itself, so it works only in the five minutes after
+  `zitadel login`; once the CLI has renewed its sign-in, it is refused
+  (`tkn.pat_sign_in_required`). Where a server lists the CLI in
+  `oauth.first_party_clients`, the person is asked nothing, and the sign-in
+  ends with their browser session instead, and `create` works for as long
+  as that session lasts. After
+  the person's password is set, their tokens stop working and `create` is
+  refused the same way. Either way: run `zitadel login`, then create the
+  token right away.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.
 - `personal-access-token revoke <tkn_…>` stops a token at once. It is destructive: ask the
   person before you add `--force`.
 
 `zitadel logout` forgets the sign-in on this machine. The server cannot end
-the grant yet, so `data.revoked` is `false` and the refresh token lives until
-it expires. Personal access tokens are untouched: revoke them with
+the grant from the CLI yet, so `data.revoked` is `false` and the refresh
+token lives until it expires, two weeks after its last use; the person ends
+it at once by revoking the CLI under their connected apps. Personal access tokens are untouched: revoke them with
 `personal-access-token revoke`. An agent with no person to sign in uses a token the person
 created for it.
 

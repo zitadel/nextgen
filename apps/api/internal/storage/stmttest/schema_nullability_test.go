@@ -71,6 +71,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "client_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "user_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "session_id"})
+	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "lasting"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "created_at"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "expires_at"})
 	// The request's prompt; NULL when it sent none.

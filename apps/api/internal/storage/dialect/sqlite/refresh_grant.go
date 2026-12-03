@@ -11,15 +11,16 @@ import (
 )
 
 const (
-	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at`
+	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, lasting, created_at, expires_at`
 	createRefreshGrantStmt = `INSERT INTO refresh_grants` +
-		` (project_id, id, token_id, client_id, user_id, session_id, created_at, expires_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+		` (project_id, id, token_id, client_id, user_id, session_id, lasting, created_at, expires_at)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getRefreshGrantStmt    = `SELECT ` + refreshGrantColumns + ` FROM refresh_grants WHERE project_id = ? AND id = ?`
 	rotateRefreshGrantStmt = `UPDATE refresh_grants SET previous_token_id = token_id, token_id = ?, rotated_at = ?, expires_at = ?` +
 		` WHERE project_id = ? AND id = ? AND token_id = ?`
-	deleteRefreshGrantStmt        = `DELETE FROM refresh_grants WHERE project_id = ? AND id = ?`
-	deleteRefreshGrantsByUserStmt = `DELETE FROM refresh_grants WHERE project_id = ? AND user_id = ?`
+	deleteRefreshGrantStmt           = `DELETE FROM refresh_grants WHERE project_id = ? AND id = ?`
+	deleteRefreshGrantsBySessionStmt = `DELETE FROM refresh_grants WHERE project_id = ? AND session_id = ? AND lasting = 0`
+	deleteRefreshGrantsByUserStmt    = `DELETE FROM refresh_grants WHERE project_id = ? AND user_id = ?`
 )
 
 type refreshGrantStatements struct{ statement }
@@ -41,6 +42,7 @@ func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *d
 		grant.ClientID,
 		grant.UserID,
 		grant.SessionID,
+		grant.Lasting,
 		now,
 		grant.ExpiresAt.UnixNano(),
 	); err != nil {
@@ -89,6 +91,12 @@ func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectI
 	return wrapError(err)
 }
 
+// DeleteRefreshGrantsBySessionID implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error {
+	_, err := s.client.Exec(ctx, deleteRefreshGrantsBySessionStmt, projectID, sessionID)
+	return wrapError(err)
+}
+
 // DeleteRefreshGrantsByUserID implements [service.RefreshGrantStatements].
 func (s refreshGrantStatements) DeleteRefreshGrantsByUserID(ctx context.Context, projectID, userID string) (int64, error) {
 	return execAffected(ctx, s.client, deleteRefreshGrantsByUserStmt, projectID, userID)
@@ -111,6 +119,7 @@ func scanRefreshGrant(rows *sql.Rows) (*domain.RefreshGrant, error) {
 		&grant.ClientID,
 		&grant.UserID,
 		&grant.SessionID,
+		&grant.Lasting,
 		&createdNano,
 		&expiresNano,
 	); err != nil {

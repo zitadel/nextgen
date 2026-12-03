@@ -24,10 +24,11 @@ const AccessTokenType = "at+jwt"
 // unless it names a grant ([AccessTokenGrantClaim]).
 const AccessTokenSessionClaim = "sid"
 
-// AccessTokenGrantClaim names the refresh grant a token a refresh issued
-// stands on. The management API checks that grant, and not the session, on
-// every call: such a token ends when its grant does, and outlives the
-// session the grant was given in (ADR 082, amendment of 2026-12-03).
+// AccessTokenGrantClaim names the lasting refresh grant a token its refresh
+// issued stands on. The management API checks that grant, and not the
+// session, on every call: such a token ends when its grant does, and
+// outlives the session the grant was given in (ADR 082, amendment of
+// 2026-12-03). A session-bound grant's tokens name only their session.
 const AccessTokenGrantClaim = "grant_id"
 
 // AccessToken is a verified access token a client presents for a person.
@@ -234,7 +235,9 @@ func (v *accessTokenVerifier) grantActive(ctx context.Context, claims accessToke
 	if err != nil {
 		return false, verifierFault(err, "failed to read the token's grant")
 	}
-	if grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || !now.Before(grant.ExpiresAt) {
+	// Only a lasting grant's refresh names the grant; a session-bound grant
+	// never stands in for its session.
+	if !grant.Lasting || grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || !now.Before(grant.ExpiresAt) {
 		return false, nil
 	}
 	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)

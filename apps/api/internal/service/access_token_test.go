@@ -275,11 +275,13 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 	}
 }
 
-// A token a refresh issued names its grant, and stands on it: the verifier
-// checks, on every call, that the grant still stands for the token's subject
-// and client and that the subject is an active user. It never reads the
-// session the grant was given in (the mock fails a test that does), so the
-// token outlives that session (ADR 082, amendment of 2026-12-03).
+// A token a lasting grant's refresh issued names its grant, and stands on
+// it: the verifier checks, on every call, that the grant still stands for
+// the token's subject and client, that it is lasting, and that the subject
+// is an active user. It never reads the session the grant was given in (the
+// mock fails a test that does), so the token outlives that session (ADR 082,
+// amendment of 2026-12-03). A session-bound grant's tokens name no grant and
+// are verified against their session (TestAccessTokenVerifier_Verify).
 func TestAccessTokenVerifier_VerifyGrantBacked(t *testing.T) {
 	t.Parallel()
 	public, private, err := ed25519.GenerateKey(rand.Reader)
@@ -312,6 +314,7 @@ func TestAccessTokenVerifier_VerifyGrantBacked(t *testing.T) {
 			ClientID:  "client_1",
 			UserID:    "user_1",
 			SessionID: "session_ended",
+			Lasting:   true,
 			ExpiresAt: now.Add(domain.RefreshTokenTTL),
 		}
 		if change != nil {
@@ -344,6 +347,12 @@ func TestAccessTokenVerifier_VerifyGrantBacked(t *testing.T) {
 		{
 			name: "a grant of another client", claims: claims(nil),
 			grant: grant(func(g *domain.RefreshGrant) { g.ClientID = "client_2" }), wantErr: domain.ErrTokenRevoked(),
+		},
+		{
+			// Only a lasting grant's refresh names its grant: a session-bound
+			// grant never stands in for the session it ends with.
+			name: "a session-bound grant", claims: claims(nil),
+			grant: grant(func(g *domain.RefreshGrant) { g.Lasting = false }), wantErr: domain.ErrTokenRevoked(),
 		},
 		{
 			name: "a grant that expired", claims: claims(nil),

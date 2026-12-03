@@ -55,8 +55,8 @@ that presents the URL of its client ID metadata document as its client ID
 narrows admission where an issuer admits such clients at all, which today is
 the platform project's issuer only, and never switches off what holds for
 every such client: consent on each request, public addresses only for the
-fetch, and a grant that ends when the person revokes it or their password is
-set, whose tokens are no sign-in.
+fetch, and a grant that, consented to, ends when the person revokes that
+consent or their password is set, whose tokens are no sign-in.
 
 | | |
 |---|---|
@@ -71,4 +71,4 @@ set, whose tokens are no sign-in.
 | Platform project's policy | Built from the server's `oauth.client_document_hosts` and deployed with the platform's release at start (`platform.EnsureDeployed`). No host named deploys no policy |
 | Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
 | Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
-| Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the grant expires), and the consent step. Not gated: clients of the project's applications |
+| Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the grant ends), and the consent step. Not gated: clients of the project's applications |

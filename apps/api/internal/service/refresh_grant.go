@@ -40,10 +40,11 @@ type RefreshService interface {
 	// a rotation replaced gets the current one again for
 	// [domain.RefreshTokenReuseGrace]; any older token ends the grant and
 	// writes auth.token.revoked. A grant whose user is no longer active ends
-	// too. The session the grant was given in is not asked: a grant stands
-	// on its own (ADR 082, amendment of 2026-12-03), and the access token a
-	// refresh issues names the grant, which the API checks on every call
-	// ([AccessTokenVerifier]). Every refusal is [domain.ErrRefreshTokenInvalid],
+	// too, and so does a session-bound grant whose session is no longer
+	// active. A lasting grant does not ask its session (ADR 082, amendment
+	// of 2026-12-03): the access token its refresh issues names the grant,
+	// which the API checks on every call ([AccessTokenVerifier]), where a
+	// session-bound grant's names its session. Every refusal is [domain.ErrRefreshTokenInvalid],
 	// except a scope the grant does not hold, which is
 	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
@@ -182,11 +183,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if use == domain.RefreshUseReused || now.After(grant.ExpiresAt) {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
 		}
-		user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
+		stands, err := refreshGrantStands(ctx, stmts, grant, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		if user == nil {
+		if !stands.ok {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
 		}
 		// The grant keeps the scopes its API still defines, and this answer
@@ -212,7 +213,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			if next.TokenID, err = stmts.NewManagedID(string(domain.TokenPrefix)); err != nil {
 				return IssuedTokens{}, nil, err
 			}
-			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(now))
+			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(stands.session, now))
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok && attempt == 0 {
 				continue
 			}
@@ -224,15 +225,22 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		accessToken, tokenID, expiresIn, err := signAccessToken(stmts, signer, accessTokenGrant{
+		// A lasting grant's access token stands on the grant, a
+		// session-bound grant's on its session and ends with it.
+		issue := accessTokenGrant{
 			Issuer:    token.Issuer,
 			UserID:    token.UserID,
 			SessionID: token.SessionID,
-			GrantID:   grant.ID,
 			ClientID:  token.ClientID,
 			Resource:  token.Resource,
 			Scopes:    domain.APIScopes(answered),
-		}, now)
+		}
+		if grant.Lasting {
+			issue.GrantID = grant.ID
+		} else {
+			issue.NotAfter = stands.session.ExpiresAt
+		}
+		accessToken, tokenID, expiresIn, err := signAccessToken(stmts, signer, issue, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
@@ -245,8 +253,9 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 
 // startRefreshGrant stores a new grant for token and returns its first
 // refresh token, writing auth.token.issued for the grant. It sets the
-// token's grant and token ids.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, error) {
+// token's grant and token ids. A lasting grant outlives session, the one it
+// is given in; any other ends with it (ADR 082, amendment of 2026-12-03).
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, session *domain.Session, lasting bool, now time.Time) (string, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
 		return "", err
@@ -257,8 +266,12 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ClientID:  token.ClientID,
 		UserID:    token.UserID,
 		SessionID: token.SessionID,
-		ExpiresAt: refreshExpiry(now),
+		Lasting:   lasting,
 	}
+	if lasting {
+		session = nil
+	}
+	grant.ExpiresAt = refreshExpiry(session, now)
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
 		return "", err
 	}
@@ -288,10 +301,65 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 
 // refreshExpiry is when a grant that issues a refresh token at now ends
 // unless it is used again: after [domain.RefreshTokenTTL], an idle lifetime
-// each rotation starts anew. No session bounds it (ADR 082, amendment of
-// 2026-12-03).
-func refreshExpiry(now time.Time) time.Time {
-	return now.Add(domain.RefreshTokenTTL)
+// each rotation starts anew, or with session when that is sooner. A lasting
+// grant passes no session, and a session whose ExpiresAt is zero never
+// expires.
+func refreshExpiry(session *domain.Session, now time.Time) time.Time {
+	expiresAt := now.Add(domain.RefreshTokenTTL)
+	if session != nil && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
+		expiresAt = session.ExpiresAt
+	}
+	return expiresAt
+}
+
+// grantStanding is what refreshGrantStands found: whether the grant may be
+// refreshed, and for a session-bound grant the active session it stands on.
+type grantStanding struct {
+	ok      bool
+	session *domain.Session
+}
+
+// refreshGrantStands reports whether grant may still be refreshed: its user
+// is active and, for a session-bound grant, the session it was given in is
+// active and still the user's (ADR 082 §9). A lasting grant asks no session
+// (ADR 082, amendment of 2026-12-03).
+func refreshGrantStands(ctx context.Context, stmts AllStatements, grant *domain.RefreshGrant, now time.Time) (grantStanding, error) {
+	var session *domain.Session
+	if !grant.Lasting {
+		var err error
+		session, err = stmts.GetSessionByID(ctx, grant.ProjectID, grant.SessionID)
+		if errors.Is(err, domain.ErrSessionNotFound()) {
+			return grantStanding{}, nil
+		}
+		if err != nil {
+			return grantStanding{}, err
+		}
+		if !sessionCarries(session, grant.UserID, now) {
+			return grantStanding{}, nil
+		}
+	}
+	user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
+	if err != nil || user == nil {
+		return grantStanding{}, err
+	}
+	return grantStanding{ok: true, session: session}, nil
+}
+
+// consentStands reports whether a consent of userID for clientID and
+// resource is stored, expired or not: the record that lists the client's
+// grants to the person and lets them revoke the grants (listMyConsents,
+// revokeMyConsent). A grant that starts while one stands lasts (ADR 082,
+// amendment of 2026-12-03). A first-party client, which the consent step
+// skips, leaves none, and nor does an answer that was not remembered.
+func consentStands(ctx context.Context, stmts AllStatements, projectID, userID, clientID, resource string) (bool, error) {
+	_, err := stmts.GetConsent(ctx, projectID, userID, clientID, resource)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // endRefreshGrant deletes the grant and writes auth.token.revoked for it.

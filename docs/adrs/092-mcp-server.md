@@ -528,10 +528,13 @@ takes an access token the platform project's issuer signed for a person
   out means holds the person's account, not necessarily their work.
 - **The token ends with its session, or with its grant.** **Amended
   2026-12-03:** a token a code buys names the session it was issued in, and
-  the API checks that session on every call. One a refresh issues names the
-  client's grant, and the API checks that grant on every call instead: it
-  outlives a sign-out, and ends when the person revokes their consent, is
-  no longer active or has their password set
+  the API checks that session on every call; so does one a session-bound
+  grant's refresh issues. A grant the person consented to lasts, and the
+  tokens its refresh issues name the grant, which the API checks on every
+  call instead: they outlive a sign-out, and end when the person revokes
+  their consent, is no longer active or has their password set. A client
+  the person was never asked about leaves no consent to revoke, so its
+  grant ends with its session, as before
   ([ADR 082, amendment of 2026-12-03](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)).
 - **The issuer signs for the API.** An authorization request names the API
   with `resource` (RFC 8707) and asks for scopes the API's document declares;
@@ -679,10 +682,11 @@ takes an access token the platform project's issuer signed for a person
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
 - **A grant's lifetime as a setting.** Since
   [ADR 082's amendment of 2026-12-03](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)
-  a grant outlives the session it was given in, so a connected agent no
-  longer asks the person to sign in again every day: it lasts until it is
-  ended, or left unused for two weeks. An idle and an absolute lifetime
-  are policy topics, not settings yet.
+  a grant the person consented to outlives the session it was given in, so
+  a connected agent no longer asks the person to sign in again every day:
+  it lasts until it is ended, or left unused for two weeks. A first-party
+  client's grant still ends with its session. An idle and an absolute
+  lifetime are policy topics, not settings yet.
 - **Revoking a refresh token** (RFC 7009), and a list a person ends a
   grant from.
 

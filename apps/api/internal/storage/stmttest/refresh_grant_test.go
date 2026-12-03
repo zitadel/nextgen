@@ -37,9 +37,28 @@ func createRefreshGrantIn(t *testing.T, d dialect, projectID, sessionID, tokenID
 	return grant
 }
 
+// createLastingRefreshGrantIn stores a lasting grant, one that outlives the
+// session it was given in (ADR 082, amendment of 2026-12-03).
+func createLastingRefreshGrantIn(t *testing.T, d dialect, projectID, sessionID, tokenID string) domain.RefreshGrant {
+	t.Helper()
+	grant := domain.RefreshGrant{
+		ProjectID: projectID,
+		TokenID:   tokenID,
+		ClientID:  "client_1",
+		UserID:    refreshGrantUser,
+		SessionID: sessionID,
+		Lasting:   true,
+		ExpiresAt: authRequestNow().Add(time.Hour),
+	}
+	require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &grant))
+	return grant
+}
+
+// A grant reads back as it was stored, its kind included.
 func TestRefreshGrantStatements_CreateAndGet(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		grant := createRefreshGrant(t, d, "sess_1")
+		lasting := createLastingRefreshGrantIn(t, d, grant.ProjectID, "sess_1", "tkn_lasting")
 
 		assert.True(t, domain.PrefixRefreshGrant.Matches(grant.ID), "id %q is not refresh_-prefixed", grant.ID)
 		assert.WithinDuration(t, time.Now(), grant.CreatedAt, 5*time.Second)
@@ -47,6 +66,12 @@ func TestRefreshGrantStatements_CreateAndGet(t *testing.T) {
 		got, err := d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &grant, got, "no previous token before the first rotation")
+		assert.False(t, got.Lasting)
+
+		got, err = d.stmts.GetRefreshGrant(t.Context(), lasting.ProjectID, lasting.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &lasting, got)
+		assert.True(t, got.Lasting)
 	})
 }
 
@@ -140,12 +165,36 @@ func TestRefreshGrantStatements_Delete(t *testing.T) {
 	})
 }
 
-// A password set ends every grant of the person, whatever its client or
-// session, and no other person's; the count is what it ended.
+// Ending a session ends the session-bound grants given in it, and no other:
+// a lasting grant outlives it (ADR 082, amendment of 2026-12-03).
+func TestRefreshGrantStatements_DeleteBySessionID(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		first := createRefreshGrant(t, d, "sess_ended")
+		second := createRefreshGrantIn(t, d, first.ProjectID, "sess_ended", "tkn_second")
+		lasting := createLastingRefreshGrantIn(t, d, first.ProjectID, "sess_ended", "tkn_lasting")
+		other := createRefreshGrantIn(t, d, first.ProjectID, "sess_other", "tkn_other")
+
+		require.NoError(t, d.stmts.DeleteRefreshGrantsBySessionID(t.Context(), first.ProjectID, "sess_ended"))
+
+		for _, ended := range []domain.RefreshGrant{first, second} {
+			_, err := d.stmts.GetRefreshGrant(t.Context(), ended.ProjectID, ended.ID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		}
+		for name, kept := range map[string]domain.RefreshGrant{"lasting": lasting, "other session": other} {
+			_, err := d.stmts.GetRefreshGrant(t.Context(), kept.ProjectID, kept.ID)
+			assert.NoError(t, err, name)
+		}
+		require.NoError(t, d.stmts.DeleteRefreshGrantsBySessionID(t.Context(), first.ProjectID, "sess_unknown"), "a session without grants is no error")
+	})
+}
+
+// A password set ends every grant of the person, lasting or session-bound,
+// whatever its client or session, and no other person's; the count is what
+// it ended.
 func TestRefreshGrantStatements_DeleteByUserID(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		first := createRefreshGrant(t, d, "sess_1")
-		second := createRefreshGrantIn(t, d, first.ProjectID, "sess_2", "tkn_second")
+		second := createLastingRefreshGrantIn(t, d, first.ProjectID, "sess_2", "tkn_second")
 
 		const otherUser = "user_refresh_grant_other"
 		schemaURL := "https://example.com/schemas/test-user"

@@ -212,7 +212,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		grant, err := stmts.GetRefreshGrant(t.Context(), f.project.ID, second.GrantID)
 		require.NoError(t, err)
 		require.NoError(t, stmts.DeleteRefreshGrant(t.Context(), f.project.ID, grant.ID))
-		aged := &domain.RefreshGrant{ProjectID: grant.ProjectID, ID: grant.ID, TokenID: grant.PreviousTokenID, ClientID: grant.ClientID, UserID: grant.UserID, SessionID: grant.SessionID, ExpiresAt: grant.ExpiresAt}
+		aged := &domain.RefreshGrant{ProjectID: grant.ProjectID, ID: grant.ID, TokenID: grant.PreviousTokenID, ClientID: grant.ClientID, UserID: grant.UserID, SessionID: grant.SessionID, Lasting: grant.Lasting, ExpiresAt: grant.ExpiresAt}
 		require.NoError(t, stmts.CreateRefreshGrant(t.Context(), aged))
 		require.NoError(t, stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, grant.PreviousTokenID, grant.TokenID,
 			time.Now().Add(-2*domain.RefreshTokenReuseGrace), grant.ExpiresAt))
@@ -223,14 +223,23 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		assert.Error(t, err, "the grant is gone")
 	})
 
-	// A grant stands on its own, as a person's grant to a third-party app
-	// does: signing out ends the browser's session and leaves the client
-	// connected (ADR 082, amendment of 2026-12-03).
-	t.Run("the grant outlives a sign-out of the session it was given in", func(t *testing.T) {
+	stored := func(t *testing.T, token *domain.RefreshToken) *domain.RefreshGrant {
+		t.Helper()
+		grant, err := harness.EnsureServiceDB(t).Statements().GetRefreshGrant(t.Context(), f.project.ID, token.GrantID)
+		require.NoError(t, err)
+		return grant
+	}
+
+	// A grant the person consented to stands on its own, as a person's grant
+	// to a third-party app does: they see it among their consents and revoke
+	// it there, and signing out ends the browser's session and leaves the
+	// client connected (ADR 082, amendment of 2026-12-03).
+	t.Run("a consented client's grant outlives a sign-out of the session it was given in", func(t *testing.T) {
 		t.Parallel()
 		tokens, _ := keeper.grant(t, "offline_access")
 		refreshToken := refreshTokenOf(t, tokens)
 		grant := opened(t, refreshToken)
+		assert.True(t, stored(t, grant).Lasting, "the person's consent stood when the grant started")
 
 		require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: f.project.ID, SessionID: grant.SessionID}))
 
@@ -240,7 +249,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
 	})
 
-	t.Run("the grant outlives the session it was given in expiring", func(t *testing.T) {
+	t.Run("a consented client's grant outlives the session it was given in expiring", func(t *testing.T) {
 		t.Parallel()
 		brief := refreshRun{f: f, clientID: signInKeeperClient, sessionTTL: 3 * time.Second}
 		tokens, _ := brief.grant(t, "offline_access")
@@ -253,6 +262,69 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 
 		resp, renewed := brief.refresh(t, refreshToken)
 		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+	})
+
+	// A client the person was never asked about leaves no consent to list
+	// or revoke: the project's own, which the consent step does not
+	// remember. Its grant ends with the session it was given in, as the
+	// person's other ways of ending it are signing out and the session
+	// running out (ADR 082 §9, amendment of 2026-12-03).
+	t.Run("a first-party client's grant ends with a sign-out of the session it was given in", func(t *testing.T) {
+		t.Parallel()
+		own := refreshRun{f: f, clientID: signInOwnKeeperClient}
+		tokens, _ := own.grant(t, "offline_access")
+		refreshToken := refreshTokenOf(t, tokens)
+		grant := opened(t, refreshToken)
+		assert.False(t, stored(t, grant).Lasting, "no consent of the person stood when the grant started")
+		resp, renewed := own.refresh(t, refreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+		refreshToken = refreshTokenOf(t, renewed)
+
+		require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: f.project.ID, SessionID: grant.SessionID}))
+
+		resp, body := own.refresh(t, refreshToken)
+		requireInvalidGrant(t, resp, body)
+		_, err := harness.EnsureServiceDB(t).Statements().GetRefreshGrant(t.Context(), f.project.ID, grant.GrantID)
+		assert.Error(t, err, "the sign-out deleted the grant")
+	})
+
+	t.Run("a first-party client's grant ends with the session it was given in expiring", func(t *testing.T) {
+		t.Parallel()
+		brief := refreshRun{f: f, clientID: signInOwnKeeperClient, sessionTTL: 3 * time.Second}
+		tokens, _ := brief.grant(t, "offline_access")
+		refreshToken := refreshTokenOf(t, tokens)
+		grant := opened(t, refreshToken)
+		assert.False(t, stored(t, grant).Lasting)
+		require.Eventually(t, func() bool {
+			session, err := harness.EnsureServiceDB(t).Statements().GetSessionByID(t.Context(), f.project.ID, grant.SessionID)
+			return err == nil && session.State() == domain.SessionStateExpired
+		}, 15*time.Second, 200*time.Millisecond, "the session expires")
+
+		resp, body := brief.refresh(t, refreshToken)
+		requireInvalidGrant(t, resp, body)
+	})
+
+	// A new password is what a person sets when they fear someone else got
+	// in: it ends every grant of theirs, lasting or session-bound.
+	t.Run("a password set ends both kinds of grant", func(t *testing.T) {
+		t.Parallel()
+		// A person of their own: the fixture's is shared with the other runs.
+		own := newSignInFixture(t)
+		consented := refreshRun{f: own, clientID: signInKeeperClient}
+		firstParty := refreshRun{f: own, clientID: signInOwnKeeperClient}
+		consentedTokens, _ := consented.grant(t, "offline_access")
+		firstPartyTokens, _ := firstParty.grant(t, "offline_access")
+
+		require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: own.project.ID,
+			UserID:    own.userID,
+			Password:  "A new passw0rd, after a scare!",
+		}))
+
+		resp, body := consented.refresh(t, refreshTokenOf(t, consentedTokens))
+		requireInvalidGrant(t, resp, body)
+		resp, body = firstParty.refresh(t, refreshTokenOf(t, firstPartyTokens))
+		requireInvalidGrant(t, resp, body)
 	})
 
 	t.Run("the grant ends when its person is deactivated", func(t *testing.T) {

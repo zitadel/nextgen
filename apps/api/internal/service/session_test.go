@@ -831,3 +831,37 @@ func TestSessionService_List_ValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// A sign-out deletes the session, its tokens and the session-bound grants
+// given in it, in one transaction. Which grants are session-bound is the
+// statement's to decide: a lasting one outlives the session (ADR 082,
+// amendment of 2026-12-03; stmttest TestRefreshGrantStatements).
+func TestSessionService_DeleteEndsTheSessionBoundGrants(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	for _, tt := range []struct {
+		name     string
+		grantErr error
+		wantErr  error
+	}{
+		{name: "ended"},
+		{name: "grants_not_ended", grantErr: boom, wantErr: domain.ErrInternal(nil)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			svc, stmts := newMockedSessionService(t, nil, sessionConfigForTest())
+			stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(activeSession(new("user_1")), nil)
+			stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_1").Return(nil)
+			stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_1").Return(nil)
+			stmts.EXPECT().DeleteRefreshGrantsBySessionID(gomock.Any(), "proj_1", "sess_1").Return(tt.grantErr)
+
+			err := svc.Delete(t.Context(), service.DeleteSessionInput{ProjectID: "proj_1", SessionID: "sess_1"})
+
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
+}

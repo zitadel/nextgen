@@ -218,8 +218,9 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		}
 		// `offline_access` asks for the refresh token; the access token
 		// carries the API's scopes. This first access token stands on the
-		// session that just signed in, and ends with it; the ones a refresh
-		// issues stand on the grant (ADR 082, amendment of 2026-12-03).
+		// session that just signed in, and ends with it; those a lasting
+		// grant's refresh issues stand on the grant (ADR 082, amendment of
+		// 2026-12-03).
 		scopes := domain.APIScopes(request.Scopes)
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
@@ -236,6 +237,13 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		}
 		issued.Scopes = request.Scopes
 		if slices.Contains(request.Scopes, oidc.ScopeOfflineAccess) {
+			// The grant lasts when the person approved the client and can
+			// see and revoke that approval: a consent of theirs for it
+			// stands. Otherwise it ends with the session.
+			lasting, err := consentStands(ctx, stmts, request.ProjectID, request.UserID, request.ClientID, request.Resource)
+			if err != nil {
+				return err
+			}
 			issued.RefreshToken, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
 				ProjectID: request.ProjectID,
 				ClientID:  request.ClientID,
@@ -244,7 +252,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, now)
+			}, session, lasting, now)
 			if err != nil {
 				return err
 			}

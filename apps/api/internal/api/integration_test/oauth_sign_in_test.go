@@ -33,6 +33,10 @@ const (
 	signInPartnerClient = "partner"
 	// signInKeeperClient is a partner's client that may refresh.
 	signInKeeperClient = "keeper"
+	// signInOwnKeeperClient is the project's own client that may refresh:
+	// first-party, so no consent of the person is remembered for it, and
+	// its grant ends with the session (ADR 082, amendment of 2026-12-03).
+	signInOwnKeeperClient = "own-keeper"
 )
 
 // signInIssuerOrigin is the origin the requests' issuer is on, one of the
@@ -102,10 +106,13 @@ func newSignInFixture(t *testing.T) signInFixture {
 	own.FirstParty = api.NewOptBool(true)
 	keeper := webClient(signInKeeperClient, signInKeeperClient)
 	keeper.GrantTypes = append(keeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
+	ownKeeper := webClient(signInOwnKeeperClient, signInOwnKeeperClient)
+	ownKeeper.FirstParty = api.NewOptBool(true)
+	ownKeeper.GrantTypes = append(ownKeeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
 	application, err := f.client.PublishApplication(t.Context(), &api.CreateApplicationRequest{Application: api.Application{
 		Slug:    "reports",
 		Name:    "Acme Reports",
-		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient), keeper},
+		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient), keeper, ownKeeper},
 	}}, api.PublishApplicationParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.PublishApplicationCreated{}, application, helpers.MustMarshal(t, application))
@@ -212,7 +219,7 @@ func (f signInFixture) clientOf(clientID string) *flowClient {
 		ApplicationID: f.applicationID,
 		Name:          "Acme Reports",
 		RedirectHost:  clientID + ".example.com",
-		FirstParty:    clientID == signInOwnClient,
+		FirstParty:    clientID == signInOwnClient || clientID == signInOwnKeeperClient,
 	}
 }
 
