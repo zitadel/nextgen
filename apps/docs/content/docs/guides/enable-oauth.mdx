@@ -11,6 +11,7 @@ The authorization server's issuer is your app's own address, for example `https:
 
 - **An app set up with `zitadel setup`**, on a server SDK: Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start or Qwik Router. Run the commands in that directory. The dev proxies the CLI writes for single-page apps do not forward the OAuth paths yet ([zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560)).
 - **A primary origin for every URL that serves the issuer.** Only a project's primary origins get an issuer; a preview origin never does. `zitadel setup` registers your dev URL as one. `npx @zitadel/cli@latest origin list` shows each origin's `kind`, and `origin add <url> --kind primary` adds one ([Origins and previews](/docs/concepts/origins-and-previews)).
+- **A server that runs the authorization server.** It is off unless the server starts with `oauth.enabled` (`NEXTGEN_OAUTH_ENABLED=true`, [Configuration](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md)). Without it the console shows **Off on this server** in place of each origin's issuer URL, and every OAuth path answers `404`.
 - **Your project ID**, for the check at the end. Setup writes it to `.env.local` as `ZITADEL_PROJECT_ID`.
 
 ## Turn it on
@@ -76,15 +77,29 @@ Use your app's origin in place of `http://localhost:3000`. It answers with the m
   "authorization_endpoint": "http://localhost:3000/__nextgen/oauth/<project-id>/authorize",
   "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
   "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
+  "scopes_supported": ["offline_access"],
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
-  "grant_types_supported": ["authorization_code"],
-  "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+  "grant_types_supported": ["authorization_code", "refresh_token"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
   "code_challenge_methods_supported": ["S256"]
 }
 ```
 
 `<zitadel-url>` is your Zitadel server's public URL: a client calls the token endpoint there directly, not through your app.
+
+## What your users are asked
+
+A client that is not your project's own shows your users a consent step after they sign in: which client asks, where the answer goes, and each scope it wants. Reading and staying connected start ticked; every change and delete takes a deliberate tick.
+
+Zitadel remembers each answer, per user, client and API, for 90 days after the user last answered:
+
+- A client whose answer goes to an `https` host, or that authenticates with a secret, skips the step when the user already answered for every scope it asks. Its code carries only the scopes the user granted.
+- A client that holds no secret and returns to an address on the user's device, such as a command-line tool, sees the step every time, ticked as the user last answered, except that a scope that deletes starts unticked. Any program on the user's device could present that client.
+- A new scope, a changed client document, a request with `prompt=consent`, or a scope whose operation returns a credential (such as one that creates a client secret or a personal access token) shows the step again. A scope the user left unticked is not issued; the client asks for it with `prompt=consent`.
+- A password set for a user by someone else, with `setUserPassword`, ends all of that user's consents, and each client asks again.
+
+A signed-in user lists their consents with `listMyConsents` (`GET /users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`), from their session. A token issued for the user with `user.read` can list them too. Revoking ends the client's refresh tokens, and the client asks again at its next sign-in.
 
 ## Turn it off
 

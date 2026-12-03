@@ -32,7 +32,7 @@ post:
     - Grants
   security:
     - oauth2:
-        - project.write
+        - grant.create
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml

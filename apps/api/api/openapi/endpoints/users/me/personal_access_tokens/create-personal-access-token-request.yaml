@@ -1,0 +1,39 @@
+title: CreatePersonalAccessTokenRequest
+type: object
+additionalProperties: false
+required:
+  - name
+  - scopes
+  - expires_at
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: A name that tells this token from your others, 1–200 characters.
+    example: Deploy from CI
+  scopes:
+    type: array
+    minItems: 1
+    maxItems: 100
+    uniqueItems: true
+    description: |
+      The scopes the token may be used with, one or more. Each must be a
+      scope an access token issued for a person can be used with: the ones
+      the MCP endpoint's metadata lists in `scopes_supported`, except
+      `personal_access_token.create`. Created with an access token, it holds
+      no scope that token was not issued with.
+    items:
+      type: string
+      minLength: 1
+      maxLength: 100
+    example:
+      - project.read
+      - deployment.read
+  expires_at:
+    type: string
+    format: date-time
+    description: |
+      When the token stops working: in the future, and at most 90 days from
+      now. It cannot be extended later.
+    example: '2027-03-02T10:00:00Z'

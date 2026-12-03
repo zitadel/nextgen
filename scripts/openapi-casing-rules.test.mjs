@@ -144,3 +144,65 @@ test("every verb the operationId rule allows is one the spec uses", async () => 
     "allowed verbs no operation uses",
   );
 });
+
+// Operations that remove and still name a `.write` scope, each with the reason
+// its gate gives (apps/api/internal/api/authz_contract_internal_test.go). An
+// entry is a decision, and the test below fails one that is no longer needed.
+const REMOVALS_ON_A_WRITE_SCOPE = {
+  deleteVariable:
+    "a null in setVariables removes a variable under variable.write, and whoever may overwrite a value can already destroy it",
+  removeProjectPreview: "ends a preview early and keeps its deployments in the history",
+  revokeRelease: "marks the release revoked and keeps it",
+};
+
+test("an operation that removes names its resource's own `.delete` scope", async () => {
+  // `write` never implies `delete` (docs/design/api/system-permission-catalog.md).
+  // What removes is what the gate contract's removalVerb says: a DELETE, or a
+  // name that opens with delete, remove, revoke or cancel. Its resource is the
+  // one the operations beside it name: those on its path and on its collection.
+  const spec = JSON.parse(
+    await readFile(repoFile("apps/api/api/openapi/bundled/openapi.json"), "utf8"),
+  );
+  const operations = Object.entries(spec.paths).flatMap(([path, item]) =>
+    ["get", "put", "post", "delete", "patch"]
+      .filter((method) => item[method])
+      .map((method) => ({
+        path,
+        method,
+        id: item[method].operationId,
+        scopes: item[method].security?.find((requirement) => requirement.oauth2)?.oauth2,
+      })),
+  );
+  // The collection a path belongs to: the path without the action it ends in
+  // and without the id that follows the collection's name.
+  const collection = (path) => path.replace(/\/(remove|revoke)$/, "").replace(/\/\{[^/]+\}$/, "");
+  const resource = (scope) => scope.slice(0, scope.lastIndexOf("."));
+  const removes = (op) =>
+    op.method === "delete" || /^(delete|remove|revoke|cancel)([A-Z]|$)/.test(op.id);
+  const ownDelete = (op) => {
+    const beside = operations.filter(
+      (other) =>
+        other.id !== op.id && other.scopes && collection(other.path) === collection(op.path),
+    );
+    const resources = new Set(beside.flatMap((other) => other.scopes.map(resource)));
+    return op.scopes.some((scope) => scope.endsWith(".delete") && resources.has(resource(scope)));
+  };
+
+  const removals = operations.filter((op) => op.scopes && removes(op));
+  assert.ok(removals.length > 0, "found no operation that removes: the bundled document is stale");
+  assert.deepEqual(
+    removals
+      .filter((op) => !(op.id in REMOVALS_ON_A_WRITE_SCOPE) && !ownDelete(op))
+      .map((op) => `${op.id}: ${op.scopes.join(", ")}`),
+    [],
+    "operations that remove without their resource's own `.delete` scope",
+  );
+  assert.deepEqual(
+    Object.keys(REMOVALS_ON_A_WRITE_SCOPE).filter((id) => {
+      const op = removals.find((removal) => removal.id === id);
+      return !op || ownDelete(op);
+    }),
+    [],
+    "exceptions that name no removal, or one that names its `.delete` scope by now",
+  );
+});

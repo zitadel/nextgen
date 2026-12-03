@@ -139,6 +139,33 @@ func TestEmit_CopiesRequestIDFromMiddleware(t *testing.T) {
 	require.Equal(t, json.RawMessage("{}"), cap.last.Metadata)
 }
 
+// The OAuth endpoints authenticate no bearer, so an event they write names
+// its client itself; an emit that names none keeps the request's.
+func TestEmit_NamesTheClientTheEventBelongsTo(t *testing.T) {
+	t.Parallel()
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1", ClientID: "app_request"})
+
+	cap := &insertEventCapture{}
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenIssued,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  "proj_1",
+		EntityType: "token",
+		EntityID:   "tok_1",
+		ClientID:   "https://client.example/client.json",
+	}))
+	require.Equal(t, "https://client.example/client.json", cap.last.ClientID)
+
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeUserUpdated,
+		Category:   domain.EventCategoryEntity,
+		ProjectID:  "proj_1",
+		EntityType: "user",
+		EntityID:   "user_1",
+	}))
+	require.Equal(t, "app_request", cap.last.ClientID)
+}
+
 // TestEmit_LandsInTheChangedProject pins ADR 053 §8: a session acting on
 // another project records the change in that project, not in its own.
 func TestEmit_LandsInTheChangedProject(t *testing.T) {

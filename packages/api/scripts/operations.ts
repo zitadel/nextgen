@@ -27,6 +27,10 @@ type Operation = {
   responses?: Record<string, Media>;
   "x-zitadel-cli"?: unknown;
   "x-zitadel-destructive"?: unknown;
+  "x-zitadel-read-only"?: unknown;
+  "x-zitadel-plane"?: unknown;
+  "x-zitadel-returns-secret"?: unknown;
+  "x-zitadel-self"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -67,7 +71,7 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     tag: operation.tags?.[0] ?? "",
     // The spec declares no document-wide requirement: every operation says how
     // it is authenticated, and one that says nothing needs nothing.
-    auth: authentication(operation.security ?? []),
+    auth: authentication(operation.security ?? [], operation["x-zitadel-self"] === true),
     parameters,
     body: body ? (body.required === true ? "required" : "optional") : null,
     paging: paging(
@@ -78,15 +82,45 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     cli: typeof operation["x-zitadel-cli"] === "string" ? operation["x-zitadel-cli"] : null,
     // Every DELETE removes something; any other method says so itself.
     destructive: method === "delete" || operation["x-zitadel-destructive"] === true,
+    // Every GET only reads; a POST that searches or evaluates says so itself.
+    readOnly: method === "get" || operation["x-zitadel-read-only"] === true,
+    plane: plane(operation),
+    returnsSecret: operation["x-zitadel-returns-secret"] === true,
   };
 }
 
-/** How an operation is authenticated, in the docs' vocabulary (apps/docs/lib/sdk-sample.ts). */
-function authentication(requirements: Record<string, unknown>[]) {
+/**
+ * The plane an operation says it belongs to (`x-zitadel-plane`). Only `app` is
+ * said: an operation that says nothing belongs to whoever its credential
+ * admits. Any other value is a typo, which fails the generation.
+ */
+function plane(operation: Operation): "app" | null {
+  const value = operation["x-zitadel-plane"];
+  if (value === undefined) {
+    return null;
+  }
+  if (value !== "app") {
+    throw new Error(
+      `${operation.operationId} sets x-zitadel-plane to ${JSON.stringify(value)}; the only value is "app"`,
+    );
+  }
+  return "app";
+}
+
+/**
+ * How an operation is authenticated, in the docs' vocabulary
+ * (apps/docs/lib/sdk-sample.ts). A person's own operation (`x-zitadel-self`)
+ * that takes a bearer takes a token issued for the person, never a project
+ * secret, which is no person.
+ */
+function authentication(requirements: Record<string, unknown>[], self: boolean) {
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
     return "none";
   }
-  return requirements.some((item) => "oauth2" in item) ? "secret" : "session";
+  if (!requirements.some((item) => "oauth2" in item)) {
+    return "session";
+  }
+  return self ? "person" : "secret";
 }
 
 /** The JSON schema of the first 2xx response, if it has one. */
@@ -260,9 +294,11 @@ export type ApiOperation = Readonly<{
   tag: string;
   /**
    * What authenticates it: a project secret as the bearer (\`secret\`), only an
-   * end user's session cookie (\`session\`), or nothing (\`none\`).
+   * end user's session cookie (\`session\`), the person it reads, by their
+   * session cookie or a token issued for them and never a project secret
+   * (\`person\`, \`x-zitadel-self\`), or nothing (\`none\`).
    */
-  auth: "secret" | "session" | "none";
+  auth: "secret" | "person" | "session" | "none";
   parameters: readonly ApiParameter[];
   /** Whether it takes a JSON body, and whether the body is required. */
   body: "required" | "optional" | null;
@@ -278,6 +314,22 @@ export type ApiOperation = Readonly<{
    * any other operation that sets \`x-zitadel-destructive\`.
    */
   destructive: boolean;
+  /**
+   * Whether it changes nothing: every \`GET\`, and a \`POST\` that searches or
+   * evaluates and sets \`x-zitadel-read-only\`.
+   */
+  readOnly: boolean;
+  /**
+   * \`app\` for an operation an application's backend calls while one of its
+   * users signs in (\`x-zitadel-plane\`), which an operator has no use for.
+   * \`null\` for every other operation.
+   */
+  plane: "app" | null;
+  /**
+   * Whether its response carries a credential the server shows once or that
+   * signs a caller in (\`x-zitadel-returns-secret\`).
+   */
+  returnsSecret: boolean;
 }>;
 
 /** Every operation of the API, in the order the spec declares them. */

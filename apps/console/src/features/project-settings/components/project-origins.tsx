@@ -1,4 +1,4 @@
-import { EllipsisVertical, Plus } from "lucide-react";
+import { EllipsisVertical, ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -25,6 +25,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
 import { describeError } from "@/lib/api-error";
 import { KIND_LABEL } from "@/features/deployments/deployment";
+import {
+  type IssuerLoss,
+  IssuerLossAlert,
+} from "@/features/deployments/components/issuer-loss-alert";
+import { OAuthStatusBadge } from "@/features/deployments/components/oauth-status-badge";
+import { type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
+import type { OriginIssuersRead } from "@/features/project-settings/api";
+import { isOAuthServerEnabled } from "@/runtime/runtime";
 
 type Origin = Awaited<ReturnType<typeof api.getProject>>["origins"][number];
 type OriginKind = Origin["kind"];
@@ -63,16 +71,26 @@ const KIND_HINT: Record<OriginKind, string> = {
  * the form sends what was typed and shows the refusal's own message inline
  * (ADR 030), so the console never forks the validation.
  *
+ * **A primary origin says what it answers as an OAuth issuer**: the issuer URL
+ * the SDK proxy serves and its metadata while the live deployment serves the
+ * origin with OAuth on, otherwise Off or No live deployment, and Off on this
+ * server while the server runs without OAuth at all. The setting is
+ * the release's, so nothing here changes it; an edit or a remove that ends an
+ * issuer says so before it is confirmed. A preview origin is never an issuer.
+ *
  * **An empty list is a state, not a gap.** The API admits only loopback origins
  * until the first pattern is added, so the line in place of the rows says so.
  */
 export function ProjectOrigins({
   projectId,
   origins,
+  issuers,
   onChanged,
 }: {
   projectId: string;
   origins: Origin[];
+  /** What the primary origins answer as issuers. */
+  issuers: OriginIssuersRead;
   /** Called after an origin was added, changed or removed, to reload the page's data. */
   onChanged: () => void;
 }) {
@@ -96,6 +114,13 @@ export function ProjectOrigins({
               key={origin.pattern}
               projectId={projectId}
               origin={origin}
+              issuer={
+                origin.kind !== "primary" || issuers === "platform"
+                  ? undefined
+                  : issuers === "unreadable"
+                    ? { state: isOAuthServerEnabled() ? "unknown" : "server_off" }
+                    : originIssuer(issuers, origin.pattern)
+              }
               last={rows.length === 1}
               onChanged={onChanged}
             />
@@ -136,11 +161,14 @@ function sortOrigins(origins: Origin[]): Origin[] {
 function OriginRow({
   projectId,
   origin,
+  issuer,
   last,
   onChanged,
 }: {
   projectId: string;
   origin: Origin;
+  /** What a primary origin answers as an issuer; `undefined` for a preview and on the platform project. */
+  issuer: OriginIssuer | undefined;
   /** Whether this is the project's only origin. */
   last: boolean;
   onChanged: () => void;
@@ -150,41 +178,46 @@ function OriginRow({
   const isPattern = origin.pattern.includes("*");
 
   return (
-    <DetailRow align="center" label={KIND_LABEL[origin.kind]}>
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {isPattern ? (
-            // The link's icon and gap as a spacer, so the text keeps the
-            // linked rows' column.
-            <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-foreground">
-              <span aria-hidden className="size-3 shrink-0" />
-              <span className="truncate">{origin.pattern}</span>
-            </span>
-          ) : (
-            <OriginLink
-              origin={origin.pattern}
-              className="text-sm font-normal text-foreground"
-              iconClassName="text-muted-foreground"
-            />
-          )}
-          <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
+    // With an issuer line under it, the label sits on the URL's line.
+    <DetailRow align={issuer ? "control" : "center"} label={KIND_LABEL[origin.kind]}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {isPattern ? (
+              // The link's icon and gap as a spacer, so the text keeps the
+              // linked rows' column.
+              <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-foreground">
+                <span aria-hidden className="size-3 shrink-0" />
+                <span className="truncate">{origin.pattern}</span>
+              </span>
+            ) : (
+              <OriginLink
+                origin={origin.pattern}
+                className="text-sm font-normal text-foreground"
+                iconClassName="text-muted-foreground"
+              />
+            )}
+            <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
+          </div>
+          <RowMenu
+            name={origin.pattern}
+            icon={EllipsisVertical}
+            size="icon-xs"
+            contentClassName="w-50"
+          >
+            <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setRemoveOpen(true)}>
+              Remove
+            </DropdownMenuItem>
+          </RowMenu>
         </div>
-        <RowMenu
-          name={origin.pattern}
-          icon={EllipsisVertical}
-          size="icon-xs"
-          contentClassName="w-50"
-        >
-          <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setRemoveOpen(true)}>
-            Remove
-          </DropdownMenuItem>
-        </RowMenu>
+        {issuer && <IssuerLine origin={origin.pattern} issuer={issuer} />}
       </div>
       <OriginDialog
         projectId={projectId}
         current={origin}
+        issuer={issuer}
         open={editOpen}
         onOpenChange={setEditOpen}
         onChanged={onChanged}
@@ -192,6 +225,7 @@ function OriginRow({
       <RemoveOriginDialog
         projectId={projectId}
         origin={origin}
+        issuer={issuer}
         last={last}
         open={removeOpen}
         onOpenChange={setRemoveOpen}
@@ -209,6 +243,7 @@ function OriginRow({
 function OriginDialog({
   projectId,
   current,
+  issuer,
   trigger,
   open,
   onOpenChange,
@@ -216,6 +251,7 @@ function OriginDialog({
 }: {
   projectId: string;
   current?: Origin;
+  issuer?: OriginIssuer;
   trigger?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -231,6 +267,7 @@ function OriginDialog({
       <OriginForm
         projectId={projectId}
         current={current}
+        issuer={issuer}
         onChanged={onChanged}
         onClose={() => onOpenChange(false)}
       />
@@ -246,11 +283,14 @@ function OriginDialog({
 function OriginForm({
   projectId,
   current,
+  issuer,
   onChanged,
   onClose,
 }: {
   projectId: string;
   current?: Origin;
+  /** What the origin being edited answers as an issuer now. */
+  issuer?: OriginIssuer;
   /** Called once the project's origins changed, to reload them. */
   onChanged: () => void;
   onClose: () => void;
@@ -262,6 +302,18 @@ function OriginForm({
   const [pattern, setPattern] = useState(current?.pattern ?? "");
   const next: Origin = { pattern: pattern.trim(), kind };
   const dirty = !current || next.pattern !== current.pattern || next.kind !== current.kind;
+  const losses: IssuerLoss[] =
+    issuer?.state === "on" && dirty
+      ? [
+          {
+            label: issuer.issuer,
+            reason:
+              next.kind !== "primary"
+                ? "a preview origin is not an issuer."
+                : "the new URL has no live deployment until the next deploy.",
+          },
+        ]
+      : [];
   // ADR 030: the refusal's own message is the human-facing string.
   const save = useSubmit(
     async () => {
@@ -302,12 +354,20 @@ function OriginForm({
             return (
               <FieldLabel key={value} htmlFor={id} className={SHEET_CHOICE_CARD}>
                 <Field orientation="horizontal" className="items-start">
-                  <RadioGroupItem value={value} id={id} />
+                  <RadioGroupItem
+                    value={value}
+                    id={id}
+                    // Named by the kind alone; what it is for is its description.
+                    aria-labelledby={`${id}-label`}
+                    aria-describedby={`${id}-description`}
+                  />
                   <FieldContent className="gap-1">
-                    <FieldTitle className="leading-none font-medium">
+                    <FieldTitle id={`${id}-label`} className="leading-none font-medium">
                       {KIND_LABEL[value]}
                     </FieldTitle>
-                    <FieldDescription className="leading-5">{KIND_SUMMARY[value]}</FieldDescription>
+                    <FieldDescription id={`${id}-description`} className="leading-5">
+                      {KIND_SUMMARY[value]}
+                    </FieldDescription>
                   </FieldContent>
                 </Field>
               </FieldLabel>
@@ -342,6 +402,7 @@ function OriginForm({
             <FieldDescription id={hintId}>{KIND_HINT[kind]}</FieldDescription>
           )}
         </Field>
+        <IssuerLossAlert losses={losses} />
       </div>
 
       <FormDialogFooter>
@@ -403,6 +464,7 @@ async function replaceOrigin(
 function RemoveOriginDialog({
   projectId,
   origin,
+  issuer,
   last,
   open,
   onOpenChange,
@@ -410,6 +472,7 @@ function RemoveOriginDialog({
 }: {
   projectId: string;
   origin: Origin;
+  issuer?: OriginIssuer;
   last: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -426,6 +489,14 @@ function RemoveOriginDialog({
           : origin.kind === "primary"
             ? `Sign-ins from this URL are rejected right away. Users on ${hostOf(origin.pattern)} can no longer log in.`
             : `Preview deploys can no longer register URLs under ${origin.pattern}. Live previews are untouched.`
+      }
+      notice={
+        issuer?.state === "on" && (
+          <IssuerLossAlert
+            className="mt-2"
+            losses={[{ label: issuer.issuer, reason: "a removed origin is not an issuer." }]}
+          />
+        )
       }
       action="Remove origin"
       fallback="The origin could not be removed."
@@ -445,4 +516,60 @@ function hostOf(origin: string): string {
   } catch {
     return origin;
   }
+}
+
+/**
+ * What a primary origin answers as an OAuth issuer, under its URL: the issuer
+ * with a copy and its metadata while OAuth is on, otherwise the state.
+ */
+function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }) {
+  if (issuer.state === "server_off") {
+    return (
+      <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
+        <span>OAuth</span>
+        <span>Off on this server</span>
+      </div>
+    );
+  }
+  if (issuer.state !== "on") {
+    return (
+      <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
+        <span>OAuth</span>
+        {issuer.state === "not_deployed" ? (
+          <span>No live deployment</span>
+        ) : (
+          <OAuthStatusBadge state={issuer.state} />
+        )}
+      </div>
+    );
+  }
+  return (
+    <dl className="flex min-w-0 flex-col gap-1 text-xs leading-4">
+      {/* The URL wraps rather than truncating: its tail, the project id, is
+          the part that tells two projects' issuers apart. */}
+      <div className="flex min-w-0 items-start gap-2">
+        <dt className="shrink-0 text-muted-foreground">Issuer URL</dt>
+        <dd className="flex min-w-0 items-start gap-1">
+          <span className="min-w-0 break-all text-foreground">{issuer.issuer}</span>
+          <CopyButton value={issuer.issuer} label={`Copy ${issuer.issuer}`} size="inline" />
+        </dd>
+      </div>
+      <div className="flex min-w-0">
+        <dt className="sr-only">Metadata</dt>
+        <dd className="min-w-0">
+          <Button asChild variant="link" size="xs" className="h-auto max-w-full px-0!">
+            <a
+              href={issuer.metadata}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open OAuth metadata for ${origin}`}
+            >
+              <ExternalLink aria-hidden className="text-muted-foreground" />
+              <span className="truncate">Open OAuth metadata</span>
+            </a>
+          </Button>
+        </dd>
+      </div>
+    </dl>
+  );
 }

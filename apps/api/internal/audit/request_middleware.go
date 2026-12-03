@@ -110,8 +110,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.ProjectID = ac.ProjectID
 		ev.Payload = payload
 		ev.OperationID, ev.StatusClass = request.Indexed()
-		if c := clientFromRequest(r); c != nil || traceID != "" {
-			if meta, err := withObserved(ev.Metadata, c, traceID); err == nil {
+		invokedBy := middleware.InvokedByFromContext(r.Context())
+		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" {
+			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -129,15 +130,16 @@ func isAPIMount(pattern string) bool {
 }
 
 // withObserved merges what the middleware observed of the request, its
-// requestor context and its trace, into the metadata FromContext wrote, so
-// every metadata field has one writer.
-func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID string) (json.RawMessage, error) {
+// requestor context, its trace and what invoked it, into the
+// metadata FromContext wrote, so every metadata field has one writer.
+func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
 	}
 	meta.Client = client
 	meta.TraceID = traceID
+	meta.InvokedBy = invokedBy
 	return events.MarshalPayload(meta)
 }
 

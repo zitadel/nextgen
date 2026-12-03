@@ -20,6 +20,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service"
@@ -127,7 +128,7 @@ func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
 
 	rec = get(t, mux, consoleRuntimePath)
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first"}`, rec.Body.String())
+	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first","oauth_enabled":false}`, rec.Body.String())
 }
 
 // The API answers under /api/v1, and until 1.0.0 at the root, where a
@@ -242,6 +243,88 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 	}
 }
 
+// The MCP endpoint takes its path under the API's prefix, ahead of the API's
+// catch-all there and behind the request ID chain; with mcp.enabled off the
+// path is the API's, which knows no such operation. The root has no MCP path.
+// A request without a credential is challenged before anything is checked.
+func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+	require.NoError(t, err)
+	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil)
+	require.NoError(t, err)
+
+	rec := serve(t, mounted, http.MethodPost, mcp.Path)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Equal(t, "Bearer", rec.Header().Get("WWW-Authenticate"))
+	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the endpoint answers, not the API")
+	assert.NotEmpty(t, rec.Header().Get("X-Request-Id"), "the request ID chain")
+
+	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
+	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+
+	// The URLs below the endpoint that choose its tool sets are its own, and
+	// one its grammar has no place for is its refusal, not the API's.
+	sets := serve(t, mounted, http.MethodPost, mcp.Path+"/x/users/readonly")
+	assert.Equal(t, http.StatusUnauthorized, sets.Code)
+	assert.Empty(t, sets.Header().Get("X-Test-Handler"))
+	stray := get(t, mounted, mcp.Path+"/x")
+	assert.Equal(t, http.StatusNotFound, stray.Code)
+	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
+}
+
+// With something signing tokens for it, the MCP endpoint names its metadata in
+// its challenge and serves it at a path of its own, ahead of the OAuth
+// server's well-known subtree. Without, the path is not the endpoint's.
+func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
+	publicBase, err := url.Parse("https://api.example.com")
+	require.NoError(t, err)
+	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	discovery := &mcp.Discovery{
+		Resource:             "https://api.example.com" + mcp.Path,
+		MetadataURL:          "https://api.example.com" + mcp.MetadataPath,
+		AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+		Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
+	}
+	discovering, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
+	require.NoError(t, err)
+	silent, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+	require.NoError(t, err)
+
+	challenged := serve(t, discovering, http.MethodPost, mcp.Path)
+	assert.Equal(t, http.StatusUnauthorized, challenged.Code)
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp"`,
+		challenged.Header().Get("WWW-Authenticate"))
+
+	metadata := get(t, discovering, mcp.MetadataPath)
+	require.Equal(t, http.StatusOK, metadata.Code, metadata.Body.String())
+	assert.JSONEq(t, `{
+		"resource": "https://api.example.com/api/v1/mcp",
+		"authorization_servers": ["https://api.example.com/oauth"],
+		"scopes_supported": ["user.read"],
+		"bearer_methods_supported": ["header"]
+	}`, metadata.Body.String())
+	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
+
+	// A URL below the endpoint is a resource of its own: its challenge and
+	// its metadata name it (RFC 9728 §3.3).
+	narrowed := serve(t, discovering, http.MethodPost, mcp.Path+"/readonly")
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp/readonly"`,
+		narrowed.Header().Get("WWW-Authenticate"))
+	below := get(t, discovering, mcp.MetadataPath+"/readonly")
+	require.Equal(t, http.StatusOK, below.Code, below.Body.String())
+	assert.Contains(t, below.Body.String(), `"resource":"https://api.example.com/api/v1/mcp/readonly"`)
+
+	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
+}
+
 // The IdP callback is mounted per connection ahead of the API catch-all: the
 // provider redirects the browser to it, so it must exist whatever UI surfaces
 // are on. Both spellings are served: the prefixed path when the instance is
@@ -306,7 +389,7 @@ func TestBuildHTTPMuxServesRuntimeDocumentWithTheConsoleOff(t *testing.T) {
 	rec := get(t, mux, consoleRuntimePath)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "runtime document must not fall through to the API")
-	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first"}`, rec.Body.String())
+	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first","oauth_enabled":false}`, rec.Body.String())
 
 	// With the console off, its prefix is not a mount at all.
 	assert.Equal(t, "root", get(t, mux, "/ui/console/").Header().Get("X-Test-Handler"))
@@ -465,4 +548,24 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.True(t, ok, "the request fields are grouped: %v", record)
 	assert.Equal(t, consoleRuntimePath, request["path"])
 	assert.EqualValues(t, http.StatusOK, request["status"])
+}
+
+// The platform issuer's login is the Console's sign-in page on the public
+// base's origin, under whatever prefixes the base and the Console carry.
+func TestPlatformLoginPath(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		publicBase  string
+		consolePath string
+		want        string
+	}{
+		{publicBase: "https://zitadel.example", consolePath: "/ui/console", want: "/ui/console/login"},
+		{publicBase: "https://zitadel.example/", consolePath: "/console/", want: "/console/login"},
+		{publicBase: "https://example.com/zitadel", consolePath: "/ui/console", want: "/zitadel/ui/console/login"},
+		{publicBase: "https://zitadel.example", consolePath: "/", want: "/login"},
+	} {
+		base, err := url.Parse(tt.publicBase)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, platformLoginPath(base, tt.consolePath), tt.publicBase+" "+tt.consolePath)
+	}
 }

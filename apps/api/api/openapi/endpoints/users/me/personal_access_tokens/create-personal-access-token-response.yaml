@@ -1,0 +1,16 @@
+title: CreatePersonalAccessTokenResponse
+description: The new token's record, and the token, which no other response returns.
+allOf:
+  - $ref: personal-access-token.yaml
+  - type: object
+    required:
+      - token
+    properties:
+      token:
+        type: string
+        description: |
+          The token: `zpat_`, its `id` without `tkn_`, `_`, then a random
+          secret and a checksum. Send it as `Authorization: Bearer <token>`.
+          Store it now: the server keeps only a hash of it, and no response
+          returns it again.
+        example: zpat_01JD3B7K2M9P4R6T8V0X2Z4C6E_HJLUCeGiemasUd5AEkBcszevcyRgH7XfVjZncj3xyem0IDZ5N

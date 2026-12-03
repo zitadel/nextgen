@@ -15,20 +15,24 @@ import (
 const createTokenStmt = `INSERT INTO zitadel_nextgen.tokens (
 	project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
-	scope, expires_at, created_at
+	scope, expires_at, created_at, name, secret_hash, client_id
 ) VALUES (
 	$1, $2, $3, $4::zitadel_nextgen.token_types,
 	$5, $6, $7,
-	$8, $9, now()
+	$8, $9, now(), $10, $11, $12
 ) RETURNING created_at`
 
 const deleteByIDTokenStmt = `DELETE FROM zitadel_nextgen.tokens WHERE project_id = $1 AND token_id = $2`
 
 const deleteBySessionIDTokenStmt = `DELETE FROM zitadel_nextgen.tokens WHERE project_id = $1 AND session_id = $2`
 
+const deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM zitadel_nextgen.tokens
+	WHERE project_id = $1 AND user_id = $2 AND token_type = $3::zitadel_nextgen.token_types
+	AND (expires_at IS NULL OR expires_at > $4)`
+
 const tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
-	scope, expires_at, created_at
+	scope, expires_at, created_at, name, secret_hash, client_id
 FROM zitadel_nextgen.tokens`
 
 type tokenStatements struct{ statement }
@@ -68,6 +72,9 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 		tokenSessionIDArg(token.SAMLSessionID),
 		scope,
 		token.ExpiresAt,
+		tokenOptionalString(&token.Name),
+		tokenOptionalString(&token.SecretHash),
+		tokenOptionalString(&token.ClientID),
 	).Scan(&token.CreatedAt)
 	if err != nil {
 		return wrapError(err)
@@ -85,6 +92,16 @@ func (ts tokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenI
 func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error {
 	_, err := ts.client.Exec(ctx, deleteBySessionIDTokenStmt, projectID, sessionID)
 	return wrapError(err)
+}
+
+// DeletePersonalAccessTokensByUserID implements [service.TokenStatements].
+func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	tag, err := ts.client.Exec(ctx, deleteUnexpiredByUserIDAndTypeTokenStmt,
+		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // GetTokenByID implements [service.TokenStatements].
@@ -147,6 +164,7 @@ func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, erro
 		sessionID, oidcSessionID, samlID *string
 		scope                            []string
 		expiresAt                        *time.Time
+		name, secretHash, clientID       *string
 	)
 	if err := row.Scan(
 		&token.ProjectID,
@@ -159,6 +177,9 @@ func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, erro
 		&scope,
 		&expiresAt,
 		&token.CreatedAt,
+		&name,
+		&secretHash,
+		&clientID,
 	); err != nil {
 		return nil, err
 	}
@@ -174,6 +195,15 @@ func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, erro
 		token.Scope = scope
 	}
 	token.ExpiresAt = expiresAt
+	if name != nil {
+		token.Name = *name
+	}
+	if secretHash != nil {
+		token.SecretHash = *secretHash
+	}
+	if clientID != nil {
+		token.ClientID = *clientID
+	}
 	return token, nil
 }
 
@@ -273,6 +303,40 @@ var tokenSchema = database.NewSchema(map[domain.TokenField]database.FieldBinding
 		SQLName:  "expires_at",
 		Accessor: func(t *domain.Token) any { return database.NullableValue(t.ExpiresAt) },
 		Coerce:   database.CoerceTime,
+		Nullable: true,
+	},
+	domain.TokenFieldName: {
+		SQLName: "name",
+		// name is NULL for every token but a personal access token.
+		Accessor: func(t *domain.Token) any {
+			if t.Name == "" {
+				return nil
+			}
+			return t.Name
+		},
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.TokenFieldSecretHash: {
+		SQLName: "secret_hash",
+		Accessor: func(t *domain.Token) any {
+			if t.SecretHash == "" {
+				return nil
+			}
+			return t.SecretHash
+		},
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.TokenFieldClientID: {
+		SQLName: "client_id",
+		Accessor: func(t *domain.Token) any {
+			if t.ClientID == "" {
+				return nil
+			}
+			return t.ClientID
+		},
+		Coerce:   database.CoerceString,
 		Nullable: true,
 	},
 	domain.TokenFieldCreatedAt: {

@@ -1,0 +1,66 @@
+get:
+  operationId: listMySessions
+  x-zitadel-self: true
+  summary: List my sessions
+  description: |
+    Lists the signed-in user's own sessions in the project they signed in to,
+    newest first, each with the IP address and user agent it began with.
+
+    Sessions of every lifecycle state are listed, each with its `state`, so a
+    person can see where they signed in and which of those sessions are still
+    active. Revoking one of them is an administrator's `revokeSession`
+    (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+    (`DELETE /sessions/me`) for the session it holds. A session never carries
+    its token here.
+
+    With `project_id`, the sessions are listed only when the session belongs to
+    that project.
+
+    A token issued for the person reads the sessions too, when it carries
+    `session.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
+  tags:
+    - Users
+  security:
+    - oauth2:
+        - session.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/limit.yaml
+    - $ref: ../../../../components/parameters/page-token.yaml
+    - $ref: ../../../../components/parameters/session-project-id.yaml
+  responses:
+    '200':
+      description: The user's sessions.
+      headers:
+        Cache-Control:
+          $ref: ../../../../components/headers/cache-control-private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../../sessions/query/query-sessions-response.yaml
+    '400':
+      description: The page token or limit was not valid.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid session token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '403':
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `session.read`.
+        Ask the person for it.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: listMySessions-error-response.yaml

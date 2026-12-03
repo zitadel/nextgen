@@ -204,6 +204,7 @@ func TestSearch_Teams(t *testing.T) {
 			assert.Equal(t, tt.wantIDs, ids)
 			assert.ElementsMatch(t, tt.wantIncomplete, got.IncompleteTypes)
 			assert.False(t, got.MoreProjects)
+			assert.Equal(t, []api.ProjectID{"proj_home"}, got.SearchedProjectIds, "a project secret searches its own project")
 		})
 	}
 }
@@ -230,4 +231,72 @@ func TestSearch_ProjectOutOfReach(t *testing.T) {
 	}, api.SearchParams{})
 
 	assertDomainCode(t, err, domain.ErrProjectNotFound().Code)
+}
+
+// A token issued for a person searches the types its scopes cover and no
+// other: project.read lets it search, and each type asks the scope its own
+// list names. The refusal names the scope, and comes before anything is read.
+func TestSearch_APersonsTokenSearchesTheTypesItsScopesCover(t *testing.T) {
+	t.Parallel()
+	token := func(scopes ...string) context.Context {
+		return WithScopeContext(t.Context(), ScopeContext{
+			ProjectID:     "proj_home",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_alice",
+			Ceiling:       scopes,
+			Limited:       true,
+		})
+	}
+	for _, tt := range []struct {
+		name    string
+		ctx     context.Context
+		types   []api.SearchResultType
+		refused string
+	}{
+		{name: "the search scope alone finds no users", ctx: token("project.read"), types: []api.SearchResultType{api.SearchResultTypeUser}, refused: "user.read"},
+		{name: "one type covered and one not", ctx: token("project.read", "user.read"), types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeIdp}, refused: "idp.read"},
+		{name: "every type covered", ctx: token("project.read", "user.read", "team.read"), types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeTeam}},
+		{name: "a type no scope covers yet", ctx: token("project.read", "user.read"), types: []api.SearchResultType{"widget"}, refused: "no scope covers it yet"},
+		{
+			name: "a session has no ceiling",
+			ctx: WithScopeContext(t.Context(), ScopeContext{
+				ProjectID: "proj_home", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_alice",
+			}),
+			types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeIdp},
+		},
+		{name: "a credential without a scope context is not judged here", ctx: t.Context(), types: []api.SearchResultType{api.SearchResultTypeUser}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := requireSearchScopes(tt.ctx, tt.types)
+			if tt.refused == "" {
+				require.NoError(t, err)
+				return
+			}
+			assertDomainCode(t, err, domain.ErrAuthScopeInsufficient().Code)
+			require.ErrorContains(t, err, tt.refused)
+		})
+	}
+}
+
+// Each type's scope is the one its own list names in the spec, and every type
+// search finds has one: a type added without a scope would be refused to
+// every person's token, and one renamed in the spec would drift from here.
+func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
+	t.Parallel()
+	lists := map[domain.SearchResultType]string{
+		domain.SearchResultTypeUser:           "QueryUsers",
+		domain.SearchResultTypeTeam:           "QueryTeams",
+		domain.SearchResultTypeSchema:         "ListSchemas",
+		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
+		domain.SearchResultTypeIDP:            "QueryIdps",
+	}
+	spec := bundledOperations(t)
+	for _, resultType := range api.SearchResultTypeUser.AllValues() {
+		scope, ok := searchReadScopes[domain.SearchResultType(resultType)]
+		require.True(t, ok, "%s has no read scope", resultType)
+		list, ok := lists[domain.SearchResultType(resultType)]
+		require.True(t, ok, "%s has no list named here", resultType)
+		require.Equal(t, []string{scope}, spec[list].scopes, "%s", list)
+	}
 }

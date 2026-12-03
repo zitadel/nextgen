@@ -35,6 +35,10 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					// The chain the request starts, which the redemption of
 					// its code reads back; the cases below store none.
 					CorrelationID: "chain_authorize",
+					// The API the token is for; the cases below name none.
+					Resource: "https://zitadel.example.com/api/v1",
+					// The prompt the flow reads; the cases below send none.
+					Prompt: "login consent",
 				},
 			},
 			{
@@ -138,6 +142,22 @@ func TestAuthRequestStatements_SetAndRedeemCode(t *testing.T) {
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		_, err = d.stmts.GetAuthRequest(t.Context(), request.ProjectID, request.ID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}
+
+// The code is issued for the scopes the person granted: they replace the
+// requested ones in the write that stores the code, and the redemption reads
+// them.
+func TestAuthRequestStatements_SetCodeNarrowsScopes(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		request := createAuthRequest(t, d)
+		setCode(&request, "code_1")
+		request.Scopes = []string{}
+		require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &request, authRequestNow()))
+
+		redeemed, err := d.stmts.RedeemAuthRequestCode(t.Context(), request.ProjectID, request.CodeHash)
+		require.NoError(t, err)
+		assert.Equal(t, []string{}, redeemed.Scopes)
 	})
 }
 

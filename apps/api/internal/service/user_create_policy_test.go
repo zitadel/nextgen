@@ -9,6 +9,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/domain"
+
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -23,7 +25,7 @@ func builtinChallenge(t testing.TB) *service.UserCreatePolicy {
 
 func newUserCreateGate(t testing.TB, engine *policy.Engine, resolver service.PolicyResolver) *service.UserCreatePolicy {
 	t.Helper()
-	gate, err := service.NewUserCreatePolicy(engine, resolver)
+	gate, err := service.NewUserCreatePolicy(engine, resolver, nil)
 	require.NoError(t, err)
 	return gate
 }
@@ -31,8 +33,12 @@ func newUserCreateGate(t testing.TB, engine *policy.Engine, resolver service.Pol
 // userCreatePolicy resolves the same user.create instance for every project.
 type userCreatePolicy struct{ config map[string]any }
 
-func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation string) (*policy.Instance, error) {
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: f.config}, nil
+func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation string) (service.ResolvedPolicy, error) {
+	return service.ResolvedPolicy{
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: f.config},
+		PolicyID:   "pol_1",
+		RevisionID: "polrev_1",
+	}, nil
 }
 
 // twoChallenges is the catalog a second challenge provider will bring: the
@@ -55,7 +61,7 @@ func twoChallenges(t testing.TB) *policy.Engine {
 func TestNewUserCreatePolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewUserCreatePolicy(empty, service.NoPolicyResolver{})
+	_, err = service.NewUserCreatePolicy(empty, service.NoPolicyResolver{}, nil)
 	require.ErrorIs(t, err, policy.ErrUnknownOperation)
 }
 
@@ -114,13 +120,13 @@ func TestSignupChallengeTheServerCannotIssue(t *testing.T) {
 	// Any read, lock or budget write fails the test.
 	gate := newUserCreateGate(t, twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}})
 	svc := service.NewSignupProtection(servicemocks.NewMockPool(ctrl), nil, gate)
-	_, err := svc.Challenge(t.Context(), &domain.FlowState{ProjectID: "project", ID: "flow"})
+	_, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"})
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }
 
 func TestSignupChallengeFailsClosedOnAnUnreadablePolicy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	svc := service.NewSignupProtection(servicemocks.NewMockPool(ctrl), nil, newUserCreateGate(t, mustPolicyEngine(t), failingPolicy{}))
-	_, err := svc.Challenge(t.Context(), &domain.FlowState{ProjectID: "project", ID: "flow"})
+	_, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"})
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }
