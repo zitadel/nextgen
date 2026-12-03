@@ -1,9 +1,6 @@
-import { createHash } from "node:crypto";
-
 import { describe, expect } from "vitest";
 
 import { SignedInUser } from "@/cli/telemetry/signed-in-user";
-import { userHash } from "@/lib/telemetry/dimensions/user-hash";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { it as fixtures } from "@tests/fixtures";
@@ -29,15 +26,10 @@ const it = fixtures.extend<{ signIns: SignInStore }>({
 });
 
 describe("SignedInUser", () => {
-  it("is the SHA-256 of the user id of the sign-in kept for the server", async ({
-    dir,
-    signIns,
-  }) => {
+  it("is the user id of the sign-in kept for the server", async ({ dir, signIns }) => {
     await signIns.write(SERVER, aSignIn({ user_id: USER_ID }));
 
-    const hash = userHash.value(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id() ?? "");
-
-    expect(hash).toBe(createHash("sha256").update(USER_ID).digest("hex"));
+    expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBe(USER_ID);
   });
 
   it("is undefined when no sign-in is kept for the server", ({ dir }) => {

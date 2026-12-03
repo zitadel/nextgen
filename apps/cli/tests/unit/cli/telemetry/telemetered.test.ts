@@ -70,6 +70,8 @@ class TestCommand extends Telemetered(BaseCommand) {
   public optOut = false;
   public learned: Facts = {};
   public consentFlag: boolean | undefined;
+  /** The payload property the reporter names as the user, as it passed to `createTelemetry`. */
+  public userKey: string | undefined;
   /** Whether a person is at the terminal, answering what the run would. */
   public interactive = false;
   public watchdogs = 0;
@@ -78,6 +80,7 @@ class TestCommand extends Telemetered(BaseCommand) {
 
   protected override createTelemetry(deps: TelemetryDeps): Telemetry {
     this.consentFlag = deps.flag;
+    this.userKey = deps.userKey;
     this.recorder.enabled = deps.flag !== false && !this.optOut;
     this.recorder.record = this.olderInstall
       ? { distinctId: "an-earlier-install" }
@@ -526,6 +529,14 @@ describe("Telemetered user hash", () => {
     cmd.complete();
 
     expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
+  });
+
+  it("names the hash as the user the sink identifies events by", async ({ signIns }) => {
+    await signIns.write(SERVER, aSignIn({ user_id: "user_dev" }));
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+
+    expect(cmd.userKey).toBe("user_hash");
   });
 
   it("tags the failed event with the hash too", async ({ signIns }) => {
