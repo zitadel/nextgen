@@ -103,7 +103,8 @@ const checkOpaqueSession = cache(
  *
  * The `x-zitadel-auth-token` header is set only by the middleware on the server, so a client-sent
  * header never reaches this read on a covered route. A JWT in it that fails verification therefore
- * came from a route the `matcher` leaves out, or the JWKS endpoint is unreachable from this server.
+ * came from a route the `matcher` leaves out, the JWKS endpoint is unreachable from this server, or
+ * this read runs with verification options (such as `audience`) that differ from the middleware's.
  *
  * The backend URL comes from `options.url`, else the `ZITADEL_URL` environment variable the
  * middleware reads, else `http://localhost:8080`. An empty value counts as unset. Reading
