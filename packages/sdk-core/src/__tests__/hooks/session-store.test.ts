@@ -11,13 +11,47 @@ const BOB = {
   user: { user_id: "user-1", display: "Bob" },
 };
 
+configureZitadel({ projectId: "sess-proj" });
+
+/**
+ * A promise that stays pending until `open()` is called, for holding one session read.
+ *
+ * @returns The promise and the function that resolves it.
+ */
+function createGate(): { promise: Promise<void>; open: () => void } {
+  const control = {
+    open: (): void => {},
+  };
+  const promise = new Promise<void>((resolve) => {
+    control.open = resolve;
+  });
+  return {
+    promise,
+    open: () => {
+      control.open();
+    },
+  };
+}
+
 describe("sessionStore()", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
+  it("reports a failed first read as an error, not as signed out", async ({ mock }) => {
+    applySession(BOB);
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const snapshot = await sessionStore().settled();
+
+    expect(snapshot).toMatchObject({
+      status: "error",
+      session: null,
+      error: { code: "session.read_failed" },
+    });
+  });
+
   it("starts at loading, then publishes the signed-out answer to the first subscriber", async () => {
-    configureZitadel({ projectId: "sess-proj" });
     applySession(null);
     const store = sessionStore();
     const seen: string[] = [];
@@ -89,6 +123,49 @@ describe("sessionStore()", () => {
     const snapshot = await store.settled();
 
     expect(snapshot.status).toBe("unauthenticated");
+  });
+
+  it("keeps the last answer when a refresh fails, and reports the failure beside it", async ({
+    mock,
+  }) => {
+    applySession(BOB);
+    const store = sessionStore();
+    const before = await store.refresh();
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot).toMatchObject({
+      status: "authenticated",
+      session: before.session,
+      error: { code: "session.read_failed" },
+      isRefreshing: false,
+    });
+  });
+
+  it("answers a refresh with the newest read when a subscriber refreshes while it is notified", async ({
+    mock,
+    worker,
+  }) => {
+    applySession(BOB);
+    const store = sessionStore();
+    await store.refresh();
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    worker.events.on("response:mocked", gate.open);
+    const nested = { started: false };
+    const unsubscribe = store.subscribe((snapshot) => {
+      if (snapshot.isRefreshing && !nested.started) {
+        nested.started = true;
+        void store.refresh();
+      }
+    });
+
+    const snapshot = await store.refresh();
+    unsubscribe();
+    worker.events.removeListener("response:mocked", gate.open);
+
+    expect(snapshot).toMatchObject({ status: "authenticated", isRefreshing: false });
   });
 
   it("answers a refresh with a read of its own, not with a read that began before it", async ({
