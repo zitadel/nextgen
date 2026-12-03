@@ -1,9 +1,10 @@
-import { EnvironmentCommand } from "@/cli/core";
+import { BaseCommand, EnvironmentCommand } from "@/cli/core";
 import { Destructive } from "@/cli/core/destructive";
 import { Previewable } from "@/cli/core/previewable";
 import { Tabulatable } from "@/cli/core/tabulatable";
 
 import { ServerCommand } from "./server-command";
+import { SignedIn } from "./signed-in";
 
 /**
  * A command about one project on one server: the server comes from `--server`
@@ -34,3 +35,15 @@ export const ChangeCommand = Previewable(ProjectCommand);
 export function RemoveCommand(forces?: string) {
   return Destructive(Previewable(ProjectCommand), forces);
 }
+
+/**
+ * A command that acts as the person signed in with `zitadel login`, on
+ * something of theirs rather than a project's: their personal access tokens.
+ */
+const PersonCommand = SignedIn(BaseCommand);
+
+/** A command that reads something of the signed-in person's and shows it. */
+export const PersonReadCommand = Tabulatable(PersonCommand);
+
+/** A command that changes something of the signed-in person's, with a dry run. */
+export const PersonChangeCommand = Previewable(PersonCommand);

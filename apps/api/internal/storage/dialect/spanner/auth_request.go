@@ -70,7 +70,8 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt,
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
-		promptArg(request.Prompt),
+		// Space-separated, as the client sends it.
+		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
 		maxAgeSecondsArg(request.MaxAge),
 		authattempt.EmptyStringArg(request.LoginHint),
 	).statement()
@@ -142,14 +143,6 @@ func scopesArg(scopes []string) []string {
 	return scopes
 }
 
-// promptArg is the prompt column's value: NULL for none.
-func promptArg(prompt []string) []string {
-	if len(prompt) == 0 {
-		return nil
-	}
-	return prompt
-}
-
 // maxAgeSecondsArg is the max_age column's value, in seconds: NULL for no
 // limit.
 func maxAgeSecondsArg(maxAge *time.Duration) spanner.NullInt64 {
@@ -164,7 +157,7 @@ func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {
 		request                     domain.AuthRequest
 		codeHash, userID, sessionID spanner.NullString
 		correlationID, resource     spanner.NullString
-		loginHint                   spanner.NullString
+		prompt, loginHint           spanner.NullString
 		maxAgeSeconds               spanner.NullInt64
 	)
 	if err := row.Columns(
@@ -187,7 +180,7 @@ func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {
 		&request.CodeExpiresAt,
 		&correlationID,
 		&resource,
-		&request.Prompt,
+		&prompt,
 		&maxAgeSeconds,
 		&loginHint,
 	); err != nil {
@@ -199,6 +192,9 @@ func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {
 	request.LoginHint = loginHint.StringVal
 	request.CorrelationID = correlationID.StringVal
 	request.Resource = resource.StringVal
+	if prompt.Valid {
+		request.Prompt = strings.Fields(prompt.StringVal)
+	}
 	request.CreatedAt = request.CreatedAt.UTC()
 	request.ExpiresAt = request.ExpiresAt.UTC()
 	request.CodeHash = codeHash.StringVal

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -85,16 +86,16 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	if decoder.Decode(&whole) != nil || whole == nil {
-		return text(string(body))
+		return structured(body)
 	}
 	matched := map[string]bool{}
-	var resources int
+	var resources []map[string]any
 	var kept any
 	switch op.answers.kind {
 	case answersPage:
 		listed, ok := whole[op.answers.items].([]any)
 		if !ok && whole[op.answers.items] != nil {
-			return text(string(body))
+			return structured(body)
 		}
 		picked := make([]any, 0, len(listed))
 		for _, item := range listed {
@@ -103,7 +104,7 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 				picked = append(picked, item)
 				continue
 			}
-			resources++
+			resources = append(resources, resource)
 			picked = append(picked, pick(resource, paths, matched))
 		}
 		page := map[string]any{op.answers.items: picked}
@@ -116,26 +117,181 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 		}
 		kept = page
 	default:
-		resources = 1
+		resources = append(resources, whole)
 		kept = pick(whole, paths, matched)
 	}
 	encoded, err := encode(kept)
 	if err != nil {
-		return text(string(body))
+		return structured(body)
 	}
-	result := text(encoded)
+	result := structured([]byte(encoded))
 	var unmatched []string
 	for _, path := range paths {
 		if !matched[path.path] && !slices.Contains(unmatched, path.path) {
 			unmatched = append(unmatched, path.path)
 		}
 	}
-	if resources > 0 && len(unmatched) > 0 {
-		result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
-			"fields: %s matched nothing in this response. A path names a field of %s, such as id, and a nested one by its parents, such as metadata.client.ip.",
-			strings.Join(unmatched, ", "), subject(op))})
+	if len(resources) > 0 && len(unmatched) > 0 {
+		misses := unmatchedPaths(unmatched, resources)
+		result.Content = append(result.Content, &sdk.TextContent{Text: unmatchedNote(op, misses)})
+		if result.Meta == nil {
+			result.Meta = sdk.Meta{}
+		}
+		result.Meta[fieldsMetaKey] = fieldsMeta{Unmatched: misses}
 	}
 	return result
+}
+
+// fieldsMetaKey names, in a result's _meta, what fields made of the call:
+// the paths that matched nothing, with the paths each likely meant. The note
+// beside the result says the same to a model; this says it to a client that
+// reads results as data, which need not parse the note.
+const fieldsMetaKey = "zitadel.com/fields"
+
+type fieldsMeta struct {
+	Unmatched []unmatchedPath `json:"unmatched"`
+}
+
+// unmatchedPath is a fields path that matched nothing in the answer, and the
+// answer's paths it likely meant, if any.
+type unmatchedPath struct {
+	Path  string   `json:"path"`
+	Meant []string `json:"meant"`
+}
+
+// unmatchedPaths pairs each path that matched nothing with the paths of this
+// response it most likely meant: those whose last name, or whole path, reads
+// the same without case, underscores, hyphens and dots (object_type for
+// schema.objectType). The response is the only source, so the hint holds for
+// every operation and an open object (a schema document, an event's payload)
+// alike.
+func unmatchedPaths(unmatched []string, resources []map[string]any) []unmatchedPath {
+	present := presentPaths(resources)
+	misses := make([]unmatchedPath, 0, len(unmatched))
+	for _, path := range unmatched {
+		meant := likelyMeant(path, present)
+		if meant == nil {
+			meant = []string{}
+		}
+		misses = append(misses, unmatchedPath{Path: path, Meant: meant})
+	}
+	return misses
+}
+
+// unmatchedNote says which paths matched nothing and what each likely
+// meant. Where every path found one, the general advice is left out: the hint
+// says more.
+func unmatchedNote(op operation, misses []unmatchedPath) string {
+	paths := make([]string, 0, len(misses))
+	var hints []string
+	for _, miss := range misses {
+		paths = append(paths, miss.Path)
+		if len(miss.Meant) > 0 {
+			hints = append(hints, fmt.Sprintf("%s for %s", strings.Join(miss.Meant, " or "), miss.Path))
+		}
+	}
+	note := fmt.Sprintf("fields: %s matched nothing in this response.", strings.Join(paths, ", "))
+	if len(hints) > 0 {
+		note += " Did you mean " + strings.Join(hints, "; ") + "?"
+	}
+	if len(hints) < len(misses) {
+		note += fmt.Sprintf(" A path names a field of %s, such as id, and a nested one by its parents, such as metadata.client.ip.", subject(op))
+	}
+	return note
+}
+
+// maxHints bounds the paths suggested for one that matched nothing;
+// maxInspectedKeys the keys of a response read for them, duplicates across
+// resources included, and maxPresentDepth how deep, so a large open object (a
+// schema document) costs the note little whatever its size.
+const (
+	maxHints         = 3
+	maxPresentDepth  = 8
+	maxInspectedKeys = 4096
+)
+
+// presentPaths are the dot-paths the resources carry, objects and their
+// fields alike, without going into a list, as a fields path cannot. Only a
+// path a fields argument could name is kept: none longer than maxFieldPath,
+// and none through a key that is empty or holds a dot, which lookup would
+// split. Past maxInspectedKeys the walk stops, wherever it is; likelyMeant
+// orders what it found.
+func presentPaths(resources []map[string]any) []string {
+	seen := map[string]bool{}
+	var paths []string
+	budget := maxInspectedKeys
+	var walk func(node map[string]any, prefix string, depth int)
+	walk = func(node map[string]any, prefix string, depth int) {
+		for key, value := range node {
+			if budget == 0 {
+				return
+			}
+			budget--
+			if key == "" || strings.Contains(key, ".") {
+				continue
+			}
+			path := key
+			if prefix != "" {
+				path = prefix + "." + key
+			}
+			if len(path) > maxFieldPath {
+				continue
+			}
+			if !seen[path] {
+				seen[path] = true
+				paths = append(paths, path)
+			}
+			if child, ok := value.(map[string]any); ok && depth < maxPresentDepth {
+				walk(child, path, depth+1)
+			}
+		}
+	}
+	for _, resource := range resources {
+		if budget == 0 {
+			break
+		}
+		walk(resource, "", 1)
+	}
+	return paths
+}
+
+// likelyMeant are the present paths that path likely meant, shortest first:
+// the same last name, or the same whole path, once case, underscores,
+// hyphens and dots are set aside.
+func likelyMeant(path string, present []string) []string {
+	leaf, whole := squash(lastSegment(path)), squash(path)
+	var meant []string
+	for _, candidate := range present {
+		if squash(lastSegment(candidate)) == leaf || squash(candidate) == whole {
+			meant = append(meant, candidate)
+		}
+	}
+	slices.SortStableFunc(meant, func(a, b string) int {
+		if depth := strings.Count(a, ".") - strings.Count(b, "."); depth != 0 {
+			return depth
+		}
+		return strings.Compare(a, b)
+	})
+	if len(meant) > maxHints {
+		meant = meant[:maxHints]
+	}
+	return meant
+}
+
+func lastSegment(path string) string {
+	return path[strings.LastIndex(path, ".")+1:]
+}
+
+// squash is a name without case, underscores, hyphens and dots, as an agent
+// that guessed its spelling might have written it.
+func squash(name string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '_', '-', '.':
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, name)
 }
 
 func subject(op operation) string {

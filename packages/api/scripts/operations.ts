@@ -31,6 +31,7 @@ type Operation = {
   "x-zitadel-plane"?: unknown;
   "x-zitadel-returns-secret"?: unknown;
   "x-zitadel-cookie"?: unknown;
+  "x-zitadel-self"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -71,7 +72,7 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     tag: operation.tags?.[0] ?? "",
     // The spec declares no document-wide requirement: every operation says how
     // it is authenticated, and one that says nothing needs nothing.
-    auth: authentication(operation.security ?? []),
+    auth: authentication(operation.security ?? [], operation["x-zitadel-self"] === true),
     parameters,
     body: body ? (body.required === true ? "required" : "optional") : null,
     paging: paging(
@@ -126,12 +127,20 @@ function plane(operation: Operation): "app" | null {
   return "app";
 }
 
-/** How an operation is authenticated, in the docs' vocabulary (apps/docs/lib/sdk-sample.ts). */
-function authentication(requirements: Record<string, unknown>[]) {
+/**
+ * How an operation is authenticated, in the docs' vocabulary
+ * (apps/docs/lib/sdk-sample.ts). A person's own operation (`x-zitadel-self`)
+ * that takes a bearer takes a token issued for the person, never a project
+ * secret, which is no person.
+ */
+function authentication(requirements: Record<string, unknown>[], self: boolean) {
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
     return "none";
   }
-  return requirements.some((item) => "oauth2" in item) ? "secret" : "session";
+  if (!requirements.some((item) => "oauth2" in item)) {
+    return "session";
+  }
+  return self ? "person" : "secret";
 }
 
 /** The JSON schema of the first 2xx response, if it has one. */
@@ -305,9 +314,11 @@ export type ApiOperation = Readonly<{
   tag: string;
   /**
    * What authenticates it: a project secret as the bearer (\`secret\`), only an
-   * end user's session cookie (\`session\`), or nothing (\`none\`).
+   * end user's session cookie (\`session\`), the person it reads, by their
+   * session cookie or a token issued for them and never a project secret
+   * (\`person\`, \`x-zitadel-self\`), or nothing (\`none\`).
    */
-  auth: "secret" | "session" | "none";
+  auth: "secret" | "person" | "session" | "none";
   parameters: readonly ApiParameter[];
   /** Whether it takes a JSON body, and whether the body is required. */
   body: "required" | "optional" | null;

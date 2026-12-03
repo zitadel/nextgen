@@ -89,7 +89,8 @@ properties:
       - the user last signed in within the request's `max_age`;
       - the client holds a secret, or its answer goes to an `https` address
         that is not a loopback one;
-      - the client needs no consent.
+      - the client needs no consent, or the user already gave it for every
+        scope the request asks.
 
       `prompt=login`, `prompt=select_account` and `prompt=create` ask for a
       page all the same. A request that says `prompt=none` and cannot be

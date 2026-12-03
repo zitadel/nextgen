@@ -676,6 +676,7 @@ func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
 // platformAPI is the server's own API as the platform issuer signs for it.
 var platformAPI = &ProtectedAPI{
 	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},
+	Narrowed:    []string{"https://api.example.com/api/v1/mcp"},
 	Scopes:      func() ([]string, error) { return []string{"team.read", "user.read", "user.write"}, nil },
 }
 
@@ -691,8 +692,16 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 		resource   string
 		scope      string
 		wantScopes []string
+		// wantResource is what is stored, when it is not the resource asked.
+		wantResource string
 	}{
 		{name: "the API and two of its scopes", resource: "https://api.example.com/api/v1", scope: "user.read team.read", wantScopes: []string{"user.read", "team.read"}},
+		// A client connected to a URL below the MCP endpoint, which chooses
+		// its tool sets, names that URL: it is read as the endpoint.
+		{name: "a URL below the MCP endpoint", resource: "https://api.example.com/api/v1/mcp/x/users,teams/readonly", scope: "user.read",
+			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
+		{name: "the MCP endpoint's URL that reads only", resource: "https://api.example.com/api/v1/mcp/readonly", scope: "user.read",
+			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
 		{name: "the MCP endpoint", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
 		{name: "no scope", resource: "https://api.example.com/api/v1", wantScopes: []string{}},
 		{name: "a scope asked for twice", resource: "https://api.example.com/api/v1", scope: "user.read user.read", wantScopes: []string{"user.read"}},
@@ -708,7 +717,7 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 
 			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
 			require.Len(t, store.stored, 1, rec.Header().Get("Location"))
-			assert.Equal(t, tt.resource, store.stored[0].Resource)
+			assert.Equal(t, cmp.Or(tt.wantResource, tt.resource), store.stored[0].Resource)
 			assert.Equal(t, tt.wantScopes, store.stored[0].Scopes)
 			assert.Equal(t, "https://api.example.com/oauth", store.stored[0].Issuer)
 		})
@@ -838,6 +847,14 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			resource: "https://other.example.com/api/v1", wantError: "invalid_target"},
 		{name: "a path under the API's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1/users", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint with a query", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/x/users?a=b", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint that climbs out of it", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/../users", wantError: "invalid_target"},
+		{name: "a name that only starts like the MCP endpoint's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcpx", wantError: "invalid_target"},
+		{name: "a URL below the MCP endpoint at a customer project's issuer", path: authorizePath, host: "app.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/mcp/readonly", wantError: "invalid_target"},
 		{name: "a customer project's issuer has no API yet", path: authorizePath, host: "app.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1", wantError: "invalid_target"},
 		{name: "a server that signs for no API", path: "/oauth/authorize", host: "api.example.com",
@@ -1047,4 +1064,21 @@ func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 			assert.Equal(t, "nonce", BindingNonce(next, "authreq_1"))
 		})
 	}
+}
+
+// The request keeps its prompt for the flow, which shows the consent step on
+// prompt=consent even where a remembered consent would skip it (ADR 082,
+// amendment of 2026-12-02). Only the values OpenID Connect defines are kept.
+func TestAuthorizeStoresThePrompt(t *testing.T) {
+	t.Parallel()
+	store := &authRequests{}
+	mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI})
+
+	rec := send(t, mux, http.MethodGet, "/oauth/authorize"+authorizeQuery(map[string]string{
+		"resource": "https://api.example.com/api/v1", "scope": "user.read", "prompt": "login select_account",
+	}), "api.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	require.Len(t, store.stored, 1)
+	assert.Equal(t, []string{"login", "select_account"}, store.stored[0].Prompt)
 }

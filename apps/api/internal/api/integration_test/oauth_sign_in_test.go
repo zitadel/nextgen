@@ -298,6 +298,12 @@ func authRequestFor(t *testing.T, f signInFixture, clientID string) (*domain.Aut
 		Resource:    "https://api.acme.test/api/v1",
 		Issuer:      signInIssuerOrigin + "/oauth/" + f.project.ID,
 	}
+	// The person answers the step in every test, which a consent another
+	// test remembered would skip for this client. The project's own client
+	// is asked none.
+	if clientID != signInOwnClient {
+		request.Prompt = []string{domain.AuthRequestPromptConsent}
+	}
 	nonce, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
 		Create(middleware.WithCorrelation(t.Context()), request)
 	require.NoError(t, err)
@@ -622,6 +628,9 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 	t.Parallel()
 	f := newSignInFixture(t)
 	issuer := signInIssuerOrigin + "/oauth/" + f.project.ID
+	// The person answers the step in every run, which a remembered consent
+	// of an earlier run would skip.
+	answersEveryRun := url.Values{"prompt": {"consent"}}
 
 	// step posts to the flow API as the login page does, and returns the
 	// answer with the cookie that continues the flow.
@@ -641,7 +650,7 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 	// consent runs the page's flow up to the consent step.
 	consent := func(t *testing.T) (flowAnswer, *http.Cookie) {
 		t.Helper()
-		handle, binding := f.authorize(t, signInPartnerClient, nil)
+		handle, binding := f.authorize(t, signInPartnerClient, answersEveryRun)
 		flow, cookie := step(t, "/flows", map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle}, binding)
 		require.Equal(t, "identifier", flow.Step.Name)
 		submit := "/flows/" + flow.ID + "/submit"
@@ -735,8 +744,8 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 
 	t.Run("another browser cannot take the request over", func(t *testing.T) {
 		t.Parallel()
-		handle, _ := f.authorize(t, signInPartnerClient, nil)
-		_, other := f.authorize(t, signInPartnerClient, nil)
+		handle, _ := f.authorize(t, signInPartnerClient, answersEveryRun)
+		_, other := f.authorize(t, signInPartnerClient, answersEveryRun)
 		raw, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle})
 		require.NoError(t, err)
 		// It holds a binding cookie, of its own request.

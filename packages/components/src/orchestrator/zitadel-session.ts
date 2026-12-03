@@ -47,7 +47,9 @@ import "../atoms/index.js";
  * A "Continue" action is intentionally omitted for now: the post-sign-in
  * destination contract is still being decided. Consumers redirect after
  * sign-in via the `<zitadel-login>` `post-sign-in-url`.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
+
 @customElement("zitadel-session")
 export class ZitadelSession extends ZitadelSurface {
   static override styles = [

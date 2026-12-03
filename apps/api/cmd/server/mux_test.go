@@ -265,8 +265,16 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
 	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
-	assert.Equal(t, "api", get(t, mounted, mcp.Path+"/x").Header().Get("X-Test-Handler"))
 	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+
+	// The URLs below the endpoint that choose its tool sets are its own, and
+	// one its grammar has no place for is its refusal, not the API's.
+	sets := serve(t, mounted, http.MethodPost, mcp.Path+"/x/users/readonly")
+	assert.Equal(t, http.StatusUnauthorized, sets.Code)
+	assert.Empty(t, sets.Header().Get("X-Test-Handler"))
+	stray := get(t, mounted, mcp.Path+"/x")
+	assert.Equal(t, http.StatusNotFound, stray.Code)
+	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
 }
 
 // With something signing tokens for it, the MCP endpoint names its metadata in
@@ -304,6 +312,15 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		"bearer_methods_supported": ["header"]
 	}`, metadata.Body.String())
 	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
+
+	// A URL below the endpoint is a resource of its own: its challenge and
+	// its metadata name it (RFC 9728 §3.3).
+	narrowed := serve(t, discovering, http.MethodPost, mcp.Path+"/readonly")
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp/readonly"`,
+		narrowed.Header().Get("WWW-Authenticate"))
+	below := get(t, discovering, mcp.MetadataPath+"/readonly")
+	require.Equal(t, http.StatusOK, below.Code, below.Body.String())
+	assert.Contains(t, below.Body.String(), `"resource":"https://api.example.com/api/v1/mcp/readonly"`)
 
 	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
 }

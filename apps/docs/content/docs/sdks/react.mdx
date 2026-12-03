@@ -57,7 +57,7 @@ Setup installs the SDK. To add it yourself, run:
       <File name="package.json" />
     </Files>
 
-    In an existing app, the CLI edits the `vite.config.*` you already have. Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`.
+    In an existing app, the CLI edits the `vite.config.*` you already have. Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
   </Tab>
   <Tab>
     Configure Zitadel once, then render the login and logout components. `VITE_ZITADEL_PROJECT_ID` is the project ID that setup wrote to `.env.local`:
@@ -115,6 +115,7 @@ Each component event reaches the callback in the last column. The callback recei
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 

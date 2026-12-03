@@ -83,7 +83,9 @@ type AuthRequest struct {
 	// CodeChallenge is the S256 PKCE challenge, empty without PKCE.
 	CodeChallenge string
 	// Prompt are the request's `prompt` values the server knows
-	// ([AuthRequestPrompts]), in the order the client sent them.
+	// ([AuthRequestPrompts]), in the order the client sent them. `consent`
+	// also shows the consent step to a client a remembered consent would let
+	// skip it (ADR 082, amendment of 2026-12-02).
 	Prompt []string
 	// MaxAge is how long ago the person may last have signed in for the
 	// request to be answered without a new sign-in, nil for no limit.

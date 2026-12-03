@@ -1,9 +1,5 @@
 -- +goose Up
--- See the postgres peer (000063_auth_request_prompt.sql). prompt is a JSON
--- array of strings, as scopes is.
--- +goose StatementBegin
-ALTER TABLE auth_requests ADD COLUMN prompt TEXT;
--- +goose StatementEnd
+-- See the postgres peer (000068_auth_request_max_age_login_hint.sql).
 -- +goose StatementBegin
 ALTER TABLE auth_requests ADD COLUMN max_age INTEGER;
 -- +goose StatementEnd
@@ -17,7 +13,4 @@ ALTER TABLE auth_requests DROP COLUMN login_hint;
 -- +goose StatementEnd
 -- +goose StatementBegin
 ALTER TABLE auth_requests DROP COLUMN max_age;
--- +goose StatementEnd
--- +goose StatementBegin
-ALTER TABLE auth_requests DROP COLUMN prompt;
 -- +goose StatementEnd

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -57,7 +58,8 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt,
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
-		promptArg(request.Prompt),
+		// Space-separated, as the client sends it.
+		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
 		maxAgeSecondsArg(request.MaxAge),
 		authattempt.EmptyStringArg(request.LoginHint),
 	).Scan(&request.CreatedAt); err != nil {
@@ -134,14 +136,6 @@ func scopesArg(scopes []string) []string {
 	return scopes
 }
 
-// promptArg is the prompt column's value: NULL for none.
-func promptArg(prompt []string) []string {
-	if len(prompt) == 0 {
-		return nil
-	}
-	return prompt
-}
-
 // maxAgeSecondsArg is the max_age column's value, in seconds: NULL for no
 // limit.
 func maxAgeSecondsArg(maxAge *time.Duration) *int64 {
@@ -156,7 +150,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		request                     domain.AuthRequest
 		codeHash, userID, sessionID *string
 		correlationID, resource     *string
-		loginHint                   *string
+		prompt, loginHint           *string
 		maxAgeSeconds               *int64
 	)
 	if err := row.Scan(
@@ -179,7 +173,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		&request.CodeExpiresAt,
 		&correlationID,
 		&resource,
-		&request.Prompt,
+		&prompt,
 		&maxAgeSeconds,
 		&loginHint,
 	); err != nil {
@@ -191,6 +185,9 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 	request.LoginHint = gu.Value(loginHint)
 	request.CorrelationID = gu.Value(correlationID)
 	request.Resource = gu.Value(resource)
+	if prompt != nil {
+		request.Prompt = strings.Fields(*prompt)
+	}
 	request.CodeHash = gu.Value(codeHash)
 	request.UserID = gu.Value(userID)
 	request.SessionID = gu.Value(sessionID)

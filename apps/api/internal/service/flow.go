@@ -50,11 +50,8 @@ type AdmittedAuthRequest struct {
 	*domain.AuthRequest
 	Client flowengine.RequestingClient
 	// ClientIdentityAssured is whether only the client can receive the
-	// answer: it holds a secret, or its answer goes to an https address
-	// that is not a loopback one. Any program on the person's device can
-	// present any other client and listen where its answer goes, so a
-	// request of such a client is never answered without a page (RFC 8252
-	// §8.6).
+	// answer ([clientIdentityAssured]). A request of any other client is
+	// never answered without a page (RFC 8252 §8.6).
 	ClientIdentityAssured bool
 }
 
@@ -435,7 +432,7 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 		RedirectHost:  target.Host,
 		DocumentHost:  client.DocumentHost,
 		FirstParty:    client.FirstParty,
-	}, ClientIdentityAssured: !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))}, nil
+	}, ClientIdentityAssured: clientIdentityAssured(client, target)}, nil
 }
 
 // authRequestOpenFor reports whether request may still be answered by a flow

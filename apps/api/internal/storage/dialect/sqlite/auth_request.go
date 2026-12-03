@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -40,15 +41,6 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 	if err != nil {
 		return wrapError(err)
 	}
-	// NULL for none, as on the other dialects.
-	var prompt *string
-	if len(request.Prompt) > 0 {
-		encoded, err := encodeJSON(request.Prompt)
-		if err != nil {
-			return wrapError(err)
-		}
-		prompt = &encoded
-	}
 	var maxAgeSeconds *int64
 	if request.MaxAge != nil {
 		maxAgeSeconds = new(int64(request.MaxAge.Seconds()))
@@ -70,7 +62,8 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt.UnixNano(),
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
-		prompt,
+		// Space-separated, as the client sends it.
+		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
 		maxAgeSeconds,
 		authattempt.EmptyStringArg(request.LoginHint),
 	); err != nil {
@@ -199,9 +192,7 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	request.CorrelationID = correlationID.String
 	request.Resource = resource.String
 	if prompt.Valid {
-		if request.Prompt, err = decodeJSONStrings(prompt.String); err != nil {
-			return nil, fmt.Errorf("decode auth request prompt: %w", err)
-		}
+		request.Prompt = strings.Fields(prompt.String)
 	}
 	if maxAgeSeconds.Valid {
 		request.MaxAge = new(time.Duration(maxAgeSeconds.Int64) * time.Second)

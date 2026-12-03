@@ -84,6 +84,8 @@ func grantingScopes(t *testing.T, scopes []string) gomock.Matcher {
 			UserID:    authRequestUser,
 			SessionID: authRequestSession,
 			Scopes:    scopes,
+			// The person answered the step when they granted scopes on it.
+			Answered: scopes != nil,
 		}, in)
 	})
 }
@@ -430,6 +432,20 @@ func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 			expect: func(*flowenginemock.MockAuthRequestService) {},
 		},
 		{
+			name: "a live session answers with the consent the person gave before",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				remembered := thirdPartyConsent()
+				remembered.Remembered, remembered.Granted = true, []string{"user.read"}
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(remembered, nil)
+				requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+					return assert.Equal(t, []string{"user.read"}, in.Scopes, "the scopes the person granted")
+				})).Return(authRequestAnswer, nil)
+			},
+			wantURI:     authRequestAnswer,
+			wantSession: "sess-live",
+		},
+		{
 			name: "a live session for a client that needs consent signs in",
 			ref:  flowengine.AuthRequestRef{ID: authRequestID, LiveSession: live},
 			expect: func(requests *flowenginemock.MockAuthRequestService) {
@@ -548,4 +564,124 @@ func TestFlowStateMachine_KeepsTheRequestingClient(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, &client, next.State.RequestingClient)
+}
+
+// A consent the person already gave for every scope asked skips the step:
+// the code is issued for the scopes it granted, and nothing new is
+// remembered, since the person answered nothing (ADR 082, amendment of
+// 2026-12-02).
+func TestAuthRequestFlow_ARememberedConsentSkipsTheStep(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	remembered := thirdPartyConsent()
+	remembered.Remembered, remembered.Granted = true, []string{"user.read", "offline_access"}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(remembered, nil)
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.Equal(t, []string{"user.read", "offline_access"}, in.Scopes) &&
+				assert.False(t, in.Answered, "a skipped step is no answer to remember")
+		})).Return(authRequestAnswer, nil),
+	)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+	assert.Equal(t, "handoff_01TEST", result.HandoffToken)
+	assert.Equal(t, flowengine.ConsentRemembered, result.State.Consent)
+}
+
+// A remembered consent that grants none of the scopes still issues the code
+// for none, never for the request's.
+func TestAuthRequestFlow_ARememberedConsentThatGrantsNothingGrantsNothing(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	remembered := &flowengine.Consent{Scopes: []string{"offline_access"}, Remembered: true, Granted: []string{}}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(remembered, nil)
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.NotNil(t, in.Scopes) && assert.Empty(t, in.Scopes)
+		})).Return(authRequestAnswer, nil),
+	)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// The step starts as the server says the person last answered, not as the
+// defaults would tick it.
+func TestAuthRequestFlow_TheStepStartsAsThePersonLastAnswered(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	consent := thirdPartyConsent()
+	consent.Selected = []string{"user.write", "offline_access"}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(consent, nil)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	require.NotNil(t, result.Step.Consent)
+	ticked := []string{}
+	for _, scope := range result.Step.Consent.Scopes {
+		if scope.Selected {
+			ticked = append(ticked, scope.Name)
+		}
+	}
+	assert.Equal(t, []string{"user.write", "offline_access"}, ticked, "user.read and project.read were declined")
+}
+
+// The flow keeps the client the consent step showed, by its digest, and
+// hands it back with the answer: the answer is remembered only for that
+// client (ADR 082, amendment of 2026-12-02).
+func TestAuthRequestFlow_TheAnswerNamesTheClientTheStepShowed(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	shown := &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}, Digest: "digest_shown"}
+	w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).Return(shown, nil).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, domain.FlowStepNameConsent, asked.Step.Name)
+	assert.Equal(t, "digest_shown", asked.State.ConsentDigest)
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.True(t, in.Answered) && assert.Equal(t, "digest_shown", in.ShownDigest)
+		})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// A reload of the consent step renders it from state that is not sealed
+// again. When the client changed since the step was first shown, the flow
+// starts over rather than show one client and answer for another.
+func TestAuthRequestFlow_AReloadAfterTheClientChangedStartsOver(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	digest := "digest_a"
+	w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(context.Context, flowengine.AuthRequestInput) (*flowengine.Consent, error) {
+			return &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}, Digest: digest}, nil
+		}).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, "digest_a", asked.State.ConsentDigest)
+
+	same := *asked.State
+	result, err := w.sm.Render(t.Context(), served(w.def), &same)
+	require.NoError(t, err, "a reload of an unchanged client shows the step again")
+	require.Equal(t, domain.FlowStepNameConsent, result.Step.Name)
+
+	digest = "digest_b"
+	changed := *asked.State
+	_, err = w.sm.Render(t.Context(), served(w.def), &changed)
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
 }

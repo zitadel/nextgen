@@ -139,6 +139,14 @@ no command answers to.
 - Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
   `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
 
+## Calls asked about where the client can — `x-zitadel-asks`
+
+- A write that destroys nothing but hands out a credential under a scope of its own says so with
+  `x-zitadel-asks: true`: the MCP endpoint asks the person where the client can ask them, and
+  sends the call where it cannot, the scope being its gate (ADR 094 §5).
+- Mark none on your own: only `createMyPersonalAccessToken` is (ADR 095 §5);
+  `TestCatalogMarksWhatIsAskedWhereTheClientCan` gates it.
+
 ## Read-only operations — `x-zitadel-read-only`
 
 - Every `GET` only reads; a `POST` that searches or evaluates and changes
@@ -164,6 +172,16 @@ no command answers to.
   no cookie parameter can declare, names it in `x-zitadel-cookie`
   (`_zflow_{flow_id}`); the CLI refuses to call it.
 
+## A person's own operations — `x-zitadel-self`
+
+- An operation that reads or acts on the person who calls it (`/users/me`,
+  `/sessions/me`) says so with `x-zitadel-self: true` after its `operationId`.
+- A project secret is no person: the API answers it there as a request with no
+  credential, the MCP endpoint shows it no such tool, and the CLI, which holds
+  one, refuses the operation ([ADR 094 §6](../../../../docs/adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+- Name a scope under `oauth2` only where a person's token may call it;
+  `TestPersonOwnOperationsAreSelfService` holds the server's lists to the marker.
+
 ## Operations that return a credential — `x-zitadel-returns-secret`
 
 - An operation whose response carries a secret the server shows once, a link
@@ -171,6 +189,14 @@ no command answers to.
   says so with `x-zitadel-returns-secret: true`.
 - The MCP endpoint's tool for it tells the agent that the answer holds a
   credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
+
+## Answers that list resources — `x-zitadel-lists`
+
+- An operation that answers a list of resources beside other fields, without
+  `next_page_token` (as `search` answers `results`), names the list in
+  `x-zitadel-lists`, so the MCP endpoint's `fields` cuts each listed resource
+  and keeps the rest; the server's MCP tests fail on a name its answer does
+  not hold as a list ([ADR 092 §2](../../../../docs/adrs/092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
 
 ## Notes for agents — `x-zitadel-agent-note`
 

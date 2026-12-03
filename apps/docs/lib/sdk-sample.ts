@@ -102,11 +102,14 @@ export function clientMethod(operationId: string): string {
   return camel.charAt(0).toLowerCase() + camel.slice(1);
 }
 
-export type Authentication = "none" | "secret" | "session";
+export type Authentication = "none" | "secret" | "person" | "session";
 
 // A project secret is the server-side credential: the bearer the oauth2 scheme
 // accepts. An operation that accepts only the session cookie is called from
 // the browser, through the framework SDK's proxy, which carries the cookie.
+// A person's own operation (x-zitadel-self) takes no project secret, which is
+// no person: its bearer is a token issued for the person, and its sample is
+// the browser's unless a bearer is chosen.
 export function authentication(operation: OperationObject, request?: RequestData): Authentication {
   const requirements = operation.security ?? [];
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
@@ -124,7 +127,13 @@ export function authentication(operation: OperationObject, request?: RequestData
   ) {
     return "session";
   }
-  return requirements.some((item) => "oauth2" in item) ? "secret" : "session";
+  if (!requirements.some((item) => "oauth2" in item)) {
+    return "session";
+  }
+  if ((operation as { "x-zitadel-self"?: unknown })["x-zitadel-self"] !== true) {
+    return "secret";
+  }
+  return !request && requirements.some((item) => "sessionCookie" in item) ? "session" : "person";
 }
 
 function setup(auth: Authentication, csrf: boolean): string[] {
@@ -167,7 +176,9 @@ function setup(auth: Authentication, csrf: boolean): string[] {
     `    baseUrl: ${baseUrl},`,
     ...(auth === "secret"
       ? ["    token: process.env.ZITADEL_PROJECT_SECRET!, // server-side only"]
-      : []),
+      : auth === "person"
+        ? ["    token: process.env.ZITADEL_ACCESS_TOKEN!, // a token issued for the person"]
+        : []),
     "  }),",
     ");",
   ];
