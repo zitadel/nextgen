@@ -112,9 +112,9 @@ func benchProject(t *testing.T, stmts service.AllStatements, raw *pgxpool.Pool, 
 		t.Logf("  %-15s p50 %6.1f ms  p95 %6.1f ms", op, ms(d[len(d)/2]), ms(d[len(d)*95/100]))
 	}
 
-	rows, err := raw.Query(ctx, `SELECT 'users', crdb_region::STRING, count(*) FROM zitadel_nextgen.users WHERE project_id = $1 GROUP BY 2
-		UNION ALL SELECT 'user_attributes', crdb_region::STRING, count(*) FROM zitadel_nextgen.user_attributes WHERE project_id = $1 GROUP BY 2
-		UNION ALL SELECT 'sessions', crdb_region::STRING, count(*) FROM zitadel_nextgen.sessions WHERE project_id = $1 GROUP BY 2`, projectID)
+	rows, err := raw.Query(ctx, `SELECT 'users', home_region::STRING, count(*) FROM zitadel_nextgen.users WHERE project_id = $1 GROUP BY 2
+		UNION ALL SELECT 'user_attributes', home_region::STRING, count(*) FROM zitadel_nextgen.user_attributes WHERE project_id = $1 GROUP BY 2
+		UNION ALL SELECT 'sessions', home_region::STRING, count(*) FROM zitadel_nextgen.sessions WHERE project_id = $1 GROUP BY 2`, projectID)
 	if err != nil {
 		t.Logf("  placement: not regional by row (%v)", err)
 		return
