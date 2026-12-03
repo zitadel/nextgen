@@ -97,6 +97,11 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   and the console's first screen offers the agent's prompt and the CLI.
   Under the console's sign-in and sign-up, a line points Zitadel v4
   customers to v4's own sign-in (`apps/cloud-console`'s `SignInNote`).
+- `launch-redirects.ts` maps every address today's zitadel.com serves to its
+  place at launch: the same page, a redirect, or Zitadel v4's portal
+  (`/login`, `/register`, `/admin`), which the domain's routing must send to
+  v4 before this website answers. Wire an entry into `next.config.ts` once it
+  is decided.
 - A Planned page ends, over its closing, in Tell us you need it
   (`FeatureRequest`, `app/cta.tsx`): what people ask for decides what ships
   next. It names no date and no older product.

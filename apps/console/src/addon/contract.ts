@@ -34,6 +34,12 @@ export interface ConsoleAddon {
    * Zitadel v4 customers to v4's own sign-in.
    */
   SignInNote?: ComponentType<{ purpose: "login" | "register" }>;
+  /**
+   * A quiet line under Projects' first-project card, while the account has no
+   * project: the hosted cloud's tells a Zitadel v4 customer who signed up here
+   * that their v4 instances stay in v4, and where to sign in to them.
+   */
+  NoProjectsNote?: ComponentType;
 }
 
 /**

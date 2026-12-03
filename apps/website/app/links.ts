@@ -17,7 +17,7 @@ export const links = {
   // Zitadel v4 keeps its own sign-in, registration and docs on zitadel.com's
   // current paths (projects' launch plan): absolute, since the v4 app, not this
   // one, answers them.
-  v4SignIn: "https://zitadel.com/signin",
+  v4SignIn: "https://zitadel.com/login",
   v4Register: "https://zitadel.com/register",
   v4Docs: "https://zitadel.com/docs",
   // The page for Zitadel v4 customers (zitadel-v4/page.tsx).
