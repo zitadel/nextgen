@@ -16,7 +16,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, vi } from "vitest";
+import { describe, expect, expectTypeOf, vi } from "vitest";
 
 import {
   LoginConfigHarness,
@@ -838,8 +838,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,

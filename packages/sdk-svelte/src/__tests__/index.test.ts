@@ -21,7 +21,7 @@ import {
 } from "@zitadel/sdk-core/types";
 import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
@@ -459,8 +459,6 @@ describe("props that become unset restore the element's defaults", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {});
-
   it("shows the register step once hydrated", async () => {
     const globalProject = { projectId: "t27-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
@@ -593,8 +591,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,
