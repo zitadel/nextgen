@@ -1,4 +1,10 @@
-import { $user, sessionStore, type ZitadelUserSnapshot } from "./session-store.js";
+import {
+  $user,
+  currentSession,
+  sessionStore,
+  userView,
+  type ZitadelUserSnapshot,
+} from "./session-store.js";
 
 /**
  * The page's user, as the store holds it: the session's answer with the user in place of the
@@ -45,16 +51,15 @@ const serverStore: ZitadelUserStore = {
 };
 
 const browserStore: ZitadelUserStore = {
-  getSnapshot: () => $user.get(),
+  // Derived from the session's value, not `$user.get()`, which would mount the store and start a read.
+  getSnapshot: () => userView(currentSession()),
   getServerSnapshot: () => loading,
   subscribe: (listener) => $user.listen(listener),
   refresh: async () => {
-    await sessionStore().refresh();
-    return $user.get();
+    return userView(await sessionStore().refresh());
   },
   settled: async () => {
-    await sessionStore().settled();
-    return $user.get();
+    return userView(await sessionStore().settled());
   },
 };
 

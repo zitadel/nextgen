@@ -105,6 +105,21 @@ describe("userStore()", () => {
     expect(snapshot.user).toBeNull();
   });
 
+  it("reads nothing when its snapshot is taken with nothing subscribed", async () => {
+    vi.useFakeTimers();
+    const store = userStore();
+    const unsubscribe = store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(1000);
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(3000);
+    applySession(BOB);
+
+    store.getSnapshot();
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(store.getSnapshot().status).toBe("loading");
+  });
+
   it("keeps the refreshing flag set while a session read started after the first answer is pending", async () => {
     applySession(BOB);
     const user = userStore();

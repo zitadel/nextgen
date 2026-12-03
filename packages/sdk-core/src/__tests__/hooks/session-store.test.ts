@@ -45,9 +45,11 @@ describe("sessionStore()", () => {
     await vi.waitFor(() => {
       expect(store.getSnapshot().error?.code).toBe("session.no_project");
     });
+    const before = store.getSnapshot();
 
     configureZitadel({ projectId: "sess-proj" });
 
+    expect(store.getSnapshot()).toBe(before);
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("unauthenticated");
     });
@@ -192,6 +194,43 @@ describe("sessionStore()", () => {
     expect(store.getSnapshot().status).toBe("unauthenticated");
     gate.open();
     unsubscribe();
+  });
+
+  it("keeps its answer when a sign-in completes, before the sign-in has a session cookie", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+    const before = store.getSnapshot();
+
+    document.dispatchEvent(new CustomEvent("zitadel-flow-complete"));
+
+    expect(store.getSnapshot()).toBe(before);
+    unsubscribe();
+  });
+
+  it("answers a refresh, and keeps the answer, when a subscriber throws", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {
+      throw new Error("a subscriber's own bug");
+    });
+
+    const snapshot = await store.refresh();
+    unsubscribe();
+
+    expect(snapshot).toMatchObject({ status: "authenticated", error: null });
+  });
+
+  it("reads nothing when its snapshot is taken with nothing subscribed", async () => {
+    await forgetStore();
+    applySession(BOB);
+    const store = sessionStore();
+
+    store.getSnapshot();
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(store.getSnapshot().status).toBe("loading");
   });
 
   it("answers settled() with the read's answer when nothing subscribes and the read is slow", async ({

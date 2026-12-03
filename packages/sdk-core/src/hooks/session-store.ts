@@ -118,14 +118,20 @@ const reads: {
  * @param snapshot - The new snapshot.
  */
 function publish(snapshot: ZitadelSessionSnapshot): void {
-  // Freeze the identity and the error too, so no subscriber can change what every other one reads.
-  $session.set(
-    Object.freeze({
-      ...snapshot,
-      session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
-      error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
-    }),
-  );
+  try {
+    // Freeze the identity and the error too, so no subscriber can change what every other one reads.
+    $session.set(
+      Object.freeze({
+        ...snapshot,
+        session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
+        error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
+      }),
+    );
+  } catch (error) {
+    // A subscriber threw. That is the subscriber's failure, not the read's: the answer stands, and the
+    // read, `refresh()` and `settled()` go on as if it had not.
+    console.error("[zitadel] a session store subscriber threw:", error);
+  }
 }
 
 /**
@@ -216,7 +222,12 @@ async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
   }
 }
 
-const events = ["zitadel-signout", "zitadel-flow-complete", ZITADEL_CONFIGURED_EVENT];
+/**
+ * The events after which the store reads again. A sign-out fires once the server has ended the session,
+ * and the configuration event once a project is known. `zitadel-flow-complete` is not one of them: it
+ * fires before the sign-in is exchanged for the session cookie, so a read then would answer signed out.
+ */
+const events = ["zitadel-signout", ZITADEL_CONFIGURED_EVENT];
 
 onMount($session, () => {
   read();
@@ -270,7 +281,8 @@ const serverStore: ZitadelSessionStore = {
 };
 
 const browserStore: ZitadelSessionStore = {
-  getSnapshot: () => $session.get(),
+  // The value, not `get()`: `get()` mounts an idle store and so starts a read. Only a subscriber reads.
+  getSnapshot: () => $session.value ?? loading,
   getServerSnapshot: () => loading,
   subscribe: (listener) => $session.listen(listener),
   refresh: () => {
@@ -296,9 +308,38 @@ export type ZitadelUserSnapshot = Omit<ZitadelSessionSnapshot, "session"> & {
 };
 
 /**
+ * The user views made so far, one per session snapshot, so the same session snapshot always gives the
+ * same user snapshot.
+ */
+const userViews = new WeakMap<ZitadelSessionSnapshot, ZitadelUserSnapshot>();
+
+/**
+ * The user view of a session snapshot: the same answer, with the user in place of the session.
+ *
+ * @param snapshot - The session snapshot.
+ * @returns The user snapshot, the same object for the same session snapshot.
+ */
+export function userView(snapshot: ZitadelSessionSnapshot): ZitadelUserSnapshot {
+  const known = userViews.get(snapshot);
+  if (known) {
+    return known;
+  }
+  const { session, ...rest } = snapshot;
+  const view: ZitadelUserSnapshot = Object.freeze({ ...rest, user: session });
+  userViews.set(snapshot, view);
+  return view;
+}
+
+/**
+ * The current session snapshot, read without mounting the store.
+ *
+ * @returns The snapshot the store holds now.
+ */
+export function currentSession(): ZitadelSessionSnapshot {
+  return $session.value ?? loading;
+}
+
+/**
  * The user view of the session, derived from the session atom.
  */
-export const $user = computed($session, (snapshot): ZitadelUserSnapshot => {
-  const { session, ...rest } = snapshot;
-  return Object.freeze({ ...rest, user: session });
-});
+export const $user = computed($session, userView);

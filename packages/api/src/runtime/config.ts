@@ -136,7 +136,11 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
   });
   writeSlot(project);
   if (typeof document !== "undefined") {
-    document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+    // Dispatched after this call returns, so a listener that updates the page never runs inside the
+    // caller, which may be a component that is rendering.
+    queueMicrotask(() => {
+      document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+    });
   }
   return project;
 }
