@@ -6,7 +6,7 @@ import {
   type MockAuthRequest,
   type MockHandle,
 } from "@zitadel/api-mock";
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -56,6 +56,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 
 beforeEach(() => {
+  _resetConfigForTesting();
   mock = setupMockHandlers({ iss: ISSUER });
   server.resetHandlers(...mock.handlers);
   clearBranding();

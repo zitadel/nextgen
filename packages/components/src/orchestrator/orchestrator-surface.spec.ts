@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { _resetConfigForTesting } from "@zitadel/api/config";
 
 import "./zitadel-login.js";
 import "./zitadel-logout.js";
@@ -27,6 +28,7 @@ describe("orchestrator surface contract", () => {
     // No SDK config on purpose: `<zitadel-login>` renders its startup error
     // (silenced below) and the session/logout identity fetch no-ops — no
     // network needed to assert the surface contract.
+    _resetConfigForTesting();
     consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     host = document.createElement("div");
     document.body.appendChild(host);

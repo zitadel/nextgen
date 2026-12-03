@@ -1,4 +1,4 @@
-import { configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import type { MockHandle } from "@zitadel/api-mock/vitest-browser";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
@@ -16,6 +16,7 @@ import type { ZitadelLogin } from "./zitadel-login.js";
 let login: ZitadelLogin;
 
 beforeEach(() => {
+  _resetConfigForTesting();
   history.replaceState(null, "", "?auth_request=authreq_1");
 });
 

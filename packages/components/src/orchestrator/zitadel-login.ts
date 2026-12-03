@@ -39,7 +39,6 @@ import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
 import { solveSignupPow, stopIfAborted } from "./signup-pow.js";
-import { getZitadelConfig } from "@zitadel/api/config";
 import { resolveApi } from "./resolve-api.js";
 import { returnPathFromLocation } from "./return-path.js";
 import { createSanitiser, type Sanitiser } from "./sanitiser/index.js";
@@ -1073,14 +1072,6 @@ export class ZitadelLogin extends ZitadelSurface {
     this.loading = true;
     this.startupError = null;
     try {
-      // A framework sets `project` and `project-id` after the element connects,
-      // and the first render can run before that. Give it one turn before a
-      // missing project counts as missing.
-      if (!this.project && !this.projectId && !getZitadelConfig()) {
-        await new Promise<void>((done) => {
-          setTimeout(done, 0);
-        });
-      }
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
       // unhandled promise rejection from `firstUpdated`'s microtask.
