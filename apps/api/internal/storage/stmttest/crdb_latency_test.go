@@ -12,6 +12,10 @@ package stmttest
 // them back. With CRDB_BENCH_PIN set to a region, a second project pins its
 // data there (projects.data_region, see migration/cockroach/regional.sql) and
 // the run reports where its rows landed.
+//
+// With CRDB_BENCH_ID_REGIONS ("eu=E,us=N"), each gateway mints IDs with the
+// region code of its name (see migration/cockroach/place_ids.py), as a server
+// in that region would.
 
 import (
 	"context"
@@ -39,11 +43,21 @@ func TestCockroachLatency(t *testing.T) {
 		t.Skip("CRDB_BENCH_DSNS not set")
 	}
 	pin := os.Getenv("CRDB_BENCH_PIN")
+	idRegions := map[string]string{}
+	if spec := os.Getenv("CRDB_BENCH_ID_REGIONS"); spec != "" {
+		for _, pair := range strings.Split(spec, ",") {
+			name, code, ok := strings.Cut(pair, "=")
+			require.True(t, ok, "CRDB_BENCH_ID_REGIONS entries are name=code")
+			idRegions[name] = code
+		}
+	}
+	defer func() { require.NoError(t, v2postgres.SetIDRegion("")) }()
 	for _, pair := range strings.Split(spec, ",") {
 		name, dsn, ok := strings.Cut(pair, "=")
 		require.True(t, ok, "CRDB_BENCH_DSNS entries are name=dsn")
 		t.Run(name, func(t *testing.T) {
 			ctx := t.Context()
+			require.NoError(t, v2postgres.SetIDRegion(idRegions[name]))
 			d, err := v2postgres.DecodeConfig(dsn)
 			require.NoError(t, err)
 			pool, err := d.Connect(ctx)
@@ -85,6 +99,16 @@ func benchProject(t *testing.T, stmts service.AllStatements, raw *pgxpool.Pool, 
 	for i := range benchRounds {
 		user := newTestUser(t, projectID, schemaURL, "", fmt.Sprintf("u%d@example.com", i), "bench")
 		measure("create user", func() error { return stmts.CreateUser(ctx, user) })
+		measure("find by email", func() error {
+			_, err := stmts.GetUser(ctx, database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+				database.Or(database.Equal(database.Col(domain.UserFieldSchemaURL), schemaURL)),
+			), service.UserQueryOptions{
+				Attributes:           []domain.Attribute{{Key: "email", Value: fmt.Sprintf("u%d@example.com", i)}},
+				UniqueAttributesOnly: true,
+			})
+			return err
+		})
 		measure("get user", func() error {
 			_, err := stmts.GetUser(ctx, database.And(
 				database.Equal(database.Col(domain.UserFieldProjectID), projectID),
@@ -106,7 +130,7 @@ func benchProject(t *testing.T, stmts service.AllStatements, raw *pgxpool.Pool, 
 	}
 
 	t.Logf("%s", label)
-	for _, op := range []string{"get project", "create user", "get user", "create session", "get session"} {
+	for _, op := range []string{"get project", "create user", "find by email", "get user", "create session", "get session"} {
 		d := slices.Clone(timings[op])
 		slices.Sort(d)
 		t.Logf("  %-15s p50 %6.1f ms  p95 %6.1f ms", op, ms(d[len(d)/2]), ms(d[len(d)*95/100]))

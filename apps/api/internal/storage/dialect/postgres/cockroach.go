@@ -17,15 +17,44 @@ import (
 var cockroach atomic.Bool
 
 // detectCockroach reads the crdb_version parameter CockroachDB reports at
-// connection startup, so detection costs no round trip and keeps Connect
-// lazy. It then runs next.
+// connection startup, so detection costs Postgres no round trip and keeps
+// Connect lazy. On CockroachDB it also looks for [uniqueClaimsTable] until
+// it finds it. It then runs next.
 func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.Context, *pgx.Conn) error {
 	return func(ctx context.Context, conn *pgx.Conn) error {
 		if conn.PgConn().ParameterStatus("crdb_version") != "" {
 			cockroach.Store(true)
+			if !uniqueClaims.Load() {
+				var exists bool
+				if err := conn.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", uniqueClaimsTable).Scan(&exists); err != nil {
+					return err
+				}
+				uniqueClaims.Store(exists)
+			}
 		}
 		return next(ctx, conn)
 	}
+}
+
+// uniqueClaimsTable holds every unique attribute value, hashed, with its
+// user (CockroachDB POC, migration/cockroach/place_ids.py). It is GLOBAL:
+// every region reads it locally, so finding a user by a unique value needs
+// no search across regions, and its primary key enforces uniqueness in place
+// of the regional unique index on user_attributes. A trigger keeps it.
+const uniqueClaimsTable = "zitadel_nextgen.unique_attribute_claims"
+
+// uniqueClaims is set once a connection saw [uniqueClaimsTable]. Only a
+// found table is remembered: a database migrated later is checked again.
+var uniqueClaims atomic.Bool
+
+// uniqueLookupTable is where a lookup by unique attribute value reads: the
+// claims table where there is one, else user_attributes. Both have the
+// columns project_id, user_id, key, value_hash and unique_team_id.
+func uniqueLookupTable() string {
+	if uniqueClaims.Load() {
+		return uniqueClaimsTable
+	}
+	return userAttributesTable
 }
 
 // IsCockroach reports whether the connected database is CockroachDB.

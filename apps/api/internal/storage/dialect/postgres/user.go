@@ -339,7 +339,7 @@ func (us userStatements) GetTakenUniqueAttributeKeys(ctx context.Context, projec
 	}
 	var compiler statementCompiler
 	compiler.WriteString("SELECT key FROM ")
-	compiler.WriteString(userAttributesTable)
+	compiler.WriteString(uniqueLookupTable())
 	compiler.WriteString(" WHERE project_id = ")
 	compiler.WriteArg(projectID)
 	compiler.WriteString(" AND user_id <> ")
@@ -422,7 +422,7 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 				// key, so the join keeps one row per user and LIMIT counts users.
 				alias := fmt.Sprintf("ua%d", i)
 				compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM ")
-				compiler.WriteString(userAttributesTable)
+				compiler.WriteString(uniqueLookupTable())
 				compiler.WriteString(" WHERE key = ")
 				compiler.WriteArg(a.Key)
 				compiler.WriteString(" AND value_hash = ")

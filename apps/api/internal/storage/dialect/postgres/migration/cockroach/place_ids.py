@@ -1,0 +1,147 @@
+"""Multi-region schema where data follows the user (CockroachDB POC).
+
+Writes one SQL script that creates the whole schema in a single transaction:
+
+  - Per-user tables are REGIONAL BY ROW AS home_region. home_region is a
+    computed column: the region code that idgen puts into every generated ID
+    (idgen.ULID.SetRegion), read from the column that names the row's owner.
+    Because that column is in the primary key, or is what the row is looked
+    up by, CockroachDB knows the region from the key: a lookup goes to one
+    region, and an insert checks the primary key in that region alone.
+  - Configuration tables are GLOBAL: read locally everywhere, slow to write.
+  - unique_attribute_claims is GLOBAL and holds every unique attribute value,
+    hashed, with its user. Its primary key enforces uniqueness, so the
+    regional unique index on user_attributes becomes a plain one, and a
+    lookup by username or email reads it locally in every region. A trigger
+    on user_attributes keeps it.
+
+  python3 place_ids.py <dir with baseline.sql and regional.sql> <out.sql> \\
+      E=europe-west1,N=us-east1,W=us-west1
+
+The first region is the database's primary region: rows whose owner column
+holds no known code (an ID supplied from outside) live there.
+"""
+import re
+import sys
+
+# The column each per-user table takes its region from.
+SOURCE = {
+    'auth_attempts': 'id', 'auth_requests': 'id', 'checks': 'id',
+    'claim_challenges': 'id', 'consents': 'user_id', 'events': 'id',
+    'idp_identity_links': 'user_id', 'invitations': 'id',
+    'refresh_grants': 'id', 'search_entries': 'resource_key',
+    'sessions': 'id', 'signup_challenges': 'flow_id',
+    'signup_limits': 'flow_id', 'team_memberships': 'user_id',
+    'tokens': 'token_id', 'user_agents': 'id', 'user_attributes': 'user_id',
+    'user_passkeys': 'user_id', 'user_passwords': 'user_id',
+    'user_recovery_codes': 'user_id', 'user_totp': 'user_id', 'users': 'id',
+    'authz_assignments': 'id', 'authz_membership_edges': 'member_id',
+    'resource_scope_index': 'resource_id',
+}
+
+CLAIMS = '''CREATE TABLE zitadel_nextgen.unique_attribute_claims (
+    project_id text NOT NULL,
+    key text NOT NULL,
+    value_hash bytea NOT NULL,
+    unique_team_id text NOT NULL,
+    user_id text NOT NULL,
+    CONSTRAINT unique_attribute_claims_pkey PRIMARY KEY (project_id, key, value_hash, unique_team_id)
+) LOCALITY GLOBAL;'''
+
+CLAIMS_FN = '''CREATE OR REPLACE FUNCTION zitadel_nextgen.sync_unique_attribute_claims() RETURNS TRIGGER LANGUAGE PLpgSQL AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND (OLD).value_hash IS NOT DISTINCT FROM (NEW).value_hash
+     AND (OLD).unique_team_id IS NOT DISTINCT FROM (NEW).unique_team_id THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP IN ('UPDATE', 'DELETE') AND (OLD).value_hash IS NOT NULL THEN
+    DELETE FROM zitadel_nextgen.unique_attribute_claims
+    WHERE project_id = (OLD).project_id AND key = (OLD).key
+      AND value_hash = (OLD).value_hash AND unique_team_id = (OLD).unique_team_id
+      AND user_id = (OLD).user_id;
+  END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') AND (NEW).value_hash IS NOT NULL THEN
+    INSERT INTO zitadel_nextgen.unique_attribute_claims (project_id, key, value_hash, unique_team_id, user_id)
+    VALUES ((NEW).project_id, (NEW).key, (NEW).value_hash, (NEW).unique_team_id, (NEW).user_id);
+  END IF;
+  RETURN NULL;
+END
+$$;'''
+
+CLAIMS_TRIGGER = '''CREATE TRIGGER user_attributes_unique_claims AFTER INSERT OR UPDATE OR DELETE ON zitadel_nextgen.user_attributes FOR EACH ROW EXECUTE FUNCTION zitadel_nextgen.sync_unique_attribute_claims();'''
+
+
+def region_expr(col, regions):
+    # A generated ID ends in a 26-character ULID; its 11th character is the
+    # region code.
+    whens = ' '.join(f"WHEN '{code}' THEN '{region}'" for code, region in regions[1:])
+    return (f"CASE substr({col}, length({col}) - 15, 1) {whens} ELSE '{regions[0][1]}' END"
+            "::public.crdb_internal_region")
+
+
+def inline_pks(b):
+    pks = {}
+
+    def grab(m):
+        pks[m.group(1)] = m.group(2)
+        return ''
+    b = re.sub(r'ALTER TABLE ONLY zitadel_nextgen\.(\w+)\n    ADD (CONSTRAINT \w+ PRIMARY KEY \([^)]*\));\n', grab, b)
+
+    def put(m):
+        t = m.group(1)
+        if t not in pks:
+            return m.group(0)
+        return f'CREATE TABLE zitadel_nextgen.{t} ({m.group(2)},\n    {pks[t]}\n);'
+    return re.sub(r'CREATE TABLE zitadel_nextgen\.(\w+) \((.*?)\n\);', put, b, flags=re.S)
+
+
+def add_locality(b, rbr, glob, regions):
+    def loc(m):
+        t, body = m.group(1), m.group(2)
+        if t in rbr:
+            body += (f",\n    home_region public.crdb_internal_region NOT NULL AS ({region_expr(SOURCE[t], regions)}) STORED")
+            suffix = ' LOCALITY REGIONAL BY ROW AS home_region'
+        else:
+            suffix = ' LOCALITY GLOBAL' if t in glob else ''
+        return f'CREATE TABLE zitadel_nextgen.{t} ({body}\n){suffix};'
+    return re.sub(r'CREATE TABLE zitadel_nextgen\.(\w+) \((.*?)\n\);', loc, b, flags=re.S)
+
+
+def split(s):
+    out, buf, in_dollar = [], [], False
+    for line in s.split('\n'):
+        if not in_dollar and line.startswith('--'):
+            continue
+        buf.append(line)
+        if line.count('$$') % 2 == 1:
+            in_dollar = not in_dollar
+        if not in_dollar and line.rstrip().endswith(';'):
+            t = '\n'.join(buf).strip()
+            buf = []
+            if t:
+                out.append(t)
+    return out
+
+
+def main():
+    src, out, spec = sys.argv[1], sys.argv[2], sys.argv[3]
+    regions = [tuple(p.split('=', 1)) for p in spec.split(',')]
+    b = open(src + '/baseline.sql').read()
+    r = open(src + '/regional.sql').read()
+    rbr = set(re.findall(r'ALTER TABLE zitadel_nextgen\.(\w+) SET LOCALITY REGIONAL BY ROW', r)) | {'resource_scope_index'}
+    glob = set(re.findall(r'ALTER TABLE zitadel_nextgen\.(\w+) SET LOCALITY GLOBAL', r)) - rbr
+    missing = rbr - set(SOURCE)
+    if missing:
+        sys.exit(f'no region source column for {sorted(missing)}')
+    b = inline_pks(b)
+    b = add_locality(b, rbr, glob, regions)
+    b = b.replace('CREATE UNIQUE INDEX idx_user_attributes_unique ', 'CREATE INDEX idx_user_attributes_unique ')
+    stmts = split(b)
+    body = [s for s in stmts if not s.startswith('CREATE TRIGGER')] + [CLAIMS]
+    post = [s for s in stmts if s.startswith('CREATE TRIGGER')] + [CLAIMS_FN, CLAIMS_TRIGGER]
+    with open(out, 'w') as f:
+        f.write('SET autocommit_before_ddl = false;\nBEGIN;\n' + '\n'.join(body) + '\nCOMMIT;\n' + '\n'.join(post) + '\n')
+    print(f'{len(rbr)} regional by row, {len(glob)} global, {len(body)} statements, {len(post)} after commit')
+
+
+main()

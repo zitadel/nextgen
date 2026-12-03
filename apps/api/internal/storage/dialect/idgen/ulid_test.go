@@ -92,3 +92,18 @@ func TestULID_New(t *testing.T) {
 		}
 	})
 }
+
+func TestULIDRegion(t *testing.T) {
+	t.Parallel()
+	g := NewULID()
+	require.NoError(t, g.SetRegion("W"))
+	for range 100 {
+		id, err := g.New("user")
+		require.NoError(t, err)
+		require.Regexp(t, `^user_[0-9A-HJKMNP-TV-Z]{26}$`, id)
+		require.Equal(t, byte('W'), id[len(id)-26+RegionCodeIndex])
+	}
+	require.Error(t, g.SetRegion("U"))
+	require.Error(t, g.SetRegion("UU"))
+	require.NoError(t, g.SetRegion(""))
+}
