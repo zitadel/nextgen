@@ -35,12 +35,11 @@ export interface ZitadelUserStore {
   settled: () => Promise<ZitadelUserSnapshot>;
 }
 
-const loading: ZitadelUserSnapshot = Object.freeze({
-  status: "loading",
-  user: null,
-  error: null,
-  isRefreshing: false,
-});
+/**
+ * The user view of the session's `loading` snapshot. It is the object `getSnapshot()` returns before any
+ * read, so a hydrating render and the first client render see the same snapshot and do not render twice.
+ */
+const loading: ZitadelUserSnapshot = userView(sessionStore().getServerSnapshot());
 
 const serverStore: ZitadelUserStore = {
   getSnapshot: () => loading,

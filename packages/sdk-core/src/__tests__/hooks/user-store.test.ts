@@ -20,6 +20,12 @@ describe("userStore()", () => {
     vi.useRealTimers();
   });
 
+  it("hands the same loading snapshot to a hydrating render as it holds before any read", () => {
+    const store = userStore();
+
+    expect(store.getServerSnapshot()).toBe(store.getSnapshot());
+  });
+
   it("starts at loading, then publishes the signed-out answer to the first subscriber", async () => {
     applySession(null);
     const store = userStore();
