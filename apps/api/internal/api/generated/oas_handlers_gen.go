@@ -23483,6 +23483,7 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 //   - `schema`: the `title` and the `objectType` of a user schema
 //   - `flow_definition`: its name
 //   - `idp`: the `slug` and the `display_name` of an identity provider connection
+//   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
 // word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
@@ -23499,8 +23500,8 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read` or `idp.read`. Without one the
-// request answers `403` `auth.scope_insufficient` and names the scope.
+// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
+// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

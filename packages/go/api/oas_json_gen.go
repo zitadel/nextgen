@@ -167285,6 +167285,8 @@ func (s *SearchResultType) Decode(d *jx.Decoder) error {
 		*s = SearchResultTypeFlowDefinition
 	case SearchResultTypeIdp:
 		*s = SearchResultTypeIdp
+	case SearchResultTypeApplication:
+		*s = SearchResultTypeApplication
 	default:
 		*s = SearchResultType(v)
 	}
