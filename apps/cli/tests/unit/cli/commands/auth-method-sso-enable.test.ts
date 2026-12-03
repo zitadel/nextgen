@@ -28,7 +28,7 @@ import {
 } from "@tests/helpers/local-project";
 import { usePlatformServer } from "@tests/helpers/platform-project";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
-import { asOneLine } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 /**

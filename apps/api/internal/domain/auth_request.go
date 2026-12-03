@@ -77,6 +77,11 @@ type AuthRequest struct {
 	// (RFC 8707): the token's audience. Empty for a request that names none,
 	// whose token is for the client.
 	Resource string
+	// Prompt is the request's `prompt` parameter as the client sent it,
+	// space-separated: `consent` shows the consent step to a client that a
+	// remembered consent would let skip it (ADR 082, amendment of
+	// 2026-12-02). Empty when the request sent none.
+	Prompt string
 	// CodeChallenge is the S256 PKCE challenge, empty without PKCE.
 	CodeChallenge string
 	Issuer        string

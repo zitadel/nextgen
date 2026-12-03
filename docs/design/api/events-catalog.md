@@ -121,6 +121,10 @@ are not inputs to the live risk evaluator
   and never the token an event is about; that one is `entity_id`. An export
   joins the requests a token authenticates to its `auth.token.issued` by
   `token_id` ↔ `entity_id`; `GET /events` has no `token_id` filter.
+- Personal access tokens: an event of a request a PAT authenticated names its
+  owner as `actor_id` with the owner's kind (`human`), the PAT as `token_id`,
+  and `pat_shared` as `delegation_type`, with no `client_id`
+  ([ADR 095 §6](../../adrs/095-personal-access-tokens.md#6-events)).
 
 ### The chain an event belongs to
 
@@ -221,8 +225,10 @@ tracked below.
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
+| `PersonalAccessTokenService.Create`: a person created a personal access token (ADR 095) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (the client of the access token that created it; none from a Console session), `type` (`personal_access_token`), `expires_at`; the owner is the actor and the `user_id` |
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
-| `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
+| `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
+| A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
 | Session delete token peers (`DeleteTokensBySessionID`, `DeleteRefreshGrantsBySessionID`; ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired, or its session or user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |

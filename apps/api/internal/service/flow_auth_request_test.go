@@ -25,7 +25,11 @@ type flowAuthRequestWorld struct {
 	clients  *servicemocks.MockApplicationService
 	// documents are the client documents the directory can read.
 	documents clientDocuments
-	sut       *service.FlowAuthRequests
+	// remembered is the person's stored consent, nil for none, and put the
+	// last consent stored.
+	remembered *domain.Consent
+	put        *domain.Consent
+	sut        *service.FlowAuthRequests
 }
 
 var flowAuthRequestInput = flowengine.AuthRequestInput{
@@ -59,13 +63,29 @@ func newFlowAuthRequestWorld(t *testing.T) *flowAuthRequestWorld {
 		clients:  servicemocks.NewMockApplicationService(ctrl),
 	}
 	pool.EXPECT().Statements().Return(w.stmts).AnyTimes()
+	w.stmts.EXPECT().GetConsent(gomock.Any(), "proj_1", "user_1", gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, _, _, clientID, resource string) (*domain.Consent, error) {
+			if w.remembered == nil || w.remembered.ClientID != clientID || w.remembered.Resource != resource {
+				return nil, database.NewNoRowFoundError(nil)
+			}
+			return w.remembered, nil
+		}).AnyTimes()
+	w.stmts.EXPECT().PutConsent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, consent *domain.Consent) error {
+		stored := *consent
+		w.put = &stored
+		return nil
+	}).AnyTimes()
 	// The directory the server builds, over the mocked applications and a
 	// reader of client documents the test fills.
 	w.documents = clientDocuments{}
 	directory := service.NewClientDirectory(w.clients, w.documents, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://login.example.test")
-	w.sut = service.NewFlowAuthRequests(w.requests, directory, service.NewPool(pool))
+	w.sut = service.NewFlowAuthRequests(w.requests, directory, service.NewPool(pool), secretScopes)
 	return w
 }
+
+// secretScopes holds back session.write, as the platform's API does the
+// scopes of its operations that answer with a credential.
+func secretScopes(string) ([]string, error) { return []string{"session.write"}, nil }
 
 // clientDocuments is a reader of client documents over a fixed set: the
 // document a client ID names, or the error reading it fails with.
@@ -136,6 +156,21 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		assert.Nil(t, consent)
 	})
 
+	// A credential that outlives the client's grant is the person's to give,
+	// so its scope is asked for even of a first-party client (ADR 095 §5).
+	t.Run("a first-party client is asked for the scope that creates a PAT", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowAuthRequestWorld(t)
+		stored := storedFlowAuthRequest()
+		stored.Scopes = []string{"user.read", domain.ScopePersonalAccessTokenCreate}
+		w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(stored, nil)
+		w.client(domain.ApplicationClientDocument{IsFirstParty: true})
+		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.Equal(t, []string{"user.read", domain.ScopePersonalAccessTokenCreate}, consent.Scopes)
+	})
+
 	t.Run("any other client is asked for, with what the request asks", func(t *testing.T) {
 		t.Parallel()
 		w := newFlowAuthRequestWorld(t)
@@ -143,6 +178,9 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		w.client(domain.ApplicationClientDocument{})
 		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
 		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.Len(t, consent.Digest, 64, "the step names the client it shows, by its digest")
+		consent.Digest = ""
 		assert.Equal(t, &flowengine.Consent{
 			Client: flowengine.ConsentClient{
 				ID:           "client_1",
@@ -308,6 +346,7 @@ func TestFlowAuthRequests_Answer(t *testing.T) {
 	assert.Equal(t, "dep_1.the-code", query.Get("code"))
 	assert.False(t, query.Has("error"))
 	assert.Equal(t, []string{"user.read"}, w.requests.scopes, "the code is issued for the scopes the person granted")
+	assert.Nil(t, w.put, "nothing to remember: the person answered no step in this flow")
 }
 
 // A refusal spends the request like an answer does, and hands nobody the

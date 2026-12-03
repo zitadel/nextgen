@@ -90,6 +90,7 @@ const logoutKeys: KeysOf<ZitadelLogoutProps> = {
   postSignOutUrl: true,
   theme: true,
   onSignout: true,
+  onSessionError: true,
 };
 
 const sessionKeys: KeysOf<ZitadelSessionProps> = {
@@ -103,6 +104,7 @@ const sessionKeys: KeysOf<ZitadelSessionProps> = {
   theme: true,
   suppressHeader: true,
   onSignout: true,
+  onSessionError: true,
 };
 
 describe("the exported props types describe what the components accept", () => {
