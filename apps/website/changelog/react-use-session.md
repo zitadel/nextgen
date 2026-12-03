@@ -22,7 +22,7 @@ export function AccountMenu() {
 - `status` is `loading`, then `authenticated` or `unauthenticated`. `error` means there is no answer yet, and its code says whether no project is configured or the read failed.
 - `session` holds the user's id, identifier and display name, never a token.
 - `refresh()` reads again, for example after a sign-in completes in place. A refresh that fails keeps the last answer.
-- Outside components, `sessionStore()` gives a route guard or loader the same shared read, and `getSession()` makes a single one.
+- Outside components, `sessionStore()` gives a route guard or loader the same shared read; `await sessionStore().settled()` waits for its answer.
 - `zitadel setup` points the agents of a React app at the hook.
 
 [React SDK](https://preview.zitadel.com/docs/sdks/react)
