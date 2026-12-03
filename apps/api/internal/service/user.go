@@ -1562,6 +1562,15 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 			return err
 		}
 	}
+	// Nor must a client's grant, which outlives every session (ADR 082,
+	// amendment of 2026-12-03): each grant of the person ends, in whichever
+	// project they live, whether they consented to its client or not. Ending
+	// them is the default; whether a password set does is a policy topic.
+	if !o.NewUser {
+		if err := endRefreshGrants(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonPasswordSet); err != nil {
+			return err
+		}
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,
 		Category:   domain.EventCategoryAuth,

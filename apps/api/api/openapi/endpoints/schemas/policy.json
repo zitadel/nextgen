@@ -49,7 +49,7 @@
       "title": "ClientAdmitPolicyConfig",
       "type": "object",
       "additionalProperties": false,
-      "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
+      "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and a grant\nthat ends when the person revokes it or their password is set.\n",
       "properties": {
         "document_hosts": {
           "type": "array",

@@ -2470,40 +2470,41 @@ func (c *MockAllStatementsDeleteRefreshGrantCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// DeleteRefreshGrantsBySessionID mocks base method.
-func (m *MockAllStatements) DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error {
+// DeleteRefreshGrantsByUserID mocks base method.
+func (m *MockAllStatements) DeleteRefreshGrantsByUserID(ctx context.Context, projectID, userID string) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteRefreshGrantsBySessionID", ctx, projectID, sessionID)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret := m.ctrl.Call(m, "DeleteRefreshGrantsByUserID", ctx, projectID, userID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
-// DeleteRefreshGrantsBySessionID indicates an expected call of DeleteRefreshGrantsBySessionID.
-func (mr *MockAllStatementsMockRecorder) DeleteRefreshGrantsBySessionID(ctx, projectID, sessionID any) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
+// DeleteRefreshGrantsByUserID indicates an expected call of DeleteRefreshGrantsByUserID.
+func (mr *MockAllStatementsMockRecorder) DeleteRefreshGrantsByUserID(ctx, projectID, userID any) *MockAllStatementsDeleteRefreshGrantsByUserIDCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRefreshGrantsBySessionID", reflect.TypeOf((*MockAllStatements)(nil).DeleteRefreshGrantsBySessionID), ctx, projectID, sessionID)
-	return &MockAllStatementsDeleteRefreshGrantsBySessionIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRefreshGrantsByUserID", reflect.TypeOf((*MockAllStatements)(nil).DeleteRefreshGrantsByUserID), ctx, projectID, userID)
+	return &MockAllStatementsDeleteRefreshGrantsByUserIDCall{Call: call}
 }
 
-// MockAllStatementsDeleteRefreshGrantsBySessionIDCall wrap *gomock.Call
-type MockAllStatementsDeleteRefreshGrantsBySessionIDCall struct {
+// MockAllStatementsDeleteRefreshGrantsByUserIDCall wrap *gomock.Call
+type MockAllStatementsDeleteRefreshGrantsByUserIDCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) Return(arg0 error) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsDeleteRefreshGrantsByUserIDCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteRefreshGrantsByUserIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
+func (c *MockAllStatementsDeleteRefreshGrantsByUserIDCall) Do(f func(context.Context, string, string) (int64, error)) *MockAllStatementsDeleteRefreshGrantsByUserIDCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
+func (c *MockAllStatementsDeleteRefreshGrantsByUserIDCall) DoAndReturn(f func(context.Context, string, string) (int64, error)) *MockAllStatementsDeleteRefreshGrantsByUserIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

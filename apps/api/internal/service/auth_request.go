@@ -217,7 +217,9 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			})
 		}
 		// `offline_access` asks for the refresh token; the access token
-		// carries the API's scopes.
+		// carries the API's scopes. This first access token stands on the
+		// session that just signed in, and ends with it; the ones a refresh
+		// issues stand on the grant (ADR 082, amendment of 2026-12-03).
 		scopes := domain.APIScopes(request.Scopes)
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
@@ -227,7 +229,8 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			ClientID:  request.ClientID,
 			Resource:  request.Resource,
 			Scopes:    scopes,
-		}, session, now)
+			NotAfter:  session.ExpiresAt,
+		}, now)
 		if err != nil {
 			return err
 		}
@@ -241,7 +244,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, session, now)
+			}, now)
 			if err != nil {
 				return err
 			}

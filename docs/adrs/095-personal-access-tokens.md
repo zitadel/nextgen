@@ -121,7 +121,10 @@ policy later.
     session itself, and for a person's token the session it was issued in,
     however often the token was refreshed. The person signs in again, and
     both paths create one. The session and the token go on doing everything
-    else: a password set ends neither today.
+    else: a password set ends neither today. **Amended 2026-12-03:** it
+    ends the person's OAuth grants, and with them every token a refresh
+    issued
+    ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)).
     - The same refusal code as the window's (§5), with a `reason` in its
       details: the caller's remedy is the same, a new sign-in.
     - A sign-in may read up to five seconds earlier than its password and
@@ -199,7 +202,14 @@ policy later.
   - **A person's OAuth token is not held to the window.** Its gate is the
     create scope, ticked on the consent step, which is asked as a sign-in
     flow completes. The token may be refreshed for as long as its grant
-    lives, which is what the CLI needs.
+    lives, which is what the CLI needs. **Amended 2026-12-03:** only the
+    token a code buys, which stands on the sign-in that just completed,
+    creates one. A token a refresh issued stands on the client's grant,
+    which outlives every session, and is refused with
+    `tkn.pat_sign_in_required`
+    ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)):
+    the CLI creates a PAT within the five minutes after `zitadel login`,
+    and signs in again after that.
   - The window is one constant, like the lifetime, and may become a policy
     setting with it.
 - **The create scope is never preselected** on the consent step (ADR 082
@@ -310,9 +320,9 @@ policy only if PATs are opened to customer projects.
 
 | Open point | Today's default |
 | --- | --- |
-| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions and OAuth grants are not ended. |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Since 2026-12-03 also the person's OAuth grants, consented or not, and the tokens a refresh issued from them ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)). Sessions are not ended. |
 | How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
-| Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
+| Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. A token a refresh issued creates none at all (§5, amended 2026-12-03). |
 | Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |
 
 ## Consequences
@@ -352,8 +362,8 @@ policy only if PATs are opened to customer projects.
 
   What stays open:
   - a password set ends the person's PATs and stops every earlier
-    credential from creating one; it does not end the sessions or the OAuth
-    grants themselves (§9);
+    credential from creating one; it does not end the sessions themselves
+    (§9). It ends the OAuth grants since 2026-12-03;
   - on Postgres a creation that races a password set can still commit after
     it (§3);
   - the rule cannot be triggered on a default deployment yet (§3);

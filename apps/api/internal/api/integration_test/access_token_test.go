@@ -148,8 +148,9 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 	})
 }
 
-// A token ends with the session it was issued in: signing out is how a person
-// ends what an agent may do for them.
+// A token a code exchange issued ends with the session it was issued in. One
+// a refresh issued stands on the client's grant instead, which outlives the
+// session (TestAccessTokenStandsOnItsGrant).
 func TestAccessTokenEndsWithItsSession(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)

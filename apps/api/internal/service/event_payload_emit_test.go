@@ -451,6 +451,7 @@ func TestSetPasswordAction_UsesPasswordRowID(t *testing.T) {
 			return nil
 		},
 	)
+	stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
 	var gotEvent *domain.Event
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, ev *domain.Event) error {
@@ -502,6 +503,7 @@ func TestSetPasswordAction_EndsPersonalAccessTokens(t *testing.T) {
 		stmts := servicemocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), tokenProject, "user_1", gomock.Any()).Return(int64(3), nil)
+		stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), tokenProject, "user_1").Return(int64(0), nil)
 		events := recorded(stmts, 2)
 
 		require.NoError(t, action.Apply(t.Context(), stmts))
@@ -522,6 +524,7 @@ func TestSetPasswordAction_EndsPersonalAccessTokens(t *testing.T) {
 		stmts := servicemocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), tokenProject, "user_1", gomock.Any()).Return(int64(0), nil)
+		stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), tokenProject, "user_1").Return(int64(0), nil)
 		events := recorded(stmts, 1)
 
 		require.NoError(t, action.Apply(t.Context(), stmts))
@@ -567,13 +570,77 @@ func TestSetPasswordAction_EndsPersonalAccessTokens(t *testing.T) {
 		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[0].EventType)
 	})
 
-	t.Run("a password set in any other project runs no delete", func(t *testing.T) {
+	t.Run("a password set in any other project ends no personal access tokens", func(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_customer", UserID: "user_1", Password: "s3cret"})
+		stmts := servicemocks.NewMockAllStatements(ctrl) // no EXPECT for the PAT delete: it must not run
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), "proj_customer", "user_1").Return(int64(0), nil)
+		recorded(stmts, 1)
+
+		require.NoError(t, action.Apply(t.Context(), stmts))
+	})
+}
+
+// A password set ends every OAuth grant of the person, in whichever project
+// they live, whatever its client, and says how many in one auth.token.revoked
+// (ADR 082, amendment of 2026-12-03). A user being created holds none.
+func TestSetPasswordAction_EndsOAuthGrants(t *testing.T) {
+	t.Parallel()
+	prepared := func(t *testing.T, ctrl *gomock.Controller, input service.SetPasswordInput) *service.SetPasswordUserAction {
+		t.Helper()
+		hasher := cryptomock.NewMockPasswordHasher(ctrl)
+		hasher.EXPECT().Hash(gomock.Any(), input.Password).Return("hash", nil)
+		action := service.NewSetUserPasswordAction(input, service.FixedProjectHasherResolver{Hasher: hasher}, noPolicyGate(t))
+		require.NoError(t, action.Prepare(t.Context()))
+		return action
+	}
+
+	t.Run("it records how many ended, before the password set", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_customer", UserID: "user_1", Password: "s3cret"})
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), "proj_customer", "user_1").Return(int64(2), nil)
+		var events []*domain.Event
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev)
+			return nil
+		}).Times(2)
+
+		require.NoError(t, action.Apply(t.Context(), stmts))
+		require.Len(t, events, 2)
+		revoked := events[0]
+		assert.Equal(t, domain.EventTypeAuthTokenRevoked, revoked.EventType)
+		assert.Equal(t, new("refresh_grant"), revoked.EntityType)
+		assert.Nil(t, revoked.EntityID, "one event stands for all of them")
+		assert.Equal(t, new("user_1"), revoked.UserID)
+		assert.JSONEq(t, `{"reason":"password_set","type":"refresh_grant","count":2}`, string(revoked.Payload))
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, events[1].EventType)
+	})
+
+	t.Run("a failure to end them fails the password set", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_customer", UserID: "user_1", Password: "s3cret"})
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), "proj_customer", "user_1").Return(int64(0), errors.New("database is gone"))
+
+		err := action.Apply(t.Context(), stmts)
+		require.Error(t, err)
+		assert.True(t, domain.IsServerFault(err), "the transaction rolls back: no new password with the old grants")
+	})
+
+	t.Run("a new user's first password ends nothing", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_customer", UserID: "user_1", Password: "s3cret", NewUser: true})
 		stmts := servicemocks.NewMockAllStatements(ctrl) // no EXPECT for the delete: it must not run
 		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
-		recorded(stmts, 1)
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})

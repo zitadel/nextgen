@@ -287,6 +287,7 @@ func TestSetPasswordAction_RejectsAStaleHistoryCheck(t *testing.T) {
 			f.stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
 			f.stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "p", "u").Return(tt.replaced, nil)
 			if tt.want == nil {
+				f.stmts.EXPECT().DeleteRefreshGrantsByUserID(gomock.Any(), "p", "u").Return(int64(0), nil)
 				f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 			}
 			err := action.Apply(t.Context(), f.stmts)

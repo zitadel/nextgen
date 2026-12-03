@@ -9,8 +9,8 @@ description: |
   which admits every such client. The policy narrows admission where an
   issuer admits such clients at all, which today is the platform project's
   issuer only. It never switches off what holds for every such client:
-  consent on each request, public addresses only for the fetch, and tokens
-  that end with the session.
+  consent on each request, public addresses only for the fetch, and a grant
+  that ends when the person revokes it or their password is set.
 properties:
   document_hosts:
     type: array

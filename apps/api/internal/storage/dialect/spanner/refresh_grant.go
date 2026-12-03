@@ -18,8 +18,8 @@ const (
 		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6, @p7) THEN RETURN created_at`
 	rotateRefreshGrantStmt = `UPDATE refresh_grants SET previous_token_id = token_id, token_id = @p4, rotated_at = @p5, expires_at = @p6` +
 		` WHERE project_id = @p1 AND id = @p2 AND token_id = @p3`
-	deleteRefreshGrantStmt           = `DELETE FROM refresh_grants WHERE project_id = @p1 AND id = @p2`
-	deleteRefreshGrantsBySessionStmt = `DELETE FROM refresh_grants WHERE project_id = @p1 AND session_id = @p2`
+	deleteRefreshGrantStmt        = `DELETE FROM refresh_grants WHERE project_id = @p1 AND id = @p2`
+	deleteRefreshGrantsByUserStmt = `DELETE FROM refresh_grants WHERE project_id = @p1 AND user_id = @p2`
 )
 
 var refreshGrantColumns = []string{
@@ -77,10 +77,9 @@ func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectI
 	return err
 }
 
-// DeleteRefreshGrantsBySessionID implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error {
-	_, err := s.db.Update(ctx, buildStatement(deleteRefreshGrantsBySessionStmt, projectID, sessionID).statement())
-	return err
+// DeleteRefreshGrantsByUserID implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsByUserID(ctx context.Context, projectID, userID string) (int64, error) {
+	return s.db.Update(ctx, buildStatement(deleteRefreshGrantsByUserStmt, projectID, userID).statement())
 }
 
 func scanRefreshGrant(row *spanner.Row) (*domain.RefreshGrant, error) {

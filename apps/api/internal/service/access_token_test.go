@@ -275,6 +275,139 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 	}
 }
 
+// A token a refresh issued names its grant, and stands on it: the verifier
+// checks, on every call, that the grant still stands for the token's subject
+// and client and that the subject is an active user. It never reads the
+// session the grant was given in (the mock fails a test that does), so the
+// token outlives that session (ADR 082, amendment of 2026-12-03).
+func TestAccessTokenVerifier_VerifyGrantBacked(t *testing.T) {
+	t.Parallel()
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	now := time.Now()
+	expiry := now.Add(5 * time.Minute).Truncate(time.Second)
+	claims := func(change func(map[string]any)) map[string]any {
+		c := map[string]any{
+			"iss":       accessTokenIssuer,
+			"sub":       "user_1",
+			"aud":       []string{"https://zitadel.example/api/v1"},
+			"exp":       expiry.Unix(),
+			"iat":       now.Unix(),
+			"jti":       "token_1",
+			"client_id": "client_1",
+			"scope":     "user.read",
+			"sid":       "session_ended",
+			"grant_id":  "refresh_1",
+		}
+		if change != nil {
+			change(c)
+		}
+		return c
+	}
+	grant := func(change func(*domain.RefreshGrant)) *domain.RefreshGrant {
+		g := &domain.RefreshGrant{
+			ProjectID: accessTokenProject,
+			ID:        "refresh_1",
+			ClientID:  "client_1",
+			UserID:    "user_1",
+			SessionID: "session_ended",
+			ExpiresAt: now.Add(domain.RefreshTokenTTL),
+		}
+		if change != nil {
+			change(g)
+		}
+		return g
+	}
+	boom := errors.New("boom")
+
+	tests := []struct {
+		name     string
+		claims   map[string]any
+		grant    *domain.RefreshGrant
+		grantErr error
+		// readsUser is whether the verifier gets as far as the user.
+		readsUser bool
+		userErr   error
+		wantErr   error
+	}{
+		{name: "a grant that stands, of an active user", claims: claims(nil), grant: grant(nil), readsUser: true},
+		{
+			name:   "a token that names its grant and no session",
+			claims: claims(func(c map[string]any) { delete(c, "sid") }), grant: grant(nil), readsUser: true,
+		},
+		{name: "a grant that was revoked", claims: claims(nil), grantErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked()},
+		{
+			name: "a grant of another person", claims: claims(nil),
+			grant: grant(func(g *domain.RefreshGrant) { g.UserID = "user_2" }), wantErr: domain.ErrTokenRevoked(),
+		},
+		{
+			name: "a grant of another client", claims: claims(nil),
+			grant: grant(func(g *domain.RefreshGrant) { g.ClientID = "client_2" }), wantErr: domain.ErrTokenRevoked(),
+		},
+		{
+			name: "a grant that expired", claims: claims(nil),
+			grant: grant(func(g *domain.RefreshGrant) { g.ExpiresAt = now.Add(-time.Second) }), wantErr: domain.ErrTokenRevoked(),
+		},
+		{
+			name: "a user who is no longer active", claims: claims(nil), grant: grant(nil),
+			readsUser: true, userErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked(),
+		},
+		{name: "the grant store fails", claims: claims(nil), grantErr: boom, wantErr: domain.ErrInternal(nil)},
+		{name: "the grant store is unavailable", claims: claims(nil), grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable()},
+		{name: "the user store fails", claims: claims(nil), grant: grant(nil), readsUser: true, userErr: boom, wantErr: domain.ErrInternal(nil)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			keys := servicemocks.NewMockKeyService(ctrl)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			keys.EXPECT().GetProjectPublicSigningKeys(gomock.Any(), accessTokenProject, domain.SigningKeyPurposeToken).
+				Return([]jose.JSONWebKey{{Key: public, KeyID: accessTokenKeyID, Algorithm: string(jose.EdDSA)}}, nil)
+			pool.EXPECT().Statements().Return(stmts)
+			stmts.EXPECT().GetRefreshGrant(gomock.Any(), accessTokenProject, "refresh_1").Return(tt.grant, tt.grantErr)
+			if tt.readsUser {
+				stmts.EXPECT().GetUser(gomock.Any(), database.And(
+					database.Equal(database.Col(domain.UserFieldProjectID), accessTokenProject),
+					database.Equal(database.Col(domain.UserFieldID), "user_1"),
+					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+				), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, tt.userErr)
+			}
+
+			verifier := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, accessTokenIssuer)
+			got, err := verifier.Verify(context.Background(), signAccessToken(t, private, accessTokenKeyID, service.AccessTokenType, tt.claims))
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				refused := errors.Is(err, domain.ErrInvalidToken()) || errors.Is(err, domain.ErrTokenRevoked())
+				assert.NotEqual(t, refused, domain.IsServerFault(err))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "refresh_1", got.GrantID)
+			assert.Nil(t, got.Session, "the token stands on its grant, not on a session")
+			assert.Equal(t, "user_1", got.UserID)
+			assert.Equal(t, []string{"user.read"}, got.Scopes)
+
+			// What the API's handlers read: the same person, no session, and
+			// no longer than the access token itself.
+			presented := got.SessionToken()
+			assert.Equal(t, domain.TokenTypeOIDCAccessToken, presented.Type)
+			assert.Equal(t, "user_1", presented.UserID)
+			assert.Equal(t, "token_1", presented.TokenID)
+			assert.Nil(t, presented.SessionID, "no operation that needs a session, or a recent sign-in, takes it")
+			assert.Equal(t, new("refresh_1"), presented.OIDCSessionID)
+			require.NotNil(t, presented.ExpiresAt)
+			assert.True(t, expiry.Equal(*presented.ExpiresAt))
+			self, err := domain.SelfFromSession(presented, now)
+			require.NoError(t, err, "the person's own operations take it")
+			assert.Equal(t, "user_1", self.UserID())
+		})
+	}
+}
+
 // A token signed with an algorithm the issuer's keys do not use is refused
 // before any key is read: "none", and a shared-secret one an attacker could
 // sign with the public key.

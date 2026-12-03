@@ -25,6 +25,9 @@ import (
 type refreshRun struct {
 	f        signInFixture
 	clientID string
+	// sessionTTL is how long the session the person signs in to lives, the
+	// server's default when 0.
+	sessionTTL time.Duration
 }
 
 // tokenRequest posts form to the project's token endpoint as the client.
@@ -100,7 +103,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 	}
 	done, _ := step(submit, map[string]any{"action": "accept"}, cookie)
 	require.Equal(t, "redirect", done.Step.Complete)
-	r.f.exchange(t, signedIn{flowAnswer: done})
+	r.f.exchangeFor(t, signedIn{flowAnswer: done}, r.sessionTTL)
 	answer, err := url.Parse(done.RedirectURI)
 	require.NoError(t, err)
 	code := answer.Query().Get("code")
@@ -220,7 +223,10 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		assert.Error(t, err, "the grant is gone")
 	})
 
-	t.Run("the grant ends with the session it was given in", func(t *testing.T) {
+	// A grant stands on its own, as a person's grant to a third-party app
+	// does: signing out ends the browser's session and leaves the client
+	// connected (ADR 082, amendment of 2026-12-03).
+	t.Run("the grant outlives a sign-out of the session it was given in", func(t *testing.T) {
 		t.Parallel()
 		tokens, _ := keeper.grant(t, "offline_access")
 		refreshToken := refreshTokenOf(t, tokens)
@@ -228,7 +234,38 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 
 		require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: f.project.ID, SessionID: grant.SessionID}))
 
-		resp, body := keeper.refresh(t, refreshToken)
+		resp, renewed := keeper.refresh(t, refreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+		resp, renewed = keeper.refresh(t, refreshTokenOf(t, renewed))
+		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+	})
+
+	t.Run("the grant outlives the session it was given in expiring", func(t *testing.T) {
+		t.Parallel()
+		brief := refreshRun{f: f, clientID: signInKeeperClient, sessionTTL: 3 * time.Second}
+		tokens, _ := brief.grant(t, "offline_access")
+		refreshToken := refreshTokenOf(t, tokens)
+		grant := opened(t, refreshToken)
+		require.Eventually(t, func() bool {
+			session, err := harness.EnsureServiceDB(t).Statements().GetSessionByID(t.Context(), f.project.ID, grant.SessionID)
+			return err == nil && session.State() == domain.SessionStateExpired
+		}, 15*time.Second, 200*time.Millisecond, "the session expires")
+
+		resp, renewed := brief.refresh(t, refreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+	})
+
+	t.Run("the grant ends when its person is deactivated", func(t *testing.T) {
+		t.Parallel()
+		// A person of their own: the fixture's is shared with the other runs.
+		own := newSignInFixture(t)
+		run := refreshRun{f: own, clientID: signInKeeperClient}
+		tokens, _ := run.grant(t, "offline_access")
+		refreshToken := refreshTokenOf(t, tokens)
+
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), own.project.ID, own.userID))
+
+		resp, body := run.refresh(t, refreshToken)
 		requireInvalidGrant(t, resp, body)
 	})
 

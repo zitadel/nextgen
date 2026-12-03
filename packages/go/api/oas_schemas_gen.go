@@ -11030,13 +11030,15 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so.
+// When setting a person's password ended their personal access tokens or their OAuth grants, one event
+// for each kind stands for all of them and says so.
 // Ref: #
 type AuthTokenRevokedPayload struct {
-	// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+	// Why the tokens ended, for personal access tokens or OAuth grants a password set ended. No other
+	// event has it.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
-	// The kind of token that ended, with `reason`.
+	// The kind of token that ended, with `reason`. A `refresh_grant` is an OAuth grant, with the refresh
+	// and access tokens it issued.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
 	// How many tokens that had not expired ended, with `reason`.
 	Count OptInt64 `json:"count"`
@@ -11072,7 +11074,8 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 	s.Count = val
 }
 
-// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+// Why the tokens ended, for personal access tokens or OAuth grants a password set ended. No other
+// event has it.
 type AuthTokenRevokedPayloadReason string
 
 const (
@@ -11107,17 +11110,20 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// The kind of token that ended, with `reason`.
+// The kind of token that ended, with `reason`. A `refresh_grant` is an OAuth grant, with the refresh
+// and access tokens it issued.
 type AuthTokenRevokedPayloadType string
 
 const (
 	AuthTokenRevokedPayloadTypePersonalAccessToken AuthTokenRevokedPayloadType = "personal_access_token"
+	AuthTokenRevokedPayloadTypeRefreshGrant        AuthTokenRevokedPayloadType = "refresh_grant"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadType values.
 func (AuthTokenRevokedPayloadType) AllValues() []AuthTokenRevokedPayloadType {
 	return []AuthTokenRevokedPayloadType{
 		AuthTokenRevokedPayloadTypePersonalAccessToken,
+		AuthTokenRevokedPayloadTypeRefreshGrant,
 	}
 }
 
@@ -11125,6 +11131,8 @@ func (AuthTokenRevokedPayloadType) AllValues() []AuthTokenRevokedPayloadType {
 func (s AuthTokenRevokedPayloadType) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthTokenRevokedPayloadTypePersonalAccessToken:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadTypeRefreshGrant:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11136,6 +11144,9 @@ func (s *AuthTokenRevokedPayloadType) UnmarshalText(data []byte) error {
 	switch AuthTokenRevokedPayloadType(data) {
 	case AuthTokenRevokedPayloadTypePersonalAccessToken:
 		*s = AuthTokenRevokedPayloadTypePersonalAccessToken
+		return nil
+	case AuthTokenRevokedPayloadTypeRefreshGrant:
+		*s = AuthTokenRevokedPayloadTypeRefreshGrant
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -16112,8 +16123,8 @@ func (*ClaimWindowResponse) getProjectClaimWindowRes() {}
 // Every setting is optional; a setting left out switches its rule off, and `{}` switches every rule
 // off, which admits every such client. The policy narrows admission where an issuer admits such
 // clients at all, which today is the platform project's issuer only. It never switches off what holds
-// for every such client: consent on each request, public addresses only for the fetch, and tokens that
-// end with the session.
+// for every such client: consent on each request, public addresses only for the fetch, and a grant
+// that ends when the person revokes it or their password is set.
 // Ref: #
 type ClientAdmitConfig struct {
 	// The hosts whose client documents are admitted. A client is admitted when the host of its client ID

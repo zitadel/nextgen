@@ -15,8 +15,9 @@ const (
 	// grants of the authorization model in error codes.
 	PrefixRefreshGrant ResourcePrefix = "refresh"
 	// RefreshTokenTTL is how long a refresh token can be used after it was
-	// issued (ADR 037). Each rotation starts it anew, and the session the
-	// grant was given in ends it earlier.
+	// issued (ADR 037): an idle lifetime, which each rotation starts anew, so
+	// a grant in use lasts until it is revoked. No session ends it
+	// (ADR 082, amendment of 2026-12-03).
 	RefreshTokenTTL = 14 * 24 * time.Hour
 	// RefreshTokenReuseGrace is how long the token a rotation replaced is
 	// still answered (ADR 037, amendment of 2026-12-01). A client whose
@@ -57,8 +58,8 @@ type RefreshGrant struct {
 	RotatedAt       *time.Time
 	ClientID        string
 	UserID          string
-	// SessionID is the session the grant was given in. The grant ends with
-	// it (ADR 082 §9).
+	// SessionID is the session the grant was given in, a record of where it
+	// was given: the grant outlives it (ADR 082, amendment of 2026-12-03).
 	SessionID string
 	CreatedAt time.Time
 	ExpiresAt time.Time

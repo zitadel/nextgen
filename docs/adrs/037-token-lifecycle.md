@@ -11,6 +11,10 @@
 > **Amended 2026-12-01** (Storage, Refresh token Rotation & Replay
 > detection): a grant keeps one row, and the token a rotation replaced is
 > answered once more for a minute.
+>
+> **Amended 2026-12-03** (Refresh token Rotation & Replay detection): a
+> refresh token's lifetime is an idle one, and no session caps it
+> ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)).
 
 ## Context
 
@@ -119,9 +123,10 @@ which deleting on use could not. A grant that ends is deleted. One that
 expires without being presented again leaves its row, as an expired session
 does: nothing sweeps either yet.
 
-A refresh token lasts `RefreshTokenTTL`, two weeks, from each rotation, and
-never longer than the session its grant was given in
-([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)).
+A refresh token lasts `RefreshTokenTTL`, two weeks, from each rotation.
+**Amended 2026-12-03:** that is an idle lifetime, and no session caps it: a
+grant outlives the session it was given in, which its row keeps as a record
+([ADR 082, lasting grants](082-oauth-and-oidc-server.md#amendment-2026-12-03-lasting-grants)).
 
 [RFC7009 for token revocation](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)
 states:

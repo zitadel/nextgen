@@ -64,6 +64,19 @@ func (h *Harness) SessionToken(t testing.TB, session *domain.Session) string {
 // TestClaimHappyPath and the session exchange tests exchange exactly once.
 func (h *Harness) CreateActiveSession(t testing.TB, projectID, userID string) *domain.Session {
 	t.Helper()
+	return h.createActiveSession(t, projectID, userID, nil)
+}
+
+// CreateActiveSessionFor is [Harness.CreateActiveSession] for a session that
+// lives for ttl. As [Harness.CreateSession] says, a test that needs it
+// expired waits until that is observable.
+func (h *Harness) CreateActiveSessionFor(t testing.TB, projectID, userID string, ttl time.Duration) *domain.Session {
+	t.Helper()
+	return h.createActiveSession(t, projectID, userID, &ttl)
+}
+
+func (h *Harness) createActiveSession(t testing.TB, projectID, userID string, ttl *time.Duration) *domain.Session {
+	t.Helper()
 	stmts := h.EnsureServiceDB(t).Statements()
 
 	var err error
@@ -87,6 +100,7 @@ func (h *Harness) CreateActiveSession(t testing.TB, projectID, userID string) *d
 		session, err = h.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{
 			ProjectID:    projectID,
 			HandoffToken: plainToken,
+			TTL:          ttl,
 		})
 		if err == nil {
 			return session

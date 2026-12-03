@@ -39,8 +39,11 @@ type RefreshService interface {
 	// refresh token that replaces it, writing auth.token.issued. The token
 	// a rotation replaced gets the current one again for
 	// [domain.RefreshTokenReuseGrace]; any older token ends the grant and
-	// writes auth.token.revoked. A grant whose session or user is no longer
-	// active ends too. Every refusal is [domain.ErrRefreshTokenInvalid],
+	// writes auth.token.revoked. A grant whose user is no longer active ends
+	// too. The session the grant was given in is not asked: a grant stands
+	// on its own (ADR 082, amendment of 2026-12-03), and the access token a
+	// refresh issues names the grant, which the API checks on every call
+	// ([AccessTokenVerifier]). Every refusal is [domain.ErrRefreshTokenInvalid],
 	// except a scope the grant does not hold, which is
 	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
@@ -179,11 +182,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if use == domain.RefreshUseReused || now.After(grant.ExpiresAt) {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
 		}
-		session, err := activeGrantSession(ctx, stmts, grant, now)
+		user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		if session == nil {
+		if user == nil {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
 		}
 		// The grant keeps the scopes its API still defines, and this answer
@@ -209,7 +212,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			if next.TokenID, err = stmts.NewManagedID(string(domain.TokenPrefix)); err != nil {
 				return IssuedTokens{}, nil, err
 			}
-			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(session, now))
+			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(now))
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok && attempt == 0 {
 				continue
 			}
@@ -225,10 +228,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			Issuer:    token.Issuer,
 			UserID:    token.UserID,
 			SessionID: token.SessionID,
+			GrantID:   grant.ID,
 			ClientID:  token.ClientID,
 			Resource:  token.Resource,
 			Scopes:    domain.APIScopes(answered),
-		}, session, now)
+		}, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
@@ -242,7 +246,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 // startRefreshGrant stores a new grant for token and returns its first
 // refresh token, writing auth.token.issued for the grant. It sets the
 // token's grant and token ids.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, session *domain.Session, now time.Time) (string, error) {
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
 		return "", err
@@ -253,7 +257,7 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ClientID:  token.ClientID,
 		UserID:    token.UserID,
 		SessionID: token.SessionID,
-		ExpiresAt: refreshExpiry(session, now),
+		ExpiresAt: refreshExpiry(now),
 	}
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
 		return "", err
@@ -282,35 +286,12 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 	return sealed, nil
 }
 
-// refreshExpiry is when a refresh token issued at now ends: after
-// [domain.RefreshTokenTTL], or with its session when that is sooner. A zero
-// ExpiresAt never expires.
-func refreshExpiry(session *domain.Session, now time.Time) time.Time {
-	expiresAt := now.Add(domain.RefreshTokenTTL)
-	if !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
-		expiresAt = session.ExpiresAt
-	}
-	return expiresAt
-}
-
-// activeGrantSession returns the session the grant was given in while it and
-// its user are active, or nil when the grant has ended with them.
-func activeGrantSession(ctx context.Context, stmts AllStatements, grant *domain.RefreshGrant, now time.Time) (*domain.Session, error) {
-	session, err := stmts.GetSessionByID(ctx, grant.ProjectID, grant.SessionID)
-	if errors.Is(err, domain.ErrSessionNotFound()) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !sessionCarries(session, grant.UserID, now) {
-		return nil, nil
-	}
-	user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
-	if err != nil || user == nil {
-		return nil, err
-	}
-	return session, nil
+// refreshExpiry is when a grant that issues a refresh token at now ends
+// unless it is used again: after [domain.RefreshTokenTTL], an idle lifetime
+// each rotation starts anew. No session bounds it (ADR 082, amendment of
+// 2026-12-03).
+func refreshExpiry(now time.Time) time.Time {
+	return now.Add(domain.RefreshTokenTTL)
 }
 
 // endRefreshGrant deletes the grant and writes auth.token.revoked for it.
@@ -331,41 +312,77 @@ func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.Ref
 	})
 }
 
+// endRefreshGrants deletes every grant of userID, whatever its client, and
+// writes one auth.token.revoked that says why and how many ended; none when
+// none did. The grants' access tokens end with them ([AccessTokenVerifier]).
+func endRefreshGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
+	ended, err := stmts.DeleteRefreshGrantsByUserID(ctx, projectID, userID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the user's OAuth grants")
+	}
+	if ended == 0 {
+		return nil
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: refreshGrantEntity,
+		UserID:     userID,
+		Payload: domain.AuthTokenRevokedPayload{
+			Reason: reason,
+			Type:   domain.AuthTokenRevokedTypeRefreshGrant,
+			Count:  ended,
+		},
+	})
+}
+
 // accessTokenGrant is what an access token is signed for.
 type accessTokenGrant struct {
 	Issuer    string
 	UserID    string
 	SessionID string
-	ClientID  string
+	// GrantID is the refresh grant a refresh issues the token from. A token
+	// that names one stands on that grant and not on the session.
+	GrantID  string
+	ClientID string
 	// Resource is the API the token is for (RFC 8707), empty for a token
 	// that is for the client.
 	Resource string
 	Scopes   []string
+	// NotAfter bounds the token's expiry: the end of the session a token
+	// that stands on its session was issued in. Zero bounds nothing.
+	NotAfter time.Time
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
-// and lifetime. The token never outlives session; a zero ExpiresAt never
-// expires.
-func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenGrant, session *domain.Session, now time.Time) (token, tokenID string, expiresIn time.Duration, err error) {
+// and lifetime: [domain.AccessTokenTTL], or less where grant.NotAfter is
+// sooner.
+func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenGrant, now time.Time) (token, tokenID string, expiresIn time.Duration, err error) {
 	tokenID, err = stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
 		return "", "", 0, err
 	}
 	expiresAt := now.Add(domain.AccessTokenTTL)
-	if !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
-		expiresAt = session.ExpiresAt
+	if !grant.NotAfter.IsZero() && grant.NotAfter.Before(expiresAt) {
+		expiresAt = grant.NotAfter
 	}
 	// The token is for the API the request named (RFC 8707), and for the
 	// client when it named none (ADR 082 §5): an API must not take a token
 	// that was issued for a client, nor a client's backend one for an API.
 	audience := []string{grant.ClientID}
-	// A token for an API names the session it was issued in, which the API
-	// reads to check that session on every call ([AccessTokenVerifier]). A
-	// token for the client names none: its backend has no use for it.
+	// A token for an API names the session it was issued in and, issued by
+	// a refresh, the grant it stands on. The API reads them to check, on
+	// every call, the grant where the token names one and the session
+	// otherwise ([AccessTokenVerifier]). A token for the client names
+	// neither: its backend has no use for them.
 	var private map[string]any
 	if grant.Resource != "" {
 		audience = []string{grant.Resource}
 		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
+		if grant.GrantID != "" {
+			private[AccessTokenGrantClaim] = grant.GrantID
+		}
 	}
 	scopes := grant.Scopes
 	if scopes == nil {

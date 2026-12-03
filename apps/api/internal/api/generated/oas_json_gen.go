@@ -17625,6 +17625,8 @@ func (s *AuthTokenRevokedPayloadType) Decode(d *jx.Decoder) error {
 	switch AuthTokenRevokedPayloadType(v) {
 	case AuthTokenRevokedPayloadTypePersonalAccessToken:
 		*s = AuthTokenRevokedPayloadTypePersonalAccessToken
+	case AuthTokenRevokedPayloadTypeRefreshGrant:
+		*s = AuthTokenRevokedPayloadTypeRefreshGrant
 	default:
 		*s = AuthTokenRevokedPayloadType(v)
 	}

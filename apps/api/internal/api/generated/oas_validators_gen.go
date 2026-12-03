@@ -3180,6 +3180,8 @@ func (s AuthTokenRevokedPayloadType) Validate() error {
 	switch s {
 	case "personal_access_token":
 		return nil
+	case "refresh_grant":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

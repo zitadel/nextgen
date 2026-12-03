@@ -897,8 +897,10 @@ type RefreshGrantStatements interface {
 	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
 	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
-	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
-	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeleteRefreshGrantsByUserID deletes every grant of userID, whatever its
+	// client, and returns how many it deleted. A password set ends them
+	// (ADR 082, amendment of 2026-12-03).
+	DeleteRefreshGrantsByUserID(ctx context.Context, projectID, userID string) (int64, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

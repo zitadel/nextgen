@@ -23002,7 +23002,7 @@
         "title": "ClientAdmitPolicyConfig",
         "type": "object",
         "additionalProperties": false,
-        "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
+        "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and a grant\nthat ends when the person revokes it or their password is set.\n",
         "properties": {
           "document_hosts": {
             "type": "array",
@@ -26402,21 +26402,22 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens or their OAuth grants, one event for each kind stands for all\nof them and says so.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
               "password_set"
             ],
-            "description": "Why the tokens ended, for personal access tokens a password set ended. No other event has it."
+            "description": "Why the tokens ended, for personal access tokens or OAuth grants a password set ended. No other event has it."
           },
           "type": {
             "type": "string",
             "enum": [
-              "personal_access_token"
+              "personal_access_token",
+              "refresh_grant"
             ],
-            "description": "The kind of token that ended, with `reason`."
+            "description": "The kind of token that ended, with `reason`. A `refresh_grant` is an OAuth grant, with the refresh and access tokens it issued."
           },
           "count": {
             "type": "integer",

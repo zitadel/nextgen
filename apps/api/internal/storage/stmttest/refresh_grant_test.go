@@ -140,21 +140,40 @@ func TestRefreshGrantStatements_Delete(t *testing.T) {
 	})
 }
 
-// Ending a session ends the grants given in it, and no other.
-func TestRefreshGrantStatements_DeleteBySessionID(t *testing.T) {
+// A password set ends every grant of the person, whatever its client or
+// session, and no other person's; the count is what it ended.
+func TestRefreshGrantStatements_DeleteByUserID(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		first := createRefreshGrant(t, d, "sess_ended")
-		second := createRefreshGrantIn(t, d, first.ProjectID, "sess_ended", "tkn_second")
-		other := createRefreshGrantIn(t, d, first.ProjectID, "sess_other", "tkn_other")
+		first := createRefreshGrant(t, d, "sess_1")
+		second := createRefreshGrantIn(t, d, first.ProjectID, "sess_2", "tkn_second")
 
-		require.NoError(t, d.stmts.DeleteRefreshGrantsBySessionID(t.Context(), first.ProjectID, "sess_ended"))
+		const otherUser = "user_refresh_grant_other"
+		schemaURL := "https://example.com/schemas/test-user"
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, first.ProjectID, schemaURL, otherUser, "refresh-grant-other@example.com", "Other User")))
+		other := domain.RefreshGrant{
+			ProjectID: first.ProjectID,
+			TokenID:   "tkn_other",
+			ClientID:  "client_1",
+			UserID:    otherUser,
+			SessionID: "sess_1",
+			ExpiresAt: authRequestNow().Add(time.Hour),
+		}
+		require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &other))
 
-		for _, ended := range []domain.RefreshGrant{first, second} {
-			_, err := d.stmts.GetRefreshGrant(t.Context(), ended.ProjectID, ended.ID)
+		ended, err := d.stmts.DeleteRefreshGrantsByUserID(t.Context(), first.ProjectID, refreshGrantUser)
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), ended)
+
+		for _, grant := range []domain.RefreshGrant{first, second} {
+			_, err := d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		}
-		_, err := d.stmts.GetRefreshGrant(t.Context(), other.ProjectID, other.ID)
-		assert.NoError(t, err)
+		_, err = d.stmts.GetRefreshGrant(t.Context(), other.ProjectID, other.ID)
+		assert.NoError(t, err, "another person's grant stays")
+
+		ended, err = d.stmts.DeleteRefreshGrantsByUserID(t.Context(), first.ProjectID, refreshGrantUser)
+		require.NoError(t, err, "a person without grants is no error")
+		assert.Zero(t, ended)
 	})
 }
 

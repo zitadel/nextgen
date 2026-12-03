@@ -20,8 +20,15 @@ const AccessTokenType = "at+jwt"
 
 // AccessTokenSessionClaim names the session an access token was issued in.
 // The management API reads it to check that session on every call
-// (ADR 036, amendment of 2026-11-25), so a token ends when its session does.
+// (ADR 036, amendment of 2026-11-25), so a token ends when its session does,
+// unless it names a grant ([AccessTokenGrantClaim]).
 const AccessTokenSessionClaim = "sid"
+
+// AccessTokenGrantClaim names the refresh grant a token a refresh issued
+// stands on. The management API checks that grant, and not the session, on
+// every call: such a token ends when its grant does, and outlives the
+// session the grant was given in (ADR 082, amendment of 2026-12-03).
+const AccessTokenGrantClaim = "grant_id"
 
 // AccessToken is a verified access token a client presents for a person.
 type AccessToken struct {
@@ -37,14 +44,33 @@ type AccessToken struct {
 	// Scopes are the scopes the token was issued with: a ceiling on what the
 	// person's own grants allow, never a grant.
 	Scopes []string
-	// Session is the active session the token was issued in.
+	// ExpiresAt is the token's own expiry.
+	ExpiresAt time.Time
+	// Session is the active session a token that names no grant was issued
+	// in, and nil for one that names a grant.
 	Session *domain.Session
+	// GrantID is the refresh grant the token stands on, empty for a token
+	// that stands on its session.
+	GrantID string
 }
 
-// SessionToken is the token of the session the access token was issued in,
-// as a handler reads a session cookie's: the same person, in the same
-// session.
+// SessionToken is the credential a handler reads as a session cookie's: the
+// same person. A token that stands on its session gives that session's
+// token. One that stands on a grant gives a token that names no session and
+// ends with the access token: an operation that needs a session, or a recent
+// sign-in in one, refuses it.
 func (t *AccessToken) SessionToken() *domain.Token {
+	if t.Session == nil {
+		grantID, expiresAt := t.GrantID, t.ExpiresAt
+		return &domain.Token{
+			ProjectID:     t.ProjectID,
+			TokenID:       t.TokenID,
+			UserID:        t.UserID,
+			Type:          domain.TokenTypeOIDCAccessToken,
+			OIDCSessionID: &grantID,
+			ExpiresAt:     &expiresAt,
+		}
+	}
 	sessionID := t.Session.ID
 	expiresAt := t.Session.ExpiresAt
 	return &domain.Token{
@@ -60,9 +86,11 @@ func (t *AccessToken) SessionToken() *domain.Token {
 
 // AccessTokenVerifier verifies the access tokens of one issuer.
 type AccessTokenVerifier interface {
-	// Verify checks token's signature, type, issuer and expiry, and that the
-	// session it names is active and belongs to its subject. A token it
-	// refuses is [domain.ErrInvalidToken], and one whose session ended is
+	// Verify checks token's signature, type, issuer and expiry. A token that
+	// names a grant needs that grant to exist for its subject and client and
+	// its subject to be an active user; any other token needs the session it
+	// names to be active and to belong to its subject. A token it refuses is
+	// [domain.ErrInvalidToken], and one whose grant or session ended is
 	// [domain.ErrTokenRevoked]. Any other error is a server fault: the
 	// verifier could not decide.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
@@ -95,6 +123,7 @@ type accessTokenClaims struct {
 	ClientID  string           `json:"client_id"`
 	Scope     string           `json:"scope"`
 	SessionID string           `json:"sid"`
+	GrantID   string           `json:"grant_id"`
 }
 
 // accessTokenAlgorithms are the algorithms a project's token signing key may
@@ -139,14 +168,37 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	switch {
 	case claims.Issuer != v.issuer,
 		claims.Subject == "",
-		claims.SessionID == "",
+		claims.SessionID == "" && claims.GrantID == "",
 		claims.Expiry == nil || !now.Before(claims.Expiry.Time()):
 		return nil, domain.ErrInvalidToken()
 	}
 
-	session, err := v.db.Statements().GetSessionByID(ctx, v.projectID, claims.SessionID)
+	verified := &AccessToken{
+		ProjectID: v.projectID,
+		TokenID:   claims.ID,
+		UserID:    claims.Subject,
+		ClientID:  claims.ClientID,
+		Audience:  claims.Audience,
+		Scopes:    strings.Fields(claims.Scope),
+		ExpiresAt: claims.Expiry.Time(),
+	}
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
+	if claims.GrantID != "" {
+		active, err := v.grantActive(ctx, claims, now)
+		if err != nil {
+			return nil, err
+		}
+		if !active {
+			revocation = metrics.RevocationRevoked
+			return nil, domain.ErrTokenRevoked()
+		}
+		revocation = metrics.RevocationActive
+		verified.GrantID = claims.GrantID
+		return verified, nil
+	}
+
+	session, err := v.db.Statements().GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if errors.Is(err, domain.ErrSessionNotFound()) {
 		revocation = metrics.RevocationRevoked
 		return nil, domain.ErrTokenRevoked()
@@ -164,16 +216,32 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		return nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
+	verified.Session = session
+	return verified, nil
+}
 
-	return &AccessToken{
-		ProjectID: v.projectID,
-		TokenID:   claims.ID,
-		UserID:    claims.Subject,
-		ClientID:  claims.ClientID,
-		Audience:  claims.Audience,
-		Scopes:    strings.Fields(claims.Scope),
-		Session:   session,
-	}, nil
+// grantActive reports whether the grant a token names still stands for the
+// token's subject and client, and the subject is an active user: what a
+// refresh of that grant would ask (refresh), checked on every call so a
+// revoked consent, a password set or a deactivated user ends the grant's
+// access tokens with it.
+func (v *accessTokenVerifier) grantActive(ctx context.Context, claims accessTokenClaims, now time.Time) (bool, error) {
+	stmts := v.db.Statements()
+	grant, err := stmts.GetRefreshGrant(ctx, v.projectID, claims.GrantID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return false, nil
+	}
+	if err != nil {
+		return false, verifierFault(err, "failed to read the token's grant")
+	}
+	if grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || !now.Before(grant.ExpiresAt) {
+		return false, nil
+	}
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return false, verifierFault(err, "failed to read the token's user")
+	}
+	return user != nil, nil
 }
 
 // verifierFault keeps a failure a failure: a store that is unavailable

@@ -20,8 +20,8 @@ const (
 	getRefreshGrantStmt    = `SELECT ` + refreshGrantColumns + ` FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND id = $2`
 	rotateRefreshGrantStmt = `UPDATE zitadel_nextgen.refresh_grants SET previous_token_id = token_id, token_id = $4, rotated_at = $5, expires_at = $6` +
 		` WHERE project_id = $1 AND id = $2 AND token_id = $3`
-	deleteRefreshGrantStmt           = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND id = $2`
-	deleteRefreshGrantsBySessionStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND session_id = $2`
+	deleteRefreshGrantStmt        = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND id = $2`
+	deleteRefreshGrantsByUserStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND user_id = $2`
 )
 
 type refreshGrantStatements struct{ statement }
@@ -80,10 +80,13 @@ func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectI
 	return wrapError(err)
 }
 
-// DeleteRefreshGrantsBySessionID implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error {
-	_, err := s.client.Exec(ctx, deleteRefreshGrantsBySessionStmt, projectID, sessionID)
-	return wrapError(err)
+// DeleteRefreshGrantsByUserID implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsByUserID(ctx context.Context, projectID, userID string) (int64, error) {
+	tag, err := s.client.Exec(ctx, deleteRefreshGrantsByUserStmt, projectID, userID)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 func scanRefreshGrant(row pgx.CollectableRow) (*domain.RefreshGrant, error) {

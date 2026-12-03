@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,6 +22,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
+	"go.zitadel.com/zitadel/v5/ogenx"
 )
 
 // The clients of the sign-in fixture's application: the project's own, and
@@ -402,8 +404,19 @@ func (f signInFixture) redeem(t *testing.T, request *domain.AuthRequest, code st
 // component does before it follows the redirect.
 func (f signInFixture) exchange(t *testing.T, done signedIn) {
 	t.Helper()
+	f.exchangeFor(t, done, 0)
+}
+
+// exchangeFor is exchange for a session that lives for ttl, or the server's
+// default when ttl is 0.
+func (f signInFixture) exchangeFor(t *testing.T, done signedIn, ttl time.Duration) {
+	t.Helper()
 	require.NotEmpty(t, done.HandoffToken)
-	exchanged, err := f.client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: done.HandoffToken},
+	request := &api.ExchangeRequest{HandoffToken: done.HandoffToken}
+	if ttl > 0 {
+		request.TTL = api.NewOptDuration(ogenx.ISODuration(ttl))
+	}
+	exchanged, err := f.client.ExchangeHandoff(t.Context(), request,
 		api.ExchangeHandoffParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.SessionWithTokenResponseHeaders{}, exchanged, "the exchange was refused")

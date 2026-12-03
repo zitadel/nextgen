@@ -43,7 +43,9 @@
 > `code_verifier` for a request that sent no `code_challenge`, and its
 > response has no `scope` while the server grants none. §7 lists what it
 > checks before a code becomes an access token. A replayed code revokes
-> nothing, and an access token never outlives its session. A client that
+> nothing, and an access token never outlives its session (a code's: one a
+> refresh issues stands on its grant since the
+> [amendment of 2026-12-03](#amendment-2026-12-03-lasting-grants)). A client that
 > fails to authenticate gets `401 invalid_client`, with the Basic challenge
 > only when it sent Basic credentials. The code names the deployment that
 > served its request, so a declared client authenticates against that
@@ -102,6 +104,14 @@
 > ticked; an API's scope may declare its access and group, and the words for
 > its scopes come from the app that asks for consent; see
 > [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
+>
+> **Amended 2026-12-03** (§7, §9, remembered consent):
+> [a client's grant lasts](#amendment-2026-12-03-lasting-grants) until it is
+> ended, as a person's grant to a third-party app does: no session ends it
+> and no fixed lifetime caps it. A sign-out ends the browser's session only.
+> The access tokens a refresh issues stand on the grant, which the
+> management API checks on every call, and are no sign-in. A password set
+> for the person ends their grants, by default.
 
 ## TL;DR
 
@@ -480,8 +490,10 @@ the refresh token that replaces the one presented. Before that the endpoint:
   minute, a grant would otherwise outlive the switch;
 - authenticates the client as for a code, and a public client by its client
   ID alone, which is why its refresh tokens rotate;
-- checks that the token is the client's, that the session the grant was
-  given in is still active and its user's, and that the user is active;
+- checks that the token is the client's and that its user is active.
+  **Amended 2026-12-03:** it no longer checks the session the grant was
+  given in, which the grant outlives
+  ([lasting grants](#amendment-2026-12-03-lasting-grants));
 - drops from the grant every scope its API no longer defines (ADR 081 §10).
   A `scope` parameter narrows that answer's access token to some of the
   granted scopes and leaves the grant as it is; a scope the grant does not
@@ -491,6 +503,14 @@ Every refusal of the token is `invalid_grant` with one description. The
 refresh token is sealed with the project's token key (ADR 037) and read as
 one only when that key sealed it as one, so a session token, which the same
 key seals, is none, and a refresh token is no bearer for the API.
+
+**Amended 2026-12-03.** The access token a refresh issues for an API lasts
+`AccessTokenTTL` (ADR 037) and names its grant in `grant_id`; `sid` stays,
+as a record of the session the grant was given in. The management API
+checks on every call that the grant still stands for the token's user and
+client and that the user is active, and not the session. The access token
+a code buys names no grant: it stands on the session that just signed in,
+and ends with it, as above.
 
 #### A token issued for a user names who acts
 
@@ -562,7 +582,7 @@ for that user.
   fetches a document, so a host it does not name is never contacted, and
   again at every refresh, so a client it stops naming is refused there
   (its grant is not deleted, and is answered again if the host returns to
-  the list before the session ends). The
+  the list before the grant expires). The
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start. Loopback clients and
   scopes are not settings yet.
@@ -579,7 +599,13 @@ for that user.
     the host its answer goes to, and says so when that host is a loopback
     address: any local program can present another client's document and
     listen there.
-  - Its tokens and refresh tokens end with the session they were issued in.
+  - **Amended 2026-12-03**, where this read "its tokens and refresh tokens
+    end with the session they were issued in": its grant ends when the
+    person revokes their consent, when they are no longer active, when a
+    refresh token the grant replaced is presented, and when their password
+    is set; a sign-out does not end it. Its access tokens are no sign-in:
+    what needs one, such as creating a personal access token, refuses them
+    ([lasting grants](#amendment-2026-12-03-lasting-grants)).
   - The document is fetched from public addresses only, without following a
     redirect, within a size and a time limit, and a failed fetch is never
     cached.
@@ -611,7 +637,10 @@ for that user.
   while the rule above on tokens does, which is why no policy switches it
   off. A login-only host for the platform's issuer stays the stronger
   design, and can replace this without a client noticing more than a new
-  issuer.
+  issuer. **Amended 2026-12-03:** the rule on tokens changed, and this
+  ground no longer holds whole; the
+  [amendment](#amendment-2026-12-03-lasting-grants) states the risk it
+  leaves and what would guard against it.
 
 ### 10. MCP
 
@@ -1090,7 +1119,11 @@ answered without interaction unless the client's identity can be assured.
   grants and unredeemed codes end, and each client is asked again. A
   password the person sets at sign-up is not one. A recovery flow that
   lets the person reset their own password must end their consents the
-  same way when it is built. An ended session, a deleted client and the
+  same way when it is built. **Amended 2026-12-03:** every password set
+  for an existing person, whoever sets it, also ends every refresh grant
+  of theirs, consented or not, in the same transaction
+  ([lasting grants](#amendment-2026-12-03-lasting-grants)). An ended
+  session ends nothing, by design since then; a deleted client and the
   `session_id` a consent keeps end nothing yet.
 - **What a revoke does not end:** the person's session, and a personal
   access token created through the client (ADR 095), which is the person's
@@ -1120,3 +1153,79 @@ consent's `delegation_id` (§7), which wait for the delegation record; and
 keying a consent by API rather than by the
 identifier the request named, which matters only for an API with two
 identifiers, such as the platform's API and its MCP endpoint.
+
+## Amendment 2026-12-03: lasting grants
+
+**Status:** Accepted.
+
+§9 ended a client's tokens and refresh tokens with the session they were
+issued in, so that a client a script on the Console's origin approved gained
+nothing the script did not hold already. That made every connected agent a
+guest of one browser session: it lost its access when the person signed out
+or the session's day ran out, and the person connected it again. A person's
+grant to a third-party app does not work so: someone who lets an app read
+their files keeps it connected until they take that back.
+
+- **A grant stands on its own.** No session ends it: a sign-out ends the
+  browser's session and nothing else, and a session that expires or is
+  deleted ends no grant. The grant keeps the `session_id` it was given in,
+  as a record.
+- **No fixed lifetime.** A refresh token lasts `RefreshTokenTTL`, two
+  weeks, from each rotation (ADR 037): an idle lifetime. A grant whose
+  client refreshes within it lasts until something ends it; one left unused
+  for two weeks expires.
+- **What ends a grant:**
+  - the person revoking their consent (`revokeMyConsent`, remembered
+    consent above), which ends every grant the client holds for them;
+  - the person no longer being active: the next refresh ends the grant, and
+    every call of its tokens is refused;
+  - a refresh token the grant replaced being presented again (ADR 037);
+  - a password set for an existing person, whoever sets it, in any
+    project. It ends every grant of theirs, consented or not, and writes one
+    `auth.token.revoked` with `type` `refresh_grant` and the `count`. This
+    is the default; what a password set ends is a policy setting to come,
+    as remembered consent says of consents and ADR 095 of personal access
+    tokens.
+- **The access tokens a refresh issues stand on the grant.** They last
+  `AccessTokenTTL` and name the grant in `grant_id` (§7). The management API
+  checks on every call that the grant stands for the token's user and
+  client and that the user is active, so an ended grant ends its tokens at
+  their next call, not at their expiry. A code's access token names no
+  grant and still ends with its session, which signed in a moment before.
+- **A grant's token is no sign-in.** It names no session a handler can
+  read, so what needs one, or a recent sign-in in one, refuses it: creating
+  a personal access token answers `403` `tkn.pat_sign_in_required`
+  (ADR 095 §5), whatever the token's scopes. A client the person approved
+  once does not mint itself a credential that outlives the grant.
+  `/users/me` answers it as it answers a session's token.
+- **The risk this takes.** §9 lets the platform project's issuer admit
+  client documents without a login-only host because approving a client
+  gained a script on the Console's origin nothing it did not hold. That no
+  longer holds whole: such a script can approve a client of its own and
+  keep a grant that outlives the session it ran in, which the person's
+  sign-out does not end. What bounds it today: the grant is listed under the
+  person's consents (`listMyConsents`), where they revoke it, though no
+  Console page or CLI command reaches either yet; a password set ends it;
+  deactivation ends it; and its tokens create no personal access token. What
+  would guard against it is open, for the policy work:
+  - a recent credential proof at approval, as creating a personal access
+    token asks (ADR 095 §5), so that a script holding a session but no
+    password approves nothing;
+  - telling the person, by mail or in the Console, when a client is
+    approved for them;
+  - a login-only host for the platform's issuer, which stays the stronger
+    design (§9).
+- **Grants without a consent.** A first-party client (§3,
+  `oauth.first_party_clients`) is asked nothing, so its grant has no consent
+  to list or revoke. A password set, deactivation and reuse end it; listing
+  and revoking grants as such, and a connected-apps view a customer shows
+  its own users (§8), are open.
+
+Policy topics ([ADR 066](066-operation-policies.md)), with today's default:
+
+| Topic | Default |
+| --- | --- |
+| An idle lifetime for a grant | `RefreshTokenTTL`, two weeks from each rotation |
+| An absolute lifetime for a grant | None: a grant in use lasts until it is ended |
+| Whether a password set ends the person's grants | Yes, every grant, in every project |
+| A recent credential proof at approval, and its window | None; ADR 095 §5's window for a PAT is 15 minutes |
