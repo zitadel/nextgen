@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,4 +51,17 @@ func TestConsentService_RevokeMineOfAConsentThePersonDoesNotHave(t *testing.T) {
 
 	err := svc.RevokeMine(t.Context(), service.RevokeMyConsentInput{ProjectID: "proj_1", UserID: "user_1", ConsentID: "consent_other"})
 	assert.ErrorIs(t, err, domain.ErrConsentNotFound())
+}
+
+// Revoking all ends the person's grants whichever client holds them, which
+// the statement does in one go; a failure of it is no success.
+func TestConsentService_RevokeAllMine(t *testing.T) {
+	t.Parallel()
+	svc, stmts := newConsentService(t)
+	stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(nil)
+	require.NoError(t, svc.RevokeAllMine(t.Context(), service.RevokeAllMyConsentsInput{ProjectID: "proj_1", UserID: "user_1"}))
+
+	stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_2").Return(errors.New("connection reset"))
+	err := svc.RevokeAllMine(t.Context(), service.RevokeAllMyConsentsInput{ProjectID: "proj_1", UserID: "user_2"})
+	assert.ErrorIs(t, err, domain.ErrInternal(nil))
 }

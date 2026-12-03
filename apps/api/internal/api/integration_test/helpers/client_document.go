@@ -100,6 +100,13 @@ func (h *Harness) AdmitClientDocuments(t testing.TB, projectID string) {
 	t.Cleanup(func() { h.clientDocumentProjects.Delete(projectID) })
 }
 
+// RefuseClientDocuments takes back what AdmitClientDocuments let the
+// project's issuer serve, as a changed policy would.
+func (h *Harness) RefuseClientDocuments(t testing.TB, projectID string) {
+	t.Helper()
+	h.clientDocumentProjects.Delete(projectID)
+}
+
 // admittedClientDocuments is the server's admission, plus the projects a
 // test opted in.
 type admittedClientDocuments struct {

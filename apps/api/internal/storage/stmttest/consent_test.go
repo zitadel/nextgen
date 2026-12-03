@@ -314,3 +314,56 @@ func TestConsentStatements_RevokeEndsTheGrantOfARedemptionInFlight(t *testing.T)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the grant the redemption made ended with the consent")
 	})
 }
+
+// Ending a person's grants ends every grant and unredeemed code of theirs,
+// a client's that never asked for consent included, and every consent.
+// Another person's stay.
+func TestConsentStatements_EndUserGrants(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureConsentUsers(t, d)
+		at := authRequestNow()
+		putConsent(t, d, projectID, consentUser, "client_1", consentAPI, at, "user.read")
+		putConsent(t, d, projectID, consentOther, "client_1", consentAPI, at, "user.read")
+		grant := func(userID, clientID string) domain.RefreshGrant {
+			g := domain.RefreshGrant{
+				ProjectID: projectID, TokenID: "tkn_1", ClientID: clientID, UserID: userID,
+				SessionID: "sess_1", ExpiresAt: at.Add(time.Hour),
+			}
+			require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &g))
+			return g
+		}
+		consented := grant(consentUser, "client_1")
+		firstParty := grant(consentUser, "client_first_party")
+		otherPerson := grant(consentOther, "client_1")
+		code := func(userID, value string) domain.AuthRequest {
+			r := createAuthRequestIn(t, d, projectID)
+			setCode(&r, value)
+			r.UserID = userID
+			require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &r, at))
+			return r
+		}
+		ended := code(consentUser, "code-ended")
+		kept := code(consentOther, "code-kept")
+
+		require.NoError(t, d.stmts.EndUserGrants(t.Context(), projectID, consentUser))
+
+		consents, err := d.stmts.ListUserConsents(t.Context(), projectID, consentUser)
+		require.NoError(t, err)
+		assert.Empty(t, consents, "every consent of the person ended")
+		for name, g := range map[string]domain.RefreshGrant{"a consented client": consented, "a first-party client": firstParty} {
+			_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, g.ID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), name)
+		}
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, ended.CodeHash)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the person's code buys nothing after the end")
+
+		_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, otherPerson.ID)
+		assert.NoError(t, err, "another person's grant stays")
+		_, err = d.stmts.GetConsent(t.Context(), projectID, consentOther, "client_1", consentAPI)
+		assert.NoError(t, err, "another person's consent stays")
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, kept.CodeHash)
+		assert.NoError(t, err, "another person's code stays")
+
+		require.NoError(t, d.stmts.EndUserGrants(t.Context(), projectID, consentUser), "a person with nothing left is no error")
+	})
+}

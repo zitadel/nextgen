@@ -17,7 +17,7 @@ import { consoleSessionProject } from "@/auth/session";
 import { fetchAllIdps, fetchMyIdentityLinks } from "@/features/authentication/api";
 import { fetchMyPasskeys, fetchMyPasswordSetAt } from "@/features/authentication/api";
 import { fetchMyConsents, fetchMyPersonalAccessTokens } from "@/features/consents/api";
-import { ConnectedApps } from "@/features/consents/components/connected-apps";
+import { ConnectedApps, DisconnectAllApps } from "@/features/consents/components/connected-apps";
 import { passwordState } from "@/features/authentication/model";
 import { displayValue, field } from "@/lib/record";
 import { type ValueField, schemaFlatRows } from "@/features/schemas/model";
@@ -196,6 +196,8 @@ function ProfileScreen() {
               tokens={tokens}
               onRevoked={() => void router.invalidate()}
             />
+            <Separator />
+            <DisconnectAllApps onRevoked={() => void router.invalidate()} />
           </Card>
         </SettingsSection>
       </SettingsColumn>

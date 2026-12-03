@@ -45,6 +45,11 @@ type RefreshService interface {
 	// except a scope the grant does not hold, which is
 	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
+	// End deletes the grant token belongs to and writes auth.token.revoked,
+	// for a grant whose client is gone: deleted, or no longer admitted (ADR
+	// 082, amendment of 2026-12-03). A grant that is gone already, or that
+	// the token was not issued for, is left as it is and is no error.
+	End(ctx context.Context, token *domain.RefreshToken) error
 }
 
 // RefreshInput is a refresh token and what the caller may do with it.
@@ -151,6 +156,37 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 		return IssuedTokens{}, refusal
 	}
 	return issued, nil
+}
+
+// End implements [RefreshService].
+func (s *refreshService) End(ctx context.Context, token *domain.RefreshToken) (err error) {
+	ctx, end := startSpan(ctx, "RefreshService.End")
+	defer end(&err)
+
+	if token == nil {
+		return nil
+	}
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		grant, err := stmts.GetRefreshGrant(ctx, token.ProjectID, token.GrantID)
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if grant.ClientID != token.ClientID || grant.UserID != token.UserID || grant.SessionID != token.SessionID {
+			return nil
+		}
+		return endRefreshGrant(ctx, stmts, grant)
+	})
+	if err != nil {
+		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
+			return domain.ErrUnavailable().WithParent(err)
+		}
+		return domain.ErrInternal(err).WithMessage("failed to end the grant")
+	}
+	return nil
 }
 
 // refresh is one attempt at Refresh, inside its transaction. A refusal

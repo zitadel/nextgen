@@ -1549,6 +1549,53 @@
             "$ref": "#/components/responses/listMyConsents-error-response"
           }
         }
+      },
+      "delete": {
+        "operationId": "revokeMyConsents",
+        "x-zitadel-self": true,
+        "summary": "Revoke all my consents",
+        "description": "Disconnects every app at once: revokes all of the signed-in user's\nconsents and ends every refresh token any client holds for the user,\nincluding the project's own clients that never asked for consent, and\nevery authorization code not redeemed yet.\n\nSigning out leaves a connected app working, so this is the action for a\nuser who fears someone else connected one. Each client asks for consent\nagain, or signs the user in again, at its next sign-in. An access token\nissued with a refresh token is refused from its next call; one issued\nwithout stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither are personal access tokens.\n\nWith `project_id`, the consents are revoked only when the session\nbelongs to that project. Cookie requests follow the `sessionCookie`\nscheme's CSRF rules. Only the person's session revokes consents: a token\nissued to a client does not.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every consent was revoked and every refresh token ended."
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeMyConsents-error-response"
+          }
+        }
       }
     },
     "/users/me/consents/{consent_id}": {
@@ -1556,7 +1603,7 @@
         "operationId": "revokeMyConsent",
         "x-zitadel-self": true,
         "summary": "Revoke my consent",
-        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nit already holds stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
+        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nit was issued with a refresh token is refused from its next call; one\nissued without stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client. `revokeMyConsents`\n(`DELETE /users/me/consents`) revokes all of them at once.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
         "tags": [
           "Users"
         ],
@@ -32200,6 +32247,73 @@
             "examples": {
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "revokeMyConsents-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"

@@ -11,7 +11,7 @@ import {
 } from "@/features/authentication/components/sign-in-methods";
 import { formatDate } from "@/lib/date";
 
-import { revokeConnectedApp } from "../api";
+import { revokeAllConnectedApps, revokeConnectedApp } from "../api";
 import {
   type Consent,
   type ConnectedApp as App,
@@ -53,6 +53,48 @@ export function ConnectedApps({
         <ConnectedApp key={app.clientId} app={app} onRevoked={onRevoked} />
       ))}
     </ul>
+  );
+}
+
+/**
+ * Disconnects every app at once. Signing out leaves an app the person
+ * connected working, so this is what a person does who thinks someone else
+ * connected one: it reaches the apps the list above does not show too, those
+ * that signed in without asking.
+ */
+export function DisconnectAllApps({ onRevoked }: { onRevoked: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className={METHOD_ROW}>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-foreground text-sm font-medium">Disconnect all apps</span>
+        <span className={METHOD_NOTE}>
+          Signing out does not disconnect an app. Do this if you think someone else connected one.
+        </span>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className={CARD_ACTION_BUTTON}
+        onClick={() => setConfirming(true)}
+      >
+        Disconnect all
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Disconnect all apps?"
+        description="Every app and agent that stays signed in as you loses its access and has to ask you again, including apps that never asked you to allow them. Your personal access tokens and your own sign-ins are not affected."
+        cancel="Keep access"
+        action="Disconnect all"
+        fallback="Could not disconnect your apps. Try again."
+        onConfirm={async () => {
+          await revokeAllConnectedApps();
+          toast.success("Disconnected all apps");
+          onRevoked();
+        }}
+      />
+    </div>
   );
 }
 

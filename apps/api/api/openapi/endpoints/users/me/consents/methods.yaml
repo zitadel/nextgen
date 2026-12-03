@@ -63,3 +63,49 @@ get:
             $ref: ../../../../components/error-details.yaml
     default:
       $ref: listMyConsents-error-response.yaml
+delete:
+  operationId: revokeMyConsents
+  x-zitadel-self: true
+  summary: Revoke all my consents
+  description: |
+    Disconnects every app at once: revokes all of the signed-in user's
+    consents and ends every refresh token any client holds for the user,
+    including the project's own clients that never asked for consent, and
+    every authorization code not redeemed yet.
+
+    Signing out leaves a connected app working, so this is the action for a
+    user who fears someone else connected one. Each client asks for consent
+    again, or signs the user in again, at its next sign-in. An access token
+    issued with a refresh token is refused from its next call; one issued
+    without stays valid until it expires, within minutes. The user's
+    sessions are not touched, and neither are personal access tokens.
+
+    With `project_id`, the consents are revoked only when the session
+    belongs to that project. Cookie requests follow the `sessionCookie`
+    scheme's CSRF rules. Only the person's session revokes consents: a token
+    issued to a client does not.
+  tags:
+    - Users
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/session-project-id.yaml
+  responses:
+    '204':
+      description: Every consent was revoked and every refresh token ended.
+    '401':
+      description: Missing or invalid session token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '403':
+      description: |
+        The session belongs to a different project than `project_id`, or the
+        request did not carry the session's CSRF token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: revokeMyConsents-error-response.yaml
