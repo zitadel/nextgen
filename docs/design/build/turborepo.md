@@ -400,10 +400,9 @@ On Vercel, every service of the hosted cloud builds through turbo (repo-root
 persists in Vercel's branch build cache. See [apps/cloud/turbo.json](../../../apps/cloud/turbo.json)
 for the cache boundary and deployment ordering, and the
 [cloud runbook](../../runbooks/cloud.md#operating) for cache diagnostics.
-The server's service installs the cloud services and their dependencies
-(`installCommand`) and puts Go on PATH (`apps/cloud/install-go.sh`) before
-its build command runs Turbo: it is a Node.js function, and Vercel's Node.js
-build image has no Go. `migrate` and `seed` pass the whole environment through
+The server's build command installs the cloud
+services and their dependencies before running Turbo: Vercel's Go builder runs
+no `installCommand`, and Turbo comes with the install. `migrate` and `seed` pass the whole environment through
 (`passThroughEnv: ["*"]`): the launcher checks every variable the function
 needs and seeds with the function's configuration, and strict mode would hide
 one nobody listed. Two project variables, `TURBO_TELEMETRY_DISABLED`

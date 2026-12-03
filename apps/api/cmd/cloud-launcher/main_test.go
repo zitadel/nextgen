@@ -5,8 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -19,15 +17,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/sdk/resource"
-	"go.opentelemetry.io/otel/trace"
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
-	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -109,7 +104,6 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"CLOUD_DATABASE_URL",
 		"CLOUD_MIGRATOR_DATABASE_URL",
 		"CLOUD_PRODUCTION_BRANCH",
-		otlpCollectorEnv,
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE",
@@ -143,7 +137,14 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_SERVER_IDLE_TIMEOUT",
 		"NEXTGEN_SERVER_PUBLIC_BASE",
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER",
+		"DD_API_KEY",
+		"DD_SITE",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_HEADERS",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_RESOURCE_ATTRIBUTES",
 		"PORT",
 		"VERCEL_BRANCH_URL",
 		"VERCEL_ENV",
@@ -151,10 +152,6 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_PROJECT_PRODUCTION_URL",
 		"VERCEL_URL",
 	} {
-		t.Setenv(key, "")
-	}
-	// The launcher clears these behind the wrapper; t.Setenv restores them.
-	for _, key := range otlpBackendEnv {
 		t.Setenv(key, "")
 	}
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", dataDir)
@@ -412,128 +409,6 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
 	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())
-}
-
-// Behind the Node.js wrapper's collector the server listens on loopback only
-// and sends its spans and metrics to the wrapper, which hands them to Vercel;
-// it trusts traceparent because only the wrapper can reach it and the wrapper
-// sets it. Vercel is the only sink then: what names an OTLP backend is
-// cleared, so the server exports nothing to it, logs included.
-func TestPrepareServerExportsToTheWrapper(t *testing.T) {
-	setLauncherEnv(t, t.TempDir())
-	t.Setenv("VERCEL_ENV", "production")
-	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
-	t.Setenv("PORT", "34567")
-	t.Setenv(otlpCollectorEnv, "127.0.0.1:45678")
-	// Leftovers must not move these.
-	t.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_FRACTION", "1")
-	t.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE", "grpc")
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com/otlp")
-	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Basic backend")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://otlp.example.com/otlp/v1/traces")
-
-	_, err := prepareServer(nil)
-	require.NoError(t, err)
-
-	assert.Equal(t, "127.0.0.1:34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"), "reachable only through the wrapper")
-	assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
-	assert.Equal(t, "127.0.0.1:45678", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT"))
-	assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE"))
-	assert.Equal(t, "100ms", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
-	assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
-	assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
-	assert.Equal(t, "127.0.0.1:45678", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT"))
-	assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE"))
-	assert.Equal(t, "100ms", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
-	assert.Equal(t, "0", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_FRACTION"), "Vercel's sampling decides")
-	assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"))
-	for _, key := range otlpBackendEnv {
-		assert.Empty(t, os.Getenv(key), key)
-	}
-	assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the logs are Vercel's too")
-}
-
-// The settings the launcher writes must put the server's exports on the paths
-// the wrapper's collector serves, whatever the environment named before. An
-// exporter given only a host takes its path from OTEL_EXPORTER_OTLP_ENDPOINT:
-// beside Grafana Cloud's https://…/otlp, production sent every export to
-// /otlp/v1/traces and /otlp/v1/metrics, and the collector answered 404.
-func TestPrepareServerExportsReachTheWrappersCollector(t *testing.T) {
-	paths := make(chan string, 16)
-	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		paths <- r.URL.Path
-	}))
-	t.Cleanup(collector.Close)
-
-	setLauncherEnv(t, t.TempDir())
-	t.Setenv("VERCEL_ENV", "production")
-	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
-	t.Setenv("PORT", "34567")
-	t.Setenv(otlpCollectorEnv, strings.TrimPrefix(collector.URL, "http://"))
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com/otlp")
-
-	_, err := prepareServer(nil)
-	require.NoError(t, err)
-
-	// The exporters the server builds from the settings the launcher wrote.
-	exporter := func(signal string) zotel.ExporterConfig {
-		prefix := "NEXTGEN_INSTRUMENTATION_" + signal + "_EXPORTER_"
-		return zotel.ExporterConfig{
-			Type:          zotel.ExporterTypeHTTP,
-			Endpoint:      os.Getenv(prefix + "ENDPOINT"),
-			Insecure:      os.Getenv(prefix+"INSECURE") == "true",
-			BatchDuration: time.Hour,
-		}
-	}
-	ctx := t.Context()
-	tracerProvider, err := zotel.NewTracerProvider(ctx, exporter("TRACE"), 1, resource.Empty())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = tracerProvider.Shutdown(context.Background()) })
-	_, span := tracerProvider.Tracer("test").Start(ctx, "request", trace.WithSpanKind(trace.SpanKindServer))
-	span.End()
-	require.NoError(t, tracerProvider.ForceFlush(ctx))
-
-	meterProvider, err := zotel.NewMeterProvider(ctx, exporter("METRIC"), resource.Empty())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = meterProvider.Shutdown(context.Background()) })
-	counter, err := meterProvider.Meter("test").Int64Counter("requests")
-	require.NoError(t, err)
-	counter.Add(ctx, 1)
-	require.NoError(t, meterProvider.ForceFlush(ctx))
-
-	// Each flush waited for its answer, so both requests are in.
-	got := []string{<-paths, <-paths}
-	assert.ElementsMatch(t, []string{"/v1/traces", "/v1/metrics"}, got)
-}
-
-func TestPrepareServerWithoutTheWrapperLeavesTelemetryAlone(t *testing.T) {
-	setLauncherEnv(t, t.TempDir())
-	t.Setenv("VERCEL_ENV", "production")
-	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
-	t.Setenv("PORT", "34567")
-
-	_, err := prepareServer(nil)
-	require.NoError(t, err)
-
-	assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
-	assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
-	assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"))
-	assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
-	assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
-}
-
-func TestPrepareServerRefusesACollectorOffLoopback(t *testing.T) {
-	for _, collector := range []string{"10.0.0.1:4318", "localhost:4318", "collector.example.com:4318", "4318"} {
-		t.Run(collector, func(t *testing.T) {
-			setLauncherEnv(t, t.TempDir())
-			t.Setenv("VERCEL_ENV", "production")
-			t.Setenv("CLOUD_DATABASE_URL", pooledURL)
-			t.Setenv(otlpCollectorEnv, collector)
-
-			_, err := prepareServer(nil)
-			require.ErrorContains(t, err, otlpCollectorEnv)
-		})
-	}
 }
 
 // vercel.json mounts the console service, and builds it, at the path the
@@ -914,6 +789,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		setLauncherEnv(t, t.TempDir())
 		t.Setenv("VERCEL_ENV", "production")
 		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("PORT", "34567")
 		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)
 		t.Setenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "stderr")
 		_, err := prepareServer(nil)
@@ -935,6 +811,61 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
 		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
+		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
+		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "a client's traceparent is not trusted")
+	})
+}
+
+func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+	prepare := func(t *testing.T, env map[string]string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("PORT", "34567")
+		for k, v := range env {
+			t.Setenv(k, v)
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("integration", func(t *testing.T) {
+		prepare(t, map[string]string{
+			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
+			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
+		})
+		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	for name, key := range map[string]string{
+		"an endpoint of its own wins":      "OTEL_EXPORTER_OTLP_ENDPOINT",
+		"a signal's own endpoint wins too": "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+	} {
+		t.Run(name, func(t *testing.T) {
+			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
+			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
+			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
+		})
+	}
+	t.Run("no site exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+	})
+	t.Run("a blank key exports nothing", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	})
+	t.Run("a local run never exports to Datadog", func(t *testing.T) {
+		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	})
 }
 
