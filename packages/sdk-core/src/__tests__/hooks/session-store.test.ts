@@ -11,6 +11,17 @@ const BOB = {
   user: { user_id: "user-1", display: "Bob" },
 };
 
+/**
+ * Releases the store on fake timers and waits out its one-second hold, so the next read starts cold.
+ */
+async function forgetStore(): Promise<void> {
+  vi.useFakeTimers();
+  const unsubscribe = sessionStore().subscribe(() => {});
+  unsubscribe();
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.useRealTimers();
+}
+
 describe("sessionStore()", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -79,5 +90,21 @@ describe("sessionStore()", () => {
 
     expect(store.getSnapshot().status).toBe("authenticated");
     again();
+  });
+
+  it("answers a refresh with a read of its own, not with a read that began before it", async ({
+    mock,
+  }) => {
+    await forgetStore();
+    applySession(null);
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    applySession(BOB);
+
+    const snapshot = await store.refresh();
+    unsubscribe();
+
+    expect(snapshot.status).toBe("authenticated");
   });
 });
