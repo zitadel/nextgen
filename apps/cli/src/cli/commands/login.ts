@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { Flags } from "@oclif/core";
 
 import { openInBrowser } from "@/lib/browser";
@@ -77,8 +75,6 @@ export default class Login extends Telemetered(PersonChangeCommand) {
       },
       (flags.timeout ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
     );
-
-    this.annotate({ user_hash: createHash("sha256").update(stored.user_id).digest("hex") });
 
     const title = `Signed in to ${server}`;
     return {
