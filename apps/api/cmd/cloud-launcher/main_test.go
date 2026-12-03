@@ -137,7 +137,10 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_SERVER_IDLE_TIMEOUT",
 		"NEXTGEN_SERVER_PUBLIC_BASE",
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER",
+		"DD_API_KEY",
+		"DD_SITE",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_HEADERS",
 		"PORT",
 		"VERCEL_BRANCH_URL",
 		"VERCEL_ENV",
@@ -809,6 +812,42 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "a client's traceparent is not trusted")
+	})
+}
+
+func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+	prepare := func(t *testing.T) error {
+		t.Helper()
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("PORT", "34567")
+		_, err := prepareServer(nil)
+		return err
+	}
+
+	t.Run("integration", func(t *testing.T) {
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("DD_API_KEY", "key123")
+		t.Setenv("DD_SITE", "datadoghq.eu")
+		require.NoError(t, prepare(t))
+		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"))
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+	})
+	t.Run("an endpoint of its own wins", func(t *testing.T) {
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("DD_API_KEY", "key123")
+		t.Setenv("DD_SITE", "datadoghq.eu")
+		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com/otlp")
+		require.NoError(t, prepare(t))
+		assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "the key goes only to Datadog")
+	})
+	t.Run("no site", func(t *testing.T) {
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("DD_API_KEY", "key123")
+		require.ErrorContains(t, prepare(t), "DD_SITE")
 	})
 }
 

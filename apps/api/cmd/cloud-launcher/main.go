@@ -733,6 +733,22 @@ func prepareServer(extra []string) ([]string, error) {
 		args = append(args, admin...)
 	}
 
+	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
+	// the project; without an OTLP endpoint of its own, the server exports to
+	// that site's Vercel OTLP intake with that key.
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" && os.Getenv("DD_API_KEY") != "" {
+		site := strings.TrimSpace(os.Getenv("DD_SITE"))
+		if site == "" {
+			return nil, errors.New("DD_API_KEY is set without DD_SITE, the Datadog site to export to")
+		}
+		if err := os.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://vercel.integrations.otlp."+site); err != nil {
+			return nil, err
+		}
+		if err := setDefault("OTEL_EXPORTER_OTLP_HEADERS", "dd-api-key="+strings.TrimSpace(os.Getenv("DD_API_KEY"))); err != nil {
+			return nil, err
+		}
+	}
+
 	// An OTLP endpoint on the environment makes that backend the telemetry
 	// sink, for spans, metrics and logs (Datadog:
 	// https://vercel.integrations.otlp.datadoghq.eu with

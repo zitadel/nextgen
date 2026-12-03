@@ -286,6 +286,7 @@ Environment variables (add secrets with
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Preview; sensitive | preview's `admin-user.b64` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (Datadog EU: `https://vercel.integrations.otlp.datadoghq.eu`; Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric (delta) and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Datadog: `dd-api-key=<API key>`; Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
+| `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | without `OTEL_EXPORTER_OTLP_ENDPOINT`, the launcher exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`; an endpoint set on its own wins, and the key is not sent to it |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -734,8 +735,9 @@ the root admin.
   error. The OTLP backend, where one is set, keeps each record's level.
 
 - **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
-  to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names (Datadog EU through
-  its Vercel intake); without one it exports nothing. The launcher sets
+  to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
+  Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
+  with neither it exports nothing. The launcher sets
   the service name `nextgen-cloud`, exports spans and logs every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
