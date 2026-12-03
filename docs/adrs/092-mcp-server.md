@@ -310,7 +310,7 @@ its tools may change, and on by default.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 
-  The `webhooks` set (ADR 096) adds six tools to these counts: a credential
+  The `webhooks` set (ADR 097) adds six tools to these counts: a credential
   with every scope is then listed 98, two under the ceiling, and one with
   every `.read` scope 55, 71,298 bytes.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`

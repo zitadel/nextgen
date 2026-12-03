@@ -99,7 +99,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 >
 > Amended by [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent) (2026-12-02): registers the `consent` prefix for a person's consents, which the me operations name.
 >
-> Amended by [ADR 096](096-project-webhooks.md): registers the `hook` prefix for a project's webhooks. The operator's configured sinks keep `sink`.
+> Amended by [ADR 097](097-project-webhooks.md): registers the `hook` prefix for a project's webhooks. The operator's configured sinks keep `sink`.
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.

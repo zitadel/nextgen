@@ -306,8 +306,8 @@ func activeGrantSession(ctx context.Context, stmts AllStatements, grant *domain.
 	if !sessionCarries(session, grant.UserID, now) {
 		return nil, nil
 	}
-	active, err := userIsActive(ctx, stmts, grant.ProjectID, grant.UserID)
-	if err != nil || !active {
+	user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
+	if err != nil || user == nil {
 		return nil, err
 	}
 	return session, nil
@@ -402,18 +402,19 @@ func sessionCarries(session *domain.Session, userID string, now time.Time) bool 
 	return session.ExpiresAt.IsZero() || !session.ExpiresAt.Before(now.Add(time.Second))
 }
 
-// userIsActive reports whether the project has userID as an active user.
-func userIsActive(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
-	_, err := stmts.GetUser(ctx, database.And(
+// activeUser is the project's user userID, or nil when it has no such user
+// or the user is not active.
+func activeUser(ctx context.Context, stmts AllStatements, projectID, userID string) (*domain.User, error) {
+	user, err := stmts.GetUser(ctx, database.And(
 		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
 		database.Equal(database.Col(domain.UserFieldID), userID),
 		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
 	), UserQueryOptions{})
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	return true, nil
+	return user, nil
 }

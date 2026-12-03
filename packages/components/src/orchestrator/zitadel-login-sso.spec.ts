@@ -595,17 +595,10 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
+  // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };
-  // What the server answers when the required cookie is absent: the
-  // parameter decoder refuses the request before the handler runs.
-  const missingCookie = {
-    code: "req.invalid",
-    message: "The request is invalid and fails base validation.",
-    details: { details: { fields: ["_zflow"] } },
-  };
 
   it.each([
-    { source: "the URL", status: 400, body: missingCookie, mount: (el: ZitadelLogin) => el },
     { source: "the URL", status: 404, body: notFound, mount: (el: ZitadelLogin) => el },
     { source: "the URL", status: 410, body: notFound, mount: (el: ZitadelLogin) => el },
     {

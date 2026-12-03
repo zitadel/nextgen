@@ -2253,7 +2253,7 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 // serves is the target: the project's newest primary deployment when it names a primary origin, or the
 // newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
 // project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the `_zflow` cookie so later steps
+// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
@@ -2276,9 +2276,16 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 // The response contains an `id` field, the flow handle. Use it as the path parameter for all
 // subsequent `/flows/{flow_id}/submit` calls.
 //
-// The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing the flow's orchestration
-// state (current step, collected data, history). The server is stateless between requests: all flow
-// state lives in this cookie. The browser sends it automatically on subsequent requests.
+// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
+// orchestration state (current step, collected data, history). The server is stateless between
+// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
+// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
+// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
+// beyond that, and ends their flows.
+//
+// A flow for an authorization request can end as it starts: the step is terminal, with
+// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+// `auth_request_id`.
 //
 // POST /flows
 func (s *Server) handleCreateFlowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8339,8 +8346,12 @@ func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool
 // minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 // returns the updated cookie; fetch the step again to obtain its puzzle.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
+// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
+//
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // GET /flows/{flow_id}
 func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8441,10 +8452,6 @@ func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w ht
 					Name: "flow_id",
 					In:   "path",
 				}: params.FlowID,
-				{
-					Name: "_zflow",
-					In:   "cookie",
-				}: params.Zflow,
 			},
 			Raw: r,
 		}
@@ -25320,8 +25327,9 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
 // makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 //
-// The response sets an updated encrypted `HttpOnly` cookie (`_zflow`) with the new flow state. The
-// server is stateless: all orchestration state is carried in this cookie between requests.
+// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
+// it again with the new flow state. The server is stateless: all orchestration state is carried in
+// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
 //
 // Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
 // `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
@@ -25333,7 +25341,8 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 //
 // Important: The `id` in the response may differ from the `id` used in the request. This happens when
 // a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request.
+// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
+// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
 //
 // # Flow completion
 //
@@ -25354,7 +25363,7 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but `_zflow` is re-sealed like on every response, so its
+//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
 //     ten-minute window restarts at this submission; the external sign-in and the return must complete
 //     within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
@@ -25368,8 +25377,9 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // POST /flows/{flow_id}/submit
 func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -25485,10 +25495,6 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 					Name: "flow_id",
 					In:   "path",
 				}: params.FlowID,
-				{
-					Name: "_zflow",
-					In:   "cookie",
-				}: params.Zflow,
 				{
 					Name: "Origin",
 					In:   "header",

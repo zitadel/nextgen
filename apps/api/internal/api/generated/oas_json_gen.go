@@ -32901,6 +32901,22 @@ func (s CreateFlowErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppClientNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_not_found")
+		{
+			s := s.AppClientNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AttInvalidRequestCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("att.invalid_request")
@@ -32917,11 +32933,91 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthreqCodeNotIssuedCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("authreq.code_not_issued")
+		{
+			s := s.AuthreqCodeNotIssued
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocInvalidCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.invalid")
+		{
+			s := s.ClientdocInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocNotAdmittedCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.not_admitted")
+		{
+			s := s.ClientdocNotAdmitted
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocUnavailableCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.unavailable")
+		{
+			s := s.ClientdocUnavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
 		{
 			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -32986,6 +33082,22 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("flow.auth_request_invalid")
 		{
 			s := s.FlowAuthRequestInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowConsentScopesInvalidCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33253,6 +33365,22 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SessNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyUnknownAlgCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.unknown_alg")
@@ -33311,11 +33439,29 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.client_not_found":
+					s.Type = AppClientNotFoundCreateFlowErrorResponse
+					found = true
 				case "att.invalid_request":
 					s.Type = AttInvalidRequestCreateFlowErrorResponse
 					found = true
+				case "authreq.code_not_issued":
+					s.Type = AuthreqCodeNotIssuedCreateFlowErrorResponse
+					found = true
+				case "clientdoc.invalid":
+					s.Type = ClientdocInvalidCreateFlowErrorResponse
+					found = true
+				case "clientdoc.not_admitted":
+					s.Type = ClientdocNotAdmittedCreateFlowErrorResponse
+					found = true
+				case "clientdoc.unavailable":
+					s.Type = ClientdocUnavailableCreateFlowErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateFlowErrorResponse
+					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundCreateFlowErrorResponse
 					found = true
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateFlowErrorResponse
@@ -33328,6 +33474,9 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "flow.auth_request_invalid":
 					s.Type = FlowAuthRequestInvalidCreateFlowErrorResponse
+					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidCreateFlowErrorResponse
 					found = true
 				case "flowdef.not_found":
 					s.Type = FlowdefNotFoundCreateFlowErrorResponse
@@ -33377,6 +33526,9 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 				case "req.invalid":
 					s.Type = ReqInvalidCreateFlowErrorResponse
 					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundCreateFlowErrorResponse
+					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgCreateFlowErrorResponse
 					found = true
@@ -33397,12 +33549,36 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppClientNotFoundCreateFlowErrorResponse:
+		if err := s.AppClientNotFound.Decode(d); err != nil {
+			return err
+		}
 	case AttInvalidRequestCreateFlowErrorResponse:
 		if err := s.AttInvalidRequest.Decode(d); err != nil {
 			return err
 		}
+	case AuthreqCodeNotIssuedCreateFlowErrorResponse:
+		if err := s.AuthreqCodeNotIssued.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocInvalidCreateFlowErrorResponse:
+		if err := s.ClientdocInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocNotAdmittedCreateFlowErrorResponse:
+		if err := s.ClientdocNotAdmitted.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocUnavailableCreateFlowErrorResponse:
+		if err := s.ClientdocUnavailable.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyDecryptFailedCreateFlowErrorResponse:
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundCreateFlowErrorResponse:
+		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyEncryptFailedCreateFlowErrorResponse:
@@ -33419,6 +33595,10 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case FlowAuthRequestInvalidCreateFlowErrorResponse:
 		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidCreateFlowErrorResponse:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case FlowdefNotFoundCreateFlowErrorResponse:
@@ -33483,6 +33663,10 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidCreateFlowErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundCreateFlowErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgCreateFlowErrorResponse:
@@ -62585,6 +62769,187 @@ func (s *FlowAuthRequestInvalidDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *FlowClient) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FlowClient) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.ApplicationID.Set {
+			e.FieldStart("application_id")
+			s.ApplicationID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("redirect_host")
+		e.Str(s.RedirectHost)
+	}
+	{
+		if s.DocumentHost.Set {
+			e.FieldStart("document_host")
+			s.DocumentHost.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("first_party")
+		e.Bool(s.FirstParty)
+	}
+}
+
+var jsonFieldsNameOfFlowClient = [6]string{
+	0: "client_id",
+	1: "application_id",
+	2: "name",
+	3: "redirect_host",
+	4: "document_host",
+	5: "first_party",
+}
+
+// Decode decodes FlowClient from json.
+func (s *FlowClient) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowClient to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "client_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "application_id":
+			if err := func() error {
+				s.ApplicationID.Reset()
+				if err := s.ApplicationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"application_id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "redirect_host":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.RedirectHost = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"redirect_host\"")
+			}
+		case "document_host":
+			if err := func() error {
+				s.DocumentHost.Reset()
+				if err := s.DocumentHost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"document_host\"")
+			}
+		case "first_party":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.FirstParty = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_party\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FlowClient")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00101101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFlowClient) {
+					name = jsonFieldsNameOfFlowClient[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FlowClient) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowClient) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *FlowCompleted) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -65796,6 +66161,12 @@ func (s *FlowResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Client.Set {
+			e.FieldStart("client")
+			s.Client.Encode(e)
+		}
+	}
+	{
 		if s.RedirectURI.Set {
 			e.FieldStart("redirect_uri")
 			s.RedirectURI.Encode(e)
@@ -65815,15 +66186,16 @@ func (s *FlowResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowResponse = [8]string{
+var jsonFieldsNameOfFlowResponse = [9]string{
 	0: "id",
 	1: "session_id",
 	2: "session_token",
 	3: "step",
 	4: "branding",
-	5: "redirect_uri",
-	6: "handoff_token",
-	7: "handoff_token_expires_at",
+	5: "client",
+	6: "redirect_uri",
+	7: "handoff_token",
+	8: "handoff_token_expires_at",
 }
 
 // Decode decodes FlowResponse from json.
@@ -65831,7 +66203,7 @@ func (s *FlowResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode FlowResponse to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -65889,6 +66261,16 @@ func (s *FlowResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"branding\"")
 			}
+		case "client":
+			if err := func() error {
+				s.Client.Reset()
+				if err := s.Client.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client\"")
+			}
 		case "redirect_uri":
 			if err := func() error {
 				s.RedirectURI.Reset()
@@ -65928,8 +66310,9 @@ func (s *FlowResponse) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00001011,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -124540,6 +124923,39 @@ func (s OptFlowAuthRequestInvalidDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptFlowAuthRequestInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FlowClient as json.
+func (o OptFlowClient) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FlowClient from json.
+func (o *OptFlowClient) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptFlowClient to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptFlowClient) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptFlowClient) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -183163,6 +183579,19 @@ func (s *SubmitFlowStepBadRequest) Decode(d *jx.Decoder) error {
 		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 			switch string(key) {
 			case "branding":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.Object {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "client":
 				// Type-based discrimination: check if field has expected JSON type
 				if typ := d.Next(); typ != jx.Object {
 					// Field exists but has wrong type, not a match for this variant

@@ -221,7 +221,7 @@ export const it: Locale = {
   "passkey.pending.status": "In attesa della tua passkey…",
 
   // --- Errori passkey ---
-  "error.passkey_cancelled": "La richiesta della passkey è stata chiusa prima del completamento.",
+  "error.passkey_cancelled": "Autenticazione con passkey non riuscita.",
   "error.passkey_timeout": "La richiesta della passkey è scaduta. Riprova.",
   "error.passkey_not_registered": "Questa passkey non è registrata. Accedi in un altro modo.",
   "error.passkey_setup_failed": "La registrazione della passkey non è stata completata. Riprova.",

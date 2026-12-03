@@ -58,7 +58,7 @@ Sign-in
   branding               Manage the login branding
   flow-definition        View login flows
   policy                 View and test policies
-  application            View applications
+  application            Create and view applications
 
 Project settings
   project                View and update projects

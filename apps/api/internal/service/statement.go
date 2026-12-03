@@ -870,6 +870,11 @@ type AuthRequestStatements interface {
 	// expired at now, or already has a code is left as it is, and returns a
 	// [database.NoRowFoundError].
 	SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error
+	// ExpireAuthRequest makes the request of projectID and id expire at now,
+	// so no code is issued for it any more. A row that is unknown, expired
+	// at now, or already has a code is left as it is, and returns a
+	// [database.NoRowFoundError].
+	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
@@ -1219,7 +1224,7 @@ type EventStatements interface {
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
 }
 
-// WebhookStatements persists a project's webhooks (ADR 096). A method that
+// WebhookStatements persists a project's webhooks (ADR 097). A method that
 // names a webhook returns *database.NoRowFoundError for an unknown id and for
 // another project's.
 //
