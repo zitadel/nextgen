@@ -39,8 +39,9 @@ type RefreshService interface {
 	// refresh token that replaces it, writing auth.token.issued. The token
 	// a rotation replaced gets the current one again for
 	// [domain.RefreshTokenReuseGrace]; any older token ends the grant and
-	// writes auth.token.revoked. A grant whose session or user is no longer
-	// active ends too. Every refusal is [domain.ErrRefreshTokenInvalid],
+	// writes auth.token.revoked. A grant past its idle or absolute end, or
+	// whose user is no longer active, ends too; its session ending does not
+	// (ADR 082, amendment of 2026-12-03). Every refusal is [domain.ErrRefreshTokenInvalid],
 	// except a scope the grant does not hold, which is
 	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)

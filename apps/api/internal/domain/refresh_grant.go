@@ -62,8 +62,8 @@ type RefreshGrant struct {
 	RotatedAt       *time.Time
 	ClientID        string
 	UserID          string
-	// SessionID is the session the grant was given in. The grant ends with
-	// it (ADR 082 §9).
+	// SessionID is the session the grant was given in, kept for audit and
+	// events. The grant outlives it (ADR 082, amendment of 2026-12-03).
 	SessionID string
 	CreatedAt time.Time
 	ExpiresAt time.Time
