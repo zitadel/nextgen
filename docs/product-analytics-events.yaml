@@ -61,6 +61,13 @@ properties:
       server itself. `none` is a CLI command that talks to no server;
       `unknown` is an address that is not a URL.
 
+  user_hash:
+    type: string
+    description: >-
+      The SHA-256 of the signed-in user's id, sent only by a CLI run that holds
+      a sign-in for its server. It lets the CLI's events be joined with the
+      console's events for the same person. Never the id itself.
+
   # Interface and location
   page:
     type: string
@@ -537,12 +544,12 @@ components:
         status: emitted
         trigger: A command finished.
         destinations: [mixpanel, vercel]
-        properties: [status, duration_ms]
+        properties: [status, duration_ms, user_hash]
       cli_command_failed:
         status: emitted
         trigger: A command failed.
         destinations: [mixpanel, vercel]
-        properties: [status, reason, exit_code, duration_ms]
+        properties: [status, reason, exit_code, duration_ms, user_hash]
       invitation_created:
         status: emitted
         trigger: >-

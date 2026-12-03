@@ -270,8 +270,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   to every call. The CLI prints a one-time notice about it only in an interactive
   terminal, so a run you drive never shows it: when you first run the CLI for a
   user, tell them it sends anonymous usage data (never project IDs,
-  never server URLs or file contents), that it records the coding agent it runs inside, and
-  how to turn it off. Never turn it off for them without being asked.
+  never server URLs or file contents), that once they sign in it sends a hash of
+  their user ID, and that linking with the console's events is still pending, that it
+  records the coding agent it runs inside, and how to turn it off. Never turn it off for them without being asked.
 - **Flag conventions.** Flags follow what a model already expects from curl, ssh
   and wget: `--help`/`-h` (also `zitadel api help`), `--version`, `-v`/`--verbose`,
   kebab-case long flags, both `--flag value` and `--flag=value`, and

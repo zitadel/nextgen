@@ -62,7 +62,8 @@ Run a command with `--debug` to see each event on stderr before it is sent.
 | `invocation_channel` | The package manager that started it: `npm`, `pnpm`, `yarn`, `bun` or `unknown`. |
 | `server_kind` | The kind of server it talked to: `cloud`, `local`, `self_hosted`, `none` for a command that talks to no server, or `unknown`, never its URL. |
 | `invocation_id` | A random ID that ties one run's events together. |
-| `distinct_id` | The [install ID](#the-install-id). |
+| `distinct_id` | The [install ID](#the-install-id). On a completed or failed event from a run that holds a sign-in, Mixpanel receives the hashed user ID here instead, and the install ID as `$device_id`. Other events keep the install ID. |
+| `user_hash` | Only on a completed or failed event from a run that holds a sign-in for the server it talked to: the SHA-256 of your user ID, never the ID itself. Mixpanel does not receive this property name; it receives the hash as `distinct_id` and `$user_id`. It will let the CLI's events be joined with the Console's events for the same person once the Console sends the same value. See [the signed-in user](#the-signed-in-user). |
 
 Some commands add what they did, as counts and fixed values:
 
@@ -92,7 +93,11 @@ Mixpanel is told not to locate you by your IP address (`ip: 0`); the country com
 
 ## What it never sends
 
-Nothing that identifies you or your machine: no name, email address, server URL, project or resource ID, file path, secret, variable, or error message. Every value is a fixed name, a boolean, a count or a version. Vercel locates an event by the IP address it comes from.
+Nothing that identifies you or your machine: no name, email address, server URL, project or resource ID, file path, secret, variable, or error message. The exceptions are the install ID, which Mixpanel receives as a device ID on every event so one install's events can be associated, and, after you sign in, a hash of your user ID, which links the install's events to your account. Every value is a fixed name, a boolean, a count or a version. Vercel locates an event by the IP address it comes from.
+
+## The signed-in user
+
+A run that holds a sign-in for the server it talked to adds the SHA-256 of your user ID to its completed and failed events, read from the sign-in `zitadel login` keeps in your config directory. Mixpanel receives it as `distinct_id` and `$user_id` on those events; started and other events keep the install ID. The Console will send the same value once its side ships, so the two can then be joined; until then the hash is only in CLI events. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. Signing out stops the hash on your later events, but Mixpanel may still attribute the install's other events to you, because one event that carries both IDs links them. Profile attributes, such as your operating system and country, are still written to the install's profile, not to your user's profile.
 
 ## The install ID
 
