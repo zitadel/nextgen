@@ -79,7 +79,9 @@ dropped: analytics never changes what the console does.
 
 The sender keeps one random id in the browser's local storage, written the
 first time it sends. It is tied to no account, and no location is derived
-from the request's address (`ip=0`).
+from the request's address (`ip=0`). Mixpanel stores the request's
+`User-Agent` with each event, as it does for any request: the console adds
+no property for it and cannot withhold it.
 
 ### 5. Open: the same user from the CLI and the console
 

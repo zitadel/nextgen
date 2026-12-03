@@ -726,7 +726,9 @@ components:
           A navigation that changed the path has resolved, on any page, from
           every build, the one the Go server embeds included; a change of the
           search alone sends nothing. Sent only while the server's
-          `console.analytics.enabled` is on (Console ADR 0008).
+          `console.analytics.enabled` is on (Console ADR 0008). Mixpanel
+          also stores the request's `User-Agent`, which is no property the
+          console sends.
         destinations: [mixpanel]
         properties: [page, view, environment, distinct_id, $device_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
