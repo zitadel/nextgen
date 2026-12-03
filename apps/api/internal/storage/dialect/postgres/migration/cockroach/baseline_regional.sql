@@ -167,7 +167,7 @@ CREATE TABLE zitadel_nextgen.authz_assignments (
     CONSTRAINT authz_assignments_relation_check CHECK ((relation <> ''::text)),
     CONSTRAINT authz_assignments_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['project'::text, 'team'::text, 'resource'::text]))),
     CONSTRAINT authz_assignments_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(principal_id, length(principal_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.authz_bundle_members (
     catalog_id text NOT NULL,

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"sync/atomic"
 	"time"
 
@@ -107,7 +108,7 @@ func retryCockroach(ctx context.Context, fn func() error) error {
 		if err == nil || attempt == cockroachMaxAttempts || !isSerializationFailure(err) {
 			return err
 		}
-		backoff := time.Duration(attempt*attempt) * 5 * time.Millisecond
+		backoff := time.Duration(attempt*attempt)*5*time.Millisecond + time.Duration(rand.Int64N(int64(5*time.Millisecond)))
 		select {
 		case <-ctx.Done():
 			return errors.Join(err, ctx.Err())

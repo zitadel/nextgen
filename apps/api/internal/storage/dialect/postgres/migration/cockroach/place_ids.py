@@ -45,7 +45,8 @@ SOURCE = {
     'tokens': 'token_id', 'user_agents': 'id', 'user_attributes': 'user_id',
     'user_passkeys': 'user_id', 'user_passwords': 'user_id',
     'user_recovery_codes': 'user_id', 'user_totp': 'user_id', 'users': 'id',
-    'authz_assignments': 'id', 'authz_membership_edges': 'member_id',
+    # An assignment is read by its principal on every authorization check.
+    'authz_assignments': 'principal_id', 'authz_membership_edges': 'member_id',
     'resource_scope_index': 'resource_id',
 }
 
