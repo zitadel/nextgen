@@ -1,9 +1,10 @@
 # Security defaults for the policy work
 
-An inventory of the security rules the server hard-codes today that customers
-could reasonably want set differently, and how each would become a setting of
-an operation policy ([ADR 066](../../adrs/066-operation-policies.md)). Nothing
-here changes behaviour; it prepares the policy work.
+Which security rules the server hard-codes today, which of them customers
+should be able to set, and what has to be true before any of them becomes a
+setting of an operation policy
+([ADR 066](../../adrs/066-operation-policies.md)). Nothing here changes
+behaviour; it prepares the policy work.
 
 The rule this note applies, as the owner set it on 2026-12-02 and 2026-12-03:
 
@@ -14,230 +15,331 @@ The rule this note applies, as the owner set it on 2026-12-02 and 2026-12-03:
   lowered. It stays fixed in the domain, as ADR 066 keeps the 64-code-point
   password cap.
 
-State as of `main` at 633442e (2026-12-03). The branches
-`claude/oauth-lasting-grants` and `claude/console-connected-apps` are not on
-the remote, so nothing from them is counted. `claude/mcp-old-client-refusal`
-is pushed, has no pull request yet, and is noted where it matters.
+This is the second version. The first was reviewed on 2026-12-03 from five
+sides: a fact-check against the code, a sweep for missed rules, a feasibility
+check against the engine (the rule sketches were compiled), a survey of what
+other products expose and what standards ask, and an adversarial review. The
+recommendations below are that review's. **The decisions marked "open" are
+the owner's and are not taken.**
 
-## Two things the engine cannot hold yet
+State as of `main` at 633442e (2026-12-03):
 
-Most rules below fit the template format as it is: a gate that compares a
-derived value with an integer, boolean, enum or list setting, and denies.
-Two kinds do not, and they decide the order.
+- `claude/oauth-lasting-grants` is not on the remote, so nothing from it is
+  counted.
+- `claude/console-connected-apps` is open as #3623 and adds the Console page
+  that lists and revokes consents.
+- `claude/mcp-old-client-refusal` is open as #3622 and changes only what the
+  refusal tells an old client.
+- Personal access tokens are off by default (`personal_access_tokens.enabled`)
+  and no deployment turns them on.
+- OAuth is off by default (`oauth.enabled`); the hosted cloud turns it on, and
+  sets `oauth.consent_skip` to false until #3623 lands.
 
-### 1. A default that is not "off"
+Paths: `api/` stands for `apps/api/internal/`, `cmd/` for `apps/api/cmd/`.
+
+## What to expose
+
+| Rule | Recommendation | Why |
+|---|---|---|
+| Session absolute and idle timeout, per project | Expose | Every surveyed product has it. NIST SP 800-63B-4, ASVS 5.0 and PCI DSS 4.0.1 ask for both |
+| Required second factor | Expose; not built | The first enterprise ask. Nothing is wired today |
+| Failed-attempt lockout | Expose; not built | PCI needs 10 attempts and 30 minutes to be reachable. Needs hidden settings first |
+| Password composition and blocklist | Expose | Settings on an existing operation. NIST forbids composition rules and PCI requires them, so both must be possible |
+| Third-party client admission: scopes, loopback, host patterns | Expose, tighten-only | Today every scope may be asked. Belongs at the authorization request |
+| Grant idle and absolute lifetime | Expose, capped at today's 14 days at first | Table stakes elsewhere. A bound can be widened later and never narrowed |
+| Sign-in provider rules: allowed domains, account linking | Expose; not built | "Only @acme.com" and SSO migration. Has no ADR yet |
+| Invitation lifetime, bound to an address | Expose, capped at today's 72 hours | Common elsewhere. The link is a bearer credential that can carry admin |
+| Audit retention and export, per project | Expose | PCI wants 12 months; customers want their own sink |
+| PAT lifetime, sign-in window, count | Server config, not a policy | PATs exist only on the platform project, so no customer can set them |
+| Remembered consent: duration and renewal | Keep fixed | No surveyed product exposes it |
+| What a password set ends | Keep fixed, and end sessions too | ADR 037 lists a reset as an event that ends sessions; today it does not |
+| MCP confirmation window, access-token lifetime, PKCE, consent for loopback clients | Keep fixed | Floors |
+| A grant that outlives its session | Fixed behaviour behind guards, not a customer switch yet | It is the norm elsewhere, but see [Lasting grants](#lasting-grants) |
+
+## Before anything is configurable
+
+Five properties of the engine and the ADR as built decide whether a setting is
+safe to expose. Each is an open decision.
+
+### 1. What a missing policy means (open)
 
 ADR 066 has no server defaults: a setting left out switches its rule off, and
-a project without an instance has no policy. ADR 078 §4 adds that a policy
-tightens a guard and never replaces it. Today's contested defaults are a
-problem for that model in two different ways:
+a release that pins no instance has no policy (`api/policy/engine.go:211-213`).
+For a setting that may only tighten, that is fine: the constant stays in the
+domain as the guard. For a setting a customer may loosen, it fails open:
 
-- **A default the policy may only tighten** (a PAT's 90-day cap, the 15-minute
-  sign-in window). The constant stays in the domain as the guard. The template
-  bounds its setting by it, as `max_length` is bounded by
-  `domain.MaxPasswordLength`. Fits today.
-- **A default a customer may want looser** (a remembered consent longer than
-  90 days, a grant that outlives its session, sessions longer than a day). If
-  the domain constant stays as a guard, no policy can loosen it. If the
-  constant becomes the template's technical bound instead, a project without
-  an instance gets that bound, which is looser than today.
+- a deleted file, a release built without `policies`, or a rollback gives the
+  loosest state, and removal writes no `policy.*` event;
+- every release built before a template ships pins no instance for it, so a
+  server upgrade would silently remove the limit for every deployed project;
+- a config rule cannot require a setting, since it is skipped when a setting
+  it reads is unset.
 
-Two patterns already exist to carry a default that is not "off":
+**Recommended:** today's value stays in Go as the guard and yields only to a
+value the project sets. Two gates already work this way
+(`api/service/user_create_policy.go:53-55`, `PasswordLengthBounds` in
+`api/service/password_policy.go`), so it needs ADR wording and no engine
+change. The alternative, a `default` key on the template, touches the template
+parser, `Bind`, the compat record, the spec parity test and `constraints`, and
+needs a new way to say "explicitly off".
 
-- **The platform project's policy is built from server config** at start
-  (`oauth.client_document_hosts` becomes its `auth.client.admit` instance,
-  `platform.EnsureDeployed`). This fits every rule that only the platform
-  project has today: PATs, the MCP endpoint, the platform issuer's admission.
-- **`zitadel setup` writes a recommended instance** into the project's
-  `.zitadel/policies/`, as it writes `min_length: 15` and
-  `default-user-create-policy.json`. That makes the default visible in the
-  project, but a project that never ran setup, or deleted the file, has none.
+Whatever is chosen, **a setting starts with today's value as its bound**. A
+bound can be widened later and never narrowed
+(`api/policy/compat_test.go`), so "consent up to a year" is a later change
+with evidence, not a first version.
 
-**Decision needed (owner):** for a customer-facing rule that may be loosened,
-does a project without an instance get today's value (an ADR 066 amendment:
-"a template may name the value an omitted setting stands for") or the
-technical bound (setup writes today's value, and a missing file means the
-bound)? The first is safer and smaller. The second keeps ADR 066 as written.
-Until this is decided, ship such rules only on the platform project, through
-server config.
+### 2. Which deployment's policy applies (open)
 
-### 2. A setting that does something rather than refuses
+A request gets the policy of the release that serves it
+(`api/service/policy.go:368`). A preview URL shares the project's users and
+resolves its own release (ADR 085), so a preview without a password policy
+sets real passwords unchecked. `auth.client.admit` already refuses to let the
+deployment a code names choose the policy at the token endpoint.
 
-A rule is a boolean the operation must satisfy. Some contested defaults are
-effects instead: what a password set ends, whether a creation notifies
-someone, how long a session is made to last. A template refuses a setting
-that no rule reads, so these cannot be expressed today. There are two ways
-to model them:
+**Recommended:** every security operation resolves from the primary
+deployment, or a preview may only tighten.
 
-- **Turn the effect into a gate at the point of use.** "A password set ends
-  sessions" becomes a rule on session use that denies a session signed in
-  before the password's `set_at`. PATs already work this way for creation
-  (`internal/domain/personal_access_token.go:128-132`). This works without
-  an amendment, but it costs an evaluation on every use and splits one
-  decision across several operations.
-- **Amend ADR 066 so a template may declare an effect setting:** a typed,
-  bounded value that the operation's Go code reads from the bound instance,
-  validated, versioned and shown in `constraints` like any setting, with no
-  rule. This is recommended for "what a password set ends", notifications and
-  session lifetimes. It is one amendment plus a small engine change, and it
-  keeps each decision on the operation that makes it.
+Outside four handlers (flow create, flow steps, `setUserPassword`,
+`createAuthAttempt`) no release is on the request at all, and the gate would
+answer a 500 (`api/service/runtime.go:340-345`). Each new operation has to say
+where its policy comes from:
 
-Session lifetimes already have a destination of their own: ADR 072 §4
-recommends project settings (PR #1347), frozen into the session at sign-in.
-Whether that becomes an effect setting of a policy or stays a project
-setting is the same question.
+| Operation | Resolves from |
+|---|---|
+| Token refresh | The newest primary deployment to the grant's issuer, as `auth.client.admit` does (`api/oauth/token.go`) |
+| Consent | The flow's sealed release |
+| Invitation create | The project's newest primary deployment. A project that never deployed could then invite nobody |
+| PAT create | The platform project's primary deployment |
+| An MCP confirmation | Nothing: it has no project and no storage |
+
+### 3. Settings that must stay private (open)
+
+Every active setting is disclosed: `constraints` returns it, a violation
+carries it, and a decision event stores it. The engine has no private marker
+(`api/policy/template.go:374` refuses any other key); today's gates hide
+values by hand. ADR 066 and ADR 078 §4 already make the marker a prerequisite
+for hidden rules.
+
+Not to be public before sign-in: allow-lists (the existing `document_hosts`
+included), lockout thresholds, grant lifetimes, and what a password reset
+does or does not end.
+
+### 4. Settings that do something rather than refuse (open)
+
+A rule is a boolean the operation must satisfy, and a template refuses a
+setting no rule reads (`api/policy/engine.go:140-146`). A lifetime the server
+stamps, what a password set ends, and whether a creation notifies someone are
+effects, not checks.
+
+**Recommended:** amend ADR 066 with the "named outputs of other types next to
+the rules" it already anticipates: a typed, bounded setting the operation's Go
+code reads, with no rule, kept out of `constraints`. The change is small (a
+marker, one skipped check, a typed accessor), but it **depends on decision
+1**: an effect that is on today must stay on when its setting is left out.
+
+### 5. What a change does to what already exists (open)
+
+ADR 066 asks each policy to state its change impact. For every lifetime
+below:
+
+- a tightening applies to grants and consents made under the looser policy,
+  because a refresh follows the current release;
+- a loosening does nothing for what is already stamped, unless the stamp
+  becomes the technical bound and the age is derived at use;
+- a session freezes its values at sign-in (ADR 072 §4), so a tightening takes
+  up to the old lifetime to arrive;
+- a PAT's lifetime is checked at creation, so existing tokens keep theirs.
+
+A deploy that loosens or removes a security setting should write an event of
+its own.
 
 ## Inventory
 
-**Kind** is *gate* (fits today), *gate, looser* (fits once decision 1 is
-made), or *effect* (needs decision 2). Shapes use what the engine holds:
-`int` with bounds, `bool`, `enum`, and `list` (array of strings, PR 3496).
-Durations are integers in seconds or days, bounded by the technical cap.
-Operation names follow ADR 066's naming rule and are proposals where they
-are new.
+**Home** names where the setting would live. Operation names follow ADR 066's
+rule (the event's action in base form) and are proposals. Units belong in the
+setting's name (`max_age_seconds`), since a rule name is public and never
+renamed.
 
-### Contested defaults
+### Expose to customers
 
-| # | Rule | Decided | Coded | Default today | Why contested | Policy (operation) | Setting | Kind |
-|---|---|---|---|---|---|---|---|---|
-| 1 | How recent a credential proof must be for a session to create a PAT | ADR 095 §5, §9 | `apps/api/internal/domain/personal_access_token.go:31` (`PersonalAccessTokenSignInWindow`) | 15 min | Banks want 5, internal tools want 60. The comment already calls it "one constant until it becomes a policy setting" | new `personal_access_token.create` | `max_sign_in_age` int, seconds, 60..15 min (domain value is the bound) | gate |
-| 2 | Longest PAT lifetime | ADR 095 §3, §9 | `personal_access_token.go:21` (`PersonalAccessTokenMaxLifetime`) | 90 days | Compliance regimes want 30; CI owners want a year. ADR 095 says "raising it then breaks nobody" | `personal_access_token.create` | `max_lifetime` int, days, 1..90 now (raise the bound if decision 1 allows) | gate (looser if raised) |
-| 3 | How many unexpired PATs a person holds | ADR 095 §3 | `personal_access_token.go:25` (`PersonalAccessTokenMaxLive`) | 50 | A ceiling only; some want fewer | `personal_access_token.create` | `max_live` int, 1..50 | gate |
-| 4 | A recent credential proof when a person approves a lasting OAuth grant | ADR 082 §9 (issuer shares the Console's origin), ADR 095 §9 row 3; called "a policy topic" by the owner | Not built. Today every authorization runs a sign-in flow and no session alone answers it (ADR 095 §9) | none | The same trade-off as row 1. A script on the Console origin holds the session, so a fresh proof is the gate a hijacked session lacks | new `auth.consent.give` | `max_sign_in_age` int, seconds, same bound and context builder as row 1 | gate |
-| 5 | How long a remembered consent lasts | ADR 082 amendment "remembered consent", open point at its end | `apps/api/internal/domain/consent.go:18` (`ConsentTTL`), applied at `internal/service/flow_auth_request.go:239` | 90 days from the last answer | The owner asked to revisit it. Consumer apps want longer, regulated ones shorter | new `auth.consent.reuse` (the step is skipped) | `max_age` int, days | gate, looser |
-| 6 | Whether using a remembered consent renews it | same | same (not renewed) | no renewal | Google-style grants are kept by use | `auth.consent.reuse` | `max_idle` int, days: a second, idle bound counted from the last skip, next to `max_age` counted from the last answer. Two rules, one setting each, no rule reading both | gate |
-| 7 | OAuth grant idle expiry | ADR 037, ADR 082 §7 | `internal/domain/refresh_grant.go:20` (`RefreshTokenTTL`), restarted by each rotation | 14 days unused | Lasting grants (owner's choice, Google-style) want longer; regulated ones shorter | new `auth.grant.refresh` | `max_idle` int, days | gate, looser |
-| 8 | OAuth grant absolute expiry | ADR 082 §7 | not coded (the session bounds it today) | none beyond the session | Needed once row 9 lets a grant outlive its session | `auth.grant.refresh` | `max_age` int, days | gate |
-| 9 | Whether a grant outlives the session it was approved in | ADR 082 §7, §9; ADR 092 §8 "A grant that outlives its session" | `refresh_grant.go:60-62`; `internal/service/refresh_grant.go:286-289`, `:398-402` | never | The owner chose lasting grants, revocable by the person. A connected agent now re-signs-in daily | `auth.grant.refresh` | `outlive_session` bool; the context builder reports `session_active`, the rule is `session_active \|\| config.outlive_session`. **Floor:** a client nobody vouched for stays bound to its session (ADR 082 §9), so the builder always reports `true` for it | gate, looser |
-| 10 | What a password set ends: PATs | ADR 095 §3, §9 | `internal/service/user.go:1561` | ends them (platform project only) | Some prefer to keep automation running and revoke by hand | `auth.factor.password.set` | `ends_personal_access_tokens` bool | effect |
-| 11 | What a password set ends: consents and grants | ADR 082 amendment, last bullets | `internal/service/user.go:1166` (`endConsentsAction`) | ends them (`setUserPassword`) | ADR 082 says "projects will not all want the same" | `auth.factor.password.set` | `ends_grants` bool | effect |
-| 12 | What a password set ends: sessions | ADR 095 §9 row 1 | not coded | sessions survive | The usual takeover answer ends them; some products keep the current device signed in | `auth.factor.password.set` | `ends_sessions` enum `none`, `others`, `all` | effect |
-| 13 | Session absolute lifetime | ADR 072 §1, §4 | `internal/domain/session.go:21`; `session.default_ttl`, `session.max_ttl` (`cmd/server/server.go:1022-1023`) | 24 h, server-wide; at most 720 h | Per project; the Console wants its own (ADR 072 §4) | a project setting (ADR 072 §4) or an effect of a new `auth.session.create` | `max_age` int, seconds, bounded by `session.max_ttl` | effect |
-| 14 | Session idle timeout | ADR 072 §1-3 (Proposed) | not built | none | NIST recommends 1 h at AAL2 | same as row 13 | `max_idle` int, seconds | effect (or a gate on each use) |
-| 15 | Loopback clients on the platform issuer | ADR 082 §9, `auth.client.admit` | admitted, asked each time (`internal/service/flow_auth_request.go:89`, `:185-201`) | admitted | Some operators want no local agents at all | `auth.client.admit` | `admit_loopback` bool (left out means admitted, which matches today) | gate |
-| 16 | Which scopes an unvouched client may ask for | ADR 082 §9, ADR 092 §8 | not coded: every scope may be asked; deletes start unticked (`flow_auth_request.go:130`) | all | The narrowest answer depends on the operator | `auth.client.admit` | `unvouched_scopes` list, at most 64 scopes of at most 64 bytes | gate |
-| 17 | Host patterns for client documents | ADR 082 §9, ADR 092 §8 | hosts matched whole (`internal/service/client_admission_policy.go`) | whole hosts only | A vendor with many subdomains | `auth.client.admit` | `document_host_suffixes` list; rule `document_host_suffixes.exists(s, document_host.endsWith("." + s))` | gate |
-| 18 | Notify the person when a PAT or a lasting grant is created | ADR 095 Risks, "telling the owner" | not built; no sender exists | no notice | Some want email, some an in-Console notice, some nothing | `personal_access_token.create`, `auth.consent.give` | `notify` enum `none`, `email`, `console` | effect; needs a sender first |
-| 19 | How long an MCP destructive call's "yes" counts | ADR 092 §6 | `internal/mcp/handler.go:1006` (`confirmationValidity`) | 5 min | Mild: readers and slow reviewers. Low demand | new `mcp.call.confirm`, or leave fixed | `max_age` int, seconds, 30..300 | gate |
-| 20 | Consent skip for assured clients | ADR 082 amendment | `oauth.consent_skip` (`cmd/server/server.go:1053`) | on | Server-wide today; a customer may want consent every time | `auth.consent.reuse` | covered by `max_age: 0`, so no setting of its own | gate |
-| 21 | Access token lifetime | ADR 037, ADR 082 §7 | `internal/domain/auth_request.go:23` (`AccessTokenTTL`) | 5 min, capped by the session | Commonly configurable elsewhere; short is a revocation property here, since access tokens are not stored | keep fixed for now; `auth.grant.refresh` `access_token_max_age` if asked | int, seconds, at most 5 min (tighten only) | gate |
-| 22 | Invitation link lifetime | ADR 086 | `internal/domain/invitation.go:6` | 72 h | A bearer link granting a role; some want 24 h, some a week | new `invitation.create` | `max_age` int, hours | gate, looser |
-| 23 | Previous client secret overlap on rotation | ADR 092 Risks | `internal/domain/application.go:174` | 24 h | Ops teams want longer windows | none yet (the caller picks `keep_one_day` or `revoke`) | — | — |
-| 24 | Passkey user verification and attestation | ADR 013, ADR 056 | `internal/flowengine/state_machine.go:330`; `internal/domain/user_passkey.go:497-500` | UV `preferred`, attestation `none` | Enterprises require UV, some want attestation | new `auth.factor.passkey.enroll` / `auth.check` | `user_verification` enum `preferred`, `required`; `attestation` enum `none`, `direct` | gate |
-| 25 | Failed-attempt limits and lockout | ADR 078 §4, ADR 088 | not enforced (`internal/domain/auth_check.go:68-76` counts only) | none | PCI's ten attempts and thirty minutes | `auth.check` (ADR 078 §4) | int counts bounded by the guard | gate; needs a guard first |
-| 26 | Project secrets do not expire | ADR 036 | `internal/domain/project.go:129-143` | no expiry | Rotation mandates | later, with ADR 036's planes | — | — |
+| # | Rule | Decided | Coded | Default today | Home and shape | Needs first |
+|---|---|---|---|---|---|---|
+| 1 | Session absolute lifetime | ADR 072 §1, §4 (Proposed) | `api/domain/session.go:21`, `:75-86`; `session.default_ttl`, `session.max_ttl` (`cmd/server/server.go:1022-1023`) | 24 h, server-wide; a sign-in may ask for up to 720 h | Project setting (ADR 072 §4) or an effect of `session.establish`; integer seconds, frozen at sign-in | Decision 4, or ADR 072's settings |
+| 2 | Session idle timeout | ADR 072 §1-3 (Proposed) | not built | none | As row 1 | ADR 072 built |
+| 3 | Which factors complete a sign-in; a required second factor | ADR 010; `docs/design/flowengine/session-api.md` (draft) | `api/domain/auth_attempt.go:207`; `api/service/auth_attempt.go:377-383` (TODO) | Any one of password, passkey or linked SSO. Required checks are always empty; TOTP has storage only | `auth.check`, or assurance profiles with `x-freshness` | One mechanism chosen: the same choice decides rows 21 and 25 |
+| 4 | Failed-attempt limits and lockout | ADR 078 §4, ADR 088 (Draft) | `api/domain/auth_check.go:68-76` counts only | none | `auth.check`: integer counts bounded by the guard | A guard, decision 3, an outcome besides deny, audit mode (ADR 078 §4) |
+| 5 | Password composition and blocklist | ADR 066 scope ("a blocklist, if projects ask") | `api/policy/templates/auth.factor.password.set.json` | Length and history only | Existing `auth.factor.password.set`: `composition` enum, `blocklist` boolean. History's bound of 4 is a bound to widen, not a floor | Nothing |
+| 6 | Password expiry | none | none | never | `auth.check` (it is checked at sign-in, not at set) | Row 4's operation |
+| 7 | Scopes a client nobody vouched for may ask | ADR 082 §9, ADR 092 §8 | not coded | every scope | New `auth.request.create` (`auth.request.created` exists): `unvouched_scopes` list, 64 entries of 64 bytes | Decision 3; "vouched" defined |
+| 8 | Loopback clients on an issuer | ADR 082 §9 | `api/service/flow_auth_request.go:89`, `:185-201` | admitted, asked each time | `auth.request.create`: `admit_loopback` boolean | An exemption for first-party clients: the CLI's own client is public and loopback |
+| 9 | Host patterns for client documents | ADR 082 §9, ADR 092 §8 | `api/service/client_admission_policy.go` | whole hosts only | Widen the existing `document_hosts` to accept `*.vendor.com` entries, read by its one rule | A guard against shared suffixes. A pattern admits and never vouches |
+| 10 | Grant idle lifetime | ADR 037 | `api/domain/refresh_grant.go:20`; stamped in `api/service/refresh_grant.go:286-293` | 14 days unused, never past the session | New `auth.token.issue` (refresh): `max_idle_days`, 1 to 14 | Decision 2; the age derived at use |
+| 11 | Grant absolute lifetime | not decided | not coded | the session bounds it | As row 10: `max_age_days`, counted from the person's last consent answer | Mandatory before a grant outlives its session |
+| 12 | Who a sign-in provider admits, whether an account is created, linked and refreshed | Design note only: `docs/design/idp/1-resource-model.md` | `api/idp/connection.go:62-86`, `:117`; `api/service/flow_sso_identity_resolver.go:258-262` | Any account at the provider, created just in time, never linked to an existing account, never refreshed | Settings of the connection, beside `creation` and `verified_claims` | An ADR. Floor: never link on an unverified claim |
+| 13 | Address verification before an account is created or signed in | none | not built; no sender exists | any address creates an account and a session | Flow definition or `user.create` | A sender |
+| 14 | Invitation lifetime | ADR 086 (lists a configurable expiry as out of scope) | `api/domain/invitation.go:6` | 72 hours | New `invitation.create`: effect, `max_age_hours`, 1 to 72 | Decision 4 |
+| 15 | An invitation is an unaddressed bearer link | ADR 086 §2, §10 | `api/service/invitation.go:20`, `Accept` | Whoever is signed in and holds the link gets the role, admin included; 100 pending | `invitation.create`: bind to an address or a domain; no admin by link | Nothing |
+| 16 | Audit retention, export and which decisions are recorded | ADR 049 §2-3, ADR 093 §4 | `cmd/server/server.go:1058-1065` | 30 days for every project; export off and operator-owned; denials only | Per project. Floor: the longest guard window (ADR 078 §3) | A per-project sink |
+| 17 | Passkey user verification, attestation, synced passkeys | ADR 013 (Proposed), ADR 056 | `api/flowengine/state_machine.go:330`; `api/domain/user_passkey.go:497-500` | `preferred`, `none`, any authenticator | New `auth.factor.passkey.enroll`: `user_verification` enum. At enrolment only: ADR 066 keeps sign-in free of rules a stored credential predates | Nothing |
+| 18 | Sign-in and sign-up reveal whether an account exists | ADR 078 §3 ("an oracle this ADR does not close") | `api/flowengine/routing.go:223`; `api/flowengine/state_machine.go:65-67` | distinct outcomes | Flow engine; no home yet | A design |
+| 19 | Sign-up through a sign-in provider skips the sign-up challenge | ADR 088 §5 | `api/service/signup_protection.go:19-23` | unchallenged; `user.create` is not evaluated | Existing `user.create` | Nothing |
+| 20 | Signing algorithm and key rotation | ADR 082 §7; ADR 039 §1 (per-project maximum key age) | `api/service/access_token.go:103`; `api/service/keys.go:308-310` | EdDSA only; keys never rotate | Project setting, as ADR 039 names it | Rotation built |
 
-### Floors: fixed on purpose
+Also contested, with no home in a project's configuration: every operator is a
+standing admin of every customer project, with no expiry, and operator reads
+are not recorded in the customer's events (ADR 075;
+`api/bootstrap/platform/operators.go`). Account recovery by email is not built;
+ADR 038 §4 already names it a per-project setting.
 
-These rules guard correctness or isolation. A setting would only let a project
-weaken them, so they stay in the domain.
+### Operator settings, not customer policy
+
+PATs exist only for the platform project's people, and a project has one
+instance per operation, so no customer could set these
+([ADR 095 §9](../../adrs/095-personal-access-tokens.md) says the same). A
+server config key read in Go delivers them without a policy operation. They
+become a policy only if PATs reach customer projects.
+
+| # | Rule | Decided | Coded | Default today | Shape |
+|---|---|---|---|---|---|
+| 21 | How recent a credential proof must be for a session to create a PAT | ADR 095 §5, §9 | `api/domain/personal_access_token.go:31`; `api/service/personal_access_token.go:184` (a person's OAuth token is exempt) | 15 min | at most 900 seconds |
+| 22 | Longest PAT lifetime | ADR 095 §3 | `api/domain/personal_access_token.go:21` | 90 days | 1 to 90 days. ADR 095 rejected a year |
+| 23 | Unexpired PATs a person holds | ADR 095 §3 | `api/domain/personal_access_token.go:25` | 50 | 1 to 50 |
+
+### Fixed on purpose, though they look contested
+
+| Rule | Coded | Today | Why fixed |
+|---|---|---|---|
+| How long a remembered consent lasts, and whether use renews it | `api/domain/consent.go:18` | 90 days from the last answer, not renewed | No surveyed product exposes either; consents elsewhere last until revoked. ADR 082's open point can close as "fixed", with tightening through `oauth.consent_skip` |
+| What a password set for a person ends | `api/service/user.go:1166`, `:1560` | Their consents and those clients' grants; their PATs on the platform project. Not their sessions, and not a first-party client's grants | A reset is what a person does when they fear a takeover. ADR 037 lists it as ending sessions and refresh tokens, so "sessions survive" is a gap to close, not a default to expose. Only additions (ending other sessions on a self-service change) are settings |
+| What deactivating a user ends | `api/service/project.go:631` (#553) | New sign-ins, refreshes and PATs stop; live sessions run to their expiry | A missing floor |
+| A notice to the person when a PAT or a lasting grant is created | not built; no sender | none | ADR 095 names it the compensating control. NIST requires a notice when an authenticator is bound. Fixed on once a sender exists |
+| How long an MCP call's "yes" counts | `api/mcp/handler.go:1006` | 5 min | Its state is keyed by the caller's own credential, so the window bounds only honest clients (ADR 092 open question 7). It has no project to resolve a policy from |
+| Access-token lifetime | `api/domain/auth_request.go:23` | 5 min | Access tokens are not stored, so five minutes is the revocation window |
+| Previous client secrets after a rotation | `api/domain/application.go:174` | 24 h, or revoked at once | The caller already chooses |
+| Project secrets do not expire and cannot be rotated | `api/domain/project.go:129-143` | permanent | Later, with ADR 036's planes |
+
+### Floors
 
 | Rule | Where | Why it is a floor |
 |---|---|---|
-| A client nobody vouched for has tokens that end with the session | ADR 082 §9; `refresh_grant.go:60-62` | It is the reason the platform issuer needs no login-only host. Row 9 may loosen it only for vouched clients |
-| Consent on every request for loopback, private-use scheme and `http` clients; delete scopes start unticked; credential-returning scopes are never remembered | ADR 082 amendment; `flow_auth_request.go:130`, `:165-173`, `:201` | RFC 8252 §8.6: the client's identity cannot be assured |
-| What counts as "on the device" (loopback, `localhost`, trailing dot, numeric last label) | `flow_auth_request.go:185` | A browser's reading of a host is not a preference |
-| PKCE S256 for public clients, required `state`, exact redirect match, https or loopback `http` | `internal/oauth/authorize.go:343-368`; `internal/domain/application.go:587-601` | Protocol correctness |
-| Authorization code: 1 min, single use; refresh reuse grace 1 min | `auth_request.go:21`; `refresh_grant.go:26` | Replay windows |
-| Client document fetch: public addresses, no redirects, size and time limits | ADR 061; `internal/service/client_document.go:25-37` | SSRF |
-| Old MCP clients cannot be asked, so a destructive call is refused | ADR 092 §6; `claude/mcp-old-client-refusal` (owner: "no fallback") | Without the question there is no second guard |
-| Auth attempt 15 min, anonymous session 10 min, flow cookie 10 min, passkey challenge 5 min, proof of work 5 min | `internal/domain/auth_attempt.go:117`, `:122`; `session.go:16`; `internal/api/flow_cookie.go:14`; `internal/crypto/pow/protocol.go:16` | Ceremony windows, not policy |
-| Password cap 64, history depth 4, hash limits | `internal/domain/user_password.go:18-20`; `password_hasher.limits` | Already technical bounds of `auth.factor.password.set` |
-| Sign-up proof of work and per-flow limits | `internal/service/signup_protection.go:30-31` | ADR 078 §4: a policy tightens the guard and never replaces it |
+| A client nobody vouched for has tokens that end with the session | ADR 082 §9; `api/domain/refresh_grant.go:60-62` | It is the reason the platform issuer needs no login-only host. It is weaker than it reads: a PAT created through such a token outlives the session |
+| Consent on every request for loopback, private-use scheme and `http` clients; credential-returning scopes are never remembered | ADR 082 amendment; `api/service/flow_auth_request.go:116`, `:165-173`, `:201` | RFC 8252 §8.6: the client's identity cannot be assured |
+| What counts as "on the device" | `api/service/flow_auth_request.go:185` | A browser's reading of a host is not a preference |
+| PKCE S256 for public clients, required `state`, exact redirect match, https or loopback `http` | `api/oauth/authorize.go:343-368`; `api/domain/application.go:587-601` | Protocol correctness |
+| Authorization code: 1 min, single use; refresh reuse grace 1 min | `api/domain/auth_request.go:21`; `api/domain/refresh_grant.go:26` | Replay windows |
+| Client document fetch: public addresses, no redirects, size and time limits | ADR 061; `api/service/client_document.go:25-37` | SSRF. Narrowing the hosts a project may fetch from is compatible (ADR 061 §10) |
+| A client that cannot ask its user is refused a destructive MCP call | ADR 092 §6; `api/mcp/handler.go:920-931` | Without the question there is no second guard. Not absolute: an `x-zitadel-asks` operation is sent, with its scope as the gate |
+| Auth attempt 15 min, anonymous session 10 min, flow cookie 10 min, passkey challenge 5 min, proof of work 5 min | `api/domain/auth_attempt.go:117`, `:122`; `api/domain/session.go:16`; `api/api/flow_cookie.go:14`; `api/crypto/pow/protocol.go:16` | Ceremony windows |
+| Password cap of 64, hash limits | `api/domain/user_password.go:18`; `password_hasher.limits` | Technical bounds |
+| Sign-up proof of work and per-flow limits | `api/service/signup_protection.go:30-31` | ADR 078 §4: a policy tightens the guard and never replaces it |
 
-## What adding a setting costs today
+## Lasting grants
 
-Measured on the merged pull requests:
+The owner chose lasting grants, revocable by the person. Elsewhere a grant
+outliving the session is the default and a switch for it is rare, so it fits
+as fixed behaviour. It is not safe as built, for three reasons:
+
+- A live session already answers a sign-in for an assured client with no page
+  (`api/service/flow.go:300`). ADR 095 §9 and ADR 092 §8 still say none does.
+  Exposure is small while a grant ends with its session and the hosted cloud
+  keeps the consent step.
+- A person who once ticks `personal_access_token.create` for a client lets it
+  create PATs at any time, since a person's token is exempt from the sign-in
+  window. Those PATs outlive the grant and a revoked consent.
+- "Vouched" has two meanings in the ADRs (named by the admission policy; "none
+  can be named yet") and none in code. The agents that want a lasting grant
+  are public loopback clients, which RFC 8252 says cannot be assured.
+
+Guards to build before a grant may outlive its session:
+
+1. A recent credential proof when a lasting grant is issued. It belongs on
+   the issue, as a guard in Go: a gate on the consent step is never evaluated
+   when the consent is remembered.
+2. Revoking a consent ends the PATs that client created (the record already
+   holds `client_id`).
+3. A refresh after the session ended drops scopes that return a credential.
+4. A mandatory absolute lifetime (row 11).
+5. "Vouched" defined, by exact client ID rather than by host.
+6. The Console page that lists and revokes consents (#3623).
+
+## What the engine holds, for whoever designs a setting
+
+- A setting is an integer (bounds optional, so `0` is allowed only if the
+  template says so), a boolean, an enum string, or a list of at most 64
+  strings of 64 bytes. Context values are integers, booleans, strings and
+  lists of them: an age is an integer computed in Go.
+- "Set" means the key is present. A boolean set to `false` is set and its rule
+  runs.
+- A rule reads exactly the setting it is named after, and every active rule
+  must hold. Two settings that are alternatives (a host list and a suffix
+  list) therefore admit nothing together; they have to be one setting.
+- An active rule whose context field is missing fails the evaluation with a
+  500. A setting can only sit on a gate where every call site has the value.
+- A minimum or maximum is a technical bound, not a product floor
+  (ADR 066).
+- A "deny" that means "show the consent step" is ADR 066's deferred `require`
+  outcome, and would be recorded as a denial today.
+- A new config rule on an existing template is refused by the compat test.
+  The ADR needs a sentence allowing one that reads only settings added in the
+  same change.
+
+## What adding a setting costs
 
 | Change | Pull request | Files | Lines |
 |---|---|---|---|
 | Engine: a setting may hold a list | #3496 | 10 | +373 / −21 |
-| New operation `auth.client.admit`, one setting | #3499 | 82 | +6228 / −169 |
-| New operation `user.create`, one setting, written by setup | #2839 | 87 | +5580 / −222 |
+| New operation `auth.client.admit`, one setting, plus its server config | #3499 | 82 | +6228 / −169 |
+| New operation `user.create`, one setting, plus the setup wizard | #2839 | 87 | +5580 / −222 |
 
-The cost of a **new operation** is mostly fixed and does not depend on how many
-settings it has. In #3499 and #2839, roughly a quarter of the files are
-OpenAPI source: the operation enum and nine unions (policy, publish request,
-evaluate request and response, the test schema), plus six new per-operation
-schema files. Another tenth is generated code (the bundle and the `oas_*`
-files in the server and in `packages/go`). About a quarter is tests. The
-rest is:
-
-- the template, its test and the compat record;
-- a context builder and gate in `internal/service`;
-- the evaluate endpoint and the platform deploy;
-- the CLI (`policy test`, its types, `SKILL.md`);
-- the Console's policy rows;
-- `packages/config` schemas and `api-mock`;
-- the catalog and a changeset.
-
-Only about 10 to 12 of those files are hand-written Go.
-
-A **new setting on an existing operation** skips the unions and the new
-schema files. It touches:
-
-- the template, the compat record and the template test;
-- one property in `<op>-config.yaml`, then a regeneration;
-- the context builder, if it needs a new derived value, and its test;
-- the catalog row;
-- the Console row and the `packages/config` schema, where they list settings;
-- a changeset.
-
-That is an estimate of 15 to 25 files and a few hundred hand-written lines,
-not measured on a pull request.
-
-**Grouping is therefore much cheaper than one operation per rule**, and ADR 066
-already points that way: the unit is the operation, not the rule. ADR 066
-rejects both "one resource per control" and "group by subject". So group by
-the operation that makes the decision, not by topic. The 26 rows above
-collapse into these operations:
-
-- three existing ones: `auth.client.admit`, `auth.factor.password.set`, and
-  `auth.check` once its guard exists;
-- five new ones: `personal_access_token.create`, `auth.consent.give`,
-  `auth.consent.reuse`, `auth.grant.refresh`, `invitation.create`.
-
-Five new operations cost about five times 80 files. One operation per rule
-would cost about twenty times. If the per-operation cost becomes the
-bottleneck, the OpenAPI unions could be generated from the templates. That
-would remove most of the fixed cost, but it is a separate change.
+- **A new operation** is about 80 to 90 files. About a quarter is OpenAPI
+  source, a tenth is generated code and a quarter is tests; 14 to 16 files are
+  hand-written Go.
+- **A new setting on an existing operation** has never been done in a pull
+  request of its own. One existing setting is named in 45 to 48 files today,
+  so expect 25 to 35 files, generated ones included.
+- **Generating the spec from the templates** would save about a sixth of an
+  operation's files and a tenth of its hand-written lines. The evaluate and
+  test schemas describe the operation's input, which a template does not hold.
+- The rows above need up to eight new operations (`auth.check`,
+  `auth.request.create`, `auth.token.issue`, `session.establish`,
+  `invitation.create`, `auth.factor.passkey.enroll`, and the two consent
+  operations if they are not fixed), beside the three that exist. Grouping
+  settings by the operation that makes the decision is what keeps that number
+  from being one per rule.
 
 ## Recommended order
 
-1. **`personal_access_token.create`**: `max_sign_in_age`, `max_lifetime`,
-   `max_live` (rows 1 to 3). All three are gates and already constants whose
-   comments promise a setting. The work is platform-only, so the default comes
-   from server config through `platform.EnsureDeployed`, as
-   `auth.client.admit` does. No ADR 066 amendment is needed. Its context
-   builder (the newest credential verification of the session) is the one
-   step 2 reuses.
-2. **`auth.consent.give`**: `max_sign_in_age` (row 4). This is the one
-   security gap on the list: the platform issuer shares the Console's origin,
-   and a lasting grant multiplies what a hijacked session can take. Build it
-   with a 15-minute default, the same as PATs, and the same context builder.
-3. **`auth.client.admit`**: `admit_loopback`, `unvouched_scopes`,
-   `document_host_suffixes` (rows 15 to 17). This extends an existing
-   operation, so it is the cheap case. ADR 082 §9 and ADR 092 §8 already list
-   these as "not settings yet".
-4. **`auth.grant.refresh`**: `max_idle`, `max_age`, `outlive_session`
-   (rows 7 to 9), the lasting grants the owner chose. It needs decision 1,
-   because `outlive_session` and a longer `max_idle` loosen today's rule. It
-   reaches customer projects as soon as their issuers serve third-party
-   clients.
-5. **`auth.consent.reuse`**: `max_age`, `max_idle` (rows 5, 6, 20), which
-   settles the 90-day open point. It also needs decision 1. Do it with step 4,
-   since a consent and a grant that expire on different schedules confuse
-   people.
-6. **The ADR 066 amendment for effect settings (decision 2)**, then
-   `auth.factor.password.set` `ends_*` (rows 10 to 12) and session lifetimes
-   (rows 13 and 14, with ADR 072 §4).
-7. **Later, when their prerequisites exist:**
-   - notifications (row 18) need a sender;
-   - lockout (row 25) needs ADR 078's `auth.check` guard;
-   - passkey requirements (row 24);
-   - invitations (row 22);
-   - the MCP confirmation window (row 19);
-   - project secret expiry (row 26).
+1. **Take decisions 1 and 2**, and write them into ADR 066. Every later step
+   depends on them.
+2. **Close the gaps that are not settings:** a password set ends sessions
+   (ADR 037); deactivation ends sessions (#553); ADR 095 §9 and ADR 092 §8
+   say what `main` does.
+3. **Password composition and blocklist** (row 5): the one case that extends
+   an existing operation and needs nothing first.
+4. **Session lifetime and idle timeout per project** (rows 1 and 2), with ADR
+   072.
+5. **Client admission at the authorization request** (rows 7 to 9), after
+   decision 3.
+6. **Grant lifetimes, tighten-only** (rows 10 and 11).
+7. **A required second factor and lockout** (rows 3, 4 and 6): the largest
+   piece, and it settles which mechanism owns "how recent a proof is".
+8. **Sign-in provider rules** (row 12), after an ADR.
+9. **Invitations and audit retention** (rows 14 to 16).
+10. **Lasting grants**, once their six guards exist.
+
+The PAT settings (rows 21 to 23) are server config and can land at any point.
 
 Until each step lands, the rule holds: the default stays as coded, the ADR
 names it as a setting for this work, and nothing further is hard-coded on top.
+
+## Open findings outside this note
+
+- **Not confirmed by a test:** a customer-authored flow that offers passkey
+  registration after an identifier-only step may enrol a passkey on an
+  existing account without a credential.
+  `PreparePasskeyRegistrationChallenge` (`api/domain/auth_attempt.go`)
+  requires only a user factor, and the flow validator checks only that passkey
+  is enabled. The default flow does not offer the step.
+- The survey of other products was read from vendor documentation on
+  2026-12-03, and a few entries from memory. Check a figure against its source
+  before an ADR quotes it.
