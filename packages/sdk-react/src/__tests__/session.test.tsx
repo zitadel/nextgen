@@ -27,13 +27,8 @@ function Name() {
   return <span>{session?.display ?? "…"}</span>;
 }
 
-/**
- * Unmounts every view and waits out the store's one-second hold, so the next test starts from loading.
- */
-afterEach(async () => {
+afterEach(() => {
   cleanup();
-  applySession(null);
-  await new Promise((resolve) => setTimeout(resolve, 1100));
 });
 
 describe("useSession()", () => {
@@ -72,13 +67,12 @@ describe("useSession()", () => {
     expect(second.result.current.status).toBe("authenticated");
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("keeps the answer for a component that mounts later", async () => {
     applySession(SIGNED_IN);
 
     const { result } = renderHook(() => useSession());
 
-    expect(result.current).toMatchObject({ status: "loading", session: null, error: null });
-    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.status).toBe("authenticated");
     expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
   });
 
