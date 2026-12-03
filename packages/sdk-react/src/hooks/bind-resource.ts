@@ -7,6 +7,11 @@ import {
 
 /**
  * Whether the code runs inside a component, which is where the framework's hooks work.
+ *
+ * @remarks
+ * React has no public way to ask, so the probe calls a hook. Outside a component React logs its own
+ * "Invalid hook call" error before the hook throws, so that log comes before this SDK's
+ * `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` error, which is the one that names the hook.
  */
 function insideComponent(): boolean {
   try {

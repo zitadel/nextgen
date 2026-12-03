@@ -10,6 +10,11 @@ import type { ZitadelUserResult } from "./types.js";
  * the same status rules: `loading` means unknown, `error` means no answer, and neither means signed
  * out. It reads the project that `configureZitadel()` set up, so the function takes no options.
  *
+ * The readable starts at `loading` and takes the store's answer one microtask after its first
+ * subscriber, so a page hydrates from the same `loading` the server rendered. A one-shot
+ * `get(zitadelUser())` therefore returns `loading`; read `userStore().getSnapshot()` for the current
+ * answer outside a component.
+ *
  * @example
  * ```html
  * <script lang="ts">

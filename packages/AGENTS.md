@@ -172,7 +172,8 @@ A browser hook inside a component is `use<Resource>` in React, Vue and Qwik,
   exports.
 - A server read is `get<Resource>` and runs only on the server, so the session
   read is `getAuth`.
-- There is no public browser one-shot read, and no two functions share a name.
+- No UI or meta-framework SDK exports a browser one-shot read, and no two functions
+  share a name; `sdk-core/session` keeps `getSession`, the read its stores run.
 - Write each hook as one call of its SDK's `bindResource` (`hooks/bind-resource.ts`;
   `useBindResource` in React); change the hook shape there, in all six SDKs.
 - A new resource is a store, a hook per framework and a server read, all
