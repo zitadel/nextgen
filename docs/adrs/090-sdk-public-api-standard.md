@@ -247,9 +247,9 @@ than a session or a signed-out answer); a later failed refresh keeps the last an
 beside it. The result type is `ZitadelSessionResult` in every SDK, which in `sdk-react` was
 `ZitadelUseSessionResult` before this rename. `refresh` reads again and resolves with the snapshot of the
 newest read; an answer from a read that began earlier is never shown, and it never rejects. It reads the
-project that `configureZitadel()` set up in this browser page. In Qwik Router, call `configureZitadel()` in a
-module the browser loads before the hook first reads, because a route's `configureZitadel()` call does not
-run in the browser.
+project that `configureZitadel()` set up in this browser page. In Qwik Router, a resumed page runs no
+module-scope code in the browser, so the app calls `configureZitadel()` inside a `useVisibleTask$` of the
+component that renders the hook, and the hook reads again once that call runs.
 Unsubscribing happens when the owner is destroyed.
 
 The store is one nanostores atom per page, whose lifecycle is `onMount`: the first subscriber starts a read

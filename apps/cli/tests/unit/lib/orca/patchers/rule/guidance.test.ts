@@ -288,7 +288,7 @@ describe("guidance content", () => {
     ],
     [
       "qwik-router",
-      '`configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-qwik-router/client` at module scope of a module that every page loads',
+      'in the component that renders the header, call `configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-qwik-router/client` inside `useVisibleTask$(() => { ... }, { strategy: "document-ready" })`',
     ],
     [
       "next",

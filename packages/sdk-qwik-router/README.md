@@ -172,10 +172,17 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 `useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the answer is kept for one second after that final leave and then dropped, so a mount after that reads again, while a mount within that second keeps the answer. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```tsx
-import { component$ } from '@qwik.dev/core';
+import { component$, useVisibleTask$ } from '@qwik.dev/core';
+import { configureZitadel } from '@zitadel/sdk-qwik-router/client';
 import { useSession } from '@zitadel/sdk-qwik-router/components';
 
 export const AccountMenu = component$(() => {
+  useVisibleTask$(
+    () => {
+      configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: '/__nextgen' });
+    },
+    { strategy: 'document-ready' },
+  );
   const session = useSession();
   if (session.status === 'loading') return null;
   if (session.status === 'error') return <span role="alert">Session unavailable</span>;
@@ -187,7 +194,7 @@ export const AccountMenu = component$(() => {
 
 The result is a Qwik store: read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, call `configureZitadel()` in a module the browser loads before the hook first reads, such as the root component's module, because a route's `configureZitadel()` call does not run in the browser. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, a resumed page runs no module-scope code in the browser, so call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the component that renders the header; the hook reads again once that call runs. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |

@@ -69,11 +69,11 @@ export default component$(() => {
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
-  `configureZitadel()` set up in this browser page; in Qwik Router, call
-  `configureZitadel()` in a module the browser loads before the hook first
-  reads, such as the root component's module, because a route's
-  `configureZitadel()` call does not run in the browser. A mounted hook also reads again when `configureZitadel()`
-  stores a configuration for the first time. The README has the result fields
+  `configureZitadel()` set up in this browser page. In Qwik Router, a resumed
+  page runs no module-scope code in the browser, so call `configureZitadel()`
+  inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the
+  component that renders the header. A mounted hook reads again when
+  `configureZitadel()` stores a configuration for the first time. The README has the result fields
   and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook, which takes no options. It is the user view of the

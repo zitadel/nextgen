@@ -153,11 +153,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     "qwik-router": {
       hook: "useSession",
       pkg: "@zitadel/sdk-qwik-router/components",
-      configure: configureOnEveryPage(
-        "only in its login, register and profile routes",
-        "import.meta.env.PUBLIC_ZITADEL_PROJECT_ID",
-        "@zitadel/sdk-qwik-router/client",
-      ),
+      configure: `The scaffold calls \`configureZitadel()\` only in its login, register and profile routes, and a resumed Qwik page never runs module-scope code in the browser, so a module-scope call does not configure the hook and a header would stay at \`session.no_project\`: in the component that renders the header, call \`configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "${PROXY_PATH}" })\` from \`@zitadel/sdk-qwik-router/client\` inside \`useVisibleTask$(() => { ... }, { strategy: "document-ready" })\`. The hook reads again by itself once that call runs.`,
     },
   };
   const sessionHookParagraph = (id: string): string | undefined => {
