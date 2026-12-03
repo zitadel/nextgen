@@ -1,38 +1,15 @@
 import { configureZitadel, ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { it as mockIt, type SetupWorker } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
-import { getSession, sessionStore } from "../../session.js";
+import { sessionStore } from "../../session.js";
 
 const BOB = {
   project_id: "sess-proj",
   user_id: "user-1",
   user: { user_id: "user-1", display: "Bob" },
 };
-
-/**
- * Leaves the store forgotten after every test, with no read still running, so the next test starts cold.
- * It waits for the store's answer in real time first, so no request of this test is still on its way to
- * the mock when the next test sets up its own.
- */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(undefined);
-      vi.useRealTimers();
-      const store = sessionStore();
-      const hold = store.subscribe(() => {});
-      await store.settled();
-      vi.useFakeTimers();
-      hold();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
-    },
-    { auto: true },
-  ],
-});
 
 /**
  * A promise that stays pending until `open()` is called, for holding one session read.
@@ -54,24 +31,6 @@ function createGate(): { promise: Promise<void>; open: () => void } {
   };
 }
 
-/**
- * Resolves once the mock has answered the next session read.
- *
- * @param worker - The mock's service worker.
- * @returns A promise that resolves when the answer is sent.
- */
-function nextSessionAnswer(worker: SetupWorker): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const listener = ({ request }: { request: Request }): void => {
-      if (new URL(request.url).pathname.endsWith("/sessions/me")) {
-        worker.events.removeListener("response:mocked", listener);
-        resolve();
-      }
-    };
-    worker.events.on("response:mocked", listener);
-  });
-}
-
 describe("sessionStore()", () => {
   it("reports a missing project, then reads once configureZitadel() runs", async () => {
     applySession(null);
@@ -91,7 +50,7 @@ describe("sessionStore()", () => {
     unsubscribe();
   });
 
-  it("starts at loading, then publishes the signed-out answer to the first subscriber", async () => {
+  it("publishes the answer of a read to its subscribers", async () => {
     applySession(null);
     const store = sessionStore();
     const seen: string[] = [];
@@ -99,7 +58,7 @@ describe("sessionStore()", () => {
       seen.push(snapshot.status);
     });
 
-    await store.settled();
+    await store.refresh();
     unsubscribe();
 
     expect(store.getServerSnapshot().status).toBe("loading");
@@ -136,7 +95,7 @@ describe("sessionStore()", () => {
     expect(second.session).toBe(first.session);
   });
 
-  it("forgets its answer one second after the last subscriber leaves", async () => {
+  it("keeps its answer after the last subscriber leaves", async () => {
     applySession(BOB);
     const store = sessionStore();
     const unsubscribe = store.subscribe(() => {});
@@ -144,31 +103,31 @@ describe("sessionStore()", () => {
     vi.useFakeTimers();
 
     unsubscribe();
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(store.getSnapshot().status).toBe("loading");
-  });
-
-  it("keeps the answer a subscriber that comes back within the second still sees", async () => {
-    applySession(BOB);
-    const store = sessionStore();
-    const unsubscribe = store.subscribe(() => {});
-    await store.settled();
-    vi.useFakeTimers();
-
-    unsubscribe();
-    await vi.advanceTimersByTimeAsync(500);
-    const again = store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
 
     expect(store.getSnapshot().status).toBe("authenticated");
-    again();
+  });
+
+  it("sees a sign-out while nothing subscribes", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+    unsubscribe();
+
+    applySession(null);
+    document.dispatchEvent(new Event("zitadel-signout"));
+    const snapshot = await store.settled();
+
+    expect(snapshot.status).toBe("unauthenticated");
   });
 
   it("refuses a subscriber's change to the identity, so every other subscriber reads the same one", async () => {
     applySession(BOB);
     const store = sessionStore();
     const unsubscribe = store.subscribe(() => {});
-    await store.settled();
+    await store.refresh();
 
     const identity = store.getSnapshot().session ?? {};
     const changed = Reflect.set(identity, "display", "Mallory");
@@ -178,7 +137,7 @@ describe("sessionStore()", () => {
     expect(store.getSnapshot().session?.display).toBe("Bob");
   });
 
-  it("makes one read when a refresh is the first thing to touch the store", async ({ mock }) => {
+  it("makes one read for a refresh", async ({ mock }) => {
     applySession(BOB);
     mock.refuseNextSessionRead(502, { error: "boom" });
 
@@ -278,54 +237,16 @@ describe("sessionStore()", () => {
     expect(snapshot.error?.code).toBe("session.read_failed");
   });
 
-  it("answers settled() with the read's answer when nothing subscribes and the read is slow", async ({
-    mock,
-  }) => {
-    applySession(BOB);
-    const gate = createGate();
-    mock.delayNextSessionReadUntil(gate.promise);
-    const store = sessionStore();
-    vi.useFakeTimers();
-
-    const settled = store.settled();
-    await vi.advanceTimersByTimeAsync(1500);
-    gate.open();
-
-    expect((await settled).status).toBe("authenticated");
-  });
-
-  it("drops the answer of a read that was still running when the store was forgotten", async ({
-    mock,
-    worker,
-  }) => {
-    applySession(BOB);
-    const gate = createGate();
-    mock.delayNextSessionReadUntil(gate.promise);
-    const store = sessionStore();
-    vi.useFakeTimers();
-    store.subscribe(() => {})();
-    await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
-    const answered = nextSessionAnswer(worker);
-
-    gate.open();
-    await answered;
-    await getSession({ projectId: "sess-proj" });
-
-    expect(store.getSnapshot().status).toBe("loading");
-  });
-
   it("answers a refresh with a read of its own, not with a read that began before it", async ({
     mock,
   }) => {
     applySession(null);
     mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
     const store = sessionStore();
-    const unsubscribe = store.subscribe(() => {});
+    void store.refresh();
     applySession(BOB);
 
     const snapshot = await store.refresh();
-    unsubscribe();
 
     expect(snapshot.status).toBe("authenticated");
   });

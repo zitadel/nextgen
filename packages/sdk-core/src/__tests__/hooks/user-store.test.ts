@@ -84,7 +84,8 @@ describe("userStore()", () => {
 
     expect(seen.at(-1)).toBe("authenticated");
   });
-  it("a user hook that remounts within the hold reads a sign-out it missed", async () => {
+
+  it("a user hook that remounts reads a sign-out it missed", async () => {
     applySession(BOB);
     const session = sessionStore().subscribe(() => {});
     const first = userStore().subscribe(() => {});
@@ -111,19 +112,15 @@ describe("userStore()", () => {
     expect(snapshot.user).toBeNull();
   });
 
-  it("reads nothing when its snapshot is taken with nothing subscribed", async () => {
-    vi.useFakeTimers();
-    const store = userStore();
-    const unsubscribe = store.subscribe(() => {});
-    await vi.advanceTimersByTimeAsync(1000);
-    unsubscribe();
-    await vi.advanceTimersByTimeAsync(3000);
+  it("reads nothing when its snapshot is taken", async ({ mock }) => {
     applySession(BOB);
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    const store = userStore();
 
     store.getSnapshot();
-    await vi.advanceTimersByTimeAsync(100);
+    const snapshot = await store.refresh();
 
-    expect(store.getSnapshot().status).toBe("loading");
+    expect(snapshot.error?.code).toBe("session.read_failed");
   });
 
   it("keeps the refreshing flag set while a session read started after the first answer is pending", async () => {

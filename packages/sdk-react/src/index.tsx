@@ -368,6 +368,11 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * In a client-side app, build the handle with {@link configureZitadel} and pass it as `project`.
  * The app renders after configuration, so the prop is present when the element upgrades.
  *
+ * A callback may return a promise. The component registers it on the `waitUntil` of the event
+ * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
+ * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
+ * events carry no `waitUntil`, so nothing waits for them.
+ *
  * @example
  * ```tsx
  * import { ZitadelLogin, configureZitadel } from "@zitadel/sdk-react";

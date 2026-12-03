@@ -252,19 +252,20 @@ module-scope code in the browser, so the app calls `configureZitadel()` inside a
 component that renders the hook, and the hook reads again once that call runs.
 Unsubscribing happens when the owner is destroyed.
 
-The store is one nanostores atom per page, whose lifecycle is `onMount`: the first subscriber starts a read
-of `GET /sessions/me`, every hook shares it, and the answer is dropped 1000 ms after the last subscriber
-leaves, so a subscriber that comes back within that time keeps it. `getSnapshot()` has no side effect: it
-never starts a read; only subscribing does. `settled()` resolves once no read runs, and holds the store
-meanwhile, so a slow read's answer is not dropped while it waits.
+The store is one nanostores atom per page: the first subscriber, `settled()` or `refresh()` starts listening
+for the page events below and a read of `GET /sessions/me`, and every hook shares it. The answer is kept for
+the rest of the page's life, so a subscriber that comes later reuses it instead of asking again.
+`getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
+`settled()` resolves once no read runs, reading first when the store has no answer.
 
-The store reads again by itself in two cases. `configureZitadel()` dispatches `zitadel-configured` on
+Besides `refresh()`, the store reads again by itself in three cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
 session, so a sign-out in place updates every hook. It does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
-completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done. A
+completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
+A later subscriber or `settled()` that finds no answer, because the last read failed, reads again. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -287,7 +288,7 @@ cannot capture a function.
 
 ## Reading the signed-in user
 
-Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. The view holds the session store for 1000 ms after its own last subscriber leaves, so its answer lives 2000 ms after the final leave. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
 
 ## Adding a resource
 

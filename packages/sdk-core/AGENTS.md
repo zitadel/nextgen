@@ -35,19 +35,17 @@ project configuration from `@zitadel/sdk-core/config`.
 
 ## Adding a store
 
-A store is one shared browser read, like `sessionStore`: one atom in `src/hooks/<name>-store.ts`, whose
-lifecycle is nanostores' `onMount`.
+A store is one shared browser read, like `sessionStore`: one atom in `src/hooks/<name>-store.ts`, kept
+for the life of the page.
 
-- **Hold one atom per page,** started by `onMount` on the first subscriber and cleaned up after
-  `STORE_UNMOUNT_DELAY`; never key, reference-count or time a store by hand.
+- **Hold one atom per page,** read on the first subscribe, `settled()` or `refresh()` and never reset;
+  never key, reference-count or time a store by hand.
 - **Take no arguments.** The project and proxy path come from `configureZitadel()` only.
 - **Export the store and its types from `src/session.ts`.**
 - **Keep the read from rejecting:** run everything that can throw inside its `try`, and publish a
   failure through a helper that keeps the last answer.
-- **Test lifetime with fake timers,** and give each test file one configured project, since
-  `configureZitadel()` is write-once.
-- **A derived store holds longer.** A `computed` view such as `$user` releases its source only after its
-  own delay, so a store built on another store needs the delay twice; advance fake timers by the sum.
+- **Arrange a test's answer with `applySession(...)` and `refresh()`,** never by resetting the store,
+  and give each test file one configured project, since `configureZitadel()` is write-once.
 
 Known limits of every resource hook, from
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):

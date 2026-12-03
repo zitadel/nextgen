@@ -120,7 +120,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin project={project} theme="light" onFlowComplete$={(detail) => track(detail)} />
 ```
 
-When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates.
+The widget does not wait for a Qwik callback before it navigates, so async work such as a handoff-token exchange can be cut off. See [the callback limit](../../README.md#server-rendering).
 
 ## Read these, don't guess
 

@@ -1,5 +1,5 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
-import { atom, computed, onMount } from "nanostores";
+import { atom, computed } from "nanostores";
 
 import { DEFAULT_PROXY_PATH, getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
@@ -57,8 +57,9 @@ export interface ZitadelSessionSnapshot {
  * The page's session store.
  *
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
- * for the page; it reads when something subscribes, and forgets the answer one second after the
- * last subscriber leaves.
+ * for the page: it reads when something first subscribes and keeps the answer for the rest of the
+ * page's life. It reads again on `refresh()`, on sign-out, once `configureZitadel()` supplies the
+ * project it lacked, and when a later subscriber finds no answer.
  */
 export interface ZitadelSessionStore {
   /**
@@ -94,18 +95,15 @@ const loading: ZitadelSessionSnapshot = Object.freeze({
 });
 
 /**
- * The page's session. Its lifecycle is nanostores' `onMount`: the first subscriber starts it, and
- * it is dropped one second after the last subscriber leaves.
+ * The page's session. It is kept for the life of the page; nothing drops it when subscribers leave.
  */
 const $session = atom<ZitadelSessionSnapshot>(loading);
 
 /**
  * The newest read.
  *
- * `generation` moves on with every read and when the store is forgotten; a read publishes its
- * answer only while its generation is still the current one, so the newest read always wins and a
- * read begun before the store was forgotten never publishes. `current` is the newest read while it
- * runs.
+ * `generation` moves on with every read; a read publishes its answer only while its generation is
+ * still the current one, so the newest read always wins. `current` is the newest read while it runs.
  */
 const reads: {
   generation: number;
@@ -121,7 +119,7 @@ const reads: {
  * @param snapshot - The new snapshot.
  */
 function publish(snapshot: ZitadelSessionSnapshot): void {
-  const previous = $session.get().session;
+  const previous = ($session.value ?? loading).session;
   const next = snapshot.session;
   const unchanged =
     previous !== null &&
@@ -163,8 +161,6 @@ function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
 /**
  * Starts a read of the session for the configured project. It replaces any read still running,
  * whose answer is then dropped.
- *
- * The read never touches the atom through `get()`, which would mount the store from inside a read.
  */
 function read(): void {
   reads.generation += 1;
@@ -217,26 +213,20 @@ function read(): void {
 
 /**
  * Resolves once no read runs any more, so with the answer of the newest read, however many reads
- * replace one another meanwhile. It holds the store, so the answer is not forgotten while the caller
- * waits for a slow read.
+ * replace one another meanwhile.
  *
  * @returns The current snapshot once the newest read has answered. It never rejects.
  */
 async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
-  const stop = $session.listen(() => {});
-  try {
-    while (reads.current) {
-      await reads.current;
-    }
-    return $session.get();
-  } finally {
-    stop();
+  while (reads.current) {
+    await reads.current;
   }
+  return $session.value ?? loading;
 }
 
 /**
  * Reads again once a project is known, when the store holds the answer that none was. A store that
- * mounted after `configureZitadel()` already read with the project, so the event, which fires a
+ * started after `configureZitadel()` already read with the project, so the event, which fires a
  * moment after the call, would only repeat that read.
  */
 function readOnceConfigured(): void {
@@ -256,22 +246,40 @@ const events: ReadonlyArray<readonly [string, () => void]> = [
   [ZITADEL_CONFIGURED_EVENT, readOnceConfigured],
 ];
 
-onMount($session, () => {
-  read();
+/**
+ * Whether the store has started listening for the events above.
+ */
+const lifecycle: { started: boolean } = { started: false };
+
+/**
+ * Starts listening, once per page, for the events that change the session. The listeners stay for
+ * the life of the page, so a sign-out is seen even while nothing subscribes.
+ */
+function listenForChanges(): void {
+  if (lifecycle.started) {
+    return;
+  }
+  lifecycle.started = true;
   for (const [event, handler] of events) {
     document.addEventListener(event, handler);
   }
-  return () => {
-    for (const [event, handler] of events) {
-      document.removeEventListener(event, handler);
-    }
-    // Forget the answer, so a later mount never shows an identity the server may have ended. The
-    // reads begun before now are abandoned: their answers are dropped, and the next mount reads again.
-    reads.generation += 1;
-    reads.current = undefined;
-    $session.set(loading);
-  };
-});
+}
+
+/**
+ * Resolves with an answer, reading only when the store has none and no read runs. A failed read
+ * is not an answer, so a later caller reads again.
+ *
+ * @returns The newest snapshot. It never rejects.
+ */
+function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
+  listenForChanges();
+  const current = $session.value ?? loading;
+  const answered = current.status === "authenticated" || current.status === "unauthenticated";
+  if (!answered && !reads.current) {
+    read();
+  }
+  return newestAnswer();
+}
 
 /**
  * The page's session store. Components share it: every call returns the same store.
@@ -308,20 +316,21 @@ const serverStore: ZitadelSessionStore = {
 };
 
 const browserStore: ZitadelSessionStore = {
-  // The value, not `get()`: `get()` mounts an idle store and so starts a read. Only a subscriber reads.
   getSnapshot: () => $session.value ?? loading,
   getServerSnapshot: () => loading,
-  subscribe: (listener) => $session.listen(listener),
-  refresh: () => {
-    const before = reads.generation;
-    // Holding the store mounts it when nothing did, and that mount starts a read of its own.
-    const release = $session.listen(() => {});
-    if (reads.generation === before) {
-      read();
-    }
-    return newestAnswer().finally(release);
+  subscribe: (listener) => {
+    const stop = $session.listen(listener);
+    void ensureAnswer();
+    return stop;
   },
-  settled: newestAnswer,
+  refresh: () => {
+    listenForChanges();
+    read();
+    return newestAnswer();
+  },
+  settled: () => {
+    return ensureAnswer();
+  },
 };
 
 /**
@@ -358,7 +367,7 @@ export function userView(snapshot: ZitadelSessionSnapshot): ZitadelUserSnapshot 
 }
 
 /**
- * The current session snapshot, read without mounting the store.
+ * The current session snapshot, read without starting a read.
  *
  * @returns The snapshot the store holds now.
  */

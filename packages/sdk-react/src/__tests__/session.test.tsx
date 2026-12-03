@@ -1,11 +1,11 @@
-import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 
 import { useSession } from "../index";
 
@@ -28,38 +28,20 @@ function Name() {
   return <span>{session?.display ?? "…"}</span>;
 }
 
-/**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * The test's views are unmounted by the shared setup before this teardown runs, and that unmount
- * started the store's one-second hold on real timers. Holding and releasing the store again on fake
- * timers starts the hold anew, and advancing past it forgets the answer without waiting.
- */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(undefined);
-      vi.useFakeTimers();
-      const release = sessionStore().subscribe(() => {});
-      release();
-      await vi.advanceTimersByTimeAsync(1000);
-      vi.useRealTimers();
-    },
-    { auto: true },
-  ],
-});
-
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const { container, findByText } = render(<Status />);
+    const { container, findByText, unmount } = render(<Status />);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+    unmount();
   });
 
   it("shows the same status in every component of the page", async () => {
-    const { findAllByText } = render(
+    applySession(null);
+    await sessionStore().refresh();
+
+    const { findAllByText, unmount } = render(
       <StrictMode>
         <Status />
         <Status />
@@ -68,12 +50,17 @@ describe("useSession()", () => {
     );
 
     expect(await findAllByText("unauthenticated")).toHaveLength(3);
+    unmount();
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = renderHook(() => useSession());
     const second = renderHook(() => useSession());
-    await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
+    await waitFor(() => {
+      expect(second.result.current.status).toBe("unauthenticated");
+    });
 
     applySession(SIGNED_IN);
     let snapshot: unknown;
@@ -84,22 +71,28 @@ describe("useSession()", () => {
     expect(snapshot).toMatchObject({ status: "authenticated" });
     expect(first.result.current.status).toBe("authenticated");
     expect(second.result.current.status).toBe("authenticated");
+    first.unmount();
+    second.unmount();
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
-    const { result } = renderHook(() => useSession());
+    const { result, unmount } = renderHook(() => useSession());
 
-    expect(result.current).toMatchObject({ status: "loading", session: null, error: null });
-    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
     expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
+    unmount();
   });
 
   it("shows the signed-in user in every component of the page", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
-    const { findAllByText } = render(
+    const { findAllByText, unmount } = render(
       <StrictMode>
         <Name />
         <Name />
@@ -108,6 +101,7 @@ describe("useSession()", () => {
     );
 
     expect(await findAllByText("Bob")).toHaveLength(3);
+    unmount();
   });
 
   it("renders the loading status on the server", () => {

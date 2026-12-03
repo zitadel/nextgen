@@ -1,10 +1,10 @@
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
-import { sessionStore, userStore } from "@zitadel/sdk-core/session";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { createSignal, render, type Signal } from "@qwik.dev/core";
-import { applySession, clearSession } from "@zitadel/api-mock";
+import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import type { ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 
 import { UserHarness } from "./user-harness";
 
@@ -36,29 +36,17 @@ const status = (host: HTMLElement): string =>
   host.querySelector("[data-status]")?.textContent ?? "";
 
 /**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there, and the user view's after it.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
+ * `it` that removes the pages a test rendered once it ends, so no test sees another's pages.
  */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
+const it = mockIt.extend<{ removePages: undefined }>({
+  removePages: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
       await use(undefined);
-      vi.useFakeTimers();
       for (const page of pages.splice(0)) {
         page.cleanup();
       }
       document.body.replaceChildren();
-      clearSession();
-      const releaseUser = userStore().subscribe(() => {});
-      const releaseSession = sessionStore().subscribe(() => {});
-      releaseUser();
-      releaseSession();
-      await vi.advanceTimersByTimeAsync(2000);
-      vi.useRealTimers();
     },
     { auto: true },
   ],
@@ -73,6 +61,8 @@ describe("useUser()", () => {
   });
 
   it("shows the same status in every component", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = await mount();
     const second = await mount();
 
@@ -82,6 +72,8 @@ describe("useUser()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const refreshed = createSignal<ZitadelUserSnapshot | undefined>(undefined);
     const refreshes = createSignal(0);
     const host = await mount(refreshes, refreshed);
@@ -96,18 +88,19 @@ describe("useUser()", () => {
     await expect.poll(() => refreshed.value?.status).toBe("authenticated");
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const host = await mount();
 
-    expect(host.querySelector("[data-first]")?.textContent).toBe("loading");
     await expect.poll(() => status(host)).toBe("authenticated");
     expect(host.querySelector("[data-name]")?.textContent).toBe("Bob");
   });
 
   it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const first = await mount();
     const second = await mount();

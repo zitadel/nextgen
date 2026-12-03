@@ -50,10 +50,13 @@ const serverStore: ZitadelUserStore = {
 };
 
 const browserStore: ZitadelUserStore = {
-  // Derived from the session's value, not `$user.get()`, which would mount the store and start a read.
   getSnapshot: () => userView(currentSession()),
   getServerSnapshot: () => loading,
-  subscribe: (listener) => $user.listen(listener),
+  subscribe: (listener) => {
+    const stop = $user.listen(listener);
+    void sessionStore().settled();
+    return stop;
+  },
   refresh: async () => {
     return userView(await sessionStore().refresh());
   },

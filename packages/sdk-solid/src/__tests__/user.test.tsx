@@ -1,9 +1,9 @@
-import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
-import { sessionStore, userStore } from "@zitadel/sdk-core/session";
-import { cleanup, render, renderHook, waitFor } from "@solidjs/testing-library";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { render, renderHook, waitFor } from "@solidjs/testing-library";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 
 import { createUser } from "../index";
 
@@ -27,33 +27,7 @@ function Name() {
   return <span>{user.user?.display ?? "…"}</span>;
 }
 
-/**
- * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
- *
- * A test releases its subscribers on real timers, which starts the store's one-second hold there, and the user view's after it.
- * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
- * forgets the answer without waiting.
- */
-const it = mockIt.extend<{ forgetSession: undefined }>({
-  forgetSession: [
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    async ({}, use) => {
-      await use(undefined);
-      vi.useFakeTimers();
-      applySession(null);
-      cleanup();
-      const releaseUser = userStore().subscribe(() => {});
-      const releaseSession = sessionStore().subscribe(() => {});
-      releaseUser();
-      releaseSession();
-      await vi.advanceTimersByTimeAsync(2000);
-      vi.useRealTimers();
-    },
-    { auto: true },
-  ],
-});
-
-describe("useUser()", () => {
+describe("createUser()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
     const { container, findByText } = render(() => <Status />);
 
@@ -62,6 +36,9 @@ describe("useUser()", () => {
   });
 
   it("shows the same status in every component", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+
     const { findAllByText } = render(() => (
       <>
         <Status />
@@ -74,30 +51,44 @@ describe("useUser()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = renderHook(() => createUser());
     const second = renderHook(() => createUser());
-    await waitFor(() => expect(second.result.status).toBe("unauthenticated"));
+    await waitFor(() => {
+      expect(second.result.status).toBe("unauthenticated");
+    });
 
     applySession(SIGNED_IN);
     const snapshot = await first.result.refresh();
 
     expect(snapshot).toMatchObject({ status: "authenticated" });
-    await waitFor(() => expect(first.result.status).toBe("authenticated"));
-    await waitFor(() => expect(second.result.status).toBe("authenticated"));
+    await waitFor(() => {
+      expect(first.result.status).toBe("authenticated");
+    });
+    await waitFor(() => {
+      expect(second.result.status).toBe("authenticated");
+    });
+    first.cleanup();
+    second.cleanup();
   });
 
-  it("renders loading, then the signed-in user the mock answers", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
-    const { result } = renderHook(() => createUser());
+    const { result, cleanup } = renderHook(() => createUser());
 
-    expect(result).toMatchObject({ status: "loading", user: null, error: null });
-    await waitFor(() => expect(result.status).toBe("authenticated"));
+    await waitFor(() => {
+      expect(result.status).toBe("authenticated");
+    });
     expect(result.user).toMatchObject({ userId: "user-1", display: "Bob" });
+    cleanup();
   });
 
   it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const { findAllByText } = render(() => (
       <>
