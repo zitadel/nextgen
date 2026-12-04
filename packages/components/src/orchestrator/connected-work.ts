@@ -232,6 +232,25 @@ export class ConnectedWork implements ReactiveController {
   }
 
   /**
+   * Starts a write only while the host is on the page. It waits until the host is connected and
+   * checks the connection again in the same step as the send, because a removal can land between
+   * a wait and its continuation. A host that stays removed never sends; a write already sent
+   * survives a later move.
+   *
+   * @param send - Starts the write; it runs synchronously right after the connection check.
+   * @param signal - Ends the wait when it aborts.
+   * @returns What `send` returned.
+   * @throws {unknown} The signal's reason when it aborts before the host is back.
+   */
+  async sendWhenConnected<T>(send: () => T, signal?: AbortSignal): Promise<T> {
+    while (!this.host.isConnected || this.lifetime.signal.aborted) {
+      await this.whenConnected(signal);
+      signal?.throwIfAborted();
+    }
+    return send();
+  }
+
+  /**
    * Navigates only while the host is on the page and its lifetime has not ended.
    *
    * @param go - Performs the navigation.

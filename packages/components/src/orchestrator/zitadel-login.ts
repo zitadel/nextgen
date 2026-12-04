@@ -2246,9 +2246,7 @@ export class ZitadelLogin extends ZitadelSurface {
         checking = false;
         // The check may finish after the element left the page: the account-creating submit then
         // waits until it is back, and is never sent from one that stays removed.
-        await this.work.whenConnected(stop);
-        stopIfAborted(stop);
-        return apiSubmitStep(client, id, body, signal);
+        return this.work.sendWhenConnected(() => apiSubmitStep(client, id, body, signal), stop);
       }, FLOW_WORK);
       if (!outcome.current) {
         current = false;

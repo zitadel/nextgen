@@ -7694,6 +7694,33 @@
             },
             {
               "kind": "method",
+              "name": "sendWhenConnected",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "send",
+                  "type": {
+                    "text": "() => T"
+                  },
+                  "description": "Starts the write; it runs synchronously right after the connection check."
+                },
+                {
+                  "name": "signal",
+                  "optional": true,
+                  "type": {
+                    "text": "AbortSignal"
+                  },
+                  "description": "Ends the wait when it aborts."
+                }
+              ],
+              "description": "Starts a write only while the host is on the page. It waits until the host is connected and\nchecks the connection again in the same step as the send, because a removal can land between\na wait and its continuation. A host that stays removed never sends; a write already sent\nsurvives a later move."
+            },
+            {
+              "kind": "method",
               "name": "navigate",
               "return": {
                 "type": {

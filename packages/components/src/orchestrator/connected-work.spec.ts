@@ -311,6 +311,33 @@ describe("ConnectedWork", () => {
     expect(settledOffPage).toBe(false);
   });
 
+  it("sends only while the host is on the page, even when it leaves again just after coming back", async () => {
+    const sentOnPage: boolean[] = [];
+
+    // Each round queues the removal ahead of the reconnect and one microtask deeper, so one round
+    // lands between the wait for the host and the send.
+    for (let hops = 0; hops < 10; hops += 1) {
+      const host = attach();
+      host.remove();
+      const sending = host.work.sendWhenConnected(() => {
+        sentOnPage.push(host.isConnected);
+      });
+      let removal = Promise.resolve();
+      for (let hop = 0; hop < hops; hop += 1) {
+        removal = removal.then(() => undefined);
+      }
+      const removed = removal.then(() => {
+        host.remove();
+      });
+      document.body.appendChild(host);
+      await removed;
+      document.body.appendChild(host);
+      await sending;
+    }
+
+    expect(sentOnPage).not.toContain(false);
+  });
+
   it("never settles a wait for a host that stays removed", async () => {
     const host = attach();
     host.remove();
