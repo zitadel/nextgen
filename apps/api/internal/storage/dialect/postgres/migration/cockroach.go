@@ -174,6 +174,21 @@ func recordRegionalBaseline(ctx context.Context, conn *sql.Conn, baseline string
 	return err
 }
 
+// enableCockroachSQLCommenterStmt keeps the traceparent comment on each
+// statement as querytag-traceparent and querytag-tracestate. The setting
+// is off until a migration sets it. It is cluster-wide, idempotent, and
+// refused inside a transaction, so it runs on its own connection.
+const enableCockroachSQLCommenterStmt = "SET CLUSTER SETTING sql.sqlcommenter.enabled = true"
+
+func enableCockroachSQLCommenter(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}) error {
+	if _, err := db.ExecContext(ctx, enableCockroachSQLCommenterStmt); err != nil {
+		return fmt.Errorf("enable sql.sqlcommenter: %w", err)
+	}
+	return nil
+}
+
 // IsCockroach reports whether db is a CockroachDB cluster.
 func IsCockroach(ctx context.Context, db interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -218,6 +233,12 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 		}
 	}
 	if err := errors.Join(baselineErr, unlockErr); err != nil {
+		return err
+	}
+	// After the baseline, including when it was already applied. A goose
+	// file would be recorded as applied on a fresh baseline without running,
+	// and SET CLUSTER SETTING is not SQL Postgres accepts.
+	if err := enableCockroachSQLCommenter(ctx, db); err != nil {
 		return err
 	}
 
