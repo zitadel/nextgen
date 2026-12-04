@@ -1162,8 +1162,8 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 
 	action := NewSetUserPasswordAction(input, s.hashers, s.passwords)
 	// A password set for the person by someone else is how they get back an
-	// account they lost: what they consented to before ends with it.
-	return s.ApplyActions(ctx, action, &endConsentsAction{ProjectID: input.ProjectID, UserID: input.UserID})
+	// account they lost: every client connected before ends with it.
+	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {

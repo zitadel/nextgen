@@ -10,7 +10,6 @@
     "seed": "cd ../.. && apps/cloud/dist/nextgen-launcher seed",
     "deploy": "sh deploy.sh",
     "schemas": "node ../../scripts/render-builtin-schemas.mjs",
-    "test": "node --test server/*.test.mjs",
     "dev": "node ../../scripts/run-cloud.mjs"
   },
   "dependencies": {

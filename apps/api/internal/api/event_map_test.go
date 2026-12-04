@@ -361,3 +361,24 @@ func TestEventToAPI_RequestAPIInvokedByKeepsAnUnknownValue(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "a2a", invokedBy)
 }
+
+// The MCP client behind a tool call maps to the event's metadata.mcp.
+func TestEventToAPI_RequestAPIMCPClient(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP, MCP: &domain.EventMCPMetadata{
+		ClientName: "claude-code", ClientVersion: "2.1.0", ProtocolVersion: "2026-07-28", Confirmed: true,
+	}})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	mcp, ok := md.Mcp.Get()
+	require.True(t, ok)
+	assert.Equal(t, "claude-code", mcp.ClientName.Or(""))
+	assert.Equal(t, "2.1.0", mcp.ClientVersion.Or(""))
+	assert.Equal(t, "2026-07-28", mcp.ProtocolVersion.Or(""))
+	assert.True(t, mcp.Confirmed.Or(false))
+}
