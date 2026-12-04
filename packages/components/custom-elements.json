@@ -6974,7 +6974,7 @@
               }
             }
           ],
-          "description": "Starts a flow. A client from a project handle that carries a `release`\npins it already; `release` pins a flow whose handle carries none, through\nthe same rules (`pinRelease`)."
+          "description": "Starts a flow. A client from a project handle that carries a `release`\nrequests one already; `release` is requested for a flow whose handle carries none, through\nthe same rules (`requestRelease`)."
         },
         {
           "kind": "function",
@@ -10244,7 +10244,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The release this bundle was built against, as `zitadel deploy` or\n`zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when\nthe flow starts and on no other call. A project handle (the `project`\nproperty or `configureZitadel()`) that carries a `release` wins, as a\nhandle wins over every attribute; this applies when none does. The server\nserves the pinned release while the newest deployment on this page's\norigin lets a pin reach it, and the newest release otherwise, never an\nerror; `zitadel-flow-step` names the release that served as\n`servedRelease`. A blank value pins nothing, and one no header can carry\nis dropped with a warning.",
+              "description": "The release this bundle was built against, as `zitadel deploy` printed\nit, sent unchanged as `X-Zitadel-Release` when the flow starts and on no\nother call. A project handle (the `project` property or\n`configureZitadel()`) that carries a `release` wins, as a handle wins over\nevery attribute; this applies when none does. The server serves the\nrequested release while the newest deployment on this page's origin\nretains it, and the newest release otherwise, never an error; a preview\nURL always serves its newest deployment. `zitadel-flow-step` names the\nrelease that served as\n`servedRelease`. A blank value requests nothing, and one no header can carry\nis dropped with a warning.",
               "attribute": "release"
             },
             {
@@ -11647,7 +11647,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The release this bundle was built against, as `zitadel deploy` or\n`zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when\nthe flow starts and on no other call. A project handle (the `project`\nproperty or `configureZitadel()`) that carries a `release` wins, as a\nhandle wins over every attribute; this applies when none does. The server\nserves the pinned release while the newest deployment on this page's\norigin lets a pin reach it, and the newest release otherwise, never an\nerror; `zitadel-flow-step` names the release that served as\n`servedRelease`. A blank value pins nothing, and one no header can carry\nis dropped with a warning.",
+              "description": "The release this bundle was built against, as `zitadel deploy` printed\nit, sent unchanged as `X-Zitadel-Release` when the flow starts and on no\nother call. A project handle (the `project` property or\n`configureZitadel()`) that carries a `release` wins, as a handle wins over\nevery attribute; this applies when none does. The server serves the\nrequested release while the newest deployment on this page's origin\nretains it, and the newest release otherwise, never an error; a preview\nURL always serves its newest deployment. `zitadel-flow-step` names the\nrelease that served as\n`servedRelease`. A blank value requests nothing, and one no header can carry\nis dropped with a warning.",
               "fieldName": "release"
             },
             {

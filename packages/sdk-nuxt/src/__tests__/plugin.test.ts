@@ -42,7 +42,7 @@ describe("zitadel plugin", () => {
     delete publicConfig.zitadelRelease;
   });
 
-  it("hands the release a build pins to configureZitadel", () => {
+  it("hands the release a build requests to configureZitadel", () => {
     publicConfig.zitadelRelease = "rel_build";
 
     (plugin as unknown as () => void)();
@@ -52,7 +52,7 @@ describe("zitadel plugin", () => {
     );
   });
 
-  it("pins nothing for an empty release", () => {
+  it("requests nothing for an empty release", () => {
     publicConfig.zitadelRelease = "";
 
     (plugin as unknown as () => void)();

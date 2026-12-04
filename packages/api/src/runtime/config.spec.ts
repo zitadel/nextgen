@@ -47,16 +47,16 @@ describe("configureZitadel", () => {
   });
 
   test.each([
-    ["carries the release a build pins", "rel_01", "rel_01"],
-    ["pins nothing for an empty release", "", undefined],
-  ])("%s", (_case, release, pinned) => {
+    ["carries the release a build requests", "rel_01", "rel_01"],
+    ["requests nothing for an empty release", "", undefined],
+  ])("%s", (_case, release, requested) => {
     // The handle is written once per realm: configure this one in an empty slot, then put the file's back.
     const slot = Symbol.for("@zitadel/api/config:currentProject");
     const globals = globalThis as Record<symbol, unknown>;
     const saved = globals[slot];
     delete globals[slot];
     try {
-      expect(configureZitadel({ projectId: "proj_1", release }).release).toBe(pinned);
+      expect(configureZitadel({ projectId: "proj_1", release }).release).toBe(requested);
     } finally {
       globals[slot] = saved;
     }
@@ -140,11 +140,14 @@ describe("getApi", () => {
 });
 
 /** A local server that answers `{}` and records each request's path and `X-Zitadel-Release`. */
-async function pins(): Promise<{ base: string; sent: { path: string; pin?: string }[] }> {
-  const sent: { path: string; pin?: string }[] = [];
+async function requests(): Promise<{ base: string; sent: { path: string; release?: string }[] }> {
+  const sent: { path: string; release?: string }[] = [];
   const server = createServer((req, res) => {
-    const pin = req.headers["x-zitadel-release"];
-    sent.push({ path: (req.url ?? "").split("?")[0] ?? "", ...(pin ? { pin: String(pin) } : {}) });
+    const requested = req.headers["x-zitadel-release"];
+    sent.push({
+      path: (req.url ?? "").split("?")[0] ?? "",
+      ...(requested ? { release: String(requested) } : {}),
+    });
     res.setHeader("content-type", "application/json");
     res.end("{}");
   });
@@ -153,58 +156,61 @@ async function pins(): Promise<{ base: string; sent: { path: string; pin?: strin
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, sent };
 }
 
-describe("getApi of a handle that pins a release", () => {
-  /** A handle on a local server, pinning `release`. */
-  const pinned = (base: string, release: string) => ({
+describe("getApi of a handle that requests a release", () => {
+  /** A handle on a local server, requesting `release`. */
+  const requesting = (base: string, release: string) => ({
     proxyPath: `${base}/__nextgen`,
-    projectId: "proj_pin",
+    projectId: "proj_requested",
     release,
   });
 
-  test("pins the flow start, and no other call", async () => {
-    const { base, sent } = await pins();
-    const api = getApi(pinned(base, "rel_build"));
+  test("requests the release on the flow start, and no other call", async () => {
+    const { base, sent } = await requests();
+    const api = getApi(requesting(base, "rel_build"));
 
-    await api.createFlow({ project_id: "proj_pin", purpose: "login" });
+    await api.createFlow({ project_id: "proj_requested", purpose: "login" });
     await api.getFlowStep("flow_1");
     await api.getLive();
 
     expect(sent).toEqual([
-      { path: "/__nextgen/api/v1/flows", pin: "rel_build" },
+      { path: "/__nextgen/api/v1/flows", release: "rel_build" },
       { path: "/__nextgen/api/v1/flows/flow_1" },
       { path: "/__nextgen/api/v1/livez" },
     ]);
   });
 
-  test("keeps a pin the caller sends", async () => {
-    const { base, sent } = await pins();
+  test("keeps a release the caller requests", async () => {
+    const { base, sent } = await requests();
 
-    await getApi(pinned(base, "rel_build")).createFlow(
-      { project_id: "proj_pin", purpose: "login" },
+    await getApi(requesting(base, "rel_build")).createFlow(
+      { project_id: "proj_requested", purpose: "login" },
       { headers: { "X-Zitadel-Release": "rel_caller" } },
     );
 
-    expect(sent[0]?.pin).toBe("rel_caller");
+    expect(sent[0]?.release).toBe("rel_caller");
   });
 
-  test("pins nothing for a blank release", async () => {
-    const { base, sent } = await pins();
+  test("requests nothing for a blank release", async () => {
+    const { base, sent } = await requests();
 
-    await getApi(pinned(base, "   ")).createFlow({ project_id: "proj_pin", purpose: "login" });
-
-    expect(sent[0]).not.toHaveProperty("pin");
-  });
-
-  test("starts the flow unpinned, with a warning, for a release no header can carry", async () => {
-    const { base, sent } = await pins();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-
-    await getApi(pinned(base, "rel_1\nInjected: yes")).createFlow({
-      project_id: "proj_pin",
+    await getApi(requesting(base, "   ")).createFlow({
+      project_id: "proj_requested",
       purpose: "login",
     });
 
-    expect(sent[0]).not.toHaveProperty("pin");
+    expect(sent[0]).not.toHaveProperty("release");
+  });
+
+  test("starts the flow without a requested release, with a warning, for a release no header can carry", async () => {
+    const { base, sent } = await requests();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await getApi(requesting(base, "rel_1\nInjected: yes")).createFlow({
+      project_id: "proj_requested",
+      purpose: "login",
+    });
+
+    expect(sent[0]).not.toHaveProperty("release");
     expect(warn).toHaveBeenCalledOnce();
   });
 });

@@ -3882,7 +3882,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(next.status).toBe(200);
     });
 
-    test("lets a browser send a release pin and read the release that serves", async () => {
+    test("lets a browser request a release and read the release that serves", async () => {
       const preflight = await fetch(`${API}/flows`, {
         method: "OPTIONS",
         headers: { origin: BASE, "access-control-request-headers": "x-zitadel-release" },
@@ -4035,15 +4035,15 @@ describe("api-mock error paths — each refusal a handler names", () => {
       );
     });
 
-    test("records a release pin, serves it, and serves the newest release once told to ignore pins", async () => {
-      const pinned = (release: string) =>
+    test("records a requested release, serves it, and serves the newest release once told to ignore requested releases", async () => {
+      const requesting = (release: string) =>
         fetch(`${IN_PROCESS_ORIGIN}${API_PREFIX}/flows`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-zitadel-release": release },
           body: JSON.stringify({ purpose: "login", project_id: "proj_in_process" }),
         });
 
-      const served = await pinned("rel_01KB3F7Y4Q2M8XVN");
+      const served = await requesting("rel_01KB3F7Y4Q2M8XVN");
       expect(served.status).toBe(201);
       expect(served.headers.get("x-zitadel-release")).toBe("rel_01KB3F7Y4Q2M8XVN");
       expect(mock.getCaptured().at(-1)).toEqual(
@@ -4054,20 +4054,23 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(step.headers.get("x-zitadel-release"), "later steps name it too").toBe(
         "rel_01KB3F7Y4Q2M8XVN",
       );
-      const returned = mock.returnFromProvider({ provider: "google", email: "pin@example.com" });
+      const returned = mock.returnFromProvider({
+        provider: "google",
+        email: "requested@example.com",
+      });
       expect(
         (await call("GET", `/flows/${returned}`)).headers.get("x-zitadel-release"),
-        "a flow started without a pin does not inherit the last one",
+        "a flow started without a requested release does not inherit the last one",
       ).toBe(NEWEST_RELEASE_ID);
 
-      const notAnId = await pinned("main");
-      expect(notAnId.status, "a pin is never refused").toBe(201);
+      const notAnId = await requesting("main");
+      expect(notAnId.status, "a requested release is never refused").toBe(201);
       expect(notAnId.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
 
       mock.openAuthRequest({
-        id: "authreq_pinned",
-        client: { client_id: "client_pinned", name: "Pinned" },
-        redirect_uri: "https://pinned.example/callback",
+        id: "authreq_requested",
+        client: { client_id: "client_requested", name: "Requested" },
+        redirect_uri: "https://requested.example/callback",
       });
       const answering = await fetch(`${IN_PROCESS_ORIGIN}${API_PREFIX}/flows`, {
         method: "POST",
@@ -4078,24 +4081,24 @@ describe("api-mock error paths — each refusal a handler names", () => {
         body: JSON.stringify({
           purpose: "login",
           project_id: "proj_in_process",
-          auth_request_id: "authreq_pinned",
+          auth_request_id: "authreq_requested",
         }),
       });
       expect(
         answering.headers.get("x-zitadel-release"),
-        "a flow answering an authorization request serves no pin",
+        "a flow answering an authorization request ignores the requested release",
       ).toBe(NEWEST_RELEASE_ID);
 
-      mock.ignorePins();
-      const ignored = await pinned("rel_01KB3F7Y4Q2M8XVN");
+      mock.ignoreRequestedReleases();
+      const ignored = await requesting("rel_01KB3F7Y4Q2M8XVN");
       expect(ignored.status).toBe(201);
       expect(ignored.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
 
-      const unpinned = await call("POST", "/flows", {
+      const unrequested = await call("POST", "/flows", {
         purpose: "login",
         project_id: "proj_in_process",
       });
-      expect(unpinned.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
+      expect(unrequested.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
       expect(mock.getCaptured().at(-1)).not.toHaveProperty("release");
       mock.reset();
     });

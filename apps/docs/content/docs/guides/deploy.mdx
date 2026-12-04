@@ -39,10 +39,10 @@ On success it prints how many resources the release pins (includes), then the st
 ```text
 Deployed <n> resources
 Release sha256:<first 12 digits> is now live on <origin>.
-To pin a build to this release, set its release variable to rel_<id>
+To keep a build on this release, set its release variable to rel_<id>
 ```
 
-The full digest is `content_hash` in the `--json` envelope. The last line names the release ID, `release_id` in the envelope, which a build can pin ([Pin your app to a release](/docs/guides/pin-a-release)).
+The full digest is `content_hash` in the `--json` envelope. The last line names the release ID, `release_id` in the envelope, which a build can request ([Keep your app on the release it was built with](/docs/guides/request-a-release)).
 
 Under `--json` the result is one envelope on stdout. `data` carries `release_id`, `content_hash`, `deployment_id`, `resources`, `origins` and `diff`, and `data.next_commands` suggests `deployment list`. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
 

@@ -164,8 +164,8 @@ const (
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
-	// A flow's release pin that its target did not serve.
-	EventTypeFlowPinNotServed EventType = "flow.pin_not_served"
+	// A flow start's requested release that its target did not serve.
+	EventTypeFlowRequestedReleaseNotServed EventType = "flow.requested_release_not_served"
 
 	EventTypeOriginAdded   EventType = "origin.added"
 	EventTypeOriginRemoved EventType = "origin.removed"

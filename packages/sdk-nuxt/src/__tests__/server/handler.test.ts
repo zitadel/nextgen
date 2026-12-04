@@ -177,7 +177,7 @@ describe("middlewareOptions", () => {
     ["the stored release", { release: "rel_server" }, "rel_env", "rel_server"],
     ["ZITADEL_RELEASE", { release: "" }, "rel_env", "rel_env"],
     ["the public release", { release: "" }, "", "rel_public"],
-  ])("pins a flow start to %s", (_label, zitadel, environment, expected) => {
+  ])("requests %s on a flow start", (_label, zitadel, environment, expected) => {
     vi.stubEnv("ZITADEL_RELEASE", environment);
 
     expect(middlewareOptions(zitadel, { zitadelRelease: "rel_public" }).release).toBe(expected);

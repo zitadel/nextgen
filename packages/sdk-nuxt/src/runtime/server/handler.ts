@@ -72,7 +72,7 @@ const PROCESS_ENV: Record<string, string | undefined> =
  *
  * The project id is `zitadel.projectId`, then the public project id the widgets sign users in
  * to. With neither, the middleware falls back to `ZITADEL_PROJECT_ID`. The release is
- * `zitadel.release`, then `ZITADEL_RELEASE`, then the public release the widgets pin. A session counts only in
+ * `zitadel.release`, then `ZITADEL_RELEASE`, then the public release the widgets request. A session counts only in
  * that project. The `jwtKey` option is not passed on, because offline verification is reserved
  * and unused.
  *
@@ -102,8 +102,8 @@ export function middlewareOptions(
     jwksTimeoutMs: finiteNumber(zitadel.jwksTimeoutMs),
     proxyTimeoutMs: finiteNumber(zitadel.proxyTimeoutMs),
     opaqueTokenTimeoutMs: finiteNumber(zitadel.opaqueTokenTimeoutMs),
-    // The release a flow start is pinned to, then ZITADEL_RELEASE, then the
-    // one the widgets pin.
+    // The release a flow start requests, then ZITADEL_RELEASE, then the
+    // one the widgets request.
     release:
       nonEmptyString(zitadel.release) ??
       nonEmptyString(PROCESS_ENV.ZITADEL_RELEASE) ??

@@ -151,8 +151,8 @@ type Release struct {
 	ID          string
 	ContentHash string
 	Pointers    []ReleasePointer
-	// Pinning is nil when the release carries no pinning settings.
-	Pinning   *ReleasePinning
+	// Retention is nil when the release carries no retention settings.
+	Retention *ReleaseRetention
 	Metadata  ReleaseMetadata
 	CreatedAt time.Time
 	RevokedAt *time.Time
@@ -200,7 +200,7 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
-	Pinning         *ReleasePinning
+	Retention       *ReleaseRetention
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -272,9 +272,9 @@ func NewRelease(projectID string, content ReleaseContent, metadata ReleaseMetada
 	}
 	return &Release{
 		ProjectID:   projectID,
-		ContentHash: releaseContentHash(pointers, content.Pinning),
+		ContentHash: releaseContentHash(pointers, content.Retention),
 		Pointers:    pointers,
-		Pinning:     content.Pinning,
+		Retention:   content.Retention,
 		Metadata:    metadata,
 	}, nil
 }
@@ -286,8 +286,8 @@ func NewRelease(projectID string, content ReleaseContent, metadata ReleaseMetada
 // Exported so a caller holding a set of pointers can derive the key without a
 // Release: the storage round-trip tests check that what came back out of a
 // dialect still hashes to what went in.
-func ReleaseContentHash(pointers []ReleasePointer, pinning *ReleasePinning) string {
-	return releaseContentHash(slices.SortedFunc(slices.Values(pointers), compareReleasePointers), pinning)
+func ReleaseContentHash(pointers []ReleasePointer, retention *ReleaseRetention) string {
+	return releaseContentHash(slices.SortedFunc(slices.Values(pointers), compareReleasePointers), retention)
 }
 
 // compareReleasePointers orders a set canonically. RevisionID is the last key
@@ -308,11 +308,12 @@ func compareReleasePointers(a, b ReleasePointer) int {
 // one.
 const releaseContentHashVersion = "rel-v1\x00"
 
-// releasePinningKind is the kind the pinning settings hash under.
-const releasePinningKind = "pinning"
+// releaseRetentionKind is the kind the release retention settings hash under.
+const releaseRetentionKind = "release_retention"
 
-// releaseContentHash hashes an already-sorted set and the pinning settings,
-// which hash in kind order as kind pinning with keep as the revision id.
+// releaseContentHash hashes an already-sorted set and the release retention
+// settings, which hash in kind order as kind release_retention with keep as the
+// revision id.
 //
 // Each field is written as "<length>:<field>" rather than joined by a
 // separator, because there is no byte a separator could use: a schema's
@@ -320,29 +321,29 @@ const releasePinningKind = "pinning"
 // values. The length says how many bytes follow, which is unambiguous whatever
 // those bytes are. JSON would work too, but then the hash would depend on how
 // an encoder escapes, which no contract pins down.
-func releaseContentHash(sorted []ReleasePointer, pinning *ReleasePinning) string {
+func releaseContentHash(sorted []ReleasePointer, retention *ReleaseRetention) string {
 	digest := sha256.New()
 	// Writing to a hash never fails, so the errors are not worth threading.
 	field := func(value string) { fmt.Fprintf(digest, "%d:%s", len(value), value) }
 
 	fmt.Fprint(digest, releaseContentHashVersion)
-	pinningHashed := pinning == nil
-	hashPinning := func() {
-		field(releasePinningKind)
-		field(ReleasePinningHandle)
-		field(strconv.Itoa(pinning.Keep))
-		pinningHashed = true
+	retentionHashed := retention == nil
+	hashRetention := func() {
+		field(releaseRetentionKind)
+		field(ReleaseRetentionHandle)
+		field(strconv.Itoa(retention.Keep))
+		retentionHashed = true
 	}
 	for _, pointer := range sorted {
-		if !pinningHashed && pointer.Kind.String() > releasePinningKind {
-			hashPinning()
+		if !retentionHashed && pointer.Kind.String() > releaseRetentionKind {
+			hashRetention()
 		}
 		field(pointer.Kind.String())
 		field(pointer.Handle)
 		field(pointer.RevisionID)
 	}
-	if !pinningHashed {
-		hashPinning()
+	if !retentionHashed {
+		hashRetention()
 	}
 	return hex.EncodeToString(digest.Sum(nil))
 }

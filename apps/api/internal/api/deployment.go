@@ -333,21 +333,21 @@ func toAPIDeployment(entity *domain.Deployment, status api.DeploymentStatus) api
 		Metadata: api.DeploymentMetadata{
 			Reason: api.DeploymentReason(entity.Metadata.Reason.String()),
 		},
-		PinList: api.DeploymentPinList{},
+		RetainedDeployments: api.RetainedDeployments{},
 	}
 	for i, target := range entity.Targets {
 		resp.Targets[i] = api.DeploymentTarget{Origin: api.Origin(target.Origin)}
-		if len(target.PinList) == 0 {
+		if len(target.RetainedDeployments) == 0 {
 			continue
 		}
-		entry := api.DeploymentPinListTarget{Origin: api.Origin(target.Origin)}
-		for _, pin := range target.PinList {
-			entry.Deployments = append(entry.Deployments, api.DeploymentPinListEntry{
-				DeploymentID: api.DeploymentID(pin.DeploymentID),
-				ReleaseID:    api.ReleaseID(pin.ReleaseID),
+		entry := api.RetainedDeploymentsTarget{Origin: api.Origin(target.Origin)}
+		for _, retained := range target.RetainedDeployments {
+			entry.Deployments = append(entry.Deployments, api.RetainedDeployment{
+				DeploymentID: api.DeploymentID(retained.DeploymentID),
+				ReleaseID:    api.ReleaseID(retained.ReleaseID),
 			})
 		}
-		resp.PinList = append(resp.PinList, entry)
+		resp.RetainedDeployments = append(resp.RetainedDeployments, entry)
 	}
 	m := entity.Metadata
 	if m.Message != nil {

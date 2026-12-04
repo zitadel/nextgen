@@ -834,16 +834,17 @@ type CreateFlowParams struct {
 	// Browsers send it automatically; no client action is required. Absent when the caller is not a
 	// browser.
 	Origin OptURI `json:",omitempty,omitzero"`
-	// Pins the flow to the release the app was built against. Send the release id that `zitadel deploy` or
-	// `zitadel preview` printed, unchanged, and treat it as opaque. The release id, `rel_` followed by
-	// letters, digits, `_` or `-`, is the one form a pin can be served by.
+	// The release the app requests: the one it was built against. Send the release id that
+	// `zitadel deploy` printed, unchanged, and treat it as opaque. Only a release id, `rel_` followed by
+	// letters, digits, `_` or `-`, can be served.
 	//
-	// The `Origin` header picks the target and its newest deployment first, as it does without a pin. The
-	// pinned release serves when it is that deployment's release or the release of a deployment on that
-	// deployment's pin list, and it is not revoked. Any other pin, a revoked release included, is served
-	// the newest deployment, as if the request carried none, and never fails the request. A flow that
-	// answers an authorization request (`auth_request_id`) serves no pin: it stays on the deployment the
-	// authorization request started on.
+	// The `Origin` header picks the target and its newest deployment first, as it does without a requested
+	// release. The requested release serves when it is that deployment's release or the release of one of
+	// that deployment's retained deployments, and it is not revoked. Only primary origins retain
+	// deployments: a preview URL always serves its newest deployment. Any other requested release, a
+	// revoked one included, is served the newest deployment, as if the request named none, and never fails
+	// the request. A flow that answers an authorization request (`auth_request_id`) ignores the header: it
+	// stays on the deployment the authorization request started on.
 	XZitadelRelease OptString `json:",omitempty,omitzero"`
 }
 

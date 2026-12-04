@@ -58,7 +58,7 @@ export const CONFIG_KINDS = [
   "branding",
   "applications",
   "oauth",
-  "pinning",
+  "releaseRetention",
 ] as const;
 
 /**
@@ -77,7 +77,7 @@ export const CONFIG_DIRECTORIES = {
   branding: ".zitadel/branding",
   applications: ".zitadel/applications",
   oauth: ".zitadel/oauth",
-  pinning: ".zitadel/releases",
+  releaseRetention: ".zitadel/releases",
 } as const satisfies Record<ConfigKind, `.zitadel/${string}`>;
 
 /**
@@ -85,7 +85,7 @@ export const CONFIG_DIRECTORIES = {
  * share: any other file there is not of the kind.
  */
 export const CONFIG_FILES = {
-  pinning: "pinning.json",
+  releaseRetention: "retention.json",
 } as const satisfies Partial<Record<ConfigKind, `${string}.json`>>;
 
 /**
@@ -302,10 +302,10 @@ export type ConfigurationBundle = {
    */
   readonly oauth?: JsonObject;
   /**
-   * The pinning settings' wire body; absent when there are none, which keeps
-   * no earlier deployment for a pin.
+   * The release retention settings' wire body; absent when there are none,
+   * which retains no earlier deployment.
    */
-  readonly pinning?: JsonObject;
+  readonly release_retention?: JsonObject;
 };
 
 /**

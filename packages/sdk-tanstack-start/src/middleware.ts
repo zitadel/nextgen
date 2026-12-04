@@ -16,7 +16,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
-  pinFlowStart,
+  requestReleaseOnFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -189,7 +189,7 @@ function buildUpstreamHeaders(
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id, used to name the project's session cookie.
  * @param projectSecret - The project secret, sent only on the session handoff.
- * @param release - The release a flow start is pinned to, or `undefined` when none is configured.
+ * @param release - The release a flow start requests, or `undefined` when none is configured.
  * @param clientAddress - The direct client address to append to `X-Forwarded-For`.
  * @param proxyTimeoutMs - The upstream timeout in milliseconds.
  * @returns The backend's answer, with the session cookie renamed for the browser.
@@ -246,7 +246,7 @@ async function proxyRequest(
   ) {
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
-  pinFlowStart(method, suffix, upstreamHeaders, release);
+  requestReleaseOnFlowStart(method, suffix, upstreamHeaders, release);
 
   const upstream = await fetch(target, {
     method,

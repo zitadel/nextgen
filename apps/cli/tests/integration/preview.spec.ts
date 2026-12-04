@@ -863,14 +863,12 @@ describe("preview", () => {
     });
 
     describe("rendered for a terminal", () => {
-      it("prints the release id to pin as the last line", async () => {
+      it("names no release for a build to request, as a preview serves its newest deployment", async () => {
         const app = await anAppAdmittingPreviews();
 
         const result = await app.run(["preview", "--origin", PREVIEW_URL]);
 
-        expect(result.stdout.trimEnd().split("\n").at(-1)).toMatch(
-          /^To pin a build to this release, set its release variable to rel_[A-Za-z0-9_-]+$/,
-        );
+        expect(result.stdout).not.toContain("set its release variable");
       });
 
       it("draws the headline the envelope carries, with each URL it deployed to", async () => {

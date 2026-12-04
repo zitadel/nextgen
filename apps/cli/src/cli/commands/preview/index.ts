@@ -9,13 +9,7 @@ import { filled, reads, type Refused } from "@/cli/core/flags";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { PreviewExpiries, PreviewUrls } from "@/lib/preview";
-import {
-  deployMessage,
-  MESSAGE_MAX_LENGTH,
-  messageTooLong,
-  pinLine,
-  Publisher,
-} from "@/lib/publish";
+import { deployMessage, MESSAGE_MAX_LENGTH, messageTooLong, Publisher } from "@/lib/publish";
 import { runsInCi } from "@/lib/telemetry/dimensions/ci-provider";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Ttl, TtlError } from "@/lib/ttl";
@@ -223,8 +217,9 @@ export async function refusePrimaryOrigins(
  * cleanly rather than failing the build; `--strict` turns that warning
  * into a failure for a trusted build that expects the token. Outside a preview
  * or development environment there is nothing to preview — even with an explicit
- * `--origin` — so it says so and exits cleanly without writing. The last line it
- * prints names the release id, for the build to pin.
+ * `--origin` — so it says so and exits cleanly without writing. It names no
+ * release id for a build to request: a preview URL always serves its newest
+ * deployment.
  */
 export default class Preview extends Telemetered(Previewable(ServerCommand(PreviewCommand))) {
   static override description =
@@ -403,7 +398,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${preview.url}`
               : `  - ${preview.url} (until ${preview.expires_at})`;
           }),
-          pinLine(release.id),
         ].join("\n"),
       ),
       summary: {
@@ -415,7 +409,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${escapeControlCharacters(preview.url)}`
               : `  - ${escapeControlCharacters(preview.url)} (until ${escapeControlCharacters(preview.expires_at)})`;
           }),
-          pinLine(escapeControlCharacters(release.id)),
         ],
       },
     };

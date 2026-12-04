@@ -574,11 +574,11 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
-  describe("pinning the release the bundle was built against", () => {
-    const PIN = "rel_01KB3F7Y4Q2M8XVN";
+  describe("requesting the release the bundle was built against", () => {
+    const REQUESTED = "rel_01KB3F7Y4Q2M8XVN";
 
-    /** Creates an element whose project handle pins `release`, not yet attached. */
-    function pinnedElement(release: string | undefined, attribute = ""): ZitadelLogin {
+    /** Creates an element whose project handle requests `release`, not yet attached. */
+    function requestingElement(release: string | undefined, attribute = ""): ZitadelLogin {
       _resetConfigForTesting();
       const element = document.createElement("zitadel-login") as ZitadelLogin;
       element.project = configureZitadel({
@@ -599,28 +599,28 @@ describe("<zitadel-login> against the typed Flow API", () => {
       return steps;
     }
 
-    /** Mounts an element whose project handle pins `release`, and its first step event. */
-    async function mountPinned(release: string | undefined, attribute = "") {
-      const element = pinnedElement(release, attribute);
+    /** Mounts an element whose project handle requests `release`, and its first step event. */
+    async function mountRequesting(release: string | undefined, attribute = "") {
+      const element = requestingElement(release, attribute);
       const steps = stepsOf(element);
       host.appendChild(element);
       return waitFor(() => steps[0]);
     }
 
-    /** The pin the flow start sent, as the mock recorded it. */
-    function sentPin(): string | undefined {
+    /** The release the flow start requested, as the mock recorded it. */
+    function sentRelease(): string | undefined {
       const start = mock.getCaptured().find((request) => request.kind === "createFlow");
       return start?.kind === "createFlow" ? start.release : undefined;
     }
 
-    /** Records each request's method, path and pin while a test runs. */
-    function recordPins(): { method: string; path: string; pin: string | null }[] {
-      const sent: { method: string; path: string; pin: string | null }[] = [];
+    /** Records each request's method, path and requested release while a test runs. */
+    function recordRequestedReleases(): { method: string; path: string; release: string | null }[] {
+      const sent: { method: string; path: string; release: string | null }[] = [];
       server.events.on("request:start", ({ request }) => {
         sent.push({
           method: request.method,
           path: new URL(request.url).pathname,
-          pin: request.headers.get("x-zitadel-release"),
+          release: request.headers.get("x-zitadel-release"),
         });
       });
       onTestFinished(() => {
@@ -630,61 +630,61 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
 
     it("sends the handle's release as X-Zitadel-Release when the flow starts", async () => {
-      await mountPinned(PIN);
+      await mountRequesting(REQUESTED);
 
-      expect(sentPin()).toBe(PIN);
+      expect(sentRelease()).toBe(REQUESTED);
     });
 
     it("lets a handle's release win over the release attribute", async () => {
-      await mountPinned(PIN, "rel_attribute");
+      await mountRequesting(REQUESTED, "rel_attribute");
 
-      expect(sentPin()).toBe(PIN);
+      expect(sentRelease()).toBe(REQUESTED);
     });
 
-    it("pins the release attribute when the handle carries none", async () => {
-      await mountPinned(undefined, "rel_attribute");
+    it("requests the release attribute when the handle carries none", async () => {
+      await mountRequesting(undefined, "rel_attribute");
 
-      expect(sentPin()).toBe("rel_attribute");
+      expect(sentRelease()).toBe("rel_attribute");
     });
 
-    it("sends the pin unread, whatever its form", async () => {
-      await mountPinned("not a release id");
+    it("sends the requested release unread, whatever its form", async () => {
+      await mountRequesting("not a release id");
 
-      expect(sentPin()).toBe("not a release id");
+      expect(sentRelease()).toBe("not a release id");
     });
 
     it.each([
       ["no release", undefined],
       ["a blank release", "   "],
-    ])("sends no pin for a handle with %s", async (_case, release) => {
-      await mountPinned(release);
+    ])("requests no release for a handle with %s", async (_case, release) => {
+      await mountRequesting(release);
 
       expect(
         mock.getCaptured().find((request) => request.kind === "createFlow"),
       ).not.toHaveProperty("release");
     });
 
-    it("starts the flow unpinned, with a warning, for a pin no header can carry", async () => {
+    it("starts the flow without a requested release, with a warning, for one no header can carry", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       onTestFinished(() => warn.mockRestore());
 
-      await mountPinned("rel_1\nInjected: yes");
+      await mountRequesting("rel_1\nInjected: yes");
 
       expect(mock.getCaptured().some((request) => request.kind === "createFlow")).toBe(true);
-      expect(sentPin()).toBeUndefined();
+      expect(sentRelease()).toBeUndefined();
       expect(warn).toHaveBeenCalledOnce();
     });
 
-    it("names the pinned release that served the flow on the step event", async () => {
-      const event = await mountPinned(PIN);
+    it("names the requested release that served the flow on the step event", async () => {
+      const event = await mountRequesting(REQUESTED);
 
-      expect(event.servedRelease).toBe(PIN);
+      expect(event.servedRelease).toBe(REQUESTED);
     });
 
-    it("names the newest release when the pin was not served", async () => {
-      mock.ignorePins();
+    it("names the newest release when the requested release was not served", async () => {
+      mock.ignoreRequestedReleases();
 
-      const event = await mountPinned(PIN);
+      const event = await mountRequesting(REQUESTED);
 
       expect(event.servedRelease).toBe(NEWEST_RELEASE_ID);
     });
@@ -707,13 +707,13 @@ describe("<zitadel-login> against the typed Flow API", () => {
         http.post("*/flows", () => HttpResponse.json(body, { status: 201 }), { once: true }),
       );
 
-      const event = await mountPinned(PIN);
+      const event = await mountRequesting(REQUESTED);
 
       expect(event).not.toHaveProperty("servedRelease");
     });
 
     it("names the release that serves a resumed flow", async () => {
-      const element = pinnedElement(PIN);
+      const element = requestingElement(REQUESTED);
       element.resumeFlowId = "flow_mock";
       const steps = stepsOf(element);
       host.appendChild(element);
@@ -723,20 +723,20 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(event.servedRelease).toBe(NEWEST_RELEASE_ID);
     });
 
-    it("sends no pin when it resumes a flow", async () => {
-      const sent = recordPins();
-      const element = pinnedElement(PIN);
+    it("requests no release when it resumes a flow", async () => {
+      const sent = recordRequestedReleases();
+      const element = requestingElement(REQUESTED);
       element.resumeFlowId = "flow_mock";
       const steps = stepsOf(element);
       host.appendChild(element);
 
       await waitFor(() => steps[0]);
 
-      expect(sent.filter((request) => request.pin !== null)).toEqual([]);
+      expect(sent.filter((request) => request.release !== null)).toEqual([]);
     });
 
     it("names the release on every later step", async () => {
-      const element = pinnedElement(PIN);
+      const element = requestingElement(REQUESTED);
       const steps = stepsOf(element);
       host.appendChild(element);
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
@@ -744,10 +744,10 @@ describe("<zitadel-login> against the typed Flow API", () => {
       await advanceMockLoginFlow(element);
       await waitFor(() => steps[2]);
 
-      expect(steps.map((step) => step.servedRelease)).toEqual([PIN, PIN, PIN]);
+      expect(steps.map((step) => step.servedRelease)).toEqual([REQUESTED, REQUESTED, REQUESTED]);
     });
 
-    it("sends the pin on the flow start alone, not on a submit or the exchange", async () => {
+    it("requests the release on the flow start alone, not on a submit or the exchange", async () => {
       const assign = vi.fn();
       const { location } = window;
       Object.defineProperty(window, "location", {
@@ -757,8 +757,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       onTestFinished(() => {
         Object.defineProperty(window, "location", { configurable: true, value: location });
       });
-      const sent = recordPins();
-      const element = pinnedElement(PIN);
+      const sent = recordRequestedReleases();
+      const element = requestingElement(REQUESTED);
       element.postSignInUrl = "/admin";
       host.appendChild(element);
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
@@ -766,8 +766,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       await advanceMockLoginFlow(element);
       await vi.waitFor(() => expect(assign).toHaveBeenCalled());
 
-      expect(sent.filter((request) => request.pin !== null)).toEqual([
-        { method: "POST", path: expect.stringMatching(/\/flows$/), pin: PIN },
+      expect(sent.filter((request) => request.release !== null)).toEqual([
+        { method: "POST", path: expect.stringMatching(/\/flows$/), release: REQUESTED },
       ]);
       expect(sent.some((request) => request.path.endsWith("/sessions/exchange"))).toBe(true);
     });

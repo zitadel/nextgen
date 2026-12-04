@@ -191,7 +191,7 @@ A list option that arrives as a plain string from `NUXT_ZITADEL_*`, such as `/a,
 | ------------------- | -------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `url`                 | `string`             | `ZITADEL_URL` env, read when the server starts (`nuxt dev` also reads `.env.local`), else `http://localhost:8080` | Full URL of the Zitadel auth backend. A trailing slash is ignored.                                                         |
 | `projectId`         | `string`             | the public project id (`runtimeConfig.public.zitadelProjectId`), else `ZITADEL_PROJECT_ID` at runtime; `createZitadelMiddleware` alone: `ZITADEL_PROJECT_ID`, else `NUXT_PUBLIC_ZITADEL_PROJECT_ID` | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts. A built server takes it from `NUXT_ZITADEL_PROJECT_ID` |
-| `release`           | `string`             | `ZITADEL_RELEASE` at runtime, else the public release (`runtimeConfig.public.zitadelRelease`) | The release a flow start the browser sent without `X-Zitadel-Release` is pinned to. A pin the browser sent wins |
+| `release`           | `string`             | `ZITADEL_RELEASE` at runtime, else the public release (`runtimeConfig.public.zitadelRelease`) | The release requested for a flow start the browser sent without `X-Zitadel-Release`. A release the browser requested wins |
 | `proxyPath`         | `string`             | `"/__nextgen"`           | Path prefix proxied to the auth backend. Sign-in with an external provider currently requires the default: the provider returns to `/__nextgen/idp/{slug}/callback` |
 | `protectedRoutes`   | `string[]`           | `[]`                     | Paths requiring a valid session. Trailing `*` matches sub-paths                                                            |
 | `ignoredRoutes`     | `string[]`           | `[]`                     | Paths skipped entirely — no JWT check, no tunnelling. Useful for webhooks or health checks. Trailing `*` matches sub-paths |
@@ -214,11 +214,11 @@ On top of it, the Nitro middleware refuses with a 400 any request that carries
 an `x-zitadel-auth-token` header: that header is an internal channel, so a
 client never sends it.
 
-## Pinning a release
+## Requesting a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on that release for as long as the server still serves the pin. Set `NUXT_PUBLIC_ZITADEL_RELEASE` or `zitadel.release` in `nuxt.config.ts`; the plugin passes it to `configureZitadel()`.
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Set `NUXT_PUBLIC_ZITADEL_RELEASE` or `zitadel.release` in `nuxt.config.ts`; the plugin passes it to `configureZitadel()`.
 
-The proxy pins a flow start the browser sent unpinned to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release.
+For a flow start the browser sent without a requested release, the proxy requests `zitadel.release`, else `ZITADEL_RELEASE`, else the public release.
 
 `@flowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 

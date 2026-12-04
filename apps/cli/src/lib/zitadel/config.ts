@@ -24,8 +24,8 @@ import { Flow } from "@/lib/zitadel/resources/flows";
 import { Flows } from "@/lib/zitadel/resources/flows";
 import { OAuthSettingsCollection } from "@/lib/zitadel/resources/oauth";
 import { OAuthSettings } from "@/lib/zitadel/resources/oauth";
-import { PinningSettingsCollection } from "@/lib/zitadel/resources/pinning";
-import { PinningSettings } from "@/lib/zitadel/resources/pinning";
+import { ReleaseRetentionSettingsCollection } from "@/lib/zitadel/resources/release-retention";
+import { ReleaseRetentionSettings } from "@/lib/zitadel/resources/release-retention";
 import { Policies } from "@/lib/zitadel/resources/policies";
 import { PasswordPolicy } from "@/lib/zitadel/resources/policies";
 import type { DocumentKind } from "@/lib/zitadel/resources/document";
@@ -69,7 +69,7 @@ export type AnyDocument =
   | Branding
   | Application
   | OAuthSettings
-  | PinningSettings;
+  | ReleaseRetentionSettings;
 
 /**
  * What a configuration knows beyond its files, which the caller keeps
@@ -110,7 +110,7 @@ type Parts = {
   readonly brandings: readonly Branding[];
   readonly applications: readonly Application[];
   readonly oauth: readonly OAuthSettings[];
-  readonly pinning: readonly PinningSettings[];
+  readonly releaseRetention: readonly ReleaseRetentionSettings[];
   readonly broken: readonly BrokenFile[];
   readonly read: readonly (AnyDocument | BrokenFile)[];
   readonly options: ConfigOptions;
@@ -127,7 +127,7 @@ type ListEdit = <T extends AnyDocument>(documents: readonly T[], document: T) =>
 /**
  * A project's whole configuration under `.zitadel/`: its user schemas, login
  * flows, identity-provider connections, operation policies, branding,
- * declared applications, OAuth settings and pinning settings, read and
+ * declared applications, OAuth settings and release retention settings, read and
  * written together.
  *
  * @remarks
@@ -182,14 +182,15 @@ export class ZitadelConfig {
   readonly oauth: OAuthSettingsCollection;
 
   /**
-   * The pinning settings in `.zitadel/releases/pinning.json`, when it is there.
+   * The release retention settings in `.zitadel/releases/retention.json`, when
+   * it is there.
    */
-  readonly pinning: PinningSettingsCollection;
+  readonly releaseRetention: ReleaseRetentionSettingsCollection;
 
   /**
    * The files read that their kind's contract refuses, so no collection holds
    * them: schemas, flows, connections, policies, policy test files, branding,
-   * applications, OAuth settings and pinning settings, in that order and each
+   * applications, OAuth settings and release retention settings, in that order and each
    * kind in the order it was read.
    */
   readonly broken: readonly BrokenFile[];
@@ -219,7 +220,7 @@ export class ZitadelConfig {
     this.branding = new Brandings(this, parts.brandings);
     this.applications = new Applications(this, parts.applications);
     this.oauth = new OAuthSettingsCollection(this, parts.oauth);
-    this.pinning = new PinningSettingsCollection(this, parts.pinning);
+    this.releaseRetention = new ReleaseRetentionSettingsCollection(this, parts.releaseRetention);
     this.broken = parts.broken;
     this.options = parts.options;
     this.read = parts.read;
@@ -280,7 +281,7 @@ export class ZitadelConfig {
    * @returns The configuration, with the kinds not named empty.
    * @throws The error the read of the first named kind in the kinds' fixed
    *   order (schemas, flows, connections, policies, branding, applications,
-   *   oauth, pinning) failed with.
+   *   oauth, releaseRetention) failed with.
    */
   static async loadKinds(
     store: ConfigStore,
@@ -295,7 +296,7 @@ export class ZitadelConfig {
       ZitadelConfig.readKind(store, kinds, "branding"),
       ZitadelConfig.readKind(store, kinds, "applications"),
       ZitadelConfig.readKind(store, kinds, "oauth"),
-      ZitadelConfig.readKind(store, kinds, "pinning"),
+      ZitadelConfig.readKind(store, kinds, "releaseRetention"),
     ]);
     return ZitadelConfig.of(
       {
@@ -306,7 +307,7 @@ export class ZitadelConfig {
         branding: ZitadelConfig.unwrap(settled[4]),
         applications: ZitadelConfig.unwrap(settled[5]),
         oauth: ZitadelConfig.unwrap(settled[6]),
-        pinning: ZitadelConfig.unwrap(settled[7]),
+        releaseRetention: ZitadelConfig.unwrap(settled[7]),
       },
       options,
     );
@@ -339,7 +340,7 @@ export class ZitadelConfig {
    * @remarks
    * The reads run together, so the kinds are unwrapped one after another in
    * their fixed order (schemas, flows, connections, policies, branding,
-   * applications, oauth, pinning). When
+   * applications, oauth, releaseRetention). When
    * several fail, the same one is named every time, rather than whichever
    * settled first.
    *
@@ -384,7 +385,7 @@ export class ZitadelConfig {
     const brandings = files.branding.map(Branding.read);
     const applications = files.applications.map(Application.read);
     const oauth = files.oauth.map(OAuthSettings.read);
-    const pinning = files.pinning.map(PinningSettings.read);
+    const retention = files.releaseRetention.map(ReleaseRetentionSettings.read);
     const readings = [
       ...schemas,
       ...flows,
@@ -394,7 +395,7 @@ export class ZitadelConfig {
       ...brandings,
       ...applications,
       ...oauth,
-      ...pinning,
+      ...retention,
     ];
     return new ZitadelConfig({
       schemas: ZitadelConfig.documentsIn(schemas),
@@ -405,7 +406,7 @@ export class ZitadelConfig {
       brandings: ZitadelConfig.documentsIn(brandings),
       applications: ZitadelConfig.documentsIn(applications),
       oauth: ZitadelConfig.documentsIn(oauth),
-      pinning: ZitadelConfig.documentsIn(pinning),
+      releaseRetention: ZitadelConfig.documentsIn(retention),
       broken: readings.filter((reading): reading is BrokenFile => {
         return reading instanceof BrokenFile;
       }),
@@ -435,7 +436,7 @@ export class ZitadelConfig {
       branding: [],
       applications: [],
       oauth: [],
-      pinning: [],
+      releaseRetention: [],
     });
   }
 
@@ -472,11 +473,11 @@ export class ZitadelConfig {
    * @param store - Where branding's referenced files are read from.
    * @returns The bundle and how many resources it carries.
    * @throws {@link ConfigError} When there is nothing to deploy, more than one
-   *   branding, OAuth settings or pinning settings file, or more resources
+   *   branding, OAuth settings or release retention settings file, or more resources
    *   than a release may pin.
    */
   bundle(store: ConfigStore): BuiltBundle {
-    // A project has one branding, one OAuth settings and one pinning settings
+    // A project has one branding, one OAuth settings and one release retention settings
     // file, so the bundle carries a single one of each. The cap below would
     // not catch a second file, so it is refused here, before anything is
     // inlined or sent.
@@ -484,7 +485,7 @@ export class ZitadelConfig {
     this.refuseSecondOAuth();
     const branding = this.branding.all[0]?.toWireBody(store);
     const oauth = this.oauth.all[0]?.toWireBody(store);
-    const pinning = this.pinning.all[0]?.toWireBody(store);
+    const retention = this.releaseRetention.all[0]?.toWireBody(store);
     const policyBodies = this.policies.all.map((policy) => {
       return policy.toWireBody(store);
     });
@@ -495,7 +496,7 @@ export class ZitadelConfig {
     });
     const applications = applicationBodies.length === 0 ? {} : { applications: applicationBodies };
     const oauthPart = oauth === undefined ? {} : { oauth };
-    const pinningPart = pinning === undefined ? {} : { pinning };
+    const retentionPart = retention === undefined ? {} : { release_retention: retention };
     const bundle: ConfigurationBundle = {
       schemas: this.schemas.all.map((schema) => {
         return schema.toWireBody(store);
@@ -510,7 +511,7 @@ export class ZitadelConfig {
       ...brandingPart,
       ...applications,
       ...oauthPart,
-      ...pinningPart,
+      ...retentionPart,
     };
     const resourceCount =
       this.schemas.all.length +
@@ -522,12 +523,12 @@ export class ZitadelConfig {
       this.oauth.all.length;
     // A broken file is left out of the bundle, which a deploy never sends
     // while one is there, but it still counts: its validation names it. The
-    // pinning settings are stored on the release, not pinned, so they never
+    // release retention settings are stored on the release, not as a revision, so they never
     // count.
     const fileCount =
       resourceCount +
       this.broken.filter((file) => {
-        return file.kind !== "policy-test" && file.kind !== "pinning";
+        return file.kind !== "policy-test" && file.kind !== "release-retention";
       }).length;
     if (fileCount === 0) {
       throw new ConfigError("There is nothing in .zitadel/ to deploy", {
@@ -803,7 +804,7 @@ export class ZitadelConfig {
         ...this.branding.all,
         ...this.applications.all,
         ...this.oauth.all,
-        ...this.pinning.all,
+        ...this.releaseRetention.all,
         ...this.broken,
       ].map((file) => {
         return file.path;
@@ -830,7 +831,7 @@ export class ZitadelConfig {
       ...this.branding.all,
       ...this.applications.all,
       ...this.oauth.all,
-      ...this.pinning.all,
+      ...this.releaseRetention.all,
     ];
     return documents.filter((document) => {
       return document.isUnsaved;
@@ -936,7 +937,7 @@ export class ZitadelConfig {
       brandings: this.branding.all,
       applications: this.applications.all,
       oauth: this.oauth.all,
-      pinning: this.pinning.all,
+      releaseRetention: this.releaseRetention.all,
       broken: this.broken,
       read: this.read,
       options: this.options,
@@ -982,8 +983,8 @@ export class ZitadelConfig {
       case "oauth": {
         return { ...parts, oauth: edit(parts.oauth, document) };
       }
-      case "pinning": {
-        return { ...parts, pinning: edit(parts.pinning, document) };
+      case "release-retention": {
+        return { ...parts, releaseRetention: edit(parts.releaseRetention, document) };
       }
     }
   }

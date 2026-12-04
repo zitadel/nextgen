@@ -17,7 +17,7 @@ describe("configureZitadel", () => {
     vi.unstubAllEnvs();
   });
 
-  it("pins the release NEXT_PUBLIC_ZITADEL_RELEASE names when none is given", () => {
+  it("requests the release NEXT_PUBLIC_ZITADEL_RELEASE names when none is given", () => {
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_RELEASE", "rel_build");
 
     const project = entry.configureZitadel({ projectId: "proj_1" });
@@ -33,7 +33,7 @@ describe("configureZitadel", () => {
     expect(project.release).toBe("rel_given");
   });
 
-  it("pins nothing when NEXT_PUBLIC_ZITADEL_RELEASE is empty", () => {
+  it("requests nothing when NEXT_PUBLIC_ZITADEL_RELEASE is empty", () => {
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_RELEASE", "");
 
     const project = entry.configureZitadel({ projectId: "proj_1" });

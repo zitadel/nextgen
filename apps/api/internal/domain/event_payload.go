@@ -371,27 +371,29 @@ type DeploymentPayload struct {
 	Reason     string   `json:"reason,omitempty"`
 	Message    string   `json:"message,omitempty"`
 	RollbackTo string   `json:"rollback_to,omitempty"`
-	// PinList is, per target, the earlier deployments a pin may still reach.
-	PinList []DeploymentPinListTargetPayload `json:"pin_list"`
+	// RetainedDeployments is, per target, the earlier deployments a flow start
+	// may still request the release of.
+	RetainedDeployments []RetainedDeploymentsTargetPayload `json:"retained_deployments"`
 }
 
-// DeploymentPinListTargetPayload is one target's entry of a pin list.
-type DeploymentPinListTargetPayload struct {
-	Origin      string                          `json:"origin"`
-	Deployments []DeploymentPinListEntryPayload `json:"deployments"`
+// RetainedDeploymentsTargetPayload is one target's retained deployments.
+type RetainedDeploymentsTargetPayload struct {
+	Origin      string                      `json:"origin"`
+	Deployments []RetainedDeploymentPayload `json:"deployments"`
 }
 
-// DeploymentPinListEntryPayload is a deployment a pin may reach, newest first.
-type DeploymentPinListEntryPayload struct {
+// RetainedDeploymentPayload is one retained deployment, newest first.
+type RetainedDeploymentPayload struct {
 	DeploymentID string `json:"deployment_id"`
 	ReleaseID    string `json:"release_id"`
 }
 
 type DeploymentCreatedPayload = DeploymentPayload
 
-// FlowPinNotServedPayload records a release pin that its target did not
-// serve; the entity is the flow's auth attempt, the flow is the flow_id column.
-type FlowPinNotServedPayload struct {
+// FlowRequestedReleaseNotServedPayload records a requested release that its
+// target did not serve; the entity is the flow's auth attempt, the flow is the
+// flow_id column.
+type FlowRequestedReleaseNotServedPayload struct {
 	RequestedRelease string `json:"requested_release"`
 	ServedReleaseID  string `json:"served_release_id"`
 }
@@ -403,20 +405,20 @@ func DeploymentPayloadSnapshot(dep *Deployment) DeploymentPayload {
 		return DeploymentPayload{}
 	}
 	payload := DeploymentPayload{
-		ReleaseID: dep.ReleaseID,
-		Targets:   dep.Origins(),
-		Reason:    dep.Metadata.Reason.String(),
-		PinList:   []DeploymentPinListTargetPayload{},
+		ReleaseID:           dep.ReleaseID,
+		Targets:             dep.Origins(),
+		Reason:              dep.Metadata.Reason.String(),
+		RetainedDeployments: []RetainedDeploymentsTargetPayload{},
 	}
 	for _, target := range dep.Targets {
-		if len(target.PinList) == 0 {
+		if len(target.RetainedDeployments) == 0 {
 			continue
 		}
-		entry := DeploymentPinListTargetPayload{Origin: target.Origin}
-		for _, pin := range target.PinList {
-			entry.Deployments = append(entry.Deployments, DeploymentPinListEntryPayload(pin))
+		entry := RetainedDeploymentsTargetPayload{Origin: target.Origin}
+		for _, retained := range target.RetainedDeployments {
+			entry.Deployments = append(entry.Deployments, RetainedDeploymentPayload(retained))
 		}
-		payload.PinList = append(payload.PinList, entry)
+		payload.RetainedDeployments = append(payload.RetainedDeployments, entry)
 	}
 	if dep.Metadata.Message != nil {
 		payload.Message = *dep.Metadata.Message

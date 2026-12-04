@@ -1,11 +1,11 @@
 /**
- * The header a flow start pins a release with, and every flow response names
+ * The header a flow start requests a release with, and every flow response names
  * the release that serves the flow in.
  */
 export const RELEASE_HEADER = "X-Zitadel-Release";
 
 /**
- * Whether a request starts a flow (`POST /flows`), the one call a pin rides on.
+ * Whether a request starts a flow (`POST /flows`), the one call a requested release rides on.
  *
  * @param method - The HTTP method, in any case.
  * @param path - The path, with or without the API prefix.
@@ -16,15 +16,15 @@ export function startsFlow(method: string, path: string): boolean {
 }
 
 /**
- * Pins a flow start to `release`, sent as given, unless `headers` already
- * carry a pin, which wins. A blank release pins nothing, and one no header can
+ * Requests `release` on a flow start, sent as given, unless `headers` already
+ * request one, which wins. A blank release requests nothing, and one no header can
  * carry, such as one with a line break, is dropped with a warning so it never
  * fails the flow start.
  *
  * @param headers - The request's headers, changed in place.
  * @param release - The release id the app was built against, or `undefined`.
  */
-export function pinRelease(headers: Headers, release: string | undefined): void {
+export function requestRelease(headers: Headers, release: string | undefined): void {
   if (release === undefined || release.trim() === "" || headers.has(RELEASE_HEADER)) {
     return;
   }
@@ -32,7 +32,7 @@ export function pinRelease(headers: Headers, release: string | undefined): void 
     headers.set(RELEASE_HEADER, release);
   } catch {
     console.warn(
-      "[zitadel] The release is not a valid header value, so this flow start goes unpinned.",
+      "[zitadel] The release is not a valid header value, so this flow start requests no release.",
     );
   }
 }

@@ -103,20 +103,20 @@ func buildKindAllowed(ctx context.Context, scope string) bool {
 // buildRelease checks these in its handler rather than in its document, so
 // [PersonScopes] adds them for a person's token too.
 const (
-	buildScopeSchemas         = "schema.write"
-	buildScopeFlowDefinitions = "flow_definition.write"
-	buildScopeIdps            = "idp.write"
-	buildScopeApplications    = "application.write"
-	buildScopePolicies        = "policy.write"
-	buildScopeBranding        = "branding.write"
-	buildScopeOAuth           = "oauth_settings.write"
-	buildScopePinning         = "pinning_settings.write"
+	buildScopeSchemas          = "schema.write"
+	buildScopeFlowDefinitions  = "flow_definition.write"
+	buildScopeIdps             = "idp.write"
+	buildScopeApplications     = "application.write"
+	buildScopePolicies         = "policy.write"
+	buildScopeBranding         = "branding.write"
+	buildScopeOAuth            = "oauth_settings.write"
+	buildScopeReleaseRetention = "release_retention_settings.write"
 )
 
 // buildKindScopes are the scopes [requireBuildKindScopes] can ask for.
 var buildKindScopes = []string{
 	buildScopeSchemas, buildScopeFlowDefinitions, buildScopeIdps, buildScopeApplications,
-	buildScopePolicies, buildScopeBranding, buildScopeOAuth, buildScopePinning,
+	buildScopePolicies, buildScopeBranding, buildScopeOAuth, buildScopeReleaseRetention,
 }
 
 func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle) error {
@@ -132,7 +132,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		{len(bundle.Policies) > 0, buildScopePolicies, "policies"},
 		{bundle.Branding.IsSet(), buildScopeBranding, "branding"},
 		{bundle.OAuth.IsSet(), buildScopeOAuth, "oauth"},
-		{bundle.Pinning.IsSet(), buildScopePinning, "pinning"},
+		{bundle.ReleaseRetention.IsSet(), buildScopeReleaseRetention, "release_retention"},
 	}
 	for _, check := range checks {
 		if !check.needed {
@@ -235,8 +235,8 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 		}
 	}
 
-	if settings, ok := req.Bundle.Pinning.Get(); ok {
-		input.PinningKeep = new(settings.Keep.Or(0))
+	if settings, ok := req.Bundle.ReleaseRetention.Get(); ok {
+		input.RetentionKeep = new(settings.Keep.Or(0))
 	}
 	return input, nil
 }

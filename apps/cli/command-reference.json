@@ -4392,14 +4392,14 @@
       "examples": []
     },
     {
-      "id": "settings pinning",
+      "id": "settings release-retention",
       "group": "Project settings",
-      "description": "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.",
+      "description": "Set how many earlier deployments a release retains: write keep into .zitadel/releases/retention.json.",
       "args": [],
       "flags": [
         {
           "name": "keep",
-          "description": "How many earlier deployments on each target a pin may still reach after the next deploy, newest first. 0 cuts every earlier deployment off for good.",
+          "description": "How many earlier deployments each target the next deploy reaches retains, newest first. 0 cuts every earlier deployment on those targets off for good.",
           "type": "option",
           "required": true
         },
@@ -4411,10 +4411,10 @@
       ],
       "examples": [
         {
-          "command": "settings pinning --keep 2"
+          "command": "settings release-retention --keep 2"
         },
         {
-          "command": "settings pinning --keep 0"
+          "command": "settings release-retention --keep 0"
         }
       ]
     },

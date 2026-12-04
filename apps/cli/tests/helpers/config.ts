@@ -70,7 +70,7 @@ export function configFiles(documents: ConfigDocuments = {}): {
     branding: filesOf(documents, "branding"),
     applications: filesOf(documents, "applications"),
     oauth: filesOf(documents, "oauth"),
-    pinning: filesOf(documents, "pinning"),
+    releaseRetention: filesOf(documents, "releaseRetention"),
   };
 }
 
@@ -263,12 +263,12 @@ export function anOAuthSettings(overrides: JsonObject = {}): JsonObject {
 }
 
 /**
- * Pinning settings the server accepts: two earlier deployments kept.
+ * Release retention settings the server accepts: two earlier deployments kept.
  *
  * @param overrides - Keys to set in place of the defaults.
  * @returns The settings document.
  */
-export function aPinningSettings(overrides: JsonObject = {}): JsonObject {
+export function aReleaseRetentionSettings(overrides: JsonObject = {}): JsonObject {
   return { keep: 2, ...overrides };
 }
 

@@ -31,7 +31,7 @@ flows:
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions
       oauth_settings.write: Permission to publish OAuth settings revisions through a release
-      pinning_settings.write: Permission to publish pinning settings through a release
+      release_retention_settings.write: Permission to publish release retention settings through a release
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
       idp.read: Permission to read identity provider connections
@@ -95,7 +95,7 @@ flows:
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions
       oauth_settings.write: Permission to publish OAuth settings revisions through a release
-      pinning_settings.write: Permission to publish pinning settings through a release
+      release_retention_settings.write: Permission to publish release retention settings through a release
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
       idp.read: Permission to read identity provider connections

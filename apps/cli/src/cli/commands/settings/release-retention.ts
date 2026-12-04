@@ -1,6 +1,6 @@
 import { Flags } from "@oclif/core";
 import { META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
-import { pinningConfigSchema } from "@zitadel/config/schemas";
+import { releaseRetentionConfigSchema } from "@zitadel/config/schemas";
 
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, BaseCommand, type CommandResult } from "@/cli/core";
@@ -12,14 +12,14 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { WHAT_CHANGED } from "@/lib/suggestion";
 import { relatedFlags } from "@/lib/suggestion/relations";
-import { DiskStore, PinningSettings, ZitadelConfig } from "@/lib/zitadel";
+import { DiskStore, ReleaseRetentionSettings, ZitadelConfig } from "@/lib/zitadel";
 
 /**
- * How many earlier deployments a pin may still reach: a whole number the
- * pinning settings' own schema takes.
+ * How many earlier deployments each target retains: a whole number the
+ * release retention settings' own schema takes.
  */
 const KEEP = {
-  schema: whole.pipe(pinningConfigSchema.shape.keep.unwrap()),
+  schema: whole.pipe(releaseRetentionConfigSchema.shape.keep.unwrap()),
   refusal: {
     message: "{value} is not a valid keep",
     hint: "Use a whole number from 0 to 10.",
@@ -27,22 +27,23 @@ const KEEP = {
 } as const satisfies Refused<number>;
 
 /**
- * `zitadel settings pinning` — set how many earlier deployments a release pin
- * may still reach once the next release is deployed.
+ * `zitadel settings release-retention` — set how many earlier deployments each
+ * target retains, for flow starts that request their release, once the next
+ * release is deployed.
  *
- * Writes `keep` into `.zitadel/releases/pinning.json`, creating it when it is
+ * Writes `keep` into `.zitadel/releases/retention.json`, creating it when it is
  * not there, and the dialect meta-schema its `$schema` points at
  * when the project's copy is missing or outdated. Purely local: the next
  * `zitadel deploy` ships it, and a release without the file keeps none.
  */
-export default class SettingsPinning extends Telemetered(Previewable(BaseCommand)) {
+export default class SettingsReleaseRetention extends Telemetered(Previewable(BaseCommand)) {
   static override description =
-    "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.";
+    "Set how many earlier deployments a release retains: write keep into .zitadel/releases/retention.json.";
   static override group = CommandGroups.projectSettings;
 
   static override examples = [
-    "<%= config.bin %> settings pinning --keep 2",
-    "<%= config.bin %> settings pinning --keep 0",
+    "<%= config.bin %> settings release-retention --keep 2",
+    "<%= config.bin %> settings release-retention --keep 0",
   ];
   static override flags = relatedFlags(
     {
@@ -50,7 +51,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
         parse: reads(KEEP),
       })({
         description:
-          "How many earlier deployments on each target a pin may still reach after the next deploy, newest first. 0 cuts every earlier deployment off for good.",
+          "How many earlier deployments each target the next deploy reaches retains, newest first. 0 cuts every earlier deployment on those targets off for good.",
       }),
     },
     { keep: { required: true } },
@@ -62,7 +63,9 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
    * @param input.flags - The run's `--keep`.
    * @returns The dry run's envelope.
    */
-  protected async preview({ flags }: Admitted<typeof SettingsPinning>): Promise<CommandResult> {
+  protected async preview({
+    flags,
+  }: Admitted<typeof SettingsReleaseRetention>): Promise<CommandResult> {
     const { file, changed, written } = await this.kept(flags.keep, true);
     const lines = written.map((path) => {
       return `Would write ${path}`;
@@ -86,9 +89,9 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
     }
     const result = dryRunResult({
       verb: "set",
-      topic: "pinning",
-      noun: `pinning to keep ${deployments(flags.keep)} in ${file}`,
-      next: await this.again("settings:pinning", { without: ["dryRun"] }),
+      topic: "release-retention",
+      noun: `release retention to keep ${deployments(flags.keep)} in ${file}`,
+      next: await this.again("settings:release-retention", { without: ["dryRun"] }),
     });
     return {
       ...result,
@@ -104,7 +107,9 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
    * @param input.flags - The run's `--keep`.
    * @returns The envelope of the run.
    */
-  protected async apply({ flags }: Admitted<typeof SettingsPinning>): Promise<CommandResult> {
+  protected async apply({
+    flags,
+  }: Admitted<typeof SettingsReleaseRetention>): Promise<CommandResult> {
     const { file, changed, written } = await this.kept(flags.keep, false);
     const already = alreadyKeeping(flags.keep);
     if (written.length === 0) {
@@ -126,7 +131,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
         summary: { title: already, sections: [], lines },
       };
     }
-    const title = `Set pinning to keep ${deployments(flags.keep)} in ${file}`;
+    const title = `Set release retention to keep ${deployments(flags.keep)} in ${file}`;
     return {
       status: "ok",
       data: { title, keep: flags.keep, files_written: written },
@@ -149,7 +154,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
    * at is written when missing or outdated, as `doctor --fix` does, also when
    * `keep` was already set.
    *
-   * @param keep - How many earlier deployments a pin may still reach.
+   * @param keep - How many earlier deployments each target retains.
    * @param dryRun - Whether the files are only checked, never written.
    * @returns The settings file's path, whether `keep` changed, and the
    *   project-relative paths written (or that would be), the settings file
@@ -163,15 +168,15 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
     readonly changed: boolean;
     readonly written: readonly string[];
   }> {
-    await refuseOutsideProject(this.cwd, "the pinning settings live under .zitadel/.");
+    await refuseOutsideProject(this.cwd, "the release retention settings live under .zitadel/.");
     const store = new DiskStore(this.cwd);
-    const config = (await ZitadelConfig.loadKinds(store, ["pinning"])).refuseBroken(store);
-    const existing = config.pinning.all[0];
+    const config = (await ZitadelConfig.loadKinds(store, ["releaseRetention"])).refuseBroken(store);
+    const existing = config.releaseRetention.all[0];
     const edit = existing === undefined ? undefined : existing.withKeep(keep);
-    const document = edit?.document ?? PinningSettings.keeping(keep);
+    const document = edit?.document ?? ReleaseRetentionSettings.keeping(keep);
     const changed = edit?.changed !== false;
     if (changed) {
-      const change = config.pinning.put(document);
+      const change = config.releaseRetention.put(document);
       if (dryRun) {
         await change.check(store);
       } else {
@@ -179,7 +184,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
       }
     }
     const meta = MetaSchemas.of(this.cliVersion).only((schema) => {
-      return schema.path === `${META_SCHEMA_DIR}/pinning-settings.json`;
+      return schema.path === `${META_SCHEMA_DIR}/release-retention-settings.json`;
     });
     const metaWrites = await meta.write(this.cwd, { dryRun });
     const metaPaths = metaWrites.written.flatMap((artifact) => {
@@ -196,7 +201,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
 /**
  * How many earlier deployments `keep` names, as a person reads it.
  *
- * @param keep - How many earlier deployments a pin may still reach.
+ * @param keep - How many earlier deployments each target retains.
  * @returns The count with its noun.
  */
 function deployments(keep: number): string {
@@ -209,11 +214,11 @@ function deployments(keep: number): string {
 /**
  * The headline of a run that found `keep` already set.
  *
- * @param keep - How many earlier deployments a pin may still reach.
+ * @param keep - How many earlier deployments each target retains.
  * @returns The headline.
  */
 function alreadyKeeping(keep: number): string {
-  return `Pinning already keeps ${deployments(keep)}`;
+  return `Release retention already keeps ${deployments(keep)}`;
 }
 
 /**

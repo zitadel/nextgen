@@ -19,7 +19,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
-  pinFlowStart,
+  requestReleaseOnFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -342,7 +342,12 @@ async function proxyRequest(
     }
   }
 
-  pinFlowStart(method, suffix, upstreamHeaders, releaseOption || PROCESS_ENV.ZITADEL_RELEASE);
+  requestReleaseOnFlowStart(
+    method,
+    suffix,
+    upstreamHeaders,
+    releaseOption || PROCESS_ENV.ZITADEL_RELEASE,
+  );
 
   const upstream = await fetch(target, {
     method,

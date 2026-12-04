@@ -12,7 +12,7 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
-import { pinRelease } from "@zitadel/api/runtime/release";
+import { requestRelease } from "@zitadel/api/runtime/release";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -258,14 +258,14 @@ export function requiresProjectSecret(
 }
 
 /**
- * Pins a proxied flow start to the release this deployment of the app was built against, when the
- * browser sent no pin of its own.
+ * Requests the release this deployment of the app was built against on a proxied flow start, when
+ * the browser requested none of its own.
  *
- * Only the flow start, `POST /flows`, takes a pin, so every other call goes upstream unchanged. A
- * pin the browser sent wins: a tab that still runs an older build keeps asking for the release it
+ * Only the flow start, `POST /flows`, takes a requested release, so every other call goes upstream
+ * unchanged. A release the browser requested wins: a tab that still runs an older build keeps asking for the release it
  * was built against after the server side was deployed again. The value is sent as it is given,
- * never parsed: the server serves the pinned release while the newest deployment on the page's
- * origin lets a pin reach it, and the newest release otherwise, never an error. The path matches
+ * never parsed: the server serves the requested release while the newest deployment on the page's
+ * origin retains it, and the newest release otherwise, never an error. The path matches
  * with or without the API prefix. A value no header can carry, such as one with a line break, is
  * dropped with a warning, so it never fails the flow start.
  *
@@ -277,17 +277,17 @@ export function requiresProjectSecret(
  *
  * @example
  * ```ts
- * pinFlowStart(request.method, pathAfterProxyPrefix, upstreamHeaders, process.env.ZITADEL_RELEASE);
+ * requestReleaseOnFlowStart(request.method, pathAfterProxyPrefix, upstreamHeaders, process.env.ZITADEL_RELEASE);
  * ```
  */
-export function pinFlowStart(
+export function requestReleaseOnFlowStart(
   method: string,
   pathname: string,
   headers: Headers,
   release: string | undefined,
 ): void {
   if (method.toUpperCase() === "POST" && operationPath(pathname) === "/flows") {
-    pinRelease(headers, release);
+    requestRelease(headers, release);
   }
 }
 
@@ -1588,17 +1588,16 @@ export interface ZitadelMiddlewareOptions {
   projectSecret?: string;
 
   /**
-   * The release this deployment of the app was built against, as `zitadel deploy` or
-   * `zitadel preview` printed it.
+   * The release this deployment of the app was built against, as `zitadel deploy` printed it.
    *
    * The proxy sends it as the `X-Zitadel-Release` header of a flow start (`POST /flows`) that the
-   * browser sent without one, and of no other request, so a widget whose build carries no pin still
-   * starts on this release. A pin the browser sent itself wins. The value is sent as it is, never
-   * parsed. The server serves the pinned release while the newest deployment on the page's origin
-   * lets a pin reach it, and the newest release otherwise; the response names the release that
+   * browser sent without one, and of no other request, so a widget whose build requests no release
+   * still starts on this release. A release the browser requested itself wins. The value is sent as it is, never
+   * parsed. The server serves the requested release while the newest deployment on the page's origin
+   * retains it, and the newest release otherwise; the response names the release that
    * served. An empty string counts as unset, and with no release the proxy sends no header.
    *
-   * The browser's own pin is what keeps a tab that still runs an older build on its release; this
+   * The browser's own requested release is what keeps a tab that still runs an older build on its release; this
    * one only covers a widget whose build carries none, and it changes with each deploy of the
    * server side.
    *

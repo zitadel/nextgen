@@ -426,7 +426,7 @@ export class Change {
       ...before.branding.all,
       ...before.applications.all,
       ...before.oauth.all,
-      ...before.pinning.all,
+      ...before.releaseRetention.all,
     ];
     const read = documents.filter((document) => {
       return document.status !== "created";

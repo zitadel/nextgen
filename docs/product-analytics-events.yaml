@@ -200,7 +200,7 @@ properties:
     description: Where a deployment failed.
   changed_configuration_types:
     type: list
-    values: [user_schema, login_flow, branding, policy, identity_provider, application, oauth, pinning]
+    values: [user_schema, login_flow, branding, policy, identity_provider, application, oauth, release_retention]
     description: Configuration a deployment actually changed, never one it merely included.
   preview_option:
     type: string

@@ -11,10 +11,10 @@ import {
  *
  * Next.js writes the value of `NEXT_PUBLIC_ZITADEL_RELEASE` into the build where the expression
  * stands, on the server and in the browser bundle alike, so both sides of a hydrated page hold the
- * same handle. Set it to the release id `zitadel deploy` or `zitadel preview` printed for the
+ * same handle. Set it to the release id `zitadel deploy` printed for the
  * build. The login widget then sends it as `X-Zitadel-Release` when a flow starts, so a tab that
  * still runs an older build keeps asking for the release it was built against. An empty value
- * pins nothing. A `release` passed here wins.
+ * requests nothing. A `release` passed here wins.
  *
  * @param config - The project id and, optionally, the proxy path, server URL, publishable key and
  * release.

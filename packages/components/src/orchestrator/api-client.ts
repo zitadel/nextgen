@@ -44,7 +44,7 @@ import type {
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { pinRelease, RELEASE_HEADER } from "@zitadel/api/runtime/release";
+import { requestRelease, RELEASE_HEADER } from "@zitadel/api/runtime/release";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
@@ -68,8 +68,8 @@ export interface ServedFlow {
 
 /**
  * Starts a flow. A client from a project handle that carries a `release`
- * pins it already; `release` pins a flow whose handle carries none, through
- * the same rules (`pinRelease`).
+ * requests one already; `release` is requested for a flow whose handle carries none, through
+ * the same rules (`requestRelease`).
  */
 export async function startFlow(
   client: ZitadelClient,
@@ -77,7 +77,7 @@ export async function startFlow(
   release?: string,
 ): Promise<ServedFlow> {
   const headers = new Headers();
-  pinRelease(headers, release);
+  requestRelease(headers, release);
   const init = headers.has(RELEASE_HEADER) ? { ...apiRequestInit, headers } : apiRequestInit;
   return served(client, (reading) => createFlow(reading, input, init));
 }

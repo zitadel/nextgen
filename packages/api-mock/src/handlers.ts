@@ -130,11 +130,12 @@ export type MockHandle = {
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
-   * Start every later flow on {@link NEWEST_RELEASE_ID}, whatever its
-   * `X-Zitadel-Release` pin names, as the server does for a pin its target
-   * does not serve. Until then a pin that is a release id is served.
+   * Start every later flow on {@link NEWEST_RELEASE_ID}, whatever release its
+   * `X-Zitadel-Release` header requests, as the server does for a requested
+   * release its target does not serve. Until then a requested release that is
+   * a release id is served.
    */
-  ignorePins: () => void;
+  ignoreRequestedReleases: () => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -181,10 +182,10 @@ export type MockHandle = {
 
 const FLOW_ID = "flow_mock";
 
-/** The release of the newest deployment, which serves a flow without a served pin. */
+/** The release of the newest deployment, which serves a flow whose requested release is not served. */
 export const NEWEST_RELEASE_ID = "rel_mock_newest";
 
-/** The form of a release id, the one pin the server can serve. */
+/** The form of a release id, the only requested release the server can serve. */
 const RELEASE_ID = /^rel_[A-Za-z0-9_-]+$/;
 
 /** The purpose a step of the default flow serves, where the step decides it. */
@@ -359,7 +360,7 @@ export function setupMockHandlers(
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
-  let pinsIgnored = false;
+  let requestedReleasesIgnored = false;
   // The release that serves the flow, named on every step's response.
   let servedRelease = NEWEST_RELEASE_ID;
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
@@ -430,7 +431,7 @@ export function setupMockHandlers(
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
-    pinsIgnored = false;
+    requestedReleasesIgnored = false;
     servedRelease = NEWEST_RELEASE_ID;
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
@@ -692,8 +693,12 @@ export function setupMockHandlers(
     // with whatever it is given, and the refusal below is a 400.
     http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
-      const pin = request.headers.get("x-zitadel-release") ?? undefined;
-      captured.push({ kind: "createFlow", body, ...(pin === undefined ? {} : { release: pin }) });
+      const requested = request.headers.get("x-zitadel-release") ?? undefined;
+      captured.push({
+        kind: "createFlow",
+        body,
+        ...(requested === undefined ? {} : { release: requested }),
+      });
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -709,10 +714,13 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
-      // A pin is never refused: one the mock does not serve gets the newest release.
+      // A requested release is never refused: one the mock does not serve gets the newest.
       const served =
-        pin !== undefined && !pinsIgnored && !answered && RELEASE_ID.test(pin)
-          ? pin
+        requested !== undefined &&
+        !requestedReleasesIgnored &&
+        !answered &&
+        RELEASE_ID.test(requested)
+          ? requested
           : NEWEST_RELEASE_ID;
       startFlow(body.purpose, answered, served);
       return HttpResponse.json(await currentResponse(), {
@@ -1104,8 +1112,8 @@ export function setupMockHandlers(
     failNextExchange: () => {
       exchangeFails = true;
     },
-    ignorePins: () => {
-      pinsIgnored = true;
+    ignoreRequestedReleases: () => {
+      requestedReleasesIgnored = true;
     },
   };
 }

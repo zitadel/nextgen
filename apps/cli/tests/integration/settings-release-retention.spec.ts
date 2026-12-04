@@ -9,22 +9,22 @@ const platform = usePlatformMock();
 /**
  * The settings file the command writes.
  */
-const PINNING_FILE = ".zitadel/releases/pinning.json";
+const RETENTION_FILE = ".zitadel/releases/retention.json";
 
 /**
  * The editor schema the settings file's `$schema` points at.
  */
-const PINNING_META_SCHEMA = ".zitadel/meta/pinning-settings.json";
+const RETENTION_META_SCHEMA = ".zitadel/meta/release-retention-settings.json";
 
 /**
  * The headline of a run that set two earlier deployments.
  */
-const KEEPING_TWO = `Set pinning to keep 2 earlier deployments in ${PINNING_FILE}`;
+const KEEPING_TWO = `Set release retention to keep 2 earlier deployments in ${RETENTION_FILE}`;
 
 /**
  * The headline of a run that found two earlier deployments already set.
  */
-const ALREADY_KEEPING_TWO = "Pinning already keeps 2 earlier deployments";
+const ALREADY_KEEPING_TWO = "Release retention already keeps 2 earlier deployments";
 
 /**
  * What to do once the setting is written.
@@ -33,14 +33,14 @@ const NEXT_ACTIONS = [
   "See the diff with a dry run, then publish the setting with the next release.",
 ];
 
-describe("settings pinning", () => {
+describe("settings release-retention", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("still writes the setting into the project", async () => {
         const app = await aSetUpApp();
         platform.isNotZitadel();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(result).toSucceed();
       });
@@ -51,7 +51,7 @@ describe("settings pinning", () => {
         const app = await aSetUpApp();
         platform.isUnavailable();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(result).toSucceed();
       });
@@ -62,7 +62,7 @@ describe("settings pinning", () => {
     it("holds its invariants in every rendering", async () => {
       const app = await aSetUpApp();
       platform.servesAHostileOrigin();
-      const args = ["settings", "pinning", "--keep", "2"];
+      const args = ["settings", "release-retention", "--keep", "2"];
 
       await app.inEveryRendering((how) => app.run(how.json ? [...args, "--json"] : args, how.env));
     });
@@ -71,17 +71,17 @@ describe("settings pinning", () => {
       it("reports the file it wrote and what to do next", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "settings:pinning",
+          command: "settings:release-retention",
           source: "",
           status: "ok",
           data: {
             title: KEEPING_TWO,
             keep: 2,
-            files_written: [PINNING_FILE],
+            files_written: [RETENTION_FILE],
             next_actions: NEXT_ACTIONS,
             next_commands: [
               expectedPublicCliCommand(`deploy --dry-run --cwd ${app.path}`),
@@ -94,13 +94,13 @@ describe("settings pinning", () => {
 
       it("reports nothing to do the second time", async () => {
         const app = await aSetUpApp();
-        await app.setPinning(2);
+        await app.setReleaseRetention(2);
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "settings:pinning",
+          command: "settings:release-retention",
           source: "",
           status: "skipped",
           reason: "already-set",
@@ -110,54 +110,54 @@ describe("settings pinning", () => {
 
       it("changes a setting it wrote before", async () => {
         const app = await aSetUpApp();
-        await app.setPinning(2);
+        await app.setReleaseRetention(2);
 
-        const result = await app.setPinning(0);
+        const result = await app.setReleaseRetention(0);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
           data: {
-            title: `Set pinning to keep no earlier deployment in ${PINNING_FILE}`,
-            files_written: [PINNING_FILE],
+            title: `Set release retention to keep no earlier deployment in ${RETENTION_FILE}`,
+            files_written: [RETENTION_FILE],
           },
         });
       });
 
       it("writes a missing meta-schema when the setting is already there", async () => {
         const app = await aSetUpApp();
-        await app.setPinning(2);
-        await app.lacksEditorSchema("pinning-settings");
+        await app.setReleaseRetention(2);
+        await app.lacksEditorSchema("release-retention-settings");
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
-          data: { title: ALREADY_KEEPING_TWO, files_written: [PINNING_META_SCHEMA] },
+          data: { title: ALREADY_KEEPING_TWO, files_written: [RETENTION_META_SCHEMA] },
         });
       });
 
-      it("leaves another file under .zitadel/releases/ alone, and writes pinning.json", async () => {
+      it("leaves another file under .zitadel/releases/ alone, and writes retention.json", async () => {
         const app = await aSetUpApp();
         const other = await app.writeReleasesFile("settings.json", { keep: 1 });
         const before = await app.snapshot();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
           data: {
             title: KEEPING_TWO,
-            files_written: [PINNING_FILE],
+            files_written: [RETENTION_FILE],
           },
         });
-        expect(await before.changes()).toMatchObject({ added: [PINNING_FILE], modified: [] });
+        expect(await before.changes()).toMatchObject({ added: [RETENTION_FILE], modified: [] });
         expect(await app.readProjectFile(other)).toBe(`${JSON.stringify({ keep: 1 }, null, 2)}\n`);
       });
 
-      it("refuses a keep the pinning settings do not take", async () => {
+      it("refuses a keep the release retention settings do not take", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.setPinning(11);
+        const result = await app.setReleaseRetention(11);
 
         expect(app.envelopeOf(result)).toMatchObject({ status: "error", code: "E_VALIDATION" });
       });
@@ -167,22 +167,22 @@ describe("settings pinning", () => {
       it("reports the file it would write, with the real command to run next", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.setPinning(2, ["--dry-run"]);
+        const result = await app.setReleaseRetention(2, ["--dry-run"]);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "settings:pinning",
+          command: "settings:release-retention",
           source: "",
           status: "ok",
           data: {
             dry_run: true,
-            title: `Would set pinning to keep 2 earlier deployments in ${PINNING_FILE} (dry run)`,
+            title: `Would set release retention to keep 2 earlier deployments in ${RETENTION_FILE} (dry run)`,
             verb: "set",
-            topic: "pinning",
+            topic: "release-retention",
             keep: 2,
-            files_would_write: [PINNING_FILE],
+            files_would_write: [RETENTION_FILE],
             next_commands: [
-              expectedPublicCliCommand(`settings pinning --keep 2 --cwd ${app.path}`),
+              expectedPublicCliCommand(`settings release-retention --keep 2 --cwd ${app.path}`),
             ],
           },
           warnings: [],
@@ -193,20 +193,20 @@ describe("settings pinning", () => {
         const app = await aSetUpApp();
         const before = await app.snapshot();
 
-        await app.setPinning(2, ["--dry-run"]);
+        await app.setReleaseRetention(2, ["--dry-run"]);
 
         expect(await before.changes()).toMatchObject({ added: [], modified: [], removed: [] });
       });
 
       it("answers ok when the setting is already there", async () => {
         const app = await aSetUpApp();
-        await app.setPinning(2);
+        await app.setReleaseRetention(2);
 
-        const result = await app.setPinning(2, ["--dry-run"]);
+        const result = await app.setReleaseRetention(2, ["--dry-run"]);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "settings:pinning",
+          command: "settings:release-retention",
           source: "",
           status: "ok",
           data: { title: `${ALREADY_KEEPING_TWO} (dry run)`, dry_run: true, keep: 2 },
@@ -215,13 +215,13 @@ describe("settings pinning", () => {
       });
     });
 
-    describe("with a settings file the pinning contract refuses", () => {
+    describe("with a settings file the release retention contract refuses", () => {
       it("is refused and writes nothing, as deploy would refuse it", async () => {
         const app = await aSetUpApp();
-        await app.writeReleasesFile("pinning.json", { keep: 99 });
+        await app.writeReleasesFile("retention.json", { keep: 99 });
         const before = await app.snapshot();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toMatchObject({ status: "error", code: "E_VALIDATION" });
         expect(await before.changes()).toMatchObject({ added: [], modified: [], removed: [] });
@@ -232,7 +232,7 @@ describe("settings pinning", () => {
       it("is refused, with setup as the way out", async () => {
         const app = await anApp();
 
-        const result = await app.setPinning(2);
+        const result = await app.setReleaseRetention(2);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "error",
@@ -246,7 +246,7 @@ describe("settings pinning", () => {
       it("heads the text with the headline the envelope carries", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["settings", "pinning", "--keep", "2"]);
+        const result = await app.run(["settings", "release-retention", "--keep", "2"]);
 
         expect(result.stdout.split("\n")[0]).toBe(KEEPING_TWO);
       });
@@ -254,16 +254,16 @@ describe("settings pinning", () => {
       it("says to deploy once the setting is written", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["settings", "pinning", "--keep", "2"]);
+        const result = await app.run(["settings", "release-retention", "--keep", "2"]);
 
         expect(result).toSayOnce(expectedPublicCliCommand(`deploy --dry-run --cwd ${app.path}`));
       });
 
       it("heads a second run with the headline the envelope carries", async () => {
         const app = await aSetUpApp();
-        await app.setPinning(2);
+        await app.setReleaseRetention(2);
 
-        const result = await app.run(["settings", "pinning", "--keep", "2"]);
+        const result = await app.run(["settings", "release-retention", "--keep", "2"]);
 
         expect(result.stdout.split("\n")[0]).toBe(ALREADY_KEEPING_TWO);
       });

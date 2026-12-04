@@ -324,23 +324,23 @@ func TestAuthAttemptService_Create(t *testing.T) {
 	})
 }
 
-// A flow's attempt records flow.pin_not_served, in its own transaction, when
-// the flow's pin was served another release; nothing when there was no pin,
-// the pin was served, or no flow started the attempt.
-func TestAuthAttemptService_CreateRecordsAnUnservedPin(t *testing.T) {
+// A flow's attempt records flow.requested_release_not_served, in its own transaction, when
+// the flow's requested release was not served; nothing when it requested none,
+// the requested release was served, or no flow started the attempt.
+func TestAuthAttemptService_CreateRecordsAnUnservedRequestedRelease(t *testing.T) {
 	served := &domain.Release{ID: "rel_4"}
 	for name, tc := range map[string]struct {
-		pin    string
-		flowID string
-		want   *domain.FlowPinNotServedPayload
+		requested string
+		flowID    string
+		want      *domain.FlowRequestedReleaseNotServedPayload
 	}{
-		"an unserved pin": {"rel_1", "flow_1", &domain.FlowPinNotServedPayload{RequestedRelease: "rel_1", ServedReleaseID: "rel_4"}},
-		"an over-long pin is cut": {strings.Repeat("x", 4096), "flow_1", &domain.FlowPinNotServedPayload{
+		"an unserved requested release": {"rel_1", "flow_1", &domain.FlowRequestedReleaseNotServedPayload{RequestedRelease: "rel_1", ServedReleaseID: "rel_4"}},
+		"an over-long requested release is cut": {strings.Repeat("x", 4096), "flow_1", &domain.FlowRequestedReleaseNotServedPayload{
 			RequestedRelease: strings.Repeat("x", domain.MaxRequestedReleaseLength), ServedReleaseID: "rel_4",
 		}},
-		"no pin":                {"", "flow_1", nil},
-		"a served pin":          {"rel_4", "flow_1", nil},
-		"an attempt of no flow": {"rel_1", "", nil},
+		"no requested release":       {"", "flow_1", nil},
+		"a served requested release": {"rel_4", "flow_1", nil},
+		"an attempt of no flow":      {"rel_1", "", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
@@ -368,7 +368,7 @@ func TestAuthAttemptService_CreateRecordsAnUnservedPin(t *testing.T) {
 			ctx := audit.WithActorSlot(t.Context())
 			audit.BindPublicRequest(ctx, "proj", tc.flowID, "sess_1")
 			ctx = service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
-				Deployment: &domain.Deployment{ID: "dep_4"}, Release: served, Pin: tc.pin,
+				Deployment: &domain.Deployment{ID: "dep_4"}, Release: served, RequestedRelease: tc.requested,
 			})
 			attempt, err := svc.Create(ctx, service.CreateAuthAttemptInput{ProjectID: "proj", FlowID: tc.flowID})
 			require.NoError(t, err)
@@ -381,13 +381,13 @@ func TestAuthAttemptService_CreateRecordsAnUnservedPin(t *testing.T) {
 			}
 			require.Len(t, events, 2)
 			ev := events[1]
-			assert.Equal(t, domain.EventTypeFlowPinNotServed, ev.EventType)
+			assert.Equal(t, domain.EventTypeFlowRequestedReleaseNotServed, ev.EventType)
 			assert.Equal(t, domain.EventCategoryAuth, ev.Category)
 			assert.Equal(t, new("auth_attempt"), ev.EntityType)
 			assert.Equal(t, new(attempt.ID), ev.EntityID)
 			require.NotNil(t, ev.FlowID)
 			assert.Equal(t, "flow_1", *ev.FlowID)
-			var payload domain.FlowPinNotServedPayload
+			var payload domain.FlowRequestedReleaseNotServedPayload
 			require.NoError(t, json.Unmarshal(ev.Payload, &payload))
 			assert.Equal(t, *tc.want, payload)
 		})

@@ -56,11 +56,11 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
-	// PinningKeep is nil when the bundle carries no pinning settings.
-	PinningKeep *int
-	Message     *string
-	GitSHA      *string
-	GitDirty    bool
+	// RetentionKeep is nil when the bundle carries no release retention settings.
+	RetentionKeep *int
+	Message       *string
+	GitSHA        *string
+	GitDirty      bool
 }
 
 type preparedIDP struct {
@@ -99,10 +99,10 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		return nil, domain.ErrReleaseInvalid("the bundle is empty", nil)
 	}
 
-	// Pinning settings are no revision: the release stores them.
-	var pinning *domain.ReleasePinning
-	if input.PinningKeep != nil {
-		if pinning, err = domain.NewReleasePinning(*input.PinningKeep); err != nil {
+	// Release retention settings are no revision: the release stores them.
+	var retention *domain.ReleaseRetention
+	if input.RetentionKeep != nil {
+		if retention, err = domain.NewReleaseRetention(*input.RetentionKeep); err != nil {
 			return nil, err
 		}
 	}
@@ -178,7 +178,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return failures
 		}
 
-		content := domain.ReleaseContent{Pinning: pinning}
+		content := domain.ReleaseContent{Retention: retention}
 		for i, prepared := range preparedSchemas {
 			var schema *domain.JSONSchema
 			var err error

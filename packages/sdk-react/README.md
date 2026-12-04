@@ -167,9 +167,9 @@ For local development you can also skip the proxy and point `proxyPath`
 straight at the backend (cross-origin), e.g. `proxyPath: "http://localhost:8080"`
 (the `zitadel start` local runtime default port).
 
-## Pinning a release
+## Requesting a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on that release for as long as the server still serves the pin. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
 
 `onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 

@@ -201,7 +201,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | ------------------- | -------------------- | ---------------------------- | -------------------------------------------------------------------- |
 | `url`               | `string`             | `ZITADEL_URL` env            | Full URL of the Zitadel auth backend. A trailing slash is ignored.   |
 | `projectSecret`     | `string`             | `ZITADEL_PROJECT_SECRET` env | Project secret, sent as the bearer on the handoff exchange only           |
-| `release`           | `string`             | `ZITADEL_RELEASE` env | The release a flow start the browser sent without `X-Zitadel-Release` is pinned to; a pin the browser sent wins |
+| `release`           | `string`             | `ZITADEL_RELEASE` env | The release requested for a flow start the browser sent without `X-Zitadel-Release`; a release the browser requested wins |
 | `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID` env | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts |
 | `proxyPath`         | `string`             | `"/__nextgen"`               | Path prefix proxied to the auth backend                              |
 | `protectedRoutes`   | `string[]`           | `[]`                         | Paths requiring a valid session. Trailing `*` matches sub-paths      |
@@ -216,11 +216,11 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 
 A signed-out request for a protected route is redirected with an absolute URL on the origin of the request, such as `https://app.example.com/login?next=%2Fadmin`. The proxy forwards a client's `x-forwarded-host` and `x-forwarded-proto` unchanged and sets them from the request only when the client sent none. It cannot tell a trusted CDN or load balancer from a client, and the server builds the OAuth issuer and the `Secure` decision for session cookies from those headers, so strip them at the edge when clients can reach the app directly.
 
-## Pinning a release
+## Requesting a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on that release for as long as the server still serves the pin. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
 
-The proxy pins a flow start the browser sent unpinned to the `release` option, else `ZITADEL_RELEASE`.
+For a flow start the browser sent without a requested release, the proxy requests the `release` option, else `ZITADEL_RELEASE`.
 
 `onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 

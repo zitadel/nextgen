@@ -17,6 +17,6 @@ export function abbreviate(hash: string): string {
  * @param releaseId - The release id, already escaped for the terminal.
  * @returns The line.
  */
-export function pinLine(releaseId: string): string {
-  return `To pin a build to this release, set its release variable to ${releaseId}`;
+export function releaseVariableLine(releaseId: string): string {
+  return `To keep a build on this release, set its release variable to ${releaseId}`;
 }

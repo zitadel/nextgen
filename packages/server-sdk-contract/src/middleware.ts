@@ -1545,24 +1545,24 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(calls[0]?.headers.get("x-zitadel-login-path")).toBe("/signin");
     });
 
-    describe("pinning a flow start to the release the app was built against", () => {
-      const PINNED = { ...PROXY, release: "rel_server_build" };
+    describe("requesting the release the app was built against on a flow start", () => {
+      const REQUESTING = { ...PROXY, release: "rel_server_build" };
 
-      it("pins a flow start the browser sent without a pin", async () => {
+      it("requests a release on a flow start the browser sent without one", async () => {
         const calls = captureFetch();
 
-        await serve(`${ORIGIN}/__nextgen/api/v1/flows`, { method: "POST" }, PINNED);
+        await serve(`${ORIGIN}/__nextgen/api/v1/flows`, { method: "POST" }, REQUESTING);
 
         expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_server_build");
       });
 
-      it("keeps the pin the browser sent", async () => {
+      it("keeps the release the browser requested", async () => {
         const calls = captureFetch();
 
         await serve(
           `${ORIGIN}/__nextgen/flows`,
           { method: "POST", headers: { "x-zitadel-release": "rel_tab_build" } },
-          PINNED,
+          REQUESTING,
         );
 
         expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_tab_build");
@@ -1572,10 +1572,10 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         ["GET", "/__nextgen/api/v1/flows/flow_1"],
         ["POST", "/__nextgen/api/v1/flows/flow_1/submit"],
         ["POST", "/__nextgen/api/v1/sessions/exchange"],
-      ])("pins no other call: %s %s", async (method, path) => {
+      ])("requests no release on another call: %s %s", async (method, path) => {
         const calls = captureFetch();
 
-        await serve(`${ORIGIN}${path}`, { method }, PINNED);
+        await serve(`${ORIGIN}${path}`, { method }, REQUESTING);
 
         expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
       });
@@ -1589,7 +1589,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_from_env");
       });
 
-      it("pins nothing for a blank release", async () => {
+      it("requests nothing for a blank release", async () => {
         const calls = captureFetch();
 
         await serve(
@@ -1601,7 +1601,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
       });
 
-      it("proxies the flow start unpinned, with a warning, for a release no header can carry", async () => {
+      it("proxies the flow start without a requested release, with a warning, for a release no header can carry", async () => {
         const calls = captureFetch();
         const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
@@ -1616,7 +1616,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         expect(warn).toHaveBeenCalledOnce();
       });
 
-      it("pins nothing without a release", async () => {
+      it("requests nothing without a release", async () => {
         const calls = captureFetch();
         vi.stubEnv("ZITADEL_RELEASE", "");
 
