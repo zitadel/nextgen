@@ -63,7 +63,7 @@ With Next.js, `configureZitadel()` reads `NEXT_PUBLIC_ZITADEL_RELEASE`, so the p
 set -e
 deploy="$(npx @zitadel/cli@latest deploy --non-interactive --json -m "<why this release changes>")"
 release="$(printf '%s' "$deploy" | jq -er '.data.release_id | select(. != null and . != "")')"
-NEXT_PUBLIC_ZITADEL_RELEASE="$release" next build
+NEXT_PUBLIC_ZITADEL_RELEASE="$release" npx next build
 ```
 
 A failed deploy exits non-zero with an error envelope that has no `data`, so `set -e` stops the script before the build. `jq -e` stops it too if the envelope holds no release ID.
