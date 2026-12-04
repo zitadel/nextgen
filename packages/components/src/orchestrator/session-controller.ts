@@ -143,6 +143,9 @@ export class SessionController implements ReactiveController {
    * Revokes the session in the host's project with credentials; the server
    * clears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves
    * `true` on success; on failure sets `errorMessage` and resolves `false`.
+   * It resolves `false` too when the widget left the page, or was moved in the
+   * DOM, before the revoke answered or the `zitadel-signout` listeners finished,
+   * so the caller navigates only from the lifetime that signed out.
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
@@ -174,13 +177,17 @@ export class SessionController implements ReactiveController {
     this.loading = false;
     this.host.requestUpdate();
     onRevoked?.();
-    await emit(
-      this.host,
-      "zitadel-signout",
-      { display: this.display, identifier: this.identifier },
-      { waitForListeners: true },
+    // Tracked as work: a listener whose wait spans a move must not let the widget navigate in its
+    // next lifetime. The move's resume reads the identity again, which finds the session gone.
+    const waited = await this.work.run(() =>
+      emit(
+        this.host,
+        "zitadel-signout",
+        { display: this.display, identifier: this.identifier },
+        { waitForListeners: true },
+      ),
     );
-    return true;
+    return waited.current;
   }
 
   /**

@@ -1163,9 +1163,10 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Redoes the flow request a move in the DOM aborted. Before any step rendered the flow starts
-   * again; after one, the step is read afresh, since the aborted request may or may not have
-   * reached the server. A preview makes no flow requests to redo.
+   * Redoes the flow request a move in the DOM aborted. Before any step rendered, or while a
+   * replacement flow was starting, the flow starts again; otherwise the step is read afresh, since
+   * the aborted request may or may not have reached the server. A finished sign-in has nothing to
+   * redo, and a preview makes no flow requests to redo.
    *
    * @returns Once the step is shown again or the failure is reported.
    */
@@ -1173,11 +1174,18 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!this.hasUpdated) {
       return;
     }
-    if (!this.response) {
+    // A flow the server refused keeps refusing a read, and a second refusal would end the restart
+    // in a startup error, so the replacement is started again instead.
+    if (!this.response || this.restarting) {
       await this.startFlow();
       return;
     }
     if (this.preview) {
+      return;
+    }
+    // The completion runs parked, so a move never interrupts it, and the server answers a read of
+    // a finished flow with 410: there is nothing to read again.
+    if (this.response.step.complete) {
       return;
     }
     const { id } = this.response;
@@ -1425,13 +1433,17 @@ export class ZitadelLogin extends ZitadelSurface {
    *
    * `zitadel-flow-complete` is always emitted so hosts with custom post-sign-in
    * flows can handle the handoff themselves when `post-sign-in-url` is omitted.
+   *
+   * @param response - The terminal step to act on.
+   * @returns Once the browser was sent on, or the completion stopped.
    */
   private async maybeCompleteFlow(response: CreateFlow201): Promise<void> {
     const behavior = response.step.complete;
     if (!behavior) return;
 
-    // Tracked as work, so a removal while listeners run drops the navigation and a move redoes it.
-    const waited = await this.work.run(() =>
+    // Parked, so a removal while listeners run drops the navigation and a move carries on with it
+    // once the element is back, without announcing the completion twice.
+    const waited = await this.work.runParked(() =>
       emit(
         this,
         "zitadel-flow-complete",
@@ -1474,12 +1486,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * it carries there, is good only once the session holds the sign-in. A
    * failed exchange is reported and the browser stays. `target` is read after
    * the exchange.
+   *
+   * The handoff is single-use and the server refuses a spent one like an unknown one, so the
+   * exchange runs parked: a move in the DOM does not abort it, and its answer is acted on once the
+   * element is back.
+   *
+   * @param handoffToken - The single-use token the terminal step carries.
+   * @param target - Returns where to send the browser once the session holds the sign-in.
+   * @returns Once the browser was sent on, or the failure is reported.
    */
   private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
     this.loading = true;
     let current = true;
     try {
-      const outcome = await this.work.run((signal) => {
+      const outcome = await this.work.runParked((signal) => {
         const { project: cfg, client } = resolveApi(
           this.project,
           this.projectAttrs,
@@ -2087,7 +2107,11 @@ export class ZitadelLogin extends ZitadelSurface {
       }
       this.signupCeremony = ceremony;
     };
-    const done = prepare()
+    // Registered as work, so a move in the DOM that stops the check redoes it: the move's resume
+    // reads the step again, and applying it prepares afresh.
+    const done = this.work
+      .run(() => prepare())
+      .then(() => undefined)
       .catch(async (error: unknown) => {
         if (signal.aborted) {
           return;
@@ -2122,7 +2146,7 @@ export class ZitadelLogin extends ZitadelSurface {
     this.submitted = new Promise((resolve) => (settle = resolve));
     // From the step GET to the solved proof: a failure there keeps the form.
     let checking = false;
-    // False once the answer is dropped: the element left the page.
+    // False once the answer is dropped: a newer flow request superseded it.
     let current = true;
     try {
       // Only send field values the current step defines. `formValues` carries
@@ -2148,14 +2172,16 @@ export class ZitadelLogin extends ZitadelSurface {
       const signingUp =
         shown.step.actions.find((a) => a.name === body.action)?.kind === "submit" ||
         challengeResponse?.method === "passkey_register";
-      const outcome = await this.work.run(async (signal) => {
+      // Parked: a submit is not idempotent, so a move in the DOM must not abort it. Its answer is
+      // applied once the element is back; a removed element never applies it.
+      const outcome = await this.work.runParked(async (signal) => {
         const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
         if (!signingUp || !shown.step.gates.signup_pow) {
           return apiSubmitStep(client, id, body, signal);
         }
         const controller = new AbortController();
         this.signupSolve = controller;
-        // A back gesture stops the check through `signupSolve`; leaving the page through `signal`.
+        // A back gesture stops the check through `signupSolve`; a newer flow request through `signal`.
         const stop = AbortSignal.any([controller.signal, signal]);
         checking = true;
         let prepared: string | undefined;

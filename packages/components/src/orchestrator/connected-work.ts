@@ -37,6 +37,12 @@ export class ConnectedWork implements ReactiveController {
 
   private interrupted = false;
 
+  // Resolved while the host is connected; a disconnect replaces it with one the next connect
+  // resolves, which is what a parked answer waits on.
+  private connected: Promise<void> = Promise.resolve();
+
+  private reconnect: () => void = () => {};
+
   /**
    * Registers the controller with its host.
    *
@@ -68,6 +74,7 @@ export class ConnectedWork implements ReactiveController {
     if (this.lifetime.signal.aborted) {
       this.lifetime = new AbortController();
     }
+    this.reconnect();
     if (this.interrupted) {
       this.interrupted = false;
       this.onResume?.();
@@ -75,7 +82,8 @@ export class ConnectedWork implements ReactiveController {
   }
 
   /**
-   * Aborts every request of the ending lifetime.
+   * Aborts every request of the ending lifetime, and parks the answers of parked runs until the
+   * host connects again.
    *
    * @returns Nothing.
    */
@@ -83,8 +91,12 @@ export class ConnectedWork implements ReactiveController {
     if (this.pending > 0) {
       this.interrupted = true;
     }
+    // `latest` is kept across the disconnect: a parked run of a key must still lose to a newer run
+    // of it, and a lifetime-bound run's entry goes once its run settles.
     this.lifetime.abort();
-    this.latest.clear();
+    this.connected = new Promise((resolve) => {
+      this.reconnect = resolve;
+    });
   }
 
   /**
@@ -126,6 +138,59 @@ export class ConnectedWork implements ReactiveController {
       throw error;
     } finally {
       this.pending -= 1;
+      if (key !== undefined && this.latest.get(key) === own) {
+        this.latest.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Runs one asynchronous step that a move in the DOM must not abort, such as a request the server
+   * may already have acted on and that cannot be sent twice.
+   *
+   * The step's signal aborts only when a newer run of the same `key` starts, never when the host
+   * disconnects, so the request reaches its answer. An answer that arrives while the host is off
+   * the page is parked until the host connects again, and then handed back as current in the new
+   * lifetime; for a host that never comes back the returned promise never settles, so a removed
+   * widget never acts on it. A parked run is not interrupted work: the host's `onResume` does not
+   * run for it.
+   *
+   * @param work - The step to run; it should pass the signal to every request it makes.
+   * @param key - Names the kind of work, so the newest run of the kind wins.
+   * @returns The step's value once the host is on the page, or a stale outcome when a newer run of
+   *   the key superseded it.
+   * @throws {unknown} What the step rejected with, once the host is on the page, when a newer run
+   *   did not supersede it.
+   */
+  async runParked<T>(
+    work: (signal: AbortSignal) => Promise<T>,
+    key?: string,
+  ): Promise<WorkOutcome<T>> {
+    const own = new AbortController();
+    if (key !== undefined) {
+      this.latest.get(key)?.abort();
+      this.latest.set(key, own);
+    }
+    try {
+      let settled:
+        | { readonly failed: false; readonly value: T }
+        | { readonly failed: true; readonly error: unknown };
+      try {
+        settled = { failed: false, value: await work(own.signal) };
+      } catch (error) {
+        settled = { failed: true, error };
+      }
+      while (this.lifetime.signal.aborted && !own.signal.aborted) {
+        await this.connected;
+      }
+      if (own.signal.aborted) {
+        return STALE;
+      }
+      if (settled.failed) {
+        throw settled.error;
+      }
+      return { current: true, value: settled.value };
+    } finally {
       if (key !== undefined && this.latest.get(key) === own) {
         this.latest.delete(key);
       }

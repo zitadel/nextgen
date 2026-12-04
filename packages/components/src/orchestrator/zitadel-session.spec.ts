@@ -560,6 +560,38 @@ describe("<zitadel-session>", () => {
 
       expect(element.shadowRoot?.querySelector(".identity") ?? null).toBeNull();
     });
+
+    it("neither navigates nor keeps the identity when moved in the DOM while a zitadel-signout listener worked", async () => {
+      const loc = stubLocation();
+      const element = mount();
+      element.postSignOutUrl = "https://app.test/login";
+      await flush(element);
+      let finish = () => {};
+      element.addEventListener("zitadel-signout", (event) => {
+        const { detail } = event as CustomEvent<{ waitUntil: (work: Promise<unknown>) => void }>;
+        detail.waitUntil(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+      });
+      const signedOut = new Promise((resolve) => {
+        element.addEventListener("zitadel-signout", resolve, { once: true });
+      });
+
+      activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+      await signedOut;
+      element.remove();
+      host.appendChild(element);
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 64));
+      await flush(element);
+
+      expect({
+        navigated: loc.current,
+        identity: element.shadowRoot?.querySelector(".identity") ?? null,
+      }).toStrictEqual({ navigated: "", identity: null });
+    });
   });
 });
 

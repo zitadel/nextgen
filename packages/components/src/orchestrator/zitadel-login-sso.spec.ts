@@ -315,6 +315,7 @@ describe("<zitadel-login> with identity providers", () => {
       element.remove();
       finish();
       await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(assign).not.toHaveBeenCalled();
       host.appendChild(element);
       await vi.waitFor(() => expect(assign).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -395,7 +396,6 @@ describe("<zitadel-login> with identity providers", () => {
       },
       redirect_uri: "https://rp.example.invalid/cb?code=abc",
     };
-    server.use(http.get("*/flows/flow_terminal", () => HttpResponse.json(terminal)));
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = testProject;
@@ -426,6 +426,7 @@ describe("<zitadel-login> with identity providers", () => {
       element.remove();
       finish();
       await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(assign).not.toHaveBeenCalled();
       host.appendChild(element);
       await vi.waitFor(() => expect(assign).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -632,6 +633,41 @@ describe("<zitadel-login> with identity providers", () => {
 
       expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
+    });
+
+    it("starts the replacement flow again when moved in the DOM while it was starting", async () => {
+      const element = await mountLogin();
+      server.use(
+        http.post("*/flows/:id/submit", restartRequired, { once: true }),
+        http.get("*/flows/:id", restartRequired),
+      );
+      let release = () => {};
+      mock.delayNextFlowStartUntil(
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+      await waitFor(
+        () => mock.getCaptured().filter((r) => r.kind === "createFlow").length === 2 || null,
+      );
+
+      element.remove();
+      host.appendChild(element);
+      release();
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+          ? true
+          : null,
+      );
+
+      expect(element.shadowRoot?.querySelector("zl-field")).not.toBeNull();
     });
 
     it("does not carry typed values into the replacement flow", async () => {

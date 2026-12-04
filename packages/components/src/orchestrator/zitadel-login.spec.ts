@@ -182,6 +182,21 @@ function holdNextFlowStart(): Held {
 }
 
 /**
+ * Holds the mock's next handoff exchange until released.
+ *
+ * @returns The handle that releases it.
+ */
+function holdNextExchange(): Held {
+  let release = () => {};
+  mock.delayNextExchangeUntil(
+    new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  );
+  return { release: () => release() };
+}
+
+/**
  * Counts the submits the mock received.
  *
  * @returns How many flow submits reached the mock.
@@ -1017,7 +1032,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     );
   });
 
-  it("reads the step again and moves focus into it when moved in the DOM during a submit", async () => {
+  it("applies the answer of a submit a move in the DOM interrupted and moves focus into its step", async () => {
     const element = await mount(host);
     const released = holdNextSubmit();
     type(element, "email", "alice@acme.com");
@@ -1075,6 +1090,50 @@ describe("<zitadel-login> against the typed Flow API", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(visited).toStrictEqual([]);
+  });
+
+  it("finishes the sign-in when moved in the DOM while the submit that completes it was in flight", async () => {
+    const visited = recordNavigations();
+    const element = await mount(host);
+    element.postSignInUrl = "/admin";
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
+    type(element, PASSWORD_FIELD, "hunter2");
+    const released = holdNextSubmit();
+    submit(element);
+    await waitFor(() => submitsCaptured() === 2 || null);
+
+    element.remove();
+    released.release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    host.appendChild(element);
+
+    await waitFor(() => visited.length > 0 || null);
+    expect(visited).toStrictEqual(["/admin"]);
+  });
+
+  it("finishes the sign-in when moved in the DOM while the handoff exchange was in flight", async () => {
+    const visited = recordNavigations();
+    const element = await mount(host);
+    element.postSignInUrl = "/admin";
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
+    type(element, PASSWORD_FIELD, "hunter2");
+    const exchange = holdNextExchange();
+    submit(element);
+    await waitFor(() => mock.getCaptured().some((r) => r.kind === "exchangeHandoff") || null);
+
+    element.remove();
+    host.appendChild(element);
+    exchange.release();
+
+    await waitFor(() => visited.length > 0 || null);
+    expect({
+      visited,
+      exchanges: mock.getCaptured().filter((r) => r.kind === "exchangeHandoff").length,
+    }).toStrictEqual({ visited: ["/admin"], exchanges: 1 });
   });
 
   it("applies what changed while detached when attached again", async () => {
@@ -2577,6 +2636,25 @@ describe("<zitadel-login> against the typed Flow API", () => {
         // Nothing stands between the ceremony and the attestation that can fail.
         expect(stepGets()).toBe(gets);
         expect(webauthn.create).toHaveBeenCalledTimes(1);
+      } finally {
+        webauthn.restore();
+        clearPasskey();
+      }
+    });
+
+    it("prepares a passkey sign-up's check again when moved in the DOM while it ran", async () => {
+      applyPasskey(true);
+      const webauthn = holdWebAuthn();
+      try {
+        const element = await mount(host);
+        const release = holdNextStepGet();
+        await startPasskeySignup(element, webauthn);
+
+        element.remove();
+        host.appendChild(element);
+        release();
+
+        await waitFor(() => (proofReady(element) ? true : null));
       } finally {
         webauthn.restore();
         clearPasskey();

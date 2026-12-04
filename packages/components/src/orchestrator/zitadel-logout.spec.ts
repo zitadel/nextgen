@@ -438,6 +438,39 @@ describe("<zitadel-logout>", () => {
     expect(window.location.href).toBe("");
   });
 
+  it("does not navigate when moved in the DOM while a zitadel-signout listener worked", async () => {
+    signIn({ display: "Alice", identifier: "alice@acme.com" });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/done";
+    await flush(element);
+    let finish = () => {};
+    element.addEventListener("zitadel-signout", (event) => {
+      const { detail } = event as CustomEvent<{ waitUntil: (work: Promise<unknown>) => void }>;
+      detail.waitUntil(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+    });
+    const signedOut = nextEvent(element, "zitadel-signout");
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await signedOut;
+    element.remove();
+    host.appendChild(element);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 64));
+
+    expect(window.location.href).toBe("");
+  });
+
   it("navigates to post-sign-out-url after successful revoke", async () => {
     signIn({ display: "Alice", identifier: "alice@acme.com" });
     Object.defineProperty(window, "location", {

@@ -7544,6 +7544,22 @@
             },
             {
               "kind": "field",
+              "name": "connected",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "reconnect",
+              "type": {
+                "text": "() => void"
+              },
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
               "name": "signal",
               "type": {
                 "text": "AbortSignal"
@@ -7574,7 +7590,7 @@
                   "text": ""
                 }
               },
-              "description": "Aborts every request of the ending lifetime."
+              "description": "Aborts every request of the ending lifetime, and parks the answers of parked runs until the\nhost connects again."
             },
             {
               "kind": "method",
@@ -7602,6 +7618,33 @@
                 }
               ],
               "description": "Runs one asynchronous step bound to the host's lifetime.\n\nThe step receives a signal that aborts when the host disconnects and, with a `key`, when a\nnewer run of the same key starts. A step that rejects because that signal aborted settles as\nstale instead of rejecting, so an aborted request never reaches the host's error handling."
+            },
+            {
+              "kind": "method",
+              "name": "runParked",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "work",
+                  "type": {
+                    "text": "(signal: AbortSignal) => Promise<T>"
+                  },
+                  "description": "The step to run; it should pass the signal to every request it makes."
+                },
+                {
+                  "name": "key",
+                  "optional": true,
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "Names the kind of work, so the newest run of the kind wins."
+                }
+              ],
+              "description": "Runs one asynchronous step that a move in the DOM must not abort, such as a request the server\nmay already have acted on and that cannot be sent twice.\n\nThe step's signal aborts only when a newer run of the same `key` starts, never when the host\ndisconnects, so the request reaches its answer. An answer that arrives while the host is off\nthe page is parked until the host connects again, and then handed back as current in the new\nlifetime; for a host that never comes back the returned promise never settles, so a removed\nwidget never acts on it. A parked run is not interrupted work: the host's `onResume` does not\nrun for it."
             },
             {
               "kind": "method",
@@ -9628,7 +9671,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt resolves `false` too when the widget left the page, or was moved in the\nDOM, before the revoke answered or the `zitadel-signout` listeners finished,\nso the caller navigates only from the lifetime that signed out.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -10935,7 +10978,7 @@
                   "text": ""
                 }
               },
-              "description": "Redoes the flow request a move in the DOM aborted. Before any step rendered the flow starts\nagain; after one, the step is read afresh, since the aborted request may or may not have\nreached the server. A preview makes no flow requests to redo."
+              "description": "Redoes the flow request a move in the DOM aborted. Before any step rendered, or while a\nreplacement flow was starting, the flow starts again; otherwise the step is read afresh, since\nthe aborted request may or may not have reached the server. A finished sign-in has nothing to\nredo, and a preview makes no flow requests to redo."
             },
             {
               "kind": "method",
@@ -11049,7 +11092,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -11057,7 +11100,8 @@
                   "name": "response",
                   "type": {
                     "text": "CreateFlow201"
-                  }
+                  },
+                  "description": "The terminal step to act on."
                 }
               ],
               "description": "Acts on terminal flow steps. The wire surfaces two kinds of completion:\n\n- `step.complete === \"redirect\"` — navigate the browser to\n  `response.redirect_uri` (OIDC/SAML `auth_request_id` resolved). This\n  takes precedence over `post-sign-in-url`.\n- `step.complete === \"show\"` — when `post-sign-in-url` is set, exchange\n  the `handoff_token` for a session cookie and navigate to\n  postSignInTarget.\n\n`zitadel-flow-complete` is always emitted so hosts with custom post-sign-in\nflows can handle the handoff themselves when `post-sign-in-url` is omitted."
@@ -11068,7 +11112,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -11076,16 +11120,18 @@
                   "name": "handoffToken",
                   "type": {
                     "text": "string"
-                  }
+                  },
+                  "description": "The single-use token the terminal step carries."
                 },
                 {
                   "name": "target",
                   "type": {
                     "text": "() => string"
-                  }
+                  },
+                  "description": "Returns where to send the browser once the session holds the sign-in."
                 }
               ],
-              "description": "Exchanges the handoff for the session, then sends the browser to\n`target`: always in that order, since the page it lands on, or the code\nit carries there, is good only once the session holds the sign-in. A\nfailed exchange is reported and the browser stays. `target` is read after\nthe exchange."
+              "description": "Exchanges the handoff for the session, then sends the browser to\n`target`: always in that order, since the page it lands on, or the code\nit carries there, is good only once the session holds the sign-in. A\nfailed exchange is reported and the browser stays. `target` is read after\nthe exchange.\n\nThe handoff is single-use and the server refuses a spent one like an unknown one, so the\nexchange runs parked: a move in the DOM does not abort it, and its answer is acted on once the\nelement is back."
             },
             {
               "kind": "method",

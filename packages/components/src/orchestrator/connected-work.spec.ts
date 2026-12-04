@@ -196,6 +196,76 @@ describe("ConnectedWork", () => {
     expect(outcome).toStrictEqual({ current: true, value: false });
   });
 
+  it("hands a parked answer that settled off the page back as current once the host is attached again", async () => {
+    const host = attach();
+    let held: Held<string> | undefined;
+    let settled = false;
+    const running = host.work
+      .runParked((signal) => {
+        held = hold<string>(signal);
+        return held.answer;
+      }, "flow")
+      .finally(() => {
+        settled = true;
+      });
+
+    host.remove();
+    held?.release("answer");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const settledOffPage = settled;
+    document.body.appendChild(host);
+
+    expect({ outcome: await running, settledOffPage, resumes: host.resumes }).toStrictEqual({
+      outcome: { current: true, value: "answer" },
+      settledOffPage: false,
+      resumes: 0,
+    });
+  });
+
+  it("never settles a parked answer for a host that stays removed", async () => {
+    const host = attach();
+    let settled = false;
+    void host.work
+      .runParked(async () => "answer")
+      .finally(() => {
+        settled = true;
+      });
+
+    host.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(settled).toBe(false);
+  });
+
+  it("rethrows a parked failure once the host is attached again", async () => {
+    const host = attach();
+    const running = host.work.runParked(async () => {
+      throw new TypeError("refused");
+    });
+
+    host.remove();
+    document.body.appendChild(host);
+
+    await expect(running).rejects.toThrow("refused");
+  });
+
+  it("lets a newer run of the kind win over a parked one", async () => {
+    const host = attach();
+    let held: Held<string> | undefined;
+    const parked = host.work.runParked((signal) => {
+      held = hold<string>(signal);
+      return held.answer;
+    }, "flow");
+
+    const newer = host.work.run(async () => "newer", "flow");
+    held?.release("parked");
+
+    await expect(Promise.all([parked, newer])).resolves.toStrictEqual([
+      { current: false },
+      { current: true, value: "newer" },
+    ]);
+  });
+
   it("navigates while the host is on the page", () => {
     const host = attach();
     const visited: string[] = [];
