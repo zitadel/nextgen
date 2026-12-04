@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -727,7 +728,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// CockroachDB POC: the sign-in path latency probe (crdb_probe.go).
 	if os.Getenv("ZITADEL_CRDB_PROBE") != "" {
-		mounts = append(mounts, mountCRDBProbe(pool, serviceDBPool))
+		mounts = append(mounts, mountCRDBProbe(pool, serviceDBPool, cfg.Server.PublicBase))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -743,7 +744,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
-		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), middleware.WithRegionForward(telemetry.TracerProvider(), telemetry.TextMapPropagator())(mux)),
+		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), middleware.WithRegionForward(regionForwardConfig(telemetry.TracerProvider(), telemetry.TextMapPropagator(), cfg.Server.PublicBase, apiServers))(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -1466,6 +1467,58 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 		}
 		return nil
 	}
+}
+
+// regionForwardConfig configures region forwarding: the operation of a
+// request comes from the API's routers, read-only from the API document's
+// x-zitadel-read-only, and a hop goes only to the public base's origin.
+func regionForwardConfig(provider trace.TracerProvider, propagator propagation.TextMapPropagator, publicBase string, servers api.Servers) middleware.RegionForwardConfig {
+	readOnly := readOnlyOperations()
+	return middleware.RegionForwardConfig{
+		Provider:   provider,
+		Propagator: propagator,
+		Origins:    []string{publicBase},
+		Route: func(method string, u *url.URL) (middleware.RegionRoute, bool) {
+			for _, s := range []api.Router{servers.API, servers.Root} {
+				if s == nil {
+					continue
+				}
+				if rt, ok := s.FindPath(method, u); ok {
+					return middleware.RegionRoute{
+						Pattern:     rt.PathPattern(),
+						OperationID: rt.OperationID(),
+						ReadOnly:    readOnly[rt.OperationID()],
+					}, true
+				}
+			}
+			return middleware.RegionRoute{}, false
+		},
+	}
+}
+
+// readOnlyOperations are the ids of the operations the API document marks
+// x-zitadel-read-only: reads sent as POST, such as the query operations.
+func readOnlyOperations() map[string]bool {
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	out := map[string]bool{}
+	if err := json.NewDecoder(openapibundled.Reader()).Decode(&doc); err != nil {
+		slog.Error("region forwarding: read the API document", slog.Any("err", err))
+		return out
+	}
+	for _, item := range doc.Paths {
+		for _, raw := range item {
+			var op struct {
+				OperationID string `json:"operationId"`
+				ReadOnly    bool   `json:"x-zitadel-read-only"`
+			}
+			if json.Unmarshal(raw, &op) == nil && op.ReadOnly {
+				out[op.OperationID] = true
+			}
+		}
+	}
+	return out
 }
 
 // withTracing is the edge of the server's handler chain: what an incoming

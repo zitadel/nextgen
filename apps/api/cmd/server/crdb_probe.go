@@ -80,8 +80,9 @@ type crdbProbeFollowerRead struct {
 	Error   string   `json:"error,omitempty"`
 }
 
-func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
-	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, _ api.Servers) error {
+func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMount {
+	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		forward := middleware.WithRegionForward(regionForwardConfig(otel.GetTracerProvider(), otel.GetTextMapPropagator(), publicBase, servers))
 		mux.Handle(crdbProbePath, observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if home, ok := r.URL.Query()["create_project_in"]; ok {
 				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
@@ -97,7 +98,7 @@ func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
 				defer cancel()
 				res := map[string]map[string]any{}
 				for _, home := range strings.Split(homes, ",") {
-					res[home] = probeCRDBExchange(ctx, mux, db.Statements(), r, home, 3)
+					res[home] = probeCRDBExchange(ctx, forward(mux), db.Statements(), r, home, 3)
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Cache-Control", "no-store")
@@ -542,10 +543,9 @@ func createCRDBProbeProject(ctx context.Context, mux *http.ServeMux, pool databa
 // for a project homed in home, as the login UI calls it: it creates the
 // project through the API, then per round makes a completed, handed-off
 // auth attempt and exchanges its handoff token, timing the API call.
-func probeCRDBExchange(ctx context.Context, mux *http.ServeMux, stmts service.AllStatements, r *http.Request, home string, rounds int) map[string]any {
+func probeCRDBExchange(ctx context.Context, forwarded http.Handler, stmts service.AllStatements, r *http.Request, home string, rounds int) map[string]any {
 	out := map[string]any{"function_region": os.Getenv("VERCEL_REGION")}
 	// The exchange goes through region forwarding as a real request would.
-	forwarded := middleware.WithRegionForward(otel.GetTracerProvider(), otel.GetTextMapPropagator())(mux)
 	var servedBy []string
 	defer func() { out["served by"] = servedBy }()
 	if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() {

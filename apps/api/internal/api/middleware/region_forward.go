@@ -2,22 +2,29 @@ package middleware
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
+	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
 
 	zhttputil "github.com/zitadel/nextgen/internal/httputil"
@@ -37,6 +44,10 @@ import (
 // Vercel a rewrite to a region-pinned service). A forwarded request carries
 // a signed hop header: it is never forwarded again, and only a valid
 // signature makes the receiver trust the client IP it names.
+//
+// Every request's server span says how its region was decided: the region
+// that served it, the project's home region and where that came from, and
+// the decision (zitadel.region.decision), one of the decision* values.
 const (
 	// RegionHeader names the region code a request is to be served in.
 	RegionHeader = "X-Zitadel-Region"
@@ -53,44 +64,128 @@ const (
 	// "Protection Bypass for Automation" is on; the hop needs it on a
 	// protected preview.
 	vercelBypassEnv = "VERCEL_AUTOMATION_BYPASS_SECRET"
+	// regionServersEnv maps Vercel regions to region codes ("fra1=E,iad1=N"):
+	// the codes with a server pinned in their region.
+	regionServersEnv = "ZITADEL_ID_REGIONS"
 
 	hopMaxAge      = time.Minute
 	maxForwardBody = 4 << 20
+	// hopHeaderTimeout bounds the wait for the home server's answer, under
+	// the server's own 30 s write timeout.
+	hopHeaderTimeout = 25 * time.Second
+)
+
+// The decisions a request's region can end in.
+const (
+	decisionForward       = "forward"
+	decisionLocalHome     = "local:home"        // the project is homed here
+	decisionLocalRead     = "local:read"        // a read, or an operation the API marks read-only
+	decisionLocalNoProj   = "local:no_project"  // the request names no project
+	decisionLocalHop      = "local:hop"         // forwarded here; never forwarded again
+	decisionLocalBadHop   = "local:invalid_hop" // a hop header whose signature does not hold
+	decisionLocalOff      = "local:off"         // forwarding is off on this server
+	decisionLocalNoRoute  = "local:no_route"    // no API operation takes the request
+	decisionLocalNoServer = "local:no_server"   // no server is pinned in the home region
+	decisionLocalOrigin   = "local:origin"      // the request's origin is not this deployment's
+	decisionLocalBody     = "local:body"        // the body is too large to replay
+	decisionLocalFallback = "local:fallback"    // the hop was refused before the request was sent
+	decisionFailed        = "failed"            // the hop failed after the request was sent
+)
+
+// Span attributes of the region decision.
+const (
+	attrRegionServed      = attribute.Key("zitadel.region.served")
+	attrRegionHome        = attribute.Key("zitadel.region.home")
+	attrRegionHomeSource  = attribute.Key("zitadel.region.home_source")
+	attrRegionDecision    = attribute.Key("zitadel.region.decision")
+	attrRegionForwarded   = attribute.Key("zitadel.region.forwarded")
+	attrRegionForwardedTo = attribute.Key("zitadel.region.forwarded_to")
+	attrRegionFrom        = attribute.Key("zitadel.region.forwarded_from")
+	attrRegionHopValid    = attribute.Key("zitadel.region.hop_valid")
 )
 
 // routedIDPrefixes are the ids whose region code names the project's home
 // region, so a path that carries one can be routed by it.
 var routedIDPrefixes = []string{"proj_", "user_", "sess_", "att_", "flow_", "inv_", "authreq_"}
 
+// RegionRoute is the API operation a request is for, as the forwarding side
+// names it before the home server's router does.
+type RegionRoute struct {
+	// Pattern is the operation's path template without the API prefix, such
+	// as /projects/{project_id}.
+	Pattern string
+	// OperationID is the operation's id in the API document.
+	OperationID string
+	// ReadOnly says the operation only reads, whatever its method
+	// (x-zitadel-read-only): it stays where it lands.
+	ReadOnly bool
+}
+
+// RegionForwardConfig configures [WithRegionForward].
+type RegionForwardConfig struct {
+	Provider   trace.TracerProvider
+	Propagator propagation.TextMapPropagator
+	// Route returns the operation that takes a request; a request without
+	// one is never forwarded.
+	Route func(method string, u *url.URL) (RegionRoute, bool)
+	// Origins are the origins a request may arrive at to be forwarded, such
+	// as the deployment's public base. The hop goes to the request's own
+	// origin, so any other origin stays local. On Vercel the deployment's own
+	// hostnames are added.
+	Origins []string
+}
+
 type regionForwarder struct {
 	local      string
+	enabled    bool
 	secret     []byte
 	bypass     string
+	servers    []string
+	origins    []string
+	route      func(method string, u *url.URL) (RegionRoute, bool)
 	propagator propagation.TextMapPropagator
 	tracer     trace.Tracer
 	transport  http.RoundTripper
 }
 
-// WithRegionForward returns the forwarding middleware, or the identity when
-// forwarding is off: ZITADEL_REGION_FORWARD unset, no regions configured, or
-// no region code for this server. ZITADEL_REGION_FORWARD_SECRET signs hops.
-func WithRegionForward(provider trace.TracerProvider, propagator propagation.TextMapPropagator) func(http.Handler) http.Handler {
+// WithRegionForward returns the region middleware: it records each request's
+// region decision on its server span, and forwards a write to its project's
+// home region when forwarding is on (ZITADEL_REGION_FORWARD set, a secret in
+// ZITADEL_REGION_FORWARD_SECRET to sign hops). Without regions or without a
+// region code for this server it returns the identity.
+func WithRegionForward(cfg RegionForwardConfig) func(http.Handler) http.Handler {
 	local := localRegionCode()
-	if os.Getenv(regionForwardEnv) == "" || local == "" || len(region.List()) < 2 {
+	if local == "" || len(region.List()) < 2 {
 		return func(next http.Handler) http.Handler { return next }
 	}
 	f := &regionForwarder{
 		local:      local,
+		enabled:    os.Getenv(regionForwardEnv) != "",
 		secret:     []byte(os.Getenv(regionForwardSecretEnv)),
 		bypass:     os.Getenv(vercelBypassEnv),
-		propagator: propagator,
-		tracer:     provider.Tracer("github.com/zitadel/nextgen/internal/api/middleware/region_forward"),
+		servers:    regionServerCodes(),
+		origins:    forwardOrigins(cfg.Origins),
+		route:      cfg.Route,
+		propagator: cfg.Propagator,
+		tracer:     cfg.Provider.Tracer("github.com/zitadel/nextgen/internal/api/middleware/region_forward"),
 		transport: &http.Transport{
-			Proxy:               http.ProxyFromEnvironment,
-			ForceAttemptHTTP2:   true,
-			MaxIdleConnsPerHost: 16,
-			IdleConnTimeout:     90 * time.Second,
+			Proxy:                 http.ProxyFromEnvironment,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConnsPerHost:   16,
+			IdleConnTimeout:       90 * time.Second,
+			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ResponseHeaderTimeout: hopHeaderTimeout,
 		},
+	}
+	if f.enabled && len(f.secret) == 0 {
+		// Unsigned hops would make every forwarded request look as if it
+		// came from the forwarding server.
+		slog.Error("region forwarding is off: " + regionForwardSecretEnv + " is not set")
+		f.enabled = false
+	}
+	if f.route == nil {
+		f.route = func(string, *url.URL) (RegionRoute, bool) { return RegionRoute{}, false }
 	}
 	return f.middleware
 }
@@ -102,7 +197,7 @@ func localRegionCode() string {
 		return code
 	}
 	here := os.Getenv("VERCEL_REGION")
-	for _, pair := range strings.Split(os.Getenv("ZITADEL_ID_REGIONS"), ",") {
+	for _, pair := range strings.Split(os.Getenv(regionServersEnv), ",") {
 		if name, code, ok := strings.Cut(strings.TrimSpace(pair), "="); ok && name == here {
 			return code
 		}
@@ -110,40 +205,163 @@ func localRegionCode() string {
 	return ""
 }
 
+// regionServerCodes are the codes of the regions a server is pinned in.
+func regionServerCodes() []string {
+	var codes []string
+	for _, pair := range strings.Split(os.Getenv(regionServersEnv), ",") {
+		if _, code, ok := strings.Cut(strings.TrimSpace(pair), "="); ok && code != "" {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
+// forwardOrigins are the hosts a request may arrive at to be forwarded: the
+// configured origins, and on Vercel the deployment's own hostnames.
+func forwardOrigins(configured []string) []string {
+	var hosts []string
+	for _, o := range configured {
+		if u, err := url.Parse(o); err == nil && u.Host != "" {
+			hosts = append(hosts, strings.ToLower(u.Host))
+		}
+	}
+	for _, env := range []string{"VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"} {
+		if h := os.Getenv(env); h != "" {
+			hosts = append(hosts, strings.ToLower(h))
+		}
+	}
+	return hosts
+}
+
+// regionDecision is what the middleware decided for a request, kept in its
+// context so a later stage (authentication) can add the home region.
+type regionDecision struct {
+	span     trace.Span
+	home     string
+	source   string
+	decision string
+}
+
+type regionDecisionKey struct{}
+
+// MarkHomeRegion records the home region of projectID on the request's server
+// span when the request named none, such as a request whose project only its
+// credential says (source "credential"). It does not forward the request.
+func MarkHomeRegion(ctx context.Context, projectID, source string) {
+	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
+	if !ok || d.home != "" || projectID == "" {
+		return
+	}
+	d.home, d.source = region.CodeOfProject(projectID), source
+	if d.home == "" {
+		return
+	}
+	d.span.SetAttributes(attrRegionHome.String(d.home), attrRegionHomeSource.String(d.source))
+}
+
 func (f *regionForwarder) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(ServedRegionHeader, f.local)
+		span, ok := ServerSpan(r.Context())
+		if !ok {
+			span = trace.SpanFromContext(r.Context())
+		}
+		d := &regionDecision{span: span}
+		d.home, d.source = homeRegion(r)
+		r = r.WithContext(context.WithValue(r.Context(), regionDecisionKey{}, d))
+		attrs := []attribute.KeyValue{attrRegionServed.String(f.local)}
+		if d.home != "" {
+			attrs = append(attrs, attrRegionHome.String(d.home), attrRegionHomeSource.String(d.source))
+		}
+		span.SetAttributes(attrs...)
+
 		if hop := r.Header.Get(hopHeader); hop != "" {
 			// Never forward twice. A valid hop restores the client's IP,
 			// which the platform replaced with the forwarding server's.
-			from, ip, ok := f.verifyHop(r, hop)
-			span := trace.SpanFromContext(r.Context())
-			span.SetAttributes(attribute.String("zitadel.region.served", f.local), attribute.Bool("zitadel.region.hop_valid", ok))
-			if ok {
-				span.SetAttributes(attribute.String("zitadel.region.forwarded_from", from))
+			from, ip, valid := f.verifyHop(r, hop)
+			span.SetAttributes(attrRegionHopValid.Bool(valid))
+			if valid {
+				span.SetAttributes(attrRegionFrom.String(from))
 				r.Header.Set("X-Forwarded-For", ip)
 			}
 			r.Header.Del(hopHeader)
+			if !valid {
+				f.serveLocal(w, r, next, d, decisionLocalBadHop)
+				return
+			}
+			// Both halves of a forwarded request say so, so a dashboard
+			// counts it once.
+			d.decision = decisionLocalHop
+			span.SetAttributes(attrRegionDecision.String(decisionLocalHop), attrRegionForwarded.Bool(true))
 			next.ServeHTTP(w, r)
 			return
 		}
-		target, reason := targetRegion(r)
-		if target == "" || target == f.local {
-			next.ServeHTTP(w, r)
+
+		decision, rt := f.decide(r, d.home)
+		if decision != decisionForward {
+			f.serveLocal(w, r, next, d, decision)
 			return
 		}
-		f.forward(w, r, next, target, reason)
+		f.forward(w, r, next, d, rt)
 	})
 }
 
-// targetRegion returns the code of the region a write should run in and
-// what named it: the project_id query parameter, or the first routed id in
-// the path. Reads, and requests that name no project, stay ("").
-func targetRegion(r *http.Request) (string, string) {
-	switch r.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return "", ""
+func (f *regionForwarder) serveLocal(w http.ResponseWriter, r *http.Request, next http.Handler, d *regionDecision, decision string) {
+	d.decision = decision
+	d.span.SetAttributes(attrRegionDecision.String(decision), attrRegionForwarded.Bool(false))
+	next.ServeHTTP(w, r)
+}
+
+// decide says whether a request is forwarded, and why not when it is not.
+func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRoute) {
+	switch {
+	case home == "":
+		return decisionLocalNoProj, RegionRoute{}
+	case home == f.local:
+		return decisionLocalHome, RegionRoute{}
+	case isReadMethod(r.Method):
+		return decisionLocalRead, RegionRoute{}
+	case !f.enabled:
+		return decisionLocalOff, RegionRoute{}
 	}
+	rt, ok := f.route(r.Method, r.URL)
+	switch {
+	case !ok:
+		return decisionLocalNoRoute, rt
+	case rt.ReadOnly:
+		return decisionLocalRead, rt
+	case !slices.Contains(f.servers, home):
+		return decisionLocalNoServer, rt
+	case !f.originAllowed(r):
+		return decisionLocalOrigin, rt
+	case r.ContentLength > maxForwardBody:
+		return decisionLocalBody, rt
+	}
+	return decisionForward, rt
+}
+
+func isReadMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, "QUERY":
+		return true
+	}
+	return false
+}
+
+// originAllowed says the request arrived at one of this deployment's own
+// origins, the one the hop is sent to.
+func (f *regionForwarder) originAllowed(r *http.Request) bool {
+	u, err := url.Parse(zhttputil.ForwardedOrigin(r))
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return slices.Contains(f.origins, strings.ToLower(u.Host))
+}
+
+// homeRegion returns the code of the project's home region and what named
+// it: the project_id query parameter, or the first routed id in the path.
+// Requests that name no project have none ("").
+func homeRegion(r *http.Request) (string, string) {
 	if id := r.URL.Query().Get("project_id"); id != "" {
 		return region.CodeOfProject(id), "project_id"
 	}
@@ -157,38 +375,75 @@ func targetRegion(r *http.Request) (string, string) {
 	return "", ""
 }
 
-func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next http.Handler, target, reason string) {
-	ctx, span := f.tracer.Start(r.Context(), "RegionForward", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
-		attribute.String("zitadel.region.from", f.local),
-		attribute.String("zitadel.region.to", target),
-		attribute.String("zitadel.region.reason", reason),
-		attribute.String("http.request.method", r.Method),
-		attribute.String("url.path", r.URL.Path),
-	))
-	defer span.End()
+// errHopRefused is a hop the platform in front answered without a server
+// (protection, no route): the request never ran, so it is served here.
+var errHopRefused = errors.New("hop refused by the platform")
+
+func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next http.Handler, d *regionDecision, rt RegionRoute) {
+	_, method := requestMethod(r.Method)
+	// Name the server span as the home server's router names its own, so both
+	// halves of a forwarded request group under one route.
+	d.span.SetName(method + " " + rt.Pattern)
+	d.span.SetAttributes(semconv.HTTPRoute(rt.Pattern), attribute.String("oas.operation", rt.OperationID))
 
 	origin := zhttputil.ForwardedOrigin(r)
 	base, err := url.Parse(origin)
-	if origin == "" || err != nil {
-		span.SetStatus(codes.Error, "no origin")
-		next.ServeHTTP(w, r)
+	if err != nil || base.Host == "" {
+		f.serveLocal(w, r, next, d, decisionLocalOrigin)
 		return
 	}
-	// Keep the body so the request can still be served here if the hop
-	// fails before an answer comes back.
+
+	// Keep the body so the request can still be served here if the hop is
+	// refused before it is sent.
 	var body []byte
-	if r.Body != nil {
-		body, err = io.ReadAll(io.LimitReader(r.Body, maxForwardBody+1))
-		_ = r.Body.Close()
-		if err != nil || len(body) > maxForwardBody {
-			span.SetAttributes(attribute.String("zitadel.region.fallback", "body"))
-			r.Body = io.NopCloser(bytes.NewReader(body))
-			next.ServeHTTP(w, r)
+	if r.Body != nil && r.Body != http.NoBody {
+		orig := r.Body
+		body, err = io.ReadAll(io.LimitReader(orig, maxForwardBody+1))
+		if err != nil {
+			// The client went away; there is nothing to serve.
+			_ = orig.Close()
 			return
 		}
+		if len(body) > maxForwardBody {
+			r.Body = struct {
+				io.Reader
+				io.Closer
+			}{io.MultiReader(bytes.NewReader(body), orig), orig}
+			f.serveLocal(w, r, next, d, decisionLocalBody)
+			return
+		}
+		_ = orig.Close()
 	}
+
+	ctx, span := f.tracer.Start(r.Context(), method+" "+rt.Pattern, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
+		semconv.HTTPRequestMethodKey.String(r.Method),
+		semconv.HTTPRoute(rt.Pattern),
+		attribute.String("url.template", rt.Pattern),
+		semconv.ServerAddress(base.Hostname()),
+		attribute.String("zitadel.region.from", f.local),
+		attribute.String("zitadel.region.to", d.home),
+		attribute.String("zitadel.region.reason", d.source),
+	))
+	spanEnded := false
+	endSpan := func() {
+		if !spanEnded {
+			spanEnded = true
+			span.End()
+		}
+	}
+	defer endSpan()
+
+	var sent atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(info httptrace.GotConnInfo) {
+			span.AddEvent("got_conn", trace.WithAttributes(attribute.Bool("reused", info.Reused), attribute.Bool("was_idle", info.WasIdle)))
+		},
+		WroteHeaders:         func() { sent.Store(true) },
+		GotFirstResponseByte: func() { span.AddEvent("first_response_byte") },
+	})
+
 	clientIP := clientIP(r)
-	failed := false
+	result := decisionForward
 	// The answering server names itself; the proxy adds its headers to
 	// those already set, so drop this region's own.
 	w.Header().Del(ServedRegionHeader)
@@ -196,7 +451,7 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(base)
 			pr.Out.Host = base.Host
-			pr.Out.Header.Set(RegionHeader, target)
+			pr.Out.Header.Set(RegionHeader, d.home)
 			pr.Out.Header.Set(hopHeader, f.signHop(pr.Out, clientIP))
 			if f.bypass != "" {
 				pr.Out.Header.Set("X-Vercel-Protection-Bypass", f.bypass)
@@ -206,32 +461,55 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		Transport:     f.transport,
 		FlushInterval: -1,
 		ModifyResponse: func(resp *http.Response) error {
-			span.SetAttributes(attribute.Int("http.response.status_code", resp.StatusCode))
-			// A refusal by the platform in front (protection, no route) is
-			// not the server's answer: serve the request here instead.
-			if resp.Header.Get(ServedRegionHeader) == "" {
-				return errors.New("hop not answered by a server: " + strconv.Itoa(resp.StatusCode))
+			span.SetAttributes(semconv.HTTPResponseStatusCode(resp.StatusCode))
+			if resp.Header.Get(ServedRegionHeader) == "" && resp.StatusCode < http.StatusInternalServerError {
+				// A refusal by the platform in front, not the server's
+				// answer: the request never ran.
+				return errHopRefused
 			}
 			resp.Header.Set(forwardedByHeader, f.local)
 			return nil
 		},
 		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
-			failed = true
-			w.Header().Set(ServedRegionHeader, f.local)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
+			w.Header().Set(ServedRegionHeader, f.local)
+			if r.Context().Err() != nil {
+				result = decisionFailed
+				return
+			}
+			if !sent.Load() || errors.Is(err, errHopRefused) {
+				result = decisionLocalFallback
+				return
+			}
+			// The home server may have run the request: running it here
+			// too could repeat a write.
+			result = decisionFailed
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = io.WriteString(w, `{"code":"region_forward_failed","message":"The request could not be completed in its project's region."}`)
 		},
 	}
 	fr := r.Clone(ctx)
 	fr.Body = io.NopCloser(bytes.NewReader(body))
+	fr.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
 	fr.ContentLength = int64(len(body))
-	start := time.Now()
 	proxy.ServeHTTP(w, fr)
-	span.SetAttributes(attribute.Int64("zitadel.region.hop_ms", time.Since(start).Milliseconds()))
-	if failed {
-		span.SetAttributes(attribute.String("zitadel.region.fallback", "hop failed"))
+
+	switch result {
+	case decisionLocalFallback:
+		// The hop is over: its span must not cover the local run.
+		span.SetAttributes(attribute.String("zitadel.region.outcome", decisionLocalFallback))
+		endSpan()
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		next.ServeHTTP(w, r)
+		f.serveLocal(w, r, next, d, decisionLocalFallback)
+	default:
+		d.decision = result
+		d.span.SetAttributes(
+			attrRegionDecision.String(result),
+			attrRegionForwarded.Bool(result == decisionForward),
+			attrRegionForwardedTo.String(d.home),
+		)
 	}
 }
 
