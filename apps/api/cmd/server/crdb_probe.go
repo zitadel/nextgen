@@ -26,6 +26,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	v2postgres "github.com/zitadel/nextgen/internal/storage/dialect/postgres"
+	"github.com/zitadel/nextgen/internal/storage/session"
 )
 
 const (
@@ -81,6 +82,18 @@ func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
 				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 				defer cancel()
 				res := createCRDBProbeProject(ctx, mux, pool, db.Statements(), r, home[0])
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
+			if homes := r.URL.Query().Get("exchange"); homes != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				res := map[string]map[string]any{}
+				for _, home := range strings.Split(homes, ",") {
+					res[home] = probeCRDBExchange(ctx, mux, db.Statements(), r, home, 3)
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Cache-Control", "no-store")
 				_ = json.NewEncoder(w).Encode(res)
@@ -491,4 +504,62 @@ func createCRDBProbeProject(ctx context.Context, mux *http.ServeMux, pool databa
 		res.RowRegions[table] = region
 	}
 	return res
+}
+
+// probeCRDBExchange measures the sign-in exchange (POST /sessions/exchange)
+// for a project homed in home, as the login UI calls it: it creates the
+// project through the API, then per round makes a completed, handed-off
+// auth attempt and exchanges its handoff token, timing the API call.
+func probeCRDBExchange(ctx context.Context, mux *http.ServeMux, stmts service.AllStatements, r *http.Request, home string, rounds int) map[string]any {
+	out := map[string]any{"function_region": os.Getenv("VERCEL_REGION")}
+	call := func(method, path, bearer string, body any) (int, []byte, time.Duration) {
+		raw, _ := json.Marshal(body)
+		req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		req.Host = r.Host
+		rec := httptest.NewRecorder()
+		start := time.Now()
+		mux.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.Bytes(), time.Since(start)
+	}
+	status, answer, took := call(http.MethodPost, "/api/v1/projects", "", map[string]any{"name": "crdb-exchange-" + rand.Text()[:6], "seed_defaults": false, "home_region": home})
+	out["create project ms"] = float64(took.Microseconds()) / 1000
+	var created struct {
+		ID            string `json:"id"`
+		HomeRegion    string `json:"home_region"`
+		ProjectSecret string `json:"project_secret"`
+	}
+	if err := json.Unmarshal(answer, &created); err != nil || created.ID == "" || created.ProjectSecret == "" {
+		out["error"] = fmt.Sprintf("create project: %d", status)
+		return out
+	}
+	out["project_home_region"] = created.HomeRegion
+	var prepare, exchange []float64
+	for range rounds {
+		start := time.Now()
+		attempt := &domain.AuthAttempt{ProjectID: created.ID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}
+		if err := stmts.CreateAuthAttempt(ctx, attempt); err != nil {
+			out["error"] = "auth attempt: " + err.Error()
+			break
+		}
+		plain := "handoff_" + rand.Text()
+		attempt.HandoffToken = &domain.HandoffToken{TokenHash: session.HashHandoffToken(plain)}
+		if err := stmts.HandoffAuthAttempt(ctx, attempt); err != nil {
+			out["error"] = "handoff: " + err.Error()
+			break
+		}
+		prepare = append(prepare, float64(time.Since(start).Microseconds())/1000)
+		status, answer, took := call(http.MethodPost, "/api/v1/sessions/exchange?project_id="+created.ID, created.ProjectSecret, map[string]string{"handoff_token": plain})
+		if status != http.StatusOK {
+			out["error"] = fmt.Sprintf("exchange: %d %.200s", status, answer)
+			break
+		}
+		exchange = append(exchange, float64(took.Microseconds())/1000)
+	}
+	out["auth attempt + handoff ms"] = prepare
+	out["exchange ms"] = exchange
+	return out
 }
