@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -427,28 +428,64 @@ func CockroachGatewayProbe(ctx context.Context, p database.Pool, home, projectID
 	out := map[string][]string{}
 	cfg := pp.pool.Config()
 	host := cfg.ConnConfig.Host
-	var from string
+	// A Standard cluster's connection host is global (latency-routed DNS);
+	// try the region-specific spellings next to it and keep the first one
+	// whose gateway reports the home region.
+	labels := strings.Split(host, ".")
+	var candidates []string
 	for _, r := range crdbClusterRegions {
 		if strings.Contains(host, r) {
-			from = r
+			candidates = append(candidates, strings.Replace(host, r, home, 1))
 		}
 	}
-	if from == "" {
-		labels := strings.Split(host, ".")
-		if len(labels) > 0 {
-			labels[0] = "<cluster>"
+	for i := 1; i < len(labels); i++ {
+		c := slices.Clone(labels)
+		c = slices.Insert(c, i, home)
+		candidates = append(candidates, strings.Join(c, "."))
+	}
+	mask := func(h string) string {
+		l := strings.Split(h, ".")
+		if len(l) > 0 && l[0] == labels[0] {
+			l[0] = "<cluster>"
 		}
-		return map[string][]string{"error": {"connection host has no region: " + strings.Join(labels, ".")}}
+		return strings.Join(l, ".")
 	}
-	homeCfg := cfg.Copy()
-	homeHost := strings.Replace(host, from, home, 1)
-	homeCfg.ConnConfig.Host = homeHost
-	homeCfg.ConnConfig.Fallbacks = nil
-	if homeCfg.ConnConfig.TLSConfig != nil {
-		homeCfg.ConnConfig.TLSConfig.ServerName = homeHost
+	var homeCfg *pgxpool.Config
+	var tried []string
+	for _, cand := range candidates {
+		if _, err := net.DefaultResolver.LookupHost(ctx, cand); err != nil {
+			tried = append(tried, mask(cand)+": no DNS")
+			continue
+		}
+		c := cfg.Copy()
+		c.ConnConfig.Host = cand
+		c.ConnConfig.Fallbacks = nil
+		if c.ConnConfig.TLSConfig != nil {
+			c.ConnConfig.TLSConfig.ServerName = cand
+		}
+		c.MaxConns = 2
+		c.MinConns = 0
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		conn, err := pgx.ConnectConfig(cctx, c.ConnConfig)
+		if err != nil {
+			cancel()
+			tried = append(tried, mask(cand)+": "+err.Error())
+			continue
+		}
+		var gw string
+		err = conn.QueryRow(cctx, "SELECT gateway_region()").Scan(&gw)
+		_ = conn.Close(cctx)
+		cancel()
+		tried = append(tried, mask(cand)+": gateway "+gw)
+		if err == nil && gw == home {
+			homeCfg = c
+			break
+		}
 	}
-	homeCfg.MaxConns = 2
-	homeCfg.MinConns = 0
+	out["hosts tried"] = tried
+	if homeCfg == nil {
+		return out
+	}
 	homePool, err := pgxpool.NewWithConfig(ctx, homeCfg)
 	if err != nil {
 		return map[string][]string{"error": {"home pool: " + err.Error()}}
