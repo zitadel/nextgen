@@ -181,7 +181,7 @@ Each component event reaches the callback in the last column. The callback recei
 
 ## Requesting a release
 
-Set `NEXT_PUBLIC_ZITADEL_RELEASE` to the release ID that `zitadel deploy` printed; `configureZitadel()` reads it. The middleware also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` only when the option is not set; `createProxy` then falls back to the handle's `release`. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
+Set `NEXT_PUBLIC_ZITADEL_RELEASE` to the release ID that `zitadel deploy` printed; `configureZitadel()` reads it. The middleware also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` only when the option is unset or empty; `createProxy` then falls back to the handle's `release`. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
 
 ## See also
 

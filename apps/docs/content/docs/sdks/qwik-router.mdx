@@ -110,7 +110,7 @@ Install `@zitadel/sdk-qwik-router`. It re-exports the Qwik widgets, so the app n
 
 ## Requesting a release
 
-Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The plugin also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` (from `ev.env`, then the process environment) only when the option is not set. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
+Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The plugin also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` (from `ev.env`, then the process environment) only when the option is unset or empty. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
 
 ## See also
 
