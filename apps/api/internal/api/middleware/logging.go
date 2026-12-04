@@ -5,15 +5,21 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+
+	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 )
 
+// getLoggingContext is the logger of the request line: the request stream,
+// without the stream's group, so the line's fields keep the OpenTelemetry
+// HTTP names a log backend maps to its own (http.request.method, url.path,
+// http.route, http.response.status_code) and a query names the same field on
+// the line and on the request's server span.
 func getLoggingContext(ctx context.Context) *slog.Logger {
-	logger := zlog.GetLoggingContext(ctx)
-	logger = zlog.WithStream(logger, zlog.StreamRequest)
-	return logger
+	return zlog.GetLoggingContext(ctx).With(slog.String(zlog.StreamAttributeKey, zlog.StreamRequest.String()))
 }
 
 // WithLogging logs one Info line per request, whatever the status. The line
@@ -21,8 +27,9 @@ func getLoggingContext(ctx context.Context) *slog.Logger {
 // access log line, "POST /api/v1/projects 201 12ms", so a log viewer that
 // shows only the message tells requests apart; the same values are fields
 // too, to search and group by. The path is logged without its query, so no
-// query value (an authorization code, a single-use state) reaches the log.
-// Errors are logged by the API error sink, not here.
+// query value (an authorization code, a single-use state) reaches the log,
+// and without line breaks in the message. Errors are logged by the API error
+// sink, not here.
 func WithLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -55,14 +62,20 @@ func WithLogging(next http.Handler) http.Handler {
 			// The line carries the IDs of the request's server span, as every
 			// line of the request does: WithServerSpan runs outside this, so the
 			// span is on ctx and still open.
-			logger.InfoContext(ctx, requestLine(r.Method, r.URL.Path, status, duration),
-				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+			attrs := []slog.Attr{
+				slog.String(string(semconv.HTTPRequestMethodKey), r.Method),
+				slog.String(string(semconv.URLPathKey), r.URL.Path),
+			}
+			if route := requestRoute(r.Pattern); route != "" {
+				attrs = append(attrs, slog.String(string(semconv.HTTPRouteKey), route))
+			}
+			attrs = append(attrs,
 				slog.String("operation_id", operationID),
-				slog.Int("status", status),
-				slog.Int64("response_size", lrw.bytes),
+				slog.Int(string(semconv.HTTPResponseStatusCodeKey), status),
+				slog.Int64(string(semconv.HTTPResponseBodySizeKey), lrw.bytes),
 				slog.Duration("duration", duration),
 			)
+			logger.LogAttrs(ctx, slog.LevelInfo, requestLine(r.Method, r.URL.Path, status, duration), attrs...)
 		}()
 		next.ServeHTTP(lrw, r.WithContext(ctx))
 	})
@@ -77,7 +90,21 @@ func requestLine(method, path string, status int, duration time.Duration) string
 	} else {
 		duration = duration.Round(time.Microsecond)
 	}
+	path = strings.NewReplacer("\r", "", "\n", "").Replace(path)
 	return fmt.Sprintf("%s %s %d %s", method, path, status, duration)
+}
+
+// requestRoute is the http.route of a request the mux matched with pattern:
+// the pattern's path, a template the server registered and never the
+// caller's path. A subtree pattern, a mount such as the API's that a whole
+// tree of paths shares, names no route; the operation_id names an API
+// operation.
+func requestRoute(pattern string) string {
+	route := patternRoute(pattern)
+	if route == "" || strings.HasSuffix(route, "/") {
+		return ""
+	}
+	return route
 }
 
 // ---------------------- LOGGING RESPONSE WRITER -----------------------------

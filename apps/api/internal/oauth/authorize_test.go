@@ -473,7 +473,7 @@ func TestAuthorizeLogs(t *testing.T) {
 			var logs bytes.Buffer
 			previous := slog.Default()
 			t.Cleanup(func() { slog.SetDefault(previous) })
-			slog.SetDefault(zlog.NewLogger(zlog.NewHandler(slog.LevelDebug, nil, slog.NewJSONHandler(&logs, nil)), ""))
+			slog.SetDefault(zlog.NewLogger(zlog.NewHandler(slog.LevelDebug, nil, slog.NewJSONHandler(&logs, nil)), "", ""))
 			if tt.clients == nil {
 				tt.clients = shop
 			}

@@ -232,7 +232,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(telemetry.Shutdown)
 
-	setUpLogging(cfg.Instrumentation.Log, cfg.Instrumentation.ServiceVersion, telemetry.LoggerProvider())
+	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -1600,7 +1600,8 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(cfg instrumentation.LogConfig, version string, otelProvider log.LoggerProvider) {
+func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider) {
+	cfg := instr.Log
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
 	errreport.GCPReporting(cfg.Format == instrumentation.LogFormatGCPErrorReporting)
@@ -1619,7 +1620,7 @@ func setUpLogging(cfg instrumentation.LogConfig, version string, otelProvider lo
 			stdErrHandler,
 		),
 	)
-	logger := zlog.NewLogger(handler, version)
+	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)
 	slog.SetDefault(logger)
 	// The OpenTelemetry SDK reports what fails in it, an export that timed

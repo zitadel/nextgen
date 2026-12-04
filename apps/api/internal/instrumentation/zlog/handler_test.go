@@ -49,7 +49,7 @@ func TestHandler_Streams(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			logger := zlog.NewLogger(zlog.NewHandler(slog.LevelDebug, []zlog.Stream{zlog.StreamRequest}, slog.NewJSONHandler(&buf, nil)), "")
+			logger := zlog.NewLogger(zlog.NewHandler(slog.LevelDebug, []zlog.Stream{zlog.StreamRequest}, slog.NewJSONHandler(&buf, nil)), "", "")
 
 			tt.logger(logger).Info("line")
 
