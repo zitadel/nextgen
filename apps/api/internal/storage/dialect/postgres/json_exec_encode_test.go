@@ -37,9 +37,9 @@ func (e *execLog) QueryRow(context.Context, string, ...any) pgx.Row {
 	return scanErrRow{}
 }
 
-// A recording span sends attribute values through exec mode, which has no
-// server OIDs. [][]byte is encoded as bytea hex and the jsonb[] cast rejects
-// it. The values CreateUser and PatchUser pass must encode as JSON text.
+// [][]byte is encoded as bytea hex when pgx has no server OID, and the
+// jsonb[] cast rejects it. CreateUser and PatchUser pass json.RawMessage,
+// which encodes as JSON text in that case and as jsonb when the OID is known.
 func TestUserJSONAttributes_execModeEncodesJSON(t *testing.T) {
 	attr, err := domain.NewCreateAttribute("name", map[string]any{"given": "Ada"}, domain.AttributeUniquenessUnspecified)
 	require.NoError(t, err)
@@ -86,7 +86,7 @@ func assertJSONAttributeArg(t *testing.T, calls []execCall, marker string) {
 	require.NotNil(t, found, "no statement containing %s", marker)
 	assert.Contains(t, found.sql, "traceparent=")
 	require.NotEmpty(t, found.args)
-	assert.Equal(t, pgx.QueryExecModeExec, found.args[0])
+	assert.Equal(t, pgx.QueryExecModeCacheDescribe, found.args[0])
 
 	var values []json.RawMessage
 	var hashes [][]byte

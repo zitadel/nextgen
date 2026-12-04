@@ -242,11 +242,10 @@ func (us userStatements) CreateUser(ctx context.Context, user *domain.CreateUser
 }
 
 // userAttributeArrays flattens attribute rows into the parallel arrays the
-// bulk insert statements unnest. values are json.RawMessage, not [][]byte:
-// a traced query uses exec mode, which has no server OIDs, and pgx encodes
-// [][]byte as bytea hex. The jsonb[] cast then rejects that text. A
-// RawMessage element is encoded as JSON text, which the cast accepts.
-// searchTexts holds nil for an attribute no search reads.
+// bulk insert statements unnest. values are json.RawMessage, not [][]byte.
+// pgx encodes [][]byte as bytea hex when it has no server OID, and the
+// jsonb[] cast rejects that text. A RawMessage element is JSON text, which
+// the cast accepts. searchTexts holds nil for an attribute no search reads.
 func userAttributeArrays(attrs domain.CreateAttributes) (keys []domain.AttributeKey, values []json.RawMessage, hashes [][]byte, scopes []string, searchTexts []*string, err error) {
 	keys = make([]domain.AttributeKey, len(attrs))
 	values = make([]json.RawMessage, len(attrs))

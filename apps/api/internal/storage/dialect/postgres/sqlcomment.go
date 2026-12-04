@@ -19,18 +19,24 @@ import (
 // spans on that text.
 //
 // The comment is different for every span. A query with arguments, or with
-// only a result-format option, uses [pgx.QueryExecModeExec]. That sends
-// Parse, Bind, and Execute in one exchange and does not read or write the
-// statement or description cache, so it still runs when
-// description_cache_capacity is 0 and a transaction pooler may switch
-// backends between exchanges. pgx asks for text results in that mode and
-// does not apply [pgx.QueryResultFormats]; the option is left in the
-// arguments. A query with no arguments uses
+// only a result-format option, uses [pgx.QueryExecModeCacheDescribe]. pgx
+// describes that SQL, then runs it with ExecParams: Parse, Bind, and
+// Execute in one flush, with the parameter and result OIDs from the
+// description. Those OIDs are what make a []byte argument follow the
+// column type. Without them pgx encodes []byte as bytea, and a jsonb column
+// rejects the hex text. Exec mode has no OIDs, which is why project creation
+// and the sign-in flow failed on the traced preview. The execution flush
+// does not use the unnamed statement the describe prepared, so a transaction
+// pooler may switch backends between the two exchanges. The description is
+// cached under the full SQL, and the comment makes every span a miss, so the
+// statement cache is never used. A query with no arguments uses
 // [pgx.QueryExecModeSimpleProtocol]: only Exec would have switched to that
 // on its own, and Query and QueryRow would cache the comment. A caller that
-// already set a mode keeps it. A query that already carries a comment is
-// left as it is: the SQLCommenter spec says not to mutate one, and these
-// databases read only the last comment.
+// already set a mode keeps it. When the description cache is disabled, pgx
+// rejects cache-describe before it touches the server; the traced executor
+// retries that call without the comment. A query that already carries a
+// comment is left as it is: the SQLCommenter spec says not to mutate one,
+// and these databases read only the last comment.
 func withTraceComment(ctx context.Context, sql string, args []any) (string, []any) {
 	if hasSQLComment(sql) {
 		return sql, args
@@ -89,9 +95,10 @@ func traceComment(ctx context.Context) string {
 // traceCommentExecMode is the mode for a tagged query, or false when the
 // caller already chose one. No arguments use the simple protocol. Query and
 // QueryRow do not switch to it themselves, so the mode has to be passed.
-// Anything else uses exec mode, including a result-format option with no
-// query argument: the simple protocol would ignore that option, and exec
-// mode does not need a description cache.
+// Anything else uses cache-describe, including a result-format option with
+// no query argument: the simple protocol would ignore that option, and
+// cache-describe applies it. The parameter OIDs from the description keep
+// []byte arguments on the column type instead of bytea.
 func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 	for _, arg := range args {
 		if _, ok := arg.(pgx.QueryExecMode); ok {
@@ -99,7 +106,7 @@ func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 		}
 	}
 	if len(args) > 0 {
-		return pgx.QueryExecModeExec, true
+		return pgx.QueryExecModeCacheDescribe, true
 	}
 	return pgx.QueryExecModeSimpleProtocol, true
 }

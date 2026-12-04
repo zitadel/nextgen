@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -9,6 +10,13 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
+
+// disabledDescriptionCache is the pgx error for QueryExecModeCacheDescribe
+// when description_cache_capacity is 0. The message is not an exported
+// sentinel. pgx returns it before sending the query.
+func disabledDescriptionCache(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "cannot use QueryExecModeCacheDescribe with disabled description cache")
+}
 
 const dbSystem = metrics.DBSystemPostgreSQL
 
@@ -39,8 +47,11 @@ func untraced(e queryExecutor) queryExecutor {
 // Exec implements [queryExecutor].
 func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	sql, arguments = withTraceComment(ctx, sql, arguments)
-	tag, err := t.next.Exec(ctx, sql, arguments...)
+	commented, commentedArgs := withTraceComment(ctx, sql, arguments)
+	tag, err := t.next.Exec(ctx, commented, commentedArgs...)
+	if commented != sql && disabledDescriptionCache(err) {
+		tag, err = t.next.Exec(ctx, sql, arguments...)
+	}
 	end(err)
 	return tag, err
 }
@@ -49,8 +60,11 @@ func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) 
 // returns, before the rows are read; the pgx query span covers the wire time.
 func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	sql, args = withTraceComment(ctx, sql, args)
-	rows, err := t.next.Query(ctx, sql, args...)
+	commented, commentedArgs := withTraceComment(ctx, sql, args)
+	rows, err := t.next.Query(ctx, commented, commentedArgs...)
+	if commented != sql && disabledDescriptionCache(err) {
+		rows, err = t.next.Query(ctx, sql, args...)
+	}
 	end(err)
 	return rows, err
 }
@@ -59,18 +73,35 @@ func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx
 // span and the timing end there.
 func (t tracedExecutor) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	sql, args = withTraceComment(ctx, sql, args)
-	return tracedRow{row: t.next.QueryRow(ctx, sql, args...), end: end}
+	commented, commentedArgs := withTraceComment(ctx, sql, args)
+	return tracedRow{
+		row:   t.next.QueryRow(ctx, commented, commentedArgs...),
+		end:   end,
+		retry: commented != sql,
+		ctx:   ctx,
+		next:  t.next,
+		sql:   sql,
+		args:  args,
+	}
 }
 
 type tracedRow struct {
-	row pgx.Row
-	end func(error)
+	row   pgx.Row
+	end   func(error)
+	retry bool
+	ctx   context.Context
+	next  queryExecutor
+	sql   string
+	args  []any
 }
 
-// Scan implements [pgx.Row].
+// Scan implements [pgx.Row]. A disabled description cache fails before pgx
+// writes dest, so the retry scans into the same destinations.
 func (r tracedRow) Scan(dest ...any) error {
 	err := r.row.Scan(dest...)
+	if r.retry && disabledDescriptionCache(err) {
+		err = r.next.QueryRow(r.ctx, r.sql, r.args...).Scan(dest...)
+	}
 	r.end(err)
 	return err
 }
