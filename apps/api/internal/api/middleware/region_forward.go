@@ -136,7 +136,11 @@ type RegionForwardConfig struct {
 }
 
 type regionForwarder struct {
-	local      string
+	local string
+	// localCodes are the codes this server's region serves: its own, and a
+	// region without a server of its own that it stands in for (sin1 for
+	// Jakarta).
+	localCodes []string
 	enabled    bool
 	secret     []byte
 	bypass     string
@@ -160,6 +164,7 @@ func WithRegionForward(cfg RegionForwardConfig) func(http.Handler) http.Handler 
 	}
 	f := &regionForwarder{
 		local:      local,
+		localCodes: localRegionCodes(local),
 		enabled:    os.Getenv(regionForwardEnv) != "",
 		secret:     []byte(os.Getenv(regionForwardSecretEnv)),
 		bypass:     os.Getenv(vercelBypassEnv),
@@ -203,6 +208,40 @@ func localRegionCode() string {
 		}
 	}
 	return ""
+}
+
+// localRegionCodes are the codes ZITADEL_ID_REGIONS gives this server's
+// Vercel region, local first: "sin1=A,sin1=J" serves A and J.
+func localRegionCodes(local string) []string {
+	codes := []string{local}
+	here := os.Getenv("VERCEL_REGION")
+	for _, pair := range strings.Split(os.Getenv(regionServersEnv), ",") {
+		if name, code, ok := strings.Cut(strings.TrimSpace(pair), "="); ok && name == here && !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
+// targets are the codes a write homed in home is forwarded to, in order:
+// home's own server, then the servers of the other regions of its super
+// region, where its rows' leases move when home is down. A region this
+// server serves ends the list: past it, the request runs here.
+func (f *regionForwarder) targets(home string) []string {
+	candidates := []string{home}
+	for _, r := range region.Siblings(home) {
+		candidates = append(candidates, r.Code)
+	}
+	var out []string
+	for _, code := range candidates {
+		if slices.Contains(f.localCodes, code) {
+			break
+		}
+		if slices.Contains(f.servers, code) && !slices.Contains(out, code) {
+			out = append(out, code)
+		}
+	}
+	return out
 }
 
 // regionServerCodes are the codes of the regions a server is pinned in.
@@ -317,7 +356,7 @@ func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRo
 	switch {
 	case home == "":
 		return decisionLocalNoProj, RegionRoute{}
-	case home == f.local:
+	case slices.Contains(f.localCodes, home):
 		return decisionLocalHome, RegionRoute{}
 	case isReadMethod(r.Method):
 		return decisionLocalRead, RegionRoute{}
@@ -330,7 +369,7 @@ func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRo
 		return decisionLocalNoRoute, rt
 	case rt.ReadOnly:
 		return decisionLocalRead, rt
-	case !slices.Contains(f.servers, home):
+	case len(f.targets(home)) == 0:
 		return decisionLocalNoServer, rt
 	case !f.originAllowed(r):
 		return decisionLocalOrigin, rt
@@ -415,92 +454,96 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		_ = orig.Close()
 	}
 
-	ctx, span := f.tracer.Start(r.Context(), method+" "+rt.Pattern, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
-		semconv.HTTPRequestMethodKey.String(r.Method),
-		semconv.HTTPRoute(rt.Pattern),
-		attribute.String("url.template", rt.Pattern),
-		semconv.ServerAddress(base.Hostname()),
-		attribute.String("zitadel.region.from", f.local),
-		attribute.String("zitadel.region.to", d.home),
-		attribute.String("zitadel.region.reason", d.source),
-	))
-	spanEnded := false
-	endSpan := func() {
-		if !spanEnded {
-			spanEnded = true
-			span.End()
+	// hop sends the request to the server of the region of code to once,
+	// and says how it ended.
+	hop := func(to string) string {
+		ctx, span := f.tracer.Start(r.Context(), method+" "+rt.Pattern, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
+			semconv.HTTPRequestMethodKey.String(r.Method),
+			semconv.HTTPRoute(rt.Pattern),
+			attribute.String("url.template", rt.Pattern),
+			semconv.ServerAddress(base.Hostname()),
+			attribute.String("zitadel.region.from", f.local),
+			attribute.String("zitadel.region.to", to),
+			attribute.String("zitadel.region.reason", d.source),
+		))
+		defer span.End()
+
+		var sent atomic.Bool
+		ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			GotConn: func(info httptrace.GotConnInfo) {
+				span.AddEvent("got_conn", trace.WithAttributes(attribute.Bool("reused", info.Reused), attribute.Bool("was_idle", info.WasIdle)))
+			},
+			WroteHeaders:         func() { sent.Store(true) },
+			GotFirstResponseByte: func() { span.AddEvent("first_response_byte") },
+		})
+
+		clientIP := clientIP(r)
+		result := decisionForward
+		// The answering server names itself; the proxy adds its headers to
+		// those already set, so drop this region's own.
+		w.Header().Del(ServedRegionHeader)
+		proxy := &httputil.ReverseProxy{
+			Rewrite: func(pr *httputil.ProxyRequest) {
+				pr.SetURL(base)
+				pr.Out.Host = base.Host
+				pr.Out.Header.Set(RegionHeader, to)
+				pr.Out.Header.Set(hopHeader, f.signHop(pr.Out, clientIP))
+				if f.bypass != "" {
+					pr.Out.Header.Set("X-Vercel-Protection-Bypass", f.bypass)
+				}
+				f.propagator.Inject(pr.Out.Context(), propagation.HeaderCarrier(pr.Out.Header))
+			},
+			Transport:     f.transport,
+			FlushInterval: -1,
+			ModifyResponse: func(resp *http.Response) error {
+				span.SetAttributes(semconv.HTTPResponseStatusCode(resp.StatusCode))
+				if resp.Header.Get(ServedRegionHeader) == "" && resp.StatusCode < http.StatusInternalServerError {
+					// A refusal by the platform in front, not the server's
+					// answer: the request never ran.
+					return errHopRefused
+				}
+				resp.Header.Set(forwardedByHeader, f.local)
+				return nil
+			},
+			ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, err.Error())
+				w.Header().Set(ServedRegionHeader, f.local)
+				if r.Context().Err() != nil {
+					result = decisionFailed
+					return
+				}
+				if !sent.Load() || errors.Is(err, errHopRefused) {
+					result = decisionLocalFallback
+					return
+				}
+				// The home server may have run the request: running it here
+				// too could repeat a write.
+				result = decisionFailed
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = io.WriteString(w, `{"code":"region_forward_failed","message":"The request could not be completed in its project's region."}`)
+			},
+		}
+		fr := r.Clone(ctx)
+		fr.Body = io.NopCloser(bytes.NewReader(body))
+		fr.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+		fr.ContentLength = int64(len(body))
+		proxy.ServeHTTP(w, fr)
+		span.SetAttributes(attribute.String("zitadel.region.outcome", result))
+		return result
+	}
+
+	var result, to string
+	for _, to = range f.targets(d.home) {
+		// A hop refused before it was sent ran nowhere: the next region of
+		// the super region may take it.
+		if result = hop(to); result != decisionLocalFallback {
+			break
 		}
 	}
-	defer endSpan()
-
-	var sent atomic.Bool
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		GotConn: func(info httptrace.GotConnInfo) {
-			span.AddEvent("got_conn", trace.WithAttributes(attribute.Bool("reused", info.Reused), attribute.Bool("was_idle", info.WasIdle)))
-		},
-		WroteHeaders:         func() { sent.Store(true) },
-		GotFirstResponseByte: func() { span.AddEvent("first_response_byte") },
-	})
-
-	clientIP := clientIP(r)
-	result := decisionForward
-	// The answering server names itself; the proxy adds its headers to
-	// those already set, so drop this region's own.
-	w.Header().Del(ServedRegionHeader)
-	proxy := &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(base)
-			pr.Out.Host = base.Host
-			pr.Out.Header.Set(RegionHeader, d.home)
-			pr.Out.Header.Set(hopHeader, f.signHop(pr.Out, clientIP))
-			if f.bypass != "" {
-				pr.Out.Header.Set("X-Vercel-Protection-Bypass", f.bypass)
-			}
-			f.propagator.Inject(pr.Out.Context(), propagation.HeaderCarrier(pr.Out.Header))
-		},
-		Transport:     f.transport,
-		FlushInterval: -1,
-		ModifyResponse: func(resp *http.Response) error {
-			span.SetAttributes(semconv.HTTPResponseStatusCode(resp.StatusCode))
-			if resp.Header.Get(ServedRegionHeader) == "" && resp.StatusCode < http.StatusInternalServerError {
-				// A refusal by the platform in front, not the server's
-				// answer: the request never ran.
-				return errHopRefused
-			}
-			resp.Header.Set(forwardedByHeader, f.local)
-			return nil
-		},
-		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			w.Header().Set(ServedRegionHeader, f.local)
-			if r.Context().Err() != nil {
-				result = decisionFailed
-				return
-			}
-			if !sent.Load() || errors.Is(err, errHopRefused) {
-				result = decisionLocalFallback
-				return
-			}
-			// The home server may have run the request: running it here
-			// too could repeat a write.
-			result = decisionFailed
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusBadGateway)
-			_, _ = io.WriteString(w, `{"code":"region_forward_failed","message":"The request could not be completed in its project's region."}`)
-		},
-	}
-	fr := r.Clone(ctx)
-	fr.Body = io.NopCloser(bytes.NewReader(body))
-	fr.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	fr.ContentLength = int64(len(body))
-	proxy.ServeHTTP(w, fr)
-
 	switch result {
 	case decisionLocalFallback:
-		// The hop is over: its span must not cover the local run.
-		span.SetAttributes(attribute.String("zitadel.region.outcome", decisionLocalFallback))
-		endSpan()
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		f.serveLocal(w, r, next, d, decisionLocalFallback)
 	default:
@@ -508,7 +551,7 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		d.span.SetAttributes(
 			attrRegionDecision.String(result),
 			attrRegionForwarded.Bool(result == decisionForward),
-			attrRegionForwardedTo.String(d.home),
+			attrRegionForwardedTo.String(to),
 		)
 	}
 }

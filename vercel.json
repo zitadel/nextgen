@@ -8,11 +8,11 @@
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
-          "regions": ["fra1", "iad1", "sfo1", "sin1"]
+          "regions": ["fra1", "lhr1", "iad1", "cle1", "sin1"]
         }
       }
     },
-    "server-eu": {
+    "server-fra1": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -23,7 +23,18 @@
         }
       }
     },
-    "server-us": {
+    "server-lhr1": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["lhr1"]
+        }
+      }
+    },
+    "server-iad1": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -34,18 +45,18 @@
         }
       }
     },
-    "server-usw": {
+    "server-cle1": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
-          "regions": ["sfo1"]
+          "regions": ["cle1"]
         }
       }
     },
-    "server-ap": {
+    "server-sin1": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -234,7 +245,33 @@
         }
       ],
       "destination": {
-        "service": "server-eu"
+        "service": "server-fra1"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "D"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr1"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "K"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr1"
       }
     },
     {
@@ -247,7 +284,20 @@
         }
       ],
       "destination": {
-        "service": "server-us"
+        "service": "server-iad1"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "H"
+        }
+      ],
+      "destination": {
+        "service": "server-cle1"
       }
     },
     {
@@ -260,7 +310,7 @@
         }
       ],
       "destination": {
-        "service": "server-usw"
+        "service": "server-cle1"
       }
     },
     {
@@ -273,7 +323,33 @@
         }
       ],
       "destination": {
-        "service": "server-ap"
+        "service": "server-sin1"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "M"
+        }
+      ],
+      "destination": {
+        "service": "server-sin1"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "J"
+        }
+      ],
+      "destination": {
+        "service": "server-sin1"
       }
     },
     {
@@ -286,7 +362,33 @@
         }
       ],
       "destination": {
-        "service": "server-eu"
+        "service": "server-fra1"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "D"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr1"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "K"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr1"
       }
     },
     {
@@ -299,7 +401,20 @@
         }
       ],
       "destination": {
-        "service": "server-us"
+        "service": "server-iad1"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "H"
+        }
+      ],
+      "destination": {
+        "service": "server-cle1"
       }
     },
     {
@@ -312,7 +427,7 @@
         }
       ],
       "destination": {
-        "service": "server-usw"
+        "service": "server-cle1"
       }
     },
     {
@@ -325,7 +440,33 @@
         }
       ],
       "destination": {
-        "service": "server-ap"
+        "service": "server-sin1"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "M"
+        }
+      ],
+      "destination": {
+        "service": "server-sin1"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "J"
+        }
+      ],
+      "destination": {
+        "service": "server-sin1"
       }
     },
     {

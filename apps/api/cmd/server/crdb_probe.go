@@ -50,8 +50,18 @@ func crdbProbeProject(code string) string {
 }
 
 // crdbProbeCodes are the regions whose probe project's home user each probe
-// reads, to show what a user pays who signs in far from home.
-var crdbProbeCodes = []string{"E", "N", "A"}
+// reads, to show what a user pays who signs in far from home: every region
+// of the database.
+func crdbProbeCodes() []string {
+	var codes []string
+	for _, r := range region.List() {
+		codes = append(codes, r.Code)
+	}
+	if len(codes) == 0 {
+		codes = []string{"E"}
+	}
+	return codes
+}
 
 type crdbProbeOp struct {
 	P50 float64 `json:"p50_ms"`
@@ -182,7 +192,7 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	res.Placement = v2postgres.CockroachPlacement(ctx, pool)
 	// The project homed where this function runs, as an app would choose.
 	project := crdbProbeProject(res.IDRegionCode)
-	for _, code := range crdbProbeCodes {
+	for _, code := range crdbProbeCodes() {
 		if err := ensureCRDBProbeProject(ctx, stmts, crdbProbeProject(code)); err != nil {
 			fail("project", err)
 			return res
@@ -237,7 +247,7 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	}
 	res.Local = summarizeCRDBProbe(timings)
 
-	for _, code := range crdbProbeCodes {
+	for _, code := range crdbProbeCodes() {
 		home := crdbProbeProject(code)
 		user, err := findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail)
 		if err != nil {

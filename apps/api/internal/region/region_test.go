@@ -1,6 +1,7 @@
 package region
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -20,7 +21,7 @@ func TestParseMarksTheFirstRegionPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Region{{"aws-eu-central-1", "E", true}, {"aws-us-east-1", "N", false}}
+	want := []Region{{Name: "aws-eu-central-1", Code: "E", Primary: true}, {Name: "aws-us-east-1", Code: "N"}}
 	if len(regions) != len(want) || regions[0] != want[0] || regions[1] != want[1] {
 		t.Fatalf("Parse = %v, want %v", regions, want)
 	}
@@ -76,5 +77,27 @@ func TestNoRegionsChangesNothing(t *testing.T) {
 	}
 	if got := Place("user_01JZZZZZZZ7YYYYYYYYYYYYYYY", "proj_01JABCDEFGNXXXXXXXXXXXXXXX"); got != "user_01JZZZZZZZ7YYYYYYYYYYYYYYY" {
 		t.Fatalf("Place changed the id: %s", got)
+	}
+}
+
+func TestSiblingsStayInTheSuperRegion(t *testing.T) {
+	t.Setenv(Env, "E=aws-eu-central-1,N=aws-us-east-1,D=aws-eu-west-1,K=aws-eu-west-2,H=aws-us-east-2")
+	t.Setenv(SuperEnv, "eu=E+D+K,us=N+H")
+	Reload()
+	t.Cleanup(Reload)
+	var names []string
+	for _, r := range Siblings("E") {
+		names = append(names, r.Name)
+	}
+	if strings.Join(names, ",") != "aws-eu-west-1,aws-eu-west-2" {
+		t.Fatalf("Siblings(E) = %v", names)
+	}
+	if r, _ := ByCode("H"); r.Super != "us" {
+		t.Fatalf("H is in %q, want us", r.Super)
+	}
+	for _, bad := range []string{"eu=E+X", "eu=E,us=E", "eu"} {
+		if _, err := ParseSuper(bad); err == nil {
+			t.Errorf("ParseSuper(%q) took it", bad)
+		}
 	}
 }

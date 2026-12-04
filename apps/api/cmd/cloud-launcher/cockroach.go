@@ -18,8 +18,14 @@ const cockroachDatabaseURLVar = "CLOUD_CRDB_DATABASE_URL"
 // use.
 const cockroachGCPDatabaseURLVar = "CLOUD_CRDB_GCP_DATABASE_URL"
 
+// cockroachSuperDatabaseURLVar names the nine-region AWS cluster that groups
+// its regions into super regions. It is used while [cockroachClusterVar] is
+// "super".
+const cockroachSuperDatabaseURLVar = "CLOUD_CRDB_SUPER_DATABASE_URL"
+
 // cockroachClusterVar picks the POC cluster: "gcp" for
-// [cockroachGCPDatabaseURLVar], anything else for [cockroachDatabaseURLVar].
+// [cockroachGCPDatabaseURLVar], "super" for [cockroachSuperDatabaseURLVar],
+// anything else for [cockroachDatabaseURLVar].
 const cockroachClusterVar = "CLOUD_CRDB_CLUSTER"
 
 // cockroachOverride returns the CockroachDB URL for a preview, or "" when the
@@ -28,8 +34,11 @@ func cockroachOverride(env string) string {
 	if env != "preview" {
 		return ""
 	}
-	if os.Getenv(cockroachClusterVar) == "gcp" {
+	switch os.Getenv(cockroachClusterVar) {
+	case "gcp":
 		return os.Getenv(cockroachGCPDatabaseURLVar)
+	case "super":
+		return os.Getenv(cockroachSuperDatabaseURLVar)
 	}
 	return os.Getenv(cockroachDatabaseURLVar)
 }

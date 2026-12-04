@@ -28,7 +28,6 @@ ALTER TABLE zitadel_nextgen.application_client_secrets SET LOCALITY GLOBAL;
 ALTER TABLE zitadel_nextgen.application_clients SET (schema_locked = false);
 ALTER TABLE zitadel_nextgen.application_clients SET LOCALITY GLOBAL;
 ALTER TABLE zitadel_nextgen.application_idempotency_keys SET (schema_locked = false);
-ALTER TABLE zitadel_nextgen.application_idempotency_keys SET LOCALITY GLOBAL;
 ALTER TABLE zitadel_nextgen.application_revisions SET (schema_locked = false);
 ALTER TABLE zitadel_nextgen.application_revisions SET LOCALITY GLOBAL;
 ALTER TABLE zitadel_nextgen.application_secret_variables SET (schema_locked = false);
@@ -145,6 +144,8 @@ ALTER TABLE zitadel_nextgen.authz_assignments SET (schema_locked = false);
 ALTER TABLE zitadel_nextgen.authz_assignments SET LOCALITY REGIONAL BY ROW;
 ALTER TABLE zitadel_nextgen.authz_membership_edges SET (schema_locked = false);
 ALTER TABLE zitadel_nextgen.authz_membership_edges SET LOCALITY REGIONAL BY ROW;
+-- Written on every idempotent write, which runs in the project's home region.
+ALTER TABLE zitadel_nextgen.application_idempotency_keys SET LOCALITY REGIONAL BY ROW;
 
 -- The policy override. home_region defaults to the gateway's region; a
 -- project with data_region set replaces it. projects is GLOBAL, so the lookup

@@ -302,3 +302,21 @@ func TestRegionForwardLargeBody(t *testing.T) {
 	assert.Len(t, s.body.Load().([]byte), len(big))
 	assert.Equal(t, "local:body", s.serverAttrs(t)[attrRegionDecision].AsString())
 }
+
+func TestRegionForwardTargetsStayInTheSuperRegion(t *testing.T) {
+	t.Setenv(region.Env, "E=aws-eu-central-1,K=aws-eu-west-2,D=aws-eu-west-1,N=aws-us-east-1,A=aws-ap-southeast-1,J=aws-ap-southeast-3")
+	t.Setenv(region.SuperEnv, "eu=E+K+D,us=N,ap=A+J")
+	t.Setenv("VERCEL_REGION", "sin1")
+	t.Setenv(regionServersEnv, "fra1=E,lhr1=K,dub1=D,iad1=N,sin1=A,sin1=J")
+	region.Reload()
+	t.Cleanup(region.Reload)
+
+	f := &regionForwarder{local: "A", localCodes: localRegionCodes("A"), servers: regionServerCodes()}
+	assert.Equal(t, []string{"A", "J"}, f.localCodes)
+	assert.Equal(t, []string{"E", "K", "D"}, f.targets("E"), "home first, then its siblings")
+	assert.Equal(t, []string{"N"}, f.targets("N"))
+	assert.Empty(t, f.targets("J"), "Jakarta is served by sin1 itself")
+
+	lhr := &regionForwarder{local: "K", localCodes: []string{"K"}, servers: f.servers}
+	assert.Equal(t, []string{"E"}, lhr.targets("E"), "past its own region a sibling serves the request itself")
+}

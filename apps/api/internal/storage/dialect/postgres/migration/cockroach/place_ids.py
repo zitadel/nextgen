@@ -9,11 +9,12 @@ Writes one SQL script that creates the whole schema in a single transaction:
     the key: a lookup goes to one region, and an insert checks its primary
     key, unique indexes and foreign keys in that region alone.
   - Configuration tables are GLOBAL: read locally everywhere, slow to write.
-  - unique_attribute_claims is GLOBAL and holds every unique attribute value,
-    hashed, with its user. Its primary key enforces uniqueness, so the
-    regional unique index on user_attributes becomes a plain one, and a
-    lookup by username or email reads it locally in every region. A trigger
-    on user_attributes keeps it.
+  - unique_attribute_claims holds every unique attribute value, hashed,
+    with its user. Its primary key enforces uniqueness, so the regional
+    unique index on user_attributes becomes a plain one. It is regional by
+    project, like the users it names: uniqueness is per project, so the
+    check stays in the project's home region, and hashed emails stay in its
+    super region. A trigger on user_attributes keeps it.
 
   python3 place_ids.py <dir with baseline.sql and regional.sql> <out.sql> \\
       E=europe-west1,N=us-east1,W=us-west1 [--plain]
@@ -26,7 +27,7 @@ around them, for migrateCockroach to run. baseline_regional.sql is made so,
 with placeholders for the region names that the migration fills in:
 
   python3 place_ids.py . baseline_regional.sql \\
-      E=@E@,N=@N@,W=@W@,A=@A@ --plain
+      E=@E@,D=@D@,K=@K@,N=@N@,H=@H@,W=@W@,A=@A@,M=@M@,J=@J@ --plain
 """
 import re
 import sys
@@ -44,6 +45,7 @@ SOURCE = {t: 'project_id' for t in (
     'tokens', 'user_agents', 'user_attributes', 'user_passkeys',
     'user_passwords', 'user_recovery_codes', 'user_totp', 'users',
     'authz_assignments', 'authz_membership_edges',
+    'application_idempotency_keys',
 )}
 # A resource scope entry is what finds a resource's project, so it is found
 # by the resource's id alone.
@@ -55,8 +57,9 @@ CLAIMS = '''CREATE TABLE zitadel_nextgen.unique_attribute_claims (
     value_hash bytea NOT NULL,
     unique_team_id text NOT NULL,
     user_id text NOT NULL,
+    @HOME@,
     CONSTRAINT unique_attribute_claims_pkey PRIMARY KEY (project_id, key, value_hash, unique_team_id)
-) LOCALITY GLOBAL;'''
+) LOCALITY REGIONAL BY ROW AS home_region;'''
 
 CLAIMS_FN = '''CREATE OR REPLACE FUNCTION zitadel_nextgen.sync_unique_attribute_claims() RETURNS TRIGGER LANGUAGE PLpgSQL AS $$
 BEGIN
@@ -151,7 +154,7 @@ def main():
     # would check every region each time a session gets a token.
     b = b.replace('CREATE UNIQUE INDEX idx_sessions_token ', 'CREATE INDEX idx_sessions_token ')
     stmts = split(b)
-    body = [s for s in stmts if not s.startswith('CREATE TRIGGER')] + [CLAIMS]
+    body = [s for s in stmts if not s.startswith('CREATE TRIGGER')] + [CLAIMS.replace('@HOME@', f"home_region public.crdb_internal_region NOT NULL AS ({region_expr('project_id', regions)}) STORED")]
     post = [s for s in stmts if s.startswith('CREATE TRIGGER')] + [CLAIMS_FN, CLAIMS_TRIGGER]
     with open(out, 'w') as f:
         if plain:

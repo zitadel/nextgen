@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/zitadel/nextgen/internal/region"
 )
 
 // CockroachDB POC support.
@@ -47,7 +49,7 @@ var cockroachRegionalBaseline string
 const cockroachRegionsEnv = "ZITADEL_CRDB_REGIONS"
 
 // regionalCodes are the codes baseline_regional.sql has placeholders for.
-var regionalCodes = []string{"E", "N", "W", "A"}
+var regionalCodes = region.Codes
 
 type cockroachRegion struct{ code, name string }
 
@@ -127,15 +129,78 @@ func ensureCockroachRegions(ctx context.Context, conn *sql.Conn, regions []cockr
 			return fmt.Errorf("add region %s: %w", r.name, err)
 		}
 	}
-	// Restricted placement keeps every replica of a regional row in its
-	// home region; by default each region also holds a non-voting copy.
-	// Setting it again is a no-op (crdb_internal, where it could be read,
-	// is closed on CockroachDB Cloud).
-	if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
-		return fmt.Errorf("enable placement policy: %w", err)
+	supers, err := region.ParseSuper(os.Getenv(region.SuperEnv))
+	if err != nil {
+		return err
 	}
-	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT RESTRICTED"); err != nil {
-		return fmt.Errorf("restrict placement: %w", err)
+	if len(supers) == 0 {
+		// Restricted placement keeps every replica of a regional row in its
+		// home region; by default each region also holds a non-voting copy.
+		// Setting it again is a no-op (crdb_internal, where it could be read,
+		// is closed on CockroachDB Cloud).
+		if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
+			return fmt.Errorf("enable placement policy: %w", err)
+		}
+		if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT RESTRICTED"); err != nil {
+			return fmt.Errorf("restrict placement: %w", err)
+		}
+		return nil
+	}
+	return ensureCockroachSuperRegions(ctx, conn, db, regions, supers)
+}
+
+// ensureCockroachSuperRegions groups the database's regions into super
+// regions and makes it survive the loss of a region: a regional row's
+// replicas stay in its home region's super region, spread over its regions,
+// so the row stays writable from a sibling when its region is down. Survival
+// of a region rejects restricted placement; super regions do the restricting.
+func ensureCockroachSuperRegions(ctx context.Context, conn *sql.Conn, db string, regions []cockroachRegion, supers map[string]string) error {
+	members := map[string][]string{}
+	var order []string
+	for _, r := range regions {
+		name, ok := supers[r.code]
+		if !ok {
+			return fmt.Errorf("%s: region %s (%s) is in no super region", region.SuperEnv, r.code, r.name)
+		}
+		if _, seen := members[name]; !seen {
+			order = append(order, name)
+		}
+		members[name] = append(members[name], `"`+r.name+`"`)
+	}
+	// Older versions need the session setting; newer ones ignore it.
+	_, _ = conn.ExecContext(ctx, "SET enable_super_regions = 'on'")
+	_, _ = conn.ExecContext(ctx, "SET alter_primary_region_super_region_override = 'on'")
+	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT DEFAULT"); err != nil {
+		return fmt.Errorf("default placement: %w", err)
+	}
+	have := map[string]bool{}
+	rows, err := conn.QueryContext(ctx, "SELECT super_region_name FROM [SHOW SUPER REGIONS FROM DATABASE "+db+"]")
+	if err != nil {
+		return fmt.Errorf("show super regions: %w", err)
+	}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		have[name] = true
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for _, name := range order {
+		verb := "ADD"
+		if have[name] {
+			verb = "ALTER"
+		}
+		stmt := "ALTER DATABASE " + db + " " + verb + ` SUPER REGION "` + name + `" VALUES ` + strings.Join(members[name], ", ")
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("%s super region %s: %w", strings.ToLower(verb), name, err)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" SURVIVE REGION FAILURE"); err != nil {
+		return fmt.Errorf("survive region failure: %w", err)
 	}
 	return nil
 }

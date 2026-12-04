@@ -25,8 +25,17 @@ const Env = "ZITADEL_CRDB_REGIONS"
 
 // Codes are the codes the regional schema reads; an id whose region
 // character is none of them, as an id minted without a region is, belongs
-// to the region of code E.
-var Codes = []string{"E", "N", "W", "A"}
+// to the region of code E. They are Crockford base32 characters (no I, L, O
+// or U), as a ULID's are. The POC names them after the AWS regions of its
+// cluster: E Frankfurt, D Dublin, K London (United Kingdom), N Virginia,
+// H Ohio, W Oregon, A Singapore, M Mumbai, J Jakarta.
+var Codes = []string{"E", "D", "K", "N", "H", "W", "A", "M", "J"}
+
+// SuperEnv groups the regions into super regions, each a list of codes
+// joined by "+": "eu=E+D+K,us=N+H+W,ap=A+M+J". A super region keeps every
+// replica of the rows homed in one of its regions inside it, and the
+// database survives the loss of one of its regions (CockroachDB POC).
+const SuperEnv = "ZITADEL_CRDB_SUPER_REGIONS"
 
 // codeIndexFromEnd is where the region character sits, counted from the end
 // of an id: the first random character of its 26-character ULID
@@ -43,6 +52,34 @@ type Region struct {
 	// Primary says it is the database's primary region, where a project
 	// lives unless it is created elsewhere.
 	Primary bool
+	// Super is the super region the region belongs to, such as eu, or ""
+	// without super regions ([SuperEnv]).
+	Super string
+}
+
+// ParseSuper reads a list in the form of [SuperEnv] into the super region of
+// each code.
+func ParseSuper(spec string) (map[string]string, error) {
+	supers := map[string]string{}
+	if strings.TrimSpace(spec) == "" {
+		return supers, nil
+	}
+	for _, group := range strings.Split(spec, ",") {
+		name, codes, ok := strings.Cut(strings.TrimSpace(group), "=")
+		if !ok || name == "" || codes == "" || strings.ContainsAny(name, `"'`) {
+			return nil, fmt.Errorf("%s: %q is not name=code+code", SuperEnv, group)
+		}
+		for _, code := range strings.Split(codes, "+") {
+			if !slices.Contains(Codes, code) {
+				return nil, fmt.Errorf("%s: code %q is none of %v", SuperEnv, code, Codes)
+			}
+			if _, dup := supers[code]; dup {
+				return nil, fmt.Errorf("%s: code %q is in two super regions", SuperEnv, code)
+			}
+			supers[code] = name
+		}
+	}
+	return supers, nil
 }
 
 // Parse reads a list in the form of [Env].
@@ -75,6 +112,13 @@ func load() []Region {
 		// The migration refuses the same list before the server serves.
 		return nil
 	}
+	supers, err := ParseSuper(os.Getenv(SuperEnv))
+	if err != nil {
+		return regions
+	}
+	for i := range regions {
+		regions[i].Super = supers[regions[i].Code]
+	}
 	return regions
 }
 
@@ -102,6 +146,32 @@ func Primary() (Region, bool) {
 		return Region{}, false
 	}
 	return regions[0], true
+}
+
+// ByCode returns the region of code.
+func ByCode(code string) (Region, bool) {
+	for _, r := range configured() {
+		if r.Code == code {
+			return r, true
+		}
+	}
+	return Region{}, false
+}
+
+// Siblings returns the other regions of code's super region, in the order
+// [Env] lists them: where its rows' leases move when its region is down.
+func Siblings(code string) []Region {
+	home, ok := ByCode(code)
+	if !ok || home.Super == "" {
+		return nil
+	}
+	var out []Region
+	for _, r := range configured() {
+		if r.Super == home.Super && r.Code != code {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // ByName returns the region the database calls name.
