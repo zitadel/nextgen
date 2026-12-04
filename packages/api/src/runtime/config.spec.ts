@@ -190,6 +190,17 @@ describe("getApi of a handle that requests a release", () => {
     expect(sent[0]?.release).toBe("rel_caller");
   });
 
+  test("trims surrounding whitespace off the release it requests", async () => {
+    const { base, sent } = await requests();
+
+    await getApi(requesting(base, " rel_1\n")).createFlow({
+      project_id: "proj_requested",
+      purpose: "login",
+    });
+
+    expect(sent[0]).toHaveProperty("release", "rel_1");
+  });
+
   test("requests nothing for a blank release", async () => {
     const { base, sent } = await requests();
 
@@ -201,16 +212,24 @@ describe("getApi of a handle that requests a release", () => {
     expect(sent[0]).not.toHaveProperty("release");
   });
 
-  test("starts the flow without a requested release, with a warning, for a release no header can carry", async () => {
-    const { base, sent } = await requests();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  test.each([
+    ["a line break", "rel_1\nInjected: yes"],
+    ["a control byte", "rel_\x01"],
+    ["DEL", "rel_\x7f"],
+    ["a character outside ASCII", "rel_é"],
+  ])(
+    "starts the flow without a requested release, with a warning, for a release with %s",
+    async (_case, release) => {
+      const { base, sent } = await requests();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    await getApi(requesting(base, "rel_1\nInjected: yes")).createFlow({
-      project_id: "proj_requested",
-      purpose: "login",
-    });
+      await getApi(requesting(base, release)).createFlow({
+        project_id: "proj_requested",
+        purpose: "login",
+      });
 
-    expect(sent[0]).not.toHaveProperty("release");
-    expect(warn).toHaveBeenCalledOnce();
-  });
+      expect(sent[0]).not.toHaveProperty("release");
+      expect(warn).toHaveBeenCalledOnce();
+    },
+  );
 });

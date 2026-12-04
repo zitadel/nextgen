@@ -664,16 +664,24 @@ describe("<zitadel-login> against the typed Flow API", () => {
       ).not.toHaveProperty("release");
     });
 
-    it("starts the flow without a requested release, with a warning, for one no header can carry", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-      onTestFinished(() => warn.mockRestore());
+    it.each([
+      ["a line break", "rel_1\nInjected: yes"],
+      ["a control byte", "rel_\x01"],
+      ["DEL", "rel_\x7f"],
+      ["a character outside ASCII", "rel_é"],
+    ])(
+      "starts the flow without a requested release, with a warning, for one with %s",
+      async (_case, release) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        onTestFinished(() => warn.mockRestore());
 
-      await mountRequesting("rel_1\nInjected: yes");
+        await mountRequesting(release);
 
-      expect(mock.getCaptured().some((request) => request.kind === "createFlow")).toBe(true);
-      expect(sentRelease()).toBeUndefined();
-      expect(warn).toHaveBeenCalledOnce();
-    });
+        expect(mock.getCaptured().some((request) => request.kind === "createFlow")).toBe(true);
+        expect(sentRelease()).toBeUndefined();
+        expect(warn).toHaveBeenCalledOnce();
+      },
+    );
 
     it("names the requested release that served the flow on the step event", async () => {
       const event = await mountRequesting(REQUESTED);
