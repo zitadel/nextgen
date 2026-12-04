@@ -95,6 +95,47 @@ func TestAssignRetainedDeployments_PrimaryReplacesOnlyTheCurrentDeployment(t *te
 
 }
 
+// A rollback deploys the origins its deployment froze. An origin it leaves out
+// is served by no deployment until the next deploy reaches it, so that deploy
+// retains nothing there; a rollback covering every origin retains as any
+// deploy does.
+func TestAssignRetainedDeployments_AfterARollback(t *testing.T) {
+	t.Parallel()
+
+	const otherOrigin = "https://www.acme.com"
+	deploy := func(id string, current *domain.Deployment, read ...domain.OriginDeployment) *domain.Deployment {
+		entity, err := domain.NewDeployment("proj_1", "rel_"+id, domain.DeploymentOriginKindPrimary, []string{retentionOrigin, otherOrigin}, domain.DeploymentMetadata{})
+		require.NoError(t, err)
+		entity.ID = id
+		entity.AssignRetainedDeployments(read, current, 2)
+		return entity
+	}
+
+	t.Run("an origin the rollback left out starts empty", func(t *testing.T) {
+		rollback := &domain.Deployment{ID: "dep_r", ReleaseID: "rel_a", Targets: []domain.DeploymentTarget{
+			{Origin: otherOrigin, RetainedDeployments: []domain.RetainedDeployment{{DeploymentID: "dep_b", ReleaseID: "rel_b"}}},
+		}}
+		next := deploy("dep_e", rollback,
+			domain.OriginDeployment{Origin: retentionOrigin, DeploymentID: "dep_b", ReleaseID: "rel_b"},
+			domain.OriginDeployment{Origin: otherOrigin, DeploymentID: "dep_r", ReleaseID: "rel_a", RetainedDeployments: rollback.Targets[0].RetainedDeployments},
+		)
+		assert.Empty(t, next.Targets[0].RetainedDeployments, "no deployment served it")
+		assert.Equal(t, []domain.RetainedDeployment{{DeploymentID: "dep_r", ReleaseID: "rel_a"}, {DeploymentID: "dep_b", ReleaseID: "rel_b"}},
+			next.Targets[1].RetainedDeployments)
+	})
+
+	t.Run("a rollback covering every origin retains as any deploy", func(t *testing.T) {
+		rollback := &domain.Deployment{ID: "dep_r", ReleaseID: "rel_a"}
+		next := deploy("dep_e", rollback,
+			domain.OriginDeployment{Origin: retentionOrigin, DeploymentID: "dep_r", ReleaseID: "rel_a"},
+			domain.OriginDeployment{Origin: otherOrigin, DeploymentID: "dep_r", ReleaseID: "rel_a"},
+		)
+		for _, target := range next.Targets {
+			assert.Equal(t, []domain.RetainedDeployment{{DeploymentID: "dep_r", ReleaseID: "rel_a"}}, target.RetainedDeployments, target.Origin)
+		}
+	})
+}
+
 // A preview URL always serves its newest deployment, so a preview deploy
 // retains nothing on any target, whatever keep says.
 func TestAssignRetainedDeployments_PreviewRetainsNone(t *testing.T) {

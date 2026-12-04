@@ -361,6 +361,30 @@ func TestDeploymentStatements_RetainedDeployments(t *testing.T) {
 
 // The newest primary deployment alone stays live whatever the project lists: it
 // still serves callers with no origin.
+// A rollback to a deployment that froze fewer origins leaves the others served
+// by nothing: a primary origin runs only the newest primary deployment.
+func TestDeploymentStatements_RollbackToFewerOriginsServesNoneOfTheRest(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureReleaseProject(t, d.stmts)
+		addPrimaryOrigins(t, d.stmts, projectID, wwwOrigin)
+		relA := createRelease(t, d.stmts, projectID, "0001", domain.ReleaseMetadata{})
+		relB := createRelease(t, d.stmts, projectID, "0002", domain.ReleaseMetadata{})
+
+		first := deploy(t, d.stmts, projectID, relA.ID, []string{wwwOrigin}, deployArgs{})
+		addPrimaryOrigins(t, d.stmts, projectID, appOrigin)
+		deploy(t, d.stmts, projectID, relB.ID, []string{appOrigin, wwwOrigin}, deployArgs{})
+		rollback := deploy(t, d.stmts, projectID, relA.ID, []string{wwwOrigin}, deployArgs{metadata: domain.DeploymentMetadata{
+			Reason: domain.DeploymentReasonRollback, RollbackTo: new(first.ID),
+		}})
+
+		_, err := d.stmts.GetLiveDeployment(t.Context(), projectID, appOrigin, time.Now())
+		require.ErrorIs(t, err, new(database.NoRowFoundError))
+		serving, err := d.stmts.GetLiveDeployment(t.Context(), projectID, wwwOrigin, time.Now())
+		require.NoError(t, err)
+		assert.Equal(t, rollback.ID, serving.ID)
+	})
+}
+
 func TestDeploymentStatements_NewestPrimaryStaysLive(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureReleaseProject(t, d.stmts)
