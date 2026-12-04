@@ -12,9 +12,6 @@ import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
-  type ZitadelLoginConfig,
-  type ZitadelLogoutConfig,
-  type ZitadelSessionConfig,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
   widgetTags,
@@ -37,6 +34,14 @@ import {
 import type { ComponentProps } from "svelte";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "../lib/index";
+
+import {
+  elementValues,
+  handleWins,
+  loginConfig,
+  logoutConfig,
+  sessionConfig,
+} from "./config-parity";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
@@ -320,65 +325,23 @@ describe("businessLocales", () => {
   });
 });
 
-const parityProject = { projectId: "t21-0", proxyPath: "/__parity" };
-
-const loginConfig: Required<ZitadelLoginConfig> = {
-  project: parityProject,
-  projectId: "t21-0",
-  proxyPath: "/__parity",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-  suppressPasswordToggle: true,
-  purpose: "register",
-  flowName: "parity-flow",
-  postSignInUrl: "/parity-after-login",
-  forcePostSignInUrl: true,
-  resumeFlowId: "flow_parity",
-  locales: { en: { "identifier.title": "Parity" } },
-  lang: "de",
-};
-
-const sessionConfig: Required<ZitadelSessionConfig> = {
-  project: parityProject,
-  projectId: "t21-0",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  heading: "Parity heading",
-  logoutLabel: "Parity sign out",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-};
-
-const logoutConfig: Required<ZitadelLogoutConfig> = {
-  project: parityProject,
-  projectId: "t21-0",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  theme: "dark",
-};
-
-const elementValues = (el: object, config: object): Record<string, unknown> =>
-  Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
-
 describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", () => {
     const { container } = render(ZitadelLogin, { props: { ...loginConfig } });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(elementValues(el!, loginConfig)).toEqual(loginConfig);
+    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
   it("forwards every ZitadelSessionConfig key to <zitadel-session>", () => {
     const { container } = render(ZitadelSession, { props: { ...sessionConfig } });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(elementValues(el!, sessionConfig)).toEqual(sessionConfig);
+    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
   });
 
   it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", () => {
     const { container } = render(ZitadelLogout, { props: { ...logoutConfig } });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(elementValues(el!, logoutConfig)).toEqual(logoutConfig);
+    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });
 

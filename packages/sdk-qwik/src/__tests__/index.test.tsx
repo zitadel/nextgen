@@ -18,12 +18,16 @@ import {
 import { describe, expect, expectTypeOf } from "vitest";
 
 import {
-  LoginConfigHarness,
+  elementValues,
+  handleWins,
   loginConfig,
-  LogoutConfigHarness,
   logoutConfig,
-  SessionConfigHarness,
   sessionConfig,
+} from "./config-parity";
+import {
+  LoginConfigHarness,
+  LogoutConfigHarness,
+  SessionConfigHarness,
 } from "./config-parity-harness";
 import { PasswordToggleHarness, ResumeFlowIdHarness } from "./login-prop-harness";
 import { resume, serverMarkup } from "./resume-server-markup";
@@ -606,26 +610,23 @@ describe("props that become unset restore the element's defaults", () => {
   });
 });
 
-const elementValues = (el: object, config: object): Record<string, unknown> =>
-  Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
-
 describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const host = await renderWidget(<LoginConfigHarness />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(elementValues(el!, loginConfig)).toEqual(loginConfig);
+    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
   it("forwards every ZitadelSessionConfig key to <zitadel-session>", async () => {
     const host = await renderWidget(<SessionConfigHarness />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(elementValues(el!, sessionConfig)).toEqual(sessionConfig);
+    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
   });
 
   it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", async () => {
     const host = await renderWidget(<LogoutConfigHarness />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(elementValues(el!, logoutConfig)).toEqual(logoutConfig);
+    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });
 

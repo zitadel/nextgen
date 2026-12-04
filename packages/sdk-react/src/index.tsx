@@ -414,8 +414,8 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         {...attributes}
         ref={ref}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         locales={props.locales}
         previewState={props.previewState}
         previewSuccessStep={props.previewSuccessStep}
@@ -486,8 +486,8 @@ export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogou
       <ZitadelLogoutElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         theme={props.theme}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
@@ -546,8 +546,8 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
       <ZitadelSessionElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         heading={props.heading}
         logout-label={props.logoutLabel}
         variant={props.variant}
