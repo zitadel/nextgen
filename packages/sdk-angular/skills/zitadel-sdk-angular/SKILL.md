@@ -122,6 +122,28 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
+- For your own UI (navigation, account menus), read who is signed in with
+  `injectSession()` in a component (it takes no arguments). A route guard or
+  resolver is not a component: there, await `sessionStore().settled()`. Its
+  `status`, `session`, `error` and `isRefreshing` are signals. It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- For an app's own UI that needs only who is signed in, read the user with the
+  `injectUser()` function (it takes no arguments). It is the user view of the
+  session: it shares the read of `injectSession`, loads the same way and never
+  carries a token. The README has the result fields and the statuses.
+
 ## Read these, don't guess
 
 This skill shows the *pattern*; it is not an API catalog and will drift. For
@@ -131,7 +153,7 @@ exact names, inputs, and props, treat the installed package as authoritative:
   proxy/deployment notes.
 - The TypeScript types / exports (`node_modules/@zitadel/sdk-angular/dist/types/public-api.d.ts`)
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
-  `ZitadelSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
+  `ZitadelSession`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
   `input()`, callbacks included. Read them before using an input you are unsure of.
 

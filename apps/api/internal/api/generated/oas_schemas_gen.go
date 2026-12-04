@@ -23,20 +23,21 @@ func (*AcceptInvitationConflict) acceptInvitationRes() {}
 // AcceptInvitationErrorResponse represents sum type.
 type AcceptInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                AcceptInvitationErrorResponseType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	InvAlreadyMember    InvAlreadyMember
-	InvInviterNotAdmin  InvInviterNotAdmin
-	InvNotFound         InvNotFound
-	InvPlatformRequired InvPlatformRequired
-	InvProjectUnclaimed InvProjectUnclaimed
-	InvSelfAccept       InvSelfAccept
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  AcceptInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	InvAlreadyMember      InvAlreadyMember
+	InvInviterNotAdmin    InvInviterNotAdmin
+	InvNotFound           InvNotFound
+	InvPlatformRequired   InvPlatformRequired
+	InvProjectUnclaimed   InvProjectUnclaimed
+	InvSelfAccept         InvSelfAccept
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // AcceptInvitationErrorResponseType is oneOf type of AcceptInvitationErrorResponse.
@@ -44,24 +45,30 @@ type AcceptInvitationErrorResponseType string
 
 // Possible values for AcceptInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidAcceptInvitationErrorResponse     AcceptInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "auth.unauthorized"
-	EvtInvalidAcceptInvitationErrorResponse          AcceptInvitationErrorResponseType = "evt.invalid"
-	InternalAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "internal"
-	InvAlreadyMemberAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "inv.already_member"
-	InvInviterNotAdminAcceptInvitationErrorResponse  AcceptInvitationErrorResponseType = "inv.inviter_not_admin"
-	InvNotFoundAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.not_found"
-	InvPlatformRequiredAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "inv.platform_required"
-	InvProjectUnclaimedAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "inv.project_unclaimed"
-	InvSelfAcceptAcceptInvitationErrorResponse       AcceptInvitationErrorResponseType = "inv.self_accept"
-	NotImplementedAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "not_implemented"
-	ReqInvalidAcceptInvitationErrorResponse          AcceptInvitationErrorResponseType = "req.invalid"
-	UnavailableAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidAcceptInvitationErrorResponse       AcceptInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "auth.unauthorized"
+	EvtInvalidAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "evt.invalid"
+	InternalAcceptInvitationErrorResponse              AcceptInvitationErrorResponseType = "internal"
+	InvAlreadyMemberAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "inv.already_member"
+	InvInviterNotAdminAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundAcceptInvitationErrorResponse           AcceptInvitationErrorResponseType = "inv.not_found"
+	InvPlatformRequiredAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.platform_required"
+	InvProjectUnclaimedAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.project_unclaimed"
+	InvSelfAcceptAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.self_accept"
+	NotImplementedAcceptInvitationErrorResponse        AcceptInvitationErrorResponseType = "not_implemented"
+	ReqInvalidAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "req.invalid"
+	UnavailableAcceptInvitationErrorResponse           AcceptInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether AcceptInvitationErrorResponse is AuthCsrfInvalid.
 func (s AcceptInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidAcceptInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether AcceptInvitationErrorResponse is AuthScopeInsufficient.
+func (s AcceptInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientAcceptInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether AcceptInvitationErrorResponse is AuthUnauthorized.
@@ -142,6 +149,27 @@ func (s AcceptInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidAcceptInvitationErrorResponse(v AuthCsrfInvalid) AcceptInvitationErrorResponse {
 	var s AcceptInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets AcceptInvitationErrorResponse to AuthScopeInsufficient.
+func (s *AcceptInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientAcceptInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if AcceptInvitationErrorResponse is AuthScopeInsufficient.
+func (s AcceptInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientAcceptInvitationErrorResponse returns new AcceptInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientAcceptInvitationErrorResponse(v AuthScopeInsufficient) AcceptInvitationErrorResponse {
+	var s AcceptInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -2918,9 +2946,10 @@ func (s *ApplicationFilterField) UnmarshalText(data []byte) error {
 
 // Payload for `application.created`, which holds every field, and `application.updated`, which holds
 // the new `revision_id`, `name` when it changed, and `client_ids` when the revision added a client.
-// `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced and the
-// newest `revision_id`. The application ID is the event's `entity_id`. The application document and
-// the client secrets are never included.
+// `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced, the newest
+// `revision_id`, and `previous_secrets_end_at`. The application ID is the event's `entity_id`, and who
+// replaced the secrets is its actor. The application document and the client secrets are never
+// included.
 // Ref: #
 type ApplicationPayload struct {
 	Slug OptString `json:"slug"`
@@ -2930,8 +2959,12 @@ type ApplicationPayload struct {
 	// `application.client_secret.rotated`, the clients whose secrets were replaced.
 	ClientIds []string `json:"client_ids"`
 	// The revision the write appended. For `application.client_secret.rotated`, the newest revision, which
-	// the retry did not change.
+	// the rotation did not change.
 	RevisionID string `json:"revision_id"`
+	// For `application.client_secret.rotated`, when the last of the secrets the clients held before stops
+	// working: the time of the rotation when they were revoked, 24 hours after the new secret was stored
+	// when they were kept.
+	PreviousSecretsEndAt OptDateTime `json:"previous_secrets_end_at"`
 }
 
 // GetSlug returns the value of Slug.
@@ -2954,6 +2987,11 @@ func (s *ApplicationPayload) GetRevisionID() string {
 	return s.RevisionID
 }
 
+// GetPreviousSecretsEndAt returns the value of PreviousSecretsEndAt.
+func (s *ApplicationPayload) GetPreviousSecretsEndAt() OptDateTime {
+	return s.PreviousSecretsEndAt
+}
+
 // SetSlug sets the value of Slug.
 func (s *ApplicationPayload) SetSlug(val OptString) {
 	s.Slug = val
@@ -2972,6 +3010,11 @@ func (s *ApplicationPayload) SetClientIds(val []string) {
 // SetRevisionID sets the value of RevisionID.
 func (s *ApplicationPayload) SetRevisionID(val string) {
 	s.RevisionID = val
+}
+
+// SetPreviousSecretsEndAt sets the value of PreviousSecretsEndAt.
+func (s *ApplicationPayload) SetPreviousSecretsEndAt(val OptDateTime) {
+	s.PreviousSecretsEndAt = val
 }
 
 // An application at its newest revision, with its document as `definition`. It never carries a client
@@ -10449,6 +10492,10 @@ type AuthTokenIssuedPayload struct {
 	// The client the token was issued to, for a token an authorization code or a refresh token was
 	// exchanged for. No other token has it.
 	ClientID OptString `json:"client_id"`
+	// The kind of token, for a personal access token. No other token has it.
+	Type OptAuthTokenIssuedPayloadType `json:"type"`
+	// When a personal access token stops working. No other token has it.
+	ExpiresAt OptDateTime `json:"expires_at"`
 }
 
 // GetScopes returns the value of Scopes.
@@ -10461,6 +10508,16 @@ func (s *AuthTokenIssuedPayload) GetClientID() OptString {
 	return s.ClientID
 }
 
+// GetType returns the value of Type.
+func (s *AuthTokenIssuedPayload) GetType() OptAuthTokenIssuedPayloadType {
+	return s.Type
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AuthTokenIssuedPayload) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
 // SetScopes sets the value of Scopes.
 func (s *AuthTokenIssuedPayload) SetScopes(val []string) {
 	s.Scopes = val
@@ -10469,6 +10526,51 @@ func (s *AuthTokenIssuedPayload) SetScopes(val []string) {
 // SetClientID sets the value of ClientID.
 func (s *AuthTokenIssuedPayload) SetClientID(val OptString) {
 	s.ClientID = val
+}
+
+// SetType sets the value of Type.
+func (s *AuthTokenIssuedPayload) SetType(val OptAuthTokenIssuedPayloadType) {
+	s.Type = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AuthTokenIssuedPayload) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// The kind of token, for a personal access token. No other token has it.
+type AuthTokenIssuedPayloadType string
+
+const (
+	AuthTokenIssuedPayloadTypePersonalAccessToken AuthTokenIssuedPayloadType = "personal_access_token"
+)
+
+// AllValues returns all AuthTokenIssuedPayloadType values.
+func (AuthTokenIssuedPayloadType) AllValues() []AuthTokenIssuedPayloadType {
+	return []AuthTokenIssuedPayloadType{
+		AuthTokenIssuedPayloadTypePersonalAccessToken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenIssuedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenIssuedPayloadTypePersonalAccessToken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenIssuedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthTokenIssuedPayloadType(data) {
+	case AuthTokenIssuedPayloadTypePersonalAccessToken:
+		*s = AuthTokenIssuedPayloadTypePersonalAccessToken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -10522,9 +10624,9 @@ type AuthTokenRevokedEvent struct {
 	// its answer, and a project claim from its start to its completion. The server assigns it and never
 	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
-	CorrelationID OptNilString      `json:"correlation_id"`
-	Metadata      OptEventMetadata  `json:"metadata"`
-	Payload       EmptyEventPayload `json:"payload"`
+	CorrelationID OptNilString            `json:"correlation_id"`
+	Metadata      OptEventMetadata        `json:"metadata"`
+	Payload       AuthTokenRevokedPayload `json:"payload"`
 }
 
 // GetID returns the value of ID.
@@ -10643,7 +10745,7 @@ func (s *AuthTokenRevokedEvent) GetMetadata() OptEventMetadata {
 }
 
 // GetPayload returns the value of Payload.
-func (s *AuthTokenRevokedEvent) GetPayload() EmptyEventPayload {
+func (s *AuthTokenRevokedEvent) GetPayload() AuthTokenRevokedPayload {
 	return s.Payload
 }
 
@@ -10763,7 +10865,7 @@ func (s *AuthTokenRevokedEvent) SetMetadata(val OptEventMetadata) {
 }
 
 // SetPayload sets the value of Payload.
-func (s *AuthTokenRevokedEvent) SetPayload(val EmptyEventPayload) {
+func (s *AuthTokenRevokedEvent) SetPayload(val AuthTokenRevokedPayload) {
 	s.Payload = val
 }
 
@@ -10955,6 +11057,148 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
+// When setting a person's password ended their personal access tokens, one event stands for all of
+// them and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// Ref: #
+type AuthTokenRevokedPayload struct {
+	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+	// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+	// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+	// Absent for a token that ended otherwise.
+	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
+	// The kind of token that ended, with `reason`.
+	Type OptAuthTokenRevokedPayloadType `json:"type"`
+	// How many tokens that had not expired ended, with `reason`.
+	Count OptInt64 `json:"count"`
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthTokenRevokedPayload) GetReason() OptAuthTokenRevokedPayloadReason {
+	return s.Reason
+}
+
+// GetType returns the value of Type.
+func (s *AuthTokenRevokedPayload) GetType() OptAuthTokenRevokedPayloadType {
+	return s.Type
+}
+
+// GetCount returns the value of Count.
+func (s *AuthTokenRevokedPayload) GetCount() OptInt64 {
+	return s.Count
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthTokenRevokedPayload) SetReason(val OptAuthTokenRevokedPayloadReason) {
+	s.Reason = val
+}
+
+// SetType sets the value of Type.
+func (s *AuthTokenRevokedPayload) SetType(val OptAuthTokenRevokedPayloadType) {
+	s.Type = val
+}
+
+// SetCount sets the value of Count.
+func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
+	s.Count = val
+}
+
+// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+// Absent for a token that ended otherwise.
+type AuthTokenRevokedPayloadReason string
+
+const (
+	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
+	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
+	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
+)
+
+// AllValues returns all AuthTokenRevokedPayloadReason values.
+func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason {
+	return []AuthTokenRevokedPayloadReason{
+		AuthTokenRevokedPayloadReasonPasswordSet,
+		AuthTokenRevokedPayloadReasonAppsDisconnected,
+		AuthTokenRevokedPayloadReasonAdminRevoked,
+		AuthTokenRevokedPayloadReasonClientRevoked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthTokenRevokedPayloadReason(data) {
+	case AuthTokenRevokedPayloadReasonPasswordSet:
+		*s = AuthTokenRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
+		return nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		*s = AuthTokenRevokedPayloadReasonAdminRevoked
+		return nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		*s = AuthTokenRevokedPayloadReasonClientRevoked
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of token that ended, with `reason`.
+type AuthTokenRevokedPayloadType string
+
+const (
+	AuthTokenRevokedPayloadTypePersonalAccessToken AuthTokenRevokedPayloadType = "personal_access_token"
+)
+
+// AllValues returns all AuthTokenRevokedPayloadType values.
+func (AuthTokenRevokedPayloadType) AllValues() []AuthTokenRevokedPayloadType {
+	return []AuthTokenRevokedPayloadType{
+		AuthTokenRevokedPayloadTypePersonalAccessToken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenRevokedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenRevokedPayloadTypePersonalAccessToken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenRevokedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthTokenRevokedPayloadType(data) {
+	case AuthTokenRevokedPayloadTypePersonalAccessToken:
+		*s = AuthTokenRevokedPayloadTypePersonalAccessToken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type AuthUnauthorized struct {
@@ -10999,10 +11243,14 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 func (*AuthUnauthorized) completeProjectClaimRes() {}
 func (*AuthUnauthorized) getMyPasswordStateRes()   {}
 func (*AuthUnauthorized) getMyUserSchemaRes()      {}
+func (*AuthUnauthorized) listMyConsentsRes()       {}
 func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
 func (*AuthUnauthorized) listMyPasskeysRes()       {}
 func (*AuthUnauthorized) listMyProjectsRes()       {}
+func (*AuthUnauthorized) listMySessionsRes()       {}
 func (*AuthUnauthorized) listMyTeamsRes()          {}
+func (*AuthUnauthorized) revokeMyConsentRes()      {}
+func (*AuthUnauthorized) revokeMyConsentsRes()     {}
 func (*AuthUnauthorized) revokeMySessionRes()      {}
 
 // Additional error-specific context.
@@ -13849,6 +14097,7 @@ type BuildReleaseErrorResponse struct {
 	AppInvalid               AppInvalid
 	AppRegistered            AppRegistered
 	AppRevisionConflict      AppRevisionConflict
+	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
@@ -13884,6 +14133,7 @@ const (
 	AppInvalidBuildReleaseErrorResponse               BuildReleaseErrorResponseType = "app.invalid"
 	AppRegisteredBuildReleaseErrorResponse            BuildReleaseErrorResponseType = "app.registered"
 	AppRevisionConflictBuildReleaseErrorResponse      BuildReleaseErrorResponseType = "app.revision_conflict"
+	AuthScopeInsufficientBuildReleaseErrorResponse    BuildReleaseErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedBuildReleaseErrorResponse         BuildReleaseErrorResponseType = "auth.unauthorized"
 	EvtInvalidBuildReleaseErrorResponse               BuildReleaseErrorResponseType = "evt.invalid"
 	FlowdefInvalidBuildReleaseErrorResponse           BuildReleaseErrorResponseType = "flowdef.invalid"
@@ -13928,6 +14178,11 @@ func (s BuildReleaseErrorResponse) IsAppRegistered() bool {
 // IsAppRevisionConflict reports whether BuildReleaseErrorResponse is AppRevisionConflict.
 func (s BuildReleaseErrorResponse) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictBuildReleaseErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether BuildReleaseErrorResponse is AuthScopeInsufficient.
+func (s BuildReleaseErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientBuildReleaseErrorResponse
 }
 
 // IsAuthUnauthorized reports whether BuildReleaseErrorResponse is AuthUnauthorized.
@@ -14131,6 +14386,27 @@ func (s BuildReleaseErrorResponse) GetAppRevisionConflict() (v AppRevisionConfli
 func NewAppRevisionConflictBuildReleaseErrorResponse(v AppRevisionConflict) BuildReleaseErrorResponse {
 	var s BuildReleaseErrorResponse
 	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets BuildReleaseErrorResponse to AuthScopeInsufficient.
+func (s *BuildReleaseErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientBuildReleaseErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if BuildReleaseErrorResponse is AuthScopeInsufficient.
+func (s BuildReleaseErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientBuildReleaseErrorResponse returns new BuildReleaseErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientBuildReleaseErrorResponse(v AuthScopeInsufficient) BuildReleaseErrorResponse {
+	var s BuildReleaseErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -18092,6 +18368,168 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 	return s
 }
 
+// What the signed-in user consented to a client doing with an API: their answer for each scope the
+// client was offered, granted or declined.
+// Ref: #
+type Consent struct {
+	ID ConsentID `json:"id"`
+	// The client the user consented to: a client ID of an application, or the URL of the client's metadata
+	// document.
+	ClientID string `json:"client_id"`
+	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
+	// when the request named none.
+	Resource OptString `json:"resource"`
+	// The scopes the user granted.
+	Scopes []string `json:"scopes"`
+	// The scopes the user was offered and left unticked. A client that asks for no other scopes is
+	// answered without the consent step.
+	DeclinedScopes []string `json:"declined_scopes"`
+	// When the user first answered the client's consent step.
+	CreatedAt time.Time `json:"created_at"`
+	// When the user last answered the client's consent step.
+	UpdatedAt time.Time `json:"updated_at"`
+	// When the consent stops counting, 90 days after the user last answered the step. The client is then
+	// asked again.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Consent) GetID() ConsentID {
+	return s.ID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *Consent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetResource returns the value of Resource.
+func (s *Consent) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *Consent) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetDeclinedScopes returns the value of DeclinedScopes.
+func (s *Consent) GetDeclinedScopes() []string {
+	return s.DeclinedScopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Consent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Consent) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *Consent) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetID sets the value of ID.
+func (s *Consent) SetID(val ConsentID) {
+	s.ID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *Consent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetResource sets the value of Resource.
+func (s *Consent) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *Consent) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetDeclinedScopes sets the value of DeclinedScopes.
+func (s *Consent) SetDeclinedScopes(val []string) {
+	s.DeclinedScopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Consent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Consent) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *Consent) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+type ConsentID string
+
+// Merged schema.
+// Ref: #
+type ConsentNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConsentNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConsentNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConsentNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConsentNotFound) GetDetails() OptConsentNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConsentNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConsentNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
+	s.Details = val
+}
+
+func (*ConsentNotFound) revokeMyConsentRes() {}
+
+// Additional error-specific context.
+type ConsentNotFoundDetails map[string]jx.Raw
+
+func (s *ConsentNotFoundDetails) init() ConsentNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The request body for creating or revising a registered application.
 // Ref: #
 type CreateApplicationRequest struct {
@@ -20315,31 +20753,39 @@ func (s *CreateFlowDefinitionRequest) SetFlowDefinition(val FlowDefinition) {
 // CreateFlowErrorResponse represents sum type.
 type CreateFlowErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   CreateFlowErrorResponseType
-	AttInvalidRequest      AttInvalidRequest
-	EncKeyDecryptFailed    EncKeyDecryptFailed
-	EncKeyEncryptFailed    EncKeyEncryptFailed
-	EncKeyNotFound         EncKeyNotFound
-	EvtInvalid             EvtInvalid
-	FlowAuthRequestInvalid FlowAuthRequestInvalid
-	FlowdefNotFound        FlowdefNotFound
-	FlowdefPurposeMismatch FlowdefPurposeMismatch
-	FlowIntegrity          FlowIntegrity
-	FlowInvalidPurpose     FlowInvalidPurpose
-	Internal               Internal
-	TknInvalid             TknInvalid
-	TknInvalidTknid        TknInvalidTknid
-	NotImplemented         NotImplemented
-	ProjNotFound           ProjNotFound
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	ProjPreviewNotLive     ProjPreviewNotLive
-	RelNoDefault           RelNoDefault
-	RelNotDeployed         RelNotDeployed
-	RelNotFound            RelNotFound
-	RelRevoked             RelRevoked
-	ReqInvalid             ReqInvalid
-	EncKeyUnknownAlg       EncKeyUnknownAlg
-	Unavailable            Unavailable
+	Type                     CreateFlowErrorResponseType
+	AppClientNotFound        AppClientNotFound
+	AttInvalidRequest        AttInvalidRequest
+	AuthreqCodeNotIssued     AuthreqCodeNotIssued
+	ClientdocInvalid         ClientdocInvalid
+	ClientdocNotAdmitted     ClientdocNotAdmitted
+	ClientdocUnavailable     ClientdocUnavailable
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	DepNotFound              DepNotFound
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	EvtInvalid               EvtInvalid
+	FlowAuthRequestInvalid   FlowAuthRequestInvalid
+	FlowConsentScopesInvalid FlowConsentScopesInvalid
+	FlowdefNotFound          FlowdefNotFound
+	FlowdefPurposeMismatch   FlowdefPurposeMismatch
+	FlowIntegrity            FlowIntegrity
+	FlowInvalidPurpose       FlowInvalidPurpose
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	TknInvalidTknid          TknInvalidTknid
+	NotImplemented           NotImplemented
+	ProjNotFound             ProjNotFound
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	ProjPreviewNotLive       ProjPreviewNotLive
+	RelNoDefault             RelNoDefault
+	RelNotDeployed           RelNotDeployed
+	RelNotFound              RelNotFound
+	RelRevoked               RelRevoked
+	ReqInvalid               ReqInvalid
+	SessNotFound             SessNotFound
+	EncKeyUnknownAlg         EncKeyUnknownAlg
+	Unavailable              Unavailable
 }
 
 // CreateFlowErrorResponseType is oneOf type of CreateFlowErrorResponse.
@@ -20347,40 +20793,78 @@ type CreateFlowErrorResponseType string
 
 // Possible values for CreateFlowErrorResponseType.
 const (
-	AttInvalidRequestCreateFlowErrorResponse      CreateFlowErrorResponseType = "att.invalid_request"
-	EncKeyDecryptFailedCreateFlowErrorResponse    CreateFlowErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedCreateFlowErrorResponse    CreateFlowErrorResponseType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.not_found"
-	EvtInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "evt.invalid"
-	FlowAuthRequestInvalidCreateFlowErrorResponse CreateFlowErrorResponseType = "flow.auth_request_invalid"
-	FlowdefNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "flowdef.not_found"
-	FlowdefPurposeMismatchCreateFlowErrorResponse CreateFlowErrorResponseType = "flowdef.purpose_mismatch"
-	FlowIntegrityCreateFlowErrorResponse          CreateFlowErrorResponseType = "flow.integrity"
-	FlowInvalidPurposeCreateFlowErrorResponse     CreateFlowErrorResponseType = "flow.invalid_purpose"
-	InternalCreateFlowErrorResponse               CreateFlowErrorResponseType = "internal"
-	TknInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "tkn.invalid"
-	TknInvalidTknidCreateFlowErrorResponse        CreateFlowErrorResponseType = "tkn.invalid_tknid"
-	NotImplementedCreateFlowErrorResponse         CreateFlowErrorResponseType = "not_implemented"
-	ProjNotFoundCreateFlowErrorResponse           CreateFlowErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedCreateFlowErrorResponse   CreateFlowErrorResponseType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateFlowErrorResponse     CreateFlowErrorResponseType = "proj.preview_not_live"
-	RelNoDefaultCreateFlowErrorResponse           CreateFlowErrorResponseType = "rel.no_default"
-	RelNotDeployedCreateFlowErrorResponse         CreateFlowErrorResponseType = "rel.not_deployed"
-	RelNotFoundCreateFlowErrorResponse            CreateFlowErrorResponseType = "rel.not_found"
-	RelRevokedCreateFlowErrorResponse             CreateFlowErrorResponseType = "rel.revoked"
-	ReqInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgCreateFlowErrorResponse       CreateFlowErrorResponseType = "enc_key.unknown_alg"
-	UnavailableCreateFlowErrorResponse            CreateFlowErrorResponseType = "unavailable"
+	AppClientNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "app.client_not_found"
+	AttInvalidRequestCreateFlowErrorResponse        CreateFlowErrorResponseType = "att.invalid_request"
+	AuthreqCodeNotIssuedCreateFlowErrorResponse     CreateFlowErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidCreateFlowErrorResponse         CreateFlowErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.not_admitted"
+	ClientdocUnavailableCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.unavailable"
+	EncKeyDecryptFailedCreateFlowErrorResponse      CreateFlowErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundCreateFlowErrorResponse              CreateFlowErrorResponseType = "dep.not_found"
+	EncKeyEncryptFailedCreateFlowErrorResponse      CreateFlowErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateFlowErrorResponse           CreateFlowErrorResponseType = "enc_key.not_found"
+	EvtInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidCreateFlowErrorResponse   CreateFlowErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidCreateFlowErrorResponse CreateFlowErrorResponseType = "flow.consent_scopes_invalid"
+	FlowdefNotFoundCreateFlowErrorResponse          CreateFlowErrorResponseType = "flowdef.not_found"
+	FlowdefPurposeMismatchCreateFlowErrorResponse   CreateFlowErrorResponseType = "flowdef.purpose_mismatch"
+	FlowIntegrityCreateFlowErrorResponse            CreateFlowErrorResponseType = "flow.integrity"
+	FlowInvalidPurposeCreateFlowErrorResponse       CreateFlowErrorResponseType = "flow.invalid_purpose"
+	InternalCreateFlowErrorResponse                 CreateFlowErrorResponseType = "internal"
+	TknInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "tkn.invalid"
+	TknInvalidTknidCreateFlowErrorResponse          CreateFlowErrorResponseType = "tkn.invalid_tknid"
+	NotImplementedCreateFlowErrorResponse           CreateFlowErrorResponseType = "not_implemented"
+	ProjNotFoundCreateFlowErrorResponse             CreateFlowErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedCreateFlowErrorResponse     CreateFlowErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateFlowErrorResponse       CreateFlowErrorResponseType = "proj.preview_not_live"
+	RelNoDefaultCreateFlowErrorResponse             CreateFlowErrorResponseType = "rel.no_default"
+	RelNotDeployedCreateFlowErrorResponse           CreateFlowErrorResponseType = "rel.not_deployed"
+	RelNotFoundCreateFlowErrorResponse              CreateFlowErrorResponseType = "rel.not_found"
+	RelRevokedCreateFlowErrorResponse               CreateFlowErrorResponseType = "rel.revoked"
+	ReqInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "req.invalid"
+	SessNotFoundCreateFlowErrorResponse             CreateFlowErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateFlowErrorResponse              CreateFlowErrorResponseType = "unavailable"
 )
+
+// IsAppClientNotFound reports whether CreateFlowErrorResponse is AppClientNotFound.
+func (s CreateFlowErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundCreateFlowErrorResponse
+}
 
 // IsAttInvalidRequest reports whether CreateFlowErrorResponse is AttInvalidRequest.
 func (s CreateFlowErrorResponse) IsAttInvalidRequest() bool {
 	return s.Type == AttInvalidRequestCreateFlowErrorResponse
 }
 
+// IsAuthreqCodeNotIssued reports whether CreateFlowErrorResponse is AuthreqCodeNotIssued.
+func (s CreateFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
+	return s.Type == AuthreqCodeNotIssuedCreateFlowErrorResponse
+}
+
+// IsClientdocInvalid reports whether CreateFlowErrorResponse is ClientdocInvalid.
+func (s CreateFlowErrorResponse) IsClientdocInvalid() bool {
+	return s.Type == ClientdocInvalidCreateFlowErrorResponse
+}
+
+// IsClientdocNotAdmitted reports whether CreateFlowErrorResponse is ClientdocNotAdmitted.
+func (s CreateFlowErrorResponse) IsClientdocNotAdmitted() bool {
+	return s.Type == ClientdocNotAdmittedCreateFlowErrorResponse
+}
+
+// IsClientdocUnavailable reports whether CreateFlowErrorResponse is ClientdocUnavailable.
+func (s CreateFlowErrorResponse) IsClientdocUnavailable() bool {
+	return s.Type == ClientdocUnavailableCreateFlowErrorResponse
+}
+
 // IsEncKeyDecryptFailed reports whether CreateFlowErrorResponse is EncKeyDecryptFailed.
 func (s CreateFlowErrorResponse) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateFlowErrorResponse
+}
+
+// IsDepNotFound reports whether CreateFlowErrorResponse is DepNotFound.
+func (s CreateFlowErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundCreateFlowErrorResponse
 }
 
 // IsEncKeyEncryptFailed reports whether CreateFlowErrorResponse is EncKeyEncryptFailed.
@@ -20401,6 +20885,11 @@ func (s CreateFlowErrorResponse) IsEvtInvalid() bool {
 // IsFlowAuthRequestInvalid reports whether CreateFlowErrorResponse is FlowAuthRequestInvalid.
 func (s CreateFlowErrorResponse) IsFlowAuthRequestInvalid() bool {
 	return s.Type == FlowAuthRequestInvalidCreateFlowErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether CreateFlowErrorResponse is FlowConsentScopesInvalid.
+func (s CreateFlowErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidCreateFlowErrorResponse
 }
 
 // IsFlowdefNotFound reports whether CreateFlowErrorResponse is FlowdefNotFound.
@@ -20481,6 +20970,11 @@ func (s CreateFlowErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateFlowErrorResponse
 }
 
+// IsSessNotFound reports whether CreateFlowErrorResponse is SessNotFound.
+func (s CreateFlowErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundCreateFlowErrorResponse
+}
+
 // IsEncKeyUnknownAlg reports whether CreateFlowErrorResponse is EncKeyUnknownAlg.
 func (s CreateFlowErrorResponse) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgCreateFlowErrorResponse
@@ -20489,6 +20983,27 @@ func (s CreateFlowErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateFlowErrorResponse is Unavailable.
 func (s CreateFlowErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateFlowErrorResponse
+}
+
+// SetAppClientNotFound sets CreateFlowErrorResponse to AppClientNotFound.
+func (s *CreateFlowErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundCreateFlowErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if CreateFlowErrorResponse is AppClientNotFound.
+func (s CreateFlowErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundCreateFlowErrorResponse(v AppClientNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
 }
 
 // SetAttInvalidRequest sets CreateFlowErrorResponse to AttInvalidRequest.
@@ -20512,6 +21027,90 @@ func NewAttInvalidRequestCreateFlowErrorResponse(v AttInvalidRequest) CreateFlow
 	return s
 }
 
+// SetAuthreqCodeNotIssued sets CreateFlowErrorResponse to AuthreqCodeNotIssued.
+func (s *CreateFlowErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
+	s.Type = AuthreqCodeNotIssuedCreateFlowErrorResponse
+	s.AuthreqCodeNotIssued = v
+}
+
+// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if CreateFlowErrorResponse is AuthreqCodeNotIssued.
+func (s CreateFlowErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
+	if !s.IsAuthreqCodeNotIssued() {
+		return v, false
+	}
+	return s.AuthreqCodeNotIssued, true
+}
+
+// NewAuthreqCodeNotIssuedCreateFlowErrorResponse returns new CreateFlowErrorResponse from AuthreqCodeNotIssued.
+func NewAuthreqCodeNotIssuedCreateFlowErrorResponse(v AuthreqCodeNotIssued) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClientdocInvalid sets CreateFlowErrorResponse to ClientdocInvalid.
+func (s *CreateFlowErrorResponse) SetClientdocInvalid(v ClientdocInvalid) {
+	s.Type = ClientdocInvalidCreateFlowErrorResponse
+	s.ClientdocInvalid = v
+}
+
+// GetClientdocInvalid returns ClientdocInvalid and true boolean if CreateFlowErrorResponse is ClientdocInvalid.
+func (s CreateFlowErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
+	if !s.IsClientdocInvalid() {
+		return v, false
+	}
+	return s.ClientdocInvalid, true
+}
+
+// NewClientdocInvalidCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocInvalid.
+func NewClientdocInvalidCreateFlowErrorResponse(v ClientdocInvalid) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocNotAdmitted sets CreateFlowErrorResponse to ClientdocNotAdmitted.
+func (s *CreateFlowErrorResponse) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
+	s.Type = ClientdocNotAdmittedCreateFlowErrorResponse
+	s.ClientdocNotAdmitted = v
+}
+
+// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if CreateFlowErrorResponse is ClientdocNotAdmitted.
+func (s CreateFlowErrorResponse) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
+	if !s.IsClientdocNotAdmitted() {
+		return v, false
+	}
+	return s.ClientdocNotAdmitted, true
+}
+
+// NewClientdocNotAdmittedCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocNotAdmitted.
+func NewClientdocNotAdmittedCreateFlowErrorResponse(v ClientdocNotAdmitted) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocNotAdmitted(v)
+	return s
+}
+
+// SetClientdocUnavailable sets CreateFlowErrorResponse to ClientdocUnavailable.
+func (s *CreateFlowErrorResponse) SetClientdocUnavailable(v ClientdocUnavailable) {
+	s.Type = ClientdocUnavailableCreateFlowErrorResponse
+	s.ClientdocUnavailable = v
+}
+
+// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if CreateFlowErrorResponse is ClientdocUnavailable.
+func (s CreateFlowErrorResponse) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
+	if !s.IsClientdocUnavailable() {
+		return v, false
+	}
+	return s.ClientdocUnavailable, true
+}
+
+// NewClientdocUnavailableCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocUnavailable.
+func NewClientdocUnavailableCreateFlowErrorResponse(v ClientdocUnavailable) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocUnavailable(v)
+	return s
+}
+
 // SetEncKeyDecryptFailed sets CreateFlowErrorResponse to EncKeyDecryptFailed.
 func (s *CreateFlowErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
 	s.Type = EncKeyDecryptFailedCreateFlowErrorResponse
@@ -20530,6 +21129,27 @@ func (s CreateFlowErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed
 func NewEncKeyDecryptFailedCreateFlowErrorResponse(v EncKeyDecryptFailed) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets CreateFlowErrorResponse to DepNotFound.
+func (s *CreateFlowErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateFlowErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateFlowErrorResponse is DepNotFound.
+func (s CreateFlowErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from DepNotFound.
+func NewDepNotFoundCreateFlowErrorResponse(v DepNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -20614,6 +21234,27 @@ func (s CreateFlowErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestI
 func NewFlowAuthRequestInvalidCreateFlowErrorResponse(v FlowAuthRequestInvalid) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets CreateFlowErrorResponse to FlowConsentScopesInvalid.
+func (s *CreateFlowErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidCreateFlowErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if CreateFlowErrorResponse is FlowConsentScopesInvalid.
+func (s CreateFlowErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidCreateFlowErrorResponse returns new CreateFlowErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidCreateFlowErrorResponse(v FlowConsentScopesInvalid) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -20953,6 +21594,27 @@ func NewReqInvalidCreateFlowErrorResponse(v ReqInvalid) CreateFlowErrorResponse 
 	return s
 }
 
+// SetSessNotFound sets CreateFlowErrorResponse to SessNotFound.
+func (s *CreateFlowErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundCreateFlowErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if CreateFlowErrorResponse is SessNotFound.
+func (s CreateFlowErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from SessNotFound.
+func NewSessNotFoundCreateFlowErrorResponse(v SessNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
 // SetEncKeyUnknownAlg sets CreateFlowErrorResponse to EncKeyUnknownAlg.
 func (s *CreateFlowErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
 	s.Type = EncKeyUnknownAlgCreateFlowErrorResponse
@@ -21056,11 +21718,39 @@ type CreateFlowRequest struct {
 	// only while the request is open: not expired, and not answered. Anything else answers `400` with
 	// `flow.auth_request_invalid`, and the client starts its sign-in again.
 	//
-	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
-	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`
-	// before navigating there, because the code buys a token only once the session it is bound to holds
-	// the sign-in. For a client that is not the project's own, the server inserts a `consent` step before
-	// that (`step.consent`).
+	// A request expires 15 minutes after the authorization endpoint redirected the browser, however long
+	// its flow takes. The flow's own cookie is renewed on every step, the request is not: a sign-in that
+	// is still going at minute 15 fails on the step that would answer the request, with the same `400`.
+	//
+	// The request shapes the flow. One that says `prompt=create` starts the project's registration in
+	// place of `purpose`: in the definition `flow_definition_name` names, else in the one the audience
+	// picks. It signs the user in as `purpose` says when the project has no registration. Its `login_hint`
+	// takes the place of `hint.login_name`.
+	//
+	// A flow that signs the user in ends in a `redirect` to the client, whatever its terminal step says:
+	// `redirect_uri` is the client's registered redirect URI with `code`, `state` and `iss`. Exchange the
+	// `handoff_token` before navigating there, because the code buys a token only once the session it is
+	// bound to holds the sign-in. For a client that is not the project's own, and for the project's own
+	// when the request says `prompt=consent`, the server inserts a `consent` step before that
+	// (`step.consent`).
+	//
+	// A user already signed in needs no page to sign in. A flow of purpose `login` ends at once in a
+	// `redirect` that carries the code, with no `handoff_token`, when the browser's session cookie holds
+	// an active session of the project and all of these hold:
+	//
+	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
+	//    names, when it names one;
+	//  - the user last signed in within the request's `max_age`;
+	//  - the client holds a secret, or its answer goes to an `https` address that is not a loopback one;
+	//  - the client needs no consent, or the user already gave it for every scope the request asks.
+	//
+	// `prompt=login`, `prompt=select_account` and `prompt=create` ask for a page all the same. A request
+	// that says `prompt=none` and cannot be answered so ends at once too, with `error=login_required`, or
+	// `error=consent_required` when the client needs consent. So does one no flow definition resolves for,
+	// with `error=login_required`. A refusal spends the request: a later flow for it is refused with
+	// `400`. A flow that ends at once runs against no session of its own: `session_id` is the live
+	// session's, or empty for a refusal. It has no `handoff_token` and sets no flow cookie, so navigate to
+	// `redirect_uri` at once; for a refusal it carries `error` in place of `code`.
 	AuthRequestID OptString `json:"auth_request_id"`
 	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
 	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
@@ -23304,6 +23994,587 @@ type CreateInvitationUnauthorized ErrorDetails
 
 func (*CreateInvitationUnauthorized) createInvitationRes() {}
 
+type CreateMyPersonalAccessTokenBadRequest ErrorDetails
+
+func (*CreateMyPersonalAccessTokenBadRequest) createMyPersonalAccessTokenRes() {}
+
+// CreateMyPersonalAccessTokenErrorResponse represents sum type.
+type CreateMyPersonalAccessTokenErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   CreateMyPersonalAccessTokenErrorResponseType
+	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	EvtInvalid             EvtInvalid
+	Internal               Internal
+	TknInvalidTknid        TknInvalidTknid
+	NotImplemented         NotImplemented
+	TknPatInvalid          TknPatInvalid
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	TknPatSignInRequired   TknPatSignInRequired
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// CreateMyPersonalAccessTokenErrorResponseType is oneOf type of CreateMyPersonalAccessTokenErrorResponse.
+type CreateMyPersonalAccessTokenErrorResponseType string
+
+// Possible values for CreateMyPersonalAccessTokenErrorResponseType.
+const (
+	AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse        CreateMyPersonalAccessTokenErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse  CreateMyPersonalAccessTokenErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse       CreateMyPersonalAccessTokenErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateMyPersonalAccessTokenErrorResponse             CreateMyPersonalAccessTokenErrorResponseType = "evt.invalid"
+	InternalCreateMyPersonalAccessTokenErrorResponse               CreateMyPersonalAccessTokenErrorResponseType = "internal"
+	TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse        CreateMyPersonalAccessTokenErrorResponseType = "tkn.invalid_tknid"
+	NotImplementedCreateMyPersonalAccessTokenErrorResponse         CreateMyPersonalAccessTokenErrorResponseType = "not_implemented"
+	TknPatInvalidCreateMyPersonalAccessTokenErrorResponse          CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_invalid"
+	TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_owner_not_platform"
+	TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse   CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_sign_in_required"
+	ReqInvalidCreateMyPersonalAccessTokenErrorResponse             CreateMyPersonalAccessTokenErrorResponseType = "req.invalid"
+	SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse    CreateMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
+	UnavailableCreateMyPersonalAccessTokenErrorResponse            CreateMyPersonalAccessTokenErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsInternal reports whether CreateMyPersonalAccessTokenErrorResponse is Internal.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknInvalidTknid reports whether CreateMyPersonalAccessTokenErrorResponse is TknInvalidTknid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknInvalidTknid() bool {
+	return s.Type == TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsNotImplemented reports whether CreateMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatInvalid() bool {
+	return s.Type == TknPatInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatSignInRequired reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatSignInRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatSignInRequired() bool {
+	return s.Type == TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsReqInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsSessProjectMismatch reports whether CreateMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsUnavailable reports whether CreateMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateMyPersonalAccessTokenErrorResponse
+}
+
+// SetAuthCsrfInvalid sets CreateMyPersonalAccessTokenErrorResponse to AuthCsrfInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse(v AuthCsrfInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateMyPersonalAccessTokenErrorResponse to AuthScopeInsufficient.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse(v AuthScopeInsufficient) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateMyPersonalAccessTokenErrorResponse to AuthUnauthorized.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse(v AuthUnauthorized) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateMyPersonalAccessTokenErrorResponse to EvtInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateMyPersonalAccessTokenErrorResponse(v EvtInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateMyPersonalAccessTokenErrorResponse to Internal.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateMyPersonalAccessTokenErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateMyPersonalAccessTokenErrorResponse is Internal.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from Internal.
+func NewInternalCreateMyPersonalAccessTokenErrorResponse(v Internal) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalidTknid sets CreateMyPersonalAccessTokenErrorResponse to TknInvalidTknid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknInvalidTknid(v TknInvalidTknid) {
+	s.Type = TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse
+	s.TknInvalidTknid = v
+}
+
+// GetTknInvalidTknid returns TknInvalidTknid and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknInvalidTknid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
+	if !s.IsTknInvalidTknid() {
+		return v, false
+	}
+	return s.TknInvalidTknid, true
+}
+
+// NewTknInvalidTknidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknInvalidTknid.
+func NewTknInvalidTknidCreateMyPersonalAccessTokenErrorResponse(v TknInvalidTknid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknInvalidTknid(v)
+	return s
+}
+
+// SetNotImplemented sets CreateMyPersonalAccessTokenErrorResponse to NotImplemented.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateMyPersonalAccessTokenErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from NotImplemented.
+func NewNotImplementedCreateMyPersonalAccessTokenErrorResponse(v NotImplemented) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatInvalid sets CreateMyPersonalAccessTokenErrorResponse to TknPatInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatInvalid(v TknPatInvalid) {
+	s.Type = TknPatInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatInvalid = v
+}
+
+// GetTknPatInvalid returns TknPatInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatInvalid() (v TknPatInvalid, ok bool) {
+	if !s.IsTknPatInvalid() {
+		return v, false
+	}
+	return s.TknPatInvalid, true
+}
+
+// NewTknPatInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatInvalid.
+func NewTknPatInvalidCreateMyPersonalAccessTokenErrorResponse(v TknPatInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatInvalid(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets CreateMyPersonalAccessTokenErrorResponse to TknPatOwnerNotPlatform.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse(v TknPatOwnerNotPlatform) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetTknPatSignInRequired sets CreateMyPersonalAccessTokenErrorResponse to TknPatSignInRequired.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatSignInRequired(v TknPatSignInRequired) {
+	s.Type = TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatSignInRequired = v
+}
+
+// GetTknPatSignInRequired returns TknPatSignInRequired and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatSignInRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatSignInRequired() (v TknPatSignInRequired, ok bool) {
+	if !s.IsTknPatSignInRequired() {
+		return v, false
+	}
+	return s.TknPatSignInRequired, true
+}
+
+// NewTknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatSignInRequired.
+func NewTknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse(v TknPatSignInRequired) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatSignInRequired(v)
+	return s
+}
+
+// SetReqInvalid sets CreateMyPersonalAccessTokenErrorResponse to ReqInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from ReqInvalid.
+func NewReqInvalidCreateMyPersonalAccessTokenErrorResponse(v ReqInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets CreateMyPersonalAccessTokenErrorResponse to SessProjectMismatch.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if CreateMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchCreateMyPersonalAccessTokenErrorResponse(v SessProjectMismatch) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets CreateMyPersonalAccessTokenErrorResponse to Unavailable.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateMyPersonalAccessTokenErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from Unavailable.
+func NewUnavailableCreateMyPersonalAccessTokenErrorResponse(v Unavailable) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// CreateMyPersonalAccessTokenErrorResponseStatusCode wraps CreateMyPersonalAccessTokenErrorResponse with StatusCode.
+type CreateMyPersonalAccessTokenErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CreateMyPersonalAccessTokenErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() CreateMyPersonalAccessTokenErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val CreateMyPersonalAccessTokenErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateMyPersonalAccessTokenErrorResponseStatusCode) createMyPersonalAccessTokenRes() {}
+
+type CreateMyPersonalAccessTokenForbidden ErrorDetails
+
+func (*CreateMyPersonalAccessTokenForbidden) createMyPersonalAccessTokenRes() {}
+
+type CreateMyPersonalAccessTokenUnauthorized ErrorDetails
+
+func (*CreateMyPersonalAccessTokenUnauthorized) createMyPersonalAccessTokenRes() {}
+
+// Ref: #
+type CreatePersonalAccessTokenRequest struct {
+	// A name that tells this token from your others, 1–200 characters.
+	Name string `json:"name"`
+	// The scopes the token may be used with, one or more. Each must be a scope an access token issued for
+	// a person can be used with: the ones the MCP endpoint's metadata lists in `scopes_supported`, except
+	// `personal_access_token.create`. Created with an access token, it holds no scope that token was not
+	// issued with.
+	Scopes []string `json:"scopes"`
+	// When the token stops working: in the future, and at most 90 days from now. It cannot be extended
+	// later.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetName returns the value of Name.
+func (s *CreatePersonalAccessTokenRequest) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *CreatePersonalAccessTokenRequest) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenRequest) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetName sets the value of Name.
+func (s *CreatePersonalAccessTokenRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *CreatePersonalAccessTokenRequest) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenRequest) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// Merged schema.
+// Ref: #
+type CreatePersonalAccessTokenResponse struct {
+	ID PersonalAccessTokenID `json:"id"`
+	// The name its owner gave it, to tell it from their others.
+	Name string `json:"name"`
+	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// themselves.
+	Scopes []string `json:"scopes"`
+	// When it was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When it stops working. A token past this time is refused.
+	ExpiresAt time.Time `json:"expires_at"`
+	// The OAuth client of the access token it was created with, such as the CLI or an MCP client. Null
+	// when it was created from a console session.
+	ClientID OptNilString `json:"client_id"`
+	// The token: `zpat_`, its `id` without `tkn_`, `_`, then a random secret and a checksum. Send it as
+	// `Authorization: Bearer <token>`. Store it now: the server keeps only a hash of it, and no response
+	// returns it again.
+	Token string `json:"token"`
+}
+
+// GetID returns the value of ID.
+func (s *CreatePersonalAccessTokenResponse) GetID() PersonalAccessTokenID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CreatePersonalAccessTokenResponse) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *CreatePersonalAccessTokenResponse) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CreatePersonalAccessTokenResponse) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenResponse) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CreatePersonalAccessTokenResponse) GetClientID() OptNilString {
+	return s.ClientID
+}
+
+// GetToken returns the value of Token.
+func (s *CreatePersonalAccessTokenResponse) GetToken() string {
+	return s.Token
+}
+
+// SetID sets the value of ID.
+func (s *CreatePersonalAccessTokenResponse) SetID(val PersonalAccessTokenID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CreatePersonalAccessTokenResponse) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *CreatePersonalAccessTokenResponse) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CreatePersonalAccessTokenResponse) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenResponse) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CreatePersonalAccessTokenResponse) SetClientID(val OptNilString) {
+	s.ClientID = val
+}
+
+// SetToken sets the value of Token.
+func (s *CreatePersonalAccessTokenResponse) SetToken(val string) {
+	s.Token = val
+}
+
+// CreatePersonalAccessTokenResponseHeaders wraps CreatePersonalAccessTokenResponse with response headers.
+type CreatePersonalAccessTokenResponseHeaders struct {
+	CacheControl OptString
+	Response     CreatePersonalAccessTokenResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *CreatePersonalAccessTokenResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *CreatePersonalAccessTokenResponseHeaders) GetResponse() CreatePersonalAccessTokenResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *CreatePersonalAccessTokenResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersonalAccessTokenResponse) {
+	s.Response = val
+}
+
+func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
+
 // CreateProjectClaimErrorResponse represents sum type.
 type CreateProjectClaimErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -23628,22 +24899,26 @@ func (*CreateProjectClaimErrorResponseStatusCode) createProjectClaimRes() {}
 // CreateProjectErrorResponse represents sum type.
 type CreateProjectErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateProjectErrorResponseType
-	EncKeyDecryptFailed   EncKeyDecryptFailed
-	EncKeyNotFound        EncKeyNotFound
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	TknInvalid            TknInvalid
-	TknInvalidTknid       TknInvalidTknid
-	SchInvalidRequest     SchInvalidRequest
-	NotImplemented        NotImplemented
-	OriginInvalid         OriginInvalid
-	OriginKindConflict    OriginKindConflict
-	OriginPrimaryNotExact OriginPrimaryNotExact
-	ProjNameInvalid       ProjNameInvalid
-	ReqInvalid            ReqInvalid
-	EncKeyUnknownAlg      EncKeyUnknownAlg
-	Unavailable           Unavailable
+	Type                       CreateProjectErrorResponseType
+	AuthScopeInsufficient      AuthScopeInsufficient
+	AuthUnauthorized           AuthUnauthorized
+	ClaimNoPersonalTeam        ClaimNoPersonalTeam
+	EncKeyDecryptFailed        EncKeyDecryptFailed
+	EncKeyNotFound             EncKeyNotFound
+	EvtInvalid                 EvtInvalid
+	Internal                   Internal
+	TknInvalid                 TknInvalid
+	TknInvalidTknid            TknInvalidTknid
+	SchInvalidRequest          SchInvalidRequest
+	NotImplemented             NotImplemented
+	OriginInvalid              OriginInvalid
+	OriginKindConflict         OriginKindConflict
+	OriginPrimaryNotExact      OriginPrimaryNotExact
+	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	ProjNameInvalid            ProjNameInvalid
+	ReqInvalid                 ReqInvalid
+	EncKeyUnknownAlg           EncKeyUnknownAlg
+	Unavailable                Unavailable
 }
 
 // CreateProjectErrorResponseType is oneOf type of CreateProjectErrorResponse.
@@ -23651,22 +24926,41 @@ type CreateProjectErrorResponseType string
 
 // Possible values for CreateProjectErrorResponseType.
 const (
-	EncKeyDecryptFailedCreateProjectErrorResponse   CreateProjectErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.not_found"
-	EvtInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "evt.invalid"
-	InternalCreateProjectErrorResponse              CreateProjectErrorResponseType = "internal"
-	TknInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "tkn.invalid"
-	TknInvalidTknidCreateProjectErrorResponse       CreateProjectErrorResponseType = "tkn.invalid_tknid"
-	SchInvalidRequestCreateProjectErrorResponse     CreateProjectErrorResponseType = "sch.invalid_request"
-	NotImplementedCreateProjectErrorResponse        CreateProjectErrorResponseType = "not_implemented"
-	OriginInvalidCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.invalid"
-	OriginKindConflictCreateProjectErrorResponse    CreateProjectErrorResponseType = "origin.kind_conflict"
-	OriginPrimaryNotExactCreateProjectErrorResponse CreateProjectErrorResponseType = "origin.primary_not_exact"
-	ProjNameInvalidCreateProjectErrorResponse       CreateProjectErrorResponseType = "proj.name_invalid"
-	ReqInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgCreateProjectErrorResponse      CreateProjectErrorResponseType = "enc_key.unknown_alg"
-	UnavailableCreateProjectErrorResponse           CreateProjectErrorResponseType = "unavailable"
+	AuthScopeInsufficientCreateProjectErrorResponse      CreateProjectErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateProjectErrorResponse           CreateProjectErrorResponseType = "auth.unauthorized"
+	ClaimNoPersonalTeamCreateProjectErrorResponse        CreateProjectErrorResponseType = "claim.no_personal_team"
+	EncKeyDecryptFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundCreateProjectErrorResponse             CreateProjectErrorResponseType = "enc_key.not_found"
+	EvtInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "evt.invalid"
+	InternalCreateProjectErrorResponse                   CreateProjectErrorResponseType = "internal"
+	TknInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "tkn.invalid"
+	TknInvalidTknidCreateProjectErrorResponse            CreateProjectErrorResponseType = "tkn.invalid_tknid"
+	SchInvalidRequestCreateProjectErrorResponse          CreateProjectErrorResponseType = "sch.invalid_request"
+	NotImplementedCreateProjectErrorResponse             CreateProjectErrorResponseType = "not_implemented"
+	OriginInvalidCreateProjectErrorResponse              CreateProjectErrorResponseType = "origin.invalid"
+	OriginKindConflictCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.kind_conflict"
+	OriginPrimaryNotExactCreateProjectErrorResponse      CreateProjectErrorResponseType = "origin.primary_not_exact"
+	ClaimPersonalTeamNotActiveCreateProjectErrorResponse CreateProjectErrorResponseType = "claim.personal_team_not_active"
+	ProjNameInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "proj.name_invalid"
+	ReqInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgCreateProjectErrorResponse           CreateProjectErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateProjectErrorResponse                CreateProjectErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether CreateProjectErrorResponse is AuthScopeInsufficient.
+func (s CreateProjectErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateProjectErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateProjectErrorResponse is AuthUnauthorized.
+func (s CreateProjectErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateProjectErrorResponse
+}
+
+// IsClaimNoPersonalTeam reports whether CreateProjectErrorResponse is ClaimNoPersonalTeam.
+func (s CreateProjectErrorResponse) IsClaimNoPersonalTeam() bool {
+	return s.Type == ClaimNoPersonalTeamCreateProjectErrorResponse
+}
 
 // IsEncKeyDecryptFailed reports whether CreateProjectErrorResponse is EncKeyDecryptFailed.
 func (s CreateProjectErrorResponse) IsEncKeyDecryptFailed() bool {
@@ -23723,6 +25017,11 @@ func (s CreateProjectErrorResponse) IsOriginPrimaryNotExact() bool {
 	return s.Type == OriginPrimaryNotExactCreateProjectErrorResponse
 }
 
+// IsClaimPersonalTeamNotActive reports whether CreateProjectErrorResponse is ClaimPersonalTeamNotActive.
+func (s CreateProjectErrorResponse) IsClaimPersonalTeamNotActive() bool {
+	return s.Type == ClaimPersonalTeamNotActiveCreateProjectErrorResponse
+}
+
 // IsProjNameInvalid reports whether CreateProjectErrorResponse is ProjNameInvalid.
 func (s CreateProjectErrorResponse) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectErrorResponse
@@ -23741,6 +25040,69 @@ func (s CreateProjectErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateProjectErrorResponse is Unavailable.
 func (s CreateProjectErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateProjectErrorResponse
+}
+
+// SetAuthScopeInsufficient sets CreateProjectErrorResponse to AuthScopeInsufficient.
+func (s *CreateProjectErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateProjectErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateProjectErrorResponse is AuthScopeInsufficient.
+func (s CreateProjectErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateProjectErrorResponse returns new CreateProjectErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateProjectErrorResponse(v AuthScopeInsufficient) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateProjectErrorResponse to AuthUnauthorized.
+func (s *CreateProjectErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateProjectErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateProjectErrorResponse is AuthUnauthorized.
+func (s CreateProjectErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateProjectErrorResponse returns new CreateProjectErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateProjectErrorResponse(v AuthUnauthorized) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimNoPersonalTeam sets CreateProjectErrorResponse to ClaimNoPersonalTeam.
+func (s *CreateProjectErrorResponse) SetClaimNoPersonalTeam(v ClaimNoPersonalTeam) {
+	s.Type = ClaimNoPersonalTeamCreateProjectErrorResponse
+	s.ClaimNoPersonalTeam = v
+}
+
+// GetClaimNoPersonalTeam returns ClaimNoPersonalTeam and true boolean if CreateProjectErrorResponse is ClaimNoPersonalTeam.
+func (s CreateProjectErrorResponse) GetClaimNoPersonalTeam() (v ClaimNoPersonalTeam, ok bool) {
+	if !s.IsClaimNoPersonalTeam() {
+		return v, false
+	}
+	return s.ClaimNoPersonalTeam, true
+}
+
+// NewClaimNoPersonalTeamCreateProjectErrorResponse returns new CreateProjectErrorResponse from ClaimNoPersonalTeam.
+func NewClaimNoPersonalTeamCreateProjectErrorResponse(v ClaimNoPersonalTeam) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetClaimNoPersonalTeam(v)
+	return s
 }
 
 // SetEncKeyDecryptFailed sets CreateProjectErrorResponse to EncKeyDecryptFailed.
@@ -23974,6 +25336,27 @@ func NewOriginPrimaryNotExactCreateProjectErrorResponse(v OriginPrimaryNotExact)
 	return s
 }
 
+// SetClaimPersonalTeamNotActive sets CreateProjectErrorResponse to ClaimPersonalTeamNotActive.
+func (s *CreateProjectErrorResponse) SetClaimPersonalTeamNotActive(v ClaimPersonalTeamNotActive) {
+	s.Type = ClaimPersonalTeamNotActiveCreateProjectErrorResponse
+	s.ClaimPersonalTeamNotActive = v
+}
+
+// GetClaimPersonalTeamNotActive returns ClaimPersonalTeamNotActive and true boolean if CreateProjectErrorResponse is ClaimPersonalTeamNotActive.
+func (s CreateProjectErrorResponse) GetClaimPersonalTeamNotActive() (v ClaimPersonalTeamNotActive, ok bool) {
+	if !s.IsClaimPersonalTeamNotActive() {
+		return v, false
+	}
+	return s.ClaimPersonalTeamNotActive, true
+}
+
+// NewClaimPersonalTeamNotActiveCreateProjectErrorResponse returns new CreateProjectErrorResponse from ClaimPersonalTeamNotActive.
+func NewClaimPersonalTeamNotActiveCreateProjectErrorResponse(v ClaimPersonalTeamNotActive) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetClaimPersonalTeamNotActive(v)
+	return s
+}
+
 // SetProjNameInvalid sets CreateProjectErrorResponse to ProjNameInvalid.
 func (s *CreateProjectErrorResponse) SetProjNameInvalid(v ProjNameInvalid) {
 	s.Type = ProjNameInvalidCreateProjectErrorResponse
@@ -24143,6 +25526,9 @@ type CreateProjectResponse struct {
 	Origins []ProjectOrigin `json:"origins"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
+	// The team that owns the project: the personal team of the person whose token created it. Absent when
+	// the request carried no credential, since such a project has no owning team until it is claimed.
+	TeamID OptTeamID `json:"team_id"`
 }
 
 // GetID returns the value of ID.
@@ -24175,6 +25561,11 @@ func (s *CreateProjectResponse) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetTeamID returns the value of TeamID.
+func (s *CreateProjectResponse) GetTeamID() OptTeamID {
+	return s.TeamID
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -24205,6 +25596,11 @@ func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+// SetTeamID sets the value of TeamID.
+func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
+	s.TeamID = val
+}
+
 func (*CreateProjectResponse) createProjectRes() {}
 
 type CreateReleaseCreated Release
@@ -24216,6 +25612,7 @@ type CreateReleaseErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateReleaseErrorResponseType
 	AppRegistered          AppRegistered
+	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
 	EvtInvalid             EvtInvalid
 	Internal               Internal
@@ -24237,6 +25634,7 @@ type CreateReleaseErrorResponseType string
 // Possible values for CreateReleaseErrorResponseType.
 const (
 	AppRegisteredCreateReleaseErrorResponse          CreateReleaseErrorResponseType = "app.registered"
+	AuthScopeInsufficientCreateReleaseErrorResponse  CreateReleaseErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateReleaseErrorResponse       CreateReleaseErrorResponseType = "auth.unauthorized"
 	EvtInvalidCreateReleaseErrorResponse             CreateReleaseErrorResponseType = "evt.invalid"
 	InternalCreateReleaseErrorResponse               CreateReleaseErrorResponseType = "internal"
@@ -24255,6 +25653,11 @@ const (
 // IsAppRegistered reports whether CreateReleaseErrorResponse is AppRegistered.
 func (s CreateReleaseErrorResponse) IsAppRegistered() bool {
 	return s.Type == AppRegisteredCreateReleaseErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateReleaseErrorResponse is AuthScopeInsufficient.
+func (s CreateReleaseErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateReleaseErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateReleaseErrorResponse is AuthUnauthorized.
@@ -24340,6 +25743,27 @@ func (s CreateReleaseErrorResponse) GetAppRegistered() (v AppRegistered, ok bool
 func NewAppRegisteredCreateReleaseErrorResponse(v AppRegistered) CreateReleaseErrorResponse {
 	var s CreateReleaseErrorResponse
 	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateReleaseErrorResponse to AuthScopeInsufficient.
+func (s *CreateReleaseErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateReleaseErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateReleaseErrorResponse is AuthScopeInsufficient.
+func (s CreateReleaseErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateReleaseErrorResponse returns new CreateReleaseErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateReleaseErrorResponse(v AuthScopeInsufficient) CreateReleaseErrorResponse {
+	var s CreateReleaseErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -27017,16 +28441,18 @@ func (*DeactivateTeamConflict) deactivateTeamRes() {}
 // DeactivateTeamErrorResponse represents sum type.
 type DeactivateTeamErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 DeactivateTeamErrorResponseType
-	AuthUnauthorized     AuthUnauthorized
-	EvtInvalid           EvtInvalid
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ReqInvalid           ReqInvalid
-	TeamTeamNotFound     TeamTeamNotFound
-	TeamOwnsProject      TeamOwnsProject
-	TeamPermissionDenied TeamPermissionDenied
-	Unavailable          Unavailable
+	Type                  DeactivateTeamErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ProjLastOwner         ProjLastOwner
+	ReqInvalid            ReqInvalid
+	TeamTeamNotFound      TeamTeamNotFound
+	TeamOwnsProject       TeamOwnsProject
+	TeamPermissionDenied  TeamPermissionDenied
+	Unavailable           Unavailable
 }
 
 // DeactivateTeamErrorResponseType is oneOf type of DeactivateTeamErrorResponse.
@@ -27034,16 +28460,23 @@ type DeactivateTeamErrorResponseType string
 
 // Possible values for DeactivateTeamErrorResponseType.
 const (
-	AuthUnauthorizedDeactivateTeamErrorResponse     DeactivateTeamErrorResponseType = "auth.unauthorized"
-	EvtInvalidDeactivateTeamErrorResponse           DeactivateTeamErrorResponseType = "evt.invalid"
-	InternalDeactivateTeamErrorResponse             DeactivateTeamErrorResponseType = "internal"
-	NotImplementedDeactivateTeamErrorResponse       DeactivateTeamErrorResponseType = "not_implemented"
-	ReqInvalidDeactivateTeamErrorResponse           DeactivateTeamErrorResponseType = "req.invalid"
-	TeamTeamNotFoundDeactivateTeamErrorResponse     DeactivateTeamErrorResponseType = "team.team_not_found"
-	TeamOwnsProjectDeactivateTeamErrorResponse      DeactivateTeamErrorResponseType = "team.owns_project"
-	TeamPermissionDeniedDeactivateTeamErrorResponse DeactivateTeamErrorResponseType = "team.permission_denied"
-	UnavailableDeactivateTeamErrorResponse          DeactivateTeamErrorResponseType = "unavailable"
+	AuthScopeInsufficientDeactivateTeamErrorResponse DeactivateTeamErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedDeactivateTeamErrorResponse      DeactivateTeamErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeactivateTeamErrorResponse            DeactivateTeamErrorResponseType = "evt.invalid"
+	InternalDeactivateTeamErrorResponse              DeactivateTeamErrorResponseType = "internal"
+	NotImplementedDeactivateTeamErrorResponse        DeactivateTeamErrorResponseType = "not_implemented"
+	ProjLastOwnerDeactivateTeamErrorResponse         DeactivateTeamErrorResponseType = "proj.last_owner"
+	ReqInvalidDeactivateTeamErrorResponse            DeactivateTeamErrorResponseType = "req.invalid"
+	TeamTeamNotFoundDeactivateTeamErrorResponse      DeactivateTeamErrorResponseType = "team.team_not_found"
+	TeamOwnsProjectDeactivateTeamErrorResponse       DeactivateTeamErrorResponseType = "team.owns_project"
+	TeamPermissionDeniedDeactivateTeamErrorResponse  DeactivateTeamErrorResponseType = "team.permission_denied"
+	UnavailableDeactivateTeamErrorResponse           DeactivateTeamErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether DeactivateTeamErrorResponse is AuthScopeInsufficient.
+func (s DeactivateTeamErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeactivateTeamErrorResponse
+}
 
 // IsAuthUnauthorized reports whether DeactivateTeamErrorResponse is AuthUnauthorized.
 func (s DeactivateTeamErrorResponse) IsAuthUnauthorized() bool {
@@ -27063,6 +28496,11 @@ func (s DeactivateTeamErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether DeactivateTeamErrorResponse is NotImplemented.
 func (s DeactivateTeamErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedDeactivateTeamErrorResponse
+}
+
+// IsProjLastOwner reports whether DeactivateTeamErrorResponse is ProjLastOwner.
+func (s DeactivateTeamErrorResponse) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerDeactivateTeamErrorResponse
 }
 
 // IsReqInvalid reports whether DeactivateTeamErrorResponse is ReqInvalid.
@@ -27088,6 +28526,27 @@ func (s DeactivateTeamErrorResponse) IsTeamPermissionDenied() bool {
 // IsUnavailable reports whether DeactivateTeamErrorResponse is Unavailable.
 func (s DeactivateTeamErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableDeactivateTeamErrorResponse
+}
+
+// SetAuthScopeInsufficient sets DeactivateTeamErrorResponse to AuthScopeInsufficient.
+func (s *DeactivateTeamErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeactivateTeamErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeactivateTeamErrorResponse is AuthScopeInsufficient.
+func (s DeactivateTeamErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeactivateTeamErrorResponse returns new DeactivateTeamErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeactivateTeamErrorResponse(v AuthScopeInsufficient) DeactivateTeamErrorResponse {
+	var s DeactivateTeamErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets DeactivateTeamErrorResponse to AuthUnauthorized.
@@ -27171,6 +28630,27 @@ func (s DeactivateTeamErrorResponse) GetNotImplemented() (v NotImplemented, ok b
 func NewNotImplementedDeactivateTeamErrorResponse(v NotImplemented) DeactivateTeamErrorResponse {
 	var s DeactivateTeamErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjLastOwner sets DeactivateTeamErrorResponse to ProjLastOwner.
+func (s *DeactivateTeamErrorResponse) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerDeactivateTeamErrorResponse
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if DeactivateTeamErrorResponse is ProjLastOwner.
+func (s DeactivateTeamErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerDeactivateTeamErrorResponse returns new DeactivateTeamErrorResponse from ProjLastOwner.
+func NewProjLastOwnerDeactivateTeamErrorResponse(v ProjLastOwner) DeactivateTeamErrorResponse {
+	var s DeactivateTeamErrorResponse
+	s.SetProjLastOwner(v)
 	return s
 }
 
@@ -28427,15 +29907,16 @@ func (*DeleteUserUnauthorized) deleteUserRes() {}
 // DeleteVariableErrorResponse represents sum type.
 type DeleteVariableErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                DeleteVariableErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
-	VarNotFound         VarNotFound
-	VarPermissionDenied VarPermissionDenied
+	Type                  DeleteVariableErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+	VarNotFound           VarNotFound
+	VarPermissionDenied   VarPermissionDenied
 }
 
 // DeleteVariableErrorResponseType is oneOf type of DeleteVariableErrorResponse.
@@ -28443,15 +29924,21 @@ type DeleteVariableErrorResponseType string
 
 // Possible values for DeleteVariableErrorResponseType.
 const (
-	AuthUnauthorizedDeleteVariableErrorResponse    DeleteVariableErrorResponseType = "auth.unauthorized"
-	EvtInvalidDeleteVariableErrorResponse          DeleteVariableErrorResponseType = "evt.invalid"
-	InternalDeleteVariableErrorResponse            DeleteVariableErrorResponseType = "internal"
-	NotImplementedDeleteVariableErrorResponse      DeleteVariableErrorResponseType = "not_implemented"
-	ReqInvalidDeleteVariableErrorResponse          DeleteVariableErrorResponseType = "req.invalid"
-	UnavailableDeleteVariableErrorResponse         DeleteVariableErrorResponseType = "unavailable"
-	VarNotFoundDeleteVariableErrorResponse         DeleteVariableErrorResponseType = "var.not_found"
-	VarPermissionDeniedDeleteVariableErrorResponse DeleteVariableErrorResponseType = "var.permission_denied"
+	AuthScopeInsufficientDeleteVariableErrorResponse DeleteVariableErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedDeleteVariableErrorResponse      DeleteVariableErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteVariableErrorResponse            DeleteVariableErrorResponseType = "evt.invalid"
+	InternalDeleteVariableErrorResponse              DeleteVariableErrorResponseType = "internal"
+	NotImplementedDeleteVariableErrorResponse        DeleteVariableErrorResponseType = "not_implemented"
+	ReqInvalidDeleteVariableErrorResponse            DeleteVariableErrorResponseType = "req.invalid"
+	UnavailableDeleteVariableErrorResponse           DeleteVariableErrorResponseType = "unavailable"
+	VarNotFoundDeleteVariableErrorResponse           DeleteVariableErrorResponseType = "var.not_found"
+	VarPermissionDeniedDeleteVariableErrorResponse   DeleteVariableErrorResponseType = "var.permission_denied"
 )
+
+// IsAuthScopeInsufficient reports whether DeleteVariableErrorResponse is AuthScopeInsufficient.
+func (s DeleteVariableErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteVariableErrorResponse
+}
 
 // IsAuthUnauthorized reports whether DeleteVariableErrorResponse is AuthUnauthorized.
 func (s DeleteVariableErrorResponse) IsAuthUnauthorized() bool {
@@ -28491,6 +29978,27 @@ func (s DeleteVariableErrorResponse) IsVarNotFound() bool {
 // IsVarPermissionDenied reports whether DeleteVariableErrorResponse is VarPermissionDenied.
 func (s DeleteVariableErrorResponse) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedDeleteVariableErrorResponse
+}
+
+// SetAuthScopeInsufficient sets DeleteVariableErrorResponse to AuthScopeInsufficient.
+func (s *DeleteVariableErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteVariableErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteVariableErrorResponse is AuthScopeInsufficient.
+func (s DeleteVariableErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteVariableErrorResponse returns new DeleteVariableErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteVariableErrorResponse(v AuthScopeInsufficient) DeleteVariableErrorResponse {
+	var s DeleteVariableErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets DeleteVariableErrorResponse to AuthUnauthorized.
@@ -30773,14 +32281,14 @@ func (*ErrorDetails) createProjectClaimRes()         {}
 func (*ErrorDetails) createProjectRes()              {}
 func (*ErrorDetails) createSessionRes()              {}
 func (*ErrorDetails) getBrandingRes()                {}
-func (*ErrorDetails) getMyUserRes()                  {}
+func (*ErrorDetails) getMyPasswordStateRes()         {}
+func (*ErrorDetails) getMyUserSchemaRes()            {}
 func (*ErrorDetails) getOAuthSettingsRes()           {}
 func (*ErrorDetails) listFlowDefinitionsRes()        {}
-func (*ErrorDetails) listMyIdentityLinksRes()        {}
-func (*ErrorDetails) listMyPasskeysRes()             {}
-func (*ErrorDetails) listMyTeamsRes()                {}
 func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
+func (*ErrorDetails) revokeMyConsentRes()            {}
+func (*ErrorDetails) revokeMyConsentsRes()           {}
 func (*ErrorDetails) revokeMySessionRes()            {}
 func (*ErrorDetails) rollbackDeploymentRes()         {}
 func (*ErrorDetails) submitFlowStepRes()             {}
@@ -32927,6 +34435,9 @@ type EventMetadata struct {
 	// later server may record another surface, so a reader keeps a value it does not know rather than
 	// refusing the event.
 	InvokedBy OptString `json:"invoked_by"`
+	// The MCP client that made the tool call, set only on events from an API request (`request.api`) whose
+	// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
+	Mcp OptEventMetadataMcp `json:"mcp"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32945,6 +34456,11 @@ func (s *EventMetadata) GetTraceID() OptString {
 // GetInvokedBy returns the value of InvokedBy.
 func (s *EventMetadata) GetInvokedBy() OptString {
 	return s.InvokedBy
+}
+
+// GetMcp returns the value of Mcp.
+func (s *EventMetadata) GetMcp() OptEventMetadataMcp {
+	return s.Mcp
 }
 
 // GetClient returns the value of Client.
@@ -32972,6 +34488,11 @@ func (s *EventMetadata) SetInvokedBy(val OptString) {
 	s.InvokedBy = val
 }
 
+// SetMcp sets the value of Mcp.
+func (s *EventMetadata) SetMcp(val OptEventMetadataMcp) {
+	s.Mcp = val
+}
+
 // SetClient sets the value of Client.
 func (s *EventMetadata) SetClient(val OptEventMetadataClient) {
 	s.Client = val
@@ -32997,6 +34518,11 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
+	//
+	// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
+	// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
+	//
+	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	Path EventMetadataAuthorizationPath `json:"path"`
 	// The project the actor's user belongs to.
 	ActorHomeProjectID OptString `json:"actor_home_project_id"`
@@ -33023,16 +34549,23 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 }
 
 // `platform_operator`: the deployment's platform operator relation, which administers every project.
+//
+// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
+// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
+//
+// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 type EventMetadataAuthorizationPath string
 
 const (
-	EventMetadataAuthorizationPathPlatformOperator EventMetadataAuthorizationPath = "platform_operator"
+	EventMetadataAuthorizationPathPlatformOperator   EventMetadataAuthorizationPath = "platform_operator"
+	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
 )
 
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
 		EventMetadataAuthorizationPathPlatformOperator,
+		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
 }
 
@@ -33040,6 +34573,8 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
 	case EventMetadataAuthorizationPathPlatformOperator:
+		return []byte(s), nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -33052,6 +34587,9 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	case EventMetadataAuthorizationPathPlatformOperator:
 		*s = EventMetadataAuthorizationPathPlatformOperator
 		return nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -33059,9 +34597,11 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 
 // The observed HTTP requestor context, set only on events from an API request (`request.api`).
 type EventMetadataClient struct {
-	// The client IP, from the first `X-Forwarded-For` hop or the remote address.
+	// The client IP, from the first `X-Forwarded-For` hop or the remote address. Answered only to an admin
+	// of the event's project, as a session's IP is; absent for anyone else.
 	IP OptString `json:"ip"`
-	// The observed `User-Agent` header.
+	// The observed `User-Agent` header. Answered only to an admin of the event's project, as a session's
+	// user agent is; absent for anyone else.
 	UserAgent OptString `json:"user_agent"`
 	// The `Origin` header, when present.
 	Origin OptString `json:"origin"`
@@ -33095,6 +34635,66 @@ func (s *EventMetadataClient) SetUserAgent(val OptString) {
 // SetOrigin sets the value of Origin.
 func (s *EventMetadataClient) SetOrigin(val OptString) {
 	s.Origin = val
+}
+
+// The MCP client that made the tool call, set only on events from an API request (`request.api`) whose
+// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
+type EventMetadataMcp struct {
+	// The `clientInfo.name` the client sent with the call, such as `claude-code`. Absent for a client on a
+	// revision before `2026-07-28`, which sends it only as it connects; its `client.user_agent` is still
+	// recorded. Answered only to an admin of the event's project, as a user agent is; absent for anyone
+	// else.
+	ClientName OptString `json:"client_name"`
+	// The `clientInfo.version` the client sent. Answered only to an admin of the event's project, as a
+	// user agent is; absent for anyone else.
+	ClientVersion OptString `json:"client_version"`
+	// The MCP revision the call was made in, from its `MCP-Protocol-Version` header, such as `2026-07-28`.
+	// A client on a revision before `2026-07-28` cannot ask its user before a call.
+	ProtocolVersion OptString `json:"protocol_version"`
+	// `true` when the call needed its user's yes and the client sent it again with that yes. The client
+	// reports the yes; the server cannot see whether it asked anyone, so this describes the call and
+	// proves no person's approval. Absent otherwise.
+	Confirmed OptBool `json:"confirmed"`
+}
+
+// GetClientName returns the value of ClientName.
+func (s *EventMetadataMcp) GetClientName() OptString {
+	return s.ClientName
+}
+
+// GetClientVersion returns the value of ClientVersion.
+func (s *EventMetadataMcp) GetClientVersion() OptString {
+	return s.ClientVersion
+}
+
+// GetProtocolVersion returns the value of ProtocolVersion.
+func (s *EventMetadataMcp) GetProtocolVersion() OptString {
+	return s.ProtocolVersion
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *EventMetadataMcp) GetConfirmed() OptBool {
+	return s.Confirmed
+}
+
+// SetClientName sets the value of ClientName.
+func (s *EventMetadataMcp) SetClientName(val OptString) {
+	s.ClientName = val
+}
+
+// SetClientVersion sets the value of ClientVersion.
+func (s *EventMetadataMcp) SetClientVersion(val OptString) {
+	s.ClientVersion = val
+}
+
+// SetProtocolVersion sets the value of ProtocolVersion.
+func (s *EventMetadataMcp) SetProtocolVersion(val OptString) {
+	s.ProtocolVersion = val
+}
+
+// SetConfirmed sets the value of Confirmed.
+func (s *EventMetadataMcp) SetConfirmed(val OptBool) {
+	s.Confirmed = val
 }
 
 // Merged schema.
@@ -34732,6 +36332,88 @@ func (s *FlowAuthRequestInvalidDetails) init() FlowAuthRequestInvalidDetails {
 	return m
 }
 
+// The OAuth client whose authorization request the flow answers (`auth_request_id`), as it stood when
+// the flow started. A page shows it so the user knows what they sign in to. The name is the client's
+// own text: show it as text, never as markup.
+// Ref: #
+type FlowClient struct {
+	// The client's `client_id`.
+	ClientID string `json:"client_id"`
+	// The project's application the client belongs to, which also picks the flow definition by its
+	// `audience.app_ids`. Absent for a client that identifies itself by the URL of its metadata document.
+	ApplicationID OptString `json:"application_id"`
+	// The client's name, or its application's.
+	Name string `json:"name"`
+	// Host, and port when it has one, of the redirect URI the answer goes to.
+	RedirectHost string `json:"redirect_host"`
+	// Host, and port when it has one, that serves the client's metadata document: the one party that
+	// vouches for `name`. Present only for a client that nobody registered with the project.
+	DocumentHost OptString `json:"document_host"`
+	// `true` for the project's own client, which is asked no consent unless its request says
+	// `prompt=consent`.
+	FirstParty bool `json:"first_party"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *FlowClient) GetClientID() string {
+	return s.ClientID
+}
+
+// GetApplicationID returns the value of ApplicationID.
+func (s *FlowClient) GetApplicationID() OptString {
+	return s.ApplicationID
+}
+
+// GetName returns the value of Name.
+func (s *FlowClient) GetName() string {
+	return s.Name
+}
+
+// GetRedirectHost returns the value of RedirectHost.
+func (s *FlowClient) GetRedirectHost() string {
+	return s.RedirectHost
+}
+
+// GetDocumentHost returns the value of DocumentHost.
+func (s *FlowClient) GetDocumentHost() OptString {
+	return s.DocumentHost
+}
+
+// GetFirstParty returns the value of FirstParty.
+func (s *FlowClient) GetFirstParty() bool {
+	return s.FirstParty
+}
+
+// SetClientID sets the value of ClientID.
+func (s *FlowClient) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetApplicationID sets the value of ApplicationID.
+func (s *FlowClient) SetApplicationID(val OptString) {
+	s.ApplicationID = val
+}
+
+// SetName sets the value of Name.
+func (s *FlowClient) SetName(val string) {
+	s.Name = val
+}
+
+// SetRedirectHost sets the value of RedirectHost.
+func (s *FlowClient) SetRedirectHost(val string) {
+	s.RedirectHost = val
+}
+
+// SetDocumentHost sets the value of DocumentHost.
+func (s *FlowClient) SetDocumentHost(val OptString) {
+	s.DocumentHost = val
+}
+
+// SetFirstParty sets the value of FirstParty.
+func (s *FlowClient) SetFirstParty(val bool) {
+	s.FirstParty = val
+}
+
 // Merged schema.
 // Ref: #
 type FlowCompleted struct {
@@ -35683,13 +37365,16 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 // Optional hints that narrow how the server resolves and starts a flow.
 // Ref: #
 type FlowHint struct {
-	// Submits the identifier step automatically. Maps to the OIDC `login_hint`.
+	// Pre-fills the identifier field until the user types one. It is never submitted for the user: a link
+	// anyone can craft starts no identifier lookup. An authorization request's `login_hint` takes its
+	// place. At most 254 characters, as the flow's cookie carries it.
 	LoginName OptString `json:"login_name"`
 	// Scopes flow resolution to a team.
 	TeamID OptString `json:"team_id"`
 	// Scopes to a specific user type, the `objectType` of a user schema.
 	UserSchemaID OptString `json:"user_schema_id"`
-	// Scopes to a specific application.
+	// Scopes to a specific application. A flow for an authorization request (`auth_request_id`) is scoped
+	// to the request's application instead, and to none for a client of no application.
 	AppID OptString `json:"app_id"`
 }
 
@@ -36571,16 +38256,23 @@ func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
 // Ref: #
 type FlowResponse struct {
 	// Flow handle. Use this as the path parameter for subsequent submit/event calls. May change between
-	// responses when a flow pivot or pop occurs.
+	// responses when a flow pivot or pop occurs. Empty when a `prompt=none` request is refused because no
+	// flow can start for it: nothing is left to submit.
 	ID string `json:"id"`
-	// Underlying session ID. Stable across all stacked flows.
+	// Underlying session ID. Stable across all stacked flows. Empty when a flow for an authorization
+	// request ends as it starts with a refusal, which no session is behind; the browser's live session
+	// when it ends with the code.
 	SessionID string `json:"session_id"`
-	// Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today.
+	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
+	// today.
 	SessionToken OptString `json:"session_token"`
 	Step         FlowStep  `json:"step"`
 	// Resolved branding inherited from the app → team → project hierarchy. Determined at flow creation
 	// based on audience context. Does not change between steps.
 	Branding OptBranding `json:"branding"`
+	// The client whose authorization request the flow answers. Present on every response of a flow started
+	// with `auth_request_id`, absent on any other.
+	Client OptFlowClient `json:"client"`
 	// Present when `step.complete` is `redirect`.
 	RedirectURI OptURI `json:"redirect_uri"`
 	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
@@ -36613,6 +38305,11 @@ func (s *FlowResponse) GetStep() FlowStep {
 // GetBranding returns the value of Branding.
 func (s *FlowResponse) GetBranding() OptBranding {
 	return s.Branding
+}
+
+// GetClient returns the value of Client.
+func (s *FlowResponse) GetClient() OptFlowClient {
+	return s.Client
 }
 
 // GetRedirectURI returns the value of RedirectURI.
@@ -36653,6 +38350,11 @@ func (s *FlowResponse) SetStep(val FlowStep) {
 // SetBranding sets the value of Branding.
 func (s *FlowResponse) SetBranding(val OptBranding) {
 	s.Branding = val
+}
+
+// SetClient sets the value of Client.
+func (s *FlowResponse) SetClient(val OptFlowClient) {
+	s.Client = val
 }
 
 // SetRedirectURI sets the value of RedirectURI.
@@ -38733,7 +40435,8 @@ func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
 // The request body for submitting the current step of a flow.
 // Ref: #
 type FlowSubmitRequest struct {
-	// Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today.
+	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
+	// today.
 	SessionToken OptString `json:"session_token"`
 	// Which action to take. Must be a key from the step's `actions` dictionary:
 	//
@@ -45633,14 +47336,15 @@ func (*GetLiveOK) getLiveRes() {}
 // GetMyPasswordStateErrorResponse represents sum type.
 type GetMyPasswordStateErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyPasswordStateErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyPasswordStateErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyPasswordStateErrorResponseType is oneOf type of GetMyPasswordStateErrorResponse.
@@ -45648,14 +47352,20 @@ type GetMyPasswordStateErrorResponseType string
 
 // Possible values for GetMyPasswordStateErrorResponseType.
 const (
-	AuthUnauthorizedGetMyPasswordStateErrorResponse    GetMyPasswordStateErrorResponseType = "auth.unauthorized"
-	InternalGetMyPasswordStateErrorResponse            GetMyPasswordStateErrorResponseType = "internal"
-	NotImplementedGetMyPasswordStateErrorResponse      GetMyPasswordStateErrorResponseType = "not_implemented"
-	ReqInvalidGetMyPasswordStateErrorResponse          GetMyPasswordStateErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyPasswordStateErrorResponse GetMyPasswordStateErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyPasswordStateErrorResponse         GetMyPasswordStateErrorResponseType = "unavailable"
-	UserNotFoundGetMyPasswordStateErrorResponse        GetMyPasswordStateErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyPasswordStateErrorResponse GetMyPasswordStateErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyPasswordStateErrorResponse      GetMyPasswordStateErrorResponseType = "auth.unauthorized"
+	InternalGetMyPasswordStateErrorResponse              GetMyPasswordStateErrorResponseType = "internal"
+	NotImplementedGetMyPasswordStateErrorResponse        GetMyPasswordStateErrorResponseType = "not_implemented"
+	ReqInvalidGetMyPasswordStateErrorResponse            GetMyPasswordStateErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyPasswordStateErrorResponse   GetMyPasswordStateErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyPasswordStateErrorResponse           GetMyPasswordStateErrorResponseType = "unavailable"
+	UserNotFoundGetMyPasswordStateErrorResponse          GetMyPasswordStateErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyPasswordStateErrorResponse is AuthScopeInsufficient.
+func (s GetMyPasswordStateErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyPasswordStateErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyPasswordStateErrorResponse is AuthUnauthorized.
 func (s GetMyPasswordStateErrorResponse) IsAuthUnauthorized() bool {
@@ -45690,6 +47400,27 @@ func (s GetMyPasswordStateErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyPasswordStateErrorResponse is UserNotFound.
 func (s GetMyPasswordStateErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyPasswordStateErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyPasswordStateErrorResponse to AuthScopeInsufficient.
+func (s *GetMyPasswordStateErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyPasswordStateErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyPasswordStateErrorResponse is AuthScopeInsufficient.
+func (s GetMyPasswordStateErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyPasswordStateErrorResponse returns new GetMyPasswordStateErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyPasswordStateErrorResponse(v AuthScopeInsufficient) GetMyPasswordStateErrorResponse {
+	var s GetMyPasswordStateErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyPasswordStateErrorResponse to AuthUnauthorized.
@@ -46344,14 +48075,15 @@ func (*GetMySessionErrorResponseStatusCode) getMySessionRes() {}
 // GetMyUserErrorResponse represents sum type.
 type GetMyUserErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyUserErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyUserErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyUserErrorResponseType is oneOf type of GetMyUserErrorResponse.
@@ -46359,14 +48091,20 @@ type GetMyUserErrorResponseType string
 
 // Possible values for GetMyUserErrorResponseType.
 const (
-	AuthUnauthorizedGetMyUserErrorResponse    GetMyUserErrorResponseType = "auth.unauthorized"
-	InternalGetMyUserErrorResponse            GetMyUserErrorResponseType = "internal"
-	NotImplementedGetMyUserErrorResponse      GetMyUserErrorResponseType = "not_implemented"
-	ReqInvalidGetMyUserErrorResponse          GetMyUserErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyUserErrorResponse GetMyUserErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyUserErrorResponse         GetMyUserErrorResponseType = "unavailable"
-	UserNotFoundGetMyUserErrorResponse        GetMyUserErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyUserErrorResponse GetMyUserErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyUserErrorResponse      GetMyUserErrorResponseType = "auth.unauthorized"
+	InternalGetMyUserErrorResponse              GetMyUserErrorResponseType = "internal"
+	NotImplementedGetMyUserErrorResponse        GetMyUserErrorResponseType = "not_implemented"
+	ReqInvalidGetMyUserErrorResponse            GetMyUserErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyUserErrorResponse   GetMyUserErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyUserErrorResponse           GetMyUserErrorResponseType = "unavailable"
+	UserNotFoundGetMyUserErrorResponse          GetMyUserErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyUserErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyUserErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyUserErrorResponse is AuthUnauthorized.
 func (s GetMyUserErrorResponse) IsAuthUnauthorized() bool {
@@ -46399,6 +48137,27 @@ func (s GetMyUserErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyUserErrorResponse is UserNotFound.
 func (s GetMyUserErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyUserErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyUserErrorResponse to AuthScopeInsufficient.
+func (s *GetMyUserErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyUserErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyUserErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyUserErrorResponse returns new GetMyUserErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyUserErrorResponse(v AuthScopeInsufficient) GetMyUserErrorResponse {
+	var s GetMyUserErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyUserErrorResponse to AuthUnauthorized.
@@ -46576,17 +48335,22 @@ func (s *GetMyUserErrorResponseStatusCode) SetResponse(val GetMyUserErrorRespons
 
 func (*GetMyUserErrorResponseStatusCode) getMyUserRes() {}
 
+type GetMyUserForbidden ErrorDetails
+
+func (*GetMyUserForbidden) getMyUserRes() {}
+
 // GetMyUserSchemaErrorResponse represents sum type.
 type GetMyUserSchemaErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyUserSchemaErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyUserSchemaErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyUserSchemaErrorResponseType is oneOf type of GetMyUserSchemaErrorResponse.
@@ -46594,14 +48358,20 @@ type GetMyUserSchemaErrorResponseType string
 
 // Possible values for GetMyUserSchemaErrorResponseType.
 const (
-	AuthUnauthorizedGetMyUserSchemaErrorResponse    GetMyUserSchemaErrorResponseType = "auth.unauthorized"
-	InternalGetMyUserSchemaErrorResponse            GetMyUserSchemaErrorResponseType = "internal"
-	NotImplementedGetMyUserSchemaErrorResponse      GetMyUserSchemaErrorResponseType = "not_implemented"
-	ReqInvalidGetMyUserSchemaErrorResponse          GetMyUserSchemaErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyUserSchemaErrorResponse GetMyUserSchemaErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyUserSchemaErrorResponse         GetMyUserSchemaErrorResponseType = "unavailable"
-	UserNotFoundGetMyUserSchemaErrorResponse        GetMyUserSchemaErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyUserSchemaErrorResponse GetMyUserSchemaErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyUserSchemaErrorResponse      GetMyUserSchemaErrorResponseType = "auth.unauthorized"
+	InternalGetMyUserSchemaErrorResponse              GetMyUserSchemaErrorResponseType = "internal"
+	NotImplementedGetMyUserSchemaErrorResponse        GetMyUserSchemaErrorResponseType = "not_implemented"
+	ReqInvalidGetMyUserSchemaErrorResponse            GetMyUserSchemaErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyUserSchemaErrorResponse   GetMyUserSchemaErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyUserSchemaErrorResponse           GetMyUserSchemaErrorResponseType = "unavailable"
+	UserNotFoundGetMyUserSchemaErrorResponse          GetMyUserSchemaErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyUserSchemaErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserSchemaErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyUserSchemaErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyUserSchemaErrorResponse is AuthUnauthorized.
 func (s GetMyUserSchemaErrorResponse) IsAuthUnauthorized() bool {
@@ -46636,6 +48406,27 @@ func (s GetMyUserSchemaErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyUserSchemaErrorResponse is UserNotFound.
 func (s GetMyUserSchemaErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyUserSchemaErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyUserSchemaErrorResponse to AuthScopeInsufficient.
+func (s *GetMyUserSchemaErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyUserSchemaErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyUserSchemaErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserSchemaErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyUserSchemaErrorResponse returns new GetMyUserSchemaErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyUserSchemaErrorResponse(v AuthScopeInsufficient) GetMyUserSchemaErrorResponse {
+	var s GetMyUserSchemaErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyUserSchemaErrorResponse to AuthUnauthorized.
@@ -46812,6 +48603,10 @@ func (s *GetMyUserSchemaErrorResponseStatusCode) SetResponse(val GetMyUserSchema
 }
 
 func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes() {}
+
+type GetMyUserUnauthorized ErrorDetails
+
+func (*GetMyUserUnauthorized) getMyUserRes() {}
 
 // GetOAuthSettingsErrorResponse represents sum type.
 type GetOAuthSettingsErrorResponse struct {
@@ -49068,14 +50863,15 @@ func (*GetSchemaErrorResponseStatusCode) getSchemaRes() {}
 // GetSessionErrorResponse represents sum type.
 type GetSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 GetSessionErrorResponseType
-	AuthUnauthorized     AuthUnauthorized
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ReqInvalid           ReqInvalid
-	SessNotFound         SessNotFound
-	SessPermissionDenied SessPermissionDenied
-	Unavailable          Unavailable
+	Type                  GetSessionErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessNotFound          SessNotFound
+	SessPermissionDenied  SessPermissionDenied
+	Unavailable           Unavailable
 }
 
 // GetSessionErrorResponseType is oneOf type of GetSessionErrorResponse.
@@ -49083,14 +50879,20 @@ type GetSessionErrorResponseType string
 
 // Possible values for GetSessionErrorResponseType.
 const (
-	AuthUnauthorizedGetSessionErrorResponse     GetSessionErrorResponseType = "auth.unauthorized"
-	InternalGetSessionErrorResponse             GetSessionErrorResponseType = "internal"
-	NotImplementedGetSessionErrorResponse       GetSessionErrorResponseType = "not_implemented"
-	ReqInvalidGetSessionErrorResponse           GetSessionErrorResponseType = "req.invalid"
-	SessNotFoundGetSessionErrorResponse         GetSessionErrorResponseType = "sess.not_found"
-	SessPermissionDeniedGetSessionErrorResponse GetSessionErrorResponseType = "sess.permission_denied"
-	UnavailableGetSessionErrorResponse          GetSessionErrorResponseType = "unavailable"
+	AuthScopeInsufficientGetSessionErrorResponse GetSessionErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetSessionErrorResponse      GetSessionErrorResponseType = "auth.unauthorized"
+	InternalGetSessionErrorResponse              GetSessionErrorResponseType = "internal"
+	NotImplementedGetSessionErrorResponse        GetSessionErrorResponseType = "not_implemented"
+	ReqInvalidGetSessionErrorResponse            GetSessionErrorResponseType = "req.invalid"
+	SessNotFoundGetSessionErrorResponse          GetSessionErrorResponseType = "sess.not_found"
+	SessPermissionDeniedGetSessionErrorResponse  GetSessionErrorResponseType = "sess.permission_denied"
+	UnavailableGetSessionErrorResponse           GetSessionErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether GetSessionErrorResponse is AuthScopeInsufficient.
+func (s GetSessionErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetSessionErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetSessionErrorResponse is AuthUnauthorized.
 func (s GetSessionErrorResponse) IsAuthUnauthorized() bool {
@@ -49123,6 +50925,27 @@ func (s GetSessionErrorResponse) IsSessPermissionDenied() bool {
 // IsUnavailable reports whether GetSessionErrorResponse is Unavailable.
 func (s GetSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableGetSessionErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetSessionErrorResponse to AuthScopeInsufficient.
+func (s *GetSessionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetSessionErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetSessionErrorResponse is AuthScopeInsufficient.
+func (s GetSessionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetSessionErrorResponse returns new GetSessionErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetSessionErrorResponse(v AuthScopeInsufficient) GetSessionErrorResponse {
+	var s GetSessionErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetSessionErrorResponse to AuthUnauthorized.
@@ -59195,16 +61018,17 @@ func (*ListBrandingResponse) listBrandingRes() {}
 // ListDeploymentVariablesErrorResponse represents sum type.
 type ListDeploymentVariablesErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListDeploymentVariablesErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	DepNotFound         DepNotFound
-	DepPermissionDenied DepPermissionDenied
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
-	VarNotFound         VarNotFound
-	VarPermissionDenied VarPermissionDenied
+	Type                  ListDeploymentVariablesErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DepNotFound           DepNotFound
+	DepPermissionDenied   DepPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+	VarNotFound           VarNotFound
+	VarPermissionDenied   VarPermissionDenied
 }
 
 // ListDeploymentVariablesErrorResponseType is oneOf type of ListDeploymentVariablesErrorResponse.
@@ -59212,16 +61036,22 @@ type ListDeploymentVariablesErrorResponseType string
 
 // Possible values for ListDeploymentVariablesErrorResponseType.
 const (
-	AuthUnauthorizedListDeploymentVariablesErrorResponse    ListDeploymentVariablesErrorResponseType = "auth.unauthorized"
-	DepNotFoundListDeploymentVariablesErrorResponse         ListDeploymentVariablesErrorResponseType = "dep.not_found"
-	DepPermissionDeniedListDeploymentVariablesErrorResponse ListDeploymentVariablesErrorResponseType = "dep.permission_denied"
-	InternalListDeploymentVariablesErrorResponse            ListDeploymentVariablesErrorResponseType = "internal"
-	NotImplementedListDeploymentVariablesErrorResponse      ListDeploymentVariablesErrorResponseType = "not_implemented"
-	ReqInvalidListDeploymentVariablesErrorResponse          ListDeploymentVariablesErrorResponseType = "req.invalid"
-	UnavailableListDeploymentVariablesErrorResponse         ListDeploymentVariablesErrorResponseType = "unavailable"
-	VarNotFoundListDeploymentVariablesErrorResponse         ListDeploymentVariablesErrorResponseType = "var.not_found"
-	VarPermissionDeniedListDeploymentVariablesErrorResponse ListDeploymentVariablesErrorResponseType = "var.permission_denied"
+	AuthScopeInsufficientListDeploymentVariablesErrorResponse ListDeploymentVariablesErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListDeploymentVariablesErrorResponse      ListDeploymentVariablesErrorResponseType = "auth.unauthorized"
+	DepNotFoundListDeploymentVariablesErrorResponse           ListDeploymentVariablesErrorResponseType = "dep.not_found"
+	DepPermissionDeniedListDeploymentVariablesErrorResponse   ListDeploymentVariablesErrorResponseType = "dep.permission_denied"
+	InternalListDeploymentVariablesErrorResponse              ListDeploymentVariablesErrorResponseType = "internal"
+	NotImplementedListDeploymentVariablesErrorResponse        ListDeploymentVariablesErrorResponseType = "not_implemented"
+	ReqInvalidListDeploymentVariablesErrorResponse            ListDeploymentVariablesErrorResponseType = "req.invalid"
+	UnavailableListDeploymentVariablesErrorResponse           ListDeploymentVariablesErrorResponseType = "unavailable"
+	VarNotFoundListDeploymentVariablesErrorResponse           ListDeploymentVariablesErrorResponseType = "var.not_found"
+	VarPermissionDeniedListDeploymentVariablesErrorResponse   ListDeploymentVariablesErrorResponseType = "var.permission_denied"
 )
+
+// IsAuthScopeInsufficient reports whether ListDeploymentVariablesErrorResponse is AuthScopeInsufficient.
+func (s ListDeploymentVariablesErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListDeploymentVariablesErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListDeploymentVariablesErrorResponse is AuthUnauthorized.
 func (s ListDeploymentVariablesErrorResponse) IsAuthUnauthorized() bool {
@@ -59266,6 +61096,27 @@ func (s ListDeploymentVariablesErrorResponse) IsVarNotFound() bool {
 // IsVarPermissionDenied reports whether ListDeploymentVariablesErrorResponse is VarPermissionDenied.
 func (s ListDeploymentVariablesErrorResponse) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedListDeploymentVariablesErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListDeploymentVariablesErrorResponse to AuthScopeInsufficient.
+func (s *ListDeploymentVariablesErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListDeploymentVariablesErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDeploymentVariablesErrorResponse is AuthScopeInsufficient.
+func (s ListDeploymentVariablesErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListDeploymentVariablesErrorResponse returns new ListDeploymentVariablesErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListDeploymentVariablesErrorResponse(v AuthScopeInsufficient) ListDeploymentVariablesErrorResponse {
+	var s ListDeploymentVariablesErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListDeploymentVariablesErrorResponse to AuthUnauthorized.
@@ -60787,14 +62638,15 @@ func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
 // ListIdpRevisionsErrorResponse represents sum type.
 type ListIdpRevisionsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListIdpRevisionsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	IdpNotFound         IdpNotFound
-	IdpPermissionDenied IdpPermissionDenied
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  ListIdpRevisionsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	IdpNotFound           IdpNotFound
+	IdpPermissionDenied   IdpPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // ListIdpRevisionsErrorResponseType is oneOf type of ListIdpRevisionsErrorResponse.
@@ -60802,14 +62654,20 @@ type ListIdpRevisionsErrorResponseType string
 
 // Possible values for ListIdpRevisionsErrorResponseType.
 const (
-	AuthUnauthorizedListIdpRevisionsErrorResponse    ListIdpRevisionsErrorResponseType = "auth.unauthorized"
-	IdpNotFoundListIdpRevisionsErrorResponse         ListIdpRevisionsErrorResponseType = "idp.not_found"
-	IdpPermissionDeniedListIdpRevisionsErrorResponse ListIdpRevisionsErrorResponseType = "idp.permission_denied"
-	InternalListIdpRevisionsErrorResponse            ListIdpRevisionsErrorResponseType = "internal"
-	NotImplementedListIdpRevisionsErrorResponse      ListIdpRevisionsErrorResponseType = "not_implemented"
-	ReqInvalidListIdpRevisionsErrorResponse          ListIdpRevisionsErrorResponseType = "req.invalid"
-	UnavailableListIdpRevisionsErrorResponse         ListIdpRevisionsErrorResponseType = "unavailable"
+	AuthScopeInsufficientListIdpRevisionsErrorResponse ListIdpRevisionsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListIdpRevisionsErrorResponse      ListIdpRevisionsErrorResponseType = "auth.unauthorized"
+	IdpNotFoundListIdpRevisionsErrorResponse           ListIdpRevisionsErrorResponseType = "idp.not_found"
+	IdpPermissionDeniedListIdpRevisionsErrorResponse   ListIdpRevisionsErrorResponseType = "idp.permission_denied"
+	InternalListIdpRevisionsErrorResponse              ListIdpRevisionsErrorResponseType = "internal"
+	NotImplementedListIdpRevisionsErrorResponse        ListIdpRevisionsErrorResponseType = "not_implemented"
+	ReqInvalidListIdpRevisionsErrorResponse            ListIdpRevisionsErrorResponseType = "req.invalid"
+	UnavailableListIdpRevisionsErrorResponse           ListIdpRevisionsErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether ListIdpRevisionsErrorResponse is AuthScopeInsufficient.
+func (s ListIdpRevisionsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListIdpRevisionsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListIdpRevisionsErrorResponse is AuthUnauthorized.
 func (s ListIdpRevisionsErrorResponse) IsAuthUnauthorized() bool {
@@ -60844,6 +62702,27 @@ func (s ListIdpRevisionsErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether ListIdpRevisionsErrorResponse is Unavailable.
 func (s ListIdpRevisionsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableListIdpRevisionsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListIdpRevisionsErrorResponse to AuthScopeInsufficient.
+func (s *ListIdpRevisionsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListIdpRevisionsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListIdpRevisionsErrorResponse is AuthScopeInsufficient.
+func (s ListIdpRevisionsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListIdpRevisionsErrorResponse returns new ListIdpRevisionsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListIdpRevisionsErrorResponse(v AuthScopeInsufficient) ListIdpRevisionsErrorResponse {
+	var s ListIdpRevisionsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListIdpRevisionsErrorResponse to AuthUnauthorized.
@@ -61417,17 +63296,324 @@ type ListInvitationsUnauthorized ErrorDetails
 
 func (*ListInvitationsUnauthorized) listInvitationsRes() {}
 
+type ListMyConsentsBadRequest ErrorDetails
+
+func (*ListMyConsentsBadRequest) listMyConsentsRes() {}
+
+// ListMyConsentsErrorResponse represents sum type.
+type ListMyConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListMyConsentsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+}
+
+// ListMyConsentsErrorResponseType is oneOf type of ListMyConsentsErrorResponse.
+type ListMyConsentsErrorResponseType string
+
+// Possible values for ListMyConsentsErrorResponseType.
+const (
+	AuthScopeInsufficientListMyConsentsErrorResponse ListMyConsentsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyConsentsErrorResponse      ListMyConsentsErrorResponseType = "auth.unauthorized"
+	InternalListMyConsentsErrorResponse              ListMyConsentsErrorResponseType = "internal"
+	NotImplementedListMyConsentsErrorResponse        ListMyConsentsErrorResponseType = "not_implemented"
+	ReqInvalidListMyConsentsErrorResponse            ListMyConsentsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyConsentsErrorResponse   ListMyConsentsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyConsentsErrorResponse           ListMyConsentsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListMyConsentsErrorResponse is AuthScopeInsufficient.
+func (s ListMyConsentsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyConsentsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListMyConsentsErrorResponse is AuthUnauthorized.
+func (s ListMyConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMyConsentsErrorResponse
+}
+
+// IsInternal reports whether ListMyConsentsErrorResponse is Internal.
+func (s ListMyConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMyConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether ListMyConsentsErrorResponse is NotImplemented.
+func (s ListMyConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMyConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether ListMyConsentsErrorResponse is ReqInvalid.
+func (s ListMyConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMyConsentsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMyConsentsErrorResponse is SessProjectMismatch.
+func (s ListMyConsentsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMyConsentsErrorResponse
+}
+
+// IsUnavailable reports whether ListMyConsentsErrorResponse is Unavailable.
+func (s ListMyConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMyConsentsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyConsentsErrorResponse to AuthScopeInsufficient.
+func (s *ListMyConsentsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyConsentsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyConsentsErrorResponse is AuthScopeInsufficient.
+func (s ListMyConsentsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyConsentsErrorResponse(v AuthScopeInsufficient) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListMyConsentsErrorResponse to AuthUnauthorized.
+func (s *ListMyConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMyConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMyConsentsErrorResponse is AuthUnauthorized.
+func (s ListMyConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMyConsentsErrorResponse(v AuthUnauthorized) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMyConsentsErrorResponse to Internal.
+func (s *ListMyConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMyConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMyConsentsErrorResponse is Internal.
+func (s ListMyConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from Internal.
+func NewInternalListMyConsentsErrorResponse(v Internal) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMyConsentsErrorResponse to NotImplemented.
+func (s *ListMyConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMyConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMyConsentsErrorResponse is NotImplemented.
+func (s ListMyConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from NotImplemented.
+func NewNotImplementedListMyConsentsErrorResponse(v NotImplemented) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListMyConsentsErrorResponse to ReqInvalid.
+func (s *ListMyConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMyConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMyConsentsErrorResponse is ReqInvalid.
+func (s ListMyConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidListMyConsentsErrorResponse(v ReqInvalid) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMyConsentsErrorResponse to SessProjectMismatch.
+func (s *ListMyConsentsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMyConsentsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMyConsentsErrorResponse is SessProjectMismatch.
+func (s ListMyConsentsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMyConsentsErrorResponse(v SessProjectMismatch) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMyConsentsErrorResponse to Unavailable.
+func (s *ListMyConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMyConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMyConsentsErrorResponse is Unavailable.
+func (s ListMyConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from Unavailable.
+func NewUnavailableListMyConsentsErrorResponse(v Unavailable) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMyConsentsErrorResponseStatusCode wraps ListMyConsentsErrorResponse with StatusCode.
+type ListMyConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMyConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyConsentsErrorResponseStatusCode) GetResponse() ListMyConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes() {}
+
+type ListMyConsentsForbidden ErrorDetails
+
+func (*ListMyConsentsForbidden) listMyConsentsRes() {}
+
+// The signed-in user's consents.
+// Ref: #
+type ListMyConsentsResponse struct {
+	Consents []Consent `json:"consents"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetConsents returns the value of Consents.
+func (s *ListMyConsentsResponse) GetConsents() []Consent {
+	return s.Consents
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListMyConsentsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetConsents sets the value of Consents.
+func (s *ListMyConsentsResponse) SetConsents(val []Consent) {
+	s.Consents = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListMyConsentsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+// ListMyConsentsResponseHeaders wraps ListMyConsentsResponse with response headers.
+type ListMyConsentsResponseHeaders struct {
+	CacheControl OptString
+	Response     ListMyConsentsResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *ListMyConsentsResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyConsentsResponseHeaders) GetResponse() ListMyConsentsResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *ListMyConsentsResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) {
+	s.Response = val
+}
+
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+
+type ListMyIdentityLinksBadRequest ErrorDetails
+
+func (*ListMyIdentityLinksBadRequest) listMyIdentityLinksRes() {}
+
 // ListMyIdentityLinksErrorResponse represents sum type.
 type ListMyIdentityLinksErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyIdentityLinksErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyIdentityLinksErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyIdentityLinksErrorResponseType is oneOf type of ListMyIdentityLinksErrorResponse.
@@ -61435,14 +63621,20 @@ type ListMyIdentityLinksErrorResponseType string
 
 // Possible values for ListMyIdentityLinksErrorResponseType.
 const (
-	AuthUnauthorizedListMyIdentityLinksErrorResponse    ListMyIdentityLinksErrorResponseType = "auth.unauthorized"
-	InternalListMyIdentityLinksErrorResponse            ListMyIdentityLinksErrorResponseType = "internal"
-	NotImplementedListMyIdentityLinksErrorResponse      ListMyIdentityLinksErrorResponseType = "not_implemented"
-	ReqInvalidListMyIdentityLinksErrorResponse          ListMyIdentityLinksErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyIdentityLinksErrorResponse ListMyIdentityLinksErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyIdentityLinksErrorResponse         ListMyIdentityLinksErrorResponseType = "unavailable"
-	UserNotFoundListMyIdentityLinksErrorResponse        ListMyIdentityLinksErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyIdentityLinksErrorResponse ListMyIdentityLinksErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyIdentityLinksErrorResponse      ListMyIdentityLinksErrorResponseType = "auth.unauthorized"
+	InternalListMyIdentityLinksErrorResponse              ListMyIdentityLinksErrorResponseType = "internal"
+	NotImplementedListMyIdentityLinksErrorResponse        ListMyIdentityLinksErrorResponseType = "not_implemented"
+	ReqInvalidListMyIdentityLinksErrorResponse            ListMyIdentityLinksErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyIdentityLinksErrorResponse   ListMyIdentityLinksErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyIdentityLinksErrorResponse           ListMyIdentityLinksErrorResponseType = "unavailable"
+	UserNotFoundListMyIdentityLinksErrorResponse          ListMyIdentityLinksErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyIdentityLinksErrorResponse is AuthScopeInsufficient.
+func (s ListMyIdentityLinksErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyIdentityLinksErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyIdentityLinksErrorResponse is AuthUnauthorized.
 func (s ListMyIdentityLinksErrorResponse) IsAuthUnauthorized() bool {
@@ -61477,6 +63669,27 @@ func (s ListMyIdentityLinksErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyIdentityLinksErrorResponse is UserNotFound.
 func (s ListMyIdentityLinksErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyIdentityLinksErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyIdentityLinksErrorResponse to AuthScopeInsufficient.
+func (s *ListMyIdentityLinksErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyIdentityLinksErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyIdentityLinksErrorResponse is AuthScopeInsufficient.
+func (s ListMyIdentityLinksErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyIdentityLinksErrorResponse returns new ListMyIdentityLinksErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyIdentityLinksErrorResponse(v AuthScopeInsufficient) ListMyIdentityLinksErrorResponse {
+	var s ListMyIdentityLinksErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyIdentityLinksErrorResponse to AuthUnauthorized.
@@ -61654,17 +63867,26 @@ func (s *ListMyIdentityLinksErrorResponseStatusCode) SetResponse(val ListMyIdent
 
 func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes() {}
 
+type ListMyIdentityLinksForbidden ErrorDetails
+
+func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes() {}
+
+type ListMyPasskeysBadRequest ErrorDetails
+
+func (*ListMyPasskeysBadRequest) listMyPasskeysRes() {}
+
 // ListMyPasskeysErrorResponse represents sum type.
 type ListMyPasskeysErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyPasskeysErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyPasskeysErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyPasskeysErrorResponseType is oneOf type of ListMyPasskeysErrorResponse.
@@ -61672,14 +63894,20 @@ type ListMyPasskeysErrorResponseType string
 
 // Possible values for ListMyPasskeysErrorResponseType.
 const (
-	AuthUnauthorizedListMyPasskeysErrorResponse    ListMyPasskeysErrorResponseType = "auth.unauthorized"
-	InternalListMyPasskeysErrorResponse            ListMyPasskeysErrorResponseType = "internal"
-	NotImplementedListMyPasskeysErrorResponse      ListMyPasskeysErrorResponseType = "not_implemented"
-	ReqInvalidListMyPasskeysErrorResponse          ListMyPasskeysErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyPasskeysErrorResponse ListMyPasskeysErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyPasskeysErrorResponse         ListMyPasskeysErrorResponseType = "unavailable"
-	UserNotFoundListMyPasskeysErrorResponse        ListMyPasskeysErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyPasskeysErrorResponse ListMyPasskeysErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyPasskeysErrorResponse      ListMyPasskeysErrorResponseType = "auth.unauthorized"
+	InternalListMyPasskeysErrorResponse              ListMyPasskeysErrorResponseType = "internal"
+	NotImplementedListMyPasskeysErrorResponse        ListMyPasskeysErrorResponseType = "not_implemented"
+	ReqInvalidListMyPasskeysErrorResponse            ListMyPasskeysErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyPasskeysErrorResponse   ListMyPasskeysErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyPasskeysErrorResponse           ListMyPasskeysErrorResponseType = "unavailable"
+	UserNotFoundListMyPasskeysErrorResponse          ListMyPasskeysErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyPasskeysErrorResponse is AuthScopeInsufficient.
+func (s ListMyPasskeysErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyPasskeysErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyPasskeysErrorResponse is AuthUnauthorized.
 func (s ListMyPasskeysErrorResponse) IsAuthUnauthorized() bool {
@@ -61714,6 +63942,27 @@ func (s ListMyPasskeysErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyPasskeysErrorResponse is UserNotFound.
 func (s ListMyPasskeysErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyPasskeysErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyPasskeysErrorResponse to AuthScopeInsufficient.
+func (s *ListMyPasskeysErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyPasskeysErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyPasskeysErrorResponse is AuthScopeInsufficient.
+func (s ListMyPasskeysErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyPasskeysErrorResponse returns new ListMyPasskeysErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyPasskeysErrorResponse(v AuthScopeInsufficient) ListMyPasskeysErrorResponse {
+	var s ListMyPasskeysErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyPasskeysErrorResponse to AuthUnauthorized.
@@ -61891,6 +64140,287 @@ func (s *ListMyPasskeysErrorResponseStatusCode) SetResponse(val ListMyPasskeysEr
 
 func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes() {}
 
+type ListMyPasskeysForbidden ErrorDetails
+
+func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
+
+type ListMyPersonalAccessTokensBadRequest ErrorDetails
+
+func (*ListMyPersonalAccessTokensBadRequest) listMyPersonalAccessTokensRes() {}
+
+// ListMyPersonalAccessTokensErrorResponse represents sum type.
+type ListMyPersonalAccessTokensErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   ListMyPersonalAccessTokensErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	Internal               Internal
+	NotImplemented         NotImplemented
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// ListMyPersonalAccessTokensErrorResponseType is oneOf type of ListMyPersonalAccessTokensErrorResponse.
+type ListMyPersonalAccessTokensErrorResponseType string
+
+// Possible values for ListMyPersonalAccessTokensErrorResponseType.
+const (
+	AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse  ListMyPersonalAccessTokensErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyPersonalAccessTokensErrorResponse       ListMyPersonalAccessTokensErrorResponseType = "auth.unauthorized"
+	InternalListMyPersonalAccessTokensErrorResponse               ListMyPersonalAccessTokensErrorResponseType = "internal"
+	NotImplementedListMyPersonalAccessTokensErrorResponse         ListMyPersonalAccessTokensErrorResponseType = "not_implemented"
+	TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse ListMyPersonalAccessTokensErrorResponseType = "tkn.pat_owner_not_platform"
+	ReqInvalidListMyPersonalAccessTokensErrorResponse             ListMyPersonalAccessTokensErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyPersonalAccessTokensErrorResponse    ListMyPersonalAccessTokensErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyPersonalAccessTokensErrorResponse            ListMyPersonalAccessTokensErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListMyPersonalAccessTokensErrorResponse is AuthScopeInsufficient.
+func (s ListMyPersonalAccessTokensErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListMyPersonalAccessTokensErrorResponse is AuthUnauthorized.
+func (s ListMyPersonalAccessTokensErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMyPersonalAccessTokensErrorResponse
+}
+
+// IsInternal reports whether ListMyPersonalAccessTokensErrorResponse is Internal.
+func (s ListMyPersonalAccessTokensErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMyPersonalAccessTokensErrorResponse
+}
+
+// IsNotImplemented reports whether ListMyPersonalAccessTokensErrorResponse is NotImplemented.
+func (s ListMyPersonalAccessTokensErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMyPersonalAccessTokensErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether ListMyPersonalAccessTokensErrorResponse is TknPatOwnerNotPlatform.
+func (s ListMyPersonalAccessTokensErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse
+}
+
+// IsReqInvalid reports whether ListMyPersonalAccessTokensErrorResponse is ReqInvalid.
+func (s ListMyPersonalAccessTokensErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMyPersonalAccessTokensErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMyPersonalAccessTokensErrorResponse is SessProjectMismatch.
+func (s ListMyPersonalAccessTokensErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMyPersonalAccessTokensErrorResponse
+}
+
+// IsUnavailable reports whether ListMyPersonalAccessTokensErrorResponse is Unavailable.
+func (s ListMyPersonalAccessTokensErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMyPersonalAccessTokensErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyPersonalAccessTokensErrorResponse to AuthScopeInsufficient.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyPersonalAccessTokensErrorResponse is AuthScopeInsufficient.
+func (s ListMyPersonalAccessTokensErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyPersonalAccessTokensErrorResponse(v AuthScopeInsufficient) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListMyPersonalAccessTokensErrorResponse to AuthUnauthorized.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMyPersonalAccessTokensErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMyPersonalAccessTokensErrorResponse is AuthUnauthorized.
+func (s ListMyPersonalAccessTokensErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMyPersonalAccessTokensErrorResponse(v AuthUnauthorized) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMyPersonalAccessTokensErrorResponse to Internal.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMyPersonalAccessTokensErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMyPersonalAccessTokensErrorResponse is Internal.
+func (s ListMyPersonalAccessTokensErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from Internal.
+func NewInternalListMyPersonalAccessTokensErrorResponse(v Internal) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMyPersonalAccessTokensErrorResponse to NotImplemented.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMyPersonalAccessTokensErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMyPersonalAccessTokensErrorResponse is NotImplemented.
+func (s ListMyPersonalAccessTokensErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from NotImplemented.
+func NewNotImplementedListMyPersonalAccessTokensErrorResponse(v NotImplemented) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets ListMyPersonalAccessTokensErrorResponse to TknPatOwnerNotPlatform.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if ListMyPersonalAccessTokensErrorResponse is TknPatOwnerNotPlatform.
+func (s ListMyPersonalAccessTokensErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse(v TknPatOwnerNotPlatform) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetReqInvalid sets ListMyPersonalAccessTokensErrorResponse to ReqInvalid.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMyPersonalAccessTokensErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMyPersonalAccessTokensErrorResponse is ReqInvalid.
+func (s ListMyPersonalAccessTokensErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from ReqInvalid.
+func NewReqInvalidListMyPersonalAccessTokensErrorResponse(v ReqInvalid) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMyPersonalAccessTokensErrorResponse to SessProjectMismatch.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMyPersonalAccessTokensErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMyPersonalAccessTokensErrorResponse is SessProjectMismatch.
+func (s ListMyPersonalAccessTokensErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMyPersonalAccessTokensErrorResponse(v SessProjectMismatch) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMyPersonalAccessTokensErrorResponse to Unavailable.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMyPersonalAccessTokensErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMyPersonalAccessTokensErrorResponse is Unavailable.
+func (s ListMyPersonalAccessTokensErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from Unavailable.
+func NewUnavailableListMyPersonalAccessTokensErrorResponse(v Unavailable) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMyPersonalAccessTokensErrorResponseStatusCode wraps ListMyPersonalAccessTokensErrorResponse with StatusCode.
+type ListMyPersonalAccessTokensErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMyPersonalAccessTokensErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetResponse() ListMyPersonalAccessTokensErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetResponse(val ListMyPersonalAccessTokensErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMyPersonalAccessTokensErrorResponseStatusCode) listMyPersonalAccessTokensRes() {}
+
+type ListMyPersonalAccessTokensForbidden ErrorDetails
+
+func (*ListMyPersonalAccessTokensForbidden) listMyPersonalAccessTokensRes() {}
+
+type ListMyPersonalAccessTokensUnauthorized ErrorDetails
+
+func (*ListMyPersonalAccessTokensUnauthorized) listMyPersonalAccessTokensRes() {}
+
 type ListMyProjectsBadRequest ErrorDetails
 
 func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
@@ -61898,13 +64428,14 @@ func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
 // ListMyProjectsErrorResponse represents sum type.
 type ListMyProjectsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyProjectsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
+	Type                  ListMyProjectsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
 }
 
 // ListMyProjectsErrorResponseType is oneOf type of ListMyProjectsErrorResponse.
@@ -61912,13 +64443,19 @@ type ListMyProjectsErrorResponseType string
 
 // Possible values for ListMyProjectsErrorResponseType.
 const (
-	AuthUnauthorizedListMyProjectsErrorResponse    ListMyProjectsErrorResponseType = "auth.unauthorized"
-	InternalListMyProjectsErrorResponse            ListMyProjectsErrorResponseType = "internal"
-	NotImplementedListMyProjectsErrorResponse      ListMyProjectsErrorResponseType = "not_implemented"
-	ReqInvalidListMyProjectsErrorResponse          ListMyProjectsErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyProjectsErrorResponse ListMyProjectsErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyProjectsErrorResponse         ListMyProjectsErrorResponseType = "unavailable"
+	AuthScopeInsufficientListMyProjectsErrorResponse ListMyProjectsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyProjectsErrorResponse      ListMyProjectsErrorResponseType = "auth.unauthorized"
+	InternalListMyProjectsErrorResponse              ListMyProjectsErrorResponseType = "internal"
+	NotImplementedListMyProjectsErrorResponse        ListMyProjectsErrorResponseType = "not_implemented"
+	ReqInvalidListMyProjectsErrorResponse            ListMyProjectsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyProjectsErrorResponse   ListMyProjectsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyProjectsErrorResponse           ListMyProjectsErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyProjectsErrorResponse is AuthScopeInsufficient.
+func (s ListMyProjectsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyProjectsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyProjectsErrorResponse is AuthUnauthorized.
 func (s ListMyProjectsErrorResponse) IsAuthUnauthorized() bool {
@@ -61948,6 +64485,27 @@ func (s ListMyProjectsErrorResponse) IsSessProjectMismatch() bool {
 // IsUnavailable reports whether ListMyProjectsErrorResponse is Unavailable.
 func (s ListMyProjectsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableListMyProjectsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyProjectsErrorResponse to AuthScopeInsufficient.
+func (s *ListMyProjectsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyProjectsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyProjectsErrorResponse is AuthScopeInsufficient.
+func (s ListMyProjectsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyProjectsErrorResponse returns new ListMyProjectsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyProjectsErrorResponse(v AuthScopeInsufficient) ListMyProjectsErrorResponse {
+	var s ListMyProjectsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyProjectsErrorResponse to AuthUnauthorized.
@@ -62104,6 +64662,10 @@ func (s *ListMyProjectsErrorResponseStatusCode) SetResponse(val ListMyProjectsEr
 
 func (*ListMyProjectsErrorResponseStatusCode) listMyProjectsRes() {}
 
+type ListMyProjectsForbidden ErrorDetails
+
+func (*ListMyProjectsForbidden) listMyProjectsRes() {}
+
 type ListMyProjectsInternalServerError ErrorDetails
 
 func (*ListMyProjectsInternalServerError) listMyProjectsRes() {}
@@ -62165,17 +64727,295 @@ func (s *ListMyProjectsResponseHeaders) SetResponse(val ListMyProjectsResponse) 
 
 func (*ListMyProjectsResponseHeaders) listMyProjectsRes() {}
 
+type ListMySessionsBadRequest ErrorDetails
+
+func (*ListMySessionsBadRequest) listMySessionsRes() {}
+
+// ListMySessionsErrorResponse represents sum type.
+type ListMySessionsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListMySessionsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ProjMissingID         ProjMissingID
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+}
+
+// ListMySessionsErrorResponseType is oneOf type of ListMySessionsErrorResponse.
+type ListMySessionsErrorResponseType string
+
+// Possible values for ListMySessionsErrorResponseType.
+const (
+	AuthScopeInsufficientListMySessionsErrorResponse ListMySessionsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMySessionsErrorResponse      ListMySessionsErrorResponseType = "auth.unauthorized"
+	InternalListMySessionsErrorResponse              ListMySessionsErrorResponseType = "internal"
+	NotImplementedListMySessionsErrorResponse        ListMySessionsErrorResponseType = "not_implemented"
+	ProjMissingIDListMySessionsErrorResponse         ListMySessionsErrorResponseType = "proj.missing_id"
+	ReqInvalidListMySessionsErrorResponse            ListMySessionsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMySessionsErrorResponse   ListMySessionsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMySessionsErrorResponse           ListMySessionsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListMySessionsErrorResponse is AuthScopeInsufficient.
+func (s ListMySessionsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMySessionsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListMySessionsErrorResponse is AuthUnauthorized.
+func (s ListMySessionsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMySessionsErrorResponse
+}
+
+// IsInternal reports whether ListMySessionsErrorResponse is Internal.
+func (s ListMySessionsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMySessionsErrorResponse
+}
+
+// IsNotImplemented reports whether ListMySessionsErrorResponse is NotImplemented.
+func (s ListMySessionsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMySessionsErrorResponse
+}
+
+// IsProjMissingID reports whether ListMySessionsErrorResponse is ProjMissingID.
+func (s ListMySessionsErrorResponse) IsProjMissingID() bool {
+	return s.Type == ProjMissingIDListMySessionsErrorResponse
+}
+
+// IsReqInvalid reports whether ListMySessionsErrorResponse is ReqInvalid.
+func (s ListMySessionsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMySessionsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMySessionsErrorResponse is SessProjectMismatch.
+func (s ListMySessionsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMySessionsErrorResponse
+}
+
+// IsUnavailable reports whether ListMySessionsErrorResponse is Unavailable.
+func (s ListMySessionsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMySessionsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMySessionsErrorResponse to AuthScopeInsufficient.
+func (s *ListMySessionsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMySessionsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMySessionsErrorResponse is AuthScopeInsufficient.
+func (s ListMySessionsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMySessionsErrorResponse returns new ListMySessionsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMySessionsErrorResponse(v AuthScopeInsufficient) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListMySessionsErrorResponse to AuthUnauthorized.
+func (s *ListMySessionsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMySessionsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMySessionsErrorResponse is AuthUnauthorized.
+func (s ListMySessionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMySessionsErrorResponse returns new ListMySessionsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMySessionsErrorResponse(v AuthUnauthorized) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMySessionsErrorResponse to Internal.
+func (s *ListMySessionsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMySessionsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMySessionsErrorResponse is Internal.
+func (s ListMySessionsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMySessionsErrorResponse returns new ListMySessionsErrorResponse from Internal.
+func NewInternalListMySessionsErrorResponse(v Internal) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMySessionsErrorResponse to NotImplemented.
+func (s *ListMySessionsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMySessionsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMySessionsErrorResponse is NotImplemented.
+func (s ListMySessionsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMySessionsErrorResponse returns new ListMySessionsErrorResponse from NotImplemented.
+func NewNotImplementedListMySessionsErrorResponse(v NotImplemented) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjMissingID sets ListMySessionsErrorResponse to ProjMissingID.
+func (s *ListMySessionsErrorResponse) SetProjMissingID(v ProjMissingID) {
+	s.Type = ProjMissingIDListMySessionsErrorResponse
+	s.ProjMissingID = v
+}
+
+// GetProjMissingID returns ProjMissingID and true boolean if ListMySessionsErrorResponse is ProjMissingID.
+func (s ListMySessionsErrorResponse) GetProjMissingID() (v ProjMissingID, ok bool) {
+	if !s.IsProjMissingID() {
+		return v, false
+	}
+	return s.ProjMissingID, true
+}
+
+// NewProjMissingIDListMySessionsErrorResponse returns new ListMySessionsErrorResponse from ProjMissingID.
+func NewProjMissingIDListMySessionsErrorResponse(v ProjMissingID) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetProjMissingID(v)
+	return s
+}
+
+// SetReqInvalid sets ListMySessionsErrorResponse to ReqInvalid.
+func (s *ListMySessionsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMySessionsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMySessionsErrorResponse is ReqInvalid.
+func (s ListMySessionsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMySessionsErrorResponse returns new ListMySessionsErrorResponse from ReqInvalid.
+func NewReqInvalidListMySessionsErrorResponse(v ReqInvalid) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMySessionsErrorResponse to SessProjectMismatch.
+func (s *ListMySessionsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMySessionsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMySessionsErrorResponse is SessProjectMismatch.
+func (s ListMySessionsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMySessionsErrorResponse returns new ListMySessionsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMySessionsErrorResponse(v SessProjectMismatch) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMySessionsErrorResponse to Unavailable.
+func (s *ListMySessionsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMySessionsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMySessionsErrorResponse is Unavailable.
+func (s ListMySessionsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMySessionsErrorResponse returns new ListMySessionsErrorResponse from Unavailable.
+func NewUnavailableListMySessionsErrorResponse(v Unavailable) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMySessionsErrorResponseStatusCode wraps ListMySessionsErrorResponse with StatusCode.
+type ListMySessionsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMySessionsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMySessionsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMySessionsErrorResponseStatusCode) GetResponse() ListMySessionsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMySessionsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMySessionsErrorResponseStatusCode) SetResponse(val ListMySessionsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes() {}
+
+type ListMySessionsForbidden ErrorDetails
+
+func (*ListMySessionsForbidden) listMySessionsRes() {}
+
+type ListMyTeamsBadRequest ErrorDetails
+
+func (*ListMyTeamsBadRequest) listMyTeamsRes() {}
+
 // ListMyTeamsErrorResponse represents sum type.
 type ListMyTeamsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyTeamsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyTeamsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyTeamsErrorResponseType is oneOf type of ListMyTeamsErrorResponse.
@@ -62183,14 +65023,20 @@ type ListMyTeamsErrorResponseType string
 
 // Possible values for ListMyTeamsErrorResponseType.
 const (
-	AuthUnauthorizedListMyTeamsErrorResponse    ListMyTeamsErrorResponseType = "auth.unauthorized"
-	InternalListMyTeamsErrorResponse            ListMyTeamsErrorResponseType = "internal"
-	NotImplementedListMyTeamsErrorResponse      ListMyTeamsErrorResponseType = "not_implemented"
-	ReqInvalidListMyTeamsErrorResponse          ListMyTeamsErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyTeamsErrorResponse ListMyTeamsErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyTeamsErrorResponse         ListMyTeamsErrorResponseType = "unavailable"
-	UserNotFoundListMyTeamsErrorResponse        ListMyTeamsErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyTeamsErrorResponse ListMyTeamsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyTeamsErrorResponse      ListMyTeamsErrorResponseType = "auth.unauthorized"
+	InternalListMyTeamsErrorResponse              ListMyTeamsErrorResponseType = "internal"
+	NotImplementedListMyTeamsErrorResponse        ListMyTeamsErrorResponseType = "not_implemented"
+	ReqInvalidListMyTeamsErrorResponse            ListMyTeamsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyTeamsErrorResponse   ListMyTeamsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyTeamsErrorResponse           ListMyTeamsErrorResponseType = "unavailable"
+	UserNotFoundListMyTeamsErrorResponse          ListMyTeamsErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyTeamsErrorResponse is AuthScopeInsufficient.
+func (s ListMyTeamsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyTeamsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyTeamsErrorResponse is AuthUnauthorized.
 func (s ListMyTeamsErrorResponse) IsAuthUnauthorized() bool {
@@ -62225,6 +65071,27 @@ func (s ListMyTeamsErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyTeamsErrorResponse is UserNotFound.
 func (s ListMyTeamsErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyTeamsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyTeamsErrorResponse to AuthScopeInsufficient.
+func (s *ListMyTeamsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyTeamsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyTeamsErrorResponse is AuthScopeInsufficient.
+func (s ListMyTeamsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyTeamsErrorResponse returns new ListMyTeamsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyTeamsErrorResponse(v AuthScopeInsufficient) ListMyTeamsErrorResponse {
+	var s ListMyTeamsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyTeamsErrorResponse to AuthUnauthorized.
@@ -62401,6 +65268,67 @@ func (s *ListMyTeamsErrorResponseStatusCode) SetResponse(val ListMyTeamsErrorRes
 }
 
 func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes() {}
+
+type ListMyTeamsForbidden ErrorDetails
+
+func (*ListMyTeamsForbidden) listMyTeamsRes() {}
+
+// A page of the caller's personal access tokens, newest first, expired ones included.
+// Ref: #
+type ListPersonalAccessTokensResponse struct {
+	PersonalAccessTokens []PersonalAccessToken `json:"personal_access_tokens"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Present when the page
+	// was full. A following request may return an empty page and no token, which ends the listing.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetPersonalAccessTokens returns the value of PersonalAccessTokens.
+func (s *ListPersonalAccessTokensResponse) GetPersonalAccessTokens() []PersonalAccessToken {
+	return s.PersonalAccessTokens
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListPersonalAccessTokensResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetPersonalAccessTokens sets the value of PersonalAccessTokens.
+func (s *ListPersonalAccessTokensResponse) SetPersonalAccessTokens(val []PersonalAccessToken) {
+	s.PersonalAccessTokens = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListPersonalAccessTokensResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+// ListPersonalAccessTokensResponseHeaders wraps ListPersonalAccessTokensResponse with response headers.
+type ListPersonalAccessTokensResponseHeaders struct {
+	CacheControl OptString
+	Response     ListPersonalAccessTokensResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *ListPersonalAccessTokensResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *ListPersonalAccessTokensResponseHeaders) GetResponse() ListPersonalAccessTokensResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *ListPersonalAccessTokensResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAccessTokensResponse) {
+	s.Response = val
+}
+
+func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
 
 // ListPoliciesErrorResponse represents sum type.
 type ListPoliciesErrorResponse struct {
@@ -63416,14 +66344,15 @@ func (*ListProjectMembersUnauthorized) listProjectMembersRes() {}
 // ListProjectPreviewsErrorResponse represents sum type.
 type ListProjectPreviewsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListProjectPreviewsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	DepNotFound         DepNotFound
-	DepPermissionDenied DepPermissionDenied
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  ListProjectPreviewsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DepNotFound           DepNotFound
+	DepPermissionDenied   DepPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // ListProjectPreviewsErrorResponseType is oneOf type of ListProjectPreviewsErrorResponse.
@@ -63431,14 +66360,20 @@ type ListProjectPreviewsErrorResponseType string
 
 // Possible values for ListProjectPreviewsErrorResponseType.
 const (
-	AuthUnauthorizedListProjectPreviewsErrorResponse    ListProjectPreviewsErrorResponseType = "auth.unauthorized"
-	DepNotFoundListProjectPreviewsErrorResponse         ListProjectPreviewsErrorResponseType = "dep.not_found"
-	DepPermissionDeniedListProjectPreviewsErrorResponse ListProjectPreviewsErrorResponseType = "dep.permission_denied"
-	InternalListProjectPreviewsErrorResponse            ListProjectPreviewsErrorResponseType = "internal"
-	NotImplementedListProjectPreviewsErrorResponse      ListProjectPreviewsErrorResponseType = "not_implemented"
-	ReqInvalidListProjectPreviewsErrorResponse          ListProjectPreviewsErrorResponseType = "req.invalid"
-	UnavailableListProjectPreviewsErrorResponse         ListProjectPreviewsErrorResponseType = "unavailable"
+	AuthScopeInsufficientListProjectPreviewsErrorResponse ListProjectPreviewsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListProjectPreviewsErrorResponse      ListProjectPreviewsErrorResponseType = "auth.unauthorized"
+	DepNotFoundListProjectPreviewsErrorResponse           ListProjectPreviewsErrorResponseType = "dep.not_found"
+	DepPermissionDeniedListProjectPreviewsErrorResponse   ListProjectPreviewsErrorResponseType = "dep.permission_denied"
+	InternalListProjectPreviewsErrorResponse              ListProjectPreviewsErrorResponseType = "internal"
+	NotImplementedListProjectPreviewsErrorResponse        ListProjectPreviewsErrorResponseType = "not_implemented"
+	ReqInvalidListProjectPreviewsErrorResponse            ListProjectPreviewsErrorResponseType = "req.invalid"
+	UnavailableListProjectPreviewsErrorResponse           ListProjectPreviewsErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether ListProjectPreviewsErrorResponse is AuthScopeInsufficient.
+func (s ListProjectPreviewsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListProjectPreviewsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListProjectPreviewsErrorResponse is AuthUnauthorized.
 func (s ListProjectPreviewsErrorResponse) IsAuthUnauthorized() bool {
@@ -63473,6 +66408,27 @@ func (s ListProjectPreviewsErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether ListProjectPreviewsErrorResponse is Unavailable.
 func (s ListProjectPreviewsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableListProjectPreviewsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListProjectPreviewsErrorResponse to AuthScopeInsufficient.
+func (s *ListProjectPreviewsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListProjectPreviewsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListProjectPreviewsErrorResponse is AuthScopeInsufficient.
+func (s ListProjectPreviewsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListProjectPreviewsErrorResponse returns new ListProjectPreviewsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListProjectPreviewsErrorResponse(v AuthScopeInsufficient) ListProjectPreviewsErrorResponse {
+	var s ListProjectPreviewsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListProjectPreviewsErrorResponse to AuthUnauthorized.
@@ -65660,14 +68616,15 @@ func (*LookupInvitationBadRequest) lookupInvitationRes() {}
 // LookupInvitationErrorResponse represents sum type.
 type LookupInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             LookupInvitationErrorResponseType
-	AuthCsrfInvalid  AuthCsrfInvalid
-	AuthUnauthorized AuthUnauthorized
-	Internal         Internal
-	InvNotFound      InvNotFound
-	NotImplemented   NotImplemented
-	ReqInvalid       ReqInvalid
-	Unavailable      Unavailable
+	Type                  LookupInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	InvNotFound           InvNotFound
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // LookupInvitationErrorResponseType is oneOf type of LookupInvitationErrorResponse.
@@ -65675,18 +68632,24 @@ type LookupInvitationErrorResponseType string
 
 // Possible values for LookupInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidLookupInvitationErrorResponse  LookupInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedLookupInvitationErrorResponse LookupInvitationErrorResponseType = "auth.unauthorized"
-	InternalLookupInvitationErrorResponse         LookupInvitationErrorResponseType = "internal"
-	InvNotFoundLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "inv.not_found"
-	NotImplementedLookupInvitationErrorResponse   LookupInvitationErrorResponseType = "not_implemented"
-	ReqInvalidLookupInvitationErrorResponse       LookupInvitationErrorResponseType = "req.invalid"
-	UnavailableLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidLookupInvitationErrorResponse       LookupInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientLookupInvitationErrorResponse LookupInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "auth.unauthorized"
+	InternalLookupInvitationErrorResponse              LookupInvitationErrorResponseType = "internal"
+	InvNotFoundLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "inv.not_found"
+	NotImplementedLookupInvitationErrorResponse        LookupInvitationErrorResponseType = "not_implemented"
+	ReqInvalidLookupInvitationErrorResponse            LookupInvitationErrorResponseType = "req.invalid"
+	UnavailableLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether LookupInvitationErrorResponse is AuthCsrfInvalid.
 func (s LookupInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidLookupInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether LookupInvitationErrorResponse is AuthScopeInsufficient.
+func (s LookupInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientLookupInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether LookupInvitationErrorResponse is AuthUnauthorized.
@@ -65737,6 +68700,27 @@ func (s LookupInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidLookupInvitationErrorResponse(v AuthCsrfInvalid) LookupInvitationErrorResponse {
 	var s LookupInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets LookupInvitationErrorResponse to AuthScopeInsufficient.
+func (s *LookupInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientLookupInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if LookupInvitationErrorResponse is AuthScopeInsufficient.
+func (s LookupInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientLookupInvitationErrorResponse returns new LookupInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientLookupInvitationErrorResponse(v AuthScopeInsufficient) LookupInvitationErrorResponse {
+	var s LookupInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -68463,6 +71447,52 @@ func (o OptAuthTokenIssuedEventDelegationType) Or(d AuthTokenIssuedEventDelegati
 	return d
 }
 
+// NewOptAuthTokenIssuedPayloadType returns new OptAuthTokenIssuedPayloadType with value set to v.
+func NewOptAuthTokenIssuedPayloadType(v AuthTokenIssuedPayloadType) OptAuthTokenIssuedPayloadType {
+	return OptAuthTokenIssuedPayloadType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenIssuedPayloadType is optional AuthTokenIssuedPayloadType.
+type OptAuthTokenIssuedPayloadType struct {
+	Value AuthTokenIssuedPayloadType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenIssuedPayloadType was set.
+func (o OptAuthTokenIssuedPayloadType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenIssuedPayloadType) Reset() {
+	var v AuthTokenIssuedPayloadType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenIssuedPayloadType) SetTo(v AuthTokenIssuedPayloadType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenIssuedPayloadType) Get() (v AuthTokenIssuedPayloadType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenIssuedPayloadType) Or(d AuthTokenIssuedPayloadType) AuthTokenIssuedPayloadType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthTokenRevokedEventDelegationType returns new OptAuthTokenRevokedEventDelegationType with value set to v.
 func NewOptAuthTokenRevokedEventDelegationType(v AuthTokenRevokedEventDelegationType) OptAuthTokenRevokedEventDelegationType {
 	return OptAuthTokenRevokedEventDelegationType{
@@ -68503,6 +71533,98 @@ func (o OptAuthTokenRevokedEventDelegationType) Get() (v AuthTokenRevokedEventDe
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthTokenRevokedEventDelegationType) Or(d AuthTokenRevokedEventDelegationType) AuthTokenRevokedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthTokenRevokedPayloadReason returns new OptAuthTokenRevokedPayloadReason with value set to v.
+func NewOptAuthTokenRevokedPayloadReason(v AuthTokenRevokedPayloadReason) OptAuthTokenRevokedPayloadReason {
+	return OptAuthTokenRevokedPayloadReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenRevokedPayloadReason is optional AuthTokenRevokedPayloadReason.
+type OptAuthTokenRevokedPayloadReason struct {
+	Value AuthTokenRevokedPayloadReason
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenRevokedPayloadReason was set.
+func (o OptAuthTokenRevokedPayloadReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenRevokedPayloadReason) Reset() {
+	var v AuthTokenRevokedPayloadReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenRevokedPayloadReason) SetTo(v AuthTokenRevokedPayloadReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenRevokedPayloadReason) Get() (v AuthTokenRevokedPayloadReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenRevokedPayloadReason) Or(d AuthTokenRevokedPayloadReason) AuthTokenRevokedPayloadReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthTokenRevokedPayloadType returns new OptAuthTokenRevokedPayloadType with value set to v.
+func NewOptAuthTokenRevokedPayloadType(v AuthTokenRevokedPayloadType) OptAuthTokenRevokedPayloadType {
+	return OptAuthTokenRevokedPayloadType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenRevokedPayloadType is optional AuthTokenRevokedPayloadType.
+type OptAuthTokenRevokedPayloadType struct {
+	Value AuthTokenRevokedPayloadType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenRevokedPayloadType was set.
+func (o OptAuthTokenRevokedPayloadType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenRevokedPayloadType) Reset() {
+	var v AuthTokenRevokedPayloadType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenRevokedPayloadType) SetTo(v AuthTokenRevokedPayloadType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenRevokedPayloadType) Get() (v AuthTokenRevokedPayloadType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenRevokedPayloadType) Or(d AuthTokenRevokedPayloadType) AuthTokenRevokedPayloadType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -70027,6 +73149,52 @@ func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorP
 	return d
 }
 
+// NewOptConsentNotFoundDetails returns new OptConsentNotFoundDetails with value set to v.
+func NewOptConsentNotFoundDetails(v ConsentNotFoundDetails) OptConsentNotFoundDetails {
+	return OptConsentNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConsentNotFoundDetails is optional ConsentNotFoundDetails.
+type OptConsentNotFoundDetails struct {
+	Value ConsentNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConsentNotFoundDetails was set.
+func (o OptConsentNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConsentNotFoundDetails) Reset() {
+	var v ConsentNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConsentNotFoundDetails) SetTo(v ConsentNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConsentNotFoundDetails) Get() (v ConsentNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConsentNotFoundDetails) Or(d ConsentNotFoundDetails) ConsentNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateSessionRequestUserAgent returns new OptCreateSessionRequestUserAgent with value set to v.
 func NewOptCreateSessionRequestUserAgent(v CreateSessionRequestUserAgent) OptCreateSessionRequestUserAgent {
 	return OptCreateSessionRequestUserAgent{
@@ -71039,6 +74207,52 @@ func (o OptEventMetadataClient) Or(d EventMetadataClient) EventMetadataClient {
 	return d
 }
 
+// NewOptEventMetadataMcp returns new OptEventMetadataMcp with value set to v.
+func NewOptEventMetadataMcp(v EventMetadataMcp) OptEventMetadataMcp {
+	return OptEventMetadataMcp{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEventMetadataMcp is optional EventMetadataMcp.
+type OptEventMetadataMcp struct {
+	Value EventMetadataMcp
+	Set   bool
+}
+
+// IsSet returns true if OptEventMetadataMcp was set.
+func (o OptEventMetadataMcp) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEventMetadataMcp) Reset() {
+	var v EventMetadataMcp
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEventMetadataMcp) SetTo(v EventMetadataMcp) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEventMetadataMcp) Get() (v EventMetadataMcp, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEventMetadataMcp) Or(d EventMetadataMcp) EventMetadataMcp {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptEvtInvalidDetails returns new OptEvtInvalidDetails with value set to v.
 func NewOptEvtInvalidDetails(v EvtInvalidDetails) OptEvtInvalidDetails {
 	return OptEvtInvalidDetails{
@@ -71447,6 +74661,52 @@ func (o OptFlowAuthRequestInvalidDetails) Get() (v FlowAuthRequestInvalidDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowAuthRequestInvalidDetails) Or(d FlowAuthRequestInvalidDetails) FlowAuthRequestInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowClient returns new OptFlowClient with value set to v.
+func NewOptFlowClient(v FlowClient) OptFlowClient {
+	return OptFlowClient{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowClient is optional FlowClient.
+type OptFlowClient struct {
+	Value FlowClient
+	Set   bool
+}
+
+// IsSet returns true if OptFlowClient was set.
+func (o OptFlowClient) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowClient) Reset() {
+	var v FlowClient
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowClient) SetTo(v FlowClient) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowClient) Get() (v FlowClient, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowClient) Or(d FlowClient) FlowClient {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -74805,6 +78065,52 @@ func (o OptInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInt64 returns new OptInt64 with value set to v.
+func NewOptInt64(v int64) OptInt64 {
+	return OptInt64{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt64 is optional int64.
+type OptInt64 struct {
+	Value int64
+	Set   bool
+}
+
+// IsSet returns true if OptInt64 was set.
+func (o OptInt64) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt64) Reset() {
+	var v int64
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt64) SetTo(v int64) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt64) Get() (v int64, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt64) Or(d int64) int64 {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87353,6 +90659,190 @@ func (o OptTknInvalidTknidDetails) Or(d TknInvalidTknidDetails) TknInvalidTknidD
 	return d
 }
 
+// NewOptTknPatInvalidDetails returns new OptTknPatInvalidDetails with value set to v.
+func NewOptTknPatInvalidDetails(v TknPatInvalidDetails) OptTknPatInvalidDetails {
+	return OptTknPatInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatInvalidDetails is optional TknPatInvalidDetails.
+type OptTknPatInvalidDetails struct {
+	Value TknPatInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatInvalidDetails was set.
+func (o OptTknPatInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatInvalidDetails) Reset() {
+	var v TknPatInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatInvalidDetails) SetTo(v TknPatInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatInvalidDetails) Get() (v TknPatInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatInvalidDetails) Or(d TknPatInvalidDetails) TknPatInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatNotFoundDetails returns new OptTknPatNotFoundDetails with value set to v.
+func NewOptTknPatNotFoundDetails(v TknPatNotFoundDetails) OptTknPatNotFoundDetails {
+	return OptTknPatNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatNotFoundDetails is optional TknPatNotFoundDetails.
+type OptTknPatNotFoundDetails struct {
+	Value TknPatNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatNotFoundDetails was set.
+func (o OptTknPatNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatNotFoundDetails) Reset() {
+	var v TknPatNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatNotFoundDetails) SetTo(v TknPatNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatNotFoundDetails) Get() (v TknPatNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatNotFoundDetails) Or(d TknPatNotFoundDetails) TknPatNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatOwnerNotPlatformDetails returns new OptTknPatOwnerNotPlatformDetails with value set to v.
+func NewOptTknPatOwnerNotPlatformDetails(v TknPatOwnerNotPlatformDetails) OptTknPatOwnerNotPlatformDetails {
+	return OptTknPatOwnerNotPlatformDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatOwnerNotPlatformDetails is optional TknPatOwnerNotPlatformDetails.
+type OptTknPatOwnerNotPlatformDetails struct {
+	Value TknPatOwnerNotPlatformDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatOwnerNotPlatformDetails was set.
+func (o OptTknPatOwnerNotPlatformDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatOwnerNotPlatformDetails) Reset() {
+	var v TknPatOwnerNotPlatformDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatOwnerNotPlatformDetails) SetTo(v TknPatOwnerNotPlatformDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatOwnerNotPlatformDetails) Get() (v TknPatOwnerNotPlatformDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatOwnerNotPlatformDetails) Or(d TknPatOwnerNotPlatformDetails) TknPatOwnerNotPlatformDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatSignInRequiredDetails returns new OptTknPatSignInRequiredDetails with value set to v.
+func NewOptTknPatSignInRequiredDetails(v TknPatSignInRequiredDetails) OptTknPatSignInRequiredDetails {
+	return OptTknPatSignInRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatSignInRequiredDetails is optional TknPatSignInRequiredDetails.
+type OptTknPatSignInRequiredDetails struct {
+	Value TknPatSignInRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatSignInRequiredDetails was set.
+func (o OptTknPatSignInRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatSignInRequiredDetails) Reset() {
+	var v TknPatSignInRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatSignInRequiredDetails) SetTo(v TknPatSignInRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatSignInRequiredDetails) Get() (v TknPatSignInRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatSignInRequiredDetails) Or(d TknPatSignInRequiredDetails) TknPatSignInRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptURI returns new OptURI with value set to v.
 func NewOptURI(v url.URL) OptURI {
 	return OptURI{
@@ -91676,6 +95166,87 @@ func (s *PatchUserRequestAttributes) init() PatchUserRequestAttributes {
 	}
 	return m
 }
+
+// A personal access token's record: what it is called, what it may be used for and until when. It
+// never holds the token itself.
+// Ref: #
+type PersonalAccessToken struct {
+	ID PersonalAccessTokenID `json:"id"`
+	// The name its owner gave it, to tell it from their others.
+	Name string `json:"name"`
+	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// themselves.
+	Scopes []string `json:"scopes"`
+	// When it was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When it stops working. A token past this time is refused.
+	ExpiresAt time.Time `json:"expires_at"`
+	// The OAuth client of the access token it was created with, such as the CLI or an MCP client. Null
+	// when it was created from a console session.
+	ClientID OptNilString `json:"client_id"`
+}
+
+// GetID returns the value of ID.
+func (s *PersonalAccessToken) GetID() PersonalAccessTokenID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *PersonalAccessToken) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *PersonalAccessToken) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PersonalAccessToken) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *PersonalAccessToken) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PersonalAccessToken) GetClientID() OptNilString {
+	return s.ClientID
+}
+
+// SetID sets the value of ID.
+func (s *PersonalAccessToken) SetID(val PersonalAccessTokenID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *PersonalAccessToken) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *PersonalAccessToken) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PersonalAccessToken) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *PersonalAccessToken) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PersonalAccessToken) SetClientID(val OptNilString) {
+	s.ClientID = val
+}
+
+type PersonalAccessTokenID string
 
 // The pinning settings of a release: how many earlier deployments a pin may still reach once the
 // release is deployed. It is the `pinning` resource of the bundle `buildRelease`
@@ -97468,6 +101039,7 @@ type PublishApplicationErrorResponse struct {
 	AppNotFound             AppNotFound
 	AppPermissionDenied     AppPermissionDenied
 	AppRevisionConflict     AppRevisionConflict
+	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
 	EvtInvalid              EvtInvalid
 	Internal                Internal
@@ -97489,6 +101061,7 @@ const (
 	AppNotFoundPublishApplicationErrorResponse             PublishApplicationErrorResponseType = "app.not_found"
 	AppPermissionDeniedPublishApplicationErrorResponse     PublishApplicationErrorResponseType = "app.permission_denied"
 	AppRevisionConflictPublishApplicationErrorResponse     PublishApplicationErrorResponseType = "app.revision_conflict"
+	AuthScopeInsufficientPublishApplicationErrorResponse   PublishApplicationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedPublishApplicationErrorResponse        PublishApplicationErrorResponseType = "auth.unauthorized"
 	EvtInvalidPublishApplicationErrorResponse              PublishApplicationErrorResponseType = "evt.invalid"
 	InternalPublishApplicationErrorResponse                PublishApplicationErrorResponseType = "internal"
@@ -97535,6 +101108,11 @@ func (s PublishApplicationErrorResponse) IsAppPermissionDenied() bool {
 // IsAppRevisionConflict reports whether PublishApplicationErrorResponse is AppRevisionConflict.
 func (s PublishApplicationErrorResponse) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictPublishApplicationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether PublishApplicationErrorResponse is AuthScopeInsufficient.
+func (s PublishApplicationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishApplicationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether PublishApplicationErrorResponse is AuthUnauthorized.
@@ -97735,6 +101313,27 @@ func NewAppRevisionConflictPublishApplicationErrorResponse(v AppRevisionConflict
 	return s
 }
 
+// SetAuthScopeInsufficient sets PublishApplicationErrorResponse to AuthScopeInsufficient.
+func (s *PublishApplicationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishApplicationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishApplicationErrorResponse is AuthScopeInsufficient.
+func (s PublishApplicationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishApplicationErrorResponse returns new PublishApplicationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishApplicationErrorResponse(v AuthScopeInsufficient) PublishApplicationErrorResponse {
+	var s PublishApplicationErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
 // SetAuthUnauthorized sets PublishApplicationErrorResponse to AuthUnauthorized.
 func (s *PublishApplicationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
 	s.Type = AuthUnauthorizedPublishApplicationErrorResponse
@@ -97912,17 +101511,18 @@ func (*PublishApplicationUnprocessableEntity) publishApplicationRes() {}
 // PublishBrandingErrorResponse represents sum type.
 type PublishBrandingErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 PublishBrandingErrorResponseType
-	AuthUnauthorized     AuthUnauthorized
-	BrndInvalid          BrndInvalid
-	BrndMissingProjectID BrndMissingProjectID
-	BrndNotFound         BrndNotFound
-	BrndPermissionDenied BrndPermissionDenied
-	EvtInvalid           EvtInvalid
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ReqInvalid           ReqInvalid
-	Unavailable          Unavailable
+	Type                  PublishBrandingErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	BrndInvalid           BrndInvalid
+	BrndMissingProjectID  BrndMissingProjectID
+	BrndNotFound          BrndNotFound
+	BrndPermissionDenied  BrndPermissionDenied
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // PublishBrandingErrorResponseType is oneOf type of PublishBrandingErrorResponse.
@@ -97930,17 +101530,23 @@ type PublishBrandingErrorResponseType string
 
 // Possible values for PublishBrandingErrorResponseType.
 const (
-	AuthUnauthorizedPublishBrandingErrorResponse     PublishBrandingErrorResponseType = "auth.unauthorized"
-	BrndInvalidPublishBrandingErrorResponse          PublishBrandingErrorResponseType = "brnd.invalid"
-	BrndMissingProjectIDPublishBrandingErrorResponse PublishBrandingErrorResponseType = "brnd.missing_project_id"
-	BrndNotFoundPublishBrandingErrorResponse         PublishBrandingErrorResponseType = "brnd.not_found"
-	BrndPermissionDeniedPublishBrandingErrorResponse PublishBrandingErrorResponseType = "brnd.permission_denied"
-	EvtInvalidPublishBrandingErrorResponse           PublishBrandingErrorResponseType = "evt.invalid"
-	InternalPublishBrandingErrorResponse             PublishBrandingErrorResponseType = "internal"
-	NotImplementedPublishBrandingErrorResponse       PublishBrandingErrorResponseType = "not_implemented"
-	ReqInvalidPublishBrandingErrorResponse           PublishBrandingErrorResponseType = "req.invalid"
-	UnavailablePublishBrandingErrorResponse          PublishBrandingErrorResponseType = "unavailable"
+	AuthScopeInsufficientPublishBrandingErrorResponse PublishBrandingErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishBrandingErrorResponse      PublishBrandingErrorResponseType = "auth.unauthorized"
+	BrndInvalidPublishBrandingErrorResponse           PublishBrandingErrorResponseType = "brnd.invalid"
+	BrndMissingProjectIDPublishBrandingErrorResponse  PublishBrandingErrorResponseType = "brnd.missing_project_id"
+	BrndNotFoundPublishBrandingErrorResponse          PublishBrandingErrorResponseType = "brnd.not_found"
+	BrndPermissionDeniedPublishBrandingErrorResponse  PublishBrandingErrorResponseType = "brnd.permission_denied"
+	EvtInvalidPublishBrandingErrorResponse            PublishBrandingErrorResponseType = "evt.invalid"
+	InternalPublishBrandingErrorResponse              PublishBrandingErrorResponseType = "internal"
+	NotImplementedPublishBrandingErrorResponse        PublishBrandingErrorResponseType = "not_implemented"
+	ReqInvalidPublishBrandingErrorResponse            PublishBrandingErrorResponseType = "req.invalid"
+	UnavailablePublishBrandingErrorResponse           PublishBrandingErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether PublishBrandingErrorResponse is AuthScopeInsufficient.
+func (s PublishBrandingErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishBrandingErrorResponse
+}
 
 // IsAuthUnauthorized reports whether PublishBrandingErrorResponse is AuthUnauthorized.
 func (s PublishBrandingErrorResponse) IsAuthUnauthorized() bool {
@@ -97990,6 +101596,27 @@ func (s PublishBrandingErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether PublishBrandingErrorResponse is Unavailable.
 func (s PublishBrandingErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishBrandingErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishBrandingErrorResponse to AuthScopeInsufficient.
+func (s *PublishBrandingErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishBrandingErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishBrandingErrorResponse is AuthScopeInsufficient.
+func (s PublishBrandingErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishBrandingErrorResponse returns new PublishBrandingErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishBrandingErrorResponse(v AuthScopeInsufficient) PublishBrandingErrorResponse {
+	var s PublishBrandingErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets PublishBrandingErrorResponse to AuthUnauthorized.
@@ -98234,6 +101861,7 @@ func (*PublishBrandingErrorResponseStatusCode) publishBrandingRes() {}
 type PublishFlowDefinitionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     PublishFlowDefinitionErrorResponseType
+	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
@@ -98253,6 +101881,7 @@ type PublishFlowDefinitionErrorResponseType string
 
 // Possible values for PublishFlowDefinitionErrorResponseType.
 const (
+	AuthScopeInsufficientPublishFlowDefinitionErrorResponse    PublishFlowDefinitionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedPublishFlowDefinitionErrorResponse         PublishFlowDefinitionErrorResponseType = "auth.unauthorized"
 	EvtInvalidPublishFlowDefinitionErrorResponse               PublishFlowDefinitionErrorResponseType = "evt.invalid"
 	FlowdefInvalidPublishFlowDefinitionErrorResponse           PublishFlowDefinitionErrorResponseType = "flowdef.invalid"
@@ -98266,6 +101895,11 @@ const (
 	FlowdefSchemaFetchFailedPublishFlowDefinitionErrorResponse PublishFlowDefinitionErrorResponseType = "flowdef.schema_fetch_failed"
 	UnavailablePublishFlowDefinitionErrorResponse              PublishFlowDefinitionErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether PublishFlowDefinitionErrorResponse is AuthScopeInsufficient.
+func (s PublishFlowDefinitionErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishFlowDefinitionErrorResponse
+}
 
 // IsAuthUnauthorized reports whether PublishFlowDefinitionErrorResponse is AuthUnauthorized.
 func (s PublishFlowDefinitionErrorResponse) IsAuthUnauthorized() bool {
@@ -98325,6 +101959,27 @@ func (s PublishFlowDefinitionErrorResponse) IsFlowdefSchemaFetchFailed() bool {
 // IsUnavailable reports whether PublishFlowDefinitionErrorResponse is Unavailable.
 func (s PublishFlowDefinitionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishFlowDefinitionErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishFlowDefinitionErrorResponse to AuthScopeInsufficient.
+func (s *PublishFlowDefinitionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishFlowDefinitionErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishFlowDefinitionErrorResponse is AuthScopeInsufficient.
+func (s PublishFlowDefinitionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishFlowDefinitionErrorResponse returns new PublishFlowDefinitionErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishFlowDefinitionErrorResponse(v AuthScopeInsufficient) PublishFlowDefinitionErrorResponse {
+	var s PublishFlowDefinitionErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets PublishFlowDefinitionErrorResponse to AuthUnauthorized.
@@ -98618,18 +102273,19 @@ func (*PublishIdpCreated) publishIdpRes() {}
 // PublishIdpErrorResponse represents sum type.
 type PublishIdpErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishIdpErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	IdpFieldImmutable   IdpFieldImmutable
-	IdpNotFound         IdpNotFound
-	IdpPermissionDenied IdpPermissionDenied
-	IdpRevisionConflict IdpRevisionConflict
-	IdpEndpointsPartial IdpEndpointsPartial
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  PublishIdpErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	IdpFieldImmutable     IdpFieldImmutable
+	IdpNotFound           IdpNotFound
+	IdpPermissionDenied   IdpPermissionDenied
+	IdpRevisionConflict   IdpRevisionConflict
+	IdpEndpointsPartial   IdpEndpointsPartial
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // PublishIdpErrorResponseType is oneOf type of PublishIdpErrorResponse.
@@ -98637,18 +102293,24 @@ type PublishIdpErrorResponseType string
 
 // Possible values for PublishIdpErrorResponseType.
 const (
-	AuthUnauthorizedPublishIdpErrorResponse    PublishIdpErrorResponseType = "auth.unauthorized"
-	EvtInvalidPublishIdpErrorResponse          PublishIdpErrorResponseType = "evt.invalid"
-	IdpFieldImmutablePublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.field_immutable"
-	IdpNotFoundPublishIdpErrorResponse         PublishIdpErrorResponseType = "idp.not_found"
-	IdpPermissionDeniedPublishIdpErrorResponse PublishIdpErrorResponseType = "idp.permission_denied"
-	IdpRevisionConflictPublishIdpErrorResponse PublishIdpErrorResponseType = "idp.revision_conflict"
-	IdpEndpointsPartialPublishIdpErrorResponse PublishIdpErrorResponseType = "idp.endpoints_partial"
-	InternalPublishIdpErrorResponse            PublishIdpErrorResponseType = "internal"
-	NotImplementedPublishIdpErrorResponse      PublishIdpErrorResponseType = "not_implemented"
-	ReqInvalidPublishIdpErrorResponse          PublishIdpErrorResponseType = "req.invalid"
-	UnavailablePublishIdpErrorResponse         PublishIdpErrorResponseType = "unavailable"
+	AuthScopeInsufficientPublishIdpErrorResponse PublishIdpErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishIdpErrorResponse      PublishIdpErrorResponseType = "auth.unauthorized"
+	EvtInvalidPublishIdpErrorResponse            PublishIdpErrorResponseType = "evt.invalid"
+	IdpFieldImmutablePublishIdpErrorResponse     PublishIdpErrorResponseType = "idp.field_immutable"
+	IdpNotFoundPublishIdpErrorResponse           PublishIdpErrorResponseType = "idp.not_found"
+	IdpPermissionDeniedPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.permission_denied"
+	IdpRevisionConflictPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.revision_conflict"
+	IdpEndpointsPartialPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.endpoints_partial"
+	InternalPublishIdpErrorResponse              PublishIdpErrorResponseType = "internal"
+	NotImplementedPublishIdpErrorResponse        PublishIdpErrorResponseType = "not_implemented"
+	ReqInvalidPublishIdpErrorResponse            PublishIdpErrorResponseType = "req.invalid"
+	UnavailablePublishIdpErrorResponse           PublishIdpErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether PublishIdpErrorResponse is AuthScopeInsufficient.
+func (s PublishIdpErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishIdpErrorResponse
+}
 
 // IsAuthUnauthorized reports whether PublishIdpErrorResponse is AuthUnauthorized.
 func (s PublishIdpErrorResponse) IsAuthUnauthorized() bool {
@@ -98701,6 +102363,27 @@ func (s PublishIdpErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether PublishIdpErrorResponse is Unavailable.
 func (s PublishIdpErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishIdpErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishIdpErrorResponse to AuthScopeInsufficient.
+func (s *PublishIdpErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishIdpErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishIdpErrorResponse is AuthScopeInsufficient.
+func (s PublishIdpErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishIdpErrorResponse returns new PublishIdpErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishIdpErrorResponse(v AuthScopeInsufficient) PublishIdpErrorResponse {
+	var s PublishIdpErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets PublishIdpErrorResponse to AuthUnauthorized.
@@ -98981,17 +102664,18 @@ func (*PublishIdpUnauthorized) publishIdpRes() {}
 // PublishPolicyErrorResponse represents sum type.
 type PublishPolicyErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishPolicyErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	PolInvalid          PolInvalid
-	PolNotFound         PolNotFound
-	PolPermissionDenied PolPermissionDenied
-	PolRevisionConflict PolRevisionConflict
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  PublishPolicyErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	PolInvalid            PolInvalid
+	PolNotFound           PolNotFound
+	PolPermissionDenied   PolPermissionDenied
+	PolRevisionConflict   PolRevisionConflict
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // PublishPolicyErrorResponseType is oneOf type of PublishPolicyErrorResponse.
@@ -98999,17 +102683,23 @@ type PublishPolicyErrorResponseType string
 
 // Possible values for PublishPolicyErrorResponseType.
 const (
-	AuthUnauthorizedPublishPolicyErrorResponse    PublishPolicyErrorResponseType = "auth.unauthorized"
-	EvtInvalidPublishPolicyErrorResponse          PublishPolicyErrorResponseType = "evt.invalid"
-	InternalPublishPolicyErrorResponse            PublishPolicyErrorResponseType = "internal"
-	NotImplementedPublishPolicyErrorResponse      PublishPolicyErrorResponseType = "not_implemented"
-	PolInvalidPublishPolicyErrorResponse          PublishPolicyErrorResponseType = "pol.invalid"
-	PolNotFoundPublishPolicyErrorResponse         PublishPolicyErrorResponseType = "pol.not_found"
-	PolPermissionDeniedPublishPolicyErrorResponse PublishPolicyErrorResponseType = "pol.permission_denied"
-	PolRevisionConflictPublishPolicyErrorResponse PublishPolicyErrorResponseType = "pol.revision_conflict"
-	ReqInvalidPublishPolicyErrorResponse          PublishPolicyErrorResponseType = "req.invalid"
-	UnavailablePublishPolicyErrorResponse         PublishPolicyErrorResponseType = "unavailable"
+	AuthScopeInsufficientPublishPolicyErrorResponse PublishPolicyErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishPolicyErrorResponse      PublishPolicyErrorResponseType = "auth.unauthorized"
+	EvtInvalidPublishPolicyErrorResponse            PublishPolicyErrorResponseType = "evt.invalid"
+	InternalPublishPolicyErrorResponse              PublishPolicyErrorResponseType = "internal"
+	NotImplementedPublishPolicyErrorResponse        PublishPolicyErrorResponseType = "not_implemented"
+	PolInvalidPublishPolicyErrorResponse            PublishPolicyErrorResponseType = "pol.invalid"
+	PolNotFoundPublishPolicyErrorResponse           PublishPolicyErrorResponseType = "pol.not_found"
+	PolPermissionDeniedPublishPolicyErrorResponse   PublishPolicyErrorResponseType = "pol.permission_denied"
+	PolRevisionConflictPublishPolicyErrorResponse   PublishPolicyErrorResponseType = "pol.revision_conflict"
+	ReqInvalidPublishPolicyErrorResponse            PublishPolicyErrorResponseType = "req.invalid"
+	UnavailablePublishPolicyErrorResponse           PublishPolicyErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether PublishPolicyErrorResponse is AuthScopeInsufficient.
+func (s PublishPolicyErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishPolicyErrorResponse
+}
 
 // IsAuthUnauthorized reports whether PublishPolicyErrorResponse is AuthUnauthorized.
 func (s PublishPolicyErrorResponse) IsAuthUnauthorized() bool {
@@ -99059,6 +102749,27 @@ func (s PublishPolicyErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether PublishPolicyErrorResponse is Unavailable.
 func (s PublishPolicyErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishPolicyErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishPolicyErrorResponse to AuthScopeInsufficient.
+func (s *PublishPolicyErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishPolicyErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishPolicyErrorResponse is AuthScopeInsufficient.
+func (s PublishPolicyErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishPolicyErrorResponse returns new PublishPolicyErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishPolicyErrorResponse(v AuthScopeInsufficient) PublishPolicyErrorResponse {
+	var s PublishPolicyErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets PublishPolicyErrorResponse to AuthUnauthorized.
@@ -99404,6 +103115,7 @@ func NewUserCreatePolicyInputPublishPolicyRequest(v UserCreatePolicyInput) Publi
 type PublishSchemaErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     PublishSchemaErrorResponseType
+	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
 	EvtInvalid               EvtInvalid
 	Internal                 Internal
@@ -99427,6 +103139,7 @@ type PublishSchemaErrorResponseType string
 
 // Possible values for PublishSchemaErrorResponseType.
 const (
+	AuthScopeInsufficientPublishSchemaErrorResponse    PublishSchemaErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedPublishSchemaErrorResponse         PublishSchemaErrorResponseType = "auth.unauthorized"
 	EvtInvalidPublishSchemaErrorResponse               PublishSchemaErrorResponseType = "evt.invalid"
 	InternalPublishSchemaErrorResponse                 PublishSchemaErrorResponseType = "internal"
@@ -99444,6 +103157,11 @@ const (
 	ReqInvalidPublishSchemaErrorResponse               PublishSchemaErrorResponseType = "req.invalid"
 	UnavailablePublishSchemaErrorResponse              PublishSchemaErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether PublishSchemaErrorResponse is AuthScopeInsufficient.
+func (s PublishSchemaErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishSchemaErrorResponse
+}
 
 // IsAuthUnauthorized reports whether PublishSchemaErrorResponse is AuthUnauthorized.
 func (s PublishSchemaErrorResponse) IsAuthUnauthorized() bool {
@@ -99523,6 +103241,27 @@ func (s PublishSchemaErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether PublishSchemaErrorResponse is Unavailable.
 func (s PublishSchemaErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishSchemaErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishSchemaErrorResponse to AuthScopeInsufficient.
+func (s *PublishSchemaErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishSchemaErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishSchemaErrorResponse is AuthScopeInsufficient.
+func (s PublishSchemaErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishSchemaErrorResponse returns new PublishSchemaErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishSchemaErrorResponse(v AuthScopeInsufficient) PublishSchemaErrorResponse {
+	var s PublishSchemaErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets PublishSchemaErrorResponse to AuthUnauthorized.
@@ -101831,15 +105570,16 @@ func (*QuerySessionsBadRequest) querySessionsRes() {}
 // QuerySessionsErrorResponse represents sum type.
 type QuerySessionsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 QuerySessionsErrorResponseType
-	AuthUnauthorized     AuthUnauthorized
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ProjMissingID        ProjMissingID
-	ReqInvalid           ReqInvalid
-	SessNotFound         SessNotFound
-	SessPermissionDenied SessPermissionDenied
-	Unavailable          Unavailable
+	Type                  QuerySessionsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ProjMissingID         ProjMissingID
+	ReqInvalid            ReqInvalid
+	SessNotFound          SessNotFound
+	SessPermissionDenied  SessPermissionDenied
+	Unavailable           Unavailable
 }
 
 // QuerySessionsErrorResponseType is oneOf type of QuerySessionsErrorResponse.
@@ -101847,15 +105587,21 @@ type QuerySessionsErrorResponseType string
 
 // Possible values for QuerySessionsErrorResponseType.
 const (
-	AuthUnauthorizedQuerySessionsErrorResponse     QuerySessionsErrorResponseType = "auth.unauthorized"
-	InternalQuerySessionsErrorResponse             QuerySessionsErrorResponseType = "internal"
-	NotImplementedQuerySessionsErrorResponse       QuerySessionsErrorResponseType = "not_implemented"
-	ProjMissingIDQuerySessionsErrorResponse        QuerySessionsErrorResponseType = "proj.missing_id"
-	ReqInvalidQuerySessionsErrorResponse           QuerySessionsErrorResponseType = "req.invalid"
-	SessNotFoundQuerySessionsErrorResponse         QuerySessionsErrorResponseType = "sess.not_found"
-	SessPermissionDeniedQuerySessionsErrorResponse QuerySessionsErrorResponseType = "sess.permission_denied"
-	UnavailableQuerySessionsErrorResponse          QuerySessionsErrorResponseType = "unavailable"
+	AuthScopeInsufficientQuerySessionsErrorResponse QuerySessionsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedQuerySessionsErrorResponse      QuerySessionsErrorResponseType = "auth.unauthorized"
+	InternalQuerySessionsErrorResponse              QuerySessionsErrorResponseType = "internal"
+	NotImplementedQuerySessionsErrorResponse        QuerySessionsErrorResponseType = "not_implemented"
+	ProjMissingIDQuerySessionsErrorResponse         QuerySessionsErrorResponseType = "proj.missing_id"
+	ReqInvalidQuerySessionsErrorResponse            QuerySessionsErrorResponseType = "req.invalid"
+	SessNotFoundQuerySessionsErrorResponse          QuerySessionsErrorResponseType = "sess.not_found"
+	SessPermissionDeniedQuerySessionsErrorResponse  QuerySessionsErrorResponseType = "sess.permission_denied"
+	UnavailableQuerySessionsErrorResponse           QuerySessionsErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether QuerySessionsErrorResponse is AuthScopeInsufficient.
+func (s QuerySessionsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQuerySessionsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether QuerySessionsErrorResponse is AuthUnauthorized.
 func (s QuerySessionsErrorResponse) IsAuthUnauthorized() bool {
@@ -101895,6 +105641,27 @@ func (s QuerySessionsErrorResponse) IsSessPermissionDenied() bool {
 // IsUnavailable reports whether QuerySessionsErrorResponse is Unavailable.
 func (s QuerySessionsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableQuerySessionsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets QuerySessionsErrorResponse to AuthScopeInsufficient.
+func (s *QuerySessionsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQuerySessionsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QuerySessionsErrorResponse is AuthScopeInsufficient.
+func (s QuerySessionsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQuerySessionsErrorResponse returns new QuerySessionsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQuerySessionsErrorResponse(v AuthScopeInsufficient) QuerySessionsErrorResponse {
+	var s QuerySessionsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets QuerySessionsErrorResponse to AuthUnauthorized.
@@ -102242,6 +106009,34 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*QuerySessionsResponse) querySessionsRes() {}
+
+// QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
+type QuerySessionsResponseHeaders struct {
+	CacheControl OptString
+	Response     QuerySessionsResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *QuerySessionsResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *QuerySessionsResponseHeaders) GetResponse() QuerySessionsResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *QuerySessionsResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
+	s.Response = val
+}
+
+func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
 
 type QuerySessionsUnauthorized ErrorDetails
 
@@ -103210,17 +107005,18 @@ func (*RejectInvitationConflict) rejectInvitationRes() {}
 // RejectInvitationErrorResponse represents sum type.
 type RejectInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             RejectInvitationErrorResponseType
-	AuthCsrfInvalid  AuthCsrfInvalid
-	AuthUnauthorized AuthUnauthorized
-	EvtInvalid       EvtInvalid
-	Internal         Internal
-	InvAlreadyMember InvAlreadyMember
-	InvNotFound      InvNotFound
-	InvSelfReject    InvSelfReject
-	NotImplemented   NotImplemented
-	ReqInvalid       ReqInvalid
-	Unavailable      Unavailable
+	Type                  RejectInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	InvAlreadyMember      InvAlreadyMember
+	InvNotFound           InvNotFound
+	InvSelfReject         InvSelfReject
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // RejectInvitationErrorResponseType is oneOf type of RejectInvitationErrorResponse.
@@ -103228,21 +107024,27 @@ type RejectInvitationErrorResponseType string
 
 // Possible values for RejectInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidRejectInvitationErrorResponse  RejectInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedRejectInvitationErrorResponse RejectInvitationErrorResponseType = "auth.unauthorized"
-	EvtInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "evt.invalid"
-	InternalRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "internal"
-	InvAlreadyMemberRejectInvitationErrorResponse RejectInvitationErrorResponseType = "inv.already_member"
-	InvNotFoundRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.not_found"
-	InvSelfRejectRejectInvitationErrorResponse    RejectInvitationErrorResponseType = "inv.self_reject"
-	NotImplementedRejectInvitationErrorResponse   RejectInvitationErrorResponseType = "not_implemented"
-	ReqInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "req.invalid"
-	UnavailableRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientRejectInvitationErrorResponse RejectInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "auth.unauthorized"
+	EvtInvalidRejectInvitationErrorResponse            RejectInvitationErrorResponseType = "evt.invalid"
+	InternalRejectInvitationErrorResponse              RejectInvitationErrorResponseType = "internal"
+	InvAlreadyMemberRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.already_member"
+	InvNotFoundRejectInvitationErrorResponse           RejectInvitationErrorResponseType = "inv.not_found"
+	InvSelfRejectRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "inv.self_reject"
+	NotImplementedRejectInvitationErrorResponse        RejectInvitationErrorResponseType = "not_implemented"
+	ReqInvalidRejectInvitationErrorResponse            RejectInvitationErrorResponseType = "req.invalid"
+	UnavailableRejectInvitationErrorResponse           RejectInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether RejectInvitationErrorResponse is AuthCsrfInvalid.
 func (s RejectInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRejectInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether RejectInvitationErrorResponse is AuthScopeInsufficient.
+func (s RejectInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRejectInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether RejectInvitationErrorResponse is AuthUnauthorized.
@@ -103308,6 +107110,27 @@ func (s RejectInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidRejectInvitationErrorResponse(v AuthCsrfInvalid) RejectInvitationErrorResponse {
 	var s RejectInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RejectInvitationErrorResponse to AuthScopeInsufficient.
+func (s *RejectInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRejectInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RejectInvitationErrorResponse is AuthScopeInsufficient.
+func (s RejectInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRejectInvitationErrorResponse returns new RejectInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRejectInvitationErrorResponse(v AuthScopeInsufficient) RejectInvitationErrorResponse {
+	var s RejectInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -106108,16 +109931,17 @@ func (s *RemoveProjectOriginReq) SetPattern(val string) {
 // RemoveProjectPreviewErrorResponse represents sum type.
 type RemoveProjectPreviewErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                RemoveProjectPreviewErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	DepNotFound         DepNotFound
-	DepPermissionDenied DepPermissionDenied
-	EnvProjectNotFound  EnvProjectNotFound
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  RemoveProjectPreviewErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DepNotFound           DepNotFound
+	DepPermissionDenied   DepPermissionDenied
+	EnvProjectNotFound    EnvProjectNotFound
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // RemoveProjectPreviewErrorResponseType is oneOf type of RemoveProjectPreviewErrorResponse.
@@ -106125,16 +109949,22 @@ type RemoveProjectPreviewErrorResponseType string
 
 // Possible values for RemoveProjectPreviewErrorResponseType.
 const (
-	AuthUnauthorizedRemoveProjectPreviewErrorResponse    RemoveProjectPreviewErrorResponseType = "auth.unauthorized"
-	DepNotFoundRemoveProjectPreviewErrorResponse         RemoveProjectPreviewErrorResponseType = "dep.not_found"
-	DepPermissionDeniedRemoveProjectPreviewErrorResponse RemoveProjectPreviewErrorResponseType = "dep.permission_denied"
-	EnvProjectNotFoundRemoveProjectPreviewErrorResponse  RemoveProjectPreviewErrorResponseType = "env.project_not_found"
-	EvtInvalidRemoveProjectPreviewErrorResponse          RemoveProjectPreviewErrorResponseType = "evt.invalid"
-	InternalRemoveProjectPreviewErrorResponse            RemoveProjectPreviewErrorResponseType = "internal"
-	NotImplementedRemoveProjectPreviewErrorResponse      RemoveProjectPreviewErrorResponseType = "not_implemented"
-	ReqInvalidRemoveProjectPreviewErrorResponse          RemoveProjectPreviewErrorResponseType = "req.invalid"
-	UnavailableRemoveProjectPreviewErrorResponse         RemoveProjectPreviewErrorResponseType = "unavailable"
+	AuthScopeInsufficientRemoveProjectPreviewErrorResponse RemoveProjectPreviewErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRemoveProjectPreviewErrorResponse      RemoveProjectPreviewErrorResponseType = "auth.unauthorized"
+	DepNotFoundRemoveProjectPreviewErrorResponse           RemoveProjectPreviewErrorResponseType = "dep.not_found"
+	DepPermissionDeniedRemoveProjectPreviewErrorResponse   RemoveProjectPreviewErrorResponseType = "dep.permission_denied"
+	EnvProjectNotFoundRemoveProjectPreviewErrorResponse    RemoveProjectPreviewErrorResponseType = "env.project_not_found"
+	EvtInvalidRemoveProjectPreviewErrorResponse            RemoveProjectPreviewErrorResponseType = "evt.invalid"
+	InternalRemoveProjectPreviewErrorResponse              RemoveProjectPreviewErrorResponseType = "internal"
+	NotImplementedRemoveProjectPreviewErrorResponse        RemoveProjectPreviewErrorResponseType = "not_implemented"
+	ReqInvalidRemoveProjectPreviewErrorResponse            RemoveProjectPreviewErrorResponseType = "req.invalid"
+	UnavailableRemoveProjectPreviewErrorResponse           RemoveProjectPreviewErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether RemoveProjectPreviewErrorResponse is AuthScopeInsufficient.
+func (s RemoveProjectPreviewErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRemoveProjectPreviewErrorResponse
+}
 
 // IsAuthUnauthorized reports whether RemoveProjectPreviewErrorResponse is AuthUnauthorized.
 func (s RemoveProjectPreviewErrorResponse) IsAuthUnauthorized() bool {
@@ -106179,6 +110009,27 @@ func (s RemoveProjectPreviewErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether RemoveProjectPreviewErrorResponse is Unavailable.
 func (s RemoveProjectPreviewErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRemoveProjectPreviewErrorResponse
+}
+
+// SetAuthScopeInsufficient sets RemoveProjectPreviewErrorResponse to AuthScopeInsufficient.
+func (s *RemoveProjectPreviewErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRemoveProjectPreviewErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RemoveProjectPreviewErrorResponse is AuthScopeInsufficient.
+func (s RemoveProjectPreviewErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRemoveProjectPreviewErrorResponse returns new RemoveProjectPreviewErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRemoveProjectPreviewErrorResponse(v AuthScopeInsufficient) RemoveProjectPreviewErrorResponse {
+	var s RemoveProjectPreviewErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets RemoveProjectPreviewErrorResponse to AuthUnauthorized.
@@ -107078,6 +110929,912 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	}
 }
 
+// RevokeMyConsentErrorResponse represents sum type.
+type RevokeMyConsentErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RevokeMyConsentErrorResponseType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	ConsentNotFound     ConsentNotFound
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+}
+
+// RevokeMyConsentErrorResponseType is oneOf type of RevokeMyConsentErrorResponse.
+type RevokeMyConsentErrorResponseType string
+
+// Possible values for RevokeMyConsentErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedRevokeMyConsentErrorResponse    RevokeMyConsentErrorResponseType = "auth.unauthorized"
+	ConsentNotFoundRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "consent.not_found"
+	InternalRevokeMyConsentErrorResponse            RevokeMyConsentErrorResponseType = "internal"
+	NotImplementedRevokeMyConsentErrorResponse      RevokeMyConsentErrorResponseType = "not_implemented"
+	ReqInvalidRevokeMyConsentErrorResponse          RevokeMyConsentErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyConsentErrorResponse RevokeMyConsentErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyConsentErrorResponse         RevokeMyConsentErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyConsentErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyConsentErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyConsentErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyConsentErrorResponse
+}
+
+// IsConsentNotFound reports whether RevokeMyConsentErrorResponse is ConsentNotFound.
+func (s RevokeMyConsentErrorResponse) IsConsentNotFound() bool {
+	return s.Type == ConsentNotFoundRevokeMyConsentErrorResponse
+}
+
+// IsInternal reports whether RevokeMyConsentErrorResponse is Internal.
+func (s RevokeMyConsentErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyConsentErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyConsentErrorResponse is NotImplemented.
+func (s RevokeMyConsentErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyConsentErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyConsentErrorResponse is ReqInvalid.
+func (s RevokeMyConsentErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyConsentErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyConsentErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyConsentErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyConsentErrorResponse is Unavailable.
+func (s RevokeMyConsentErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyConsentErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyConsentErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyConsentErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyConsentErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyConsentErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyConsentErrorResponse(v AuthCsrfInvalid) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyConsentErrorResponse to AuthUnauthorized.
+func (s *RevokeMyConsentErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyConsentErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyConsentErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyConsentErrorResponse(v AuthUnauthorized) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetConsentNotFound sets RevokeMyConsentErrorResponse to ConsentNotFound.
+func (s *RevokeMyConsentErrorResponse) SetConsentNotFound(v ConsentNotFound) {
+	s.Type = ConsentNotFoundRevokeMyConsentErrorResponse
+	s.ConsentNotFound = v
+}
+
+// GetConsentNotFound returns ConsentNotFound and true boolean if RevokeMyConsentErrorResponse is ConsentNotFound.
+func (s RevokeMyConsentErrorResponse) GetConsentNotFound() (v ConsentNotFound, ok bool) {
+	if !s.IsConsentNotFound() {
+		return v, false
+	}
+	return s.ConsentNotFound, true
+}
+
+// NewConsentNotFoundRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from ConsentNotFound.
+func NewConsentNotFoundRevokeMyConsentErrorResponse(v ConsentNotFound) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetConsentNotFound(v)
+	return s
+}
+
+// SetInternal sets RevokeMyConsentErrorResponse to Internal.
+func (s *RevokeMyConsentErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyConsentErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyConsentErrorResponse is Internal.
+func (s RevokeMyConsentErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from Internal.
+func NewInternalRevokeMyConsentErrorResponse(v Internal) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyConsentErrorResponse to NotImplemented.
+func (s *RevokeMyConsentErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyConsentErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentErrorResponse is NotImplemented.
+func (s RevokeMyConsentErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyConsentErrorResponse(v NotImplemented) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyConsentErrorResponse to ReqInvalid.
+func (s *RevokeMyConsentErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyConsentErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyConsentErrorResponse is ReqInvalid.
+func (s RevokeMyConsentErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyConsentErrorResponse(v ReqInvalid) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyConsentErrorResponse to SessProjectMismatch.
+func (s *RevokeMyConsentErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyConsentErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyConsentErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyConsentErrorResponse(v SessProjectMismatch) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyConsentErrorResponse to Unavailable.
+func (s *RevokeMyConsentErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyConsentErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentErrorResponse is Unavailable.
+func (s RevokeMyConsentErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from Unavailable.
+func NewUnavailableRevokeMyConsentErrorResponse(v Unavailable) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyConsentErrorResponseStatusCode wraps RevokeMyConsentErrorResponse with StatusCode.
+type RevokeMyConsentErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyConsentErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyConsentErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyConsentErrorResponseStatusCode) GetResponse() RevokeMyConsentErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyConsentErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyConsentErrorResponseStatusCode) SetResponse(val RevokeMyConsentErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes() {}
+
+// RevokeMyConsentNoContent is response for RevokeMyConsent operation.
+type RevokeMyConsentNoContent struct{}
+
+func (*RevokeMyConsentNoContent) revokeMyConsentRes() {}
+
+// RevokeMyConsentsErrorResponse represents sum type.
+type RevokeMyConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RevokeMyConsentsErrorResponseType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+}
+
+// RevokeMyConsentsErrorResponseType is oneOf type of RevokeMyConsentsErrorResponse.
+type RevokeMyConsentsErrorResponseType string
+
+// Possible values for RevokeMyConsentsErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyConsentsErrorResponse     RevokeMyConsentsErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedRevokeMyConsentsErrorResponse    RevokeMyConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "evt.invalid"
+	InternalRevokeMyConsentsErrorResponse            RevokeMyConsentsErrorResponseType = "internal"
+	NotImplementedRevokeMyConsentsErrorResponse      RevokeMyConsentsErrorResponseType = "not_implemented"
+	ReqInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyConsentsErrorResponse RevokeMyConsentsErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyConsentsErrorResponse         RevokeMyConsentsErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyConsentsErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyConsentsErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsInternal reports whether RevokeMyConsentsErrorResponse is Internal.
+func (s RevokeMyConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyConsentsErrorResponse is NotImplemented.
+func (s RevokeMyConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyConsentsErrorResponse is ReqInvalid.
+func (s RevokeMyConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyConsentsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyConsentsErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyConsentsErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyConsentsErrorResponse is Unavailable.
+func (s RevokeMyConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyConsentsErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyConsentsErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyConsentsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyConsentsErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyConsentsErrorResponse(v AuthCsrfInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyConsentsErrorResponse to AuthUnauthorized.
+func (s *RevokeMyConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyConsentsErrorResponse(v AuthUnauthorized) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyConsentsErrorResponse to EvtInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyConsentsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyConsentsErrorResponse(v EvtInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeMyConsentsErrorResponse to Internal.
+func (s *RevokeMyConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyConsentsErrorResponse is Internal.
+func (s RevokeMyConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from Internal.
+func NewInternalRevokeMyConsentsErrorResponse(v Internal) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyConsentsErrorResponse to NotImplemented.
+func (s *RevokeMyConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentsErrorResponse is NotImplemented.
+func (s RevokeMyConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyConsentsErrorResponse(v NotImplemented) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyConsentsErrorResponse to ReqInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyConsentsErrorResponse is ReqInvalid.
+func (s RevokeMyConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyConsentsErrorResponse(v ReqInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyConsentsErrorResponse to SessProjectMismatch.
+func (s *RevokeMyConsentsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyConsentsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyConsentsErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyConsentsErrorResponse(v SessProjectMismatch) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyConsentsErrorResponse to Unavailable.
+func (s *RevokeMyConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentsErrorResponse is Unavailable.
+func (s RevokeMyConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from Unavailable.
+func NewUnavailableRevokeMyConsentsErrorResponse(v Unavailable) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyConsentsErrorResponseStatusCode wraps RevokeMyConsentsErrorResponse with StatusCode.
+type RevokeMyConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyConsentsErrorResponseStatusCode) GetResponse() RevokeMyConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyConsentsErrorResponseStatusCode) SetResponse(val RevokeMyConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes() {}
+
+// RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
+type RevokeMyConsentsNoContent struct{}
+
+func (*RevokeMyConsentsNoContent) revokeMyConsentsRes() {}
+
+// RevokeMyPersonalAccessTokenErrorResponse represents sum type.
+type RevokeMyPersonalAccessTokenErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   RevokeMyPersonalAccessTokenErrorResponseType
+	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	EvtInvalid             EvtInvalid
+	Internal               Internal
+	NotImplemented         NotImplemented
+	TknPatNotFound         TknPatNotFound
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// RevokeMyPersonalAccessTokenErrorResponseType is oneOf type of RevokeMyPersonalAccessTokenErrorResponse.
+type RevokeMyPersonalAccessTokenErrorResponseType string
+
+// Possible values for RevokeMyPersonalAccessTokenErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse        RevokeMyPersonalAccessTokenErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse  RevokeMyPersonalAccessTokenErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse       RevokeMyPersonalAccessTokenErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeMyPersonalAccessTokenErrorResponse             RevokeMyPersonalAccessTokenErrorResponseType = "evt.invalid"
+	InternalRevokeMyPersonalAccessTokenErrorResponse               RevokeMyPersonalAccessTokenErrorResponseType = "internal"
+	NotImplementedRevokeMyPersonalAccessTokenErrorResponse         RevokeMyPersonalAccessTokenErrorResponseType = "not_implemented"
+	TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse         RevokeMyPersonalAccessTokenErrorResponseType = "tkn.pat_not_found"
+	TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse RevokeMyPersonalAccessTokenErrorResponseType = "tkn.pat_owner_not_platform"
+	ReqInvalidRevokeMyPersonalAccessTokenErrorResponse             RevokeMyPersonalAccessTokenErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse    RevokeMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyPersonalAccessTokenErrorResponse            RevokeMyPersonalAccessTokenErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsInternal reports whether RevokeMyPersonalAccessTokenErrorResponse is Internal.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatNotFound reports whether RevokeMyPersonalAccessTokenErrorResponse is TknPatNotFound.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsTknPatNotFound() bool {
+	return s.Type == TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether RevokeMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyPersonalAccessTokenErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse(v AuthCsrfInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RevokeMyPersonalAccessTokenErrorResponse to AuthScopeInsufficient.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse(v AuthScopeInsufficient) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyPersonalAccessTokenErrorResponse to AuthUnauthorized.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse(v AuthUnauthorized) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyPersonalAccessTokenErrorResponse to EvtInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyPersonalAccessTokenErrorResponse(v EvtInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeMyPersonalAccessTokenErrorResponse to Internal.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyPersonalAccessTokenErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyPersonalAccessTokenErrorResponse is Internal.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from Internal.
+func NewInternalRevokeMyPersonalAccessTokenErrorResponse(v Internal) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyPersonalAccessTokenErrorResponse to NotImplemented.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyPersonalAccessTokenErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyPersonalAccessTokenErrorResponse(v NotImplemented) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatNotFound sets RevokeMyPersonalAccessTokenErrorResponse to TknPatNotFound.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetTknPatNotFound(v TknPatNotFound) {
+	s.Type = TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse
+	s.TknPatNotFound = v
+}
+
+// GetTknPatNotFound returns TknPatNotFound and true boolean if RevokeMyPersonalAccessTokenErrorResponse is TknPatNotFound.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetTknPatNotFound() (v TknPatNotFound, ok bool) {
+	if !s.IsTknPatNotFound() {
+		return v, false
+	}
+	return s.TknPatNotFound, true
+}
+
+// NewTknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from TknPatNotFound.
+func NewTknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse(v TknPatNotFound) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetTknPatNotFound(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets RevokeMyPersonalAccessTokenErrorResponse to TknPatOwnerNotPlatform.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if RevokeMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse(v TknPatOwnerNotPlatform) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyPersonalAccessTokenErrorResponse to ReqInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyPersonalAccessTokenErrorResponse(v ReqInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyPersonalAccessTokenErrorResponse to SessProjectMismatch.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse(v SessProjectMismatch) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyPersonalAccessTokenErrorResponse to Unavailable.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyPersonalAccessTokenErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from Unavailable.
+func NewUnavailableRevokeMyPersonalAccessTokenErrorResponse(v Unavailable) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyPersonalAccessTokenErrorResponseStatusCode wraps RevokeMyPersonalAccessTokenErrorResponse with StatusCode.
+type RevokeMyPersonalAccessTokenErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyPersonalAccessTokenErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() RevokeMyPersonalAccessTokenErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val RevokeMyPersonalAccessTokenErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyPersonalAccessTokenErrorResponseStatusCode) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenForbidden ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenForbidden) revokeMyPersonalAccessTokenRes() {}
+
+// RevokeMyPersonalAccessTokenNoContent is response for RevokeMyPersonalAccessToken operation.
+type RevokeMyPersonalAccessTokenNoContent struct{}
+
+func (*RevokeMyPersonalAccessTokenNoContent) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenNotFound ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenNotFound) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenUnauthorized ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenUnauthorized) revokeMyPersonalAccessTokenRes() {}
+
 // RevokeMySessionErrorResponse represents sum type.
 type RevokeMySessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -107863,15 +112620,16 @@ func (*RevokeReleaseErrorResponseStatusCode) revokeReleaseRes() {}
 // RevokeSessionErrorResponse represents sum type.
 type RevokeSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 RevokeSessionErrorResponseType
-	AuthUnauthorized     AuthUnauthorized
-	EvtInvalid           EvtInvalid
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ReqInvalid           ReqInvalid
-	SessNotFound         SessNotFound
-	SessPermissionDenied SessPermissionDenied
-	Unavailable          Unavailable
+	Type                  RevokeSessionErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessNotFound          SessNotFound
+	SessPermissionDenied  SessPermissionDenied
+	Unavailable           Unavailable
 }
 
 // RevokeSessionErrorResponseType is oneOf type of RevokeSessionErrorResponse.
@@ -107879,15 +112637,21 @@ type RevokeSessionErrorResponseType string
 
 // Possible values for RevokeSessionErrorResponseType.
 const (
-	AuthUnauthorizedRevokeSessionErrorResponse     RevokeSessionErrorResponseType = "auth.unauthorized"
-	EvtInvalidRevokeSessionErrorResponse           RevokeSessionErrorResponseType = "evt.invalid"
-	InternalRevokeSessionErrorResponse             RevokeSessionErrorResponseType = "internal"
-	NotImplementedRevokeSessionErrorResponse       RevokeSessionErrorResponseType = "not_implemented"
-	ReqInvalidRevokeSessionErrorResponse           RevokeSessionErrorResponseType = "req.invalid"
-	SessNotFoundRevokeSessionErrorResponse         RevokeSessionErrorResponseType = "sess.not_found"
-	SessPermissionDeniedRevokeSessionErrorResponse RevokeSessionErrorResponseType = "sess.permission_denied"
-	UnavailableRevokeSessionErrorResponse          RevokeSessionErrorResponseType = "unavailable"
+	AuthScopeInsufficientRevokeSessionErrorResponse RevokeSessionErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRevokeSessionErrorResponse      RevokeSessionErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeSessionErrorResponse            RevokeSessionErrorResponseType = "evt.invalid"
+	InternalRevokeSessionErrorResponse              RevokeSessionErrorResponseType = "internal"
+	NotImplementedRevokeSessionErrorResponse        RevokeSessionErrorResponseType = "not_implemented"
+	ReqInvalidRevokeSessionErrorResponse            RevokeSessionErrorResponseType = "req.invalid"
+	SessNotFoundRevokeSessionErrorResponse          RevokeSessionErrorResponseType = "sess.not_found"
+	SessPermissionDeniedRevokeSessionErrorResponse  RevokeSessionErrorResponseType = "sess.permission_denied"
+	UnavailableRevokeSessionErrorResponse           RevokeSessionErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether RevokeSessionErrorResponse is AuthScopeInsufficient.
+func (s RevokeSessionErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRevokeSessionErrorResponse
+}
 
 // IsAuthUnauthorized reports whether RevokeSessionErrorResponse is AuthUnauthorized.
 func (s RevokeSessionErrorResponse) IsAuthUnauthorized() bool {
@@ -107927,6 +112691,27 @@ func (s RevokeSessionErrorResponse) IsSessPermissionDenied() bool {
 // IsUnavailable reports whether RevokeSessionErrorResponse is Unavailable.
 func (s RevokeSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRevokeSessionErrorResponse
+}
+
+// SetAuthScopeInsufficient sets RevokeSessionErrorResponse to AuthScopeInsufficient.
+func (s *RevokeSessionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRevokeSessionErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RevokeSessionErrorResponse is AuthScopeInsufficient.
+func (s RevokeSessionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRevokeSessionErrorResponse returns new RevokeSessionErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRevokeSessionErrorResponse(v AuthScopeInsufficient) RevokeSessionErrorResponse {
+	var s RevokeSessionErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets RevokeSessionErrorResponse to AuthUnauthorized.
@@ -108137,6 +112922,320 @@ func (*RevokeSessionNoContent) revokeSessionRes() {}
 type RevokeSessionUnauthorized ErrorDetails
 
 func (*RevokeSessionUnauthorized) revokeSessionRes() {}
+
+// RevokeUserConsentsErrorResponse represents sum type.
+type RevokeUserConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 RevokeUserConsentsErrorResponseType
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	Unavailable          Unavailable
+	UserInvalid          UserInvalid
+	UserNotFound         UserNotFound
+	UserPermissionDenied UserPermissionDenied
+}
+
+// RevokeUserConsentsErrorResponseType is oneOf type of RevokeUserConsentsErrorResponse.
+type RevokeUserConsentsErrorResponseType string
+
+// Possible values for RevokeUserConsentsErrorResponseType.
+const (
+	AuthUnauthorizedRevokeUserConsentsErrorResponse     RevokeUserConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "evt.invalid"
+	InternalRevokeUserConsentsErrorResponse             RevokeUserConsentsErrorResponseType = "internal"
+	NotImplementedRevokeUserConsentsErrorResponse       RevokeUserConsentsErrorResponseType = "not_implemented"
+	ReqInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "req.invalid"
+	UnavailableRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "unavailable"
+	UserInvalidRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "user.invalid"
+	UserNotFoundRevokeUserConsentsErrorResponse         RevokeUserConsentsErrorResponseType = "user.not_found"
+	UserPermissionDeniedRevokeUserConsentsErrorResponse RevokeUserConsentsErrorResponseType = "user.permission_denied"
+)
+
+// IsAuthUnauthorized reports whether RevokeUserConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeUserConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeUserConsentsErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeUserConsentsErrorResponse is EvtInvalid.
+func (s RevokeUserConsentsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsInternal reports whether RevokeUserConsentsErrorResponse is Internal.
+func (s RevokeUserConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeUserConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeUserConsentsErrorResponse is NotImplemented.
+func (s RevokeUserConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeUserConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeUserConsentsErrorResponse is ReqInvalid.
+func (s RevokeUserConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsUnavailable reports whether RevokeUserConsentsErrorResponse is Unavailable.
+func (s RevokeUserConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeUserConsentsErrorResponse
+}
+
+// IsUserInvalid reports whether RevokeUserConsentsErrorResponse is UserInvalid.
+func (s RevokeUserConsentsErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsUserNotFound reports whether RevokeUserConsentsErrorResponse is UserNotFound.
+func (s RevokeUserConsentsErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundRevokeUserConsentsErrorResponse
+}
+
+// IsUserPermissionDenied reports whether RevokeUserConsentsErrorResponse is UserPermissionDenied.
+func (s RevokeUserConsentsErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedRevokeUserConsentsErrorResponse
+}
+
+// SetAuthUnauthorized sets RevokeUserConsentsErrorResponse to AuthUnauthorized.
+func (s *RevokeUserConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeUserConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeUserConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeUserConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeUserConsentsErrorResponse(v AuthUnauthorized) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeUserConsentsErrorResponse to EvtInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeUserConsentsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeUserConsentsErrorResponse is EvtInvalid.
+func (s RevokeUserConsentsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeUserConsentsErrorResponse(v EvtInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeUserConsentsErrorResponse to Internal.
+func (s *RevokeUserConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeUserConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeUserConsentsErrorResponse is Internal.
+func (s RevokeUserConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from Internal.
+func NewInternalRevokeUserConsentsErrorResponse(v Internal) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeUserConsentsErrorResponse to NotImplemented.
+func (s *RevokeUserConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeUserConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeUserConsentsErrorResponse is NotImplemented.
+func (s RevokeUserConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from NotImplemented.
+func NewNotImplementedRevokeUserConsentsErrorResponse(v NotImplemented) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeUserConsentsErrorResponse to ReqInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeUserConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeUserConsentsErrorResponse is ReqInvalid.
+func (s RevokeUserConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeUserConsentsErrorResponse(v ReqInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets RevokeUserConsentsErrorResponse to Unavailable.
+func (s *RevokeUserConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeUserConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeUserConsentsErrorResponse is Unavailable.
+func (s RevokeUserConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from Unavailable.
+func NewUnavailableRevokeUserConsentsErrorResponse(v Unavailable) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserInvalid sets RevokeUserConsentsErrorResponse to UserInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidRevokeUserConsentsErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if RevokeUserConsentsErrorResponse is UserInvalid.
+func (s RevokeUserConsentsErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserInvalid.
+func NewUserInvalidRevokeUserConsentsErrorResponse(v UserInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserNotFound sets RevokeUserConsentsErrorResponse to UserNotFound.
+func (s *RevokeUserConsentsErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundRevokeUserConsentsErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if RevokeUserConsentsErrorResponse is UserNotFound.
+func (s RevokeUserConsentsErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserNotFound.
+func NewUserNotFoundRevokeUserConsentsErrorResponse(v UserNotFound) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPermissionDenied sets RevokeUserConsentsErrorResponse to UserPermissionDenied.
+func (s *RevokeUserConsentsErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedRevokeUserConsentsErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if RevokeUserConsentsErrorResponse is UserPermissionDenied.
+func (s RevokeUserConsentsErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedRevokeUserConsentsErrorResponse(v UserPermissionDenied) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// RevokeUserConsentsErrorResponseStatusCode wraps RevokeUserConsentsErrorResponse with StatusCode.
+type RevokeUserConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeUserConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeUserConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeUserConsentsErrorResponseStatusCode) GetResponse() RevokeUserConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeUserConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeUserConsentsErrorResponseStatusCode) SetResponse(val RevokeUserConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsForbidden ErrorDetails
+
+func (*RevokeUserConsentsForbidden) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsInternalServerError ErrorDetails
+
+func (*RevokeUserConsentsInternalServerError) revokeUserConsentsRes() {}
+
+// RevokeUserConsentsNoContent is response for RevokeUserConsents operation.
+type RevokeUserConsentsNoContent struct{}
+
+func (*RevokeUserConsentsNoContent) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsNotFound ErrorDetails
+
+func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsUnauthorized ErrorDetails
+
+func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
 
 type RollbackDeploymentCreated Deployment
 
@@ -108776,6 +113875,513 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RotateApplicationClientSecretBadRequest ErrorDetails
+
+func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretConflict ErrorDetails
+
+func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes() {}
+
+// RotateApplicationClientSecretErrorResponse represents sum type.
+type RotateApplicationClientSecretErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  RotateApplicationClientSecretErrorResponseType
+	AppClientNotFound     AppClientNotFound
+	AppDeclared           AppDeclared
+	AppInvalid            AppInvalid
+	AppNotFound           AppNotFound
+	AppPermissionDenied   AppPermissionDenied
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// RotateApplicationClientSecretErrorResponseType is oneOf type of RotateApplicationClientSecretErrorResponse.
+type RotateApplicationClientSecretErrorResponseType string
+
+// Possible values for RotateApplicationClientSecretErrorResponseType.
+const (
+	AppClientNotFoundRotateApplicationClientSecretErrorResponse     RotateApplicationClientSecretErrorResponseType = "app.client_not_found"
+	AppDeclaredRotateApplicationClientSecretErrorResponse           RotateApplicationClientSecretErrorResponseType = "app.declared"
+	AppInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "app.invalid"
+	AppNotFoundRotateApplicationClientSecretErrorResponse           RotateApplicationClientSecretErrorResponseType = "app.not_found"
+	AppPermissionDeniedRotateApplicationClientSecretErrorResponse   RotateApplicationClientSecretErrorResponseType = "app.permission_denied"
+	AuthScopeInsufficientRotateApplicationClientSecretErrorResponse RotateApplicationClientSecretErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRotateApplicationClientSecretErrorResponse      RotateApplicationClientSecretErrorResponseType = "auth.unauthorized"
+	EvtInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "evt.invalid"
+	InternalRotateApplicationClientSecretErrorResponse              RotateApplicationClientSecretErrorResponseType = "internal"
+	NotImplementedRotateApplicationClientSecretErrorResponse        RotateApplicationClientSecretErrorResponseType = "not_implemented"
+	ReqInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "req.invalid"
+	UnavailableRotateApplicationClientSecretErrorResponse           RotateApplicationClientSecretErrorResponseType = "unavailable"
+)
+
+// IsAppClientNotFound reports whether RotateApplicationClientSecretErrorResponse is AppClientNotFound.
+func (s RotateApplicationClientSecretErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppDeclared reports whether RotateApplicationClientSecretErrorResponse is AppDeclared.
+func (s RotateApplicationClientSecretErrorResponse) IsAppDeclared() bool {
+	return s.Type == AppDeclaredRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppInvalid reports whether RotateApplicationClientSecretErrorResponse is AppInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsAppInvalid() bool {
+	return s.Type == AppInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppNotFound reports whether RotateApplicationClientSecretErrorResponse is AppNotFound.
+func (s RotateApplicationClientSecretErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppPermissionDenied reports whether RotateApplicationClientSecretErrorResponse is AppPermissionDenied.
+func (s RotateApplicationClientSecretErrorResponse) IsAppPermissionDenied() bool {
+	return s.Type == AppPermissionDeniedRotateApplicationClientSecretErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether RotateApplicationClientSecretErrorResponse is AuthScopeInsufficient.
+func (s RotateApplicationClientSecretErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRotateApplicationClientSecretErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RotateApplicationClientSecretErrorResponse is AuthUnauthorized.
+func (s RotateApplicationClientSecretErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRotateApplicationClientSecretErrorResponse
+}
+
+// IsEvtInvalid reports whether RotateApplicationClientSecretErrorResponse is EvtInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsInternal reports whether RotateApplicationClientSecretErrorResponse is Internal.
+func (s RotateApplicationClientSecretErrorResponse) IsInternal() bool {
+	return s.Type == InternalRotateApplicationClientSecretErrorResponse
+}
+
+// IsNotImplemented reports whether RotateApplicationClientSecretErrorResponse is NotImplemented.
+func (s RotateApplicationClientSecretErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRotateApplicationClientSecretErrorResponse
+}
+
+// IsReqInvalid reports whether RotateApplicationClientSecretErrorResponse is ReqInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsUnavailable reports whether RotateApplicationClientSecretErrorResponse is Unavailable.
+func (s RotateApplicationClientSecretErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRotateApplicationClientSecretErrorResponse
+}
+
+// SetAppClientNotFound sets RotateApplicationClientSecretErrorResponse to AppClientNotFound.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundRotateApplicationClientSecretErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if RotateApplicationClientSecretErrorResponse is AppClientNotFound.
+func (s RotateApplicationClientSecretErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundRotateApplicationClientSecretErrorResponse(v AppClientNotFound) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppDeclared sets RotateApplicationClientSecretErrorResponse to AppDeclared.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppDeclared(v AppDeclared) {
+	s.Type = AppDeclaredRotateApplicationClientSecretErrorResponse
+	s.AppDeclared = v
+}
+
+// GetAppDeclared returns AppDeclared and true boolean if RotateApplicationClientSecretErrorResponse is AppDeclared.
+func (s RotateApplicationClientSecretErrorResponse) GetAppDeclared() (v AppDeclared, ok bool) {
+	if !s.IsAppDeclared() {
+		return v, false
+	}
+	return s.AppDeclared, true
+}
+
+// NewAppDeclaredRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppDeclared.
+func NewAppDeclaredRotateApplicationClientSecretErrorResponse(v AppDeclared) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppDeclared(v)
+	return s
+}
+
+// SetAppInvalid sets RotateApplicationClientSecretErrorResponse to AppInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidRotateApplicationClientSecretErrorResponse
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if RotateApplicationClientSecretErrorResponse is AppInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppInvalid.
+func NewAppInvalidRotateApplicationClientSecretErrorResponse(v AppInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets RotateApplicationClientSecretErrorResponse to AppNotFound.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundRotateApplicationClientSecretErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if RotateApplicationClientSecretErrorResponse is AppNotFound.
+func (s RotateApplicationClientSecretErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppNotFound.
+func NewAppNotFoundRotateApplicationClientSecretErrorResponse(v AppNotFound) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppNotFound(v)
+	return s
+}
+
+// SetAppPermissionDenied sets RotateApplicationClientSecretErrorResponse to AppPermissionDenied.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppPermissionDenied(v AppPermissionDenied) {
+	s.Type = AppPermissionDeniedRotateApplicationClientSecretErrorResponse
+	s.AppPermissionDenied = v
+}
+
+// GetAppPermissionDenied returns AppPermissionDenied and true boolean if RotateApplicationClientSecretErrorResponse is AppPermissionDenied.
+func (s RotateApplicationClientSecretErrorResponse) GetAppPermissionDenied() (v AppPermissionDenied, ok bool) {
+	if !s.IsAppPermissionDenied() {
+		return v, false
+	}
+	return s.AppPermissionDenied, true
+}
+
+// NewAppPermissionDeniedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppPermissionDenied.
+func NewAppPermissionDeniedRotateApplicationClientSecretErrorResponse(v AppPermissionDenied) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RotateApplicationClientSecretErrorResponse to AuthScopeInsufficient.
+func (s *RotateApplicationClientSecretErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRotateApplicationClientSecretErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RotateApplicationClientSecretErrorResponse is AuthScopeInsufficient.
+func (s RotateApplicationClientSecretErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRotateApplicationClientSecretErrorResponse(v AuthScopeInsufficient) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RotateApplicationClientSecretErrorResponse to AuthUnauthorized.
+func (s *RotateApplicationClientSecretErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRotateApplicationClientSecretErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RotateApplicationClientSecretErrorResponse is AuthUnauthorized.
+func (s RotateApplicationClientSecretErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRotateApplicationClientSecretErrorResponse(v AuthUnauthorized) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RotateApplicationClientSecretErrorResponse to EvtInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRotateApplicationClientSecretErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RotateApplicationClientSecretErrorResponse is EvtInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from EvtInvalid.
+func NewEvtInvalidRotateApplicationClientSecretErrorResponse(v EvtInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RotateApplicationClientSecretErrorResponse to Internal.
+func (s *RotateApplicationClientSecretErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRotateApplicationClientSecretErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RotateApplicationClientSecretErrorResponse is Internal.
+func (s RotateApplicationClientSecretErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from Internal.
+func NewInternalRotateApplicationClientSecretErrorResponse(v Internal) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RotateApplicationClientSecretErrorResponse to NotImplemented.
+func (s *RotateApplicationClientSecretErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRotateApplicationClientSecretErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RotateApplicationClientSecretErrorResponse is NotImplemented.
+func (s RotateApplicationClientSecretErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from NotImplemented.
+func NewNotImplementedRotateApplicationClientSecretErrorResponse(v NotImplemented) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RotateApplicationClientSecretErrorResponse to ReqInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRotateApplicationClientSecretErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RotateApplicationClientSecretErrorResponse is ReqInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from ReqInvalid.
+func NewReqInvalidRotateApplicationClientSecretErrorResponse(v ReqInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets RotateApplicationClientSecretErrorResponse to Unavailable.
+func (s *RotateApplicationClientSecretErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRotateApplicationClientSecretErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RotateApplicationClientSecretErrorResponse is Unavailable.
+func (s RotateApplicationClientSecretErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from Unavailable.
+func NewUnavailableRotateApplicationClientSecretErrorResponse(v Unavailable) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RotateApplicationClientSecretErrorResponseStatusCode wraps RotateApplicationClientSecretErrorResponse with StatusCode.
+type RotateApplicationClientSecretErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RotateApplicationClientSecretErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetResponse() RotateApplicationClientSecretErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetResponse(val RotateApplicationClientSecretErrorResponse) {
+	s.Response = val
+}
+
+func (*RotateApplicationClientSecretErrorResponseStatusCode) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretForbidden ErrorDetails
+
+func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretNotFound ErrorDetails
+
+func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretUnauthorized ErrorDetails
+
+func (*RotateApplicationClientSecretUnauthorized) rotateApplicationClientSecretRes() {}
+
+// The client whose secret to replace, and what becomes of the secrets it holds now.
+// Ref: #
+type RotateClientSecretRequest struct {
+	// The slug of the client whose secret to replace, as the application's `definition.clients[].slug`
+	// names it.
+	Client string `json:"client"`
+	// What becomes of the secrets the client holds now. `revoke` ends them at once: use it for a secret
+	// that leaked. Every app that still sends one fails to authenticate the client until it has the new
+	// secret. `keep_one_day` keeps them working for 24 hours beside the new one, so each app can move to
+	// the new secret before the old one ends.
+	PreviousSecrets RotateClientSecretRequestPreviousSecrets `json:"previous_secrets"`
+}
+
+// GetClient returns the value of Client.
+func (s *RotateClientSecretRequest) GetClient() string {
+	return s.Client
+}
+
+// GetPreviousSecrets returns the value of PreviousSecrets.
+func (s *RotateClientSecretRequest) GetPreviousSecrets() RotateClientSecretRequestPreviousSecrets {
+	return s.PreviousSecrets
+}
+
+// SetClient sets the value of Client.
+func (s *RotateClientSecretRequest) SetClient(val string) {
+	s.Client = val
+}
+
+// SetPreviousSecrets sets the value of PreviousSecrets.
+func (s *RotateClientSecretRequest) SetPreviousSecrets(val RotateClientSecretRequestPreviousSecrets) {
+	s.PreviousSecrets = val
+}
+
+// What becomes of the secrets the client holds now. `revoke` ends them at once: use it for a secret
+// that leaked. Every app that still sends one fails to authenticate the client until it has the new
+// secret. `keep_one_day` keeps them working for 24 hours beside the new one, so each app can move to
+// the new secret before the old one ends.
+type RotateClientSecretRequestPreviousSecrets string
+
+const (
+	RotateClientSecretRequestPreviousSecretsRevoke     RotateClientSecretRequestPreviousSecrets = "revoke"
+	RotateClientSecretRequestPreviousSecretsKeepOneDay RotateClientSecretRequestPreviousSecrets = "keep_one_day"
+)
+
+// AllValues returns all RotateClientSecretRequestPreviousSecrets values.
+func (RotateClientSecretRequestPreviousSecrets) AllValues() []RotateClientSecretRequestPreviousSecrets {
+	return []RotateClientSecretRequestPreviousSecrets{
+		RotateClientSecretRequestPreviousSecretsRevoke,
+		RotateClientSecretRequestPreviousSecretsKeepOneDay,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RotateClientSecretRequestPreviousSecrets) MarshalText() ([]byte, error) {
+	switch s {
+	case RotateClientSecretRequestPreviousSecretsRevoke:
+		return []byte(s), nil
+	case RotateClientSecretRequestPreviousSecretsKeepOneDay:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RotateClientSecretRequestPreviousSecrets) UnmarshalText(data []byte) error {
+	switch RotateClientSecretRequestPreviousSecrets(data) {
+	case RotateClientSecretRequestPreviousSecretsRevoke:
+		*s = RotateClientSecretRequestPreviousSecretsRevoke
+		return nil
+	case RotateClientSecretRequestPreviousSecretsKeepOneDay:
+		*s = RotateClientSecretRequestPreviousSecretsKeepOneDay
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The client's new secret, and when the secrets it held before stop working.
+// Ref: #
+type RotateClientSecretResponse struct {
+	ClientSecret ApplicationClientSecret `json:"client_secret"`
+	// When the last of the secrets the client held before stops working: the time of this call for
+	// `revoke`, 24 hours after the new secret was stored for `keep_one_day`. A secret an earlier
+	// `keep_one_day` kept still ends when that call said, which can be sooner.
+	PreviousSecretsEndAt time.Time `json:"previous_secrets_end_at"`
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *RotateClientSecretResponse) GetClientSecret() ApplicationClientSecret {
+	return s.ClientSecret
+}
+
+// GetPreviousSecretsEndAt returns the value of PreviousSecretsEndAt.
+func (s *RotateClientSecretResponse) GetPreviousSecretsEndAt() time.Time {
+	return s.PreviousSecretsEndAt
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *RotateClientSecretResponse) SetClientSecret(val ApplicationClientSecret) {
+	s.ClientSecret = val
+}
+
+// SetPreviousSecretsEndAt sets the value of PreviousSecretsEndAt.
+func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
+	s.PreviousSecretsEndAt = val
+}
+
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.
@@ -110714,6 +116320,10 @@ type SearchResponse struct {
 	// search reads: the results come from the newest 10 of them. Search another by naming it in
 	// `project_id`. Always false when the request names a project or uses a project secret.
 	MoreProjects bool `json:"more_projects"`
+	// The projects this search read, newest first: the one `project_id` names, the credential's own with a
+	// project secret, or the newest the person can act on with a session. Empty when the person can read
+	// none. A project not listed here was not searched, so a match there is not in `results`.
+	SearchedProjectIds []ProjectID `json:"searched_project_ids"`
 }
 
 // GetResults returns the value of Results.
@@ -110731,6 +116341,11 @@ func (s *SearchResponse) GetMoreProjects() bool {
 	return s.MoreProjects
 }
 
+// GetSearchedProjectIds returns the value of SearchedProjectIds.
+func (s *SearchResponse) GetSearchedProjectIds() []ProjectID {
+	return s.SearchedProjectIds
+}
+
 // SetResults sets the value of Results.
 func (s *SearchResponse) SetResults(val []SearchResult) {
 	s.Results = val
@@ -110744,6 +116359,11 @@ func (s *SearchResponse) SetIncompleteTypes(val []SearchResultType) {
 // SetMoreProjects sets the value of MoreProjects.
 func (s *SearchResponse) SetMoreProjects(val bool) {
 	s.MoreProjects = val
+}
+
+// SetSearchedProjectIds sets the value of SearchedProjectIds.
+func (s *SearchResponse) SetSearchedProjectIds(val []ProjectID) {
+	s.SearchedProjectIds = val
 }
 
 func (*SearchResponse) searchRes() {}
@@ -110764,6 +116384,7 @@ type SearchResult struct {
 	//  - a schema: its `title`, else its `objectType`, else its `id`
 	//  - a flow definition: its name
 	//  - an identity provider connection: its `display_name`, else its `slug`
+	//  - an application: its `name`, else its `slug`
 	Title string `json:"title"`
 	// A second line that tells two titles apart, absent when there is nothing to add:
 	//
@@ -110771,6 +116392,7 @@ type SearchResult struct {
 	//  - a schema shown by its `title`: its `objectType`
 	//  - a flow definition: the purposes it handles
 	//  - an identity provider connection shown by its `display_name`: its `slug`
+	//  - an application shown by its `name`: its `slug`
 	Subtitle OptString `json:"subtitle"`
 }
 
@@ -110832,6 +116454,7 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 //   - `schema`: a user schema at its newest revision, matched on its `title` and its `objectType`
 //   - `flow_definition`: a flow definition at its newest revision, matched on its name
 //   - `idp`: an identity provider connection, matched on its `slug` and its `display_name`
+//   - `application`: an application, matched on its `slug` and its `name`
 //
 // Ref: #
 type SearchResultType string
@@ -110842,6 +116465,7 @@ const (
 	SearchResultTypeSchema         SearchResultType = "schema"
 	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
 	SearchResultTypeIdp            SearchResultType = "idp"
+	SearchResultTypeApplication    SearchResultType = "application"
 )
 
 // AllValues returns all SearchResultType values.
@@ -110852,6 +116476,7 @@ func (SearchResultType) AllValues() []SearchResultType {
 		SearchResultTypeSchema,
 		SearchResultTypeFlowDefinition,
 		SearchResultTypeIdp,
+		SearchResultTypeApplication,
 	}
 }
 
@@ -110867,6 +116492,8 @@ func (s SearchResultType) MarshalText() ([]byte, error) {
 	case SearchResultTypeFlowDefinition:
 		return []byte(s), nil
 	case SearchResultTypeIdp:
+		return []byte(s), nil
+	case SearchResultTypeApplication:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -110890,6 +116517,9 @@ func (s *SearchResultType) UnmarshalText(data []byte) error {
 		return nil
 	case SearchResultTypeIdp:
 		*s = SearchResultTypeIdp
+		return nil
+	case SearchResultTypeApplication:
+		*s = SearchResultTypeApplication
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111291,14 +116921,6 @@ func (s *SessProjectMismatch) SetMessage(val string) {
 func (s *SessProjectMismatch) SetDetails(val OptSessProjectMismatchDetails) {
 	s.Details = val
 }
-
-func (*SessProjectMismatch) getMyPasswordStateRes()  {}
-func (*SessProjectMismatch) getMyUserRes()           {}
-func (*SessProjectMismatch) getMyUserSchemaRes()     {}
-func (*SessProjectMismatch) listMyIdentityLinksRes() {}
-func (*SessProjectMismatch) listMyPasskeysRes()      {}
-func (*SessProjectMismatch) listMyProjectsRes()      {}
-func (*SessProjectMismatch) listMyTeamsRes()         {}
 
 // Additional error-specific context.
 type SessProjectMismatchDetails map[string]jx.Raw
@@ -112954,6 +118576,7 @@ func (*SetUserPasswordBadRequest) setUserPasswordRes() {}
 type SetUserPasswordErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        SetUserPasswordErrorResponseType
+	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
@@ -112982,6 +118605,7 @@ type SetUserPasswordErrorResponseType string
 
 // Possible values for SetUserPasswordErrorResponseType.
 const (
+	AuthScopeInsufficientSetUserPasswordErrorResponse       SetUserPasswordErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetUserPasswordErrorResponse            SetUserPasswordErrorResponseType = "auth.unauthorized"
 	EvtInvalidSetUserPasswordErrorResponse                  SetUserPasswordErrorResponseType = "evt.invalid"
 	InternalSetUserPasswordErrorResponse                    SetUserPasswordErrorResponseType = "internal"
@@ -113004,6 +118628,11 @@ const (
 	UserPasswordTooLongSetUserPasswordErrorResponse         SetUserPasswordErrorResponseType = "user.password_too_long"
 	UserPermissionDeniedSetUserPasswordErrorResponse        SetUserPasswordErrorResponseType = "user.permission_denied"
 )
+
+// IsAuthScopeInsufficient reports whether SetUserPasswordErrorResponse is AuthScopeInsufficient.
+func (s SetUserPasswordErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetUserPasswordErrorResponse
+}
 
 // IsAuthUnauthorized reports whether SetUserPasswordErrorResponse is AuthUnauthorized.
 func (s SetUserPasswordErrorResponse) IsAuthUnauthorized() bool {
@@ -113108,6 +118737,27 @@ func (s SetUserPasswordErrorResponse) IsUserPasswordTooLong() bool {
 // IsUserPermissionDenied reports whether SetUserPasswordErrorResponse is UserPermissionDenied.
 func (s SetUserPasswordErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedSetUserPasswordErrorResponse
+}
+
+// SetAuthScopeInsufficient sets SetUserPasswordErrorResponse to AuthScopeInsufficient.
+func (s *SetUserPasswordErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetUserPasswordErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetUserPasswordErrorResponse is AuthScopeInsufficient.
+func (s SetUserPasswordErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetUserPasswordErrorResponse(v AuthScopeInsufficient) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets SetUserPasswordErrorResponse to AuthUnauthorized.
@@ -113612,24 +119262,25 @@ func (s *SetUserPasswordRequest) SetPassword(val string) {
 // SetVariablesErrorResponse represents sum type.
 type SetVariablesErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                SetVariablesErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	EncKeyDecryptFailed EncKeyDecryptFailed
-	EncKeyNotFound      EncKeyNotFound
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	TknInvalid          TknInvalid
-	VarInvalidName      VarInvalidName
-	VarInvalidValue     VarInvalidValue
-	VarNoProjectID      VarNoProjectID
-	NotImplemented      NotImplemented
-	ProjNotFound        ProjNotFound
-	ReqInvalid          ReqInvalid
-	EncKeyUnknownAlg    EncKeyUnknownAlg
-	Unavailable         Unavailable
-	VarLimitExceeded    VarLimitExceeded
-	VarNotFound         VarNotFound
-	VarPermissionDenied VarPermissionDenied
+	Type                  SetVariablesErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EncKeyDecryptFailed   EncKeyDecryptFailed
+	EncKeyNotFound        EncKeyNotFound
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	TknInvalid            TknInvalid
+	VarInvalidName        VarInvalidName
+	VarInvalidValue       VarInvalidValue
+	VarNoProjectID        VarNoProjectID
+	NotImplemented        NotImplemented
+	ProjNotFound          ProjNotFound
+	ReqInvalid            ReqInvalid
+	EncKeyUnknownAlg      EncKeyUnknownAlg
+	Unavailable           Unavailable
+	VarLimitExceeded      VarLimitExceeded
+	VarNotFound           VarNotFound
+	VarPermissionDenied   VarPermissionDenied
 }
 
 // SetVariablesErrorResponseType is oneOf type of SetVariablesErrorResponse.
@@ -113637,24 +119288,30 @@ type SetVariablesErrorResponseType string
 
 // Possible values for SetVariablesErrorResponseType.
 const (
-	AuthUnauthorizedSetVariablesErrorResponse    SetVariablesErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedSetVariablesErrorResponse SetVariablesErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundSetVariablesErrorResponse      SetVariablesErrorResponseType = "enc_key.not_found"
-	EvtInvalidSetVariablesErrorResponse          SetVariablesErrorResponseType = "evt.invalid"
-	InternalSetVariablesErrorResponse            SetVariablesErrorResponseType = "internal"
-	TknInvalidSetVariablesErrorResponse          SetVariablesErrorResponseType = "tkn.invalid"
-	VarInvalidNameSetVariablesErrorResponse      SetVariablesErrorResponseType = "var.invalid_name"
-	VarInvalidValueSetVariablesErrorResponse     SetVariablesErrorResponseType = "var.invalid_value"
-	VarNoProjectIDSetVariablesErrorResponse      SetVariablesErrorResponseType = "var.no_project_id"
-	NotImplementedSetVariablesErrorResponse      SetVariablesErrorResponseType = "not_implemented"
-	ProjNotFoundSetVariablesErrorResponse        SetVariablesErrorResponseType = "proj.not_found"
-	ReqInvalidSetVariablesErrorResponse          SetVariablesErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgSetVariablesErrorResponse    SetVariablesErrorResponseType = "enc_key.unknown_alg"
-	UnavailableSetVariablesErrorResponse         SetVariablesErrorResponseType = "unavailable"
-	VarLimitExceededSetVariablesErrorResponse    SetVariablesErrorResponseType = "var.limit_exceeded"
-	VarNotFoundSetVariablesErrorResponse         SetVariablesErrorResponseType = "var.not_found"
-	VarPermissionDeniedSetVariablesErrorResponse SetVariablesErrorResponseType = "var.permission_denied"
+	AuthScopeInsufficientSetVariablesErrorResponse SetVariablesErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedSetVariablesErrorResponse      SetVariablesErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedSetVariablesErrorResponse   SetVariablesErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundSetVariablesErrorResponse        SetVariablesErrorResponseType = "enc_key.not_found"
+	EvtInvalidSetVariablesErrorResponse            SetVariablesErrorResponseType = "evt.invalid"
+	InternalSetVariablesErrorResponse              SetVariablesErrorResponseType = "internal"
+	TknInvalidSetVariablesErrorResponse            SetVariablesErrorResponseType = "tkn.invalid"
+	VarInvalidNameSetVariablesErrorResponse        SetVariablesErrorResponseType = "var.invalid_name"
+	VarInvalidValueSetVariablesErrorResponse       SetVariablesErrorResponseType = "var.invalid_value"
+	VarNoProjectIDSetVariablesErrorResponse        SetVariablesErrorResponseType = "var.no_project_id"
+	NotImplementedSetVariablesErrorResponse        SetVariablesErrorResponseType = "not_implemented"
+	ProjNotFoundSetVariablesErrorResponse          SetVariablesErrorResponseType = "proj.not_found"
+	ReqInvalidSetVariablesErrorResponse            SetVariablesErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgSetVariablesErrorResponse      SetVariablesErrorResponseType = "enc_key.unknown_alg"
+	UnavailableSetVariablesErrorResponse           SetVariablesErrorResponseType = "unavailable"
+	VarLimitExceededSetVariablesErrorResponse      SetVariablesErrorResponseType = "var.limit_exceeded"
+	VarNotFoundSetVariablesErrorResponse           SetVariablesErrorResponseType = "var.not_found"
+	VarPermissionDeniedSetVariablesErrorResponse   SetVariablesErrorResponseType = "var.permission_denied"
 )
+
+// IsAuthScopeInsufficient reports whether SetVariablesErrorResponse is AuthScopeInsufficient.
+func (s SetVariablesErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetVariablesErrorResponse
+}
 
 // IsAuthUnauthorized reports whether SetVariablesErrorResponse is AuthUnauthorized.
 func (s SetVariablesErrorResponse) IsAuthUnauthorized() bool {
@@ -113739,6 +119396,27 @@ func (s SetVariablesErrorResponse) IsVarNotFound() bool {
 // IsVarPermissionDenied reports whether SetVariablesErrorResponse is VarPermissionDenied.
 func (s SetVariablesErrorResponse) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedSetVariablesErrorResponse
+}
+
+// SetAuthScopeInsufficient sets SetVariablesErrorResponse to AuthScopeInsufficient.
+func (s *SetVariablesErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetVariablesErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetVariablesErrorResponse is AuthScopeInsufficient.
+func (s SetVariablesErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSetVariablesErrorResponse returns new SetVariablesErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetVariablesErrorResponse(v AuthScopeInsufficient) SetVariablesErrorResponse {
+	var s SetVariablesErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets SetVariablesErrorResponse to AuthUnauthorized.
@@ -118838,6 +124516,218 @@ func (s *TknInvalidTknidDetails) init() TknInvalidTknidDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type TknPatInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatInvalid) GetDetails() OptTknPatInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatInvalid) SetDetails(val OptTknPatInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatInvalidDetails map[string]jx.Raw
+
+func (s *TknPatInvalidDetails) init() TknPatInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatNotFound) GetDetails() OptTknPatNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatNotFound) SetDetails(val OptTknPatNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatNotFoundDetails map[string]jx.Raw
+
+func (s *TknPatNotFoundDetails) init() TknPatNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatOwnerNotPlatform struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatOwnerNotPlatformDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatOwnerNotPlatform) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatOwnerNotPlatform) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatOwnerNotPlatform) GetDetails() OptTknPatOwnerNotPlatformDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatOwnerNotPlatform) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatOwnerNotPlatform) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatOwnerNotPlatform) SetDetails(val OptTknPatOwnerNotPlatformDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatOwnerNotPlatformDetails map[string]jx.Raw
+
+func (s *TknPatOwnerNotPlatformDetails) init() TknPatOwnerNotPlatformDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatSignInRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatSignInRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatSignInRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatSignInRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatSignInRequired) GetDetails() OptTknPatSignInRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatSignInRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatSignInRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatSignInRequired) SetDetails(val OptTknPatSignInRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatSignInRequiredDetails map[string]jx.Raw
+
+func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Why the server refused the request for now. Each member names its error code; `req.rate_limited`
 // joins them when the server's own rate limits land. Retry after the number of seconds in the
 // `Retry-After` header.
@@ -118979,19 +124869,20 @@ func (*UpdateMyUserConflict) updateMyUserRes() {}
 // UpdateMyUserErrorResponse represents sum type.
 type UpdateMyUserErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                UpdateMyUserErrorResponseType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserAlreadyExists   UserAlreadyExists
-	UserConflict        UserConflict
-	UserInvalid         UserInvalid
-	UserNotFound        UserNotFound
+	Type                  UpdateMyUserErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserAlreadyExists     UserAlreadyExists
+	UserConflict          UserConflict
+	UserInvalid           UserInvalid
+	UserNotFound          UserNotFound
 }
 
 // UpdateMyUserErrorResponseType is oneOf type of UpdateMyUserErrorResponse.
@@ -118999,23 +124890,29 @@ type UpdateMyUserErrorResponseType string
 
 // Possible values for UpdateMyUserErrorResponseType.
 const (
-	AuthCsrfInvalidUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedUpdateMyUserErrorResponse    UpdateMyUserErrorResponseType = "auth.unauthorized"
-	EvtInvalidUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "evt.invalid"
-	InternalUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "internal"
-	NotImplementedUpdateMyUserErrorResponse      UpdateMyUserErrorResponseType = "not_implemented"
-	ReqInvalidUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "req.invalid"
-	SessProjectMismatchUpdateMyUserErrorResponse UpdateMyUserErrorResponseType = "sess.project_mismatch"
-	UnavailableUpdateMyUserErrorResponse         UpdateMyUserErrorResponseType = "unavailable"
-	UserAlreadyExistsUpdateMyUserErrorResponse   UpdateMyUserErrorResponseType = "user.already_exists"
-	UserConflictUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "user.conflict"
-	UserInvalidUpdateMyUserErrorResponse         UpdateMyUserErrorResponseType = "user.invalid"
-	UserNotFoundUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "user.not_found"
+	AuthCsrfInvalidUpdateMyUserErrorResponse       UpdateMyUserErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientUpdateMyUserErrorResponse UpdateMyUserErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedUpdateMyUserErrorResponse      UpdateMyUserErrorResponseType = "auth.unauthorized"
+	EvtInvalidUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "evt.invalid"
+	InternalUpdateMyUserErrorResponse              UpdateMyUserErrorResponseType = "internal"
+	NotImplementedUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "not_implemented"
+	ReqInvalidUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "req.invalid"
+	SessProjectMismatchUpdateMyUserErrorResponse   UpdateMyUserErrorResponseType = "sess.project_mismatch"
+	UnavailableUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "unavailable"
+	UserAlreadyExistsUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "user.already_exists"
+	UserConflictUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.conflict"
+	UserInvalidUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "user.invalid"
+	UserNotFoundUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.not_found"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyUserErrorResponse is AuthCsrfInvalid.
 func (s UpdateMyUserErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateMyUserErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether UpdateMyUserErrorResponse is AuthScopeInsufficient.
+func (s UpdateMyUserErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientUpdateMyUserErrorResponse
 }
 
 // IsAuthUnauthorized reports whether UpdateMyUserErrorResponse is AuthUnauthorized.
@@ -119091,6 +124988,27 @@ func (s UpdateMyUserErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidUpdateMyUserErrorResponse(v AuthCsrfInvalid) UpdateMyUserErrorResponse {
 	var s UpdateMyUserErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets UpdateMyUserErrorResponse to AuthScopeInsufficient.
+func (s *UpdateMyUserErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientUpdateMyUserErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if UpdateMyUserErrorResponse is AuthScopeInsufficient.
+func (s UpdateMyUserErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientUpdateMyUserErrorResponse returns new UpdateMyUserErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientUpdateMyUserErrorResponse(v AuthScopeInsufficient) UpdateMyUserErrorResponse {
+	var s UpdateMyUserErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 

@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -36,7 +36,8 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			h.EnsureServiceDB(t),
 			engine,
 			BuiltinSchemaBases(),
-			protection)
+			protection,
+			h.EnsureClientDirectory(t))
 	}
 	return h.flowService.value
 }

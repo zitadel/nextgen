@@ -6,7 +6,5 @@
 // registered dialect and [forEachDialect] loops them:
 //
 //	go test -tags postgres_integration ./internal/storage/stmttest/
-//	go test -tags spanner_integration ./internal/storage/stmttest/
 //	go test -tags sqlite_integration ./internal/storage/stmttest/
-//	go test -tags 'postgres_integration,spanner_integration,sqlite_integration' ./internal/storage/stmttest/
 package stmttest

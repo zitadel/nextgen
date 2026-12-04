@@ -110,11 +110,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release` is the one topic that mixes generated reads (list/get) with
-      // hand-written verbs (create/revoke) under one singular topic, so the
-      // "a write command exists iff the registry declares it" invariant does
-      // not hold for it — the hand-written release create lives in src/index.ts.
-      if (topic === "release") {
+      // `release` and `application` mix generated reads (list/get) with
+      // hand-written create under one singular topic, so the "a write command
+      // exists iff the registry declares it" invariant does not hold — those
+      // creates live in src/index.ts.
+      if (topic === "release" || topic === "application") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));

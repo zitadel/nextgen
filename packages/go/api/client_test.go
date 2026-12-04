@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -70,4 +71,36 @@ func TestNewCallsTheAPIUnderThePrefix(t *testing.T) {
 	_, err = c.GetLive(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "/api/v1/livez", path)
+}
+
+// A person's token without user.read is answered 403 auth.scope_insufficient
+// by listMyConsents, and the client reads that answer for what it is rather
+// than failing to decode it as another error.
+func TestListMyConsentsReadsAnInsufficientScope(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"code":"auth.scope_insufficient","message":"the token was not issued with user.read"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	c, err := api.New(srv.URL, bearer("a person's token"), api.WithClient(srv.Client()))
+	require.NoError(t, err)
+	res, err := c.ListMyConsents(t.Context(), api.ListMyConsentsParams{})
+	require.NoError(t, err)
+	forbidden, ok := res.(*api.ListMyConsentsForbidden)
+	require.True(t, ok, "a 403, read as such: %T", res)
+	assert.Equal(t, api.ErrorCode("auth.scope_insufficient"), forbidden.Code)
+}
+
+// bearer is a security source that holds one token.
+type bearer string
+
+func (b bearer) OAuth2(context.Context, api.OperationName) (api.OAuth2, error) {
+	return api.OAuth2{Token: string(b)}, nil
+}
+
+func (bearer) SessionCookie(context.Context, api.OperationName) (api.SessionCookie, error) {
+	return api.SessionCookie{}, nil
 }

@@ -107,13 +107,14 @@ describe("SvelteKitPatcher.plan", () => {
         "VITE_ZITADEL_PROJECT_ID" in op.entries,
     );
     expect(envOp?.entries).toMatchObject({ VITE_ZITADEL_PROJECT_ID: "proj-1" });
-    // baseOps adds AGENTS.md/README.md guidance edits to every plan; beyond
+    // baseOps adds the AGENTS.md/README.md guidance and .mcp.json edits to every plan; beyond
     // those the config edits are the env declarations and the dev script's port.
     expect(
       plan.ops
         .filter(
           (op): op is Extract<FileOp, { kind: "edit" }> =>
-            op.kind === "edit" && !["AGENTS.md", "README.md"].includes(String(op.path)),
+            op.kind === "edit" &&
+            !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
         )
         .map((op) => op.path),
     ).toEqual([["src/env.ts", "src/env.js"], "package.json"]);

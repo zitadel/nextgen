@@ -15,6 +15,7 @@
     postSignOutUrl,
     theme,
     onSignout,
+    onSessionError,
     ...rest
   }: ZitadelLogoutProps = $props();
 
@@ -48,9 +49,14 @@
     const signout = (event: Event): void => {
       withDetail(event, onSignout);
     };
+    const sessionError = (event: Event): void => {
+      withDetail(event, onSessionError);
+    };
     node.addEventListener('zitadel-signout', signout);
+    node.addEventListener('zitadel-session-error', sessionError);
     return () => {
       node.removeEventListener('zitadel-signout', signout);
+      node.removeEventListener('zitadel-session-error', sessionError);
     };
   });
 </script>

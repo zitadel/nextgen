@@ -3,7 +3,12 @@ description: Optional hints that narrow how the server resolves and starts a flo
 properties:
   login_name:
     type: string
-    description: Submits the identifier step automatically. Maps to the OIDC `login_hint`.
+    maxLength: 254
+    description: |
+      Pre-fills the identifier field until the user types one. It is never
+      submitted for the user: a link anyone can craft starts no identifier
+      lookup. An authorization request's `login_hint` takes its place. At
+      most 254 characters, as the flow's cookie carries it.
   team_id:
     type: string
     description: Scopes flow resolution to a team.
@@ -12,4 +17,7 @@ properties:
     description: Scopes to a specific user type, the `objectType` of a user schema.
   app_id:
     type: string
-    description: Scopes to a specific application.
+    description: |
+      Scopes to a specific application. A flow for an authorization
+      request (`auth_request_id`) is scoped to the request's application
+      instead, and to none for a client of no application.

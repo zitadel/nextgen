@@ -1,5 +1,6 @@
 get:
   operationId: getFlowStep
+  x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Get the current step of a flow
   description: |
@@ -17,15 +18,18 @@ get:
     new one. If this render resolves parked SSO state, it first returns the
     updated cookie; fetch the step again to obtain its puzzle.
 
-    Reuses the deployment sealed into `_zflow` at `createFlow`; it does not
-    re-resolve from `Origin`. If that release was revoked since the attempt
+    The browser sends the flow's cookie, `_zflow_{flow_id}`, which
+    `createFlow` or the last submit set. A request without it, or whose
+    cookie holds another flow, answers `404` with `flow.not_found`.
+
+    Reuses the deployment sealed into the flow's cookie at `createFlow`; it
+    does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
   tags:
     - Flows
   security: []
   parameters:
     - $ref: ../../../components/parameters/flow-id.yaml
-    - $ref: ../../../components/parameters/flow-cookie.yaml
   responses:
     '200':
       description: |

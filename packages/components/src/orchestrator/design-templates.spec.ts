@@ -523,7 +523,7 @@ describe("the consent step's summary in the shipped designs", () => {
         ["Read users", true],
         ["user.delete", false],
       ]);
-      expect(summary.getAttribute("read-only-label")).toBe(en["consent.preset.read_only"]);
+      expect(summary.getAttribute("view-label")).toBe(en["consent.access.read"]);
       expect(summary.getAttribute("client-label")).toBe(en["consent.client"]);
       expect(summary.getAttribute("no-scopes-label")).toBe(en["consent.no_scopes"]);
       const accept = doc.content.querySelector('zl-button[action="accept"]')!;

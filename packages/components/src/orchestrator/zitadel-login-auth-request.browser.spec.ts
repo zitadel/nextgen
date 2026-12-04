@@ -75,10 +75,9 @@ describe("<zitadel-login> consent step (chromium)", () => {
     await expect.element(page.getByTestId("zitadel-action-accept-button")).toBeEnabled();
   });
 
-  // The choice is closed: one line of what is granted, and the button that
-  // opens it. However many scopes are asked for, the answers follow it, and
-  // the refusal is as reachable as the yes.
-  it("leaves both answers right after what is granted, the refusal as reachable as the yes", async ({
+  // The sections are closed: a line each, however many scopes are asked
+  // for. The answers follow them, and the refusal is as reachable as the yes.
+  it("leaves both answers right after the sections, the refusal as reachable as the yes", async ({
     mock,
   }) => {
     mount(mock);
@@ -91,13 +90,19 @@ describe("<zitadel-login> consent step (chromium)", () => {
     const summary = login.shadowRoot!.querySelector<ZlConsent>("zl-consent")!;
     await vi.waitFor(() => expect(login.shadowRoot?.activeElement).toBe(summary));
 
+    // The sections come first, each a checkbox and the button that opens
+    // it, so a visitor passes what is asked on the way to allow.
     await userEvent.tab();
     await vi.waitFor(() =>
-      expect(summary.shadowRoot?.activeElement?.getAttribute("data-testid")).toBe(
-        "zitadel-consent-change",
+      expect(summary.shadowRoot?.activeElement?.getAttribute("data-testid")).toMatch(
+        /^zitadel-consent-access-/,
       ),
     );
-    await userEvent.tab();
+    // A closed section's scopes are hidden, so they are no stops.
+    const controls = summary.shadowRoot!.querySelectorAll(
+      ".zr-consent__section-head input, .zr-consent__section-head button, .zr-consent__offline input",
+    ).length;
+    for (let stop = 0; stop < controls; stop += 1) await userEvent.tab();
     await vi.waitFor(() =>
       expect(login.shadowRoot?.activeElement?.getAttribute("action")).toBe("accept"),
     );

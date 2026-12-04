@@ -1,5 +1,6 @@
 post:
   operationId: submitFlowStep
+  x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Submit a flow step
   description: |
@@ -9,9 +10,11 @@ post:
     The flow endpoints are the runtime calls the login component
     (`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 
-    The response sets an updated encrypted `HttpOnly` cookie (`_zflow`)
-    with the new flow state. The server is stateless: all orchestration
-    state is carried in this cookie between requests.
+    The browser sends the flow's encrypted `HttpOnly` cookie,
+    `_zflow_{flow_id}`, and the response sets it again with the new flow
+    state. The server is stateless: all orchestration state is carried in
+    this cookie between requests. A request without it answers `401` with
+    `flow.cookie_invalid`.
 
     Sign-up additionally requires a single-use `gate_proofs.signup_pow`
     solution for `step.gates.signup_pow`: a password sign-up (`create_user`)
@@ -25,7 +28,9 @@ post:
     **Important:** The `id` in the response may differ from the `id` used in
     the request. This happens when a flow pivots (pushes a new flow onto the
     stack) or when a stacked flow completes (auto-pops to the parent flow).
-    Always use the `id` from the latest response for the next request.
+    Always use the `id` from the latest response for the next request: the
+    cookie moves with it, to `_zflow_{id}`, and the response deletes the
+    one under the old `id`.
 
     ## Flow completion
 
@@ -48,7 +53,7 @@ post:
     `sso_providers` returns the server-emitted `sso-redirect` step, whose
     `redirect_url` the frontend navigates to.
 
-    - The flow state does not change, but `_zflow` is re-sealed like on
+    - The flow state does not change, but its cookie is re-sealed like on
       every response, so its ten-minute window restarts at this submission;
       the external sign-in and the return must complete within it.
     - A second `Set-Cookie` line carries the browser-binding cookie the
@@ -64,15 +69,14 @@ post:
     reference with no variable behind it, re-renders the step with
     `error.sso_unavailable`.
 
-    Reuses the deployment sealed into `_zflow` at `createFlow`; it does not
-    re-resolve from `Origin`. If that release was revoked since the attempt
+    Reuses the deployment sealed into the flow's cookie at `createFlow`; it
+    does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
   tags:
     - Flows
   security: []
   parameters:
     - $ref: ../../../components/parameters/flow-id.yaml
-    - $ref: ../../../components/parameters/flow-cookie.yaml
     - name: Origin
       in: header
       required: false

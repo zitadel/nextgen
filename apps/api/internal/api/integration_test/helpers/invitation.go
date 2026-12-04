@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -16,7 +16,7 @@ func (h *Harness) EnsureInvitationService(t testing.TB) *service.InvitationServi
 
 	if h.invitationService.value == nil {
 		db := h.EnsureServiceDB(t)
-		platformID := h.EnsurePlatformProject(t).ID
+		platformID := h.platformProjectID(t)
 		h.invitationService.value = service.NewInvitationService(
 			db,
 			h.EnsureKeyService(t),

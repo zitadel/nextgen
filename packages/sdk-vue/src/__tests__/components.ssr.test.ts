@@ -1,6 +1,19 @@
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
+import {
+  type ZitadelWidgetName,
+  widgetNames,
+  widgetTags,
+  ZITADEL_LOGIN_EVENT_HANDLERS,
+  ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_SESSION_EVENT_HANDLERS,
+} from "@zitadel/sdk-core/types";
+
+import {
+  describeServerRenderCases,
+  describeServerStandardAttributes,
+} from "@zitadel/client-sdk-contract/server-render";
 
 import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
@@ -8,43 +21,99 @@ import ZitadelSession from "../components/ZitadelSession";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
+/**
+ * Renders a widget on the server, as a Vue SSR app does, and reads the attributes of its
+ * element from the HTML.
+ *
+ * The node project has no DOM, so the markup is parsed with a pattern over the first opening
+ * tag rather than by the browser. This is what the browser parses before hydration, so the
+ * widget must be fully configured by these attributes alone.
+ *
+ * @param tag - The custom element tag to read the attributes of.
+ * @param component - The Vue wrapper to render.
+ * @param props - The props to render the wrapper with.
+ * @returns The attributes of the first `<tag>`, keyed by lower-cased name.
+ * @throws When the server HTML holds no `<tag>`.
+ */
+async function serverAttributes(
+  tag: string,
+  component: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
+  props: Readonly<Record<string, unknown>>,
+): Promise<Record<string, string>> {
+  const html = await renderToString(
+    createSSRApp({
+      render: () => {
+        return h(component as typeof ZitadelLogin, { ...props });
+      },
+    }),
+  );
+  const open = new RegExp(`<${tag}(\\s[^>]*)?>`).exec(html);
+  expect(open, `<${tag}> missing from server HTML`).not.toBeNull();
+  return Object.fromEntries(
+    [...(open?.[1] ?? "").matchAll(/([^\s=]+)(?:="([^"]*)")?/g)].map((m) => {
+      return [m[1]?.toLowerCase(), m[2] ?? ""];
+    }),
+  );
+}
+
+/**
+ * Renders one widget by its name on the server and reads its element's attributes.
+ *
+ * @param widget - The name of the widget to render.
+ * @param props - The props to render the wrapper with.
+ * @returns The attributes on the widget's element in the markup a server would send.
+ */
+async function renderAttributes(
+  widget: ZitadelWidgetName,
+  props: Readonly<Record<string, unknown>>,
+): Promise<Record<string, string>> {
+  return serverAttributes(
+    widgetTags[widget],
+    {
+      login: ZitadelLogin,
+      logout: ZitadelLogout,
+      session: ZitadelSession,
+    }[widget],
+    props,
+  );
+}
+
+describeServerRenderCases("vue", renderAttributes);
+
+describe("properties and callbacks stay out of the server markup", () => {
+  const handlers = {
+    login: ZITADEL_LOGIN_EVENT_HANDLERS,
+    logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    session: ZITADEL_SESSION_EVENT_HANDLERS,
+  };
+
+  it.each(widgetNames)(
+    "writes no property and no callback of the %s widget as an attribute",
+    async (widget) => {
+      const callbacks = Object.values(handlers[widget]);
+      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const attributes = await renderAttributes(widget, {
+        project: { projectId: "p1", proxyPath: "/px" },
+        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...Object.fromEntries(
+          callbacks.map((name) => {
+            return [name, () => undefined];
+          }),
+        ),
+      });
+
+      for (const name of [...properties, ...callbacks]) {
+        expect(attributes).not.toHaveProperty(name.toLowerCase());
+      }
+      expect(Object.values(attributes).join(" ")).not.toContain("object Object");
+      expect(Object.values(attributes).join(" ")).not.toContain("function");
+    },
+  );
+});
+
+describeServerStandardAttributes(renderAttributes);
+
 describe("server-rendered widget config, framework specifics", () => {
-  it.each([
-    [
-      "ZitadelLogin",
-      ZitadelLogin,
-      {
-        project,
-        variant: "page",
-        theme: "dark",
-        lang: "de",
-      },
-      ['variant="page"', 'theme="dark"', 'lang="de"'],
-    ],
-    ["ZitadelLogout", ZitadelLogout, { project, theme: "dark" }, ['theme="dark"']],
-    [
-      "ZitadelSession",
-      ZitadelSession,
-      {
-        project,
-        variant: "page",
-        theme: "dark",
-        heading: "Hi",
-        logoutLabel: "Bye",
-      },
-      ['variant="page"', 'theme="dark"', 'heading="Hi"', 'logout-label="Bye"'],
-    ],
-  ] as const)("%s", async (_name, component, props, expected) => {
-    const html = await renderToString(
-      createSSRApp({ render: () => h(component as typeof ZitadelLogin, props) }),
-    );
-
-    for (const attribute of expected) {
-      expect(html).toContain(attribute);
-    }
-    expect(html).not.toContain("^");
-  });
-
   it.each([
     [
       "ZitadelLogin",

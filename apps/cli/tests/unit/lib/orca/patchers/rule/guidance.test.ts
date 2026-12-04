@@ -117,6 +117,17 @@ describe("guidance content", () => {
     expect(agents).toContain("Never edit `.zitadel/state.json`");
   });
 
+  it("tells agents which MCP endpoint .mcp.json connects them to", () => {
+    expect(agentsGuidanceSection(ctx)).toContain(
+      "`.mcp.json`, as the server `zitadel`: the server's endpoint http://localhost:8080/api/v1/mcp",
+    );
+  });
+
+  it("names no MCP endpoint for a server that has none", () => {
+    const mockCtx = { ...ctx, server: "mock" } as PatchContext;
+    expect(agentsGuidanceSection(mockCtx)).not.toContain(".mcp.json");
+  });
+
   it("gives the README the human journey with pinned CLI commands", () => {
     const readme = readmeGuidanceSection(ctx);
     expect(readme).toContain("from a second terminal in this directory");
@@ -141,16 +152,14 @@ describe("guidance content", () => {
   });
 
   it("tells each framework how its own chrome reads session state", () => {
-    // Next: the client helper (works on any page), plus the server-side
     // getAuth(), which the every-route matcher lets read the session anywhere.
     const agents = agentsGuidanceSection(ctx);
-    expect(agents).toContain("@zitadel/sdk-next/session");
+    expect(agents).toContain("`useSession()` hook from `@zitadel/sdk-next/components`");
+    expect(agents).toContain("`getAuth()` from `@zitadel/sdk-next/server`");
     expect(agents).toContain("`matcher` covers every route");
     expect(agents).toContain("no-store");
-    expect(agents).toContain("401/auth.unauthorized");
-    expect(agents).toContain("403/sess.project_mismatch");
-    expect(agents).toContain("404/sess.not_found");
-    expect(agents).toContain("non-empty `user_id`");
+    expect(agents).toContain("`error` is unknown, never signed-out");
+    expect(agents).not.toContain("@zitadel/sdk-next/session");
     // The read names the app's project, so another project's session on the
     // same host never reads as signed in.
     expect(agents).toContain("NEXT_PUBLIC_ZITADEL_PROJECT_ID");
@@ -170,27 +179,137 @@ describe("guidance content", () => {
       framework: { id: "react", devPort: 5173, url: "http://localhost:5173" },
     } as PatchContext;
     const reactAgents = agentsGuidanceSection(reactCtx);
-    expect(reactAgents).toContain("`useSession({ project })` hook from `@zitadel/sdk-react`");
+    expect(reactAgents).toContain("`useSession()` hook from `@zitadel/sdk-react`");
     expect(reactAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
     expect(reactAgents).toContain("`error` is unknown, never signed-out");
     expect(reactAgents).not.toContain("@zitadel/sdk-next/session");
     expect(reactAgents).not.toContain("useAuth()");
 
-    // Other SPA frameworks: no framework helper exists yet, so the guidance
-    // names the raw proxy read instead of a package that would not resolve.
     const vueCtx = {
       ...ctx,
       framework: { id: "vue", devPort: 5173, url: "http://localhost:5173" },
     } as PatchContext;
     const vueAgents = agentsGuidanceSection(vueCtx);
-    expect(vueAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
-    expect(vueAgents).toContain('cache: "no-store"');
-    expect(vueAgents).toContain("401/auth.unauthorized");
-    expect(vueAgents).toContain("403/sess.project_mismatch");
-    expect(vueAgents).toContain("404/sess.not_found");
-    expect(vueAgents).toContain("unknown/error, never signed-out");
+    expect(vueAgents).toContain("`useSession()` hook from `@zitadel/sdk-vue`");
     expect(vueAgents).not.toContain("@zitadel/sdk-next/session");
-    expect(vueAgents).not.toContain("useSession");
+
+    const rawCtx = {
+      ...ctx,
+      framework: { id: "unknown-spa", devPort: 5173, url: "http://localhost:5173" },
+    } as PatchContext;
+    const rawAgents = agentsGuidanceSection(rawCtx);
+    expect(rawAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
+    expect(rawAgents).toContain('cache: "no-store"');
+    expect(rawAgents).toContain("401/auth.unauthorized");
+    expect(rawAgents).toContain("403/sess.project_mismatch");
+    expect(rawAgents).toContain("404/sess.not_found");
+    expect(rawAgents).toContain("unknown/error, never signed-out");
+    expect(rawAgents).not.toContain("@zitadel/sdk-next/session");
+    expect(rawAgents).not.toContain("useSession");
+  });
+
+  const hookFrameworks: ReadonlyArray<readonly [string, string, string]> = [
+    ["react", "useSession", "@zitadel/sdk-react"],
+    ["vue", "useSession", "@zitadel/sdk-vue"],
+    ["svelte", "zitadelSession", "@zitadel/sdk-svelte"],
+    ["solid", "createSession", "@zitadel/sdk-solid"],
+    ["angular", "injectSession", "@zitadel/sdk-angular"],
+    ["qwik", "useSession", "@zitadel/sdk-qwik"],
+    ["tanstack-start", "useSession", "@zitadel/sdk-tanstack-start/components"],
+    ["sveltekit", "zitadelSession", "@zitadel/sdk-sveltekit/components"],
+    ["solid-start", "createSession", "@zitadel/sdk-solid-start/components"],
+    ["qwik-router", "useSession", "@zitadel/sdk-qwik-router/components"],
+    ["next", "useSession", "@zitadel/sdk-next/components"],
+  ];
+
+  /**
+   * The agent guidance for a scaffold of the given framework.
+   *
+   * @param id - The framework id.
+   * @returns The `AGENTS.md` section setup writes for it.
+   */
+  const agentsFor = (id: string): string => {
+    return agentsGuidanceSection({
+      ...ctx,
+      framework: { id, devPort: 5173, url: "http://localhost:5173" },
+    } as PatchContext);
+  };
+
+  it.each(hookFrameworks)("names %s's session hook with no arguments", (id, hook, pkg) => {
+    expect(agentsFor(id)).toContain(`\`${hook}()\` hook from \`${pkg}\``);
+  });
+
+  it.each(hookFrameworks)("never tells %s to pass the hook options", (id, hook) => {
+    const agents = agentsFor(id);
+    expect(agents).not.toContain(`${hook}({`);
+    expect(agents).not.toContain("({ project })");
+    expect(agents.replaceAll("configureZitadel({ projectId", "")).not.toContain("({ projectId");
+  });
+
+  it.each(hookFrameworks)("tells %s what the hook reports before configureZitadel runs", (id) => {
+    expect(agentsFor(id)).toContain(
+      "reports `error` with `error.code` `session.no_project`, and it reads again by itself the moment `configureZitadel()` runs",
+    );
+  });
+
+  it.each(hookFrameworks)("sends %s's route guards to the store, not the hook", (id) => {
+    const agents = agentsFor(id);
+    expect(agents).toContain(
+      "A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.",
+    );
+    expect(agents).not.toContain("route guards) reads session state");
+  });
+
+  it.each(hookFrameworks)(
+    "tells %s that sign-out needs no refresh but an in-page sign-in does",
+    (id) => {
+      const agents = agentsFor(id);
+      expect(agents).toContain("after a sign-out widget's `zitadel-signout` event");
+      expect(agents).toContain("call the hook's `refresh()` once that exchange is done");
+      expect(agents).not.toContain("from the sign-out callback");
+    },
+  );
+
+  it.each([
+    ["react", "The scaffolded `src/App.tsx` calls it at module scope"],
+    ["vue", "The scaffolded `src/App.vue` calls it in its `<script setup>`"],
+    ["svelte", "The scaffolded `src/App.svelte` calls it in its `<script>`"],
+    ["solid", "The scaffolded `src/App.tsx` calls it at module scope"],
+    ["angular", "The scaffolded root component `src/app/app.ts` calls it when it is created"],
+    ["qwik", "The scaffolded `src/app.tsx` calls it at module scope"],
+  ])("tells %s its root component already configures the SDK", (id, sentence) => {
+    expect(agentsFor(id)).toContain(sentence);
+  });
+
+  it.each([
+    [
+      "tanstack-start",
+      '`configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-tanstack-start/client` at module scope of a module that every page loads',
+    ],
+    [
+      "sveltekit",
+      '`configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-sveltekit/client` at module scope of a module that every page loads',
+    ],
+    [
+      "solid-start",
+      '`configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-solid-start/client` at module scope of a module that every page loads',
+    ],
+    [
+      "qwik-router",
+      'in the component that renders the header, call `configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" })` from `@zitadel/sdk-qwik-router/client` inside `useVisibleTask$(() => { ... }, { strategy: "document-ready" })`',
+    ],
+    [
+      "next",
+      '`configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "", proxyPath: "/__nextgen" })` from `@zitadel/sdk-next/components` at module scope of a client module that every page loads (for example the client component that renders the header)',
+    ],
+  ])("tells %s to configure the SDK on every page the hook is used", (id, sentence) => {
+    expect(agentsFor(id)).toContain(sentence);
+  });
+
+  it("tells solid-start to load the hook's component client-only", () => {
+    expect(agentsFor("solid-start")).toContain(
+      "Load the component that calls `createSession()` with `clientOnly`",
+    );
   });
 
   it("describes the emitted posture in the presentation paragraph (ADR 044)", () => {

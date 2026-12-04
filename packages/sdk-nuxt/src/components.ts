@@ -49,4 +49,41 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
+} from "@zitadel/sdk-vue";
+
+/**
+ * The session read of `@zitadel/sdk-vue`, re-exported by name: the hook that tells a component whether someone is
+ * signed in, and who, plus the helpers and types that go with it. They read the session in the browser only.
+ *
+ * @example
+ * ```tsx
+ * import { useSession } from "@zitadel/sdk-nuxt/components";
+ * ```
+ */
+export { sessionStore, useSession } from "@zitadel/sdk-vue";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-vue";
+
+/**
+ * The signed-in user read of `@zitadel/sdk-vue`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { useUser } from "@zitadel/sdk-nuxt/components";
+ * ```
+ */
+export { useUser, userStore } from "@zitadel/sdk-vue";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-vue";

@@ -97,6 +97,14 @@ const Base = defineComponent({
       type: Function as PropType<ZitadelLogoutHandlers["onSignout"]>,
       default: undefined,
     },
+    /**
+     * The callback that runs with the {@link ZitadelSessionErrorDetail} when loading the session or
+     * signing out fails with something other than the backend's no-session answer.
+     */
+    onSessionError: {
+      type: Function as PropType<ZitadelLogoutHandlers["onSessionError"]>,
+      default: undefined,
+    },
   },
   setup(props, { attrs, expose }) {
     // Template ref to the rendered Lit element. Exposed so a consumer's
@@ -127,8 +135,8 @@ const Base = defineComponent({
         "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         url: props.project?.url,
         "publishable-key": props.project?.publishableKey,
-        projectId: props.projectId,
-        proxyPath: proxyPathAttr(props.proxyPath),
+        projectId: props.project?.projectId ?? props.projectId,
+        proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         "post-sign-out-url": props.postSignOutUrl || undefined,
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
@@ -141,6 +149,8 @@ const Base = defineComponent({
         // return value.
         onZitadelSignout: (event: Event) =>
           withDetail(event, handlerFor("onSignout", props.onSignout)),
+        onZitadelSessionError: (event: Event) =>
+          withDetail(event, handlerFor("onSessionError", props.onSessionError)),
       });
     };
   },

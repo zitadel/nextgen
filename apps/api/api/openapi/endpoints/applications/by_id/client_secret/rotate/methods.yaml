@@ -1,0 +1,122 @@
+post:
+  operationId: rotateApplicationClientSecret
+  x-zitadel-destructive: true
+  x-zitadel-returns-secret: true
+  x-zitadel-agent-note: Ask the user which `previous_secrets` to send. `revoke` is for a secret that leaked, and stops sign-in until every app has the new secret; `keep_one_day` replaces a secret without signing anyone out.
+  summary: Rotate a client secret
+  description: |
+    Replaces the secret of one confidential client of an application and
+    returns the new secret once. Name the client by its slug in `client`;
+    the application's `definition.clients` lists them, as
+    `getApplication` (`GET /applications/{application_id}`) returns it.
+
+    `previous_secrets` says what becomes of the secrets the client holds
+    now:
+
+    - `revoke` ends them at once. Use it for a secret that leaked: from this
+      call on, only the new secret authenticates the client. Every app that
+      still sends an old one fails to sign its users in until it has the
+      new secret, so update it right after the call.
+    - `keep_one_day` keeps them working for 24 hours beside the new secret.
+      Use it to replace a secret on a schedule: update every app that sends
+      the secret, and the old one ends by itself. A later call with
+      `revoke` ends it sooner.
+
+    The answer's `previous_secrets_end_at` says when the old secrets stop
+    working. The server stores only the new secret's hash, so no later read
+    returns it: store it where you keep secrets before you close the answer.
+    Each call replaces the secret again, so a retry after a lost answer
+    issues another new secret; the one the lost answer held stops working
+    as `previous_secrets` says.
+
+    The call records an `application.client_secret.rotated` event, which
+    names who rotated the secret, the client, and when its previous secrets
+    end.
+
+    An application a release declares keeps its client's secret in a
+    variable, so the call refuses it with `app.declared`: set a new value
+    with `setVariables` (`PATCH /variables`) and deploy. A public client
+    holds no secret and is refused with `app.invalid`. The application is
+    looked up in the project in `project_id`.
+  tags:
+    - Applications
+  security:
+    - oauth2:
+        - application.write
+  parameters:
+    - $ref: ../../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../../components/parameters/application-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: rotate-client-secret-request.yaml
+        examples:
+          planned:
+            summary: Replace a secret without signing anyone out
+            value:
+              client: web
+              previous_secrets: keep_one_day
+          leaked:
+            summary: End a secret that leaked
+            value:
+              client: web
+              previous_secrets: revoke
+  responses:
+    '200':
+      description: |
+        The client's new secret, shown only in this answer, and when its
+        previous secrets stop working.
+      content:
+        application/json:
+          schema:
+            $ref: rotate-client-secret-response.yaml
+          examples:
+            planned:
+              summary: A secret replaced with a day's overlap
+              value:
+                client_secret:
+                  client: web
+                  client_id: client_01KWH3B72K7M7F0N9WD3P2E4YP
+                  secret: sk_client_9Rt4nWq2vX7kL3mB8zY5hJ6fD1sA0eC4
+                previous_secrets_end_at: '2026-12-03T09:14:00Z'
+    '400':
+      description: |
+        The body is not valid, or the client is public and holds no secret
+        (`app.invalid`).
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '404':
+      description: |
+        No application with this ID exists in the project (`app.not_found`),
+        or none of its clients has the slug in `client`
+        (`app.client_not_found`).
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '409':
+      description: |
+        A release declares the application (`app.declared`). Set a new value
+        for the variable its client's `secret` names, then deploy.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    default:
+      $ref: rotateApplicationClientSecret-error-response.yaml
