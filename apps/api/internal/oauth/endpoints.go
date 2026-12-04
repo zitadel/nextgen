@@ -30,6 +30,10 @@ const (
 	EndSessionPath = "/end_session"
 )
 
+// opEndpointPaths are the paths of the endpoints opEndpoints routes, which
+// Mount gives patterns of their own.
+var opEndpointPaths = []string{AuthorizePath, TokenPath, RevokePath, JWKSPath, UserinfoPath, EndSessionPath}
+
 // opEndpoints are the routes the OP handler registers, relative to the
 // tenant, so that "/oauth/{project_id}/token" is that project's token
 // endpoint. An endpoint left nil is not routed.
