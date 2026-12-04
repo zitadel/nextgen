@@ -347,15 +347,6 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		assert.Empty(t, f.stmts.operators, "no operator is asked about")
 	})
 
-	t.Run("a pinned ordinary project is not reserved", func(t *testing.T) {
-		t.Parallel()
-		// platform.project_id names an ordinary project, a self-hoster's only
-		// one: an editor keeps writing its origins, deployments and the rest.
-		asked, err := gate(t, customer, customer, originAccess, opWrite, true)
-		assert.NoError(t, err)
-		assert.Equal(t, []string{editor}, asked)
-	})
-
 	t.Run("a deployment without a platform project asks nothing more", func(t *testing.T) {
 		t.Parallel()
 		asked, err := gate(t, "", domain.PlatformProjectID, originAccess, opWrite, true)

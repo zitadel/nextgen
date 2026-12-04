@@ -161,7 +161,8 @@ func eventToAPIFor(e *domain.Event, clientVisible bool) (*api.Event, error) {
 }
 
 // withoutRequestClient is e with the IP and user agent dropped from its
-// metadata's client, every other key kept as stored.
+// metadata's client, and the name and version an MCP client gave from its
+// metadata's mcp, every other key kept as stored.
 func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
 	if len(e.Metadata) == 0 {
 		return e, nil
@@ -170,24 +171,16 @@ func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
 	if err := json.Unmarshal(e.Metadata, &metadata); err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to decode event metadata")
 	}
-	raw, ok := metadata["client"]
-	if !ok {
+	_, hasClient := metadata["client"]
+	_, hasMCP := metadata["mcp"]
+	if !hasClient && !hasMCP {
 		return e, nil
 	}
-	var client map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &client); err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to decode event metadata")
+	if err := dropKeys(metadata, "client", "ip", "user_agent"); err != nil {
+		return nil, err
 	}
-	delete(client, "ip")
-	delete(client, "user_agent")
-	if len(client) == 0 {
-		delete(metadata, "client")
-	} else {
-		encodedClient, err := json.Marshal(client)
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to encode event metadata")
-		}
-		metadata["client"] = encodedClient
+	if err := dropKeys(metadata, "mcp", "client_name", "client_version"); err != nil {
+		return nil, err
 	}
 	encoded, err := json.Marshal(metadata)
 	if err != nil {
@@ -196,6 +189,32 @@ func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
 	redacted := *e
 	redacted.Metadata = encoded
 	return &redacted, nil
+}
+
+// dropKeys removes keys from the object metadata holds under name, and the
+// object itself when nothing is left in it.
+func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) error {
+	raw, ok := metadata[name]
+	if !ok {
+		return nil
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to decode event metadata")
+	}
+	for _, key := range keys {
+		delete(object, key)
+	}
+	if len(object) == 0 {
+		delete(metadata, name)
+		return nil
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to encode event metadata")
+	}
+	metadata[name] = encoded
+	return nil
 }
 
 // eventsPlatformOperator is the events gate's question about a project nobody

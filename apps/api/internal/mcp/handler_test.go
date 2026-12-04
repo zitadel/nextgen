@@ -19,8 +19,12 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 )
 
 const (
@@ -99,6 +103,13 @@ func byScope(allows func(scope string) bool) func(string, []string) bool {
 // scopes allows says; userReader carries user.read and nothing else.
 func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) endpoint {
 	t.Helper()
+	return newEndpointBehind(t, allows, api, func(next http.Handler) http.Handler { return next })
+}
+
+// newEndpointBehind serves the endpoint behind a middleware of the server's,
+// such as the one that starts a request's server span.
+func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAPI, middleware func(http.Handler) http.Handler) endpoint {
+	t.Helper()
 	handler, err := New(Config{
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
@@ -122,7 +133,7 @@ func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) end
 		},
 	})
 	require.NoError(t, err)
-	server := httptest.NewServer(handler)
+	server := httptest.NewServer(middleware(handler))
 	t.Cleanup(server.Close)
 	return endpoint{url: server.URL, api: api}
 }
@@ -229,6 +240,69 @@ func (e endpoint) post(t *testing.T, token, version, body string) *http.Response
 }
 
 const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+// The request's server span says which JSON-RPC method it carried, so a
+// tool call can be told apart from a list on the same route; a method the
+// specification does not name is _OTHER, so a client cannot fill a metric
+// grouped by it.
+func TestEndpointNamesTheMethodOnTheServerSpan(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ body, method string }{
+		{listTools, "tools/list"},
+		{`{"jsonrpc":"2.0","id":1,"method":"tools/made-up"}`, otherMethod},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			t.Parallel()
+			recorder := tracetest.NewSpanRecorder()
+			provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+			e := newEndpointBehind(t, readScopes, &fakeAPI{status: http.StatusOK}, middleware.WithServerSpan(provider))
+
+			res := e.post(t, testSecret, "2025-06-18", tc.body)
+			_, _ = io.Copy(io.Discard, res.Body)
+			_ = res.Body.Close()
+
+			spans := recorder.Ended()
+			require.Len(t, spans, 1)
+			assert.Contains(t, spans[0].Attributes(), attribute.String(methodNameKey, tc.method))
+		})
+	}
+}
+
+// The endpoint offers no list-changed notification, so a client has nothing
+// to hold a subscriptions/listen stream open for, and one it opens anyway is
+// acknowledged and closed at once instead of holding the request until the
+// server's write timeout.
+func TestEndpointHoldsNoListenStreamOpen(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, testSecret, "2025-06-18",
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), "listChanged")
+	assert.Contains(t, string(body), `"tools":{}`)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.url, strings.NewReader(
+		`{"jsonrpc":"2.0","id":2,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true,"resourcesListChanged":true},`+
+			`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set(protocolVersionHeader, "2026-07-28")
+	req.Header.Set("Mcp-Method", "subscriptions/listen")
+	req.Header.Set("Authorization", "Bearer "+testSecret)
+	listen, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { _ = listen.Body.Close() }()
+	stream, err := io.ReadAll(listen.Body)
+	require.NoError(t, err, "the stream ends on its own")
+	assert.Contains(t, string(stream), "notifications/subscriptions/acknowledged")
+	assert.NotContains(t, string(stream), "toolsListChanged")
+}
 
 func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 	t.Parallel()

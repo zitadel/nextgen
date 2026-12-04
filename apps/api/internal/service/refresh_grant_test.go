@@ -335,6 +335,84 @@ func TestRefreshService_Refresh(t *testing.T) {
 	}
 }
 
+// A client revokes one of its grant's tokens (RFC 7009): any token of the
+// grant ends it, current or replaced, and the event says the client asked.
+// A token that is not the grant's ends nothing and is no error.
+func TestRefreshService_Revoke(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	tests := []struct {
+		name                         string
+		change                       func(f *refreshFixture)
+		grantErr, deleteErr, emitErr error
+		wantEnded                    bool
+		wantErr                      error
+	}{
+		{name: "current_token", wantEnded: true},
+		{name: "replaced_token", change: func(f *refreshFixture) { f.current.TokenID = "tkn_older" }, wantEnded: true},
+		{name: "expired_grant", change: func(f *refreshFixture) { f.grant.ExpiresAt = time.Now().Add(-time.Hour) }, wantEnded: true},
+		{name: "grant_gone", grantErr: database.NewNoRowFoundError(nil)},
+		{name: "token_of_another_client", change: func(f *refreshFixture) { f.current.ClientID = "other" }},
+		{name: "token_of_another_user", change: func(f *refreshFixture) { f.current.UserID = "user_2" }},
+		{name: "token_of_another_session", change: func(f *refreshFixture) { f.current.SessionID = "sess_2" }},
+		{name: "grant_read_unavailable", grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable()},
+		{name: "grant_read_fails", grantErr: boom, wantErr: domain.ErrInternal(nil)},
+		{name: "delete_fails", deleteErr: boom, wantEnded: true, wantErr: domain.ErrInternal(nil)},
+		{name: "event_fails", emitErr: boom, wantEnded: true, wantErr: domain.ErrInternal(nil)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+			fixture := newRefreshFixture(time.Hour)
+			if tt.change != nil {
+				tt.change(&fixture)
+			}
+			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+					return fn(ctx, statementer)
+				},
+			)
+			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
+			var events []*domain.Event
+			if tt.wantEnded {
+				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr)
+				if tt.deleteErr == nil {
+					stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+						events = append(events, ev)
+						return tt.emitErr
+					})
+				}
+			}
+
+			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).Revoke(t.Context(), &fixture.current)
+
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			if !tt.wantEnded {
+				assert.Empty(t, events)
+				return
+			}
+			require.Len(t, events, 1)
+			assert.Equal(t, domain.EventTypeAuthTokenRevoked, events[0].EventType)
+			assert.Equal(t, new("refresh_grant"), events[0].EntityType)
+			assert.Equal(t, new("refresh_1"), events[0].EntityID)
+			assert.Equal(t, new("user_1"), events[0].UserID)
+			assert.Equal(t, "shop", events[0].ClientID)
+			var payload domain.AuthTokenRevokedPayload
+			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
+			assert.Equal(t, domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonClientRevoked}, payload)
+		})
+	}
+}
+
 func cmpDuration(d, fallback time.Duration) time.Duration {
 	if d != 0 {
 		return d

@@ -127,19 +127,19 @@ func TestConsoleRuntimeHandlerRejectsNonReadMethods(t *testing.T) {
 	assert.Equal(t, "GET, HEAD", rec.Header().Get("Allow"))
 }
 
-// TestLoadConfigReadsPlatformProjectIDEnv locks in the Console ADR 0004 §2
-// config surface: NEXTGEN_PLATFORM_PROJECT_ID pins the default project,
-// and the empty default means "first-created project wins".
+// TestLoadConfigReadsPlatformProjectIDEnv locks in the config surface:
+// NEXTGEN_PLATFORM_PROJECT_ID names the built-in platform project, and the
+// empty default means "first-created project wins" (Console ADR 0004 §2).
 func TestLoadConfigReadsPlatformProjectIDEnv(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
-	t.Setenv("NEXTGEN_PLATFORM_PROJECT_ID", "proj_custom")
+	t.Setenv("NEXTGEN_PLATFORM_PROJECT_ID", "proj_platform")
 
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
 	cfg, err := loadConfig(configPath)
 	require.NoError(t, err)
-	assert.Equal(t, "proj_custom", cfg.Platform.ProjectID)
+	assert.Equal(t, "proj_platform", cfg.Platform.ProjectID)
 }
 
 func TestLoadConfigPlatformProjectIDDefaultsToEmpty(t *testing.T) {
@@ -284,8 +284,8 @@ func TestStandaloneRuntimeResolverMintsWhenPreviewTokenIsGone(t *testing.T) {
 }
 
 // The bootstrapped platform project is marked as reserved, so the console
-// draws it at its root (D42). An ordinary project, pinned or first-created, is
-// never marked: TestStandaloneRuntimeResolverReusesPreviewToken's document
+// draws it at its root (D42). An ordinary, first-created project is never
+// marked: TestStandaloneRuntimeResolverReusesPreviewToken's document
 // carries no platform_project_id.
 func TestStandaloneRuntimeResolverMarksReservedPlatformProject(t *testing.T) {
 	ctrl := gomock.NewController(t)

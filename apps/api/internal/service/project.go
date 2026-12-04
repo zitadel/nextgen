@@ -380,7 +380,7 @@ func (s *projectService) Get(ctx context.Context, id string, opts ProjectQueryOp
 	ctx, end := startSpan(ctx, "ProjectService.Get")
 	defer end(&err)
 	logger := getLoggingContext(ctx, "project")
-	logger.Info("getting project", slog.String("project_id", id))
+	logger.Debug("getting project", slog.String("project_id", id))
 	project, err := s.v2Pool.Statements().GetProject(ctx, id, opts)
 	return project, mapStorageError(err)
 }
@@ -394,7 +394,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return nil, domain.ErrProjectNotFound().
-					WithMessage("configured platform.project_id does not exist").
+					WithMessage("the platform project platform.project_id names does not exist").
 					WithDetails(cfgProjectID)
 			}
 			return nil, err

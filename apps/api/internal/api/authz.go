@@ -470,10 +470,10 @@ func (h *Handler) requireProjectAccess(ctx context.Context, projectID string, re
 //
 // It asks the admin relation only after the operation's own check allowed
 // the caller, so the answers to anyone else are unchanged, and an editor's
-// refusal reads as a missing permission. A project the deployment merely pins
-// is not reserved (domain.ReservedPlatformProjectID) and keeps the relations
-// every project asks. The server's own start-up deploy (bootstrap/platform)
-// calls the services, not this gate.
+// refusal reads as a missing permission. A deployment's platform project is
+// always the reserved one (PlatformConfig.Validate); only tests give it a
+// minted id, and the gate then asks nothing more. The server's own start-up
+// deploy (bootstrap/platform) calls the services, not this gate.
 func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, projectID string, res resourceAccess, op accessOp) error {
 	// A read asks nothing more, and a removal already asked for admin.
 	if !res.configuration || op != opWrite {

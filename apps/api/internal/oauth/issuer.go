@@ -51,6 +51,15 @@ type SettingsSource interface {
 	Get(ctx context.Context, issuer Issuer) (Settings, error)
 }
 
+// PrimarySettings is what a SettingsSource may also answer: the OAuth
+// settings of a project's newest primary deployment. The back channel is
+// under the server's own base, which is no customer project's issuer, so a
+// revocation whose token names no deployment authenticates a declared client
+// through this one.
+type PrimarySettings interface {
+	Primary(ctx context.Context, projectID string) (Settings, error)
+}
+
 // issuerKey is the context key of the issuerState withIssuer records.
 type issuerKey struct{}
 

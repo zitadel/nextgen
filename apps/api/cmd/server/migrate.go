@@ -43,7 +43,7 @@ func migrateDatabase(ctx context.Context, cfg Config) error {
 	defer func() {
 		_ = metrics.Shutdown(context.WithoutCancel(ctx))
 	}()
-	setUpLogging(cfg.Instrumentation.Log, metrics.LoggerProvider())
+	setUpLogging(cfg.Instrumentation, metrics.LoggerProvider())
 	ctx = zlog.WithLoggingContext(ctx, zlog.WithStream(slog.Default(), zlog.StreamRuntime))
 
 	pool, err := startDatabase(ctx, cfg, true)

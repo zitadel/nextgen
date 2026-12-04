@@ -66,14 +66,18 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
@@ -409,6 +413,35 @@ func deployed(env string) bool {
 	return env == "production" || env == "preview"
 }
 
+// systemMemory is the memory of the machine the server runs on; a variable,
+// so tests can stand in for it.
+var systemMemory = memlimit.FromSystem
+
+// vercelDefaults sets what a Vercel deployment's server runs with by default.
+// An explicit value keeps winning.
+//
+// A Vercel function runs in a VM sized to the function's memory, with no
+// cgroup memory controller the server could read a limit from: the server
+// would then run without a Go memory limit, fall back to a fixed password
+// hashing budget, and warn about both on every start. The VM's memory is the
+// function's, so the Go memory limit is the share of it the server takes of
+// a cgroup limit (automemlimit's default ratio, 0.9). The server runs in
+// this process, whose runtime read GOMEMLIMIT when it started, so the limit
+// is set on the runtime too; the variable tells the server's own detection
+// that the limit is already chosen.
+func vercelDefaults() error {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return nil
+	}
+	total, err := systemMemory()
+	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
+		return nil
+	}
+	limit := total / 10 * 9
+	debug.SetMemoryLimit(int64(limit))
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
+}
+
 // prepareMigration is the deploy-time mode: it creates a preview's database
 // when it is missing and points the server's migrate command at the direct
 // URL of the deployment's database (deploymentDatabase). A local run migrates
@@ -725,6 +758,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")
@@ -785,7 +821,18 @@ func prepareServer(extra []string) ([]string, error) {
 		{"METRIC", "METRICS", "10s"},
 		{"LOG", "LOGS", "1s"},
 	} {
-		if !generic && os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") == "" {
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		if !generic && !own {
+			continue
+		}
+		// On Vercel the project's log drain already carries what the
+		// server writes to stderr, which is every log record, as JSON,
+		// together with the lines only Vercel sees (its request reports,
+		// the launcher's own errors) and without the loss of an export an
+		// instance pauses in. Exporting the records over OTLP as well would
+		// send each one twice, so there only a logs endpoint of its own
+		// turns the log exporter on.
+		if signal.name == "LOG" && deployed(r.env) && !own {
 			continue
 		}
 		exporting = true
@@ -799,7 +846,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {

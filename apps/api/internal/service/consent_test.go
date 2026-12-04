@@ -98,3 +98,47 @@ func TestConsentService_RevokeAllMine(t *testing.T) {
 		assert.ErrorIs(t, svc.RevokeAllMine(t.Context(), input), domain.ErrInternal(nil))
 	})
 }
+
+// An administrator ending a person's grants is recorded with its own
+// reason, also when no grant ended: it acts on someone else's account and
+// may still have deleted consents and unredeemed codes.
+func TestConsentService_RevokeAllOfUser(t *testing.T) {
+	t.Parallel()
+	newService := func(t *testing.T) (service.ConsentService, *servicemocks.MockAllStatements) {
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+		pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+				return fn(ctx, statementer)
+			},
+		)
+		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+		return service.NewConsentService(service.NewPool(pool)), stmts
+	}
+	input := service.RevokeAllUserConsentsInput{ProjectID: "proj_1", UserID: "user_1"}
+
+	for _, tc := range []struct {
+		name  string
+		ended int64
+		want  string
+	}{
+		{name: "ends_and_records", ended: 3, want: `{"reason":"admin_revoked","count":3}`},
+		{name: "nothing_ended_is_recorded_too", ended: 0, want: `{"reason":"admin_revoked"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			svc, stmts := newService(t)
+			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(tc.ended, nil)
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+				assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)
+				require.NotNil(t, event.UserID)
+				assert.Equal(t, "user_1", *event.UserID)
+				assert.JSONEq(t, tc.want, string(event.Payload))
+				return nil
+			})
+			require.NoError(t, svc.RevokeAllOfUser(t.Context(), input))
+		})
+	}
+}
