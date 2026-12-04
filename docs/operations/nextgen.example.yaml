@@ -169,6 +169,16 @@ oauth:
   # with a metadata document is always asked, so none may be listed.
   # Env: NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS (separated by commas).
   first_party_clients: []
+  # The issuers whose identity assertions the platform project's issuer
+  # accepts with the JWT bearer grant (MCP's enterprise-managed
+  # authorization), each as <issuer URL>=<team ID>: the issuer's whole https
+  # URL and the platform project's team whose active members it signs in.
+  # The token reads only, lasts 30 minutes and has no refresh token. Empty
+  # accepts none.
+  # Env: NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS (separated by commas).
+  # trusted_assertion_issuers:
+  #   - https://assertions.example.com/issuers/org-1=team_01example
+  trusted_assertion_issuers: []
 
 # Personal access tokens (ADR 095): a person of the platform project creates
 # one for a CI job or an agent, a bearer that acts as them with the scopes it
