@@ -365,6 +365,9 @@ var cockroachRegionalSteps = []struct {
 	}},
 }
 
+// cockroachStepTimeout bounds one statement of a regional step.
+const cockroachStepTimeout = 5 * time.Minute
+
 const cockroachStepsTable = "public.zitadel_nextgen_regional_steps"
 
 // applyCockroachRegionalSteps runs the steps the schema has not seen. fresh
@@ -391,9 +394,16 @@ func applyCockroachRegionalSteps(ctx context.Context, conn *sql.Conn, fresh bool
 		// connection to drop the old table version, which a round trip to the
 		// primary does not explain.
 		for _, stmt := range step.stmts {
+			// On the Cloud cluster an unlock from the build once sat in an
+			// open transaction for 38 minutes while the same change from a
+			// console session took 200 ms. Fail the build instead of
+			// hanging it: the step is not recorded and runs again next time.
 			start := time.Now()
-			if _, err := conn.ExecContext(ctx, stmt); err != nil {
-				return fmt.Errorf("regional step %q: %w", step.name, err)
+			stmtCtx, cancel := context.WithTimeout(ctx, cockroachStepTimeout)
+			_, err := conn.ExecContext(stmtCtx, stmt)
+			cancel()
+			if err != nil {
+				return fmt.Errorf("regional step %q after %s: %w", step.name, time.Since(start).Round(time.Second), err)
 			}
 			slog.InfoContext(ctx, "cockroach regional step", "step", step.name, "statement", stmt, "duration", time.Since(start))
 		}
