@@ -189,15 +189,15 @@ type EventsConfig struct {
 // intentionally absent until platform mode is implemented; this deployment
 // always reports mode "standalone" for now.
 type PlatformConfig struct {
-	// ProjectID pins a standalone deployment's default project to an existing
-	// project (an id of the form "proj_<...>"). When empty (the default), the
-	// deployment tracks its first-created project other than the built-in
-	// platform row — the one the customer's `zitadel setup` creates; the
-	// platform project is infrastructure and only becomes the default through
-	// this pin or BootstrapProject. The server never creates that project
-	// itself; a configured id that does not exist is a startup error. Leave
-	// empty when BootstrapProject is set — the platform project's id is
-	// server-owned (domain.PlatformProjectID), not operator-authored. (#605)
+	// ProjectID is empty or the reserved platform project's id
+	// (domain.PlatformProjectID). Set to that id without BootstrapProject, it
+	// keeps a deployment whose platform project predates seeding on that
+	// project without seeding it (bootstrap/platform, #527). It no longer pins
+	// an ordinary project: a platform project's users can be granted any
+	// project, so only the reserved one, which an editor never owns, may be
+	// it. When empty and BootstrapProject is off, the deployment has no
+	// platform project, and the Console signs in to its first-created
+	// project (Console ADR 0004 §2).
 	ProjectID string `mapstructure:"project_id"`
 
 	// BootstrapProject, when true, ensures the well-known platform project
@@ -217,13 +217,11 @@ type PlatformConfig struct {
 }
 
 func (c PlatformConfig) Validate() error {
-	if c.ProjectID != "" && !domain.PrefixProject.Matches(c.ProjectID) {
-		return fmt.Errorf("platform.project_id %q must be a project id of the form %q",
-			c.ProjectID, domain.PrefixProject.IDPrefix("<id>"))
-	}
-	if c.BootstrapProject && c.ProjectID != "" && c.ProjectID != domain.PlatformProjectID {
-		return fmt.Errorf("platform.bootstrap_project uses the built-in id %q; leave platform.project_id empty or set it to that value",
-			domain.PlatformProjectID)
+	if c.ProjectID != "" && c.ProjectID != domain.PlatformProjectID {
+		return fmt.Errorf("platform.project_id %q: only the built-in platform project %q can be the platform project; "+
+			"set platform.bootstrap_project instead, and leave platform.project_id empty "+
+			"(the Console signs in to the first-created project when there is no platform project)",
+			c.ProjectID, domain.PlatformProjectID)
 	}
 	for _, id := range c.Operators {
 		if !domain.PrefixUser.Matches(id) {
@@ -237,8 +235,9 @@ func (c PlatformConfig) Validate() error {
 	return nil
 }
 
-// ResolvedProjectID is the id the deployment pins its default project to: the
-// built-in platform id when bootstrapping, else the operator's pin.
+// ResolvedProjectID is the deployment's platform project: the built-in
+// platform id when bootstrapping or when platform.project_id names it, else
+// empty.
 func (c PlatformConfig) ResolvedProjectID() string {
 	if c.BootstrapProject {
 		return domain.PlatformProjectID
@@ -251,12 +250,12 @@ func (c PlatformConfig) ResolvedProjectID() string {
 // when bootstrap_project opted in, empty otherwise — and an empty id turns
 // the provisioning into a universal no-op.
 //
-// Deliberately NOT ResolvedProjectID: a standalone deployment that pins
-// platform.project_id is naming its console default project (Console ADR
-// 0004 §2), not opting into the platform plane — and its end-user
-// registrations must not mint personal teams. BootstrapProject is the one
-// explicit opt-in (#736), extending #605's rule that no environment gets
-// platform provisioning silently.
+// Deliberately NOT ResolvedProjectID: a deployment that sets
+// platform.project_id without bootstrap_project keeps a platform project that
+// predates seeding as it was (#527), and does not opt into the platform
+// plane's provisioning. BootstrapProject is the one explicit opt-in (#736),
+// extending #605's rule that no environment gets platform provisioning
+// silently.
 func (c PlatformConfig) ProvisioningProjectID() string {
 	if c.BootstrapProject {
 		return domain.PlatformProjectID
