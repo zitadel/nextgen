@@ -54,7 +54,8 @@ func ErrRefreshScopeNotGranted() Error {
 type RefreshGrant struct {
 	ProjectID string
 	ID        string
-	// TokenID is the id of the grant's current token.
+	// TokenID is the id of the grant's current token, empty for a grant
+	// given on an assertion, which has no refresh token.
 	TokenID string
 	// PreviousTokenID is the token the current one replaced, at RotatedAt.
 	// Both are empty until the first rotation.
@@ -63,10 +64,23 @@ type RefreshGrant struct {
 	ClientID        string
 	UserID          string
 	// SessionID is the session the grant was given in, kept for audit and
-	// events. The grant outlives it (ADR 082, amendment of 2026-12-03).
+	// events. The grant outlives it (ADR 082, amendment of 2026-12-03). Empty
+	// for a grant given on an assertion, which no session gave.
 	SessionID string
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	// AssertionIssuer is the trusted issuer whose identity assertion gave the
+	// grant (ADR 082, amendment of 2026-12-04), empty for a grant given at a
+	// sign-in. Such a grant has no session and no refresh token: the client
+	// presents a new assertion for each access token, and every one of them
+	// reuses the grant of its person, client and issuer.
+	AssertionIssuer string
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+}
+
+// FromAssertion reports whether an identity assertion gave the grant, rather
+// than a person at a sign-in.
+func (g *RefreshGrant) FromAssertion() bool {
+	return g.AssertionIssuer != ""
 }
 
 // RefreshUse is what a grant makes of a token presented to it.
