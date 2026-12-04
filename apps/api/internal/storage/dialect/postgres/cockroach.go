@@ -299,10 +299,10 @@ func CockroachPlacement(ctx context.Context, p database.Pool) []string {
 // projectHomeConjunct returns, on the regional schema, the predicate that
 // keeps a read of a project's rows to the project's region, for a table whose
 // rows are homed with their project (their ids are minted by
-// [ensureProjectID]: events, sessions, tokens). Every such table is REGIONAL
-// BY ROW on a home_region computed from the row's id, which a filter on
-// project_id says nothing about, so without it a list searches every region,
-// the farthest included. qualifier names the table's alias, "" for none. It
+// [ensureProjectID] or region.Place: events, sessions, tokens, users). Every
+// such table is REGIONAL BY ROW on a home_region computed from the row's id,
+// which a filter on project_id says nothing about, so without it a list
+// searches every region, the farthest included. qualifier names the table's alias, "" for none. It
 // returns nothing when filter does not name one project.
 func projectHomeConjunct[F ~uint8](filter database.Filter[F], projectField F, qualifier string) []string {
 	if !uniqueClaims.Load() || filter == nil {

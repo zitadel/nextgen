@@ -440,6 +440,12 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 			writeConjunct(&compiler, &hasWhere)
 			compileFilter(&compiler, readFilter, userSchema)
 		}
+		// A project's users are placed in its region (ensureProjectID,
+		// region.Place), so a list of one project's reads that region only.
+		for _, home := range projectHomeConjunct(readFilter, domain.UserFieldProjectID, "zitadel_nextgen.users") {
+			writeConjunct(&compiler, &hasWhere)
+			compiler.WriteString(home)
+		}
 		if !opts.UniqueAttributesOnly {
 			for _, a := range opts.Attributes {
 				writeConjunct(&compiler, &hasWhere)
