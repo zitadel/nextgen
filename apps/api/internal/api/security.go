@@ -800,6 +800,9 @@ type ScopeContext struct {
 }
 
 func WithScopeContext(ctx context.Context, scopeCtx ScopeContext) context.Context {
+	// A request whose project only its credential names (a project secret,
+	// an MCP call) shows the project's home region on its span too.
+	middleware.MarkHomeRegion(ctx, scopeCtx.ProjectID, "credential")
 	return context.WithValue(ctx, contextKey{}, scopeCtx)
 }
 
