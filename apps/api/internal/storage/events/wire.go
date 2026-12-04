@@ -18,7 +18,7 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 		"occurred_at": e.OccurredAt.UTC().Format(time.RFC3339Nano),
 		"created_at":  e.CreatedAt.UTC().Format(time.RFC3339Nano),
 		"client_id":   e.ClientID,
-		"payload":     json.RawMessage(withPinList(e.EventType, NormalizeJSON(e.Payload))),
+		"payload":     json.RawMessage(withRetainedDeployments(e.EventType, NormalizeJSON(e.Payload))),
 	}
 	if e.TeamID != nil {
 		m["team_id"] = *e.TeamID
@@ -72,9 +72,9 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// withPinList gives a deployment.created payload stored without a pin list,
-// or with a null one, an empty list.
-func withPinList(eventType domain.EventType, payload json.RawMessage) json.RawMessage {
+// withRetainedDeployments gives a deployment.created payload stored without
+// retained deployments, or with null, an empty list.
+func withRetainedDeployments(eventType domain.EventType, payload json.RawMessage) json.RawMessage {
 	if eventType != domain.EventTypeDeploymentCreated {
 		return payload
 	}
@@ -82,10 +82,10 @@ func withPinList(eventType domain.EventType, payload json.RawMessage) json.RawMe
 	if err := json.Unmarshal(payload, &fields); err != nil {
 		return payload
 	}
-	if list, ok := fields["pin_list"]; ok && string(list) != "null" {
+	if list, ok := fields["retained_deployments"]; ok && string(list) != "null" {
 		return payload
 	}
-	fields["pin_list"] = json.RawMessage("[]")
+	fields["retained_deployments"] = json.RawMessage("[]")
 	out, err := json.Marshal(fields)
 	if err != nil {
 		return payload

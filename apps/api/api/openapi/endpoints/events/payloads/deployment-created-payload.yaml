@@ -4,7 +4,7 @@ description: |
   Payload for `deployment.created`. The deployment ID is the event's
   `entity_id`; the fields here say which release went live on which origins.
 required:
-  - pin_list
+  - retained_deployments
 properties:
   release_id:
     type: string
@@ -19,5 +19,5 @@ properties:
     type: string
   rollback_to:
     type: string
-  pin_list:
-    $ref: ../../deployments/deployment-pin-list.yaml
+  retained_deployments:
+    $ref: ../../deployments/retained-deployments.yaml

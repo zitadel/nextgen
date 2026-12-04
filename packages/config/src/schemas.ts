@@ -454,11 +454,12 @@ export const oauthConfigSchema = z.strictObject({
 });
 
 /**
- * The local `.zitadel/releases/pinning.json` dialect: the bundle's `pinning`
- * shape (the meta-schema `pinning-settings.json` mirrors this), strict so a
- * misspelt key fails the dry run instead of being dropped by the server.
+ * The local `.zitadel/releases/retention.json` dialect: the bundle's
+ * `release_retention` shape (the meta-schema `release-retention-settings.json`
+ * mirrors this), strict so a misspelt key fails the dry run instead of being
+ * dropped by the server.
  */
-export const pinningConfigSchema = z.strictObject({
+export const releaseRetentionConfigSchema = z.strictObject({
   $schema: z.string().optional(),
-  ...BuildReleaseBody.shape.bundle.shape.pinning.unwrap().shape,
+  ...BuildReleaseBody.shape.bundle.shape.release_retention.unwrap().shape,
 });
