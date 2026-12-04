@@ -30,10 +30,6 @@ const (
 	EndSessionPath = "/end_session"
 )
 
-// opEndpointPaths are the paths of the endpoints opEndpoints routes, which
-// Mount gives patterns of their own.
-var opEndpointPaths = []string{AuthorizePath, TokenPath, RevokePath, JWKSPath, UserinfoPath, EndSessionPath}
-
 // opEndpoints are the routes the OP handler registers, relative to the
 // tenant, so that "/oauth/{project_id}/token" is that project's token
 // endpoint. An endpoint left nil is not routed.
@@ -46,4 +42,22 @@ func opEndpoints() op.Endpoints {
 		Userinfo:      op.NewEndpoint(UserinfoPath),
 		EndSession:    op.NewEndpoint(EndSessionPath),
 	}
+}
+
+// opEndpointPaths are the paths of the endpoints opEndpoints routes, in a
+// fixed order, which Mount gives patterns of their own. They are read from
+// opEndpoints itself, so an endpoint routed there is never left to the
+// catch-all.
+func opEndpointPaths() []string {
+	e := opEndpoints()
+	var paths []string
+	for _, endpoint := range []*op.Endpoint{
+		e.Authorization, e.Token, e.Introspection, e.Userinfo, e.Revocation,
+		e.EndSession, e.CheckSessionIframe, e.JwksURI, e.DeviceAuthorization,
+	} {
+		if endpoint != nil {
+			paths = append(paths, endpoint.Relative())
+		}
+	}
+	return paths
 }

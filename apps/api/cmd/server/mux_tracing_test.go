@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -35,6 +36,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/dialect/idgen"
@@ -203,6 +205,74 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 			}
 			if tt.wantRoute == "" {
 				assert.Len(t, server.Attributes, 2, "a request nothing names has its method and status alone: %v", server.Attributes)
+			}
+		})
+	}
+}
+
+// An OAuth request's server span, and its request line, name the endpoint's
+// route under a project's issuer and under the platform project's, a CORS
+// preflight included; a path no endpoint names keeps the catch-all's.
+func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
+	publicBase, err := url.Parse("https://api.example.com")
+	require.NoError(t, err)
+	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
+	apiServers, err := api.NewServers(liveHandler{}, api.NewSecurityHandler(nil),
+		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
+	require.NoError(t, err)
+	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, handlers)
+	require.NoError(t, err)
+	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
+
+	for _, tt := range []struct {
+		method, path, wantRoute string
+		preflight               bool
+	}{
+		{method: http.MethodPost, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token"},
+		{method: http.MethodPost, path: "/oauth/token", wantRoute: "/oauth/token"},
+		{method: http.MethodGet, path: "/oauth/proj_123/authorize", wantRoute: "/oauth/{tenant}/authorize"},
+		{method: http.MethodGet, path: "/oauth/proj_123/jwks", wantRoute: "/oauth/{tenant}/jwks"},
+		{method: http.MethodOptions, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token", preflight: true},
+		{method: http.MethodGet, path: "/oauth/proj_123/healthz", wantRoute: "/oauth/"},
+	} {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			muxSpans.Reset()
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&logs, nil))
+			r := httptest.NewRequestWithContext(zlog.WithLoggingContext(t.Context(), logger), tt.method, tt.path, nil)
+			if tt.preflight {
+				r.Header.Set("Origin", "https://app.example.com")
+				r.Header.Set("Access-Control-Request-Method", http.MethodPost)
+			}
+			handler.ServeHTTP(httptest.NewRecorder(), r)
+
+			var servers []tracetest.SpanStub
+			for _, s := range muxSpans.GetSpans() {
+				if s.SpanKind == trace.SpanKindServer {
+					servers = append(servers, s)
+				}
+			}
+			require.Len(t, servers, 1)
+			assert.Equal(t, tt.method+" "+tt.wantRoute, servers[0].Name)
+			attrs := attribute.NewSet(servers[0].Attributes...)
+			route, _ := attrs.Value("http.route")
+			assert.Equal(t, tt.wantRoute, route.AsString())
+
+			// The request line names the route too, unless it is the
+			// catch-all, whose pattern is a subtree.
+			var lineRoute any
+			for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+				var line map[string]any
+				require.NoError(t, json.Unmarshal(raw, &line), "%q", raw)
+				if msg, _ := line["msg"].(string); strings.HasPrefix(msg, tt.method+" "+tt.path+" ") {
+					lineRoute = line["http.route"]
+				}
+			}
+			if strings.HasSuffix(tt.wantRoute, "/") {
+				assert.Nil(t, lineRoute)
+			} else {
+				assert.Equal(t, tt.wantRoute, lineRoute)
 			}
 		})
 	}

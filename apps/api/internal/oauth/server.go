@@ -133,7 +133,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	// under one route. The OP handler still receives the full path; the
 	// catch-all keeps what no endpoint names.
 	endpoints := wrap(h.OP)
-	for _, path := range opEndpointPaths {
+	for _, path := range opEndpointPaths() {
 		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
 		mux.Handle(Prefix+path, endpoints)
 	}
