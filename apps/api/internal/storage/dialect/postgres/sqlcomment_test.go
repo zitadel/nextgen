@@ -191,13 +191,44 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		assert.Equal(t, []any{"user-1"}, ex.args)
 	})
 
-	t.Run("no arguments stay on the simple protocol", func(t *testing.T) {
+	t.Run("valid span that is not recording", func(t *testing.T) {
 		setCockroach(t, true)
+		ctx := trace.ContextWithRemoteSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{
+			TraceID: trace.TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
+			SpanID:  trace.SpanID{1, 2, 3, 4, 5, 6, 7, 8},
+			Remote:  true,
+		}))
+		require.True(t, trace.SpanFromContext(ctx).SpanContext().IsValid())
+		require.False(t, trace.SpanFromContext(ctx).IsRecording())
 		ex := &captureExecutor{}
-		_, err := traced(ex).Exec(sampledContext(t), "SELECT 1")
+		_, err := traced(ex).Exec(ctx, sql, "user-1")
+		require.NoError(t, err)
+		assert.Equal(t, sql, ex.sql)
+		assert.Equal(t, []any{"user-1"}, ex.args)
+	})
+
+	t.Run("no arguments are not cached", func(t *testing.T) {
+		setCockroach(t, true)
+		const query = "SELECT 1"
+		parent := sampledContext(t)
+
+		ex := &captureExecutor{}
+		_, err := traced(ex).Exec(parent, query)
 		require.NoError(t, err)
 		assert.Contains(t, ex.sql, "traceparent=")
-		assert.Empty(t, ex.args)
+		assert.Equal(t, []any{pgx.QueryExecModeSimpleProtocol}, ex.args)
+
+		ex = &captureExecutor{}
+		rows, err := traced(ex).Query(parent, query)
+		require.NoError(t, err)
+		assert.Nil(t, rows)
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.Equal(t, []any{pgx.QueryExecModeSimpleProtocol}, ex.args)
+
+		ex = &captureExecutor{}
+		require.NoError(t, traced(ex).QueryRow(parent, query).Scan())
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.Equal(t, []any{pgx.QueryExecModeSimpleProtocol}, ex.args)
 	})
 
 	t.Run("caller mode is kept", func(t *testing.T) {

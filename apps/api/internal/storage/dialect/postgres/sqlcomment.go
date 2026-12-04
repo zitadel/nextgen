@@ -18,11 +18,13 @@ import (
 // records that text as tags; it does not parent its own spans on it.
 //
 // Postgres is left untouched. The comment is different for every span, and
-// pgx's statement cache is keyed by the SQL text. On CockroachDB a query
-// that still has arguments is sent with [pgx.QueryExecModeDescribeExec],
-// which uses the unnamed prepared statement and does not enter that cache.
-// A query that already carries a comment is left as it is: the SQLCommenter
-// spec says not to mutate one, and CockroachDB reads only the last comment.
+// pgx's statement cache is keyed by the SQL text, so a tagged query is not
+// cached. Arguments use [pgx.QueryExecModeDescribeExec]. A query with none
+// uses [pgx.QueryExecModeSimpleProtocol]: only Exec would have switched to
+// that on its own, and Query and QueryRow would cache the comment. A caller
+// that already set a mode keeps it. A query that already carries a comment
+// is left as it is: the SQLCommenter spec says not to mutate one, and
+// CockroachDB reads only the last comment.
 func withTraceComment(ctx context.Context, sql string, args []any) (string, []any) {
 	if !cockroach.Load() || hasSQLComment(sql) {
 		return sql, args
@@ -32,19 +34,23 @@ func withTraceComment(ctx context.Context, sql string, args []any) (string, []an
 		return sql, args
 	}
 	sql = appendSQLComment(sql, comment)
-	if traceCommentNeedsDescribe(args) {
-		args = append([]any{pgx.QueryExecModeDescribeExec}, args...)
+	if mode, ok := traceCommentExecMode(args); ok {
+		args = append([]any{mode}, args...)
 	}
 	return sql, args
 }
 
 // traceComment is the SQLCommenter block for the span in ctx, or empty when
-// that span has no trace to correlate. Keys are sorted, and both keys and
-// values are percent-encoded, so a tracestate that contains '=' or ',' stays
-// one pair. CockroachDB splits the comment on those characters before it
-// decodes, and one broken pair drops the whole comment.
+// that span is not recording. A valid context that was not sampled still
+// injects a traceparent, and StartStatement does not open a statement span
+// for it, so commenting would name the request and take a
+// parameterized query off the statement cache for a trace that was dropped.
+// Keys are sorted, and both keys and values are percent-encoded, so a
+// tracestate that contains '=' or ',' stays one pair. CockroachDB splits
+// the comment on those characters before it decodes, and one broken pair
+// drops the whole comment.
 func traceComment(ctx context.Context) string {
-	if !trace.SpanFromContext(ctx).SpanContext().IsValid() {
+	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ""
 	}
 	carrier := propagation.MapCarrier{}
@@ -74,15 +80,17 @@ func traceComment(ctx context.Context) string {
 	return b.String()
 }
 
-// traceCommentNeedsDescribe reports whether args would make pgx cache the
-// statement. A query with no arguments already uses the simple protocol.
-// A caller that set its own [pgx.QueryExecMode] keeps it.
-func traceCommentNeedsDescribe(args []any) bool {
+// traceCommentExecMode is the mode that keeps a tagged query out of pgx's
+// statement cache, or false when the caller already chose one. No arguments
+// use the simple protocol. Query and QueryRow do not switch to it themselves,
+// so the mode has to be passed. Arguments use describe-exec, which prepares
+// the unnamed statement and does not cache it.
+func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 	sawValue := false
 	for _, arg := range args {
 		switch arg.(type) {
 		case pgx.QueryExecMode:
-			return false
+			return 0, false
 		case pgx.QueryRewriter:
 			sawValue = true
 		case pgx.QueryResultFormats, pgx.QueryResultFormatsByOID:
@@ -90,7 +98,10 @@ func traceCommentNeedsDescribe(args []any) bool {
 			sawValue = true
 		}
 	}
-	return sawValue
+	if sawValue {
+		return pgx.QueryExecModeDescribeExec, true
+	}
+	return pgx.QueryExecModeSimpleProtocol, true
 }
 
 // appendSQLComment affixes comment to the final statement. A trailing
