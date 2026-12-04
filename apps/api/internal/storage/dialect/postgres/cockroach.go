@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -219,8 +220,15 @@ func CockroachFollowerReadPlan(ctx context.Context, p database.Pool, projectID, 
 		return false, nil, errors.New("not CockroachDB")
 	}
 	applies = followerRead(traced(pp.pool), tokenID)
+	// EXPLAIN takes no placeholders; ids are letters, digits and
+	// underscores, anything else is refused.
+	for _, id := range []string{projectID, tokenID} {
+		if strings.Trim(id, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != "" {
+			return applies, nil, fmt.Errorf("id %q is not plain", id)
+		}
+	}
 	rows, err := pp.pool.Query(ctx, "EXPLAIN ANALYZE "+asOfFollowerRead(
-		"SELECT token_id FROM zitadel_nextgen.tokens WHERE project_id = $1 AND token_id = $2"), projectID, tokenID)
+		"SELECT token_id FROM zitadel_nextgen.tokens WHERE project_id = '"+projectID+"' AND token_id = '"+tokenID+"'"))
 	if err != nil {
 		return applies, nil, err
 	}
