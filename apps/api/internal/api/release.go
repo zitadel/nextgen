@@ -87,6 +87,18 @@ func (h *Handler) BuildRelease(ctx context.Context, req *api.BuildReleaseRequest
 	return &reused, nil
 }
 
+// buildKindAllowed reports whether the credential may build a release with
+// the kind that scope writes. A person's session carries no scopes, and the
+// role gate decides for it; a person's token carries its scopes in its
+// ceiling, never in Scope; a project secret carries the scope or is the full
+// secret.
+func buildKindAllowed(ctx context.Context, scope string) bool {
+	if sc, ok := GetScopeContext(ctx); ok && sc.PrincipalType == domain.AuthzPrincipalTypeUser {
+		return withinCeiling(ctx, scope)
+	}
+	return hasGranularOrOperator(ctx, scope)
+}
+
 func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle) error {
 	checks := []struct {
 		needed bool
@@ -105,7 +117,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		if !check.needed {
 			continue
 		}
-		if hasGranularOrOperator(ctx, check.scope) {
+		if buildKindAllowed(ctx, check.scope) {
 			continue
 		}
 		return domain.ErrReleasePermissionDenied().WithMessage(

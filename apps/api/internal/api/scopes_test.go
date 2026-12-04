@@ -151,13 +151,15 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 	assert.Len(t, person, len(usable))
 }
 
-// The scopes of the operations that answer with a credential are never
-// remembered by a consent; each is one an operation that returns a secret
-// names, and the list is not empty while such operations exist.
+// The scopes of the operations that answer with a credential, or take one,
+// are never remembered by a consent; each is one such an operation names,
+// and the list is not empty while such operations exist.
 func TestSecretScopes(t *testing.T) {
 	scopes, err := SecretScopes()
 	require.NoError(t, err)
 	assert.Contains(t, scopes, "application.write", "publishApplication answers with a client secret")
 	assert.Contains(t, scopes, "grant.create", "createInvitation answers with an invitation link")
+	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
+	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
 	assert.NotContains(t, scopes, "user.read")
 }

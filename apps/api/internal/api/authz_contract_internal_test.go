@@ -382,6 +382,8 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
+	// operator answers CheckPlatformOperator.
+	operator bool
 
 	mu           sync.Mutex
 	checks       []domain.AuthzCheckParams
@@ -412,7 +414,7 @@ func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params do
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)
-	return false, nil
+	return s.operator, nil
 }
 
 func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
