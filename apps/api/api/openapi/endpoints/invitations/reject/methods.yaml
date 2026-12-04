@@ -1,6 +1,6 @@
 post:
   operationId: rejectInvitation
-  summary: Decline an invitation
+  summary: Reject an invitation
   description: |
     Declines a pending invitation for the signed-in user and returns the
     updated invitation with status `rejected`.
@@ -10,11 +10,16 @@ post:
     returns `metadata` as null. The inviter cannot decline their own invitation; an administrator
     cancels it instead. Every unknown or finished token answers the same
     opaque `404`.
-    Authenticate with a platform-project user session cookie (`sessionCookie`).
-    Cookie requests follow that scheme's CSRF rules.
+    Authenticate as a platform-project user: with their session cookie
+    (`sessionCookie`), whose requests follow that scheme's CSRF rules, or with
+    a token issued for them or one of their personal access tokens, with the
+    `grant.create` scope, the scope of answering an invitation either way. A
+    project secret names no person and is never taken.
   tags:
     - Invitations
   security:
+    - oauth2:
+        - grant.create
     - sessionCookie: []
   requestBody:
     required: true

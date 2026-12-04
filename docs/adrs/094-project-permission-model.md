@@ -349,6 +349,12 @@ test holds.
   operations are a person's own and take a person's token: the `/users/me`
   reads (§6), `updateMyUser`, `completeProjectClaim`, and `lookupInvitation`,
   `acceptInvitation`, `rejectInvitation`.
+  **Built 2026-12-04, in part:** `updateMyUser` takes a person's token with
+  `user.write`, `lookupInvitation` with `grant.read`, and `acceptInvitation`
+  and `rejectInvitation` with `grant.create`, so each is an MCP tool for an
+  agent acting for the person. A project secret is taken as no credential
+  on the three invitation answers (`invitationAnswerOperations`): it names
+  no person to answer as. `completeProjectClaim` stays cookie-only for now.
 - **`createProjectClaim` keeps the project secret.** A claim is bound to the
   hash of the secret that started it (`secretHashOperations`, `claim.go`),
   and the secret is what proves the project is the claimant's. A signed-in

@@ -1377,7 +1377,7 @@
         "operationId": "updateMyUser",
         "x-zitadel-self": true,
         "summary": "Update my user information",
-        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n",
+        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n\nA token issued for the person, or one of their personal access tokens,\nupdates them as their session does, with the `user.write` scope.\n",
         "tags": [
           "Users"
         ],
@@ -1387,6 +1387,11 @@
           }
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10552,11 +10557,16 @@
         "operationId": "lookupInvitation",
         "x-zitadel-read-only": true,
         "summary": "Look up an invitation by token",
-        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate with a\nplatform-project user session cookie (`sessionCookie`). Lookup is a read:\nsame-origin cookie requests need no `X-Zitadel-CSRF` token (accept and\nreject still do).\n",
+        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate as a\nplatform-project user: with their session cookie (`sessionCookie`), or\nwith a token issued for them or one of their personal access tokens, with\nthe `grant.read` scope. A project secret names no person and is never\ntaken. Lookup is a read: same-origin cookie requests need no\n`X-Zitadel-CSRF` token (accept and reject still do).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10622,11 +10632,16 @@
       "post": {
         "operationId": "acceptInvitation",
         "summary": "Accept an invitation",
-        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, since acceptance ends in a grant. A project secret\nnames no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10711,12 +10726,17 @@
     "/invitations/reject": {
       "post": {
         "operationId": "rejectInvitation",
-        "summary": "Decline an invitation",
-        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Reject an invitation",
+        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, the scope of answering an invitation either way. A\nproject secret names no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -32122,6 +32142,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32159,6 +32182,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32176,6 +32200,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -40797,6 +40824,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -40819,6 +40849,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -40831,6 +40862,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -40862,6 +40896,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -40904,6 +40941,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -40922,6 +40960,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -40973,6 +41014,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41004,6 +41048,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41019,6 +41064,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"

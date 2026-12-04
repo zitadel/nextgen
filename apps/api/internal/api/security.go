@@ -397,13 +397,24 @@ var personOrNobodyOperations = map[api.OperationName]bool{
 	api.CreateProjectOperation: true,
 }
 
+// invitationAnswerOperations answer an invitation for the person the link
+// was sent to (invitationRedeemer): their session or a token of theirs, never
+// a secret, which names no person to grant the role to.
+var invitationAnswerOperations = map[api.OperationName]bool{
+	api.LookupInvitationOperation: true,
+	api.AcceptInvitationOperation: true,
+	api.RejectInvitationOperation: true,
+}
+
 // takesNoSecret reports whether operation is a person's own, which the spec
 // marks x-zitadel-self where a bearer may call it: a person's own reads and
-// their personal access tokens. No project secret is anyone's person. So is
-// an operation that takes a person's token or nothing
-// (personOrNobodyOperations).
+// update and their personal access tokens. No project secret is anyone's
+// person. So is an operation that takes a person's token or nothing
+// (personOrNobodyOperations), and the answer to an invitation
+// (invitationAnswerOperations).
 func takesNoSecret(operation api.OperationName) bool {
-	return personOwnOperations[operation] || personalAccessTokenOperations[operation] || personOrNobodyOperations[operation]
+	return personOwnOperations[operation] || personalAccessTokenOperations[operation] ||
+		personOrNobodyOperations[operation] || invitationAnswerOperations[operation]
 }
 
 // operationName is the generated server's name of the operation with
@@ -484,12 +495,14 @@ func introspectionFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
-// personOwnOperations read the person the request is made for (requireSelf):
-// a session cookie or a token issued for a person reaches them, each held to
-// the project it belongs to, and no secret does (ADR 094 §6). The updates and
-// the reads of the browser's own session stay with the cookie.
+// personOwnOperations read or update the person the request is made for
+// (requireSelf): a session cookie or a token issued for a person reaches
+// them, each held to the project it belongs to, and no secret does (ADR 094
+// §5 and §6). The browser's own session, and the consents, stay with the
+// cookie.
 var personOwnOperations = map[api.OperationName]bool{
 	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
 	api.ListMyProjectsOperation:      true,
 	api.ListMyTeamsOperation:         true,
 	api.GetMyUserSchemaOperation:     true,
@@ -541,6 +554,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.SearchOperation:              true,
 	api.GetTeamOperation:             true,
 	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
 	api.ListMyProjectsOperation:      true,
 	api.GetMyUserSchemaOperation:     true,
 	api.ListMyTeamsOperation:         true,

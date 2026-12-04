@@ -42,8 +42,10 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 // claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 // their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
-// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-// that scheme's CSRF rules.
+// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+// person and is never taken.
 //
 // POST /invitations/accept
 func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -121,6 +123,23 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, AcceptInvitationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, AcceptInvitationOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -133,7 +152,7 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -142,6 +161,7 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -18352,9 +18372,10 @@ func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w 
 // with access can neither accept nor decline the invitation.
 //
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-// still do).
+// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
 func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18432,6 +18453,23 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, LookupInvitationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, LookupInvitationOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -18444,7 +18482,7 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -18453,6 +18491,7 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -21390,8 +21429,10 @@ func (s *Server) handleQueryUsersRequest(args [0]string, argsEscaped bool, w htt
 // Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 // administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
+// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+// way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21469,6 +21510,23 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, RejectInvitationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, RejectInvitationOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -21481,7 +21539,7 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -21490,6 +21548,7 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -21532,7 +21591,7 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RejectInvitationOperation,
-			OperationSummary: "Decline an invitation",
+			OperationSummary: "Reject an invitation",
 			OperationID:      "rejectInvitation",
 			Body:             request,
 			RawBody:          rawBody,
@@ -24681,6 +24740,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 //
 // With `project_id`, the user is updated only when the session belongs to that project.
 //
+// A token issued for the person, or one of their personal access tokens, updates them as their session
+// does, with the `user.write` scope.
+//
 // PATCH /users/me
 func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -24757,6 +24819,23 @@ func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w h
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, UpdateMyUserOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, UpdateMyUserOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -24769,7 +24848,7 @@ func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w h
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -24778,6 +24857,7 @@ func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w h
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {

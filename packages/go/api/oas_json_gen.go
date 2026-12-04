@@ -116,6 +116,22 @@ func (s AcceptInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientAcceptInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedAcceptInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -337,6 +353,9 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidAcceptInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientAcceptInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedAcceptInvitationErrorResponse
 					found = true
@@ -389,6 +408,10 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidAcceptInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientAcceptInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedAcceptInvitationErrorResponse:
@@ -109774,6 +109797,22 @@ func (s LookupInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientLookupInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedLookupInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -109899,6 +109938,9 @@ func (s *LookupInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidLookupInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientLookupInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedLookupInvitationErrorResponse
 					found = true
@@ -109933,6 +109975,10 @@ func (s *LookupInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidLookupInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientLookupInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedLookupInvitationErrorResponse:
@@ -152967,6 +153013,22 @@ func (s RejectInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientRejectInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRejectInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -153140,6 +153202,9 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidRejectInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientRejectInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRejectInvitationErrorResponse
 					found = true
@@ -153183,6 +153248,10 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidRejectInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientRejectInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedRejectInvitationErrorResponse:
@@ -181274,6 +181343,22 @@ func (s UpdateMyUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientUpdateMyUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedUpdateMyUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -181479,6 +181564,9 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateMyUserErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientUpdateMyUserErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUpdateMyUserErrorResponse
 					found = true
@@ -181528,6 +181616,10 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateMyUserErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientUpdateMyUserErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedUpdateMyUserErrorResponse:

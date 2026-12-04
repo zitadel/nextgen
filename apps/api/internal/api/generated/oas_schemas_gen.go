@@ -23,20 +23,21 @@ func (*AcceptInvitationConflict) acceptInvitationRes() {}
 // AcceptInvitationErrorResponse represents sum type.
 type AcceptInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                AcceptInvitationErrorResponseType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	InvAlreadyMember    InvAlreadyMember
-	InvInviterNotAdmin  InvInviterNotAdmin
-	InvNotFound         InvNotFound
-	InvPlatformRequired InvPlatformRequired
-	InvProjectUnclaimed InvProjectUnclaimed
-	InvSelfAccept       InvSelfAccept
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                  AcceptInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	InvAlreadyMember      InvAlreadyMember
+	InvInviterNotAdmin    InvInviterNotAdmin
+	InvNotFound           InvNotFound
+	InvPlatformRequired   InvPlatformRequired
+	InvProjectUnclaimed   InvProjectUnclaimed
+	InvSelfAccept         InvSelfAccept
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // AcceptInvitationErrorResponseType is oneOf type of AcceptInvitationErrorResponse.
@@ -44,24 +45,30 @@ type AcceptInvitationErrorResponseType string
 
 // Possible values for AcceptInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidAcceptInvitationErrorResponse     AcceptInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "auth.unauthorized"
-	EvtInvalidAcceptInvitationErrorResponse          AcceptInvitationErrorResponseType = "evt.invalid"
-	InternalAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "internal"
-	InvAlreadyMemberAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "inv.already_member"
-	InvInviterNotAdminAcceptInvitationErrorResponse  AcceptInvitationErrorResponseType = "inv.inviter_not_admin"
-	InvNotFoundAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.not_found"
-	InvPlatformRequiredAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "inv.platform_required"
-	InvProjectUnclaimedAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "inv.project_unclaimed"
-	InvSelfAcceptAcceptInvitationErrorResponse       AcceptInvitationErrorResponseType = "inv.self_accept"
-	NotImplementedAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "not_implemented"
-	ReqInvalidAcceptInvitationErrorResponse          AcceptInvitationErrorResponseType = "req.invalid"
-	UnavailableAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidAcceptInvitationErrorResponse       AcceptInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "auth.unauthorized"
+	EvtInvalidAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "evt.invalid"
+	InternalAcceptInvitationErrorResponse              AcceptInvitationErrorResponseType = "internal"
+	InvAlreadyMemberAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "inv.already_member"
+	InvInviterNotAdminAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundAcceptInvitationErrorResponse           AcceptInvitationErrorResponseType = "inv.not_found"
+	InvPlatformRequiredAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.platform_required"
+	InvProjectUnclaimedAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.project_unclaimed"
+	InvSelfAcceptAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.self_accept"
+	NotImplementedAcceptInvitationErrorResponse        AcceptInvitationErrorResponseType = "not_implemented"
+	ReqInvalidAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "req.invalid"
+	UnavailableAcceptInvitationErrorResponse           AcceptInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether AcceptInvitationErrorResponse is AuthCsrfInvalid.
 func (s AcceptInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidAcceptInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether AcceptInvitationErrorResponse is AuthScopeInsufficient.
+func (s AcceptInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientAcceptInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether AcceptInvitationErrorResponse is AuthUnauthorized.
@@ -142,6 +149,27 @@ func (s AcceptInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidAcceptInvitationErrorResponse(v AuthCsrfInvalid) AcceptInvitationErrorResponse {
 	var s AcceptInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets AcceptInvitationErrorResponse to AuthScopeInsufficient.
+func (s *AcceptInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientAcceptInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if AcceptInvitationErrorResponse is AuthScopeInsufficient.
+func (s AcceptInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientAcceptInvitationErrorResponse returns new AcceptInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientAcceptInvitationErrorResponse(v AuthScopeInsufficient) AcceptInvitationErrorResponse {
+	var s AcceptInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -67614,14 +67642,15 @@ func (*LookupInvitationBadRequest) lookupInvitationRes() {}
 // LookupInvitationErrorResponse represents sum type.
 type LookupInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             LookupInvitationErrorResponseType
-	AuthCsrfInvalid  AuthCsrfInvalid
-	AuthUnauthorized AuthUnauthorized
-	Internal         Internal
-	InvNotFound      InvNotFound
-	NotImplemented   NotImplemented
-	ReqInvalid       ReqInvalid
-	Unavailable      Unavailable
+	Type                  LookupInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	InvNotFound           InvNotFound
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // LookupInvitationErrorResponseType is oneOf type of LookupInvitationErrorResponse.
@@ -67629,18 +67658,24 @@ type LookupInvitationErrorResponseType string
 
 // Possible values for LookupInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidLookupInvitationErrorResponse  LookupInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedLookupInvitationErrorResponse LookupInvitationErrorResponseType = "auth.unauthorized"
-	InternalLookupInvitationErrorResponse         LookupInvitationErrorResponseType = "internal"
-	InvNotFoundLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "inv.not_found"
-	NotImplementedLookupInvitationErrorResponse   LookupInvitationErrorResponseType = "not_implemented"
-	ReqInvalidLookupInvitationErrorResponse       LookupInvitationErrorResponseType = "req.invalid"
-	UnavailableLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidLookupInvitationErrorResponse       LookupInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientLookupInvitationErrorResponse LookupInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "auth.unauthorized"
+	InternalLookupInvitationErrorResponse              LookupInvitationErrorResponseType = "internal"
+	InvNotFoundLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "inv.not_found"
+	NotImplementedLookupInvitationErrorResponse        LookupInvitationErrorResponseType = "not_implemented"
+	ReqInvalidLookupInvitationErrorResponse            LookupInvitationErrorResponseType = "req.invalid"
+	UnavailableLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether LookupInvitationErrorResponse is AuthCsrfInvalid.
 func (s LookupInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidLookupInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether LookupInvitationErrorResponse is AuthScopeInsufficient.
+func (s LookupInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientLookupInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether LookupInvitationErrorResponse is AuthUnauthorized.
@@ -67691,6 +67726,27 @@ func (s LookupInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidLookupInvitationErrorResponse(v AuthCsrfInvalid) LookupInvitationErrorResponse {
 	var s LookupInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets LookupInvitationErrorResponse to AuthScopeInsufficient.
+func (s *LookupInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientLookupInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if LookupInvitationErrorResponse is AuthScopeInsufficient.
+func (s LookupInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientLookupInvitationErrorResponse returns new LookupInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientLookupInvitationErrorResponse(v AuthScopeInsufficient) LookupInvitationErrorResponse {
+	var s LookupInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -105535,17 +105591,18 @@ func (*RejectInvitationConflict) rejectInvitationRes() {}
 // RejectInvitationErrorResponse represents sum type.
 type RejectInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             RejectInvitationErrorResponseType
-	AuthCsrfInvalid  AuthCsrfInvalid
-	AuthUnauthorized AuthUnauthorized
-	EvtInvalid       EvtInvalid
-	Internal         Internal
-	InvAlreadyMember InvAlreadyMember
-	InvNotFound      InvNotFound
-	InvSelfReject    InvSelfReject
-	NotImplemented   NotImplemented
-	ReqInvalid       ReqInvalid
-	Unavailable      Unavailable
+	Type                  RejectInvitationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	InvAlreadyMember      InvAlreadyMember
+	InvNotFound           InvNotFound
+	InvSelfReject         InvSelfReject
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // RejectInvitationErrorResponseType is oneOf type of RejectInvitationErrorResponse.
@@ -105553,21 +105610,27 @@ type RejectInvitationErrorResponseType string
 
 // Possible values for RejectInvitationErrorResponseType.
 const (
-	AuthCsrfInvalidRejectInvitationErrorResponse  RejectInvitationErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedRejectInvitationErrorResponse RejectInvitationErrorResponseType = "auth.unauthorized"
-	EvtInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "evt.invalid"
-	InternalRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "internal"
-	InvAlreadyMemberRejectInvitationErrorResponse RejectInvitationErrorResponseType = "inv.already_member"
-	InvNotFoundRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.not_found"
-	InvSelfRejectRejectInvitationErrorResponse    RejectInvitationErrorResponseType = "inv.self_reject"
-	NotImplementedRejectInvitationErrorResponse   RejectInvitationErrorResponseType = "not_implemented"
-	ReqInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "req.invalid"
-	UnavailableRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "unavailable"
+	AuthCsrfInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientRejectInvitationErrorResponse RejectInvitationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "auth.unauthorized"
+	EvtInvalidRejectInvitationErrorResponse            RejectInvitationErrorResponseType = "evt.invalid"
+	InternalRejectInvitationErrorResponse              RejectInvitationErrorResponseType = "internal"
+	InvAlreadyMemberRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.already_member"
+	InvNotFoundRejectInvitationErrorResponse           RejectInvitationErrorResponseType = "inv.not_found"
+	InvSelfRejectRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "inv.self_reject"
+	NotImplementedRejectInvitationErrorResponse        RejectInvitationErrorResponseType = "not_implemented"
+	ReqInvalidRejectInvitationErrorResponse            RejectInvitationErrorResponseType = "req.invalid"
+	UnavailableRejectInvitationErrorResponse           RejectInvitationErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether RejectInvitationErrorResponse is AuthCsrfInvalid.
 func (s RejectInvitationErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRejectInvitationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether RejectInvitationErrorResponse is AuthScopeInsufficient.
+func (s RejectInvitationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRejectInvitationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether RejectInvitationErrorResponse is AuthUnauthorized.
@@ -105633,6 +105696,27 @@ func (s RejectInvitationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidRejectInvitationErrorResponse(v AuthCsrfInvalid) RejectInvitationErrorResponse {
 	var s RejectInvitationErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RejectInvitationErrorResponse to AuthScopeInsufficient.
+func (s *RejectInvitationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRejectInvitationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RejectInvitationErrorResponse is AuthScopeInsufficient.
+func (s RejectInvitationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRejectInvitationErrorResponse returns new RejectInvitationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRejectInvitationErrorResponse(v AuthScopeInsufficient) RejectInvitationErrorResponse {
+	var s RejectInvitationErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -122917,19 +123001,20 @@ func (*UpdateMyUserConflict) updateMyUserRes() {}
 // UpdateMyUserErrorResponse represents sum type.
 type UpdateMyUserErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                UpdateMyUserErrorResponseType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserAlreadyExists   UserAlreadyExists
-	UserConflict        UserConflict
-	UserInvalid         UserInvalid
-	UserNotFound        UserNotFound
+	Type                  UpdateMyUserErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserAlreadyExists     UserAlreadyExists
+	UserConflict          UserConflict
+	UserInvalid           UserInvalid
+	UserNotFound          UserNotFound
 }
 
 // UpdateMyUserErrorResponseType is oneOf type of UpdateMyUserErrorResponse.
@@ -122937,23 +123022,29 @@ type UpdateMyUserErrorResponseType string
 
 // Possible values for UpdateMyUserErrorResponseType.
 const (
-	AuthCsrfInvalidUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedUpdateMyUserErrorResponse    UpdateMyUserErrorResponseType = "auth.unauthorized"
-	EvtInvalidUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "evt.invalid"
-	InternalUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "internal"
-	NotImplementedUpdateMyUserErrorResponse      UpdateMyUserErrorResponseType = "not_implemented"
-	ReqInvalidUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "req.invalid"
-	SessProjectMismatchUpdateMyUserErrorResponse UpdateMyUserErrorResponseType = "sess.project_mismatch"
-	UnavailableUpdateMyUserErrorResponse         UpdateMyUserErrorResponseType = "unavailable"
-	UserAlreadyExistsUpdateMyUserErrorResponse   UpdateMyUserErrorResponseType = "user.already_exists"
-	UserConflictUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "user.conflict"
-	UserInvalidUpdateMyUserErrorResponse         UpdateMyUserErrorResponseType = "user.invalid"
-	UserNotFoundUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "user.not_found"
+	AuthCsrfInvalidUpdateMyUserErrorResponse       UpdateMyUserErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientUpdateMyUserErrorResponse UpdateMyUserErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedUpdateMyUserErrorResponse      UpdateMyUserErrorResponseType = "auth.unauthorized"
+	EvtInvalidUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "evt.invalid"
+	InternalUpdateMyUserErrorResponse              UpdateMyUserErrorResponseType = "internal"
+	NotImplementedUpdateMyUserErrorResponse        UpdateMyUserErrorResponseType = "not_implemented"
+	ReqInvalidUpdateMyUserErrorResponse            UpdateMyUserErrorResponseType = "req.invalid"
+	SessProjectMismatchUpdateMyUserErrorResponse   UpdateMyUserErrorResponseType = "sess.project_mismatch"
+	UnavailableUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "unavailable"
+	UserAlreadyExistsUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "user.already_exists"
+	UserConflictUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.conflict"
+	UserInvalidUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "user.invalid"
+	UserNotFoundUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.not_found"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyUserErrorResponse is AuthCsrfInvalid.
 func (s UpdateMyUserErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateMyUserErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether UpdateMyUserErrorResponse is AuthScopeInsufficient.
+func (s UpdateMyUserErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientUpdateMyUserErrorResponse
 }
 
 // IsAuthUnauthorized reports whether UpdateMyUserErrorResponse is AuthUnauthorized.
@@ -123029,6 +123120,27 @@ func (s UpdateMyUserErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidUpdateMyUserErrorResponse(v AuthCsrfInvalid) UpdateMyUserErrorResponse {
 	var s UpdateMyUserErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets UpdateMyUserErrorResponse to AuthScopeInsufficient.
+func (s *UpdateMyUserErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientUpdateMyUserErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if UpdateMyUserErrorResponse is AuthScopeInsufficient.
+func (s UpdateMyUserErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientUpdateMyUserErrorResponse returns new UpdateMyUserErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientUpdateMyUserErrorResponse(v AuthScopeInsufficient) UpdateMyUserErrorResponse {
+	var s UpdateMyUserErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
