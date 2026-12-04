@@ -395,26 +395,33 @@ func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts
 }
 
 func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop func()) {
+	// Dedicated cancel so stop aborts an in-flight Heartbeat; parent cancel alone
+	// must not leave a tick writing after Perform/Close.
+	hbLife, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
 	var once sync.Once
-	stop = func() { once.Do(func() { close(done) }) }
+	stop = func() {
+		once.Do(func() {
+			cancel()
+			<-done
+		})
+	}
 	go func() {
+		defer close(done)
 		ticker := time.NewTicker(e.cfg.HeartbeatInterval)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
-				return
-			case <-ctx.Done():
+			case <-hbLife.Done():
 				return
 			case <-ticker.C:
-				hbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), e.cfg.LeaseDuration)
+				hbCtx, tickCancel := context.WithTimeout(hbLife, e.cfg.LeaseDuration)
 				err := e.withJob(hbCtx, func(ctx context.Context, stmts JobExec) error {
 					return stmts.Heartbeat(ctx, id, token, e.cfg.LeaseDuration)
 				})
-				cancel()
+				tickCancel()
 				if err != nil {
-					if !errors.Is(err, context.Canceled) {
+					if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 						zlog.Warn(hbCtx, "jobs: heartbeat failed",
 							slog.String("id", id),
 							slog.String("lease_token", token),

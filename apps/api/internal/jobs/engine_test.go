@@ -28,7 +28,9 @@ type fakeStore struct {
 	completes  []tokenCall
 	fails      []failCall
 
-	takeHook func(names []string) // optional; called under lock before claiming
+	takeHook      func(names []string)                       // optional; called under lock before claiming
+	heartbeatHook func(ctx context.Context) error            // optional; runs before recording Heartbeat
+	completeHook  func()                                     // optional; runs under lock before Complete body
 }
 
 type takeCall struct {
@@ -136,6 +138,11 @@ func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFo
 }
 
 func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
+	if f.heartbeatHook != nil {
+		if err := f.heartbeatHook(ctx); err != nil {
+			return err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.heartbeats = append(f.heartbeats, hbCall{ID: id, Token: leaseToken})
@@ -151,6 +158,9 @@ func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseF
 func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.completeHook != nil {
+		f.completeHook()
+	}
 	f.completes = append(f.completes, tokenCall{ID: id, Token: leaseToken})
 	job, ok := f.jobs[id]
 	if !ok || job.LeaseToken == nil || *job.LeaseToken != leaseToken {
@@ -362,6 +372,54 @@ func TestRunDueOnce_HeartbeatDuringSlowPerform(t *testing.T) {
 	completes := store.snapshotCompletes()
 	require.Len(t, completes, 1)
 	assert.Equal(t, completes[0].Token, hbs[0].Token)
+}
+
+func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_hb_cancel", Name: "probe.hb",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+
+	var inFlight atomic.Int32
+	entered := make(chan struct{})
+	store.heartbeatHook = func(ctx context.Context) error {
+		inFlight.Add(1)
+		defer inFlight.Add(-1)
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	store.completeHook = func() {
+		assert.Equal(t, int32(0), inFlight.Load(), "Complete must not run while Heartbeat is still in flight")
+	}
+
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.HeartbeatInterval = 5 * time.Millisecond
+	}))
+	require.NoError(t, eng.RegisterWorker("w", "probe.hb", func(ctx context.Context, _ jobs.Work) error {
+		select {
+		case <-entered:
+		case <-time.After(time.Second):
+			return errors.New("heartbeat never entered")
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		// Hold Perform briefly so stop must cancel the blocked Heartbeat.
+		time.Sleep(20 * time.Millisecond)
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ran)
+	require.Len(t, store.snapshotCompletes(), 1)
+	assert.Equal(t, int32(0), inFlight.Load())
 }
 
 func TestRunDueOnce_EmptyAllowlistDoesNotSteal(t *testing.T) {
