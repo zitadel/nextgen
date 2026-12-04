@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -16,9 +17,12 @@ func getLoggingContext(ctx context.Context) *slog.Logger {
 }
 
 // WithLogging logs one Info line per request, whatever the status. The line
-// is written when the handler returns or panics. The path is logged without
-// its query, so no query value (an authorization code, a single-use state)
-// reaches the log. Errors are logged by the API error sink, not here.
+// is written when the handler returns or panics. Its message reads like an
+// access log line, "POST /api/v1/projects 201 12ms", so a log viewer that
+// shows only the message tells requests apart; the same values are fields
+// too, to search and group by. The path is logged without its query, so no
+// query value (an authorization code, a single-use state) reaches the log.
+// Errors are logged by the API error sink, not here.
 func WithLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -47,20 +51,33 @@ func WithLogging(next http.Handler) http.Handler {
 				status = http.StatusOK
 			}
 			operationID, _ := GetOperationIDContext(ctx)
+			duration := time.Since(start)
 			// The line carries the IDs of the request's server span, as every
 			// line of the request does: WithServerSpan runs outside this, so the
 			// span is on ctx and still open.
-			logger.InfoContext(ctx, "request served",
+			logger.InfoContext(ctx, requestLine(r.Method, r.URL.Path, status, duration),
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.String("operation_id", operationID),
 				slog.Int("status", status),
 				slog.Int64("response_size", lrw.bytes),
-				slog.Duration("duration", time.Since(start)),
+				slog.Duration("duration", duration),
 			)
 		}()
 		next.ServeHTTP(lrw, r.WithContext(ctx))
 	})
+}
+
+// requestLine is the message of a request's line: its method, its path
+// without the query, its status and its duration, rounded to what a reader
+// compares (microseconds under a millisecond, milliseconds above).
+func requestLine(method, path string, status int, duration time.Duration) string {
+	if duration >= time.Millisecond {
+		duration = duration.Round(time.Millisecond)
+	} else {
+		duration = duration.Round(time.Microsecond)
+	}
+	return fmt.Sprintf("%s %s %d %s", method, path, status, duration)
 }
 
 // ---------------------- LOGGING RESPONSE WRITER -----------------------------

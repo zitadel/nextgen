@@ -18,7 +18,7 @@ import (
 // called zlog.Info, not a frame inside zlog.
 func TestInfo_Source(t *testing.T) {
 	var buf bytes.Buffer
-	logger := zlog.NewLogger(slog.NewJSONHandler(&buf, &slog.HandlerOptions{AddSource: true}))
+	logger := zlog.NewLogger(slog.NewJSONHandler(&buf, &slog.HandlerOptions{AddSource: true}), "")
 	ctx := zlog.WithLoggingContext(context.Background(), logger)
 
 	zlog.Info(ctx, "located")
@@ -36,7 +36,7 @@ func TestInfo_Source(t *testing.T) {
 
 func TestInfo_NoSource(t *testing.T) {
 	var buf bytes.Buffer
-	logger := zlog.NewLogger(slog.NewJSONHandler(&buf, &slog.HandlerOptions{AddSource: false}))
+	logger := zlog.NewLogger(slog.NewJSONHandler(&buf, &slog.HandlerOptions{AddSource: false}), "")
 	ctx := zlog.WithLoggingContext(context.Background(), logger)
 
 	zlog.Info(ctx, "located")

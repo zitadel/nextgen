@@ -738,7 +738,14 @@ the root admin.
   A server that fails to start shows up the same way: the request that
   started the instance answers 500, and its lines end with the launcher's
   error. The JSON line's `level` field, which Datadog reads, keeps each
-  record's level.
+  record's level, and its `version` field the commit the deployment was
+  built from, as the server's spans carry it.
+
+- **Memory:** a Vercel function's VM has no cgroup memory limit the server
+  could read, so the launcher sets `GOMEMLIMIT` to 90% of the VM's memory,
+  which is the function's; the password hashing budget follows from it.
+  The server's start logs it as `Go memory limit set`. A `GOMEMLIMIT` on
+  the project wins.
 
 - **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
@@ -800,7 +807,7 @@ the root admin.
   only a few new ones, not one per request: 40 parallel password checks
   on a preview with at most 16 warm instances started 3, and the warm
   instances' handler time rose from about 0.3 s to a median of 0.7 s.
-  To tell the two apart, take a request's `request served` log time minus
+  To tell the two apart, take a request's request line (`GET /api/v1/livez 200 3ms`) log time minus
   its `duration`, and compare it with the edge arrival in its Vercel
   request ID (`<id>-<unix ms>-<hash>`): a gap of a second or more is a cold
   start, a long handler time is sharing.

@@ -74,7 +74,8 @@ func TestWithLogging_oneInfoLinePerRequest(t *testing.T) {
 			})
 
 			assert.Equal(t, slog.LevelInfo, record.Level)
-			assert.Equal(t, "request served", record.Message)
+			assert.Regexp(t, fmt.Sprintf(`^GET /users/1 %d \d+(\.\d+)?(µs|ms|s)$`, status), record.Message,
+				"the message reads like an access log line")
 			for _, key := range []string{"method", "path", "operation_id", "status", "response_size", "duration"} {
 				_, ok := attrString(t, record, key)
 				assert.True(t, ok, key)
@@ -167,7 +168,7 @@ func TestWithLogging_carriesTheRequestID(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
 	require.Len(t, lines, 2)
 	assert.Contains(t, lines[0], "handler line")
-	assert.Contains(t, lines[1], "request served")
+	assert.Contains(t, lines[1], `msg="GET / 200 `)
 	for _, line := range lines {
 		assert.Equal(t, 1, strings.Count(line, "request_id=req_1"), line)
 	}
@@ -215,7 +216,7 @@ func TestWithLogging_logsTheTraceOfTheServerSpan(t *testing.T) {
 
 			var line map[string]any
 			require.NoError(t, json.Unmarshal(logs.Bytes(), &line))
-			require.Equal(t, "request served", line["msg"])
+			require.Regexp(t, `^GET / 200 `, line["msg"])
 			request, ok := line["request"].(map[string]any)
 			require.True(t, ok, "the request group")
 			assert.NotContains(t, request, slogotel.DefaultKeyTraceID)
@@ -245,7 +246,7 @@ func TestWithLogging_logsAPanickingRequest(t *testing.T) {
 
 	require.PanicsWithValue(t, http.ErrAbortHandler, func() { mw.ServeHTTP(httptest.NewRecorder(), req) })
 	require.Len(t, records.records, 1)
-	assert.Equal(t, "request served", records.records[0].Message)
+	assert.Regexp(t, `^GET / 201 `, records.records[0].Message)
 	status, _ := attrString(t, records.records[0], "status")
 	assert.Equal(t, "201", status)
 }

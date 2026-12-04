@@ -31,6 +31,7 @@ import (
 	"github.com/spf13/viper"
 	slogctx "github.com/veqryn/slog-context"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
@@ -231,7 +232,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(telemetry.Shutdown)
 
-	setUpLogging(cfg.Instrumentation.Log, telemetry.LoggerProvider())
+	setUpLogging(cfg.Instrumentation.Log, cfg.Instrumentation.ServiceVersion, telemetry.LoggerProvider())
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -421,7 +422,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	if cfg.Platform.BootstrapProject {
 		for _, origin := range consoleHosts[1:] {
-			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
+			slog.Debug("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
@@ -1599,7 +1600,7 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider) {
+func setUpLogging(cfg instrumentation.LogConfig, version string, otelProvider log.LoggerProvider) {
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
 	errreport.GCPReporting(cfg.Format == instrumentation.LogFormatGCPErrorReporting)
@@ -1618,7 +1619,14 @@ func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider
 			stdErrHandler,
 		),
 	)
-	logger := zlog.NewLogger(handler)
+	logger := zlog.NewLogger(handler, version)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)
 	slog.SetDefault(logger)
+	// The OpenTelemetry SDK reports what fails in it, an export that timed
+	// out above all, through its global error handler, which by default
+	// writes through the standard library's logger and so lands at Info.
+	// Telemetry that is lost is worth a warning.
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		slog.Warn("telemetry error", slogctx.Err(err))
+	}))
 }

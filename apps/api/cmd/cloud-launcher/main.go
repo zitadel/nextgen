@@ -71,9 +71,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
@@ -409,6 +411,30 @@ func deployed(env string) bool {
 	return env == "production" || env == "preview"
 }
 
+// systemMemory is the memory of the machine the server runs on; a variable,
+// so tests can stand in for it.
+var systemMemory = memlimit.FromSystem
+
+// vercelDefaults sets what a Vercel deployment's server runs with by default.
+// An explicit value keeps winning.
+//
+// A Vercel function runs in a VM sized to the function's memory, with no
+// cgroup memory controller the server could read a limit from: the server
+// would then run without a Go memory limit, fall back to a fixed password
+// hashing budget, and warn about both on every start. The VM's memory is the
+// function's, so the Go memory limit is the share of it the server takes of
+// a cgroup limit (automemlimit's default ratio, 0.9).
+func vercelDefaults() error {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return nil
+	}
+	total, err := systemMemory()
+	if err != nil || total == 0 {
+		return nil
+	}
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(total/10*9, 10))
+}
+
 // prepareMigration is the deploy-time mode: it creates a preview's database
 // when it is missing and points the server's migrate command at the direct
 // URL of the deployment's database (deploymentDatabase). A local run migrates
@@ -725,6 +751,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")

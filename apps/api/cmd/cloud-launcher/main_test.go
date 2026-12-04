@@ -106,6 +106,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"CLOUD_DATABASE_URL",
 		"CLOUD_MIGRATOR_DATABASE_URL",
 		"CLOUD_PRODUCTION_BRANCH",
+		"GOMEMLIMIT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE",
@@ -789,6 +790,39 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 	assert.Equal(t, "text", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
 	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_ENABLED"))
 	assert.Equal(t, "claude.ai", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"))
+}
+
+// A Vercel function has no cgroup memory limit the server could read, so the
+// launcher derives the Go memory limit from the VM's memory, which is the
+// function's.
+func TestPrepareServerSetsTheGoMemoryLimitOnVercel(t *testing.T) {
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+	original := systemMemory
+	t.Cleanup(func() { systemMemory = original })
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+
+	t.Run("from the function's memory", func(t *testing.T) {
+		prepare(t)
+		assert.Equal(t, "1932735276", os.Getenv("GOMEMLIMIT"), "90% of 2 GiB")
+	})
+	t.Run("a limit of its own wins", func(t *testing.T) {
+		prepare(t, "GOMEMLIMIT", "1GiB")
+		assert.Equal(t, "1GiB", os.Getenv("GOMEMLIMIT"))
+	})
+	t.Run("a local run keeps the server's own detection", func(t *testing.T) {
+		prepare(t, "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"))
+	})
 }
 
 func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {

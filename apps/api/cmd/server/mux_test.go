@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -588,7 +589,7 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	var record map[string]any
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &record), "one line: %q", logs.String())
-	assert.Equal(t, "request served", record["msg"])
+	assert.Regexp(t, "^GET "+regexp.QuoteMeta(consoleRuntimePath)+" 200 ", record["msg"])
 	assert.NotEmpty(t, record["request_id"])
 	request, ok := record["request"].(map[string]any)
 	require.True(t, ok, "the request fields are grouped: %v", record)
