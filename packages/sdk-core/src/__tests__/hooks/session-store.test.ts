@@ -383,4 +383,19 @@ describe("sessionStore()", () => {
 
     expect(seen.first).toBe(store.getSnapshot());
   });
+
+  whenConfigured(
+    "answers a refresh whose read never answers with the read that replaced it",
+    async ({ mock }) => {
+      applySession(null);
+      mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+      const store = sessionStore();
+      const first = store.refresh();
+      applySession(BOB);
+
+      await store.refresh();
+
+      await expect(first).resolves.toMatchObject({ status: "authenticated" });
+    },
+  );
 });
