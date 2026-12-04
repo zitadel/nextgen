@@ -34,7 +34,17 @@ func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.C
 			// A transaction left open (a function frozen mid-request) keeps
 			// its schema lease and stalls every schema change on its tables;
 			// the timeout ends it.
-			for _, set := range []string{"SET plan_cache_mode = force_custom_plan", "SET idle_in_transaction_session_timeout = '30s'"} {
+			// New tables are schema-locked by default, and every later change
+			// to one has to unlock it first. On the Cloud cluster that unlock
+			// waited over half an hour for every SQL node to take the new table
+			// version. The lock only speeds up changefeeds, which nextgen does
+			// not use. This covers the baseline and goose migrations, which
+			// run on this pool.
+			for _, set := range []string{
+				"SET plan_cache_mode = force_custom_plan",
+				"SET idle_in_transaction_session_timeout = '30s'",
+				"SET create_table_with_schema_locked = off",
+			} {
 				if _, err := conn.Exec(ctx, set); err != nil {
 					return err
 				}
