@@ -1212,6 +1212,13 @@ type RevokeSessionParams struct {
 	SessionID SessionID
 }
 
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+}
+
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it

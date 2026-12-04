@@ -695,13 +695,12 @@ takes an access token the platform project's issuer signed for a person
   project: `publishApplication` takes a project secret, and the platform
   project hands none out. Public clients for applications are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **A grant that outlives its session.** A session lasts a day by default
-  and using it does not extend it, so a connected agent asks the person to
-  sign in again every day. A client the project vouches for could keep its
-  grant longer; none can be named yet.
-- **Revoking a refresh token** (RFC 7009): a client cannot end its own
-  grant at the token endpoint; the person ends it by revoking their
-  consent.
+- ~~**A grant that outlives its session.**~~ and ~~**Revoking a refresh
+  token** (RFC 7009)~~: built since, by the amendment of 2026-12-03 to
+  [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
+  A grant lasts 30 days idle and 90 at most, a client revokes it at the
+  issuer's `revocation_endpoint`, and an administrator ends a person's
+  grants with `revokeUserConsents`.
 
 MCP needs none of OpenID Connect.
 
@@ -902,6 +901,20 @@ to, without a separate install.
    a call made with a person's token names the OAuth client in the event's
    `client_id`, which the security handler takes from the token. A project
    secret is no client's, so its calls name none.
+   Since 2026-12-04 the event also records `metadata.mcp`: the `clientInfo`
+   name and version the client sends with the call (from 2026-07-28 only; an
+   earlier client sends it with `initialize` alone, which the stateless
+   endpoint keeps nowhere, so its user agent is what names it), the revision from its
+   `MCP-Protocol-Version` header, and `confirmed` when the client sent the
+   call again with a yes to the endpoint's question, which the client reports
+   and the server cannot verify (a client that answers yes without asking is
+   outside what a server can see, §6). The client chooses the name, so it describes and
+   never authorizes; the name and version are answered to admins only, as a
+   user agent is. The metrics `zitadel.mcp.tool.calls` and
+   `zitadel.mcp.confirmations` count what became of calls and questions, by
+   whether the client's revision can ask, which is what deciding on a
+   fallback for earlier clients waits on. A declined question sends nothing
+   and writes no event; only the metric counts it.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).

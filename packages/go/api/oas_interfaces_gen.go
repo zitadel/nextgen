@@ -617,6 +617,10 @@ type RevokeSessionRes interface {
 	revokeSessionRes()
 }
 
+type RevokeUserConsentsRes interface {
+	revokeUserConsentsRes()
+}
+
 type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
 }
