@@ -339,7 +339,7 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, resumeFlowId: "flow_123" },
     });
 
-    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
     expect(widgetIn(host, widgetTags.login)).toBe(rendered);
     await unmount(app);
     host.remove();
@@ -389,8 +389,7 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    const widget = widgetIn(host, widgetTags.login);
-    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
     await unmount(app);
     host.remove();
   });
@@ -401,11 +400,7 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    await waitFor(() =>
-      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
-        "Create your account",
-      ),
-    );
+    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
   });
 });
 
@@ -420,7 +415,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
   });
 });
 

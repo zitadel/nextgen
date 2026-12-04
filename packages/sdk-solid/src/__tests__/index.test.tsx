@@ -307,7 +307,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
   });
 });
 

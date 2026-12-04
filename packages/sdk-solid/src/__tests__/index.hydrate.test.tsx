@@ -8,8 +8,17 @@ import { describe, expect } from "vitest";
 import { ZitadelLogin } from "../index";
 import { widgetTags } from "@zitadel/sdk-core/types";
 
-function stepTitle(login: Element | null): string | undefined {
-  return login?.shadowRoot?.querySelector(".zl-card-title")?.textContent ?? undefined;
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
+  return (
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
 }
 
 describe("hydrating a server-rendered login", () => {
@@ -36,7 +45,7 @@ describe("hydrating a server-rendered login", () => {
       host,
     );
 
-    await waitFor(() => expect(stepTitle(rendered)).toBe("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     dispose();
     host.remove();
@@ -87,7 +96,6 @@ describe("hydrating a server-rendered login", () => {
       project: globalProject,
       purpose: "register",
     });
-    const rendered = host.querySelector(widgetTags.login);
 
     Object.assign(window, {
       _$HY: {
@@ -101,7 +109,7 @@ describe("hydrating a server-rendered login", () => {
       host,
     );
 
-    await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
     dispose();
     host.remove();
   });
@@ -112,9 +120,7 @@ describe("hydrating a server-rendered login", () => {
       <ZitadelLogin project={globalProject} purpose="register" />
     ));
 
-    await waitFor(() =>
-      expect(stepTitle(container.querySelector(widgetTags.login))).toBe("Create your account"),
-    );
+    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
     unmount();
   });
 });

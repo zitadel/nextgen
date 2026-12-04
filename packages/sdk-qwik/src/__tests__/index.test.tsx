@@ -35,6 +35,7 @@ import { resume, serverMarkup } from "./resume-server-markup";
 import { UnsetPropHarness } from "./unset-prop-harness";
 import {
   businessLocales,
+  configureZitadel,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -61,9 +62,15 @@ function attributesOf(host: HTMLElement, tag: string, names: readonly string[]) 
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-function titleOf(host: ParentNode): string {
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
   return (
-    host.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
       ?.textContent ?? ""
   );
 }
@@ -140,7 +147,8 @@ describe("ZitadelLogin", () => {
   });
 
   it("shows the sign-in step after mounting with a project", async () => {
-    const host = await renderWidget(<ZitadelLogin project={project} purpose="login" />);
+    const globalProject = configureZitadel(project);
+    const host = await renderWidget(<ZitadelLogin project={globalProject} purpose="login" />);
 
     await expect.poll(() => titleOf(host)).toContain("Sign in");
   });

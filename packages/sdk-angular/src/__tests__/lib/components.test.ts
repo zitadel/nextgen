@@ -63,7 +63,7 @@ describe("ZitadelLogin", () => {
     });
 
     await waitFor(() => {
-      expect(titleOf(container.querySelector(widgetTags.login))).toContain("Sign in");
+      expect(titleOf(container)).toContain("Sign in");
     });
   });
 
@@ -285,8 +285,17 @@ describe("ZitadelSession", () => {
   });
 });
 
-function titleOf(el: Element | null): string {
-  return el?.shadowRoot?.querySelector(".zl-card-title")?.textContent?.trim() ?? "";
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
+  return (
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
 }
 
 describe("hydrating a server-rendered login", () => {
@@ -309,7 +318,7 @@ describe("hydrating a server-rendered login", () => {
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
 
-    await waitFor(() => expect(titleOf(host.querySelector(widgetTags.login))).toBe("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
   });
 
@@ -356,9 +365,7 @@ describe("hydrating a server-rendered login", () => {
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
 
-    await waitFor(() =>
-      expect(titleOf(document.querySelector(widgetTags.login))).toBe("Create your account"),
-    );
+    await waitFor(() => expect(titleOf(document)).toContain("Create your account"));
   });
 
   it("shows the register step on a client-only render", async () => {
@@ -369,9 +376,7 @@ describe("hydrating a server-rendered login", () => {
       },
     });
 
-    await waitFor(() =>
-      expect(titleOf(container.querySelector(widgetTags.login))).toBe("Create your account"),
-    );
+    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
   });
 });
 
@@ -386,7 +391,7 @@ describe("a login with a keyed project handle", () => {
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
 
     expect(el!.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(el)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
   });
 });
 

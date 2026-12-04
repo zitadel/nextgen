@@ -62,6 +62,12 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
   return element;
 }
 
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
 function titleOf(root: ParentNode): string {
   return (
     root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
@@ -356,7 +362,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
   });
 });
 
