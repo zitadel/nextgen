@@ -234,8 +234,11 @@ What stays:
   encryption, keep the RSA key for decryption until the re-wrap has run, and
   keep it offline until every backup taken before the re-wrap finished has
   expired, since restoring one needs it; only then destroy it. The re-wrap
-  keeps each project KEK, so an RSA-wrapped copy taken before it stays exposed
-  until the KEKs themselves are replaced, which nothing does yet. See
+  keeps each project KEK, so an RSA-wrapped copy taken before it (a backup, a
+  dump) stays exposed, and so does what that KEK encrypts later until the KEKs
+  themselves are replaced, which nothing does yet. No re-wrap or replacement
+  changes a copy already taken: whoever recovers the old KEK from it can still
+  decrypt the ciphertext in it. See
   [Rotating from an RSA master key](../operations/encryption-keys.md#rotating-from-an-rsa-master-key).
 - Generated development keys, the hosted cloud's secret setup and the
   integration tests mint AES keys.

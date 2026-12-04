@@ -112,12 +112,13 @@ secrets:
 
 ```sh
 # umask 077 in a subshell: the file is created owner-only (0600), never
-# readable by other local users, not even for a moment.
-(umask 077 && node -e 'console.log(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
+# readable by other local users, not even for a moment; set -C refuses to
+# overwrite an existing file, which would keep that file's permissions.
+(umask 077 && set -C && node -e 'console.log(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
   k: require("node:crypto").randomBytes(32).toString("base64url")}))' > master-key-2026-12.jwk)
 
 # or, without Node:
-(umask 077 && printf '{"kty":"oct","alg":"A256KW","use":"enc","k":"%s"}\n' \
+(umask 077 && set -C && printf '{"kty":"oct","alg":"A256KW","use":"enc","k":"%s"}\n' \
   "$(openssl rand 32 | basenc --base64url | tr -d '=\n')" > master-key-2026-12.jwk)
 ```
 

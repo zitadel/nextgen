@@ -673,6 +673,12 @@ Then redeploy once more and go on only when that deployment's runtime logs show
 `error during master key migration`. Redeploying without the previous key
 before then leaves the keys it did not re-wrap unreadable.
 
+Preview has a database per branch, and a scan covers only the database of the
+deployment that ran it. Before removing the previous key from Preview, redeploy
+every branch whose database you keep and check each the same way, or drop the
+databases you do not need (`launcher drop-preview <branch>`, "Cleanup" above);
+a branch left out loses its project keys on its next deployment.
+
 The variables keep their `PEM_B64` names; they carry either key format. An
 environment minted before master keys became AES-256 holds an RSA
 `master-key.pem`, and its server logs a warning that a quantum computer
