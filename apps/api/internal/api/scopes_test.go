@@ -173,21 +173,24 @@ func TestSecretScopes(t *testing.T) {
 	assert.NotContains(t, scopes, "user.read")
 }
 
-// Every operation that takes a person's token lists auth.scope_insufficient
+// An operation that takes a person's token lists auth.scope_insufficient
 // among its errors: the security handler answers it when the token lacks a
 // scope the operation names. gen_openapi_errors cannot see which operations
-// take one, so this ties its output to the server's list.
+// take one, so every other bearer operation is marked, `x-zitadel-plane: app`
+// or `x-zitadel-secret-only`, and lists none; this ties both to the server's
+// list.
 func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 	t.Parallel()
+	type reference struct {
+		Ref string `json:"$ref"`
+	}
 	var document struct {
 		Paths      map[string]map[string]json.RawMessage `json:"paths"`
 		Components struct {
 			Responses map[string]struct {
 				Content map[string]struct {
 					Schema struct {
-						OneOf []struct {
-							Ref string `json:"$ref"`
-						} `json:"oneOf"`
+						OneOf []reference `json:"oneOf"`
 					} `json:"schema"`
 				} `json:"content"`
 			} `json:"responses"`
@@ -199,15 +202,12 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 		for _, raw := range item {
 			var operation struct {
 				OperationID string                `json:"operationId"`
+				Plane       string                `json:"x-zitadel-plane"`
+				SecretOnly  bool                  `json:"x-zitadel-secret-only"`
 				Security    []map[string][]string `json:"security"`
-				Responses   map[string]struct {
-					Ref string `json:"$ref"`
-				} `json:"responses"`
+				Responses   map[string]reference  `json:"responses"`
 			}
 			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
-				continue
-			}
-			if _, admitted := personOperation(operation.OperationID); !admitted {
 				continue
 			}
 			if !slices.ContainsFunc(operation.Security, func(requirement map[string][]string) bool {
@@ -217,14 +217,14 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 				continue
 			}
 			checked++
+			_, admitted := personOperation(operation.OperationID)
+			marked := operation.Plane == "app" || operation.SecretOnly
+			assert.NotEqual(t, admitted, marked,
+				"%s: takes a person's token %v, marked app or secret-only %v; exactly one holds", operation.OperationID, admitted, marked)
 			name := strings.TrimPrefix(operation.Responses["default"].Ref, "#/components/responses/")
-			listed := slices.ContainsFunc(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
-				func(entry struct {
-					Ref string `json:"$ref"`
-				}) bool {
-					return entry.Ref == "#/components/schemas/auth-scope_insufficient"
-				})
-			assert.True(t, listed, "%s takes a person's token and does not list auth.scope_insufficient", operation.OperationID)
+			listed := slices.Contains(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
+				reference{Ref: "#/components/schemas/auth-scope_insufficient"})
+			assert.Equal(t, admitted, listed, "%s: takes a person's token %v, lists auth.scope_insufficient %v", operation.OperationID, admitted, listed)
 		}
 	}
 	assert.NotZero(t, checked, "the check reached no operation")

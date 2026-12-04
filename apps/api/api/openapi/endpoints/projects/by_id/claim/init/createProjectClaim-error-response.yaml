@@ -4,7 +4,6 @@ content:
   application/json:
     schema:
       oneOf:
-        - $ref: '../../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../../components/schemas/errors/claim_challenge-invalid.yaml'
         - $ref: '../../../../../components/schemas/errors/internal.yaml'
@@ -18,7 +17,6 @@ content:
       discriminator:
         propertyName: code
         mapping:
-          auth.scope_insufficient: '../../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
           claim_challenge.invalid: '../../../../../components/schemas/errors/claim_challenge-invalid.yaml'
           internal: '../../../../../components/schemas/errors/internal.yaml'
@@ -30,8 +28,6 @@ content:
           req.invalid: '../../../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../../../components/schemas/errors/unavailable.yaml'
     examples:
-      auth.scope_insufficient:
-        $ref: '../../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../../components/examples/errors/auth-unauthorized.yaml'
       claim_challenge.invalid:

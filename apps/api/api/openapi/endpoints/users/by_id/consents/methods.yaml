@@ -1,6 +1,7 @@
 delete:
   operationId: revokeUserConsents
   x-zitadel-destructive: true
+  x-zitadel-secret-only: true
   summary: Revoke all of a user's consents
   description: |
     Disconnects every app of a user at once, as `revokeMyConsents`

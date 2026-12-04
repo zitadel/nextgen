@@ -38064,22 +38064,6 @@ func (s CreateProjectClaimErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateProjectClaimErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthScopeInsufficientCreateProjectClaimErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCreateProjectClaimErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -38266,9 +38250,6 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateProjectClaimErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateProjectClaimErrorResponse
 					found = true
@@ -38313,10 +38294,6 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthScopeInsufficientCreateProjectClaimErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
 	case AuthUnauthorizedCreateProjectClaimErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -80469,22 +80446,6 @@ func (s GetProjectClaimStatusErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetProjectClaimStatusErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthScopeInsufficientGetProjectClaimStatusErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedGetProjectClaimStatusErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -80671,9 +80632,6 @@ func (s *GetProjectClaimStatusErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientGetProjectClaimStatusErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetProjectClaimStatusErrorResponse
 					found = true
@@ -80718,10 +80676,6 @@ func (s *GetProjectClaimStatusErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthScopeInsufficientGetProjectClaimStatusErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
 	case AuthUnauthorizedGetProjectClaimStatusErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -149886,22 +149840,6 @@ func (s QueryProjectsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s QueryProjectsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthScopeInsufficientQueryProjectsErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedQueryProjectsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -150056,9 +149994,6 @@ func (s *QueryProjectsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientQueryProjectsErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryProjectsErrorResponse
 					found = true
@@ -150097,10 +150032,6 @@ func (s *QueryProjectsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthScopeInsufficientQueryProjectsErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
 	case AuthUnauthorizedQueryProjectsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -162709,22 +162640,6 @@ func (s RevokeUserConsentsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s RevokeUserConsentsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthScopeInsufficientRevokeUserConsentsErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedRevokeUserConsentsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -162895,9 +162810,6 @@ func (s *RevokeUserConsentsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientRevokeUserConsentsErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeUserConsentsErrorResponse
 					found = true
@@ -162939,10 +162851,6 @@ func (s *RevokeUserConsentsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthScopeInsufficientRevokeUserConsentsErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
 	case AuthUnauthorizedRevokeUserConsentsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err

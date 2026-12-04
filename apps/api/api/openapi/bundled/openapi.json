@@ -629,6 +629,7 @@
       "delete": {
         "operationId": "revokeUserConsents",
         "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
         "summary": "Revoke all of a user's consents",
         "description": "Disconnects every app of a user at once, as `revokeMyConsents`\n(`DELETE /users/me/consents`) does for the signed-in user: revokes all of\nthe user's consents and ends every refresh token any client holds for\nthem, including the project's own clients that never asked for consent,\nand every authorization code not redeemed yet.\n\nA refresh token outlives the session it was issued in, for up to 30 days\nwithout use and 90 days in all, so this is how an administrator stops an\nagent or app connected to an account they fear is compromised, without\ndeactivating the user or setting their password. An access token issued\nwith a refresh token is refused from its next call; one issued without\nstays valid until it expires, within minutes. The user's sessions and\npersonal access tokens are not touched.\n\nOne `auth.token.revoked` event records every call, with `reason`\n`admin_revoked` and the `count` of refresh tokens that ended, absent\nwhen none did (consents and unredeemed codes may still have been\ndeleted).\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nwhoever may set the user's password (`setUserPassword`). An admin of the\nuser's project; for a user of the deployment's platform project the\ncaller must also hold, on every other project, at least each role the\nuser holds there, and be a platform operator when the user is one, or\nanswers `403 user.permission_denied` with `details.details.reason`\n`target_holds_more`. On the reserved platform project only an operator\nmay call it for another user (reason `operators_only`).\n",
         "tags": [
@@ -3274,6 +3275,7 @@
         "operationId": "queryProjects",
         "x-zitadel-cli": "project list",
         "x-zitadel-read-only": true,
+        "x-zitadel-secret-only": true,
         "summary": "Query projects",
         "description": "Returns the project the project secret belongs to, as a page of at most one\nproject.\n\nA credential is scoped to one project today, so the filters and sorting\napply to that project alone. A signed-in person lists the projects they can\nact on with `GET /users/me/projects`.\n",
         "tags": [
@@ -3605,6 +3607,7 @@
       "post": {
         "operationId": "createProjectClaim",
         "x-zitadel-returns-secret": true,
+        "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
         "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
         "tags": [
@@ -3682,6 +3685,7 @@
     "/projects/{project_id}/claim/status": {
       "get": {
         "operationId": "getProjectClaimStatus",
+        "x-zitadel-secret-only": true,
         "summary": "Get the status of a project claim",
         "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\n`zitadel claim` polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
         "tags": [
@@ -31441,9 +31445,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/auth-scope_insufficient"
-                },
-                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31474,7 +31475,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -31488,9 +31488,6 @@
               }
             },
             "examples": {
-              "auth.scope_insufficient": {
-                "$ref": "#/components/examples/auth-scope_insufficient"
-              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35125,9 +35122,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/auth-scope_insufficient"
-                },
-                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35155,7 +35149,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35168,9 +35161,6 @@
               }
             },
             "examples": {
-              "auth.scope_insufficient": {
-                "$ref": "#/components/examples/auth-scope_insufficient"
-              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35470,9 +35460,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/auth-scope_insufficient"
-                },
-                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35506,7 +35493,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim_challenge.invalid": "#/components/schemas/claim_challenge-invalid",
                   "internal": "#/components/schemas/internal",
@@ -35521,9 +35507,6 @@
               }
             },
             "examples": {
-              "auth.scope_insufficient": {
-                "$ref": "#/components/examples/auth-scope_insufficient"
-              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35565,9 +35548,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/auth-scope_insufficient"
-                },
-                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35601,7 +35581,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim_challenge.not_found": "#/components/schemas/claim_challenge-not_found",
                   "internal": "#/components/schemas/internal",
@@ -35616,9 +35595,6 @@
               }
             },
             "examples": {
-              "auth.scope_insufficient": {
-                "$ref": "#/components/examples/auth-scope_insufficient"
-              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },

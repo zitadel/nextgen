@@ -24566,7 +24566,6 @@ func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes(
 type CreateProjectClaimErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateProjectClaimErrorResponseType
-	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
 	ClaimChallengeInvalid  ClaimChallengeInvalid
 	Internal               Internal
@@ -24584,7 +24583,6 @@ type CreateProjectClaimErrorResponseType string
 
 // Possible values for CreateProjectClaimErrorResponseType.
 const (
-	AuthScopeInsufficientCreateProjectClaimErrorResponse  CreateProjectClaimErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateProjectClaimErrorResponse       CreateProjectClaimErrorResponseType = "auth.unauthorized"
 	ClaimChallengeInvalidCreateProjectClaimErrorResponse  CreateProjectClaimErrorResponseType = "claim_challenge.invalid"
 	InternalCreateProjectClaimErrorResponse               CreateProjectClaimErrorResponseType = "internal"
@@ -24596,11 +24594,6 @@ const (
 	ReqInvalidCreateProjectClaimErrorResponse             CreateProjectClaimErrorResponseType = "req.invalid"
 	UnavailableCreateProjectClaimErrorResponse            CreateProjectClaimErrorResponseType = "unavailable"
 )
-
-// IsAuthScopeInsufficient reports whether CreateProjectClaimErrorResponse is AuthScopeInsufficient.
-func (s CreateProjectClaimErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateProjectClaimErrorResponse
-}
 
 // IsAuthUnauthorized reports whether CreateProjectClaimErrorResponse is AuthUnauthorized.
 func (s CreateProjectClaimErrorResponse) IsAuthUnauthorized() bool {
@@ -24650,27 +24643,6 @@ func (s CreateProjectClaimErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether CreateProjectClaimErrorResponse is Unavailable.
 func (s CreateProjectClaimErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateProjectClaimErrorResponse
-}
-
-// SetAuthScopeInsufficient sets CreateProjectClaimErrorResponse to AuthScopeInsufficient.
-func (s *CreateProjectClaimErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateProjectClaimErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateProjectClaimErrorResponse is AuthScopeInsufficient.
-func (s CreateProjectClaimErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateProjectClaimErrorResponse(v AuthScopeInsufficient) CreateProjectClaimErrorResponse {
-	var s CreateProjectClaimErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
 }
 
 // SetAuthUnauthorized sets CreateProjectClaimErrorResponse to AuthUnauthorized.
@@ -48785,7 +48757,6 @@ func (*GetPolicyRevisionErrorResponseStatusCode) getPolicyRevisionRes() {}
 type GetProjectClaimStatusErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   GetProjectClaimStatusErrorResponseType
-	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
 	ClaimChallengeNotFound ClaimChallengeNotFound
 	Internal               Internal
@@ -48803,7 +48774,6 @@ type GetProjectClaimStatusErrorResponseType string
 
 // Possible values for GetProjectClaimStatusErrorResponseType.
 const (
-	AuthScopeInsufficientGetProjectClaimStatusErrorResponse  GetProjectClaimStatusErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetProjectClaimStatusErrorResponse       GetProjectClaimStatusErrorResponseType = "auth.unauthorized"
 	ClaimChallengeNotFoundGetProjectClaimStatusErrorResponse GetProjectClaimStatusErrorResponseType = "claim_challenge.not_found"
 	InternalGetProjectClaimStatusErrorResponse               GetProjectClaimStatusErrorResponseType = "internal"
@@ -48815,11 +48785,6 @@ const (
 	ReqInvalidGetProjectClaimStatusErrorResponse             GetProjectClaimStatusErrorResponseType = "req.invalid"
 	UnavailableGetProjectClaimStatusErrorResponse            GetProjectClaimStatusErrorResponseType = "unavailable"
 )
-
-// IsAuthScopeInsufficient reports whether GetProjectClaimStatusErrorResponse is AuthScopeInsufficient.
-func (s GetProjectClaimStatusErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetProjectClaimStatusErrorResponse
-}
 
 // IsAuthUnauthorized reports whether GetProjectClaimStatusErrorResponse is AuthUnauthorized.
 func (s GetProjectClaimStatusErrorResponse) IsAuthUnauthorized() bool {
@@ -48869,27 +48834,6 @@ func (s GetProjectClaimStatusErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether GetProjectClaimStatusErrorResponse is Unavailable.
 func (s GetProjectClaimStatusErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableGetProjectClaimStatusErrorResponse
-}
-
-// SetAuthScopeInsufficient sets GetProjectClaimStatusErrorResponse to AuthScopeInsufficient.
-func (s *GetProjectClaimStatusErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetProjectClaimStatusErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetProjectClaimStatusErrorResponse is AuthScopeInsufficient.
-func (s GetProjectClaimStatusErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetProjectClaimStatusErrorResponse returns new GetProjectClaimStatusErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetProjectClaimStatusErrorResponse(v AuthScopeInsufficient) GetProjectClaimStatusErrorResponse {
-	var s GetProjectClaimStatusErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
 }
 
 // SetAuthUnauthorized sets GetProjectClaimStatusErrorResponse to AuthUnauthorized.
@@ -104350,16 +104294,15 @@ func (*QueryProjectsBadRequest) queryProjectsRes() {}
 // QueryProjectsErrorResponse represents sum type.
 type QueryProjectsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  QueryProjectsErrorResponseType
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ProjMissingID         ProjMissingID
-	ProjNotFound          ProjNotFound
-	ProjPermissionDenied  ProjPermissionDenied
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                 QueryProjectsErrorResponseType
+	AuthUnauthorized     AuthUnauthorized
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ProjMissingID        ProjMissingID
+	ProjNotFound         ProjNotFound
+	ProjPermissionDenied ProjPermissionDenied
+	ReqInvalid           ReqInvalid
+	Unavailable          Unavailable
 }
 
 // QueryProjectsErrorResponseType is oneOf type of QueryProjectsErrorResponse.
@@ -104367,21 +104310,15 @@ type QueryProjectsErrorResponseType string
 
 // Possible values for QueryProjectsErrorResponseType.
 const (
-	AuthScopeInsufficientQueryProjectsErrorResponse QueryProjectsErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedQueryProjectsErrorResponse      QueryProjectsErrorResponseType = "auth.unauthorized"
-	InternalQueryProjectsErrorResponse              QueryProjectsErrorResponseType = "internal"
-	NotImplementedQueryProjectsErrorResponse        QueryProjectsErrorResponseType = "not_implemented"
-	ProjMissingIDQueryProjectsErrorResponse         QueryProjectsErrorResponseType = "proj.missing_id"
-	ProjNotFoundQueryProjectsErrorResponse          QueryProjectsErrorResponseType = "proj.not_found"
-	ProjPermissionDeniedQueryProjectsErrorResponse  QueryProjectsErrorResponseType = "proj.permission_denied"
-	ReqInvalidQueryProjectsErrorResponse            QueryProjectsErrorResponseType = "req.invalid"
-	UnavailableQueryProjectsErrorResponse           QueryProjectsErrorResponseType = "unavailable"
+	AuthUnauthorizedQueryProjectsErrorResponse     QueryProjectsErrorResponseType = "auth.unauthorized"
+	InternalQueryProjectsErrorResponse             QueryProjectsErrorResponseType = "internal"
+	NotImplementedQueryProjectsErrorResponse       QueryProjectsErrorResponseType = "not_implemented"
+	ProjMissingIDQueryProjectsErrorResponse        QueryProjectsErrorResponseType = "proj.missing_id"
+	ProjNotFoundQueryProjectsErrorResponse         QueryProjectsErrorResponseType = "proj.not_found"
+	ProjPermissionDeniedQueryProjectsErrorResponse QueryProjectsErrorResponseType = "proj.permission_denied"
+	ReqInvalidQueryProjectsErrorResponse           QueryProjectsErrorResponseType = "req.invalid"
+	UnavailableQueryProjectsErrorResponse          QueryProjectsErrorResponseType = "unavailable"
 )
-
-// IsAuthScopeInsufficient reports whether QueryProjectsErrorResponse is AuthScopeInsufficient.
-func (s QueryProjectsErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientQueryProjectsErrorResponse
-}
 
 // IsAuthUnauthorized reports whether QueryProjectsErrorResponse is AuthUnauthorized.
 func (s QueryProjectsErrorResponse) IsAuthUnauthorized() bool {
@@ -104421,27 +104358,6 @@ func (s QueryProjectsErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether QueryProjectsErrorResponse is Unavailable.
 func (s QueryProjectsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableQueryProjectsErrorResponse
-}
-
-// SetAuthScopeInsufficient sets QueryProjectsErrorResponse to AuthScopeInsufficient.
-func (s *QueryProjectsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientQueryProjectsErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryProjectsErrorResponse is AuthScopeInsufficient.
-func (s QueryProjectsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientQueryProjectsErrorResponse returns new QueryProjectsErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientQueryProjectsErrorResponse(v AuthScopeInsufficient) QueryProjectsErrorResponse {
-	var s QueryProjectsErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
 }
 
 // SetAuthUnauthorized sets QueryProjectsErrorResponse to AuthUnauthorized.
@@ -112164,17 +112080,16 @@ func (*RevokeSessionUnauthorized) revokeSessionRes() {}
 // RevokeUserConsentsErrorResponse represents sum type.
 type RevokeUserConsentsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  RevokeUserConsentsErrorResponseType
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-	UserInvalid           UserInvalid
-	UserNotFound          UserNotFound
-	UserPermissionDenied  UserPermissionDenied
+	Type                 RevokeUserConsentsErrorResponseType
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	Unavailable          Unavailable
+	UserInvalid          UserInvalid
+	UserNotFound         UserNotFound
+	UserPermissionDenied UserPermissionDenied
 }
 
 // RevokeUserConsentsErrorResponseType is oneOf type of RevokeUserConsentsErrorResponse.
@@ -112182,22 +112097,16 @@ type RevokeUserConsentsErrorResponseType string
 
 // Possible values for RevokeUserConsentsErrorResponseType.
 const (
-	AuthScopeInsufficientRevokeUserConsentsErrorResponse RevokeUserConsentsErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedRevokeUserConsentsErrorResponse      RevokeUserConsentsErrorResponseType = "auth.unauthorized"
-	EvtInvalidRevokeUserConsentsErrorResponse            RevokeUserConsentsErrorResponseType = "evt.invalid"
-	InternalRevokeUserConsentsErrorResponse              RevokeUserConsentsErrorResponseType = "internal"
-	NotImplementedRevokeUserConsentsErrorResponse        RevokeUserConsentsErrorResponseType = "not_implemented"
-	ReqInvalidRevokeUserConsentsErrorResponse            RevokeUserConsentsErrorResponseType = "req.invalid"
-	UnavailableRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "unavailable"
-	UserInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "user.invalid"
-	UserNotFoundRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "user.not_found"
-	UserPermissionDeniedRevokeUserConsentsErrorResponse  RevokeUserConsentsErrorResponseType = "user.permission_denied"
+	AuthUnauthorizedRevokeUserConsentsErrorResponse     RevokeUserConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "evt.invalid"
+	InternalRevokeUserConsentsErrorResponse             RevokeUserConsentsErrorResponseType = "internal"
+	NotImplementedRevokeUserConsentsErrorResponse       RevokeUserConsentsErrorResponseType = "not_implemented"
+	ReqInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "req.invalid"
+	UnavailableRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "unavailable"
+	UserInvalidRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "user.invalid"
+	UserNotFoundRevokeUserConsentsErrorResponse         RevokeUserConsentsErrorResponseType = "user.not_found"
+	UserPermissionDeniedRevokeUserConsentsErrorResponse RevokeUserConsentsErrorResponseType = "user.permission_denied"
 )
-
-// IsAuthScopeInsufficient reports whether RevokeUserConsentsErrorResponse is AuthScopeInsufficient.
-func (s RevokeUserConsentsErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientRevokeUserConsentsErrorResponse
-}
 
 // IsAuthUnauthorized reports whether RevokeUserConsentsErrorResponse is AuthUnauthorized.
 func (s RevokeUserConsentsErrorResponse) IsAuthUnauthorized() bool {
@@ -112242,27 +112151,6 @@ func (s RevokeUserConsentsErrorResponse) IsUserNotFound() bool {
 // IsUserPermissionDenied reports whether RevokeUserConsentsErrorResponse is UserPermissionDenied.
 func (s RevokeUserConsentsErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedRevokeUserConsentsErrorResponse
-}
-
-// SetAuthScopeInsufficient sets RevokeUserConsentsErrorResponse to AuthScopeInsufficient.
-func (s *RevokeUserConsentsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientRevokeUserConsentsErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RevokeUserConsentsErrorResponse is AuthScopeInsufficient.
-func (s RevokeUserConsentsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientRevokeUserConsentsErrorResponse(v AuthScopeInsufficient) RevokeUserConsentsErrorResponse {
-	var s RevokeUserConsentsErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
 }
 
 // SetAuthUnauthorized sets RevokeUserConsentsErrorResponse to AuthUnauthorized.
