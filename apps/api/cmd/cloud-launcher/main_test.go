@@ -853,7 +853,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 			assert.NotEmpty(t, os.Getenv(prefix+"BATCH_DURATION"), "the cloud names its export cadence")
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
-		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
@@ -931,7 +931,7 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
-		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
 	t.Run("no site exports nothing and still serves", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123"})

@@ -810,7 +810,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
