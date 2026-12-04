@@ -258,6 +258,22 @@ The hosted cloud calls it from a Vercel Cron Job
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.
 
+## Telemetry on a paused host
+
+| YAML key                     | Environment                          | Default | Description                                                          |
+| ---------------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | How long the request that leaves the server idle waits for an export |
+
+- A host that pauses an instance once no request is in flight, such as a
+  Vercel function, pauses it in the middle of an export, and what that
+  export carried is lost. With `idle_flush` set, to `1s` for example, the
+  request that leaves the server idle exports the spans and metric points
+  the server holds before its response ends. A request that ends while
+  another is in flight does not wait.
+- The wait is one round trip to the telemetry backend, and `idle_flush` at
+  most. An export that takes longer goes on in the background, with a
+  `WARN` line `telemetry flush did not finish before the response`.
+
 ## Logging
 
 | YAML key                                     | Environment                                          | Default                                       | Description                                                 |

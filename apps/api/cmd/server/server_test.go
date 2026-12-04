@@ -218,6 +218,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "")
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
@@ -226,9 +227,11 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	assert.Equal(t, time.Minute, cfg.Server.IdleTimeout)
 	assert.Equal(t, time.Minute, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Zero(t, cfg.Events.Request.FlushWait, "a request does not wait for its event")
+	assert.Zero(t, cfg.Instrumentation.IdleFlush, "no request waits for an export")
 
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "0")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "2s")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s")
 	cfg, err = loadConfig(configPath)
 	require.NoError(t, err)
 	assert.Zero(t, cfg.Server.IdleTimeout)
@@ -236,6 +239,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	// timeout never closes an idle connection.
 	assert.Negative(t, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Equal(t, 2*time.Second, cfg.Events.Request.FlushWait)
+	assert.Equal(t, time.Second, cfg.Instrumentation.IdleFlush)
 }
 
 // TestLoadConfigErrorDefaults pins the error capture defaults of ADR 030
