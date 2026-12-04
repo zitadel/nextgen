@@ -17,8 +17,10 @@ delete:
     stays valid until it expires, within minutes. The user's sessions and
     personal access tokens are not touched.
 
-    One `auth.token.revoked` event records it, with `reason` `admin_revoked`
-    and the `count` of refresh tokens that ended; none when nothing ended.
+    One `auth.token.revoked` event records every call, with `reason`
+    `admin_revoked` and the `count` of refresh tokens that ended, absent
+    when none did (consents and unredeemed codes may still have been
+    deleted).
 
     Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
     whoever may set the user's password (`setUserPassword`). An admin of the

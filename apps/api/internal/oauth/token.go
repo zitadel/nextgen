@@ -235,18 +235,18 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 // that serves its client, as refreshDeployment does for a refresh. Text that
 // is no refresh token of the project is no token and no error: RFC 7009
 // §2.2 answers it as revoked, and the client authenticates through the
-// deployment that serves the request's issuer. An issuer whose
+// deployment requestDeployment finds. An issuer whose
 // authorization server is off by now still lets the client revoke: the
 // client is then looked up with no deployment, which finds a registered
 // client or one with a document, and refuses a declared one.
 func (s opServer) revokedDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
 	if sealed == "" || s.refreshTokens == nil {
-		deploymentID, err := s.requestDeployment(ctx)
+		deploymentID, err := s.requestDeployment(ctx, projectID)
 		return nil, deploymentID, err
 	}
 	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
 	if errors.Is(err, domain.ErrRefreshTokenInvalid()) {
-		deploymentID, err := s.requestDeployment(ctx)
+		deploymentID, err := s.requestDeployment(ctx, projectID)
 		return nil, deploymentID, err
 	}
 	if err != nil {
@@ -260,20 +260,33 @@ func (s opServer) revokedDeployment(ctx context.Context, projectID string, platf
 	return token, deploymentID, err
 }
 
-// requestDeployment is the deployment that serves the request's own issuer,
-// or none when the request has no issuer or its authorization server is off.
-func (s opServer) requestDeployment(ctx context.Context) (string, error) {
-	issuer, ok := IssuerFromContext(ctx)
+// requestDeployment is the deployment a client authenticates through when
+// its revocation names none: the one that serves the request's own issuer,
+// as a request through an app's SDK proxy has. A request to the back channel
+// itself, under the server's own base, has no issuer of a customer project,
+// and its client authenticates through the project's newest primary
+// deployment, where a declared client's secret is a variable. None when its
+// authorization server is off.
+func (s opServer) requestDeployment(ctx context.Context, projectID string) (string, error) {
+	if issuer, ok := IssuerFromContext(ctx); ok {
+		return s.issuerDeployment(ctx, issuer)
+	}
+	primary, ok := s.settings.(PrimarySettings)
 	if !ok {
 		return "", nil
 	}
-	return s.issuerDeployment(ctx, issuer)
+	return deploymentOf(primary.Primary(ctx, projectID))
 }
 
 // issuerDeployment is the deployment that serves issuer's OAuth settings,
 // none when its authorization server is off.
 func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, error) {
-	settings, err := s.settings.Get(ctx, issuer)
+	return deploymentOf(s.settings.Get(ctx, issuer))
+}
+
+// deploymentOf is the deployment settings name, none when their
+// authorization server is off, or the answer to the error reading them.
+func deploymentOf(settings Settings, err error) (string, error) {
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
 		return "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)

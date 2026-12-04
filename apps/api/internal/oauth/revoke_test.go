@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -153,6 +154,8 @@ func TestRevocationRefusals(t *testing.T) {
 		openErr        error
 		revokeErr      error
 		settings       SettingsSource
+		clients        ClientResolver
+		admitErr       error
 		keysErr        error
 		noStore        bool
 		wantStatus     int
@@ -181,6 +184,52 @@ func TestRevocationRefusals(t *testing.T) {
 			name:       "token_invalid_wrong_secret",
 			user:       "web",
 			password:   "wrong",
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusUnauthorized,
+			want:       &tokenError{Error: "invalid_client", Description: "client authentication failed"},
+		},
+		{
+			// The back channel is under the server's own base, no customer
+			// project's issuer: a declared client authenticates for a token
+			// that names no deployment through the project's newest primary
+			// deployment, where its secret is a variable.
+			name:       "token_invalid_declared_client",
+			user:       "shop",
+			password:   clientSecret,
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			clients:    declaredRefresher{},
+			admitErr:   domain.ErrOriginNotFound(),
+			settings:   primarySettings{primary: Settings{Enabled: true, DeploymentID: "dep_1"}},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "token_invalid_declared_client_wrong_secret",
+			user:       "shop",
+			password:   "wrong",
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			clients:    declaredRefresher{},
+			admitErr:   domain.ErrOriginNotFound(),
+			settings:   primarySettings{primary: Settings{Enabled: true, DeploymentID: "dep_1"}},
+			wantStatus: http.StatusUnauthorized,
+			want:       &tokenError{Error: "invalid_client", Description: "client authentication failed"},
+		},
+		{
+			name:       "token_invalid_primary_unavailable",
+			user:       "shop",
+			password:   clientSecret,
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			clients:    declaredRefresher{},
+			admitErr:   domain.ErrOriginNotFound(),
+			settings:   primarySettings{err: domain.ErrUnavailable()},
+			wantStatus: http.StatusServiceUnavailable,
+			want:       &tokenError{Error: "temporarily_unavailable"},
+		},
+		{
+			// A broken Basic header is a failed authentication: 401, as at
+			// the token endpoint.
+			name:       "token_invalid_broken_basic_header",
+			user:       "%zz",
+			password:   "x",
 			openErr:    domain.ErrRefreshTokenInvalid(),
 			wantStatus: http.StatusUnauthorized,
 			want:       &tokenError{Error: "invalid_client", Description: "client authentication failed"},
@@ -309,6 +358,12 @@ func TestRevocationRefusals(t *testing.T) {
 			if tt.settings != nil {
 				cfg.Settings = tt.settings
 			}
+			if tt.clients != nil {
+				cfg.Clients = tt.clients
+			}
+			if tt.admitErr != nil {
+				cfg.Admission = &admission{err: tt.admitErr}
+			}
 			if tt.noStore {
 				cfg.RefreshTokens = nil
 			}
@@ -317,6 +372,9 @@ func TestRevocationRefusals(t *testing.T) {
 			rec := postToken(t, mux, http.MethodPost, revokePath, revokeForm(tt.set), tt.user, tt.password)
 
 			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			if rec.Code == http.StatusUnauthorized && tt.user != "" {
+				assert.Equal(t, `Basic realm="oauth"`, rec.Header().Get("WWW-Authenticate"), "RFC 6749 §5.2 challenges a client that sent Basic credentials")
+			}
 			if tt.want == nil {
 				assert.Empty(t, rec.Body.String())
 			} else {
@@ -343,3 +401,14 @@ func TestRevocationMethod(t *testing.T) {
 	assert.GreaterOrEqual(t, rec.Code, 400, rec.Body.String())
 	assert.Empty(t, store.revoked)
 }
+
+// primarySettings is a SettingsSource whose project's newest primary
+// deployment answers primary; no issuer has settings of its own.
+type primarySettings struct {
+	primary Settings
+	err     error
+}
+
+func (primarySettings) Get(context.Context, Issuer) (Settings, error) { return Settings{}, nil }
+
+func (s primarySettings) Primary(context.Context, string) (Settings, error) { return s.primary, s.err }

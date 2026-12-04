@@ -137,13 +137,15 @@ func (a *endUserGrantsAction) Apply(ctx context.Context, stmts AllStatements) er
 // endUserGrants ends every grant, unredeemed code and consent of a person
 // and writes one auth.token.revoked with reason and the number of grants
 // that ended, so a person who fears someone got in leaves a trail. Ending
-// none writes nothing.
+// no grant writes nothing, except when an administrator ends them: that
+// acts on someone else's account, and may delete consents and codes while
+// no grant ends, so it is recorded whatever it ended.
 func endUserGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
 	ended, err := stmts.EndUserGrants(ctx, projectID, userID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to end the person's grants")
 	}
-	if ended == 0 {
+	if ended == 0 && reason != domain.AuthTokenRevokedReasonAdminRevoked {
 		return nil
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{

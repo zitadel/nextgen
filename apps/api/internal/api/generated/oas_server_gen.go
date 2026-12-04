@@ -1852,8 +1852,9 @@ type Handler interface {
 	// refresh token is refused from its next call; one issued without stays valid until it expires, within
 	// minutes. The user's sessions and personal access tokens are not touched.
 	//
-	// One `auth.token.revoked` event records it, with `reason` `admin_revoked` and the `count` of refresh
-	// tokens that ended; none when nothing ended.
+	// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+	// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+	// deleted).
 	//
 	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 	// of the user's project; for a user of the deployment's platform project the caller must also hold, on

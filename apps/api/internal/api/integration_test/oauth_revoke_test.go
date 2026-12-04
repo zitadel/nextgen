@@ -14,6 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "go.zitadel.com/zitadel/v5/api"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 // revoke posts form to the project's revocation endpoint (RFC 7009) as the
@@ -35,6 +39,27 @@ func (r refreshRun) revoke(t *testing.T, form url.Values) (*http.Response, map[s
 		require.NoError(t, json.Unmarshal(raw, &body), string(raw))
 	}
 	return resp, body
+}
+
+// revokedReasons are the reasons of the auth.token.revoked events about the
+// fixture's person, oldest first.
+func revokedReasons(t *testing.T, f signInFixture) []string {
+	t.Helper()
+	opts := events.ListOptions(f.project.ID, 100)
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldUserID), f.userID))
+	page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	var reasons []string
+	for i := len(page.Items) - 1; i >= 0; i-- {
+		ev := page.Items[i]
+		if ev.EventType != domain.EventTypeAuthTokenRevoked {
+			continue
+		}
+		var payload domain.AuthTokenRevokedPayload
+		require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+		reasons = append(reasons, payload.Reason)
+	}
+	return reasons
 }
 
 // TestOAuthRevocationEndsTheGrant is RFC 7009 as a client runs it: the
@@ -66,6 +91,7 @@ func TestOAuthRevocationEndsTheGrant(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	resp, body = keeper.refresh(t, refreshToken)
 	requireInvalidGrant(t, resp, body)
+	assert.Equal(t, []string{domain.AuthTokenRevokedReasonClientRevoked}, revokedReasons(t, f))
 
 	resp, body = keeper.revoke(t, url.Values{"token": {refreshToken}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, "a grant already ended is revoked again without error: %v", body)
@@ -91,4 +117,6 @@ func TestOAuthAnAdminRevokesAPersonsGrants(t *testing.T) {
 	again, err := f.client.RevokeUserConsents(t.Context(), api.RevokeUserConsentsParams{UserID: api.UserID(f.userID)})
 	require.NoError(t, err)
 	assert.IsType(t, &api.RevokeUserConsentsNoContent{}, again, "nothing left to revoke is no error")
+	assert.Equal(t, []string{domain.AuthTokenRevokedReasonAdminRevoked, domain.AuthTokenRevokedReasonAdminRevoked}, revokedReasons(t, f),
+		"each call by an administrator is recorded, the second with nothing left to end")
 }
