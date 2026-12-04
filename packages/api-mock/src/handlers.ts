@@ -18,7 +18,6 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * module-level and shared by every handle in the process, which is why the
  * vitest harness clears all five before each test.
  */
-import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
@@ -147,6 +146,16 @@ export type MockHandle = {
   refuseNextSignOut: (status: number, body: unknown) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
+  /**
+   * Hold one handoff exchange (`POST /sessions/exchange`) until the test releases it, then answer
+   * as usual.
+   *
+   * Only the next exchange is affected. Callers must settle the promise, or that exchange never
+   * answers.
+   *
+   * @param released - Resolves when the held exchange may answer.
+   */
+  delayNextExchangeUntil: (released: Promise<void>) => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -361,11 +370,15 @@ export function setupMockHandlers(
   const iss = options.iss ?? "http://localhost:8080";
   const routesByAccount = options.accounts !== undefined;
   let actor: FlowActor = startFlowActor();
+  // The machine state whose terminal step a response already carried. Snapshots are immutable and
+  // replaced on every transition, so a new flow, or a flow that moved on, no longer matches it.
+  let completed: ReturnType<FlowActor["getSnapshot"]> | undefined;
   let captured: CapturedRequest[] = [];
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let flowStartDelay: Promise<void> | undefined;
   let exchangeFails = false;
+  let exchangeDelay: Promise<void> | undefined;
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
@@ -430,12 +443,14 @@ export function setupMockHandlers(
 
   function reset(): void {
     actor = startFlowActor();
+    completed = undefined;
     pendingStepError = null;
     captured = [];
     submitError = undefined;
     submitDelay = undefined;
     flowStartDelay = undefined;
     exchangeFails = false;
+    exchangeDelay = undefined;
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
@@ -607,7 +622,11 @@ export function setupMockHandlers(
    * can start a sign-in. Both are off unless a caller opted in.
    */
   async function currentResponse(): Promise<CreateFlow201> {
-    return takeStepError(withOverlays(await renderCurrentStep()));
+    const response = takeStepError(withOverlays(await renderCurrentStep()));
+    if (response.step.complete) {
+      completed = actor.getSnapshot();
+    }
+    return response;
   }
 
   /**
@@ -933,8 +952,19 @@ export function setupMockHandlers(
           : response,
       );
     }),
-    getGetFlowStepMockHandler(async ({ params }) => {
+    // Hand-written rather than the generated wrapper: that one answers 200 with whatever it is
+    // given, and a finished flow is a 410.
+    http.get<{ flowId: string }>("*/flows/:flowId", async ({ params }) => {
       captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+      // As on the server (`GetFlowStep` in `internal/api/flow.go`): a flow whose terminal step was
+      // already served has handed out its handoff, so a later read is refused rather than
+      // answering that step again. The read that first renders it (a provider's return) answers.
+      if (!resumesTerminal() && completed !== undefined && actor.getSnapshot() === completed) {
+        return HttpResponse.json(
+          { code: "flow.completed", message: "flow has already completed" },
+          { status: 410 },
+        );
+      }
       const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
@@ -943,7 +973,7 @@ export function setupMockHandlers(
           ...signupGate(actor.getSnapshot().context.sessionToken),
         };
       }
-      return response;
+      return HttpResponse.json(response);
     }),
     // Both mounts the engine serves (`internal/api/flow_sso.go`): the
     // published path, and the one an SDK proxy forwards after stripping its
@@ -955,6 +985,11 @@ export function setupMockHandlers(
       const url = new URL(request.url);
       const projectId = url.searchParams.get("project_id") ?? undefined;
       captured.push({ kind: "exchangeHandoff", body, projectId });
+      const delayed = exchangeDelay;
+      exchangeDelay = undefined;
+      if (delayed) {
+        await delayed;
+      }
       if (exchangeFails) {
         exchangeFails = false;
         return HttpResponse.json(
@@ -1102,6 +1137,9 @@ export function setupMockHandlers(
     },
     refuseNextSignOut: (status, body) => {
       signOutRefusal = { status, body };
+    },
+    delayNextExchangeUntil: (released) => {
+      exchangeDelay = released;
     },
     failNextExchange: () => {
       exchangeFails = true;

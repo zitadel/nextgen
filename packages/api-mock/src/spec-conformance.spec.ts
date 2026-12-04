@@ -3882,6 +3882,24 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(next.status).toBe(200);
     });
 
+    test("refuses a read of a finished sign-in with flow.completed", async () => {
+      const flow = await start("login");
+      const password = await send("POST", `/flows/${flow.id}/submit`, {
+        session_token: flow.session_token,
+        action: "submit",
+        fields: { email: "error-paths@example.com" },
+      });
+      const { session_token } = (await password.json()) as { session_token: string };
+      const done = await send("POST", `/flows/${flow.id}/submit`, {
+        session_token,
+        action: "submit",
+        fields: { [PASSWORD_FIELD]: "hunter2" },
+      });
+      expect(done.status).toBe(200);
+
+      await expectRefusal(await send("GET", `/flows/${flow.id}`), 410, "flow.completed");
+    });
+
     test("refuses an sso submission without return_target, and any submit on sso-redirect", async () => {
       const flow = await start("login");
       const sso = {

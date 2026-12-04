@@ -241,6 +241,56 @@ describe("setupMockHandlers", () => {
     expect(done.handoff_token).toBeTruthy();
   });
 
+  test("refuses a read of a flow whose terminal step it already answered", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const password = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@acme.com" },
+    });
+    await submitFlowStep(client, start.id, {
+      session_token: password.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "hunter2" },
+    });
+
+    await expect(getFlowStep(client, start.id)).rejects.toMatchObject({
+      status: 410,
+      body: { code: "flow.completed" },
+    });
+  });
+
+  test("a delayed exchange is captured and answers once released", async () => {
+    const gate = hold();
+    mock.delayNextExchangeUntil(gate.released);
+
+    let answered = false;
+    const held = exchangeHandoff(
+      client,
+      { handoff_token: "mock-handoff" },
+      { project_id: PROJECT_ID },
+    ).then((session) => {
+      answered = true;
+      return session;
+    });
+    await vi.waitFor(() => expect(gate.entered()).toBe(true));
+    const settled = answered;
+    gate.release();
+
+    expect(mock.getCaptured().some((r) => r.kind === "exchangeHandoff")).toBe(true);
+    expect(settled).toBe(false);
+    await expect(held).resolves.toBeDefined();
+  });
+
+  test("reset clears a pending exchange delay", async () => {
+    mock.delayNextExchangeUntil(new Promise<void>(() => {}));
+    mock.reset();
+
+    await expect(
+      exchangeHandoff(client, { handoff_token: "mock-handoff" }, { project_id: PROJECT_ID }),
+    ).resolves.toBeDefined();
+  });
+
   test("reports each step's purpose, and switches it only when asked", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     expect(start.step.purpose).toBe("login");
