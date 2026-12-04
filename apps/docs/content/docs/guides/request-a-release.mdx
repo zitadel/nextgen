@@ -122,7 +122,7 @@ A release is security configuration: an older one may have no MFA step, open sig
 
 - The requested release is not a credential. Anyone can send any value in `X-Zitadel-Release` and `Origin`. At most, they reach the retained deployments of the newest deployment on a primary origin the project lists.
 - A project that never sets `keep` is not exposed: no deployment retains anything.
-- Ship a release that adds MFA, closes sign-up or tightens limits with `keep: 0` (`settings release-retention --keep 0`). Once it is deployed to the primary origins, no earlier release can be requested there. Revoking the older releases is not needed.
+- Ship a release that adds MFA, closes sign-up or tightens limits with `keep: 0` (`settings release-retention --keep 0`). Once it is deployed to the primary origins, no new flow can start there on an earlier release. A flow already under way finishes on the release it started on; revoking that release is what stops it.
 - A preview URL never serves an earlier release: it always serves its newest deployment, so it needs no cut of its own.
 - Only the start of a flow takes a requested release, and a request without an `Origin` gets the newest primary deployment whatever it requests.
 - Native and mobile apps should not request a release: a release ID in a store binary stays there for months.

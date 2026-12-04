@@ -132,7 +132,7 @@ Install `@zitadel/sdk-sveltekit`. It re-exports the Svelte widgets, so the app n
 
 ## Requesting a release
 
-Pass `release: PUBLIC_ZITADEL_RELEASE` to `configureZitadel()` (from `$env/static/public`), set to the release ID that `zitadel deploy` printed. The hook also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` only when the option is not set. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
+Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The hook also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` only when the option is not set. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
 
 ## See also
 
