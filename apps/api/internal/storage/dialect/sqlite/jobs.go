@@ -185,8 +185,10 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 		}
 		leaseUntil := now + leaseFor.Nanoseconds()
 		// Fill by shared run_at order across jobs + schedules (ADR 065).
+		// Exclude ids that raced away so Take advances to later unlocked work.
+		var skip []string
 		for remaining > 0 {
-			cands, err := js.takeCandidates(ctx, names, remaining, now)
+			cands, err := js.takeCandidates(ctx, names, remaining, now, skip)
 			if err != nil {
 				return err
 			}
@@ -207,13 +209,17 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 				if err != nil {
 					return err
 				}
+				if len(claimed) == 0 {
+					skip = append(skip, c.id)
+					continue
+				}
 				out = append(out, claimed...)
 				if len(out) >= limit {
 					return nil
 				}
 			}
 			if len(out) == before {
-				return nil
+				continue
 			}
 			remaining = limit - len(out)
 		}
@@ -230,7 +236,21 @@ type takeCandidate struct {
 	kind string
 }
 
-func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int, now int64) ([]takeCandidate, error) {
+func writeIDNotIn(c *statementCompiler, skip []string) {
+	if len(skip) == 0 {
+		return
+	}
+	c.WriteString(` AND id NOT IN (`)
+	for i, id := range skip {
+		if i > 0 {
+			c.WriteString(`, `)
+		}
+		c.WriteArg(id)
+	}
+	c.WriteString(`)`)
+}
+
+func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int, now int64, skip []string) ([]takeCandidate, error) {
 	var c statementCompiler
 	c.WriteString(`SELECT id, run_at, kind FROM (`)
 	c.WriteString(`SELECT id, run_at, 'job' AS kind FROM jobs WHERE status IN ('pending', 'leased') AND run_at <= `)
@@ -246,7 +266,9 @@ func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit
 		}
 		c.WriteArg(name)
 	}
-	c.WriteString(`) UNION ALL SELECT id, run_at, 'sched' AS kind FROM job_schedules WHERE run_at <= `)
+	c.WriteString(`)`)
+	writeIDNotIn(&c, skip)
+	c.WriteString(` UNION ALL SELECT id, run_at, 'sched' AS kind FROM job_schedules WHERE run_at <= `)
 	c.WriteArg(now)
 	c.WriteString(` AND (lease_until IS NULL OR lease_until <= `)
 	c.WriteArg(now)
@@ -257,7 +279,9 @@ func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit
 		}
 		c.WriteArg(name)
 	}
-	c.WriteString(`)) AS due ORDER BY run_at, kind, id LIMIT `)
+	c.WriteString(`)`)
+	writeIDNotIn(&c, skip)
+	c.WriteString(`) AS due ORDER BY run_at, kind, id LIMIT `)
 	c.WriteArg(limit)
 
 	rows, err := s.client.Query(ctx, c.String(), c.args...)

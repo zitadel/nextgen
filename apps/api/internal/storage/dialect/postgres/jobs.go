@@ -65,10 +65,12 @@ WHERE j.id = picked.id
 RETURNING ` + jobColumnsJ
 
 	// Merged due candidates across jobs + schedules (ADR shared run_at order).
+	// $3 excludes ids already skipped (SKIP LOCKED / raced) so Take advances.
 	takeCandidatesStmt = `
 (
     SELECT id, run_at, 'job'::text AS kind FROM zitadel_nextgen.jobs
     WHERE name = ANY($1)
+      AND NOT (id = ANY($3))
       AND status IN ('pending', 'leased')
       AND run_at <= NOW()
       AND (not_after IS NULL OR not_after > NOW())
@@ -78,6 +80,7 @@ UNION ALL
 (
     SELECT id, run_at, 'sched'::text AS kind FROM zitadel_nextgen.job_schedules
     WHERE name = ANY($1)
+      AND NOT (id = ANY($3))
       AND run_at <= NOW()
       AND (lease_until IS NULL OR lease_until <= NOW())
 )
@@ -257,10 +260,12 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 		if remaining <= 0 || len(names) == 0 {
 			return nil
 		}
-		// Fill by shared run_at order across jobs + schedules. A race may drop a
-		// candidate between select and claim; retry until full or no candidates.
+		// Fill by shared run_at order across jobs + schedules. SKIP LOCKED or a
+		// race may drop a candidate; exclude it and advance rather than stopping
+		// while unlocked later work remains.
+		var skip []string
 		for remaining > 0 {
-			cands, err := js.takeCandidates(ctx, names, remaining)
+			cands, err := js.takeCandidates(ctx, names, remaining, skip)
 			if err != nil {
 				return err
 			}
@@ -281,14 +286,18 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 				if err != nil {
 					return err
 				}
+				if len(claimed) == 0 {
+					skip = append(skip, c.id)
+					continue
+				}
 				out = append(out, claimed...)
 				if len(out) >= limit {
 					return nil
 				}
 			}
 			if len(out) == before {
-				// All candidates raced away; avoid spinning.
-				return nil
+				// Entire window was locked/raced; loop with skip to fetch the next ids.
+				continue
 			}
 			remaining = limit - len(out)
 		}
@@ -305,8 +314,11 @@ type takeCandidate struct {
 	kind string
 }
 
-func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int) ([]takeCandidate, error) {
-	rows, err := s.client.Query(ctx, takeCandidatesStmt, names, limit)
+func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int, skip []string) ([]takeCandidate, error) {
+	if skip == nil {
+		skip = []string{}
+	}
+	rows, err := s.client.Query(ctx, takeCandidatesStmt, names, limit, skip)
 	if err != nil {
 		return nil, wrapError(err)
 	}
