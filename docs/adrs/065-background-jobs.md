@@ -156,7 +156,10 @@ Fail:
 - Queued: increment `attempt`. Clear lease. `pending` with `run_at = now() + backoff`. Become `dead` when `attempt` reaches `max_attempts`, or when the next `run_at` would be `>= not_after`. Dying clears the live unique key.
 - Periodic: never `done` or `dead`. Clear lease. Set `run_at = now() + period`. Record `last_error`. Fail does not count toward death.
 
-Delivery is at-least-once. Handlers must be idempotent.
+Delivery is at-least-once when Perform runs: handlers may see retries and
+duplicates, and must be idempotent. A queued job that passes `not_after`
+before its first Take is marked `dead` without Perform (DeadOnTake), so
+delivery is not guaranteed before expiry.
 
 ### 4. Database clock; dialect-owned duration columns
 
