@@ -125,9 +125,15 @@ func reservedMCPServer(t *testing.T, h *helpers.Harness) *httptest.Server {
 // and does not write; the assertion is used once; and the token ends when
 // its person is deactivated.
 func TestOAuthAssertionGrant(t *testing.T) {
-	t.Parallel()
-	h := reservedHarness(t)
+	// Not parallel, and on a harness of its own: the test deploys the
+	// reserved platform project, which the parallel tests of the shared
+	// reserved harness expect without a deployment, so it removes the
+	// project when it ends, as TestOAuthPlatformIssuerMetadata does.
+	h := &helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true}
 	platform := h.EnsurePlatformProject(t)
+	t.Cleanup(func() {
+		_, _ = h.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), domain.PlatformProjectID)
+	})
 	// The platform release is the server's own, as a start deploys it; the
 	// client's document is admitted by it.
 	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
