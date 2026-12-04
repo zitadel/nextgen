@@ -1,8 +1,8 @@
 package postgres
 
 import (
-	"errors"
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
