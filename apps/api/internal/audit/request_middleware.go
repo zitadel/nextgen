@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/trace"
@@ -149,15 +150,16 @@ func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, trace
 }
 
 // mcpFromRequest is the MCP client the endpoint recorded for a tool call,
-// each field the client chose cut to maxEventMCPClientBytes.
+// each field the client chose made printable and cut to
+// maxEventMCPClientBytes.
 func mcpFromRequest(r *http.Request) *domain.EventMCPMetadata {
 	call, ok := middleware.MCPCallFromContext(r.Context())
 	if !ok {
 		return nil
 	}
-	call.ClientName = boundHeader(call.ClientName, maxEventMCPClientBytes)
-	call.ClientVersion = boundHeader(call.ClientVersion, maxEventMCPClientBytes)
-	call.ProtocolVersion = boundHeader(call.ProtocolVersion, maxEventMCPClientBytes)
+	call.ClientName = boundHeader(printable(call.ClientName), maxEventMCPClientBytes)
+	call.ClientVersion = boundHeader(printable(call.ClientVersion), maxEventMCPClientBytes)
+	call.ProtocolVersion = boundHeader(printable(call.ProtocolVersion), maxEventMCPClientBytes)
 	if call == (domain.EventMCPMetadata{}) {
 		return nil
 	}
@@ -175,6 +177,25 @@ func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
 		return nil
 	}
 	return &c
+}
+
+// printable is s without control characters and with invalid UTF-8
+// replaced. The MCP client's name and version come from a JSON body, where a
+// string may hold anything, unlike a header value, which the HTTP server has
+// already refused control characters in. A NUL would make Postgres refuse
+// the metadata (jsonb cannot hold \u0000) and with it the whole batch of
+// request events it is flushed in; a newline or an escape sequence would
+// reach whoever reads the event in a terminal.
+func printable(s string) string {
+	if utf8.ValidString(s) && !strings.ContainsFunc(s, unicode.IsControl) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, "\uFFFD"))
 }
 
 func boundHeader(s string, max int) string {

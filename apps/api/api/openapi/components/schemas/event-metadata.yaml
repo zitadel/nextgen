@@ -87,7 +87,9 @@ properties:
         type: boolean
         description: |
           `true` when the call needed its user's yes and the client sent it
-          again with that yes. Absent otherwise.
+          again with that yes. The client reports the yes; the server cannot
+          see whether it asked anyone, so this describes the call and proves
+          no person's approval. Absent otherwise.
   client:
     description: The observed HTTP requestor context, set only on events from an API request (`request.api`).
     type: object

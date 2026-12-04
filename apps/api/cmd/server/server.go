@@ -1438,14 +1438,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
-			Annotate: func(ctx context.Context, call mcp.Call) context.Context {
-				return middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
-					ClientName:      call.ClientName,
-					ClientVersion:   call.ClientVersion,
-					ProtocolVersion: call.ProtocolVersion,
-					Confirmed:       call.Confirmed,
-				})
-			},
+			Annotate: annotateMCPCall,
 			Logger:    slog.Default(),
 			Discovery: discovery,
 		})
@@ -1627,4 +1620,15 @@ func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider
 	logger := zlog.NewLogger(handler)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)
 	slog.SetDefault(logger)
+}
+
+// annotateMCPCall carries what an MCP client says it is to the request event
+// middleware, which records it on the call's request.api event.
+func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
+	return middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:      call.ClientName,
+		ClientVersion:   call.ClientVersion,
+		ProtocolVersion: call.ProtocolVersion,
+		Confirmed:       call.Confirmed,
+	})
 }

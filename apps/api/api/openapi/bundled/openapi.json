@@ -25723,7 +25723,7 @@
               },
               "confirmed": {
                 "type": "boolean",
-                "description": "`true` when the call needed its user's yes and the client sent it\nagain with that yes. Absent otherwise.\n"
+                "description": "`true` when the call needed its user's yes and the client sent it\nagain with that yes. The client reports the yes; the server cannot\nsee whether it asked anyone, so this describes the call and proves\nno person's approval. Absent otherwise.\n"
               }
             }
           },

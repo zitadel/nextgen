@@ -906,8 +906,10 @@ to, without a separate install.
    name and version the client sends with the call (from 2026-07-28 only; an
    earlier client sends it with `initialize` alone, which the stateless
    endpoint keeps nowhere, so its user agent is what names it), the revision from its
-   `MCP-Protocol-Version` header, and `confirmed` when its user said yes to
-   the endpoint's question. The client chooses the name, so it describes and
+   `MCP-Protocol-Version` header, and `confirmed` when the client sent the
+   call again with a yes to the endpoint's question, which the client reports
+   and the server cannot verify (a client that answers yes without asking is
+   outside what a server can see, §6). The client chooses the name, so it describes and
    never authorizes; the name and version are answered to admins only, as a
    user agent is. The metrics `zitadel.mcp.tool.calls` and
    `zitadel.mcp.confirmations` count what became of calls and questions, by

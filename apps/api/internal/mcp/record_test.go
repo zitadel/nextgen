@@ -132,6 +132,18 @@ func TestToolCallsAreCounted(t *testing.T) {
 		require.NoError(t, err)
 		grew(metrics.MCPCallOutside)
 	})
+	t.Run("a call its user confirms counts the question round and the call", func(t *testing.T) {
+		read := func(result metrics.MCPCallResult) int64 {
+			return metricsReader.CounterSum(t, metrics.MCPToolCalls,
+				metrics.ResultKey.String(string(result)), metrics.RevisionKey.String(string(metrics.MCPRevisionCanAsk)))
+		}
+		held, succeeded := read(metrics.MCPCallHeld), read(metrics.MCPCallSucceeded)
+		e := newAnnotatedEndpoint(t, &fakeAPI{status: http.StatusNoContent})
+		_, err := e.connect(t, &person{answer: "accept"}).CallTool(t.Context(), deleteUser)
+		require.NoError(t, err)
+		assert.Equal(t, held+1, read(metrics.MCPCallHeld), "the question round")
+		assert.Equal(t, succeeded+1, read(metrics.MCPCallSucceeded), "the call sent with the yes")
+	})
 	t.Run("a client that cannot ask", func(t *testing.T) {
 		grew := calls(t, metrics.MCPRevisionCannotAsk)
 		e := newAnnotatedEndpoint(t, &fakeAPI{status: http.StatusNoContent})

@@ -429,7 +429,7 @@ func Catalogue() []Instrument {
 		},
 		{
 			Name: MCPToolCalls, Kind: KindCounter, Unit: "{call}",
-			Description: "Tool calls on the MCP endpoint, by what became of them and whether the client's protocol revision can ask its user. The tool and the client's name are deliberately not attributes; the call's request.api event records them.",
+			Description: "Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them.",
 			Attributes: []Attribute{
 				{Key: ResultKey, Description: "What became of the call: `success` and `failed` were sent to the API, which answered 2xx or refused; `invalid`, `outside` and `held` were not sent (arguments that made no request, a tool the connection's URL does not list, a call that needs its user's yes and did not get it).", Values: values(MCPCallSucceeded, MCPCallFailed, MCPCallInvalid, MCPCallOutside, MCPCallHeld)},
 				{Key: RevisionKey, Description: "Whether the client's protocol revision can ask its user (2026-07-28 or later).", Values: values(MCPRevisionCanAsk, MCPRevisionCannotAsk)},
@@ -439,7 +439,7 @@ func Catalogue() []Instrument {
 			Name: MCPConfirmations, Kind: KindCounter, Unit: "{call}",
 			Description: "MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again.",
 			Attributes: []Attribute{
-				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with the user's yes; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
+				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
 			},
 		},
 		{

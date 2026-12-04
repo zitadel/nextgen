@@ -34236,8 +34236,9 @@ type EventMetadataMcp struct {
 	// The MCP revision the call was made in, from its `MCP-Protocol-Version` header, such as `2026-07-28`.
 	// A client on a revision before `2026-07-28` cannot ask its user before a call.
 	ProtocolVersion OptString `json:"protocol_version"`
-	// `true` when the call needed its user's yes and the client sent it again with that yes. Absent
-	// otherwise.
+	// `true` when the call needed its user's yes and the client sent it again with that yes. The client
+	// reports the yes; the server cannot see whether it asked anyone, so this describes the call and
+	// proves no person's approval. Absent otherwise.
 	Confirmed OptBool `json:"confirmed"`
 }
 
