@@ -225,6 +225,58 @@
       }
     },
     {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "E"
+        }
+      ],
+      "destination": {
+        "service": "server-eu"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "N"
+        }
+      ],
+      "destination": {
+        "service": "server-us"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "W"
+        }
+      ],
+      "destination": {
+        "service": "server-usw"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "A"
+        }
+      ],
+      "destination": {
+        "service": "server-ap"
+      }
+    },
+    {
       "source": "/(.*)",
       "has": [
         {
