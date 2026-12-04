@@ -389,11 +389,21 @@ var personalAccessTokenOperations = map[api.OperationName]bool{
 	api.RevokeMyPersonalAccessTokenOperation: true,
 }
 
+// personOrNobodyOperations take a person's token or no credential at all,
+// and treat a secret as no credential: createProject, which makes the
+// project its creator's when a person asks (ADR 094 §5). A secret names no
+// person whose team could own it, so a secret is shown no such tool.
+var personOrNobodyOperations = map[api.OperationName]bool{
+	api.CreateProjectOperation: true,
+}
+
 // takesNoSecret reports whether operation is a person's own, which the spec
 // marks x-zitadel-self where a bearer may call it: a person's own reads and
-// their personal access tokens. No project secret is anyone's person.
+// their personal access tokens. No project secret is anyone's person. So is
+// an operation that takes a person's token or nothing
+// (personOrNobodyOperations).
 func takesNoSecret(operation api.OperationName) bool {
-	return personOwnOperations[operation] || personalAccessTokenOperations[operation]
+	return personOwnOperations[operation] || personalAccessTokenOperations[operation] || personOrNobodyOperations[operation]
 }
 
 // operationName is the generated server's name of the operation with
@@ -617,6 +627,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.CreateMyPersonalAccessTokenOperation: true,
 	api.ListMyPersonalAccessTokensOperation:  true,
 	api.RevokeMyPersonalAccessTokenOperation: true,
+	// A person creates a project their personal team owns (ADR 094 §5). No
+	// session cookie is taken on it yet: the Console does not create one.
+	api.CreateProjectOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

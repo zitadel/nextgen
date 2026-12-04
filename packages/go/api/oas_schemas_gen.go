@@ -24801,22 +24801,26 @@ func (*CreateProjectClaimErrorResponseStatusCode) createProjectClaimRes() {}
 // CreateProjectErrorResponse represents sum type.
 type CreateProjectErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateProjectErrorResponseType
-	EncKeyDecryptFailed   EncKeyDecryptFailed
-	EncKeyNotFound        EncKeyNotFound
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	TknInvalid            TknInvalid
-	TknInvalidTknid       TknInvalidTknid
-	SchInvalidRequest     SchInvalidRequest
-	NotImplemented        NotImplemented
-	OriginInvalid         OriginInvalid
-	OriginKindConflict    OriginKindConflict
-	OriginPrimaryNotExact OriginPrimaryNotExact
-	ProjNameInvalid       ProjNameInvalid
-	ReqInvalid            ReqInvalid
-	EncKeyUnknownAlg      EncKeyUnknownAlg
-	Unavailable           Unavailable
+	Type                       CreateProjectErrorResponseType
+	AuthScopeInsufficient      AuthScopeInsufficient
+	AuthUnauthorized           AuthUnauthorized
+	ClaimNoPersonalTeam        ClaimNoPersonalTeam
+	EncKeyDecryptFailed        EncKeyDecryptFailed
+	EncKeyNotFound             EncKeyNotFound
+	EvtInvalid                 EvtInvalid
+	Internal                   Internal
+	TknInvalid                 TknInvalid
+	TknInvalidTknid            TknInvalidTknid
+	SchInvalidRequest          SchInvalidRequest
+	NotImplemented             NotImplemented
+	OriginInvalid              OriginInvalid
+	OriginKindConflict         OriginKindConflict
+	OriginPrimaryNotExact      OriginPrimaryNotExact
+	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	ProjNameInvalid            ProjNameInvalid
+	ReqInvalid                 ReqInvalid
+	EncKeyUnknownAlg           EncKeyUnknownAlg
+	Unavailable                Unavailable
 }
 
 // CreateProjectErrorResponseType is oneOf type of CreateProjectErrorResponse.
@@ -24824,22 +24828,41 @@ type CreateProjectErrorResponseType string
 
 // Possible values for CreateProjectErrorResponseType.
 const (
-	EncKeyDecryptFailedCreateProjectErrorResponse   CreateProjectErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.not_found"
-	EvtInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "evt.invalid"
-	InternalCreateProjectErrorResponse              CreateProjectErrorResponseType = "internal"
-	TknInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "tkn.invalid"
-	TknInvalidTknidCreateProjectErrorResponse       CreateProjectErrorResponseType = "tkn.invalid_tknid"
-	SchInvalidRequestCreateProjectErrorResponse     CreateProjectErrorResponseType = "sch.invalid_request"
-	NotImplementedCreateProjectErrorResponse        CreateProjectErrorResponseType = "not_implemented"
-	OriginInvalidCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.invalid"
-	OriginKindConflictCreateProjectErrorResponse    CreateProjectErrorResponseType = "origin.kind_conflict"
-	OriginPrimaryNotExactCreateProjectErrorResponse CreateProjectErrorResponseType = "origin.primary_not_exact"
-	ProjNameInvalidCreateProjectErrorResponse       CreateProjectErrorResponseType = "proj.name_invalid"
-	ReqInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgCreateProjectErrorResponse      CreateProjectErrorResponseType = "enc_key.unknown_alg"
-	UnavailableCreateProjectErrorResponse           CreateProjectErrorResponseType = "unavailable"
+	AuthScopeInsufficientCreateProjectErrorResponse      CreateProjectErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateProjectErrorResponse           CreateProjectErrorResponseType = "auth.unauthorized"
+	ClaimNoPersonalTeamCreateProjectErrorResponse        CreateProjectErrorResponseType = "claim.no_personal_team"
+	EncKeyDecryptFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundCreateProjectErrorResponse             CreateProjectErrorResponseType = "enc_key.not_found"
+	EvtInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "evt.invalid"
+	InternalCreateProjectErrorResponse                   CreateProjectErrorResponseType = "internal"
+	TknInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "tkn.invalid"
+	TknInvalidTknidCreateProjectErrorResponse            CreateProjectErrorResponseType = "tkn.invalid_tknid"
+	SchInvalidRequestCreateProjectErrorResponse          CreateProjectErrorResponseType = "sch.invalid_request"
+	NotImplementedCreateProjectErrorResponse             CreateProjectErrorResponseType = "not_implemented"
+	OriginInvalidCreateProjectErrorResponse              CreateProjectErrorResponseType = "origin.invalid"
+	OriginKindConflictCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.kind_conflict"
+	OriginPrimaryNotExactCreateProjectErrorResponse      CreateProjectErrorResponseType = "origin.primary_not_exact"
+	ClaimPersonalTeamNotActiveCreateProjectErrorResponse CreateProjectErrorResponseType = "claim.personal_team_not_active"
+	ProjNameInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "proj.name_invalid"
+	ReqInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgCreateProjectErrorResponse           CreateProjectErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateProjectErrorResponse                CreateProjectErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether CreateProjectErrorResponse is AuthScopeInsufficient.
+func (s CreateProjectErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateProjectErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateProjectErrorResponse is AuthUnauthorized.
+func (s CreateProjectErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateProjectErrorResponse
+}
+
+// IsClaimNoPersonalTeam reports whether CreateProjectErrorResponse is ClaimNoPersonalTeam.
+func (s CreateProjectErrorResponse) IsClaimNoPersonalTeam() bool {
+	return s.Type == ClaimNoPersonalTeamCreateProjectErrorResponse
+}
 
 // IsEncKeyDecryptFailed reports whether CreateProjectErrorResponse is EncKeyDecryptFailed.
 func (s CreateProjectErrorResponse) IsEncKeyDecryptFailed() bool {
@@ -24896,6 +24919,11 @@ func (s CreateProjectErrorResponse) IsOriginPrimaryNotExact() bool {
 	return s.Type == OriginPrimaryNotExactCreateProjectErrorResponse
 }
 
+// IsClaimPersonalTeamNotActive reports whether CreateProjectErrorResponse is ClaimPersonalTeamNotActive.
+func (s CreateProjectErrorResponse) IsClaimPersonalTeamNotActive() bool {
+	return s.Type == ClaimPersonalTeamNotActiveCreateProjectErrorResponse
+}
+
 // IsProjNameInvalid reports whether CreateProjectErrorResponse is ProjNameInvalid.
 func (s CreateProjectErrorResponse) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectErrorResponse
@@ -24914,6 +24942,69 @@ func (s CreateProjectErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateProjectErrorResponse is Unavailable.
 func (s CreateProjectErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateProjectErrorResponse
+}
+
+// SetAuthScopeInsufficient sets CreateProjectErrorResponse to AuthScopeInsufficient.
+func (s *CreateProjectErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateProjectErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateProjectErrorResponse is AuthScopeInsufficient.
+func (s CreateProjectErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateProjectErrorResponse returns new CreateProjectErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateProjectErrorResponse(v AuthScopeInsufficient) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateProjectErrorResponse to AuthUnauthorized.
+func (s *CreateProjectErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateProjectErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateProjectErrorResponse is AuthUnauthorized.
+func (s CreateProjectErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateProjectErrorResponse returns new CreateProjectErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateProjectErrorResponse(v AuthUnauthorized) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimNoPersonalTeam sets CreateProjectErrorResponse to ClaimNoPersonalTeam.
+func (s *CreateProjectErrorResponse) SetClaimNoPersonalTeam(v ClaimNoPersonalTeam) {
+	s.Type = ClaimNoPersonalTeamCreateProjectErrorResponse
+	s.ClaimNoPersonalTeam = v
+}
+
+// GetClaimNoPersonalTeam returns ClaimNoPersonalTeam and true boolean if CreateProjectErrorResponse is ClaimNoPersonalTeam.
+func (s CreateProjectErrorResponse) GetClaimNoPersonalTeam() (v ClaimNoPersonalTeam, ok bool) {
+	if !s.IsClaimNoPersonalTeam() {
+		return v, false
+	}
+	return s.ClaimNoPersonalTeam, true
+}
+
+// NewClaimNoPersonalTeamCreateProjectErrorResponse returns new CreateProjectErrorResponse from ClaimNoPersonalTeam.
+func NewClaimNoPersonalTeamCreateProjectErrorResponse(v ClaimNoPersonalTeam) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetClaimNoPersonalTeam(v)
+	return s
 }
 
 // SetEncKeyDecryptFailed sets CreateProjectErrorResponse to EncKeyDecryptFailed.
@@ -25147,6 +25238,27 @@ func NewOriginPrimaryNotExactCreateProjectErrorResponse(v OriginPrimaryNotExact)
 	return s
 }
 
+// SetClaimPersonalTeamNotActive sets CreateProjectErrorResponse to ClaimPersonalTeamNotActive.
+func (s *CreateProjectErrorResponse) SetClaimPersonalTeamNotActive(v ClaimPersonalTeamNotActive) {
+	s.Type = ClaimPersonalTeamNotActiveCreateProjectErrorResponse
+	s.ClaimPersonalTeamNotActive = v
+}
+
+// GetClaimPersonalTeamNotActive returns ClaimPersonalTeamNotActive and true boolean if CreateProjectErrorResponse is ClaimPersonalTeamNotActive.
+func (s CreateProjectErrorResponse) GetClaimPersonalTeamNotActive() (v ClaimPersonalTeamNotActive, ok bool) {
+	if !s.IsClaimPersonalTeamNotActive() {
+		return v, false
+	}
+	return s.ClaimPersonalTeamNotActive, true
+}
+
+// NewClaimPersonalTeamNotActiveCreateProjectErrorResponse returns new CreateProjectErrorResponse from ClaimPersonalTeamNotActive.
+func NewClaimPersonalTeamNotActiveCreateProjectErrorResponse(v ClaimPersonalTeamNotActive) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetClaimPersonalTeamNotActive(v)
+	return s
+}
+
 // SetProjNameInvalid sets CreateProjectErrorResponse to ProjNameInvalid.
 func (s *CreateProjectErrorResponse) SetProjNameInvalid(v ProjNameInvalid) {
 	s.Type = ProjNameInvalidCreateProjectErrorResponse
@@ -25316,6 +25428,9 @@ type CreateProjectResponse struct {
 	Origins []ProjectOrigin `json:"origins"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
+	// The team that owns the project: the personal team of the person whose token created it. Absent when
+	// the request carried no credential, since such a project has no owning team until it is claimed.
+	TeamID OptTeamID `json:"team_id"`
 }
 
 // GetID returns the value of ID.
@@ -25348,6 +25463,11 @@ func (s *CreateProjectResponse) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetTeamID returns the value of TeamID.
+func (s *CreateProjectResponse) GetTeamID() OptTeamID {
+	return s.TeamID
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -25376,6 +25496,11 @@ func (s *CreateProjectResponse) SetOrigins(val []ProjectOrigin) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
+	s.TeamID = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}

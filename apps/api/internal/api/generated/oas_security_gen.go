@@ -85,6 +85,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
 	},
+	CreateProjectOperation: []string{
+		"project.write",
+	},
 	CreateProjectClaimOperation: []string{
 		"project.write",
 	},

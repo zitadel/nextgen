@@ -360,6 +360,14 @@ test holds.
   a team the caller may create projects for (ADR 054 §7), with no anonymous
   create-then-claim link. Its anonymous form stays for the cloud's sign-up.
   `getProjectClaimWindow` belongs to that anonymous flow and stays public.
+  **Built 2026-12-04, in part:** `createProject` takes no credential or a
+  person's token with `project.write`, an access token or a PAT. The
+  person's personal team in the platform project owns the project from the
+  start, attached in the same transaction as a claim attaches it, and the
+  answer names it as `team_id`. A project secret is taken as no credential
+  there (`personOrNobodyOperations`), so a secret is shown no such tool.
+  Still open: an explicit `team_id`, which waits on the `team.owner`
+  relation that §7 of ADR 054 checks, and machine identities.
 - **Scopes.** Every management operation names a scope
   (`TestEveryOperationAPersonsTokenReachesNamesAScope`). This ADR adds:
   - `session.read` and `session.delete`, which the catalog already declares;
@@ -651,7 +659,8 @@ own. So the checks land before the operations they bound.
    the platform project's configuration at `platform#operator`, and ADR 092
    §4's amendment. Marked and destructive calls from clients that cannot
    answer stay refused until scope choice and per-operation scopes ship.
-   `createProject` for a signed-in caller follows.
+   `createProject` for a signed-in caller follows. **Built** for a person's
+   token, on their personal team (§5, "Two operations take no credential").
 6. **§9 and §10:** the platform resource, `kind`, and effective access; the
    Console drops its probe.
 7. PATs and machine identities, once their own record is accepted.

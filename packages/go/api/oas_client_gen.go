@@ -403,12 +403,21 @@ type Invoker interface {
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
 	// returns.
 	//
-	// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-	// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
-	// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-	// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-	// to `false` and uploads its own from `.zitadel/`.
+	// With a person's token, an access token issued for them or one of their personal access tokens, the
+	// project is owned from the start by the person's personal team in the platform project, as a claim
+	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+	// without an active personal team is refused, with `claim.no_personal_team` or
+	// `claim.personal_team_not_active`.
+	//
+	// Without a credential, the project has no owning team until someone claims it; see
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+	// credential here: a secret names no person whose team could own the project.
+	//
+	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+	// from `.zitadel/`.
 	//
 	// POST /projects
 	CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error)
@@ -4565,12 +4574,21 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 // Creates a project and returns its project secret and preview secret, which no other endpoint
 // returns.
 //
-// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+// A project is the top-level boundary that holds users, sessions and configuration.
 //
-// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-// to `false` and uploads its own from `.zitadel/`.
+// With a person's token, an access token issued for them or one of their personal access tokens, the
+// project is owned from the start by the person's personal team in the platform project, as a claim
+// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+// without an active personal team is refused, with `claim.no_personal_team` or
+// `claim.personal_team_not_active`.
+//
+// Without a credential, the project has no owning team until someone claims it; see
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
+//
+// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+// from `.zitadel/`.
 //
 // POST /projects
 func (c *Client) CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error) {
@@ -4635,6 +4653,40 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 	}
 	if err := encodeCreateProjectRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateProjectOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{},
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"

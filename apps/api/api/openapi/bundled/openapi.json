@@ -3143,11 +3143,18 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration. It has no owning team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).\n\nThe request needs no credential and is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
-        "security": [],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -18983,6 +18990,26 @@
           }
         }
       },
+      "claim-no_personal_team": {
+        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.no_personal_team"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sch-invalid_request": {
         "description": "Invalid request\n\nError code: sch.invalid_request\n",
         "allOf": [
@@ -19063,6 +19090,26 @@
           }
         ]
       },
+      "claim-personal_team_not_active": {
+        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.personal_team_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-name_invalid": {
         "description": "The project name is invalid. Expected a non-empty string.\n\nError code: proj.name_invalid\n",
         "allOf": [
@@ -19121,6 +19168,10 @@
             "type": "string",
             "format": "date-time",
             "description": "The time when the project was created."
+          },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
           }
         }
       },
@@ -19688,46 +19739,6 @@
             "$ref": "#/components/schemas/challenge-id"
           }
         }
-      },
-      "claim-no_personal_team": {
-        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.no_personal_team"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "claim-personal_team_not_active": {
-        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.personal_team_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "complete-claim-response": {
         "type": "object",
@@ -30037,6 +30048,13 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "claim-no_personal_team": {
+        "summary": "claim.no_personal_team",
+        "value": {
+          "code": "claim.no_personal_team",
+          "message": "The user has no active personal team in the platform project."
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
@@ -30063,6 +30081,13 @@
         "value": {
           "code": "origin.primary_not_exact",
           "message": "a primary origin is an exact URL, no wildcard"
+        }
+      },
+      "claim-personal_team_not_active": {
+        "summary": "claim.personal_team_not_active",
+        "value": {
+          "code": "claim.personal_team_not_active",
+          "message": "The user's personal team in the platform project is not active."
         }
       },
       "proj-name_invalid": {
@@ -30119,20 +30144,6 @@
         "value": {
           "code": "proj.claim_expired",
           "message": "the claim challenge has expired"
-        }
-      },
-      "claim-no_personal_team": {
-        "summary": "claim.no_personal_team",
-        "value": {
-          "code": "claim.no_personal_team",
-          "message": "The user has no active personal team in the platform project."
-        }
-      },
-      "claim-personal_team_not_active": {
-        "summary": "claim.personal_team_not_active",
-        "value": {
-          "code": "claim.personal_team_not_active",
-          "message": "The user's personal team in the platform project is not active."
         }
       },
       "origin-not_found": {
@@ -34737,6 +34748,15 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-no_personal_team"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -34770,6 +34790,9 @@
                   "$ref": "#/components/schemas/origin-primary_not_exact"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-personal_team_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
@@ -34785,6 +34808,9 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -34796,6 +34822,7 @@
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.kind_conflict": "#/components/schemas/origin-kind_conflict",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
+                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
@@ -34804,6 +34831,15 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.no_personal_team": {
+                "$ref": "#/components/examples/claim-no_personal_team"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -34836,6 +34872,9 @@
               },
               "origin.primary_not_exact": {
                 "$ref": "#/components/examples/origin-primary_not_exact"
+              },
+              "claim.personal_team_not_active": {
+                "$ref": "#/components/examples/claim-personal_team_not_active"
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
