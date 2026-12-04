@@ -93,11 +93,26 @@ func TestAssignRetainedDeployments_PrimaryReplacesOnlyTheCurrentDeployment(t *te
 	assert.Empty(t, entity.Targets[0].RetainedDeployments)
 	assert.Equal(t, []domain.RetainedDeployment{{DeploymentID: "dep_2", ReleaseID: "rel_2"}}, entity.Targets[1].RetainedDeployments)
 
-	preview, err := domain.NewDeployment("proj_1", "rel_3", domain.DeploymentOriginKindPreview, []string{retentionOrigin}, domain.DeploymentMetadata{})
+}
+
+// A preview URL always serves its newest deployment, so a preview deploy
+// retains nothing on any target, whatever keep says.
+func TestAssignRetainedDeployments_PreviewRetainsNone(t *testing.T) {
+	t.Parallel()
+
+	const otherPreview = "https://pr-2.acme.com"
+	preview, err := domain.NewDeployment("proj_1", "rel_3", domain.DeploymentOriginKindPreview, []string{retentionOrigin, otherPreview}, domain.DeploymentMetadata{})
 	require.NoError(t, err)
-	preview.AssignRetainedDeployments([]domain.OriginDeployment{{Origin: retentionOrigin, DeploymentID: "dep_1", ReleaseID: "rel_1"}}, nil, 1)
-	assert.Equal(t, []domain.RetainedDeployment{{DeploymentID: "dep_1", ReleaseID: "rel_1"}}, preview.Targets[0].RetainedDeployments,
-		"a preview URL is replaced by its own newest deployment")
+	previous := &domain.Deployment{ID: "dep_2", ReleaseID: "rel_2", OriginKind: domain.DeploymentOriginKindPreview}
+	preview.AssignRetainedDeployments([]domain.OriginDeployment{
+		{Origin: retentionOrigin, DeploymentID: "dep_2", ReleaseID: "rel_2", Kind: domain.DeploymentOriginKindPreview,
+			RetainedDeployments: []domain.RetainedDeployment{{DeploymentID: "dep_1", ReleaseID: "rel_1"}}},
+		{Origin: otherPreview, DeploymentID: "dep_2", ReleaseID: "rel_2", Kind: domain.DeploymentOriginKindPreview},
+	}, previous, domain.MaxRetentionKeep)
+
+	for _, target := range preview.Targets {
+		assert.Empty(t, target.RetainedDeployments, target.Origin)
+	}
 }
 
 func TestServingRequestedRelease(t *testing.T) {
@@ -111,6 +126,9 @@ func TestServingRequestedRelease(t *testing.T) {
 		}},
 		{Origin: "https://www.acme.com", RetainedDeployments: []domain.RetainedDeployment{{DeploymentID: "dep_0", ReleaseID: "rel_0"}}},
 	}}
+	// Stored retained deployments on a preview are never served.
+	preview := *newest
+	preview.OriginKind = domain.DeploymentOriginKindPreview
 
 	for name, tc := range map[string]struct {
 		origin, release string
@@ -127,6 +145,14 @@ func TestServingRequestedRelease(t *testing.T) {
 			serving, ok := newest.ServingRequestedRelease(tc.origin, tc.release)
 			assert.Equal(t, tc.want != "", ok)
 			assert.Equal(t, tc.want, serving.DeploymentID)
+
+			serving, ok = preview.ServingRequestedRelease(tc.origin, tc.release)
+			want := ""
+			if tc.release == "rel_4" {
+				want = "dep_4"
+			}
+			assert.Equal(t, want != "", ok, "preview")
+			assert.Equal(t, want, serving.DeploymentID, "preview")
 		})
 	}
 }

@@ -548,6 +548,21 @@ func TestRuntimeResolver_ResolveRequested(t *testing.T) {
 		assert.True(t, got.RequestedReleaseNotServed())
 	})
 
+	t.Run("a preview serves its newest deployment, whatever it stored", func(t *testing.T) {
+		resolver, statements, releases := newMockedRuntimeResolver(t)
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(primary, nil)
+		preview := newest()
+		preview.OriginKind = domain.DeploymentOriginKindPreview
+		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, origin, gomock.Any()).Return(preview, nil)
+		releases.EXPECT().Get(gomock.Any(), projectID, "rel_4").Return(&domain.Release{ID: "rel_4", ProjectID: projectID}, nil)
+
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "rel_3")
+		require.NoError(t, err)
+		assert.Equal(t, "dep_4", got.Deployment.ID)
+		assert.Equal(t, "rel_4", got.Release.ID)
+		assert.True(t, got.RequestedReleaseNotServed(), "the miss is still recorded")
+	})
+
 	t.Run("no requested release is none", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
 		expectNewest(statements, releases)

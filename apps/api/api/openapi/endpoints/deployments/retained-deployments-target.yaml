@@ -1,6 +1,6 @@
 title: RetainedDeploymentsTarget
 type: object
-description: The earlier deployments one target retains for flow starts that request their release.
+description: The earlier deployments one primary origin retains for flow starts that request their release.
 required:
   - origin
   - deployments
