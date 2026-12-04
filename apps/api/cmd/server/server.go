@@ -1024,11 +1024,12 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)
 	v.SetDefault("session.max_ttl", 720*time.Hour)
-	// Empty means "the deployment's first-created non-platform project is the
-	// default" (Console ADR 0004 §2; the built-in platform row is skipped by
-	// the heuristic); set NEXTGEN_PLATFORM_PROJECT_ID to pin an existing
-	// project instead. The server never creates a project itself, unless
-	// platform.bootstrap_project explicitly opts in (#605).
+	// Empty means "no platform project unless bootstrap_project opts in"; the
+	// Console then signs in to the deployment's first-created non-platform
+	// project (Console ADR 0004 §2). The only other value is the built-in
+	// platform project's id (PlatformConfig.Validate). The server never
+	// creates a project itself, unless platform.bootstrap_project explicitly
+	// opts in (#605).
 	v.SetDefault("platform.project_id", "")
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
