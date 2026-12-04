@@ -55,6 +55,37 @@ properties:
       apart. The server sets it; no header does. It is not a filter. Values
       today: `mcp`. A later server may record another surface, so a reader
       keeps a value it does not know rather than refusing the event.
+  # ADR 092 §2: the MCP client behind a tool call, as it names itself.
+  mcp:
+    description: |
+      The MCP client that made the tool call, set only on events from an API
+      request (`request.api`) whose `invoked_by` is `mcp`. The client names
+      itself, and nothing verifies what it says.
+    type: object
+    additionalProperties: false
+    properties:
+      client_name:
+        type: string
+        description: |
+          The `clientInfo.name` the client sent, such as `claude-code`.
+          Answered only to an admin of the event's project, as a user agent
+          is; absent for anyone else.
+      client_version:
+        type: string
+        description: |
+          The `clientInfo.version` the client sent. Answered only to an admin
+          of the event's project, as a user agent is; absent for anyone else.
+      protocol_version:
+        type: string
+        description: |
+          The MCP revision the call was made in, from its
+          `MCP-Protocol-Version` header, such as `2026-07-28`. A client on a
+          revision before `2026-07-28` cannot ask its user before a call.
+      confirmed:
+        type: boolean
+        description: |
+          `true` when the call needed its user's yes and the client sent it
+          again with that yes. Absent otherwise.
   client:
     description: The observed HTTP requestor context, set only on events from an API request (`request.api`).
     type: object

@@ -1437,6 +1437,15 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
+			// What the client says it is, on the call's request.api event.
+			Annotate: func(ctx context.Context, call mcp.Call) context.Context {
+				return middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+					ClientName:      call.ClientName,
+					ClientVersion:   call.ClientVersion,
+					ProtocolVersion: call.ProtocolVersion,
+					Confirmed:       call.Confirmed,
+				})
+			},
 			Logger:    slog.Default(),
 			Discovery: discovery,
 		})

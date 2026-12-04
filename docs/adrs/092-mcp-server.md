@@ -902,6 +902,16 @@ to, without a separate install.
    a call made with a person's token names the OAuth client in the event's
    `client_id`, which the security handler takes from the token. A project
    secret is no client's, so its calls name none.
+   Since 2026-12-04 the event also records `metadata.mcp`: the `clientInfo`
+   name and version the client sends, the revision from its
+   `MCP-Protocol-Version` header, and `confirmed` when its user said yes to
+   the endpoint's question. The client chooses the name, so it describes and
+   never authorizes; the name and version are answered to admins only, as a
+   user agent is. The metrics `zitadel.mcp.tool.calls` and
+   `zitadel.mcp.confirmations` count what became of calls and questions, by
+   whether the client's revision can ask, which is what deciding on a
+   fallback for earlier clients waits on. A declined question sends nothing
+   and writes no event; only the metric counts it.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).

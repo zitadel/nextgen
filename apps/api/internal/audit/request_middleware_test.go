@@ -190,6 +190,29 @@ func TestRequestEventMiddleware_RecordsACallThroughTheMCPEndpoint(t *testing.T) 
 	assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(ins.events[0].Metadata))
 }
 
+// The MCP client behind a tool call is recorded with the mark, each field
+// the client chose cut to its bound.
+func TestRequestEventMiddleware_RecordsTheMCPClient(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodDelete, "/users/user_1", nil)
+	req.Header.Del("User-Agent")
+	ctx := middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)
+	ctx = middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:      strings.Repeat("n", maxEventMCPClientBytes+10),
+		ClientVersion:   "2.1.0",
+		ProtocolVersion: "2026-07-28",
+		Confirmed:       true,
+	})
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{"invoked_by":"mcp","mcp":{"client_name":"`+strings.Repeat("n", maxEventMCPClientBytes)+`","client_version":"2.1.0","protocol_version":"2026-07-28","confirmed":true}}`, string(ins.events[0].Metadata))
+}
+
 // A header named like the mark sets nothing, the HTTP Via header included:
 // the request is the client's own.
 func TestRequestEventMiddleware_RecordsNoInvokerAClientNames(t *testing.T) {

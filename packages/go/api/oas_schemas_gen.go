@@ -34020,6 +34020,9 @@ type EventMetadata struct {
 	// later server may record another surface, so a reader keeps a value it does not know rather than
 	// refusing the event.
 	InvokedBy OptString `json:"invoked_by"`
+	// The MCP client that made the tool call, set only on events from an API request (`request.api`) whose
+	// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
+	Mcp OptEventMetadataMcp `json:"mcp"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -34038,6 +34041,11 @@ func (s *EventMetadata) GetTraceID() OptString {
 // GetInvokedBy returns the value of InvokedBy.
 func (s *EventMetadata) GetInvokedBy() OptString {
 	return s.InvokedBy
+}
+
+// GetMcp returns the value of Mcp.
+func (s *EventMetadata) GetMcp() OptEventMetadataMcp {
+	return s.Mcp
 }
 
 // GetClient returns the value of Client.
@@ -34063,6 +34071,11 @@ func (s *EventMetadata) SetTraceID(val OptString) {
 // SetInvokedBy sets the value of InvokedBy.
 func (s *EventMetadata) SetInvokedBy(val OptString) {
 	s.InvokedBy = val
+}
+
+// SetMcp sets the value of Mcp.
+func (s *EventMetadata) SetMcp(val OptEventMetadataMcp) {
+	s.Mcp = val
 }
 
 // SetClient sets the value of Client.
@@ -34207,6 +34220,63 @@ func (s *EventMetadataClient) SetUserAgent(val OptString) {
 // SetOrigin sets the value of Origin.
 func (s *EventMetadataClient) SetOrigin(val OptString) {
 	s.Origin = val
+}
+
+// The MCP client that made the tool call, set only on events from an API request (`request.api`) whose
+// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
+type EventMetadataMcp struct {
+	// The `clientInfo.name` the client sent, such as `claude-code`. Answered only to an admin of the
+	// event's project, as a user agent is; absent for anyone else.
+	ClientName OptString `json:"client_name"`
+	// The `clientInfo.version` the client sent. Answered only to an admin of the event's project, as a
+	// user agent is; absent for anyone else.
+	ClientVersion OptString `json:"client_version"`
+	// The MCP revision the call was made in, from its `MCP-Protocol-Version` header, such as `2026-07-28`.
+	// A client on a revision before `2026-07-28` cannot ask its user before a call.
+	ProtocolVersion OptString `json:"protocol_version"`
+	// `true` when the call needed its user's yes and the client sent it again with that yes. Absent
+	// otherwise.
+	Confirmed OptBool `json:"confirmed"`
+}
+
+// GetClientName returns the value of ClientName.
+func (s *EventMetadataMcp) GetClientName() OptString {
+	return s.ClientName
+}
+
+// GetClientVersion returns the value of ClientVersion.
+func (s *EventMetadataMcp) GetClientVersion() OptString {
+	return s.ClientVersion
+}
+
+// GetProtocolVersion returns the value of ProtocolVersion.
+func (s *EventMetadataMcp) GetProtocolVersion() OptString {
+	return s.ProtocolVersion
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *EventMetadataMcp) GetConfirmed() OptBool {
+	return s.Confirmed
+}
+
+// SetClientName sets the value of ClientName.
+func (s *EventMetadataMcp) SetClientName(val OptString) {
+	s.ClientName = val
+}
+
+// SetClientVersion sets the value of ClientVersion.
+func (s *EventMetadataMcp) SetClientVersion(val OptString) {
+	s.ClientVersion = val
+}
+
+// SetProtocolVersion sets the value of ProtocolVersion.
+func (s *EventMetadataMcp) SetProtocolVersion(val OptString) {
+	s.ProtocolVersion = val
+}
+
+// SetConfirmed sets the value of Confirmed.
+func (s *EventMetadataMcp) SetConfirmed(val OptBool) {
+	s.Confirmed = val
 }
 
 // Merged schema.
@@ -73046,6 +73116,52 @@ func (o OptEventMetadataClient) Get() (v EventMetadataClient, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEventMetadataClient) Or(d EventMetadataClient) EventMetadataClient {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEventMetadataMcp returns new OptEventMetadataMcp with value set to v.
+func NewOptEventMetadataMcp(v EventMetadataMcp) OptEventMetadataMcp {
+	return OptEventMetadataMcp{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEventMetadataMcp is optional EventMetadataMcp.
+type OptEventMetadataMcp struct {
+	Value EventMetadataMcp
+	Set   bool
+}
+
+// IsSet returns true if OptEventMetadataMcp was set.
+func (o OptEventMetadataMcp) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEventMetadataMcp) Reset() {
+	var v EventMetadataMcp
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEventMetadataMcp) SetTo(v EventMetadataMcp) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEventMetadataMcp) Get() (v EventMetadataMcp, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEventMetadataMcp) Or(d EventMetadataMcp) EventMetadataMcp {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -19,6 +19,9 @@ import (
 const (
 	maxEventUserAgentBytes = 1024
 	maxEventOriginBytes    = 512
+	// maxEventMCPClientBytes bounds each of the clientInfo fields and the
+	// revision an MCP client sends, which it chooses.
+	maxEventMCPClientBytes = 256
 )
 
 type statusCapturingWriter struct {
@@ -111,8 +114,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.Payload = payload
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
-		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" {
-			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy); err == nil {
+		mcp := mcpFromRequest(r)
+		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
+			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -132,7 +136,7 @@ func isAPIMount(pattern string) bool {
 // withObserved merges what the middleware observed of the request, its
 // requestor context, its trace and what invoked it, into the
 // metadata FromContext wrote, so every metadata field has one writer.
-func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string) (json.RawMessage, error) {
+func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
@@ -140,7 +144,24 @@ func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, trace
 	meta.Client = client
 	meta.TraceID = traceID
 	meta.InvokedBy = invokedBy
+	meta.MCP = mcp
 	return events.MarshalPayload(meta)
+}
+
+// mcpFromRequest is the MCP client the endpoint recorded for a tool call,
+// each field the client chose cut to maxEventMCPClientBytes.
+func mcpFromRequest(r *http.Request) *domain.EventMCPMetadata {
+	call, ok := middleware.MCPCallFromContext(r.Context())
+	if !ok {
+		return nil
+	}
+	call.ClientName = boundHeader(call.ClientName, maxEventMCPClientBytes)
+	call.ClientVersion = boundHeader(call.ClientVersion, maxEventMCPClientBytes)
+	call.ProtocolVersion = boundHeader(call.ProtocolVersion, maxEventMCPClientBytes)
+	if call == (domain.EventMCPMetadata{}) {
+		return nil
+	}
+	return &call
 }
 
 func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
