@@ -119,7 +119,8 @@ export const consentTexts = {
     "consent.scope.personal_access_token.create": "Persönliche Zugriffstoken erstellen",
     "consent.scope.personal_access_token.delete": "Persönliche Zugriffstoken widerrufen",
     "consent.scope.personal_access_token.read": "Persönliche Zugriffstoken ansehen",
-    "consent.scope.pinning_settings.write": "Veröffentlichen, wie viele Releases ein Build pinnen kann",
+    "consent.scope.pinning_settings.write":
+      "Veröffentlichen, wie viele Releases ein Build pinnen kann",
     "consent.scope.policy.read": "Richtlinien ansehen",
     "consent.scope.policy.write": "Richtlinien veröffentlichen",
     "consent.scope.project.read": "Projekte ansehen",
