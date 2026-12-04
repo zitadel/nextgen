@@ -141,7 +141,7 @@ func TestHandleOAuth2TakesAPersonsTokenOnlyWhereASessionIsTaken(t *testing.T) {
 	t.Parallel()
 	everyScope := personToken(testAPIAudience, "application.write", "project.write", "user.write")
 	for _, operation := range []api.OperationName{
-		api.PublishApplicationOperation,
+		api.QueryProjectsOperation,
 		api.CreateProjectClaimOperation,
 		api.CreateUserPasskeyRegistrationOperation,
 	} {
@@ -239,7 +239,7 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.True(t, credential.Covers("queryUsers", []string{"user.read"}), "by the ID the spec spells")
 	assert.True(t, credential.Covers("updateProject", []string{"project.write"}))
 	assert.False(t, credential.Covers("deleteUser", []string{"user.delete"}), "project.write stands for no other scope")
-	assert.False(t, credential.Covers("publishApplication", []string{"project.write"}), "a Console session cannot call it")
+	assert.False(t, credential.Covers("createProjectClaim", []string{"project.write"}), "only a project secret calls it")
 	assert.False(t, credential.Covers("", nil))
 }
 

@@ -24087,6 +24087,9 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
+// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+// scope, which no other operation takes.
+//
 // PUT /users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md

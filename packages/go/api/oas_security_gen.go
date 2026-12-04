@@ -338,7 +338,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"project.write",
 	},
 	SetUserPasswordOperation: []string{
-		"user.write",
+		"user.set_password",
 	},
 	SetVariablesOperation: []string{
 		"variable.write",

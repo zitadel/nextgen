@@ -597,8 +597,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
 	// The application detail page reads one application; the list is for the
-	// console's application list, not built yet. Registering one stays with the
-	// project secret.
+	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
 	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
@@ -611,14 +610,13 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RollbackDeploymentOperation: true,
 	api.RevokeReleaseOperation:      true,
 	// The Project settings page adds and removes origins and reads variables
-	// (#2320). Variable writes stay with the project secret.
+	// (#2320).
 	api.AddProjectOriginOperation:    true,
 	api.RemoveProjectOriginOperation: true,
 	api.ListVariablesOperation:       true,
 	api.GetVariableOperation:         true,
 	// The Project settings page shows the password policy and the release
-	// detail a pinned policy revision. Publishing stays with the project
-	// secret.
+	// detail a pinned policy revision.
 	api.ListPoliciesOperation:        true,
 	api.GetPolicyOperation:           true,
 	api.ListPolicyRevisionsOperation: true,
@@ -645,6 +643,33 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// A person creates a project their personal team owns (ADR 094 §5). No
 	// session cookie is taken on it yet: the Console does not create one.
 	api.CreateProjectOperation: true,
+	// What else ADR 094 §5 opens to a person, each at the gate its handler
+	// asks: the project's sessions (§3); its previews and a deployment's
+	// resolved variables; its variables; its sign-in configuration, which on
+	// the platform project only operators write (resourceAccess.signsIn); a
+	// user's password, at admin and the cover check (§4); and a team's
+	// deactivation (§7). A claim stays with the secret that starts it, and
+	// queryProjects with the secret: listMyProjects is a person's list.
+	api.QuerySessionsOperation:                 true,
+	api.GetSessionOperation:                    true,
+	api.RevokeSessionOperation:                 true,
+	api.ListProjectPreviewsOperation:           true,
+	api.RemoveProjectPreviewOperation:          true,
+	api.ListDeploymentVariablesOperation:       true,
+	api.SetVariablesOperation:                  true,
+	api.DeleteVariableOperation:                true,
+	api.PublishSchemaOperation:                 true,
+	api.PublishFlowDefinitionOperation:         true,
+	api.PublishBrandingOperation:               true,
+	api.PublishPolicyOperation:                 true,
+	api.PublishIdpOperation:                    true,
+	api.ListIdpRevisionsOperation:              true,
+	api.PublishApplicationOperation:            true,
+	api.RotateApplicationClientSecretOperation: true,
+	api.CreateReleaseOperation:                 true,
+	api.BuildReleaseOperation:                  true,
+	api.SetUserPasswordOperation:               true,
+	api.DeactivateTeamOperation:                true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

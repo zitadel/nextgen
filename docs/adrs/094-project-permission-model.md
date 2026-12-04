@@ -407,6 +407,18 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 
 - The last two rows wait for §4 and §7: neither admits a person's credential
   before the cover check is enforced.
+- **Built 2026-12-04:** every row of the table, with `rotateApplicationClientSecret`
+  beside `publishApplication`. `setUserPassword` takes the new
+  `user.set_password` scope, and it and `setVariables` carry
+  `x-zitadel-takes-secret`. On the reserved platform project a person's write
+  to a schema, flow, branding, policy, variable, release, identity provider
+  or application asks `platform#operator` after `admin`
+  (`resourceAccess.signsIn`); where the configuration names no operator, its
+  admins stand in, as under the cover check. That also holds `revokeRelease`
+  there to operators. Origins and deployments keep `admin`.
+  `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
+  the project secret: a claim is bound to the secret that started it, and
+  `listMyProjects` is a person's list of projects.
 - The passkey registrations stay on the application plane, out of MCP,
   with the other application sign-in calls (decided on 2026-12-02).
 - **The platform project's sign-in configuration is operators' only.** Today

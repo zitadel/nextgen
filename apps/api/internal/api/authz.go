@@ -75,6 +75,14 @@ type resourceAccess struct {
 	// clients sign in to it. On the reserved platform project only its admins
 	// write it (requirePlatformConfigurationAdmin).
 	configuration bool
+	// signsIn marks configuration that decides who signs in and how: a
+	// schema, a flow, a branding, a policy, a variable, a release, an
+	// identity provider and an application. On the reserved platform project
+	// a person writes it only as a platform operator, since an admin there
+	// who is not one could otherwise publish an identity provider and sign in
+	// as an operator (ADR 094 §5, decided on 2026-12-02). Origins and
+	// deployments, which the Console's session writes there, keep admin.
+	signsIn bool
 	// object, when set, is the catalog type a by-id Check names instead of
 	// the resource's project, for a resource whose access differs from its
 	// project's roles (ADR 094 §1): the Check asks the resource itself.
@@ -114,6 +122,7 @@ var schemaAccess = resourceAccess{
 	writeMiss:     func() domain.Error { return domain.ErrJSONSchemaInvalid().WithDetails("project does not exist") },
 	denied:        domain.ErrJSONSchemaPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 var flowDefinitionAccess = resourceAccess{
@@ -122,6 +131,7 @@ var flowDefinitionAccess = resourceAccess{
 	writeMiss:     func() domain.Error { return domain.ErrFlowDefinitionInvalid("project does not exist", nil) },
 	denied:        domain.ErrFlowDefinitionPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 var userAccess = resourceAccess{
@@ -164,6 +174,7 @@ var brandingAccess = resourceAccess{
 	writeMiss:     func() domain.Error { return domain.ErrBrandingInvalid("project does not exist", nil) },
 	denied:        domain.ErrBrandingPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // oauthSettingsAccess gates the OAuth settings revision read. A revision's
@@ -189,6 +200,7 @@ var policyAccess = resourceAccess{
 	},
 	denied:        domain.ErrPolicyPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // variableAccess gates the project's variables and secrets (ADR 062). Like
@@ -200,6 +212,7 @@ var variableAccess = resourceAccess{
 	writeMiss:     domain.ErrVariableNotFound,
 	denied:        domain.ErrVariablePermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // releaseAccess gates the project's release snapshots (ADR 035, #531).
@@ -212,6 +225,7 @@ var releaseAccess = resourceAccess{
 	writeMiss:     domain.ErrReleaseProjectNotFound,
 	denied:        domain.ErrReleasePermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // idpAccess guards the project's identity provider connections (#1003). Every
@@ -226,6 +240,7 @@ var idpAccess = resourceAccess{
 	writeMiss:     domain.ErrIDPConnectionNotFound,
 	denied:        domain.ErrIDPConnectionPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // applicationAccess guards the project's registered applications. Create is
@@ -236,6 +251,7 @@ var applicationAccess = resourceAccess{
 	writeMiss:     domain.ErrApplicationNotFound,
 	denied:        domain.ErrApplicationPermissionDenied,
 	configuration: true,
+	signsIn:       true,
 }
 
 // deploymentAccess gates the record of what runs where (ADR 035, #532).
@@ -470,7 +486,33 @@ func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, project
 	if denied := res.denied(); errors.Is(err, denied) {
 		return denied.WithMessage(denied.Message + ": the platform project's configuration is written with its admin role")
 	}
-	return err
+	if err != nil || !res.signsIn {
+		return err
+	}
+	return h.requirePlatformOperatorForSignIn(ctx, res)
+}
+
+// requirePlatformOperatorForSignIn holds a person's write to the platform
+// project's sign-in configuration (resourceAccess.signsIn) to platform
+// operators: an admin of the platform project who is not one is refused.
+// Where the configuration names no operator, the platform project's admins
+// stand in, as under the cover check (operatorNamed). A credential that is no
+// person keeps the admin check above; the platform project mints no secret
+// (ADR 053 §9).
+func (h *Handler) requirePlatformOperatorForSignIn(ctx context.Context, res resourceAccess) error {
+	scope, ok := GetScopeContext(ctx)
+	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser || !h.operatorNamed() {
+		return nil
+	}
+	operator, err := h.platformOperator(ctx, scope)
+	if err != nil {
+		return err
+	}
+	if !operator {
+		denied := res.denied()
+		return denied.WithMessage(denied.Message + ": the platform project's sign-in configuration is written by platform operators")
+	}
+	return nil
 }
 
 func requireProjectAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp) error {
