@@ -1181,9 +1181,14 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!this.hasUpdated) {
       return;
     }
+    // A parked start or submit hands its answer back now the element is attached again, and a
+    // newer flow request would supersede it, dropping an answer the server may have committed.
+    // Applying that answer prepares whatever the step still needs.
+    if (this.work.hasParked(FLOW_WORK)) {
+      return;
+    }
     // There is no step to read yet, or the shown one belongs to a flow the server refused and keeps
-    // refusing: a second refusal would end the restart in a startup error. Start instead; a
-    // start still in flight loses to this one.
+    // refusing: a second refusal would end the restart in a startup error. Start instead.
     if (!this.response || this.restarting) {
       await this.startFlow();
       return;
@@ -2239,6 +2244,10 @@ export class ZitadelLogin extends ZitadelSurface {
           body.fields = this.collectSubmitFields();
         }
         checking = false;
+        // The check may finish after the element left the page: the account-creating submit then
+        // waits until it is back, and is never sent from one that stays removed.
+        await this.work.whenConnected(stop);
+        stopIfAborted(stop);
         return apiSubmitStep(client, id, body, signal);
       }, FLOW_WORK);
       if (!outcome.current) {

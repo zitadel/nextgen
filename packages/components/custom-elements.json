@@ -7526,6 +7526,13 @@
             },
             {
               "kind": "field",
+              "name": "parked",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new WeakSet<AbortController>()"
+            },
+            {
+              "kind": "field",
               "name": "pending",
               "type": {
                 "text": "number"
@@ -7645,6 +7652,45 @@
                 }
               ],
               "description": "Runs one asynchronous step that a move in the DOM must not abort, such as a request the server\nmay already have acted on and that cannot be sent twice.\n\nThe step's signal aborts only when a newer run of the same `key` starts, never when the host\ndisconnects, so the request reaches its answer. An answer that arrives while the host is off\nthe page is parked until the host connects again, and then handed back as current in the new\nlifetime; for a host that never comes back the returned promise never settles, so a removed\nwidget never acts on it. A parked run is not interrupted work: the host's `onResume` does not\nrun for it."
+            },
+            {
+              "kind": "method",
+              "name": "hasParked",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The kind of work, as passed to {@link runParked}.\n   * "
+                }
+              ],
+              "description": "Whether a parked run of `key` is in flight and still the newest run of it. A host that would\nredo work of that kind after a move waits for the parked answer instead, since starting a newer\nrun of the key would supersede it."
+            },
+            {
+              "kind": "method",
+              "name": "whenConnected",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "signal",
+                  "optional": true,
+                  "type": {
+                    "text": "AbortSignal"
+                  },
+                  "description": "Ends the wait when it aborts, such as when a newer run of the kind superseded\nthe waiting one."
+                }
+              ],
+              "description": "Settles once the host is on the page: at once while it is connected, after the next connect\nwhile it is not, and never for a host that stays removed. Parked work awaits it before it\nstarts a write, so a widget that left the page sends nothing new, while a write already sent\nsurvives a move."
             },
             {
               "kind": "method",

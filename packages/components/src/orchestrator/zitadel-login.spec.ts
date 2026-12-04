@@ -2544,6 +2544,50 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(request.body.fields).toMatchObject({ [PASSWORD_FIELD]: "second-password-2" });
     });
 
+    /** Whether the submit in flight has solved its sign-up check. */
+    const proofSolved = (element: ZitadelLogin) =>
+      (element as unknown as { signupProof?: unknown }).signupProof !== undefined;
+
+    it("sends no sign-up submit from a widget removed while its check ran", async () => {
+      const element = await mount(host);
+      await navigateToRegisterPassword(element);
+      type(element, PASSWORD_FIELD, "hunter2secure");
+      const release = holdNextStepGet();
+      submit(element);
+      await waitFor(() => (element.getAttribute("aria-busy") === "true" ? true : null));
+      const before = signupSubmits().length;
+
+      element.remove();
+      release();
+      await waitFor(() => (proofSolved(element) ? true : null));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(signupSubmits()).toHaveLength(before);
+    });
+
+    it("sends the sign-up submit only once a widget moved while its check ran is back", async () => {
+      const element = await mount(host);
+      await navigateToRegisterPassword(element);
+      type(element, PASSWORD_FIELD, "hunter2secure");
+      const release = holdNextStepGet();
+      submit(element);
+      await waitFor(() => (element.getAttribute("aria-busy") === "true" ? true : null));
+      const before = signupSubmits().length;
+
+      element.remove();
+      release();
+      await waitFor(() => (proofSolved(element) ? true : null));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const whileDetached = signupSubmits().length;
+      host.appendChild(element);
+      await waitFor(() => signupSubmits().find((r) => r.body.gate_proofs?.signup_pow));
+
+      expect({
+        whileDetached,
+        sent: signupSubmits().filter((r) => r.body.gate_proofs?.signup_pow).length,
+      }).toStrictEqual({ whileDetached: before, sent: 1 });
+    });
+
     it("stops the signup check on a back gesture instead of creating the account", async () => {
       await settleHistory();
       const element = await mount(host);
@@ -2665,6 +2709,33 @@ describe("<zitadel-login> against the typed Flow API", () => {
         // Nothing stands between the ceremony and the attestation that can fail.
         expect(stepGets()).toBe(gets);
         expect(webauthn.create).toHaveBeenCalledTimes(1);
+      } finally {
+        webauthn.restore();
+        clearPasskey();
+      }
+    });
+
+    it("finishes a passkey sign-up whose attestation was on its way when a move interrupted its check", async () => {
+      applyPasskey(true);
+      const webauthn = holdWebAuthn();
+      const visited = recordNavigations();
+      try {
+        const element = await mount(host);
+        element.postSignInUrl = "/admin";
+        const release = holdNextStepGet();
+        await startPasskeySignup(element, webauthn);
+        answerCeremony(element);
+        await waitFor(() => (element.getAttribute("aria-busy") === "true" ? true : null));
+
+        element.remove();
+        host.appendChild(element);
+        release();
+        await waitFor(() => visited.length > 0 || null);
+
+        expect({
+          visited,
+          attestations: signupSubmits().filter((r) => r.body.challenge_response).length,
+        }).toStrictEqual({ visited: ["/admin"], attestations: 1 });
       } finally {
         webauthn.restore();
         clearPasskey();

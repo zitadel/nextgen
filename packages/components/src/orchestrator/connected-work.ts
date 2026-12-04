@@ -33,6 +33,9 @@ export class ConnectedWork implements ReactiveController {
 
   private readonly latest = new Map<string, AbortController>();
 
+  // The per-key controllers of parked runs, so a host can tell a parked run of a key in flight.
+  private readonly parked = new WeakSet<AbortController>();
+
   private pending = 0;
 
   private interrupted = false;
@@ -167,6 +170,7 @@ export class ConnectedWork implements ReactiveController {
     key?: string,
   ): Promise<WorkOutcome<T>> {
     const own = new AbortController();
+    this.parked.add(own);
     if (key !== undefined) {
       this.latest.get(key)?.abort();
       this.latest.set(key, own);
@@ -180,9 +184,7 @@ export class ConnectedWork implements ReactiveController {
       } catch (error) {
         settled = { failed: true, error };
       }
-      while (this.lifetime.signal.aborted && !own.signal.aborted) {
-        await this.connected;
-      }
+      await this.whenConnected(own.signal);
       if (own.signal.aborted) {
         return STALE;
       }
@@ -194,6 +196,38 @@ export class ConnectedWork implements ReactiveController {
       if (key !== undefined && this.latest.get(key) === own) {
         this.latest.delete(key);
       }
+    }
+  }
+
+  /**
+   * Whether a parked run of `key` is in flight and still the newest run of it. A host that would
+   * redo work of that kind after a move waits for the parked answer instead, since starting a newer
+   * run of the key would supersede it.
+   *
+   * @param key - The kind of work, as passed to {@link runParked}.
+   * @returns Whether the newest run of `key` is a parked one that has not handed its answer back.
+   */
+  hasParked(key: string): boolean {
+    const newest = this.latest.get(key);
+    return newest !== undefined && this.parked.has(newest);
+  }
+
+  /**
+   * Settles once the host is on the page: at once while it is connected, after the next connect
+   * while it is not, and never for a host that stays removed. Parked work awaits it before it
+   * starts a write, so a widget that left the page sends nothing new, while a write already sent
+   * survives a move.
+   *
+   * @param signal - Ends the wait when it aborts, such as when a newer run of the kind superseded
+   *   the waiting one.
+   * @returns Once the host is connected, or the signal aborted.
+   */
+  async whenConnected(signal?: AbortSignal): Promise<void> {
+    const aborted = new Promise<void>((resolve) => {
+      signal?.addEventListener("abort", () => resolve(), { once: true });
+    });
+    while (this.lifetime.signal.aborted && !signal?.aborted) {
+      await Promise.race([this.connected, aborted]);
     }
   }
 

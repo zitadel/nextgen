@@ -266,6 +266,75 @@ describe("ConnectedWork", () => {
     ]);
   });
 
+  it("reports a parked run of a key only while it is the newest run of the key in flight", async () => {
+    const host = attach();
+    let held: Held<string> | undefined;
+    const parked = host.work.runParked((signal) => {
+      held = hold<string>(signal);
+      return held.answer;
+    }, "flow");
+    const whileParked = host.work.hasParked("flow");
+    held?.release("parked");
+    await parked;
+    const afterAnswer = host.work.hasParked("flow");
+    const superseded = host.work.runParked(() => new Promise<string>(() => {}), "flow");
+    const newer = host.work.run(() => new Promise<string>(() => {}), "flow");
+    const afterNewer = host.work.hasParked("flow");
+    void superseded;
+    void newer;
+
+    expect({ whileParked, afterAnswer, afterNewer }).toStrictEqual({
+      whileParked: true,
+      afterAnswer: false,
+      afterNewer: false,
+    });
+  });
+
+  it("settles a wait for the host at once while it is on the page", async () => {
+    const host = attach();
+
+    await expect(host.work.whenConnected()).resolves.toBeUndefined();
+  });
+
+  it("settles a wait for the host once it is attached again", async () => {
+    const host = attach();
+    host.remove();
+    let settledOffPage = false;
+    const waiting = host.work.whenConnected().then(() => {
+      settledOffPage = !host.isConnected;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    document.body.appendChild(host);
+    await waiting;
+
+    expect(settledOffPage).toBe(false);
+  });
+
+  it("never settles a wait for a host that stays removed", async () => {
+    const host = attach();
+    host.remove();
+    let settled = false;
+    void host.work.whenConnected().then(() => {
+      settled = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(settled).toBe(false);
+  });
+
+  it("ends a wait for the host when its signal aborts", async () => {
+    const host = attach();
+    host.remove();
+    const superseded = new AbortController();
+    const waiting = host.work.whenConnected(superseded.signal);
+
+    superseded.abort();
+
+    await expect(waiting).resolves.toBeUndefined();
+  });
+
   it("navigates while the host is on the page", () => {
     const host = attach();
     const visited: string[] = [];
