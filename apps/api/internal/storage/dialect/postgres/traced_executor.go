@@ -2,7 +2,7 @@ package postgres
 
 import (
 	"context"
-	"strings"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -11,11 +11,22 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// disabledDescriptionCache is the pgx error for QueryExecModeCacheDescribe
-// when description_cache_capacity is 0. The message is not an exported
-// sentinel. pgx returns it before sending the query.
+// disabledDescriptionCacheMessage is pgx's unexported error for
+// QueryExecModeCacheDescribe when description_cache_capacity is 0. pgx
+// returns that error before it sends the query. The text is compared in
+// full, and a database error is never a match: a scan or server error that
+// only contains the sentence can arrive after the statement has run.
+const disabledDescriptionCacheMessage = "cannot use QueryExecModeCacheDescribe with disabled description cache"
+
 func disabledDescriptionCache(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "cannot use QueryExecModeCacheDescribe with disabled description cache")
+	if err == nil {
+		return false
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return false
+	}
+	return err.Error() == disabledDescriptionCacheMessage
 }
 
 const dbSystem = metrics.DBSystemPostgreSQL

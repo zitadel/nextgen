@@ -70,11 +70,33 @@ func (e *rejectDescribe) QueryRow(ctx context.Context, sql string, args ...any) 
 	return scanErrRow{err: e.attempt(sql, args)}
 }
 
+// fixedRowError returns one error from every call and counts them. It stands
+// in for a statement that already reached the server.
+type fixedRowError struct {
+	err   error
+	calls int
+}
+
+func (e *fixedRowError) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	e.calls++
+	return pgconn.CommandTag{}, e.err
+}
+
+func (e *fixedRowError) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	e.calls++
+	return nil, e.err
+}
+
+func (e *fixedRowError) QueryRow(context.Context, string, ...any) pgx.Row {
+	e.calls++
+	return scanErrRow{err: e.err}
+}
+
 func (e *rejectDescribe) attempt(sql string, args []any) error {
 	e.calls = append(e.calls, execCall{sql: sql, args: append([]any(nil), args...)})
 	for _, arg := range args {
 		if mode, ok := arg.(pgx.QueryExecMode); ok && mode == pgx.QueryExecModeCacheDescribe {
-			return errors.New("cannot use QueryExecModeCacheDescribe with disabled description cache")
+			return errors.New(disabledDescriptionCacheMessage)
 		}
 	}
 	return nil
@@ -238,6 +260,27 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		// the statement again.
 		require.NoError(t, row.Scan())
 		require.Len(t, ex.calls, 2)
+	})
+
+	// A server or scan error can contain the same sentence after the
+	// statement has already run. That must not be treated as the pre-send
+	// pgx rejection, or the original SQL would be submitted again.
+	t.Run("executed error is not retried", func(t *testing.T) {
+		const sql = "UPDATE checks SET failure_count = failure_count + 1 WHERE id = $1"
+		pgErr := &pgconn.PgError{
+			Severity: "ERROR",
+			Code:     "XX000",
+			Message:  disabledDescriptionCacheMessage,
+		}
+		require.Contains(t, pgErr.Error(), disabledDescriptionCacheMessage)
+
+		ex := &fixedRowError{err: pgErr}
+		require.Error(t, traced(ex).QueryRow(sampledContext(t), sql, "check-1").Scan())
+		assert.Equal(t, 1, ex.calls)
+
+		ex = &fixedRowError{err: errors.New("can't scan into dest[0]: " + disabledDescriptionCacheMessage)}
+		require.Error(t, traced(ex).QueryRow(sampledContext(t), sql, "check-1").Scan())
+		assert.Equal(t, 1, ex.calls)
 	})
 
 	t.Run("no span", func(t *testing.T) {
