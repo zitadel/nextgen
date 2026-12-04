@@ -87,6 +87,20 @@ func TestToolCallNamesItsClient(t *testing.T) {
 	}, e.annotated())
 }
 
+// A client on a revision before 2026-07-28 sends its clientInfo only with
+// initialize, which the stateless endpoint keeps nowhere: its calls name
+// their revision and no client.
+func TestToolCallOfAnEarlierRevisionNamesNoClient(t *testing.T) {
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	e := newAnnotatedEndpoint(t, api)
+
+	e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"old","version":"1"}}}`)
+	e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}}`)
+
+	require.Len(t, api.requests(), 1)
+	assert.Equal(t, []Call{{ProtocolVersion: "2025-06-18"}}, e.annotated())
+}
+
 // What became of each call is counted, by whether its client can ask its
 // user: sent and answered, refused before it was sent, and held for a yes.
 func TestToolCallsAreCounted(t *testing.T) {

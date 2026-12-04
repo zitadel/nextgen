@@ -903,7 +903,9 @@ to, without a separate install.
    `client_id`, which the security handler takes from the token. A project
    secret is no client's, so its calls name none.
    Since 2026-12-04 the event also records `metadata.mcp`: the `clientInfo`
-   name and version the client sends, the revision from its
+   name and version the client sends with the call (from 2026-07-28 only; an
+   earlier client sends it with `initialize` alone, which the stateless
+   endpoint keeps nowhere, so its user agent is what names it), the revision from its
    `MCP-Protocol-Version` header, and `confirmed` when its user said yes to
    the endpoint's question. The client chooses the name, so it describes and
    never authorizes; the name and version are answered to admins only, as a

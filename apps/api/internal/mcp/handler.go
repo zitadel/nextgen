@@ -84,8 +84,10 @@ type Config struct {
 // sends to the API.
 type Call struct {
 	// ClientName and ClientVersion are the clientInfo the client sent with
-	// the call (or as it connected, before revision 2026-07-28). The client
-	// chooses them, and nothing verifies them.
+	// the call, which a client does from revision 2026-07-28. An earlier one
+	// sends it only with initialize, which the stateless endpoint keeps
+	// nowhere, so its calls name none; their user agent is recorded as every
+	// request's is. The client chooses them, and nothing verifies them.
 	ClientName, ClientVersion string
 	// ProtocolVersion is the revision the call was made in, from the
 	// MCP-Protocol-Version header.
@@ -756,8 +758,9 @@ func revisionOf(r *http.Request) metrics.MCPRevision {
 }
 
 // callOf is the client behind a tool call, for its request's event: the
-// clientInfo the call carries in _meta from revision 2026-07-28, or the one
-// it connected with before.
+// clientInfo the call carries in _meta from revision 2026-07-28. An earlier
+// revision sends it only with initialize, and a stateless endpoint has no
+// session to keep it in, so such a call names no client.
 func callOf(req *sdk.CallToolRequest, outer *http.Request, confirmed bool) Call {
 	call := Call{ProtocolVersion: outer.Header.Get(protocolVersionHeader), Confirmed: confirmed}
 	if info := req.ClientInfo(); info != nil {

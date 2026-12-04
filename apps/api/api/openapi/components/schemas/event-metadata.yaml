@@ -67,9 +67,11 @@ properties:
       client_name:
         type: string
         description: |
-          The `clientInfo.name` the client sent, such as `claude-code`.
-          Answered only to an admin of the event's project, as a user agent
-          is; absent for anyone else.
+          The `clientInfo.name` the client sent with the call, such as
+          `claude-code`. Absent for a client on a revision before
+          `2026-07-28`, which sends it only as it connects; its
+          `client.user_agent` is still recorded. Answered only to an admin of
+          the event's project, as a user agent is; absent for anyone else.
       client_version:
         type: string
         description: |

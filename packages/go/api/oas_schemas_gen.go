@@ -34225,8 +34225,10 @@ func (s *EventMetadataClient) SetOrigin(val OptString) {
 // The MCP client that made the tool call, set only on events from an API request (`request.api`) whose
 // `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
 type EventMetadataMcp struct {
-	// The `clientInfo.name` the client sent, such as `claude-code`. Answered only to an admin of the
-	// event's project, as a user agent is; absent for anyone else.
+	// The `clientInfo.name` the client sent with the call, such as `claude-code`. Absent for a client on a
+	// revision before `2026-07-28`, which sends it only as it connects; its `client.user_agent` is still
+	// recorded. Answered only to an admin of the event's project, as a user agent is; absent for anyone
+	// else.
 	ClientName OptString `json:"client_name"`
 	// The `clientInfo.version` the client sent. Answered only to an admin of the event's project, as a
 	// user agent is; absent for anyone else.
