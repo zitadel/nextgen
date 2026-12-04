@@ -104,8 +104,8 @@ rules never apply to a password change.
   release-retention` writes it.
 - A new list is taken only from the previous deployment and its own retained
   deployments, newest first, up to `keep`. It never reaches further back.
-- So `keep: 0` is a permanent cut: no deployment before it can be requested
-  again, even if a later release sets a higher `keep`. An older release comes
+- So `keep: 0` is a permanent cut on that target: no deployment before it can
+  be requested there again, even if a later release sets a higher `keep`. An older release comes
   back only through a new deploy of it, which serves it to everyone.
 - A rollback is a new deploy of the older release, and gets its list the same
   way.
@@ -156,8 +156,8 @@ deployment's retained deployments.
   deployments of the newest deployment on any origin the project allows.
 - The list is empty unless a release sets `keep`. A project that never sets it
   is not exposed.
-- A release that tightens security sets `keep: 0`. Once it is deployed, the
-  older releases can no longer be reached, unless someone deploys one of them
+- A release that tightens security sets `keep: 0`. Once it is deployed to a
+  target, the older releases can no longer be reached on that target, unless someone deploys one of them
   again.
 - A requested release outside the list gets the newest release, so it cannot
   weaken a sign-in.
