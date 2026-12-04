@@ -1438,7 +1438,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
-			Annotate: annotateMCPCall,
+			Annotate:  annotateMCPCall,
 			Logger:    slog.Default(),
 			Discovery: discovery,
 		})
