@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	apigen "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 func TestToFlowField_OmitsValidationWhenAbsent(t *testing.T) {
@@ -380,4 +382,24 @@ func TestFlowPin(t *testing.T) {
 	pin, servable = flowPin(&apigen.CreateFlowRequest{AuthRequestID: apigen.NewOptString("authreq_1")}, params)
 	require.Equal(t, "rel_1", pin)
 	require.Empty(t, servable)
+}
+
+// A flow answered without a sign-in records no release in its state; its
+// response still names the release the request resolved.
+func TestServingReleaseID_FallsBackToTheResolvedRelease(t *testing.T) {
+	t.Parallel()
+
+	ctx := service.WithRuntimeResolution(context.Background(),
+		&service.RuntimeResolution{Release: &domain.Release{ID: "rel_resolved"}})
+
+	require.Equal(t, "rel_sealed", servingReleaseID(ctx, &flowengine.State{ReleaseID: "rel_sealed"}))
+	require.Equal(t, "rel_resolved", servingReleaseID(ctx, &flowengine.State{}))
+	require.Equal(t, "rel_resolved", servingReleaseID(ctx, nil))
+
+	// A served pin resolves an earlier deployment; its release is the one named.
+	pinned := service.WithRuntimeResolution(context.Background(), &service.RuntimeResolution{
+		Source: "pin", Pin: "rel_pinned",
+		Deployment: &domain.Deployment{ID: "dep_pinned"}, Release: &domain.Release{ID: "rel_pinned"},
+	})
+	require.Equal(t, "rel_pinned", servingReleaseID(pinned, &flowengine.State{}))
 }

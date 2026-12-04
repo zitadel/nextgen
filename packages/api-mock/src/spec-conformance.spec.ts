@@ -4054,6 +4054,11 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(step.headers.get("x-zitadel-release"), "later steps name it too").toBe(
         "rel_01KB3F7Y4Q2M8XVN",
       );
+      const returned = mock.returnFromProvider({ provider: "google", email: "pin@example.com" });
+      expect(
+        (await call("GET", `/flows/${returned}`)).headers.get("x-zitadel-release"),
+        "a flow started without a pin does not inherit the last one",
+      ).toBe(NEWEST_RELEASE_ID);
 
       const notAnId = await pinned("main");
       expect(notAnId.status, "a pin is never refused").toBe(201);

@@ -187,11 +187,10 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, normalizeFlowError(err)
 	}
-	releaseID := ""
 	if result.State != nil {
 		bindFlowRequest(ctx, result.State)
-		releaseID = result.State.ReleaseID
 	}
+	releaseID := servingReleaseID(ctx, result.State)
 
 	// A flow that ends as it starts, an authorization request answered
 	// without a sign-in, leaves no state behind to continue.
@@ -225,6 +224,18 @@ func flowPin(req *api.CreateFlowRequest, params api.CreateFlowParams) (pin, serv
 		return pin, ""
 	}
 	return pin, pin
+}
+
+// servingReleaseID is the release that serves the flow: the one its state
+// records, or the request's resolved release for a state that records none.
+func servingReleaseID(ctx context.Context, state *flowengine.State) string {
+	if state != nil && state.ReleaseID != "" {
+		return state.ReleaseID
+	}
+	if resolution := service.RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Release != nil {
+		return resolution.Release.ID
+	}
+	return ""
 }
 
 // bindFlowRequest stamps a flow request with what its sealed state names: the
@@ -390,7 +401,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	return &api.FlowResponseHeaders{
 		SetCookie:       cookies,
 		CacheControl:    api.NewOptString(sessionStateCacheControl),
-		XZitadelRelease: state.ReleaseID,
+		XZitadelRelease: servingReleaseID(ctx, state),
 		Response:        flowResp,
 	}, nil
 }
@@ -444,7 +455,7 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	return &api.FlowResponseHeaders{
 		SetCookie:       setCookie,
 		CacheControl:    api.NewOptString(sessionStateCacheControl),
-		XZitadelRelease: state.ReleaseID,
+		XZitadelRelease: servingReleaseID(ctx, state),
 		Response:        h.buildFlowResponse(ctx, result, terminal),
 	}, nil
 }
