@@ -16,6 +16,8 @@ import (
 	tracesdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -103,6 +105,17 @@ func TestClientSpansMarksFailures(t *testing.T) {
 		assert.Equal(t, codes.Error, span.Status.Code)
 		assert.Equal(t, "timeout", attributes(span)["error.type"].AsString())
 		assert.Empty(t, span.Status.Description, "the error's message names the URL")
+	})
+	t.Run("a destination the egress policy refused", func(t *testing.T) {
+		ctx, spans := tracedContext(t)
+		transport := ClientSpans(roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, &net.OpError{Op: "dial", Err: httputil.NewAddressDeniedError("10.0.0.0/8")}
+		}))
+		_, err := transport.RoundTrip(httptest.NewRequestWithContext(ctx, http.MethodGet, "https://10.1.2.3/", nil))
+		require.Error(t, err)
+		span := spans.GetSpans()[0]
+		assert.Equal(t, "denied", attributes(span)["error.type"].AsString())
+		assert.Equal(t, "10.1.2.3", attributes(span)["server.address"].AsString(), "the attempt is recorded")
 	})
 	t.Run("any other failure", func(t *testing.T) {
 		ctx, spans := tracedContext(t)

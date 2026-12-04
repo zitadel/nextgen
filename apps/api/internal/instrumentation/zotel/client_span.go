@@ -11,6 +11,8 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 const clientSpanScope = "github.com/zitadel/nextgen/internal/instrumentation/zotel"
@@ -26,7 +28,9 @@ const clientSpanScope = "github.com/zitadel/nextgen/internal/instrumentation/zot
 // propagates no trace context: the hosts are other parties', often one a
 // caller chose, and the trace IDs stay the server's. A transport error, and
 // a status of 400 or more, set the span's status to Error, as the HTTP
-// conventions ask of a client. The span ends when the response headers
+// conventions ask of a client. A destination the egress policy refused is
+// recorded too, with the error type "denied": a refused attempt is what an
+// investigation of a caller probing internal hosts needs to see. The span ends when the response headers
 // arrive; reading the body is the caller's span's time.
 //
 // A request whose context carries no recording span gets no span: work
@@ -110,9 +114,12 @@ func clientPort(scheme, port string) int {
 }
 
 // clientErrorType classifies a transport error without its message, which
-// names the URL: a timeout, a name that did not resolve, or any other
-// transport failure.
+// names the URL: a destination the egress policy refused, a timeout, a name
+// that did not resolve, or any other transport failure.
 func clientErrorType(err error) string {
+	if _, denied := errors.AsType[*httputil.AddressDeniedError](err); denied {
+		return "denied"
+	}
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return "timeout"
