@@ -11,11 +11,16 @@ import "os"
 // advisory lock.
 const cockroachDatabaseURLVar = "CLOUD_CRDB_DATABASE_URL"
 
-// cockroachGCPDatabaseURLVar names a second POC cluster, on GCP. When it is
-// set it wins over [cockroachDatabaseURLVar], so the preview can move between
-// the two clusters without losing either URL. ZITADEL_CRDB_REGIONS must name
-// the regions of the cluster in use.
+// cockroachGCPDatabaseURLVar names a second POC cluster, on GCP. It is used
+// instead of [cockroachDatabaseURLVar] only while [cockroachClusterVar] is
+// "gcp", so the preview can move between the two clusters without losing
+// either URL. ZITADEL_CRDB_REGIONS must name the regions of the cluster in
+// use.
 const cockroachGCPDatabaseURLVar = "CLOUD_CRDB_GCP_DATABASE_URL"
+
+// cockroachClusterVar picks the POC cluster: "gcp" for
+// [cockroachGCPDatabaseURLVar], anything else for [cockroachDatabaseURLVar].
+const cockroachClusterVar = "CLOUD_CRDB_CLUSTER"
 
 // cockroachOverride returns the CockroachDB URL for a preview, or "" when the
 // deployment uses PlanetScale as usual. Production never takes the override.
@@ -23,8 +28,8 @@ func cockroachOverride(env string) string {
 	if env != "preview" {
 		return ""
 	}
-	if url := os.Getenv(cockroachGCPDatabaseURLVar); url != "" {
-		return url
+	if os.Getenv(cockroachClusterVar) == "gcp" {
+		return os.Getenv(cockroachGCPDatabaseURLVar)
 	}
 	return os.Getenv(cockroachDatabaseURLVar)
 }
