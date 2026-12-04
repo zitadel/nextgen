@@ -162,6 +162,7 @@ func TestRegionForwardOnce(t *testing.T) {
 	assert.Equal(t, "local:hop", served[attrRegionDecision].AsString())
 	assert.Equal(t, "N", served[attrRegionFrom].AsString())
 	assert.True(t, served[attrRegionHopValid].AsBool())
+	assert.True(t, served[attrRegionForwarded].AsBool(), "both halves say the request was forwarded")
 }
 
 // A hop is never forwarded again, even when it names a project homed
@@ -180,7 +181,7 @@ func TestRegionForwardHopNeverForwardedAgain(t *testing.T) {
 	assert.EqualValues(t, 1, s.calls.Load())
 	assert.Equal(t, "192.0.2.1", gotIP)
 	attrs := s.serverAttrs(t)
-	assert.Equal(t, "local:hop", attrs[attrRegionDecision].AsString())
+	assert.Equal(t, "local:invalid_hop", attrs[attrRegionDecision].AsString())
 	assert.False(t, attrs[attrRegionHopValid].AsBool())
 }
 

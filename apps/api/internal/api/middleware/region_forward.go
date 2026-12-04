@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"net/http/httputil"
@@ -77,17 +78,18 @@ const (
 // The decisions a request's region can end in.
 const (
 	decisionForward       = "forward"
-	decisionLocalHome     = "local:home"       // the project is homed here
-	decisionLocalRead     = "local:read"       // a read, or an operation the API marks read-only
-	decisionLocalNoProj   = "local:no_project" // the request names no project
-	decisionLocalHop      = "local:hop"        // forwarded here; never forwarded again
-	decisionLocalOff      = "local:off"        // forwarding is off on this server
-	decisionLocalNoRoute  = "local:no_route"   // no API operation takes the request
-	decisionLocalNoServer = "local:no_server"  // no server is pinned in the home region
-	decisionLocalOrigin   = "local:origin"     // the request's origin is not this deployment's
-	decisionLocalBody     = "local:body"       // the body is too large to replay
-	decisionLocalFallback = "local:fallback"   // the hop was refused before the request was sent
-	decisionFailed        = "failed"           // the hop failed after the request was sent
+	decisionLocalHome     = "local:home"        // the project is homed here
+	decisionLocalRead     = "local:read"        // a read, or an operation the API marks read-only
+	decisionLocalNoProj   = "local:no_project"  // the request names no project
+	decisionLocalHop      = "local:hop"         // forwarded here; never forwarded again
+	decisionLocalBadHop   = "local:invalid_hop" // a hop header whose signature does not hold
+	decisionLocalOff      = "local:off"         // forwarding is off on this server
+	decisionLocalNoRoute  = "local:no_route"    // no API operation takes the request
+	decisionLocalNoServer = "local:no_server"   // no server is pinned in the home region
+	decisionLocalOrigin   = "local:origin"      // the request's origin is not this deployment's
+	decisionLocalBody     = "local:body"        // the body is too large to replay
+	decisionLocalFallback = "local:fallback"    // the hop was refused before the request was sent
+	decisionFailed        = "failed"            // the hop failed after the request was sent
 )
 
 // Span attributes of the region decision.
@@ -171,6 +173,8 @@ func WithRegionForward(cfg RegionForwardConfig) func(http.Handler) http.Handler 
 			ForceAttemptHTTP2:     true,
 			MaxIdleConnsPerHost:   16,
 			IdleConnTimeout:       90 * time.Second,
+			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   5 * time.Second,
 			ResponseHeaderTimeout: hopHeaderTimeout,
 		},
 	}
@@ -281,7 +285,15 @@ func (f *regionForwarder) middleware(next http.Handler) http.Handler {
 				r.Header.Set("X-Forwarded-For", ip)
 			}
 			r.Header.Del(hopHeader)
-			f.serveLocal(w, r, next, d, decisionLocalHop)
+			if !valid {
+				f.serveLocal(w, r, next, d, decisionLocalBadHop)
+				return
+			}
+			// Both halves of a forwarded request say so, so a dashboard
+			// counts it once.
+			d.decision = decisionLocalHop
+			span.SetAttributes(attrRegionDecision.String(decisionLocalHop), attrRegionForwarded.Bool(true))
+			next.ServeHTTP(w, r)
 			return
 		}
 
@@ -412,7 +424,14 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		attribute.String("zitadel.region.to", d.home),
 		attribute.String("zitadel.region.reason", d.source),
 	))
-	defer span.End()
+	spanEnded := false
+	endSpan := func() {
+		if !spanEnded {
+			spanEnded = true
+			span.End()
+		}
+	}
+	defer endSpan()
 
 	var sent atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
@@ -479,7 +498,9 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 
 	switch result {
 	case decisionLocalFallback:
-		span.SetAttributes(attribute.String("zitadel.region.fallback", "refused before sent"))
+		// The hop is over: its span must not cover the local run.
+		span.SetAttributes(attribute.String("zitadel.region.outcome", decisionLocalFallback))
+		endSpan()
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		f.serveLocal(w, r, next, d, decisionLocalFallback)
 	default:
