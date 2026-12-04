@@ -224,7 +224,7 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 	items, nextCursor, err := pagination.Page(filter.Pagination, events.Schema, func(limit uint32) ([]*domain.Event, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, eventQuery, filter, events.Schema); err != nil {
+		if err := compileRead(&compiler, eventQuery, filter, events.Schema, projectHomeConjunct(filter.Filter, domain.EventFieldProjectID, "")...); err != nil {
 			return nil, err
 		}
 		rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
@@ -262,7 +262,7 @@ func (e eventStatements) ScanEvents(ctx context.Context, within *database.ListOp
 		compileFilter(&compiler, match, events.Schema)
 		compiler.WriteString(" THEN TRUE ELSE FALSE END")
 	}
-	if err := compileRead(&compiler, eventScanFrom, within, events.Schema); err != nil {
+	if err := compileRead(&compiler, eventScanFrom, within, events.Schema, projectHomeConjunct(within.Filter, domain.EventFieldProjectID, "")...); err != nil {
 		return nil, err
 	}
 	rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)

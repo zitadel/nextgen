@@ -124,7 +124,12 @@ func (b *RequestBuffer) Enqueue(ev *domain.Event) {
 // set: then it returns once the flusher is done with the event, FlushWait has
 // passed or ctx ends, whichever comes first.
 func (b *RequestBuffer) EnqueueSince(ctx context.Context, ev *domain.Event, startedAt time.Time) {
-	settled := b.enqueue(ev, startedAt, trace.SpanContextFromContext(ctx))
+	var settled <-chan struct{}
+	if b.cfg.FlushWait > 0 {
+		settled = b.writeOwn(ev, startedAt, trace.SpanContextFromContext(ctx))
+	} else {
+		settled = b.enqueue(ev, startedAt, trace.SpanContextFromContext(ctx))
+	}
 	if settled == nil {
 		return
 	}
@@ -135,6 +140,25 @@ func (b *RequestBuffer) EnqueueSince(ctx context.Context, ev *domain.Event, star
 	case <-wait.C:
 	case <-ctx.Done():
 	}
+}
+
+// writeOwn writes a request's event on its own, at once, when the request
+// waits for it (FlushWait). Through the shared flusher, requests that arrive
+// together wait in turn and share a transaction, which on a database in
+// another region costs a round trip more than one statement; a console page
+// sends several at once. It returns the channel closed once the write is
+// done, nil when there is no event.
+func (b *RequestBuffer) writeOwn(ev *domain.Event, startedAt time.Time, spanContext trace.SpanContext) <-chan struct{} {
+	if ev == nil || ev.ProjectID == "" {
+		return nil
+	}
+	now := time.Now()
+	if startedAt.IsZero() {
+		startedAt = now
+	}
+	settled := make(chan struct{})
+	go b.flush([]bufferedEvent{{event: ev, enqueuedAt: now, startedAt: startedAt, spanContext: spanContext, settled: settled}})
+	return settled
 }
 
 // enqueue returns the event's settled channel, nil when nothing waits for it:

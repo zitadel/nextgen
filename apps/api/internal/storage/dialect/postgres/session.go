@@ -153,7 +153,7 @@ func (ss sessionStatements) LoadVerifiedChecks(ctx context.Context, projectID, i
 func (ss sessionStatements) querySessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
 	var compiler statementCompiler
 	compiler.WriteString(sessionQuerySelect)
-	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema); err != nil {
+	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema, projectHomeConjunct(filter.Filter, domain.SessionFieldProjectID, "s")...); err != nil {
 		return nil, err
 	}
 	compiler.WriteString(pickRegional(sessionQueryJoins, sessionQueryJoinsRegional))

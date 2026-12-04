@@ -280,3 +280,50 @@ func CockroachPlacement(ctx context.Context, p database.Pool) []string {
 	run("ranges", `SELECT range_id, replica_localities, voting_replicas, non_voting_replicas, lease_holder FROM [SHOW RANGES FROM INDEX zitadel_nextgen.tokens@tokens_pkey WITH DETAILS] LIMIT 20`)
 	return out
 }
+
+// projectHomeConjunct returns, on the regional schema, the predicate that
+// keeps a read of a project's rows to the project's region, for a table whose
+// rows are homed with their project (their ids are minted by
+// [ensureProjectID]: events, sessions, tokens). Every such table is REGIONAL
+// BY ROW on a home_region computed from the row's id, which a filter on
+// project_id says nothing about, so without it a list searches every region,
+// the farthest included. qualifier names the table's alias, "" for none. It
+// returns nothing when filter does not name one project.
+func projectHomeConjunct[F ~uint8](filter database.Filter[F], projectField F, qualifier string) []string {
+	if !uniqueClaims.Load() || filter == nil {
+		return nil
+	}
+	projectID, ok := equalString(filter, database.Col(projectField))
+	if !ok || projectID == "" {
+		return nil
+	}
+	home, ok := region.OfID(projectID)
+	if !ok {
+		return nil
+	}
+	if qualifier != "" {
+		qualifier += "."
+	}
+	// Region names come from the deployment's list, which refuses quotes.
+	return []string{qualifier + "home_region = '" + home.Name + "'"}
+}
+
+// equalString finds column = value among the conjuncts of filter.
+func equalString[F ~uint8](filter database.Filter[F], column database.Column[F]) (string, bool) {
+	switch f := filter.(type) {
+	case database.AndFilter[F]:
+		for _, sub := range f.Filters {
+			if v, ok := equalString(sub, column); ok {
+				return v, true
+			}
+		}
+	case *database.AndFilter[F]:
+		return equalString(*f, column)
+	case *database.CompareFilter[F]:
+		if f.Op == database.OpEqual && !f.Keyset && len(f.Terms) == 1 && f.Terms[0].Column == column {
+			v, ok := f.Terms[0].Value.(string)
+			return v, ok
+		}
+	}
+	return "", false
+}

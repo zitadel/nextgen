@@ -151,7 +151,7 @@ func (ts tokenStatements) ListTokens(ctx context.Context, filter *database.ListO
 	tokens, nextCursor, err := pagination.Page(filter.Pagination, tokenSchema, func(limit uint32) ([]*domain.Token, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, tokenQuery, filter, tokenSchema); err != nil {
+		if err := compileRead(&compiler, tokenQuery, filter, tokenSchema, projectHomeConjunct(filter.Filter, domain.TokenFieldProjectID, "")...); err != nil {
 			return nil, err
 		}
 

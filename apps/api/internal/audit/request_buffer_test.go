@@ -458,29 +458,30 @@ func TestRequestBuffer_FlushWaitEndsWithTheRequest(t *testing.T) {
 	}
 }
 
-// Requests that end while a write is under way share the next one, so the
-// wait costs a busy instance one write per round, not one per request.
-func TestRequestBuffer_FlushWaitSharesAWriteBetweenRequests(t *testing.T) {
+// A request that waits for its event writes it at once, on its own: requests
+// that end together do not wait for each other's writes, each a round trip
+// to a database that may be in another region.
+func TestRequestBuffer_FlushWaitWritesEachRequestAtOnce(t *testing.T) {
 	ins := newGatedInserter()
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 100, Capacity: 100, MaxAge: time.Hour, FlushWait: 10 * time.Second})
 	defer buf.Close()
 
 	var requests sync.WaitGroup
-	enqueue := func() {
+	for range 3 {
 		requests.Go(func() { buf.EnqueueSince(t.Context(), requestEvent(), time.Now()) })
 	}
-
-	enqueue()
-	<-ins.entered // the first request's write is under way
-	enqueue()
-	enqueue()
-	require.Eventually(t, func() bool { return buf.Len() == 2 }, 2*time.Second, 5*time.Millisecond)
-
-	ins.release <- struct{}{}
-	<-ins.entered // the two that waited, in one write
-	ins.release <- struct{}{}
+	// All three writes are under way before any of them is done.
+	for range 3 {
+		select {
+		case <-ins.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("a request waits for another request's write")
+		}
+	}
+	close(ins.release)
 	requests.Wait()
 
-	assert.Equal(t, 2, ins.batchCalls())
+	assert.Equal(t, 3, ins.batchCalls())
 	assert.Equal(t, 3, ins.count())
+	assert.Equal(t, 0, buf.Len())
 }
