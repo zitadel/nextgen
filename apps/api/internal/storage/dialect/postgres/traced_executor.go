@@ -39,6 +39,7 @@ func untraced(e queryExecutor) queryExecutor {
 // Exec implements [queryExecutor].
 func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
+	sql, arguments = withTraceComment(ctx, sql, arguments)
 	tag, err := t.next.Exec(ctx, sql, arguments...)
 	end(err)
 	return tag, err
@@ -48,6 +49,7 @@ func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) 
 // returns, before the rows are read; the pgx query span covers the wire time.
 func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
+	sql, args = withTraceComment(ctx, sql, args)
 	rows, err := t.next.Query(ctx, sql, args...)
 	end(err)
 	return rows, err
@@ -57,6 +59,7 @@ func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx
 // span and the timing end there.
 func (t tracedExecutor) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	ctx, end := database.StartStatement(ctx, dbSystem)
+	sql, args = withTraceComment(ctx, sql, args)
 	return tracedRow{row: t.next.QueryRow(ctx, sql, args...), end: end}
 }
 
