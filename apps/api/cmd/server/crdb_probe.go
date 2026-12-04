@@ -60,7 +60,16 @@ type crdbProbeResult struct {
 	Rounds         int                               `json:"rounds"`
 	Local          map[string]crdbProbeOp            `json:"local"`
 	HomeUsers      map[string]map[string]crdbProbeOp `json:"home_users_by_region"`
+	// FollowerReads shows, per home region, whether a token read there
+	// takes the follower read path and the regions EXPLAIN ANALYZE names.
+	FollowerReads map[string]crdbProbeFollowerRead `json:"follower_reads,omitempty"`
 	Errors         []string                          `json:"errors,omitempty"`
+}
+
+type crdbProbeFollowerRead struct {
+	Applies bool     `json:"applies"`
+	Plan    []string `json:"plan,omitempty"`
+	Error   string   `json:"error,omitempty"`
 }
 
 func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
@@ -186,7 +195,7 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 				return err
 			})
 		}
-		probeCRDBTokenCheck(ctx, pool, stmts, home, user.ID, rounds, homeTimings, measure, fail)
+		probeCRDBTokenCheck(ctx, &res, pool, stmts, home, user.ID, rounds, homeTimings, measure, fail)
 		res.HomeUsers["project homed in "+code] = summarizeCRDBProbe(homeTimings)
 	}
 	if len(res.Errors) > 0 {
@@ -207,7 +216,7 @@ const crdbProbeTokenAge = 10 * time.Second
 // another region is a follower read, and current, inside a transaction.
 // It needs a session token older than crdbProbeTokenAge; the first run
 // makes one and measures from the next run on.
-func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.AllStatements, project, userID string, rounds int,
+func probeCRDBTokenCheck(ctx context.Context, res *crdbProbeResult, pool database.Pool, stmts service.AllStatements, project, userID string, rounds int,
 	into map[string][]time.Duration, measure func(map[string][]time.Duration, string, func() error) bool, fail func(string, error),
 ) {
 	list, err := stmts.ListTokens(ctx, &database.ListOptions[domain.TokenField]{
@@ -256,6 +265,18 @@ func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.
 		return
 	}
 	check := domain.AuthzSessionUserParams{ProjectID: project, SessionID: *token.SessionID, UserID: userID}
+	if res != nil {
+		fr := crdbProbeFollowerRead{}
+		var err error
+		fr.Applies, fr.Plan, err = v2postgres.CockroachFollowerReadPlan(ctx, pool, project, token.TokenID)
+		if err != nil {
+			fr.Error = err.Error()
+		}
+		if res.FollowerReads == nil {
+			res.FollowerReads = map[string]crdbProbeFollowerRead{}
+		}
+		res.FollowerReads[project] = fr
+	}
 	txPool, canTx := pool.(service.Pool)
 	// A fixture made before sessions were given their user gets it now and
 	// is measured from the next run on.

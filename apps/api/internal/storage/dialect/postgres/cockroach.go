@@ -209,3 +209,21 @@ func followerRead(client queryExecutor, ids ...string) bool {
 func asOfFollowerRead(stmt string) string {
 	return "SELECT * FROM (" + stmt + ") AS follower_read AS OF SYSTEM TIME follower_read_timestamp()"
 }
+
+// CockroachFollowerReadPlan says whether a read of the token row with this
+// id takes the follower read path here, and returns EXPLAIN ANALYZE of that
+// read, which names the regions that served it (CockroachDB POC probe).
+func CockroachFollowerReadPlan(ctx context.Context, p database.Pool, projectID, tokenID string) (applies bool, plan []string, err error) {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return false, nil, errors.New("not CockroachDB")
+	}
+	applies = followerRead(traced(pp.pool), tokenID)
+	rows, err := pp.pool.Query(ctx, "EXPLAIN ANALYZE "+asOfFollowerRead(
+		"SELECT token_id FROM zitadel_nextgen.tokens WHERE project_id = $1 AND token_id = $2"), projectID, tokenID)
+	if err != nil {
+		return applies, nil, err
+	}
+	plan, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	return applies, plan, err
+}
