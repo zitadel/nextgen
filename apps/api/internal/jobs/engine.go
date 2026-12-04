@@ -52,6 +52,13 @@ type registered struct {
 	opts     WorkerOpts
 }
 
+// errWorkerTimeout is the context cause for WorkerOpts.Timeout so a timeout
+// that fires before parent cancel still reaches Fail (wakeInterrupted).
+var errWorkerTimeout = errors.New("jobs: worker timeout")
+
+// errEngineClosed is returned when RunDueOnce is refused after Close.
+var errEngineClosed = errors.New("jobs: engine closed")
+
 // Engine is the shared jobs runtime: RegisterWorker, Start/Close poll, and
 // RunDueOnce drain (ADR 065).
 // Review: zlog + lease_token debug tracing.
@@ -70,16 +77,27 @@ type Engine struct {
 	runMu     sync.Mutex
 	runCancel context.CancelFunc
 	inflight  sync.WaitGroup
+
+	// slots bounds simultaneous Takes/Performs process-wide (poll + drain).
+	slots chan struct{}
+
+	// admitMu + closed + drains: Close refuses new drains and waits admitted ones
+	// through their final outcome write (covers Take before inflight.Add).
+	admitMu sync.Mutex
+	closed  bool
+	drains  sync.WaitGroup
 }
 
 // New builds an Engine. db is typically PoolTransactor(pool).
 func New(db Transactor, cfg Config) *Engine {
+	cfg = applyDefaults(cfg)
 	return &Engine{
 		db:       db,
-		cfg:      applyDefaults(cfg),
+		cfg:      cfg,
 		handlers: make(map[string]registered),
 		stop:     make(chan struct{}),
 		done:     make(chan struct{}),
+		slots:    make(chan struct{}, cfg.Concurrency),
 	}
 }
 
@@ -154,9 +172,16 @@ func (e *Engine) poll(ctx context.Context) {
 			return
 		}
 		zlog.Debug(ctx, "jobs: poll tick")
+		// TakeBatchSize is the per-tick Perform budget; each Take still claims 1.
 		_, err := e.RunDueOnce(ctx, e.cfg.TakeBatchSize)
-		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-			zlog.Error(ctx, "jobs: poll Take/Perform failed", slog.Any("error", err))
+		if err != nil {
+			// Soft-swallow cancel/deadline only when the poll context itself ended.
+			// An outcome-write DeadlineExceeded while poll is live stays an error.
+			soft := ctx.Err() != nil &&
+				(errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))
+			if !soft {
+				zlog.Error(ctx, "jobs: poll Take/Perform failed", slog.Any("error", err))
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -166,12 +191,16 @@ func (e *Engine) poll(ctx context.Context) {
 	}
 }
 
-// Close stops the poll loop and waits for in-flight Performs. The wait is
-// bounded by ctx; a cancelled ctx still signals stop and returns ctx.Err()
-// if the wait does not finish.
+// Close stops the poll loop, refuses new RunDueOnce admits, and waits for
+// admitted drains and in-flight Performs. The wait is bounded by ctx; a
+// cancelled ctx still signals stop and returns ctx.Err() if the wait does
+// not finish.
 func (e *Engine) Close(ctx context.Context) error {
 	e.closeOnce.Do(func() {
 		close(e.stop)
+		e.admitMu.Lock()
+		e.closed = true
+		e.admitMu.Unlock()
 	})
 	e.runMu.Lock()
 	if e.runCancel != nil {
@@ -179,11 +208,12 @@ func (e *Engine) Close(ctx context.Context) error {
 	}
 	e.runMu.Unlock()
 
-	// Ensure Start was invoked so e.done will close; otherwise wait on inflight only.
+	// Ensure Start was invoked so e.done will close; otherwise wait on drains/inflight only.
 	e.startOnce.Do(func() { close(e.done) })
 
 	waitDone := make(chan struct{})
 	go func() {
+		e.drains.Wait()
 		e.inflight.Wait()
 		<-e.done
 		close(waitDone)
@@ -202,7 +232,9 @@ func (e *Engine) Close(ctx context.Context) error {
 // count toward budget.
 //
 // Each Take claims at most one runnable job so a leased sibling never sits
-// without a Heartbeat while another Perform runs.
+// without a Heartbeat while another Perform runs. A shared concurrency slot
+// is acquired before each Take so poll and direct drains together stay within
+// jobs.concurrency simultaneous Performs (ADR 065).
 func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error) {
 	if err := validateLeaseHeartbeat(e.cfg); err != nil {
 		return 0, err
@@ -210,9 +242,43 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 	if budget <= 0 {
 		return 0, nil
 	}
+
+	e.admitMu.Lock()
+	if e.closed {
+		e.admitMu.Unlock()
+		return 0, errEngineClosed
+	}
+	e.drains.Add(1)
+	e.admitMu.Unlock()
+	defer e.drains.Done()
+
 	for ran < budget {
 		if err := ctx.Err(); err != nil {
 			return ran, err
+		}
+		if err := e.acquireSlot(ctx); err != nil {
+			return ran, err
+		}
+		n, takeErr := e.takeAndPerformOne(ctx, budget-ran)
+		e.releaseSlot()
+		if takeErr != nil {
+			return ran, takeErr
+		}
+		if n == 0 {
+			return ran, nil
+		}
+		ran += n
+	}
+	return ran, nil
+}
+
+// takeAndPerformOne claims at most one due job and Performs it. Returns 0 when
+// Take found nothing runnable, 1 when a Perform finished. DeadOnTake rows are
+// skipped and Take is retried while the concurrency slot is held.
+func (e *Engine) takeAndPerformOne(ctx context.Context, budgetRemaining int) (int, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return 0, err
 		}
 		names := e.registeredNames()
 		var results []domain.TakeResult
@@ -223,18 +289,18 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 			return err
 		})
 		if takeErr != nil {
-			return ran, takeErr
+			return 0, takeErr
 		}
 		if len(results) == 0 {
-			return ran, nil
+			return 0, nil
 		}
 		zlog.Debug(ctx, "jobs: take claimed work",
 			slog.Int("count", len(results)),
 			slog.Int("limit", 1),
-			slog.Int("budget_remaining", budget-ran))
+			slog.Int("budget_remaining", budgetRemaining))
 		for _, result := range results {
 			if err := ctx.Err(); err != nil {
-				return ran, err
+				return 0, err
 			}
 			if result.DeadOnTake {
 				zlog.Debug(ctx, "jobs: dead on take",
@@ -245,15 +311,25 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 			}
 			recordTakeLag(ctx, result, takenAt)
 			if err := e.performOne(ctx, result); err != nil {
-				return ran, err
+				return 0, err
 			}
-			ran++
-			if ran >= budget {
-				return ran, nil
-			}
+			return 1, nil
 		}
+		// Only DeadOnTake — claim the next due row without releasing the slot.
 	}
-	return ran, nil
+}
+
+func (e *Engine) acquireSlot(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case e.slots <- struct{}{}:
+		return nil
+	}
+}
+
+func (e *Engine) releaseSlot() {
+	<-e.slots
 }
 
 func recordTakeLag(ctx context.Context, result domain.TakeResult, takenAt time.Time) {
@@ -313,7 +389,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 
 	if reg.opts.Timeout > 0 {
 		var cancel context.CancelFunc
-		performCtx, cancel = context.WithTimeout(performCtx, reg.opts.Timeout)
+		performCtx, cancel = context.WithTimeoutCause(performCtx, reg.opts.Timeout, errWorkerTimeout)
 		defer cancel()
 	}
 
@@ -335,8 +411,8 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 	// Wake/poll cancel or deadline interrupted Perform: do not Fail (that would
 	// burn queued attempts or reschedule periodic as if the handler failed).
 	// Leave the lease; reclaim after lease_until. WorkerOpts.Timeout still Fails
-	// because the parent wake ctx stays live.
-	if wakeInterrupted(ctx, herr) {
+	// via errWorkerTimeout cause even if the parent cancels afterward.
+	if wakeInterrupted(ctx, performCtx, herr) {
 		failJobSpan(performCtx, herr)
 		zlog.Debug(ctx, "jobs: perform interrupted by wake",
 			slog.String("name", work.Name),
@@ -409,15 +485,20 @@ func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts
 }
 
 // wakeInterrupted is true when the handler returned cancel/deadline because the
-// RunDueOnce/drain parent context ended — not a WorkerOpts.Timeout alone.
-func wakeInterrupted(ctx context.Context, herr error) bool {
+// RunDueOnce/drain parent context ended — not a WorkerOpts.Timeout. Timeout is
+// identified by performCtx's cause so a late parent cancel after the timeout
+// fired does not skip Fail.
+func wakeInterrupted(parent, performCtx context.Context, herr error) bool {
 	if herr == nil {
 		return false
 	}
 	if !errors.Is(herr, context.Canceled) && !errors.Is(herr, context.DeadlineExceeded) {
 		return false
 	}
-	err := ctx.Err()
+	if errors.Is(context.Cause(performCtx), errWorkerTimeout) {
+		return false
+	}
+	err := parent.Err()
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 

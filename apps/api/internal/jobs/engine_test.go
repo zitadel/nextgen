@@ -28,9 +28,9 @@ type fakeStore struct {
 	completes  []tokenCall
 	fails      []failCall
 
-	takeHook      func(names []string)                       // optional; called under lock before claiming
-	heartbeatHook func(ctx context.Context) error            // optional; runs before recording Heartbeat
-	completeHook  func()                                     // optional; runs under lock before Complete body
+	takeHook      func(names []string)            // optional; called under lock before claiming
+	heartbeatHook func(ctx context.Context) error // optional; runs before recording Heartbeat
+	completeHook  func()                          // optional; runs under lock before Complete body
 }
 
 type takeCall struct {
@@ -383,6 +383,7 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 	})
 
 	var inFlight atomic.Int32
+	var hbErr atomic.Value
 	entered := make(chan struct{})
 	store.heartbeatHook = func(ctx context.Context) error {
 		inFlight.Add(1)
@@ -393,7 +394,9 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 			close(entered)
 		}
 		<-ctx.Done()
-		return ctx.Err()
+		err := ctx.Err()
+		hbErr.Store(err)
+		return err
 	}
 	store.completeHook = func() {
 		assert.Equal(t, int32(0), inFlight.Load(), "Complete must not run while Heartbeat is still in flight")
@@ -420,6 +423,8 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 	assert.Equal(t, 1, ran)
 	require.Len(t, store.snapshotCompletes(), 1)
 	assert.Equal(t, int32(0), inFlight.Load())
+	got, _ := hbErr.Load().(error)
+	assert.ErrorIs(t, got, context.Canceled, "hbStop must cancel the heartbeat, not only wait out its tick deadline")
 }
 
 func TestRunDueOnce_EmptyAllowlistDoesNotSteal(t *testing.T) {
@@ -590,6 +595,151 @@ func TestRunDueOnce_WorkerTimeoutStillFails(t *testing.T) {
 	require.Len(t, store.snapshotFails(), 1, "handler deadline with live wake must Fail")
 }
 
+func TestRunDueOnce_WorkerTimeoutFailsDespiteLateParentCancel(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_timeout_race", Name: "probe.timeout",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	parent, cancelParent := context.WithCancel(t.Context())
+	defer cancelParent()
+
+	timedOut := make(chan struct{})
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.timeout", func(ctx context.Context, _ jobs.Work) error {
+		<-ctx.Done()
+		close(timedOut)
+		// Parent cancels after worker timeout fired; cause must still be timeout → Fail.
+		cancelParent()
+		time.Sleep(5 * time.Millisecond)
+		return ctx.Err()
+	}, jobs.WorkerOpts{Timeout: 20 * time.Millisecond}))
+
+	ran, err := eng.RunDueOnce(parent, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ran)
+	select {
+	case <-timedOut:
+	default:
+		t.Fatal("handler did not observe timeout")
+	}
+	require.Len(t, store.snapshotFails(), 1, "worker timeout cause must Fail even if parent cancels afterward")
+}
+
+func TestRunDueOnce_ConcurrencySerializesTakes(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	for i := range 2 {
+		store.enqueue(&domain.Job{
+			ID: fmt.Sprintf("job_conc_%d", i), Name: "probe.slow",
+			RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+		})
+	}
+	var concurrent atomic.Int32
+	var maxConcurrent atomic.Int32
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.Concurrency = 1
+	}))
+	require.NoError(t, eng.RegisterWorker("w", "probe.slow", func(ctx context.Context, _ jobs.Work) error {
+		n := concurrent.Add(1)
+		for {
+			old := maxConcurrent.Load()
+			if n <= old || maxConcurrent.CompareAndSwap(old, n) {
+				break
+			}
+		}
+		started <- struct{}{}
+		<-release
+		concurrent.Add(-1)
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() {
+			defer wg.Done()
+			_, err := eng.RunDueOnce(t.Context(), 1)
+			errs <- err
+		}()
+	}
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first Perform did not start")
+	}
+	time.Sleep(30 * time.Millisecond)
+	assert.Equal(t, int32(1), maxConcurrent.Load(), "Concurrency=1 must not run two Performs at once")
+	close(release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	assert.Equal(t, int32(1), maxConcurrent.Load())
+}
+
+func TestClose_WaitsAdmittedDrainInTake(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_close_take", Name: "probe.slow",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+
+	inTake := make(chan struct{})
+	unblockTake := make(chan struct{})
+	store.takeHook = func([]string) {
+		select {
+		case <-inTake:
+		default:
+			close(inTake)
+		}
+		<-unblockTake
+	}
+
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.TriggerSecret = "secret" // no poll; Close waits drains only
+	}))
+	require.NoError(t, eng.RegisterWorker("w", "probe.slow", func(context.Context, jobs.Work) error {
+		return nil
+	}, jobs.WorkerOpts{}))
+	require.NoError(t, eng.Start(t.Context()))
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := eng.RunDueOnce(t.Context(), 1)
+		done <- err
+	}()
+	select {
+	case <-inTake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Take did not start")
+	}
+
+	closeFinished := make(chan error, 1)
+	go func() {
+		closeCtx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		closeFinished <- eng.Close(closeCtx)
+	}()
+	time.Sleep(30 * time.Millisecond)
+	select {
+	case err := <-closeFinished:
+		t.Fatalf("Close returned while drain still in Take: %v", err)
+	default:
+	}
+	close(unblockTake)
+	require.NoError(t, <-done)
+	require.NoError(t, <-closeFinished)
+	require.Len(t, store.snapshotCompletes(), 1)
+}
+
 func TestStartClose_ProcessesAndStops(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
@@ -603,6 +753,11 @@ func TestStartClose_ProcessesAndStops(t *testing.T) {
 	}, jobs.WorkerOpts{}))
 
 	require.NoError(t, eng.Start(t.Context()))
+	t.Cleanup(func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = eng.Close(closeCtx)
+	})
 	store.enqueue(&domain.Job{
 		ID: "job_poll", Name: "probe.ok",
 		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
@@ -636,6 +791,11 @@ func TestStart_SkippedWhenTriggerSecretSet(t *testing.T) {
 		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
 	})
 	require.NoError(t, eng.Start(t.Context()))
+	t.Cleanup(func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = eng.Close(closeCtx)
+	})
 	time.Sleep(40 * time.Millisecond)
 	assert.Empty(t, store.snapshotTakes(), "poll must not run when trigger_secret is set")
 	closeCtx, cancel := context.WithTimeout(t.Context(), time.Second)

@@ -90,9 +90,9 @@ the job is gone.
 
 | Knob | Default | Role |
 |------|---------|------|
-| `jobs.concurrency` | `1` | Parallel loops (SQLite max 1) |
+| `jobs.concurrency` | `1` | Simultaneous Takes/Performs per process (poll + drain; SQLite max 1) |
 | `jobs.poll_interval` | `1s` | `Start()` idle wait |
-| `jobs.take_batch_size` | `1` | Rows per Take |
+| `jobs.take_batch_size` | `1` | Perform budget per poll tick / `RunDueOnce` (each Take still claims 1) |
 | `jobs.lease_duration` | `30s` | Initial lease |
 | `jobs.heartbeat_interval` | `10s` | Heartbeat while Perform |
 | `jobs.max_attempts` | `5` | Default queued Fail ceiling |

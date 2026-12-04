@@ -7,8 +7,13 @@ import (
 
 // Config holds process-local Engine knobs (ADR 065 §9).
 type Config struct {
-	Concurrency       int           `mapstructure:"concurrency"`
-	PollInterval      time.Duration `mapstructure:"poll_interval"`
+	// Concurrency is the per-process bound on simultaneous Takes/Performs
+	// (shared by poll loops and direct RunDueOnce drains).
+	Concurrency  int           `mapstructure:"concurrency"`
+	PollInterval time.Duration `mapstructure:"poll_interval"`
+	// TakeBatchSize is the Perform budget for one poll tick or one RunDueOnce
+	// call. Each Take still claims at most one row so a leased job never waits
+	// without a Heartbeat.
 	TakeBatchSize     int           `mapstructure:"take_batch_size"`
 	LeaseDuration     time.Duration `mapstructure:"lease_duration"`
 	HeartbeatInterval time.Duration `mapstructure:"heartbeat_interval"`
