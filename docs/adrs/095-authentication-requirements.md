@@ -324,12 +324,13 @@ The following rules apply to the settings:
 Release validation checks the two policies and rejects the release in the
 following cases.
 
-| Case                                                                                                                                             | Reason                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                                                           |
-| `mfa` or `phishing_resistant` is set and the release has no `first_enrollment` ([§4.3](#43-first-enrollment))                                    | The release requires a method, and no setting states who may enroll the method                 |
-| `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check   |
-| `first_enrollment` is `admin` and `factor_enrollment_link_seconds` is not set ([§4.3](#43-first-enrollment))                                     | No administrator could issue an authorization, so a user without a method could not enroll one |
+| Case                                                                                                                                                                                                                                     | Reason                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse))                                                                                         | No user of that schema could sign in                                                           |
+| A flow definition of such a schema has a `login` or `register` purpose in which no path from the entry step offers the methods that the policy needs, such as the default login flow under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user could complete a sign-in or a registration in that flow definition                     |
+| `mfa` or `phishing_resistant` is set and the release has no `first_enrollment` ([§4.3](#43-first-enrollment))                                                                                                                            | The release requires a method, and no setting states who may enroll the method                 |
+| `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                                                                                                             | The recent check would have no effect, and swapped values make every user repeat every check   |
+| `first_enrollment` is `admin` and `factor_enrollment_link_seconds` is not set ([§4.3](#43-first-enrollment))                                                                                                                             | No administrator could issue an authorization, so a user without a method could not enroll one |
 
 ### 3. Determining `required_factors`
 
@@ -387,12 +388,32 @@ methods before completion:
 
 1. **Universal enforcement:** Applies identically to flows, session API
    attempts, authorization requests, and custom login pages built on them.
-2. **Release validation:** A release is rejected if any user schema cannot
-   satisfy its policy (e.g., password-only under `mfa`), identifying the schema
-   in the error. A schema that enables no sign-in method is not validated,
-   because its users do not sign in. For example, a machine schema that
-   authenticates by client credentials does not block an `mfa` policy for human
-   users.
+2. **Release validation:** A release has one policy and can have several user
+   schemas and several flow definitions, so the server validates each of them
+   against the policy
+   ([#3202](https://github.com/zitadel/nextgen/issues/3202)).
+   - **User schema:** A release is rejected if any user schema cannot satisfy
+     the policy (e.g., password-only under `mfa`), and the error identifies the
+     schema. One schema that cannot satisfy the policy rejects the release,
+     even when the other schemas of the release can.
+   - **Schema without a sign-in method:** A schema that enables no sign-in
+     method is not validated, because its users do not sign in. For example, a
+     machine schema that authenticates by client credentials does not block an
+     `mfa` policy for human users.
+   - **Flow definition:** A release is rejected if a flow definition of a
+     validated schema has a `login` or `register` purpose in which no path
+     from the entry step offers the methods that the policy needs, such as a
+     passkey step under `phishing_resistant`. The error identifies the flow
+     definition and the purpose. Every flow definition of the release is
+     validated, because an app can start any of them by name. A flow
+     definition that passes can still refuse a user at runtime (rule 3),
+     because the validation does not show which methods a user has enrolled or
+     which path a user takes.
+   - **Not validated:** A flow of another purpose, such as `reauth`, and a
+     user who was created under an earlier revision of a schema. The release
+     pins one revision of each schema, so the validation does not show which
+     methods such a user has enrolled. The runtime safeguard (rule 3) and
+     forced enrollment (rule 4) apply in both cases.
 3. **Runtime safeguard:** Sign-in never completes without sufficient proof, even
    if release validation missed an issue
    ([#3202](https://github.com/zitadel/nextgen/issues/3202)).
