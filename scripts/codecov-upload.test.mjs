@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, test } from "vitest";
+
+import { findReports, oidcToken, uploadCoverage } from "./codecov-upload.mjs";
+
+const LCOV = "test-output/vitest/coverage/lcov.info";
+let root;
+
+async function put(path, content) {
+  await mkdir(dirname(join(root, path)), { recursive: true });
+  await writeFile(join(root, path), content);
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "codecov-upload-"));
+  await put("package.json", JSON.stringify({ name: "@zitadel/source" }));
+  await put(LCOV, "TN:\n");
+  await put("packages/sdk-a/package.json", JSON.stringify({ name: "@zitadel/sdk-a" }));
+  await put(`packages/sdk-a/${LCOV}`, "TN:\n");
+  await put("packages/untested/package.json", JSON.stringify({ name: "@zitadel/untested" }));
+  await put("node_modules/dep/package.json", JSON.stringify({ name: "dep" }));
+  await put(`node_modules/dep/${LCOV}`, "TN:\n");
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+test("finds each package's report, outside node_modules, flagged by its unscoped name", async () => {
+  assert.deepEqual(await findReports(root), [
+    { flag: "sdk-a", file: `packages/sdk-a/${LCOV}` },
+    { flag: "source", file: LCOV },
+  ]);
+});
+
+test("uploads every report and the repo-relative Go profile, warns on a failure and notifies last", async () => {
+  await put(
+    "apps/server/test-output/go/unit.out",
+    "mode: set\ngithub.com/zitadel/nextgen/internal/x.go:1.1,2.2 1 1\n",
+  );
+  const calls = [];
+  const warnings = [];
+  const cli = async (args) => {
+    calls.push(args);
+    if (args.includes("sdk-a")) throw new Error("HTTP 500");
+  };
+
+  const done = await uploadCoverage({ root, tmp: root, cli, warn: (m) => warnings.push(m) });
+
+  assert.deepEqual(done, { uploaded: ["sdk-a", "source", "server-unit"], failed: ["sdk-a"] });
+  assert.deepEqual(warnings, ["The coverage upload of sdk-a failed"]);
+  assert.deepEqual(calls.at(-1), [
+    "send-notifications",
+    "--fail-on-error",
+    "--git-service",
+    "github",
+  ]);
+  const go = calls.find((args) => args.includes("server-unit"));
+  assert.equal(
+    await readFile(go.at(-1), "utf8"),
+    "mode: set\napps/api/internal/x.go:1.1,2.2 1 1\n",
+  );
+});
+
+test("without a Go profile, uploads only the lcov reports", async () => {
+  const flags = [];
+  await uploadCoverage({
+    root,
+    tmp: root,
+    cli: async (args) => flags.push(args[args.indexOf("-F") + 1]),
+    warn: () => {},
+  });
+  assert.deepEqual(flags.slice(0, -1), ["sdk-a", "source"]);
+});
+
+test("asks for a token with Codecov's audience, and refuses a run without one", async () => {
+  const env = {
+    ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example/id?api-version=2.0",
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: "bearer-1",
+  };
+  let asked;
+  const token = await oidcToken(env, async (url, init) => {
+    asked = { url: String(url), auth: init.headers.authorization };
+    return Response.json({ value: "jwt" });
+  });
+  assert.equal(token, "jwt");
+  assert.deepEqual(asked, {
+    url: "https://token.example/id?api-version=2.0&audience=https%3A%2F%2Fcodecov.io",
+    auth: "bearer bearer-1",
+  });
+
+  await assert.rejects(oidcToken({}), /No OIDC token/);
+  await assert.rejects(
+    oidcToken(env, async () => Response.json({ value: null })),
+    /has no token/,
+  );
+});

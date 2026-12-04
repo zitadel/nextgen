@@ -187,6 +187,17 @@ jobs:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
 
+      # Each tested package's coverage report, as a Codecov flag of its own
+      # (scripts/codecov-upload.mjs). The upload takes the job's OIDC token,
+      # which a fork's pull request does not get, and an outage of Codecov
+      # never fails the required check: the step's own deadline stops a
+      # stalled upload before the job's runs out.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/codecov-upload.mjs
+
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
       - name: Save the Go caches
