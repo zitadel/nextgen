@@ -167,10 +167,11 @@
     // (-count=1 in the script): the drift tests read files outside the module,
     // which turbo's key holds (`go-tests`). A hit prints its hash, not the
     // replayed -v log. The script's coverage profile is the output, so a hit
-    // restores it and CI uploads it.
+    // restores it and CI uploads it. Only its own: the database lanes write
+    // theirs beside it.
     "test:unit": {
       "outputLogs": "new-only",
-      "outputs": ["test-output/go/**"],
+      "outputs": ["test-output/go/unit.out"],
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
@@ -180,6 +181,12 @@
     // them. They see the Docker and test-database variables. Their inputs
     // still matter: they decide when a change marks the lane affected, which
     // selects it in CI (`--affected`).
+    // The postgres and SQLite lanes write a coverage profile of the code they
+    // reach (-coverpkg: the module's packages but the generated ogen API,
+    // which codecov.yml ignores and which would be 80% of the profile and of
+    // the instrumented compile). The list is `../api/...`: the module path
+    // would match go.work's other modules too, and lanes_test.go reads a
+    // `./` field as a tested package. Each run of this lane writes it anew.
     "test:postgres": {
       "cache": false,
       "dependsOn": ["go-sources", "go-tests"],
@@ -203,8 +210,11 @@
     "test": {
       "dependsOn": ["test:unit", "test:sqlite"]
     },
+    // A hit restores the lane's coverage profile (test:postgres says what it
+    // holds).
     "test:sqlite": {
       "outputLogs": "new-only",
+      "outputs": ["test-output/go/sqlite.out"],
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],

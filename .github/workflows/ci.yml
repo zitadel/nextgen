@@ -224,11 +224,15 @@ jobs:
           find . -path '*/node_modules' -prune -o -path '*/test-output/vitest/coverage/lcov.info' -print | while read -r report; do
             upload "$(jq -r '.name | ltrimstr("@zitadel/")' "${report%/test-output/vitest/coverage/lcov.info}/package.json")" "$report"
           done
-          # Go names files by import path; Codecov needs them repo-relative.
-          if [ -f apps/server/test-output/go/unit.out ]; then
-            sed 's#^github.com/zitadel/nextgen/#apps/api/#' apps/server/test-output/go/unit.out >"$RUNNER_TEMP/server-unit.out"
-            upload server-unit "$RUNNER_TEMP/server-unit.out"
-          fi
+          # Each server lane's profile (unit, sqlite, postgres) is the flag
+          # `server-<lane>`. Go names files by import path; Codecov needs them
+          # repo-relative.
+          for report in apps/server/test-output/go/*.out; do
+            [ -f "$report" ] || continue
+            flag="server-$(basename "$report" .out)"
+            sed 's#^github.com/zitadel/nextgen/#apps/api/#' "$report" >"$RUNNER_TEMP/$flag.out"
+            upload "$flag" "$RUNNER_TEMP/$flag.out"
+          done
           "$cli" send-notifications --fail-on-error --git-service github
 
       # The nightly's Go caches, even when a task failed: the compiles that
