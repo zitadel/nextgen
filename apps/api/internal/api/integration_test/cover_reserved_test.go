@@ -135,9 +135,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	}
 
 	// The cases run in order: the last names an operator.
-	t.Run("an admin of the platform project stands in for the operator on its sign-in configuration", func(t *testing.T) {
+	t.Run("an admin of the platform project does not stand in for the operator on its sign-in configuration", func(t *testing.T) {
+		// No cover check holds what an identity provider or a release signs
+		// someone in as, so no person writes it until an operator is named.
 		status, body := variables(t, adminID)
-		assert.Equal(t, http.StatusOK, status, body)
+		assert.Equal(t, http.StatusForbidden, status, body)
+		assert.Contains(t, body, "names none")
 	})
 
 	t.Run("the bootstrap admin, who holds no role on the platform project, writes no other user", func(t *testing.T) {

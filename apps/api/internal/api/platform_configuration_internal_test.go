@@ -332,12 +332,16 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		})
 	}
 
-	t.Run("where no operator is named, the platform project's admins stand in", func(t *testing.T) {
+	t.Run("where no operator is named, no person writes the sign-in configuration", func(t *testing.T) {
 		t.Parallel()
+		// Admins stand in for an operator only under the cover check, which
+		// no identity provider, flow or release passes through.
 		f := newGateFixture(t, true, true, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		f.handler.WithPlatformOperatorsNamed(false)
-		require.NoError(t, f.handler.requireProjectAccess(ctx, domain.PlatformProjectID, schemaAccess, opWrite))
+		err := f.handler.requireProjectAccess(ctx, domain.PlatformProjectID, schemaAccess, opWrite)
+		assertDomainCode(t, err, schemaAccess.denied().Code)
+		assert.Contains(t, err.Error(), "names none")
 		f.stmts.mu.Lock()
 		defer f.stmts.mu.Unlock()
 		assert.Empty(t, f.stmts.operators, "no operator is asked about")

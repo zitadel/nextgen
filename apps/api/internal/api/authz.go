@@ -495,14 +495,20 @@ func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, project
 // requirePlatformOperatorForSignIn holds a person's write to the platform
 // project's sign-in configuration (resourceAccess.signsIn) to platform
 // operators: an admin of the platform project who is not one is refused.
-// Where the configuration names no operator, the platform project's admins
-// stand in, as under the cover check (operatorNamed). A credential that is no
-// person keeps the admin check above; the platform project mints no secret
+// Where the configuration names no operator, no person writes it: the
+// admins who stand in for an operator elsewhere do so under the cover check
+// (operatorNamed), and nothing here checks what a new identity provider,
+// flow or release would sign someone in as. A credential that is no person
+// keeps the admin check above; the platform project mints no secret
 // (ADR 053 §9).
 func (h *Handler) requirePlatformOperatorForSignIn(ctx context.Context, res resourceAccess) error {
 	scope, ok := GetScopeContext(ctx)
-	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser || !h.operatorNamed() {
+	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser {
 		return nil
+	}
+	if !h.operatorNamed() {
+		denied := res.denied()
+		return denied.WithMessage(denied.Message + ": the platform project's sign-in configuration is written by platform operators, and this deployment names none")
 	}
 	operator, err := h.platformOperator(ctx, scope)
 	if err != nil {
