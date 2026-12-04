@@ -146,6 +146,74 @@ async function mount(host: HTMLElement): Promise<ZitadelLogin> {
   return element;
 }
 
+/**
+ * A request the mock holds until the test releases it.
+ */
+type Held = { readonly release: () => void };
+
+/**
+ * Holds the mock's next flow submit until released.
+ *
+ * @returns The handle that releases it.
+ */
+function holdNextSubmit(): Held {
+  let release = () => {};
+  mock.delayNextSubmitUntil(
+    new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  );
+  return { release: () => release() };
+}
+
+/**
+ * Holds the mock's next flow start until released.
+ *
+ * @returns The handle that releases it.
+ */
+function holdNextFlowStart(): Held {
+  let release = () => {};
+  mock.delayNextFlowStartUntil(
+    new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  );
+  return { release: () => release() };
+}
+
+/**
+ * Counts the submits the mock received.
+ *
+ * @returns How many flow submits reached the mock.
+ */
+function submitsCaptured(): number {
+  return mock.getCaptured().filter((request) => request.kind === "submitFlowStep").length;
+}
+
+/**
+ * Replaces `window.location` with one that records where `assign()` was asked to go, for the
+ * rest of the test.
+ *
+ * @returns The targets navigated to, in order.
+ */
+function recordNavigations(): string[] {
+  const visited: string[] = [];
+  const { location } = window;
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: {
+      ...location,
+      assign: (url: string) => {
+        visited.push(url);
+      },
+    },
+  });
+  onTestFinished(() => {
+    Object.defineProperty(window, "location", { configurable: true, value: location });
+  });
+  return visited;
+}
+
 describe("<zitadel-login> against the typed Flow API", () => {
   let host: HTMLDivElement;
 
@@ -949,21 +1017,64 @@ describe("<zitadel-login> against the typed Flow API", () => {
     );
   });
 
-  it("moves focus into a step that arrived while detached", async () => {
+  it("reads the step again and moves focus into it when moved in the DOM during a submit", async () => {
     const element = await mount(host);
-    const stepped = new Promise((resolve) => {
-      element.addEventListener("zitadel-flow-step", resolve, { once: true });
-    });
+    const released = holdNextSubmit();
     type(element, "email", "alice@acme.com");
     submit(element);
+    await waitFor(() => submitsCaptured() === 1 || null);
     element.remove();
-    await stepped;
+    released.release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     host.appendChild(element);
-    await element.updateComplete;
 
     await waitFor(() =>
       element.shadowRoot?.activeElement?.matches(`zl-field[name="${PASSWORD_FIELD}"]`),
     );
+  });
+
+  it("starts the flow again when moved in the DOM while the start was in flight", async () => {
+    const released = holdNextFlowStart();
+    const element = attachLogin(host);
+    await waitFor(() => mock.getCaptured().some((r) => r.kind === "createFlow") || null);
+    element.remove();
+    host.appendChild(element);
+    released.release();
+
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+  });
+
+  it("reports no error for a flow start its removal aborted", async () => {
+    const released = holdNextFlowStart();
+    const element = attachLogin(host);
+    const errors: string[] = [];
+    element.addEventListener("zitadel-flow-error", (event) => {
+      errors.push((event as CustomEvent<{ message: string }>).detail.message);
+    });
+    await waitFor(() => mock.getCaptured().some((r) => r.kind === "createFlow") || null);
+    element.remove();
+    released.release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(errors).toStrictEqual([]);
+  });
+
+  it("does not navigate when the answer that finishes the sign-in arrives after removal", async () => {
+    const visited = recordNavigations();
+    const element = await mount(host);
+    element.postSignInUrl = "/admin";
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
+    type(element, PASSWORD_FIELD, "hunter2");
+    const released = holdNextSubmit();
+    submit(element);
+    await waitFor(() => submitsCaptured() === 2 || null);
+    element.remove();
+    released.release();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(visited).toStrictEqual([]);
   });
 
   it("applies what changed while detached when attached again", async () => {

@@ -49,7 +49,16 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
 
-const apiRequestInit: RequestInit = { credentials: "include" };
+/**
+ * The options every request runs with: credentials, so the flow and session cookies round-trip,
+ * and the caller's signal, so a widget that leaves the page cancels what it started.
+ *
+ * @param signal - Aborts the request; left out, only the client's own signal and deadline apply.
+ * @returns The `RequestInit` to hand the generated operation.
+ */
+function requestInit(signal?: AbortSignal): RequestInit {
+  return signal ? { credentials: "include", signal } : { credentials: "include" };
+}
 
 /**
  * The signed-in session as the orchestrator renders it. `GET /sessions/me`
@@ -62,8 +71,9 @@ export type SessionIdentity = GetMySession200;
 export async function startFlow(
   client: ZitadelClient,
   input: CreateFlowBody,
+  signal?: AbortSignal,
 ): Promise<CreateFlow201> {
-  return createFlow(client, input, apiRequestInit);
+  return createFlow(client, input, requestInit(signal));
 }
 
 // Field validation errors come back as 400 with the step echoed and
@@ -73,9 +83,10 @@ export async function submitStep(
   client: ZitadelClient,
   id: string,
   body: SubmitFlowStepBody,
+  signal?: AbortSignal,
 ): Promise<CreateFlow201> {
   try {
-    return await submitFlowStep(client, id, body, apiRequestInit);
+    return await submitFlowStep(client, id, body, requestInit(signal));
   } catch (error) {
     if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
       return error.body;
@@ -88,8 +99,12 @@ function isFlowResponse(body: unknown): body is CreateFlow201 {
   return typeof body === "object" && body !== null && "step" in body;
 }
 
-export async function getCurrentStep(client: ZitadelClient, id: string): Promise<CreateFlow201> {
-  return getFlowStep(client, id, apiRequestInit);
+export async function getCurrentStep(
+  client: ZitadelClient,
+  id: string,
+  signal?: AbortSignal,
+): Promise<CreateFlow201> {
+  return getFlowStep(client, id, requestInit(signal));
 }
 
 /**
@@ -103,8 +118,9 @@ export async function exchangeSession(
   client: ZitadelClient,
   body: ExchangeHandoffBody,
   params: ExchangeHandoffParams,
+  signal?: AbortSignal,
 ): Promise<ExchangeHandoff200> {
-  return exchangeHandoff(client, body, params, apiRequestInit);
+  return exchangeHandoff(client, body, params, requestInit(signal));
 }
 
 /**
@@ -120,12 +136,13 @@ export async function exchangeSession(
 export async function getSession(
   client: ZitadelClient,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<SessionIdentity | null> {
   if (!projectId) {
-    return getMySession(client, undefined, apiRequestInit);
+    return getMySession(client, undefined, requestInit(signal));
   }
   try {
-    const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
+    const session = await getMySession(client, { project_id: projectId }, requestInit(signal));
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {
@@ -148,12 +165,16 @@ export async function getSession(
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
+export async function revokeSession(
+  client: ZitadelClient,
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<void> {
   const params = projectId ? { project_id: projectId } : undefined;
   try {
-    const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
+    const { csrf_token } = await getMySessionCsrfToken(client, params, requestInit(signal));
     await revokeMySession(client, params, {
-      ...apiRequestInit,
+      ...requestInit(signal),
       headers: { [CSRF_HEADER]: csrf_token },
     });
   } catch (error) {

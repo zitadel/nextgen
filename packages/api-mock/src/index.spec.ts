@@ -107,6 +107,27 @@ describe("setupMockHandlers", () => {
     expect(done.handoff_token).toBeTruthy();
   });
 
+  test("a delayed flow start is captured and answers once released", async () => {
+    const releases: Array<() => void> = [];
+    mock.delayNextFlowStartUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
+
+    const held = createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    await vi.waitFor(() =>
+      expect(mock.getCaptured().some((r) => r.kind === "createFlow")).toBe(true),
+    );
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => {
+      release();
+    });
+
+    expect(settled).toBe("waiting");
+    expect((await held).step.name).toBe("identifier");
+  });
+
   test("a delayed submit is captured before it advances, and reset clears pending faults", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     let release!: () => void;
@@ -1709,6 +1730,29 @@ describe("a seeded session", () => {
       headers: { "x-zitadel-csrf": token },
     });
     expect(signedOut.status).toBe(204);
+  });
+
+  test("holds one sign-out until released, then signs out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    const releases: Array<() => void> = [];
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
+
+    const held = fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => {
+      release();
+    });
+
+    expect(settled).toBe("waiting");
+    expect((await held).status).toBe(204);
   });
 
   test("refuses a sign-out with the token of an earlier sign-in", async () => {

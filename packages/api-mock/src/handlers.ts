@@ -87,6 +87,14 @@ export type MockHandle = {
   /** Hold one captured submit until the test releases it; callers must settle the promise. */
   delayNextSubmitUntil: (released: Promise<void>) => void;
   /**
+   * Hold one captured flow start (`POST /flows`) until the test releases it, then answer as usual.
+   *
+   * Only the next start is affected. Callers must settle the promise, or that start never answers.
+   *
+   * @param released - Resolves when the held start may answer.
+   */
+  delayNextFlowStartUntil: (released: Promise<void>) => void;
+  /**
    * Refuse one session read with the given status and body, then answer as usual again.
    *
    * Only the `GET /sessions/me` read is affected. The refusal is used once: the read after it answers
@@ -122,6 +130,15 @@ export type MockHandle = {
    * the caller's `fetch` rejects with a `TypeError`, as it does when the backend is unreachable.
    */
   failNextSignOutWithNetworkError: () => void;
+  /**
+   * Hold one sign-out (`DELETE /sessions/me`) until the test releases it, then answer as usual.
+   *
+   * Only the sign-out is affected, and only the next one. Callers must settle the promise, or that
+   * sign-out never answers.
+   *
+   * @param released - Resolves when the held sign-out may answer.
+   */
+  delayNextSignOutUntil: (released: Promise<void>) => void;
   /**
    * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
    * session as it was, then answer as usual again. For a server error on sign-out, as
@@ -347,11 +364,13 @@ export function setupMockHandlers(
   let captured: CapturedRequest[] = [];
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
+  let flowStartDelay: Promise<void> | undefined;
   let exchangeFails = false;
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
+  let signOutDelay: Promise<void> | undefined;
   let signOutRefusal: { status: number; body: unknown } | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
@@ -415,11 +434,13 @@ export function setupMockHandlers(
     captured = [];
     submitError = undefined;
     submitDelay = undefined;
+    flowStartDelay = undefined;
     exchangeFails = false;
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
     signOutNetworkError = false;
+    signOutDelay = undefined;
     signOutRefusal = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
@@ -672,6 +693,11 @@ export function setupMockHandlers(
     http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
       captured.push({ kind: "createFlow", body });
+      const delayed = flowStartDelay;
+      flowStartDelay = undefined;
+      if (delayed) {
+        await delayed;
+      }
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -1004,7 +1030,12 @@ export function setupMockHandlers(
         )
       );
     }),
-    http.delete("*/sessions/me", ({ request }) => {
+    http.delete("*/sessions/me", async ({ request }) => {
+      const delayed = signOutDelay;
+      signOutDelay = undefined;
+      if (delayed) {
+        await delayed;
+      }
       if (signOutNetworkError) {
         signOutNetworkError = false;
         return HttpResponse.error();
@@ -1051,6 +1082,9 @@ export function setupMockHandlers(
     delayNextSubmitUntil: (released) => {
       submitDelay = released;
     },
+    delayNextFlowStartUntil: (released) => {
+      flowStartDelay = released;
+    },
     refuseNextSessionRead: (status, body) => {
       sessionReadRefusal = { status, body };
     },
@@ -1062,6 +1096,9 @@ export function setupMockHandlers(
     },
     failNextSignOutWithNetworkError: () => {
       signOutNetworkError = true;
+    },
+    delayNextSignOutUntil: (released) => {
+      signOutDelay = released;
     },
     refuseNextSignOut: (status, body) => {
       signOutRefusal = { status, body };

@@ -29,6 +29,7 @@ import {
   submitStep as apiSubmitStep,
 } from "./api-client.js";
 import { armAssetFallbacks } from "./asset-fallback.js";
+import { ConnectedWork } from "./connected-work.js";
 import { validateBranding } from "./branding-validator.js";
 import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
@@ -63,6 +64,12 @@ type FieldAtom = HTMLElement & { formValue: string };
  * engine interprets itself rather than looking up in the step's actions.
  */
 const SSO_ACTION = "sso";
+
+/**
+ * The kind of work that reads or moves the flow's current step: starting, submitting and
+ * re-reading it after a move in the DOM. Only the newest answer of this kind may become the step.
+ */
+const FLOW_WORK = "flow";
 
 /** Narrow a rendered named element to the `formValue` field-atom contract. */
 function isFieldAtom(el: Element): el is FieldAtom {
@@ -574,6 +581,12 @@ export class ZitadelLogin extends ZitadelSurface {
   /** Bound `popstate` handler stored for cleanup in `disconnectedCallback`. */
   private readonly handlePopState = this.onPopState.bind(this);
 
+  /**
+   * Bounds every flow request and navigation to the time the element is on the page, and
+   * re-reads the step when a move in the DOM aborted a request ({@link resumeFlow}).
+   */
+  private readonly work = new ConnectedWork(this, () => void this.resumeFlow());
+
   override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     if (root instanceof ShadowRoot) {
@@ -637,8 +650,6 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   override disconnectedCallback(): void {
-    this.signupSolve?.abort();
-    this.signupPrepare?.controller.abort();
     super.disconnectedCallback();
     if (typeof window !== "undefined") {
       window.removeEventListener("popstate", this.handlePopState);
@@ -1071,50 +1082,19 @@ export class ZitadelLogin extends ZitadelSurface {
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
+    // False once the answer is dropped: the element left the page, or a newer
+    // flow request owns `loading` now.
+    let current = true;
     try {
-      // Resolve inside the try so a missing configuration surfaces through
+      // Resolved inside the run so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
       // unhandled promise rejection from `firstUpdated`'s microtask.
-      const { project: cfg, client } = resolveApi(
-        this.project,
-        this.projectAttrs,
-        "<zitadel-login>",
-      );
-      let wire: CreateFlow201 | undefined;
-      const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
-      if (resumeId) {
-        try {
-          wire = await getCurrentStep(client, resumeId);
-        } catch (error) {
-          // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the flow's
-          // cookie (404), or the flow finished in another tab (410). This is
-          // still the sign-in page, and a startup error would leave it with
-          // no way forward, so start over. Logged so a host passing a wrong
-          // handle does not get a silent restart.
-          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
-          if (!gone) throw error;
-          console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
-        }
+      const outcome = await this.work.run((signal) => this.openFlow(signal), FLOW_WORK);
+      if (!outcome.current) {
+        current = false;
+        return;
       }
-      if (!wire) {
-        if (!cfg.projectId) {
-          throw new Error(
-            "<zitadel-login> requires a project id (the `project-id` attribute, " +
-              "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
-          );
-        }
-        const authRequest = authRequestFromLocation();
-        const request: CreateFlowBody = {
-          project_id: cfg.projectId,
-          purpose: this.purpose,
-          ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
-          ...(authRequest ? { auth_request_id: authRequest } : {}),
-        };
-        wire = await apiStartFlow(client, request).catch((error: unknown) => {
-          throw describeStartError(error, request);
-        });
-      }
+      let wire = outcome.value;
       if (this.restarting) {
         wire = { ...wire, step: { ...wire.step, error: this.restartNotice } };
       }
@@ -1128,10 +1108,102 @@ export class ZitadelLogin extends ZitadelSurface {
       if (await this.restartIfRequired(error)) return;
       this.handleTransportError(error);
     } finally {
-      this.loading = false;
+      if (current) {
+        this.loading = false;
+      }
     }
     // After `loading` has settled: the `loading` preview holds it back up.
     if (this.preview) this.applyPreviewState();
+  }
+
+  /**
+   * Fetches the step the element opens on: the flow the page resumes, when its handle still
+   * resolves, else a new flow.
+   *
+   * @param signal - Aborts the requests when the element leaves the page.
+   * @returns The flow's current step.
+   * @throws {Error} When no project id is configured, or the server refuses the flow.
+   */
+  private async openFlow(signal: AbortSignal): Promise<CreateFlow201> {
+    const { project: cfg, client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+    const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
+    if (resumeId) {
+      try {
+        return await getCurrentStep(client, resumeId, signal);
+      } catch (error) {
+        // A handle can outlive its flow: the cookie window closed during
+        // the external sign-in, so the browser no longer sends the flow's
+        // cookie (404), or the flow finished in another tab (410). This is
+        // still the sign-in page, and a startup error would leave it with
+        // no way forward, so start over. Logged so a host passing a wrong
+        // handle does not get a silent restart.
+        const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
+        if (!gone) {
+          throw error;
+        }
+        console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
+      }
+    }
+    if (!cfg.projectId) {
+      throw new Error(
+        "<zitadel-login> requires a project id (the `project-id` attribute, " +
+          "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
+      );
+    }
+    const authRequest = authRequestFromLocation();
+    const request: CreateFlowBody = {
+      project_id: cfg.projectId,
+      purpose: this.purpose,
+      ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
+      ...(authRequest ? { auth_request_id: authRequest } : {}),
+    };
+    return apiStartFlow(client, request, signal).catch((error: unknown) => {
+      throw describeStartError(error, request);
+    });
+  }
+
+  /**
+   * Redoes the flow request a move in the DOM aborted. Before any step rendered the flow starts
+   * again; after one, the step is read afresh, since the aborted request may or may not have
+   * reached the server. A preview makes no flow requests to redo.
+   *
+   * @returns Once the step is shown again or the failure is reported.
+   */
+  private async resumeFlow(): Promise<void> {
+    if (!this.hasUpdated) {
+      return;
+    }
+    if (!this.response) {
+      await this.startFlow();
+      return;
+    }
+    if (this.preview) {
+      return;
+    }
+    const { id } = this.response;
+    this.loading = true;
+    let current = true;
+    try {
+      const outcome = await this.work.run((signal) => {
+        const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+        return getCurrentStep(client, id, signal);
+      }, FLOW_WORK);
+      if (!outcome.current) {
+        current = false;
+        return;
+      }
+      void this.applyResponse(outcome.value);
+      emit(this, "zitadel-flow-step", { step: outcome.value.step });
+    } catch (error) {
+      if (await this.restartIfRequired(error)) {
+        return;
+      }
+      this.handleTransportError(error);
+    } finally {
+      if (current) {
+        this.loading = false;
+      }
+    }
   }
 
   /**
@@ -1314,7 +1386,8 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * Navigates the browser to `target` when it resolves to an `http:` or
    * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and reported through `zitadel-flow-error`.
+   * `data:`, …) is refused and reported through `zitadel-flow-error`. An
+   * element that left the page navigates nowhere.
    *
    * @param target - The server- or app-supplied URL to navigate to.
    * @returns Whether the browser was sent to `target`.
@@ -1333,8 +1406,7 @@ export class ZitadelLogin extends ZitadelSurface {
       });
       return false;
     }
-    window.location.assign(target);
-    return true;
+    return this.work.navigate(() => window.location.assign(target));
   }
 
   /**
@@ -1397,18 +1469,32 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
     this.loading = true;
+    let current = true;
     try {
-      const { project: cfg, client } = resolveApi(
-        this.project,
-        this.projectAttrs,
-        "<zitadel-login>",
-      );
-      await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      const outcome = await this.work.run((signal) => {
+        const { project: cfg, client } = resolveApi(
+          this.project,
+          this.projectAttrs,
+          "<zitadel-login>",
+        );
+        return exchangeSession(
+          client,
+          { handoff_token: handoffToken },
+          { project_id: cfg.projectId },
+          signal,
+        );
+      });
+      if (!outcome.current) {
+        current = false;
+        return;
+      }
       this.navigateTo(target());
     } catch (error) {
       this.handleTransportError(error);
     } finally {
-      this.loading = false;
+      if (current) {
+        this.loading = false;
+      }
     }
   }
 
@@ -1943,7 +2029,12 @@ export class ZitadelLogin extends ZitadelSurface {
   private signupSolve?: AbortController;
   private signupProof?: { id: string; proof: string };
   /** The check a passkey sign-up solves while its ceremony runs, by the ceremony's id. */
-  private signupPrepare?: { ceremony: string; controller: AbortController; done: Promise<void> };
+  private signupPrepare?: {
+    ceremony: string;
+    controller: AbortController;
+    signal: AbortSignal;
+    done: Promise<void>;
+  };
   /** The ceremony whose attestation {@link signupProof} is for. */
   private signupCeremony?: string;
 
@@ -1960,17 +2051,22 @@ export class ZitadelLogin extends ZitadelSurface {
     // may carry no `gates` at all: that is a step without a check.
     const gates = step.gates as CreateFlow201["step"]["gates"] | undefined;
     const ceremony = gates?.signup_pow ? step.challenge?.challenge_id : undefined;
-    if (this.signupPrepare && this.signupPrepare.ceremony !== ceremony) {
+    // A check the element's removal stopped is redone when the step is read again.
+    if (
+      this.signupPrepare &&
+      (this.signupPrepare.ceremony !== ceremony || this.signupPrepare.signal.aborted)
+    ) {
       this.signupPrepare.controller.abort();
       this.signupPrepare = undefined;
     }
     if (ceremony === undefined || this.signupPrepare) return;
     if (this.signupCeremony === ceremony && this.signupProof) return;
     const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, this.work.signal]);
     const prepare = async (): Promise<void> => {
       const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-      const fresh = await getCurrentStep(client, flowId);
-      stopIfAborted(controller.signal);
+      const fresh = await getCurrentStep(client, flowId, signal);
+      stopIfAborted(signal);
       // A flow that moved on, or a server that stopped asking, needs no proof.
       const gate = fresh.step.name === step.name ? fresh.step.gates.signup_pow : undefined;
       if (!gate) return;
@@ -1978,14 +2074,16 @@ export class ZitadelLogin extends ZitadelSurface {
         throw new Error("Signup check is unavailable. Refresh and try again.");
       }
       if (this.signupProof?.id !== gate.challenge.challenge_id) {
-        const proof = await solveSignupPow(gate.challenge, controller.signal);
+        const proof = await solveSignupPow(gate.challenge, signal);
         this.signupProof = { id: gate.challenge.challenge_id, proof };
       }
       this.signupCeremony = ceremony;
     };
     const done = prepare()
       .catch(async (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         // An attestation already on its way runs the check itself and reports.
         if (this.loading || this.response?.step.challenge?.challenge_id !== ceremony) return;
         if (await this.restartIfRequired(error)) return;
@@ -1994,7 +2092,7 @@ export class ZitadelLogin extends ZitadelSurface {
       .finally(() => {
         if (this.signupPrepare?.controller === controller) this.signupPrepare = undefined;
       });
-    this.signupPrepare = { ceremony, controller, done };
+    this.signupPrepare = { ceremony, controller, signal, done };
   }
 
   /** Settles when the submit in flight ends, so a back gesture can wait out a stopped sign-up check. */
@@ -2016,6 +2114,8 @@ export class ZitadelLogin extends ZitadelSurface {
     this.submitted = new Promise((resolve) => (settle = resolve));
     // From the step GET to the solved proof: a failure there keeps the form.
     let checking = false;
+    // False once the answer is dropped: the element left the page.
+    let current = true;
     try {
       // Only send field values the current step defines. `formValues` carries
       // state across steps (e.g. email for the signed-in greeting), but
@@ -2033,24 +2133,28 @@ export class ZitadelLogin extends ZitadelSurface {
           ? { sso_provider_id: ssoProviderId, return_target: returnTargetFor(id) }
           : {}),
       };
-      const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
       // A password sign-up spends its proof on the step's submit, a passkey
       // sign-up on the attestation. Only the step carrying the ceremony says
       // whether it creates a user, so its proof is solved while the ceremony
       // runs (`prepareSignupProof`) and is ready here.
       const signingUp =
-        this.response.step.actions.find((a) => a.name === body.action)?.kind === "submit" ||
+        shown.step.actions.find((a) => a.name === body.action)?.kind === "submit" ||
         challengeResponse?.method === "passkey_register";
-      let wire: CreateFlow201 | undefined;
-      if (signingUp && this.response.step.gates.signup_pow) {
+      const outcome = await this.work.run(async (signal) => {
+        const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+        if (!signingUp || !shown.step.gates.signup_pow) {
+          return apiSubmitStep(client, id, body, signal);
+        }
         const controller = new AbortController();
         this.signupSolve = controller;
+        // A back gesture stops the check through `signupSolve`; leaving the page through `signal`.
+        const stop = AbortSignal.any([controller.signal, signal]);
         checking = true;
         let prepared: string | undefined;
         if (challengeResponse) {
           // A check still running when the ceremony ends is waited out.
           await this.signupPrepare?.done;
-          stopIfAborted(controller.signal);
+          stopIfAborted(stop);
           if (this.signupCeremony === challengeResponse.challenge_id) {
             prepared = this.signupProof?.proof;
             // Sent once: a later attestation of this ceremony asks again.
@@ -2062,13 +2166,14 @@ export class ZitadelLogin extends ZitadelSurface {
         // Keep the entered fields; GET only refreshes the server-owned gate.
         // An attestation holding the proof solved during its ceremony needs
         // neither.
-        const fresh = prepared === undefined ? await getCurrentStep(client, id) : shown;
-        stopIfAborted(controller.signal);
+        const fresh = prepared === undefined ? await getCurrentStep(client, id, stop) : shown;
+        stopIfAborted(stop);
         if (prepared !== undefined) {
           body.gate_proofs = { signup_pow: prepared };
-        } else if (fresh.step.name !== this.response.step.name) {
+        } else if (fresh.step.name !== this.response?.step.name) {
           // The flow moved on without this submit: show where it is.
-          wire = fresh;
+          checking = false;
+          return fresh;
         } else {
           // A server that stopped asking for a proof (a rollback) takes the
           // submit without one.
@@ -2080,19 +2185,24 @@ export class ZitadelLogin extends ZitadelSurface {
             if (this.signupProof?.id !== gate.challenge.challenge_id) {
               this.signupProof = {
                 id: gate.challenge.challenge_id,
-                proof: await solveSignupPow(gate.challenge, controller.signal),
+                proof: await solveSignupPow(gate.challenge, stop),
               };
             }
             body.gate_proofs = { signup_pow: this.signupProof.proof };
           }
           // The last moment a back gesture can stop the sign-up.
-          stopIfAborted(controller.signal);
+          stopIfAborted(stop);
           // The fields stay editable during the check: send what they show now.
           body.fields = this.collectSubmitFields();
         }
         checking = false;
+        return apiSubmitStep(client, id, body, signal);
+      }, FLOW_WORK);
+      if (!outcome.current) {
+        current = false;
+        return;
       }
-      wire ??= await apiSubmitStep(client, id, body);
+      const wire = outcome.value;
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {
@@ -2122,7 +2232,9 @@ export class ZitadelLogin extends ZitadelSurface {
     } finally {
       this.signupSolve = undefined;
       this.pendingAction = null;
-      this.loading = false;
+      if (current) {
+        this.loading = false;
+      }
       settle();
     }
     // Preview switched on while this submit was in flight: show the step it
@@ -2156,9 +2268,16 @@ export class ZitadelLogin extends ZitadelSurface {
     if (code === "flow.proof_invalid") {
       this.signupProof = undefined;
       try {
-        const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-        const fresh = await getCurrentStep(client, current.id);
-        if (fresh.step.name === current.step.name) base = fresh;
+        const outcome = await this.work.run((signal) => {
+          const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+          return getCurrentStep(client, current.id, signal);
+        });
+        if (!outcome.current) {
+          return;
+        }
+        if (outcome.value.step.name === current.step.name) {
+          base = outcome.value;
+        }
       } catch {
         // The retry refreshes the step again before it solves.
       }

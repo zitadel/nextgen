@@ -131,7 +131,8 @@ export class ZitadelSession extends ZitadelSurface {
   /**
    * Navigates the browser to `target` when it resolves to an `http:` or
    * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message.
+   * `data:`, …) is refused and shown as the error message. A widget that left
+   * the page while signing out navigates nowhere.
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
@@ -149,7 +150,7 @@ export class ZitadelSession extends ZitadelSurface {
       this.requestUpdate();
       return;
     }
-    assign(target);
+    this.session.work.navigate(() => assign(target));
   }
 
   private handleLogout(event: Event): void {

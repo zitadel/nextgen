@@ -2,7 +2,8 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
-import { getSession, revokeSession } from "./api-client.js";
+import { getSession, revokeSession, type SessionIdentity } from "./api-client.js";
+import { ConnectedWork, type WorkOutcome } from "./connected-work.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
 
@@ -76,8 +77,15 @@ export class SessionController implements ReactiveController {
 
   errorMessage = "";
 
+  /**
+   * The host's connected lifetime: every session request and every navigation after one goes
+   * through it, so a widget that left the page neither acts on a late answer nor navigates.
+   */
+  readonly work: ConnectedWork;
+
   // One-shot guard: the fetch runs once config is resolvable, at connect time
-  // or after a framework assigns `project` post-mount.
+  // or after a framework assigns `project` post-mount. Reset when a move in the
+  // DOM aborted a request, so the identity is read again on reconnect.
   private identityRequested = false;
 
   /**
@@ -97,6 +105,8 @@ export class SessionController implements ReactiveController {
     this.host = host;
     this.resolve = resolve;
     this.onIdentitySettled = onIdentitySettled;
+    // Added before this controller, so its lifetime is renewed before `hostConnected` reads it.
+    this.work = new ConnectedWork(host, () => this.resume());
     host.addController(this);
   }
 
@@ -145,7 +155,13 @@ export class SessionController implements ReactiveController {
 
     try {
       const { client, project } = this.resolve();
-      await revokeSession(client, project.projectId);
+      const outcome = await this.work.run(
+        (signal) => revokeSession(client, project.projectId, signal),
+        "signout",
+      );
+      if (!outcome.current) {
+        return false;
+      }
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -167,6 +183,18 @@ export class SessionController implements ReactiveController {
     return true;
   }
 
+  /**
+   * Readies the controller to redo what a move in the DOM aborted: the sign-out button is usable
+   * again and the identity is read afresh, since the session may have changed meanwhile.
+   *
+   * @returns Nothing.
+   */
+  private resume(): void {
+    this.loading = false;
+    this.identityRequested = false;
+    this.host.requestUpdate();
+  }
+
   private maybeLoadIdentity(): void {
     if (this.identityRequested) return;
     let resolved: Resolved;
@@ -179,15 +207,20 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
+  /**
+   * Reads who is signed in and shows it. An answer that arrives after the host left the page, or
+   * after a newer read started, is dropped: it neither changes the identity nor reports an error.
+   *
+   * @param resolved - The host's project and API handle.
+   * @returns Once the read has settled.
+   */
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
+    let outcome: WorkOutcome<SessionIdentity | null>;
     try {
-      const session = await getSession(client, project.projectId);
-      // A live session of another project: nobody to show here.
-      if (session === null) return;
-      this.display = session.user?.display ?? "";
-      this.identifier = session.user?.identifier ?? "";
-      this.userId = session.user_id ?? "";
-      this.host.requestUpdate();
+      outcome = await this.work.run(
+        (signal) => getSession(client, project.projectId, signal),
+        "identity",
+      );
     } catch (error) {
       if (!isNoSession(error)) {
         const detail = sessionErrorDetail(error, "load");
@@ -195,8 +228,20 @@ export class SessionController implements ReactiveController {
         this.host.requestUpdate();
         void emit(this.host, "zitadel-session-error", detail);
       }
-    } finally {
       this.onIdentitySettled?.();
+      return;
     }
+    if (!outcome.current) {
+      return;
+    }
+    const session = outcome.value;
+    // A live session of another project: nobody to show here.
+    if (session !== null) {
+      this.display = session.user?.display ?? "";
+      this.identifier = session.user?.identifier ?? "";
+      this.userId = session.user_id ?? "";
+      this.host.requestUpdate();
+    }
+    this.onIdentitySettled?.();
   }
 }

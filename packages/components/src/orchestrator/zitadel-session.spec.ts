@@ -1,4 +1,6 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -460,6 +462,87 @@ describe("<zitadel-session>", () => {
       "Sign-out failed. Please try again.",
     );
     expect(loc.current).toBe("");
+  });
+
+  describe("off the page", () => {
+    const mock = setupMockHandlers();
+
+    /**
+     * Holds the next request the given mock switch delays until the test releases it.
+     *
+     * @param delay - The mock's delay switch for the request to hold.
+     * @returns Releases the held request.
+     */
+    function hold(delay: (released: Promise<void>) => void): () => void {
+      let release = () => {};
+      delay(
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      return () => release();
+    }
+
+    beforeEach(() => {
+      mock.reset();
+      server.resetHandlers(...mock.handlers);
+      applySession({
+        project_id: "test",
+        user_id: "user_test",
+        user: { user_id: "user_test", identifier: "alice@acme.com", identifier_property: "email" },
+      });
+    });
+
+    afterEach(() => {
+      clearSession();
+    });
+
+    it("does not navigate when the sign-out answers after the widget was removed", async () => {
+      const loc = stubLocation();
+      const element = mount();
+      element.postSignOutUrl = "https://app.test/login";
+      await flush(element);
+      const release = hold(mock.delayNextSignOutUntil);
+
+      activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+      element.remove();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 32));
+
+      expect(loc.current).toBe("");
+    });
+
+    it("reports no error for the identity read its removal aborted", async () => {
+      const release = hold(mock.delayNextSessionReadUntil);
+      const element = mount();
+      const errors: unknown[] = [];
+      element.addEventListener("zitadel-session-error", (event) => {
+        errors.push((event as CustomEvent).detail);
+      });
+
+      element.remove();
+      release();
+      await flush(element);
+
+      expect({ errors, alert: element.shadowRoot?.querySelector(".error") ?? null }).toStrictEqual({
+        errors: [],
+        alert: null,
+      });
+    });
+
+    it("reads the identity again when moved in the DOM while the read was in flight", async () => {
+      const release = hold(mock.delayNextSessionReadUntil);
+      const element = mount();
+
+      element.remove();
+      host.appendChild(element);
+      release();
+      await flush(element);
+
+      expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+        "alice@acme.com",
+      );
+    });
   });
 });
 
