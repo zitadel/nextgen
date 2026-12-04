@@ -170,6 +170,9 @@ func ensureCockroachSuperRegions(ctx context.Context, conn *sql.Conn, db string,
 	// Older versions need the session setting; newer ones ignore it.
 	_, _ = conn.ExecContext(ctx, "SET enable_super_regions = 'on'")
 	_, _ = conn.ExecContext(ctx, "SET alter_primary_region_super_region_override = 'on'")
+	if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
+		return fmt.Errorf("enable placement policy: %w", err)
+	}
 	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT DEFAULT"); err != nil {
 		return fmt.Errorf("default placement: %w", err)
 	}
