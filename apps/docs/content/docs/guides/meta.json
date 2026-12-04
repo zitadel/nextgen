@@ -4,7 +4,7 @@
     "---Develop and ship---",
     "local-runtime",
     "deploy",
-    "pin-a-release",
+    "request-a-release",
     "investigate-with-events",
     "connect-an-agent",
     "troubleshooting",
