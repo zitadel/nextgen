@@ -206,7 +206,7 @@
       "get": {
         "operationId": "listRegions",
         "tags": [
-          "System"
+          "Projects"
         ],
         "summary": "List the database regions",
         "description": "Lists the database regions a project can be created in, the primary region\nfirst.\n\nA deployment on a multi-region CockroachDB places each project's users,\nsessions and tokens in the project's home region, chosen with\n`home_region` when the project is created (`createProject`) and the\nprimary region when none is chosen. On any other database the list is\nempty and projects have no home region.\n\nThe request needs no credential.\n",
