@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -331,4 +332,74 @@ func equalString[F ~uint8](filter database.Filter[F], column database.Column[F])
 		}
 	}
 	return "", false
+}
+
+// CockroachRemoteReadProbe measures, inside a transaction as the session
+// exchange runs, the session read with its user agent and checks for a
+// session homed in another region (CockroachDB POC probe). It compares the
+// default plan, where the gateway here does each lookup with its own round
+// trip to the home region, with distsql = always, which may run the lookups
+// next to the data and send back only the result. For each it returns the
+// median time over rounds and the EXPLAIN ANALYZE summary of the last run.
+func CockroachRemoteReadProbe(ctx context.Context, p database.Pool, projectID, sessionID string, rounds int) map[string][]string {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return map[string][]string{"error": {"not CockroachDB"}}
+	}
+	query := sessionQuerySelect + sessionQueryInner + ` WHERE s.project_id = $1 AND s.id = $2` + sessionQueryJoins
+	out := map[string][]string{}
+	for _, mode := range []string{"auto", "always"} {
+		var times []time.Duration
+		var plan []string
+		err := func() error {
+			tx, err := pp.pool.Begin(ctx)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = tx.Rollback(ctx) }()
+			if _, err := tx.Exec(ctx, "SET LOCAL distsql = "+mode); err != nil {
+				return err
+			}
+			for range rounds {
+				start := time.Now()
+				rows, err := tx.Query(ctx, query, projectID, sessionID)
+				if err != nil {
+					return err
+				}
+				for rows.Next() {
+				}
+				rows.Close()
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				times = append(times, time.Since(start))
+			}
+			rows, err := tx.Query(ctx, "EXPLAIN ANALYZE "+query, projectID, sessionID)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var line string
+				if err := rows.Scan(&line); err != nil {
+					return err
+				}
+				if t := strings.TrimSpace(line); strings.HasPrefix(t, "distribution") || strings.HasPrefix(t, "regions") ||
+					strings.HasPrefix(t, "execution time") || strings.HasPrefix(t, "sql nodes") || strings.HasPrefix(t, "kv nodes") ||
+					strings.HasPrefix(t, "•") || strings.HasPrefix(t, "KV time") {
+					plan = append(plan, t)
+				}
+			}
+			return rows.Err()
+		}()
+		if err != nil {
+			out[mode] = []string{"error: " + err.Error()}
+			continue
+		}
+		slices.Sort(times)
+		if len(times) > 0 {
+			out[mode] = append([]string{fmt.Sprintf("median %.1f ms over %d", float64(times[len(times)/2].Microseconds())/1000, len(times))}, plan...)
+		}
+	}
+	return out
 }

@@ -86,6 +86,25 @@ func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
 				_ = json.NewEncoder(w).Encode(res)
 				return
 			}
+			if home := r.URL.Query().Get("remote_read"); home != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				res := map[string][]string{}
+				project := crdbProbeProject(home)
+				session, err := domain.NewSession(project, nil)
+				if err == nil {
+					err = db.Statements().CreateSession(ctx, session)
+				}
+				if err != nil {
+					res["error"] = []string{err.Error()}
+				} else {
+					res = v2postgres.CockroachRemoteReadProbe(ctx, pool, project, session.ID, 5)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
 			rounds, _ := strconv.Atoi(r.URL.Query().Get("rounds"))
 			if rounds <= 0 || rounds > 50 {
 				rounds = 10
