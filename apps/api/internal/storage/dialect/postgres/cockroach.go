@@ -374,9 +374,12 @@ func CockroachRemoteReadProbe(ctx context.Context, p database.Pool, projectID, s
 				}
 				times = append(times, time.Since(start))
 			}
-			rows, err := tx.Query(ctx, "EXPLAIN ANALYZE "+query, projectID, sessionID)
+			lit := func(v string) string { return "'" + strings.ReplaceAll(v, "'", "''") + "'" }
+			explain := strings.NewReplacer("$1", lit(projectID), "$2", lit(sessionID)).Replace(query)
+			rows, err := tx.Query(ctx, "EXPLAIN ANALYZE "+explain)
 			if err != nil {
-				return err
+				plan = append(plan, "explain: "+err.Error())
+				return nil
 			}
 			defer rows.Close()
 			for rows.Next() {
