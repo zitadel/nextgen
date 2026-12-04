@@ -33,6 +33,14 @@ func ErrPolicyRevisionConflict() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("revision_conflict"), "policy: another revision of the same policy was published at the same instant; retry", nil, nil)
 }
 
+// PolicyDenialDetails is the client-facing detail of a policy denial: the
+// operation, and each failed rule with the value of its setting, e.g.
+// {"min_length": 12}.
+type PolicyDenialDetails struct {
+	Operation  string         `json:"operation"`
+	Violations map[string]any `json:"violations"`
+}
+
 // PolicyInvalidDetails lists every way a published instance does not fit
 // its template, the settings first, then the config rules. It names settings
 // and rules only, never a value.

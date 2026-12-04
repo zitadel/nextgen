@@ -117,7 +117,7 @@ func passwordDecision(err error) (*PolicyDecision, error) {
 		decision := &PolicyDecision{Code: domain.ErrUserPasswordPolicyViolation(nil).Code}
 		var de domain.Error
 		if errors.As(err, &de) {
-			if details, ok := de.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := de.Details.(domain.PolicyDenialDetails); ok {
 				decision.Violations = details.Violations
 			}
 		}
