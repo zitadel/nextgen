@@ -1221,12 +1221,13 @@ type JobStatements interface {
 	// is a no-op.
 	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error
 	// Complete applies success for the matching lease_token. Queued → done;
-	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op.
-	Complete(ctx context.Context, id, leaseToken string) error
+	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op
+	// and returns applied=false.
+	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
 	// Fail applies failure for the matching lease_token. Queued → pending with
 	// backoff, or dead at max_attempts / not_after. Periodic → run_at =
-	// now + period, never dead. A mismatch is a no-op.
-	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error
+	// now + period, never dead. A mismatch is a no-op and returns applied=false.
+	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
 	// DeleteCompleted deletes done/dead queued rows with completed_at older
 	// than completedBefore. It never deletes pending or leased rows.
 	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)

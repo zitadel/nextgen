@@ -182,14 +182,19 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 	var inserted *domain.Job
 	var err error
 	if job.UniqueKey != nil && *job.UniqueKey != "" {
-		inserted, err = s.queryJob(ctx, insertJobUniqueStmt, args...)
-		if err != nil {
-			return nil, err
+		key := *job.UniqueKey
+		for range 3 {
+			inserted, err = s.queryJob(ctx, insertJobUniqueStmt, args...)
+			if err != nil || inserted != nil {
+				return inserted, err
+			}
+			existing, err := s.queryJob(ctx, getLiveJobByUniqueKeyStmt, key)
+			if err != nil || existing != nil {
+				return existing, err
+			}
+			// Live unique_key row finished between insert-skip and lookup; retry.
 		}
-		if inserted == nil {
-			return s.queryJob(ctx, getLiveJobByUniqueKeyStmt, *job.UniqueKey)
-		}
-		return inserted, nil
+		return nil, fmt.Errorf("jobs: enqueue %q: live unique_key row changed concurrently", key)
 	}
 	inserted, err = s.queryJob(ctx, insertJobStmt, args...)
 	if err != nil {
@@ -323,36 +328,49 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 }
 
 // Complete implements [service.JobStatements].
-func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) error {
+func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	stmt := completeJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = completeScheduleStmt
 	}
-	_, err := s.client.Exec(ctx, stmt, id, leaseToken)
-	return wrapError(err)
+	tag, err := s.client.Exec(ctx, stmt, id, leaseToken)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // Fail implements [service.JobStatements].
-func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error {
+func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	msg := ""
 	if cause != nil {
 		msg = cause.Error()
 	}
 	if domain.PrefixJobSchedule.Matches(id) {
-		_, err := s.client.Exec(ctx, failScheduleStmt, id, leaseToken, msg)
-		return wrapError(err)
+		tag, err := s.client.Exec(ctx, failScheduleStmt, id, leaseToken, msg)
+		if err != nil {
+			return false, wrapError(err)
+		}
+		return tag.RowsAffected() > 0, nil
 	}
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+	var applied bool
+	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		tag, err := tx.Exec(ctx, failJobRetryStmt, id, leaseToken, backoff, msg)
 		if err != nil {
 			return wrapError(err)
 		}
 		if tag.RowsAffected() > 0 {
+			applied = true
 			return nil
 		}
-		_, err = tx.Exec(ctx, failJobDeadStmt, id, leaseToken, msg, backoff)
-		return wrapError(err)
+		tag, err = tx.Exec(ctx, failJobDeadStmt, id, leaseToken, msg, backoff)
+		if err != nil {
+			return wrapError(err)
+		}
+		applied = tag.RowsAffected() > 0
+		return nil
 	})
+	return applied, err
 }
 
 // DeleteCompleted implements [service.JobStatements].

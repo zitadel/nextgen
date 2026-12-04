@@ -126,18 +126,22 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 		runAt.UnixNano(), nullUnixNano(job.NotAfter),
 		job.Attempt, job.MaxAttempts, string(domain.JobStatusPending),
 	}
-	stmt := insertJobStmt
 	if job.UniqueKey != nil && *job.UniqueKey != "" {
-		stmt = insertJobUniqueStmt
+		key := *job.UniqueKey
+		for range 3 {
+			inserted, err := s.queryJob(ctx, insertJobUniqueStmt, args...)
+			if err != nil || inserted != nil {
+				return inserted, err
+			}
+			existing, err := s.queryJob(ctx, getLiveJobByUniqueKeyStmt, key)
+			if err != nil || existing != nil {
+				return existing, err
+			}
+			// Live unique_key row finished between insert-skip and lookup; retry.
+		}
+		return nil, fmt.Errorf("jobs: enqueue %q: live unique_key row changed concurrently", key)
 	}
-	inserted, err := s.queryJob(ctx, stmt, args...)
-	if err != nil {
-		return nil, err
-	}
-	if inserted == nil && job.UniqueKey != nil {
-		return s.queryJob(ctx, getLiveJobByUniqueKeyStmt, *job.UniqueKey)
-	}
-	return inserted, nil
+	return s.queryJob(ctx, insertJobStmt, args...)
 }
 
 // SetPeriodic implements [service.JobStatements].
@@ -314,29 +318,45 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 }
 
 // Complete implements [service.JobStatements].
-func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) error {
+func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	now := nowUnixNano()
+	stmt := completeJobStmt
+	args := []any{now, id, leaseToken}
 	if domain.PrefixJobSchedule.Matches(id) {
-		_, err := s.client.Exec(ctx, completeScheduleStmt, now, id, leaseToken)
-		return wrapError(err)
+		stmt = completeScheduleStmt
 	}
-	_, err := s.client.Exec(ctx, completeJobStmt, now, id, leaseToken)
-	return wrapError(err)
+	res, err := s.client.Exec(ctx, stmt, args...)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return n > 0, nil
 }
 
 // Fail implements [service.JobStatements].
-func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error {
+func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	msg := ""
 	if cause != nil {
 		msg = cause.Error()
 	}
 	now := nowUnixNano()
 	if domain.PrefixJobSchedule.Matches(id) {
-		_, err := s.client.Exec(ctx, failScheduleStmt, now, msg, id, leaseToken)
-		return wrapError(err)
+		res, err := s.client.Exec(ctx, failScheduleStmt, now, msg, id, leaseToken)
+		if err != nil {
+			return false, wrapError(err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return false, wrapError(err)
+		}
+		return n > 0, nil
 	}
 	nextRun := now + backoff.Nanoseconds()
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+	var applied bool
+	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		res, err := tx.Exec(ctx, failJobRetryStmt, nextRun, msg, id, leaseToken, nextRun)
 		if err != nil {
 			return wrapError(err)
@@ -346,11 +366,21 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 			return wrapError(err)
 		}
 		if n > 0 {
+			applied = true
 			return nil
 		}
-		_, err = tx.Exec(ctx, failJobDeadStmt, now, msg, id, leaseToken, nextRun)
-		return wrapError(err)
+		res, err = tx.Exec(ctx, failJobDeadStmt, now, msg, id, leaseToken, nextRun)
+		if err != nil {
+			return wrapError(err)
+		}
+		n, err = res.RowsAffected()
+		if err != nil {
+			return wrapError(err)
+		}
+		applied = n > 0
+		return nil
 	})
+	return applied, err
 }
 
 // DeleteCompleted implements [service.JobStatements].

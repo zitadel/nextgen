@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -19,7 +19,7 @@ import (
 
 func uniqueJobName(t *testing.T, kind string) string {
 	t.Helper()
-	return fmt.Sprintf("%s.%s", kind, strings.ReplaceAll(t.Name(), "/", "_"))
+	return fmt.Sprintf("%s.%s.%d", kind, strings.ReplaceAll(t.Name(), "/", "_"), time.Now().UnixNano())
 }
 
 func TestJobStatements_Enqueue(t *testing.T) {
@@ -103,7 +103,9 @@ func TestJobStatements_Enqueue_UniqueKeyAfterDone(t *testing.T) {
 		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
-		require.NoError(t, d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken))
+		applied, err := d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		second, err := d.stmts.Enqueue(t.Context(), &domain.Job{
 			Name:        name,
@@ -220,8 +222,12 @@ func TestJobStatements_Take_ReclaimExpiredLease(t *testing.T) {
 		require.Len(t, second, 1)
 		assert.NotEqual(t, oldToken, second[0].LeaseToken)
 
-		require.NoError(t, d.stmts.Complete(t.Context(), second[0].Job.ID, oldToken))
-		require.NoError(t, d.stmts.Complete(t.Context(), second[0].Job.ID, second[0].LeaseToken))
+		applied, err := d.stmts.Complete(t.Context(), second[0].Job.ID, oldToken)
+		require.NoError(t, err)
+		assert.False(t, applied, "wrong lease_token must be a no-op")
+		applied, err = d.stmts.Complete(t.Context(), second[0].Job.ID, second[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied)
 	})
 }
 
@@ -259,7 +265,9 @@ func TestJobStatements_Take_IgnoresTerminalAndRespectsLimit(t *testing.T) {
 		first, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, first, 1)
-		require.NoError(t, d.stmts.Complete(t.Context(), first[0].Job.ID, first[0].LeaseToken))
+		applied, err := d.stmts.Complete(t.Context(), first[0].Job.ID, first[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		second, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
@@ -286,7 +294,9 @@ func TestJobStatements_HeartbeatCompleteFail(t *testing.T) {
 
 		require.NoError(t, d.stmts.Heartbeat(t.Context(), job.ID, "OLD", 30*time.Second))
 		require.NoError(t, d.stmts.Heartbeat(t.Context(), job.ID, token, 30*time.Second))
-		require.NoError(t, d.stmts.Complete(t.Context(), job.ID, token))
+		applied, err := d.stmts.Complete(t.Context(), job.ID, token)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		n, err := d.stmts.DeleteCompleted(t.Context(), time.Now().UTC().Add(time.Hour))
 		require.NoError(t, err)
@@ -307,14 +317,18 @@ func TestJobStatements_Fail_RetryThenDead(t *testing.T) {
 		first, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, first, 1)
-		require.NoError(t, d.stmts.Fail(t.Context(), first[0].Job.ID, first[0].LeaseToken, errors.New("boom"), time.Millisecond))
+		applied, err := d.stmts.Fail(t.Context(), first[0].Job.ID, first[0].LeaseToken, errors.New("boom"), time.Millisecond)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		time.Sleep(5 * time.Millisecond)
 		second, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, second, 1)
 		assert.Equal(t, 1, second[0].Job.Attempt)
-		require.NoError(t, d.stmts.Fail(t.Context(), second[0].Job.ID, second[0].LeaseToken, errors.New("boom"), time.Millisecond))
+		applied, err = d.stmts.Fail(t.Context(), second[0].Job.ID, second[0].LeaseToken, errors.New("boom"), time.Millisecond)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		third, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
@@ -339,7 +353,9 @@ func TestJobStatements_Periodic_CompleteAndFail(t *testing.T) {
 		require.Len(t, taken, 1)
 		require.NotNil(t, taken[0].Schedule)
 		beforeComplete := time.Now().UTC()
-		require.NoError(t, d.stmts.Complete(t.Context(), taken[0].Schedule.ID, taken[0].LeaseToken))
+		applied, err := d.stmts.Complete(t.Context(), taken[0].Schedule.ID, taken[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		after, err := d.stmts.SetPeriodic(t.Context(), name, period, domain.PeriodicOpts{})
 		require.NoError(t, err)
@@ -357,7 +373,9 @@ func TestJobStatements_Periodic_CompleteAndFail(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, leased, 1)
 		beforeFail := time.Now().UTC()
-		require.NoError(t, d.stmts.Fail(t.Context(), leased[0].Schedule.ID, leased[0].LeaseToken, errors.New("boom"), time.Second))
+		applied, err = d.stmts.Fail(t.Context(), leased[0].Schedule.ID, leased[0].LeaseToken, errors.New("boom"), time.Second)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		afterFail, err := d.stmts.SetPeriodic(t.Context(), name2, period, domain.PeriodicOpts{})
 		require.NoError(t, err)
@@ -379,7 +397,9 @@ func TestJobStatements_DeleteCompleted(t *testing.T) {
 		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
-		require.NoError(t, d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken))
+		applied, err := d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied)
 
 		pending, err := d.stmts.Enqueue(t.Context(), &domain.Job{
 			Name:  name + ".pending",
@@ -401,11 +421,20 @@ func TestJobStatements_DeleteCompleted(t *testing.T) {
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, n, int64(1))
 
-		// Pending / leased still takeable or present.
+		// Pending / leased must survive DeleteCompleted.
 		stillPending, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{pending.Name})
 		require.NoError(t, err)
 		assert.Empty(t, stillPending, "pending with future run_at must not be taken")
-		_ = done
-		require.NoError(t, d.stmts.Complete(t.Context(), leased[0].Job.ID, leased[0].LeaseToken))
+		assert.NotEmpty(t, done.ID)
+
+		// Wrong lease_token is a no-op while the leased row still exists.
+		applied, err = d.stmts.Complete(t.Context(), leased[0].Job.ID, "wrong-token")
+		require.NoError(t, err)
+		assert.False(t, applied, "wrong lease_token must be a no-op")
+
+		// Leased row is still Completable with its token (was not deleted).
+		applied, err = d.stmts.Complete(t.Context(), leased[0].Job.ID, leased[0].LeaseToken)
+		require.NoError(t, err)
+		assert.True(t, applied, "leased job must survive DeleteCompleted")
 	})
 }

@@ -560,11 +560,12 @@ func (c *MockAllStatementsCheckSessionUserCall) DoAndReturn(f func(context.Conte
 }
 
 // Complete mocks base method.
-func (m *MockAllStatements) Complete(ctx context.Context, id, leaseToken string) error {
+func (m *MockAllStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Complete", ctx, id, leaseToken)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Complete indicates an expected call of Complete.
@@ -580,19 +581,19 @@ type MockAllStatementsCompleteCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsCompleteCall) Return(arg0 error) *MockAllStatementsCompleteCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsCompleteCall) Return(applied bool, err error) *MockAllStatementsCompleteCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsCompleteCall) Do(f func(context.Context, string, string) error) *MockAllStatementsCompleteCall {
+func (c *MockAllStatementsCompleteCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsCompleteCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsCompleteCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsCompleteCall {
+func (c *MockAllStatementsCompleteCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsCompleteCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -3313,11 +3314,12 @@ func (c *MockAllStatementsExpireAuthRequestCall) DoAndReturn(f func(context.Cont
 }
 
 // Fail mocks base method.
-func (m *MockAllStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error {
+func (m *MockAllStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Fail", ctx, id, leaseToken, cause, backoff)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Fail indicates an expected call of Fail.
@@ -3333,19 +3335,19 @@ type MockAllStatementsFailCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsFailCall) Return(arg0 error) *MockAllStatementsFailCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsFailCall) Return(applied bool, err error) *MockAllStatementsFailCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsFailCall) Do(f func(context.Context, string, string, error, time.Duration) error) *MockAllStatementsFailCall {
+func (c *MockAllStatementsFailCall) Do(f func(context.Context, string, string, error, time.Duration) (bool, error)) *MockAllStatementsFailCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsFailCall) DoAndReturn(f func(context.Context, string, string, error, time.Duration) error) *MockAllStatementsFailCall {
+func (c *MockAllStatementsFailCall) DoAndReturn(f func(context.Context, string, string, error, time.Duration) (bool, error)) *MockAllStatementsFailCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17294,11 +17296,12 @@ func (m *MockJobStatements) EXPECT() *MockJobStatementsMockRecorder {
 }
 
 // Complete mocks base method.
-func (m *MockJobStatements) Complete(ctx context.Context, id, leaseToken string) error {
+func (m *MockJobStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Complete", ctx, id, leaseToken)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Complete indicates an expected call of Complete.
@@ -17314,19 +17317,19 @@ type MockJobStatementsCompleteCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsCompleteCall) Return(arg0 error) *MockJobStatementsCompleteCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockJobStatementsCompleteCall) Return(applied bool, err error) *MockJobStatementsCompleteCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsCompleteCall) Do(f func(context.Context, string, string) error) *MockJobStatementsCompleteCall {
+func (c *MockJobStatementsCompleteCall) Do(f func(context.Context, string, string) (bool, error)) *MockJobStatementsCompleteCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsCompleteCall) DoAndReturn(f func(context.Context, string, string) error) *MockJobStatementsCompleteCall {
+func (c *MockJobStatementsCompleteCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockJobStatementsCompleteCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17410,11 +17413,12 @@ func (c *MockJobStatementsEnqueueCall) DoAndReturn(f func(context.Context, *doma
 }
 
 // Fail mocks base method.
-func (m *MockJobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error {
+func (m *MockJobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Fail", ctx, id, leaseToken, cause, backoff)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Fail indicates an expected call of Fail.
@@ -17430,19 +17434,19 @@ type MockJobStatementsFailCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsFailCall) Return(arg0 error) *MockJobStatementsFailCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockJobStatementsFailCall) Return(applied bool, err error) *MockJobStatementsFailCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsFailCall) Do(f func(context.Context, string, string, error, time.Duration) error) *MockJobStatementsFailCall {
+func (c *MockJobStatementsFailCall) Do(f func(context.Context, string, string, error, time.Duration) (bool, error)) *MockJobStatementsFailCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsFailCall) DoAndReturn(f func(context.Context, string, string, error, time.Duration) error) *MockJobStatementsFailCall {
+func (c *MockJobStatementsFailCall) DoAndReturn(f func(context.Context, string, string, error, time.Duration) (bool, error)) *MockJobStatementsFailCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
