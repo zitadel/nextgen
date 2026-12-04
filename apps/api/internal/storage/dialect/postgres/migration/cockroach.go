@@ -327,7 +327,9 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 // the schema and every row in it; a step keeps the data. Each step runs once
 // per schema, on a fresh baseline as on an existing one. New tables are
 // schema-locked, which refuses a locality change, so a step unlocks the
-// table around it.
+// table first; it stays unlocked (the lock only speeds up changefeeds) so a
+// step pays one schema change fewer, each waiting for every connection to
+// drop the old version.
 var cockroachRegionalSteps = []struct {
 	name  string
 	stmts []string
@@ -337,17 +339,16 @@ var cockroachRegionalSteps = []struct {
 	// into a team. Regional rows made each check read every region, at the
 	// round trip to the farthest one, several times over. GLOBAL rows are
 	// read locally in every region; grants and memberships are written
-	// rarely and wait out the commit (about half a second). The tables hold
-	// ids and relation names, no personal data.
+	// rarely and wait out the commit (about half a second). They link user
+	// ids to teams and grants, so they are personal data copied to every
+	// region: a residency-strict project needs them regional (POC only).
 	{"global authz_assignments", []string{
 		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = false)",
 		"ALTER TABLE " + SchemaName + ".authz_assignments SET LOCALITY GLOBAL",
-		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = true)",
 	}},
 	{"global authz_membership_edges", []string{
 		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = false)",
 		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET LOCALITY GLOBAL",
-		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = true)",
 	}},
 	// resource_scope_index first went GLOBAL with them, but every new
 	// session and user writes a row there, and a GLOBAL write waits out the
@@ -358,7 +359,6 @@ var cockroachRegionalSteps = []struct {
 	{"regional resource_scope_index", []string{
 		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = false)",
 		"ALTER TABLE " + SchemaName + ".resource_scope_index SET LOCALITY REGIONAL BY ROW AS home_region",
-		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = true)",
 	}},
 }
 
