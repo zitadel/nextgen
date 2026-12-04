@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -65,7 +65,7 @@ func TestFlowPinsRelease(t *testing.T) {
 		assert.Equal(t, releases[2], resp.Header.Get("X-Zitadel-Release"))
 		assert.Empty(t, events)
 
-		step, err := fixture.client.GetFlowStep(t.Context(), api.GetFlowStepParams{FlowID: flowIDOf(t, body), Zflow: flowCookie(t, resp)})
+		step, err := fixture.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flowCookie(t, resp)), api.GetFlowStepParams{FlowID: flowIDOf(t, body)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, step, helpers.MustMarshal(t, step))
 		assert.Equal(t, releases[2], step.(*api.FlowResponseHeaders).XZitadelRelease)

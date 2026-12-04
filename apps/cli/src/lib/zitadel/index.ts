@@ -57,7 +57,7 @@ export {
   schemaReference,
   stepName,
 } from "@/lib/zitadel/names";
-export { OAuthSettings } from "@/lib/zitadel/resources/oauth";
+export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export { PinningSettings } from "@/lib/zitadel/resources/pinning";
 export {
   CLIENT_ADMIT_POLICY_OPERATION,

@@ -91,11 +91,13 @@ What the first version does:
 | `schema` | a user schema's `title` and `objectType`, as a substring | the title, else the object type, else the id | the object type, under a title |
 | `flow_definition` | the name, as a substring | the name | the purposes it handles |
 | `idp` | a connection's `slug` and `display_name`, as a substring | the display name, else the slug | the slug, under a display name |
+| `application` | an application's `slug` and `name`, as a substring | the name, else the slug | the slug, under a name |
 
 - Text that is the id of a resource of a searched type is found as that id.
 - Matching ignores case.
 - A schema and a flow definition are found at their newest revision, and the
-  result carries that revision's id.
+  result carries that revision's id. An application and a connection are
+  found by the names of their newest revision and answer with their own id.
 - Each type contributes its best matches among the rows it read: a whole-value
   match, then a prefix, then a substring.
 - Users come from the search index
@@ -199,8 +201,9 @@ amends §1 and §4.
 ### 7. Every type matches from an index
 
 Users keep their index ([ADR 058](058-user-identity-designation-and-references.md)).
-Teams, user schemas, flow definitions and identity provider connections get
-one table, `search_entries`, written by the statements that write the
+Teams, user schemas, flow definitions, identity provider connections and
+applications (added on 2026-12-03, with a migration that writes the entries of
+the applications that exist) get one table, `search_entries`, written by the statements that write the
 resource, in their transaction, as the resource scope index is:
 
 - A resource has one row per text it is found by: each of its names, folded
@@ -241,7 +244,7 @@ A session's search without `project_id`, for every type, at the default
 | --- | --- | --- |
 | The session's user, the projects and their origins, the operator question | 5 | the person's grants; for an operator the newest 11 from `idx_projects_created_at` |
 | Access check | 2: the active catalog, one check of every project | the person's grants on each project |
-| `team`, `schema`, `flow_definition`, `idp` | 1 for all of them | per project and kind at most 24 rows of `search_entries` |
+| `team`, `schema`, `flow_definition`, `idp`, `application` | 1 for all of them | per project and kind at most 24 rows of `search_entries` |
 | `user` | 3: the projects' user schemas, the search index, the users found; then their attributes, 1 per project holding one of them | per project and designated property at most 6 × the properties one schema designates (18 for three) index entries; at most 5 users |
 | An id | 1 by primary key per project | 1 |
 

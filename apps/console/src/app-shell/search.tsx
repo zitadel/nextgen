@@ -175,6 +175,7 @@ const KIND = {
 const HIT_KIND: Record<SearchResultType, number> = {
   user: KIND.user,
   team: KIND.team,
+  application: KIND.configuration,
   schema: KIND.configuration,
   flow_definition: KIND.configuration,
   idp: KIND.configuration,
@@ -440,6 +441,12 @@ function SearchPalette({
           return navigate({ to: "/users/$userId", params: { userId: hit.id }, search });
         case "team":
           return navigate({ to: "/teams/$teamId", params: { teamId: hit.id }, search });
+        case "application":
+          return navigate({
+            to: "/applications/$applicationId",
+            params: { applicationId: hit.id },
+            search,
+          });
         case "schema":
           return navigate({ to: "/schemas/$schemaId", params: { schemaId: hit.id }, search });
         case "flow_definition":
@@ -570,6 +577,7 @@ function SearchPalette({
       ...actions,
       ...userResults,
       ...hitResults(others, "team"),
+      ...hitResults(others, "application"),
       ...hitResults(others, "schema"),
       ...hitResults(others, "flow_definition"),
       ...hitResults(others, "idp"),
@@ -744,6 +752,7 @@ const PROFILE = "Profile";
 const ROOT_PAGE: Record<SearchResultType, string> = {
   user: "Users",
   team: "Teams",
+  application: "Applications",
   schema: "User schemas",
   flow_definition: "Login flows",
   idp: "Authentication",
@@ -753,6 +762,7 @@ const ROOT_PAGE: Record<SearchResultType, string> = {
 const LIST_PATH: Record<SearchResultType, string> = {
   user: "/users",
   team: "/teams",
+  application: "/applications",
   schema: "/schemas",
   flow_definition: "/flow-definitions",
   idp: "/authentication",

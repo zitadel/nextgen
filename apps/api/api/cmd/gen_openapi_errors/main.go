@@ -101,9 +101,10 @@ type endpointOperation struct {
 	// csrfChecked: the session cookie may authenticate the operation and it
 	// changes state, so the CSRF checks can refuse it (ADR 053 §5).
 	csrfChecked bool
-	// personToken: the operation takes a bearer and a Console session may
-	// call it, so it takes a token issued for a person, which the security
-	// handler refuses when it lacks a scope the operation names.
+	// personToken: the operation takes a bearer and is neither a runtime
+	// (`x-zitadel-plane: app`) nor a secret-only (`x-zitadel-secret-only`)
+	// operation, so it takes a token issued for a person, which the security
+	// handler refuses when it lacks a scope the operation names (ADR 094 §5).
 	personToken bool
 }
 
@@ -646,6 +647,12 @@ type methodsFileOperation struct {
 	// `security: []`: absent inherits the root spec's requirement, empty
 	// overrides it to none.
 	Security *[]map[string][]string `yaml:"security"`
+	// Plane is `x-zitadel-plane`: "app" marks a runtime operation an
+	// application calls with its project secret, never a person's token.
+	Plane string `yaml:"x-zitadel-plane"`
+	// SecretOnly is `x-zitadel-secret-only`: an operator's operation only a
+	// project secret calls, never a person's token.
+	SecretOnly bool `yaml:"x-zitadel-secret-only"`
 }
 
 type methodsFileResponse struct {
@@ -713,7 +720,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				yamlPath:     path,
 				requiresAuth: requiresAuth,
 				csrfChecked:  acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
-				personToken:  acceptsSessionCookie(op) && acceptsBearer(op),
+				personToken:  acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
 			})
 		}
 
@@ -1080,7 +1087,10 @@ var operationExcludedErrors = map[string][]string{
 	// A new flow has no parked SSO row, so the collection step's prefill
 	// returns before it reads the attempt's row or a connection. A
 	// session_token that introspection rejects is refused as req.invalid
-	// (provenSessionID), so tkn.revoked never reaches the response.
+	// (provenSessionID), so tkn.revoked never reaches the response. The live
+	// session check turns a missing revision of the definition's user schema,
+	// which the flow resolved a moment earlier, into domain.ErrInternal
+	// (sessionMayAnswer).
 	"createFlow": {
 		"domain.ErrAuthAttemptNotFound",
 		"domain.ErrFlowRestartRequired",
@@ -1089,6 +1099,7 @@ var operationExcludedErrors = map[string][]string{
 		"domain.ErrIDPEndpointsPartial",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",
+		"domain.ErrJSONSchemaNotFound",
 		"domain.ErrTokenRevoked",
 	},
 	// A session_token that introspection rejects is refused as

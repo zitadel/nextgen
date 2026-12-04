@@ -157,7 +157,7 @@ describe("patchMandatoryGates on the consent step", () => {
     "consent.action.accept": "Allow",
     "consent.scope.user.read": "Read users",
     "consent.group.user": "Users",
-    "consent.preset.read_only": "Read only",
+    "consent.access.read": "View",
   };
 
   const consentStep: CreateFlow201Step = {
@@ -245,7 +245,7 @@ describe("patchMandatoryGates on the consent step", () => {
         selected: false,
       },
     ]);
-    expect(summary.getAttribute("read-only-label")).toBe("Read only");
+    expect(summary.getAttribute("view-label")).toBe("View");
     expect(summary.getAttribute("client-label")).toBe("App");
     expect(summary.getAttribute("redirect-label")).toBe("Returns you to");
     expect(summary.getAttribute("scopes-label")).toBe("Permissions");
@@ -318,13 +318,13 @@ describe("patchMandatoryGates on the consent step", () => {
   // The scopes are the server's: a template places and words the choice, and
   // cannot change what it offers, nor offer nothing by forgetting `| json`.
   it("replaces the choices a template rendered with the step's, and keeps its words", () => {
-    const html = `<zl-consent client="Acme Reports" choices="[object Object]" change-label="Edit"></zl-consent><zl-button hierarchy="primary" action="accept"></zl-button>`;
+    const html = `<zl-consent client="Acme Reports" choices="[object Object]" view-label="See"></zl-consent><zl-button hierarchy="primary" action="accept"></zl-button>`;
     const summary = parse(patchMandatoryGates(html, consentStep, consentLocale)).querySelector(
       "zl-consent",
     )!;
     expect(summary.getAttribute("name")).toBe("scopes");
     expect(JSON.parse(summary.getAttribute("choices")!)).toHaveLength(3);
-    expect(summary.getAttribute("change-label")).toBe("Edit");
+    expect(summary.getAttribute("view-label")).toBe("See");
   });
 
   it("adds none to a step that asks for no consent", () => {

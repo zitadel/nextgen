@@ -1,0 +1,19 @@
+type: object
+description: |
+  A page of the caller's personal access tokens, newest first, expired ones
+  included.
+required:
+  - personal_access_tokens
+properties:
+  personal_access_tokens:
+    type: array
+    items:
+      $ref: personal-access-token.yaml
+  next_page_token:
+    description: |
+      Token to pass as `page_token` in the next request to fetch the following page.
+      Present when the page was full. A following request may return an empty page
+      and no token, which ends the listing.
+    oneOf:
+      - $ref: ../../../../components/schemas/page-token.yaml
+      - type: 'null'

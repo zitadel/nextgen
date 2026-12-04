@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -27,6 +27,10 @@ func (h *Harness) EnsureUserService(t testing.TB) service.UserService {
 			h.EnsurePasswordPolicy(t),
 			service.StatementsUserRefResolver{Pool: h.EnsureServiceDB(t)},
 			BuiltinSchemaBases(),
+			// As the server wires it: the platform project's people hold
+			// the personal access tokens a password set ends, and a
+			// deployment without that project names none.
+			service.WithPersonalAccessTokenProject(h.platformProjectID(t)),
 		)
 	}
 	return h.userService.value

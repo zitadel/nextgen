@@ -1,0 +1,9 @@
+name: consent_id
+in: path
+required: true
+description: |
+  The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`
+  (`GET /users/me/consents`) lists.
+schema:
+  $ref: '../schemas/consent-id.yaml'
+example: consent_01JD3B7K2M9P4R6T8V0X2Z4C6E

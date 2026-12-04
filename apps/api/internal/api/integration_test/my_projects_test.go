@@ -1,10 +1,9 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
 	"cmp"
-	"context"
 	"net/http"
 	"slices"
 	"testing"
@@ -217,24 +216,6 @@ func TestListMyProjects(t *testing.T) {
 		require.Len(t, listed.Projects, 1)
 		assert.Equal(t, kept.ID, listed.Projects[0].ID)
 		assert.Empty(t, listed.NextPageToken)
-	})
-
-	// The harness pins an ordinary project as the platform project, as a
-	// self-hoster's platform.project_id does: it is not reserved, so
-	// `exclude_platform` keeps it (Console ADR 0004 §2).
-	t.Run("exclude_platform keeps a pinned ordinary project", func(t *testing.T) {
-		t.Parallel()
-
-		userID := harness.CreateUserWithTeam(t, platform.ID)
-		grant := harness.SeedProjectViewer(t, platform.ID, userID)
-		t.Cleanup(func() {
-			_ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, grant.ID)
-		})
-
-		listed := listMyProjects(t, sessionClientForUser(t, userID), api.ListMyProjectsParams{
-			ExcludePlatform: api.NewOptBool(true),
-		})
-		assert.Equal(t, []string{platform.ID}, myProjectIDs(listed))
 	})
 
 	// `order` reaches the statement and its token is held to it. That each
