@@ -62,9 +62,13 @@ func WithLogging(next http.Handler) http.Handler {
 			// The line carries the IDs of the request's server span, as every
 			// line of the request does: WithServerSpan runs outside this, so the
 			// span is on ctx and still open.
+			// The method and the path are the caller's text: without line
+			// breaks, a handler that writes text cannot be made to start a
+			// line of its own with them.
+			method, path := oneLine(r.Method), oneLine(r.URL.Path)
 			attrs := []slog.Attr{
-				slog.String(string(semconv.HTTPRequestMethodKey), r.Method),
-				slog.String(string(semconv.URLPathKey), r.URL.Path),
+				slog.String(string(semconv.HTTPRequestMethodKey), method),
+				slog.String(string(semconv.URLPathKey), path),
 			}
 			if route := requestRoute(r.Pattern); route != "" {
 				attrs = append(attrs, slog.String(string(semconv.HTTPRouteKey), route))
@@ -75,7 +79,7 @@ func WithLogging(next http.Handler) http.Handler {
 				slog.Int64(string(semconv.HTTPResponseBodySizeKey), lrw.bytes),
 				slog.Duration("duration", duration),
 			)
-			logger.LogAttrs(ctx, slog.LevelInfo, requestLine(r.Method, r.URL.Path, status, duration), attrs...)
+			logger.LogAttrs(ctx, slog.LevelInfo, requestLine(method, path, status, duration), attrs...)
 		}()
 		next.ServeHTTP(lrw, r.WithContext(ctx))
 	})
@@ -90,11 +94,13 @@ func requestLine(method, path string, status int, duration time.Duration) string
 	} else {
 		duration = duration.Round(time.Microsecond)
 	}
-	line := fmt.Sprintf("%s %s %d %s", method, path, status, duration)
-	// Line breaks come out of the whole line, the method being the caller's
-	// text as much as the path, and with ReplaceAll rather than a Replacer:
-	// it is the sanitizer CodeQL's log-injection query recognizes.
-	return strings.ReplaceAll(strings.ReplaceAll(line, "\r", ""), "\n", "")
+	return oneLine(fmt.Sprintf("%s %s %d %s", method, path, status, duration))
+}
+
+// oneLine is text without its line breaks. ReplaceAll rather than a
+// Replacer: it is the sanitizer CodeQL's log-injection query recognizes.
+func oneLine(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 }
 
 // requestRoute is the http.route of a request the mux matched with pattern:

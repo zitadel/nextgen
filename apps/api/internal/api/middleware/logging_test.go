@@ -270,13 +270,13 @@ func TestWithLogging_namesTheMuxRoute(t *testing.T) {
 	}
 }
 
-// A path is the caller's text: its line breaks do not reach the message,
-// where a text log would show them as a line of their own.
+// A path is the caller's text: its line breaks reach neither the message nor
+// the field, where a text log would show them as a line of their own.
 func TestWithLogging_keepsTheMessageOnOneLine(t *testing.T) {
 	record, _ := serve(t, "/a%0D%0Ab", func(http.ResponseWriter, *http.Request) {})
 	assert.NotContains(t, record.Message, "\n")
 	assert.NotContains(t, record.Message, "\r")
 	assert.Regexp(t, `^GET /ab 200 `, record.Message)
 	path, _ := attrString(t, record, "url.path")
-	assert.Equal(t, "/a\r\nb", path, "the field keeps the path; a handler quotes it")
+	assert.Equal(t, "/ab", path)
 }
