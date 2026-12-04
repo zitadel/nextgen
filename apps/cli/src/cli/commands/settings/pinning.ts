@@ -30,14 +30,14 @@ const KEEP = {
  * `zitadel settings pinning` — set how many earlier deployments a release pin
  * may still reach once the next release is deployed.
  *
- * Writes `keep` into the one settings file under `.zitadel/pinning/`, creating
- * it when there is none, and the dialect meta-schema its `$schema` points at
+ * Writes `keep` into `.zitadel/releases/pinning.json`, creating it when it is
+ * not there, and the dialect meta-schema its `$schema` points at
  * when the project's copy is missing or outdated. Purely local: the next
  * `zitadel deploy` ships it, and a release without the file keeps none.
  */
 export default class SettingsPinning extends Telemetered(Previewable(BaseCommand)) {
   static override description =
-    "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/pinning/.";
+    "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.";
   static override group = CommandGroups.projectSettings;
 
   static override examples = [
@@ -165,9 +165,7 @@ export default class SettingsPinning extends Telemetered(Previewable(BaseCommand
   }> {
     await refuseOutsideProject(this.cwd, "the pinning settings live under .zitadel/.");
     const store = new DiskStore(this.cwd);
-    const config = (await ZitadelConfig.loadKinds(store, ["pinning"]))
-      .refuseBroken(store)
-      .refuseSecondPinning();
+    const config = (await ZitadelConfig.loadKinds(store, ["pinning"])).refuseBroken(store);
     const existing = config.pinning.all[0];
     const edit = existing === undefined ? undefined : existing.withKeep(keep);
     const document = edit?.document ?? PinningSettings.keeping(keep);

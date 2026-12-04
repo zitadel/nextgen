@@ -4394,7 +4394,7 @@
     {
       "id": "settings pinning",
       "group": "Project settings",
-      "description": "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/pinning/.",
+      "description": "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.",
       "args": [],
       "flags": [
         {

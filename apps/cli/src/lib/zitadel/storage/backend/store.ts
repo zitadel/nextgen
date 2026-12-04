@@ -3,6 +3,7 @@ import { stringify } from "safe-stable-stringify";
 import { ConfigError, FileExistsError } from "@/lib/zitadel/errors";
 import {
   CONFIG_DIRECTORIES,
+  CONFIG_FILES,
   type ConfigFile,
   type ConfigKind,
   type JsonObject,
@@ -76,7 +77,8 @@ export abstract class Store implements ConfigStore {
   }
 
   /**
-   * Read every `*.json` file of one kind, parsed.
+   * Read every `*.json` file of one kind, parsed: only the kind's file when
+   * {@link CONFIG_FILES} names one.
    *
    * @param kind - The kind of file to read.
    * @returns The files, in file-name order; none when the kind's directory is
@@ -105,7 +107,10 @@ export abstract class Store implements ConfigStore {
         return String(name);
       })
       .filter((name) => {
-        return name.endsWith(".json");
+        const only: string | undefined = (CONFIG_FILES as Partial<Record<ConfigKind, string>>)[
+          kind
+        ];
+        return only === undefined ? name.endsWith(".json") : name === only;
       })
       .sort();
     // Every read settles before any failure is raised, and the first failure

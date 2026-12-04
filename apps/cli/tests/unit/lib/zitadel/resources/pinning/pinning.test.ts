@@ -5,7 +5,7 @@ import { MemoryStore } from "@tests/helpers/storage/backend/memory";
 import { aFile, aPinningSettings } from "@tests/helpers/config";
 
 /**
- * The settings' file name under `.zitadel/pinning/`.
+ * The settings' file name under `.zitadel/releases/`.
  */
 const NAME = "pinning.json";
 

@@ -984,21 +984,6 @@ describe("ZitadelConfig.bundle", () => {
     expect(bundle).not.toHaveProperty("pinning");
   });
 
-  it("refuses more than one pinning settings file", () => {
-    const config = aConfig({
-      pinning: { "one.json": aPinningSettings(), "two.json": {} },
-    });
-
-    const error = thrownBy(() => {
-      return config.bundle(new MemoryStore());
-    });
-
-    expect(error).toBeInstanceOf(ConfigError);
-    expect(error).toMatchObject({
-      message: "A release carries at most one pinning settings file, but .zitadel/pinning/ holds 2",
-    });
-  });
-
   it("sends the branding as one object under `branding`, never a `brandings` list", () => {
     const config = aConfig(SCHEMA_AND_BRANDING);
 

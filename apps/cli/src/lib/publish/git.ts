@@ -3,13 +3,15 @@ import { posix } from "node:path";
 
 import {
   CONFIG_DIRECTORIES,
+  CONFIG_FILES,
   POLICY_FILE_SUFFIX,
   POLICY_TEST_SUFFIX,
   RELEASE_POLICY_GLOBS,
 } from "@/lib/zitadel";
 
 /**
- * The directories a release is built from, the only paths a deploy diffs.
+ * The directories a release is built from, and the pinning settings file,
+ * whose directory other files may share: the only paths a deploy diffs.
  *
  * @remarks
  * Not the whole of `.zitadel/`: `state.json` and `meta/` are not published,
@@ -24,7 +26,7 @@ const CONFIG_PATHS = [
   `${CONFIG_DIRECTORIES.connections}/`,
   `${CONFIG_DIRECTORIES.applications}/`,
   `${CONFIG_DIRECTORIES.oauth}/`,
-  `${CONFIG_DIRECTORIES.pinning}/`,
+  `${CONFIG_DIRECTORIES.pinning}/${CONFIG_FILES.pinning}`,
 ] as const;
 
 /**

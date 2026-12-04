@@ -1282,16 +1282,16 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Writes pinning settings under `.zitadel/pinning/` by hand, as a project
-   * whose settings someone edited holds them.
+   * Writes a file under `.zitadel/releases/` by hand, as a project whose
+   * settings someone edited holds it: the pinning settings are `pinning.json`.
    *
-   * @param name - The file's name under `.zitadel/pinning/`.
-   * @param body - The settings as the file states them.
+   * @param name - The file's name under `.zitadel/releases/`.
+   * @param body - The body as the file states it.
    * @returns The file's project-relative path.
    */
-  async writePinningSettings(name: string, body: Record<string, unknown>): Promise<string> {
-    const path = `.zitadel/pinning/${name}`;
-    await mkdir(join(this.path, ".zitadel/pinning"), { recursive: true });
+  async writeReleasesFile(name: string, body: Record<string, unknown>): Promise<string> {
+    const path = `.zitadel/releases/${name}`;
+    await mkdir(join(this.path, ".zitadel/releases"), { recursive: true });
     await this.writeProjectFile(path, `${JSON.stringify(body, null, 2)}\n`);
     return path;
   }

@@ -289,11 +289,23 @@ describe("diffStep", () => {
       server,
     }) => {
       const sha = await aLiveCommit(dir);
-      await write(dir, { ".zitadel/pinning/pinning.json": '{ "keep": 2 }\n' });
+      await write(dir, { ".zitadel/releases/pinning.json": '{ "keep": 2 }\n' });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
       expect(result?.learned?.changedConfiguration).toEqual(["pinning"]);
+    });
+
+    it("does not count another file beside the pinning settings as pinning", async ({
+      dir,
+      server,
+    }) => {
+      const sha = await aLiveCommit(dir);
+      await write(dir, { ".zitadel/releases/other.json": '{ "keep": 2 }\n' });
+
+      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+
+      expect(result?.learned?.changedConfiguration ?? []).not.toContain("pinning");
     });
 
     it("records application and OAuth changes together without triggering lockout checks", async ({

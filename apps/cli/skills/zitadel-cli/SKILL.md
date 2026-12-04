@@ -517,7 +517,7 @@ Each invocation prints one JSON object:
   (`onFlowStep`); when it differs from the pin, another release served. The project sees each miss as a
   `flow.pin_not_served` event (`event list`).
 - How far back a pin reaches is the release's own setting:
-  `.zitadel/pinning/pinning.json`, `{"keep": N}` with `N` from 0 to 10, written
+  `.zitadel/releases/pinning.json`, `{"keep": N}` with `N` from 0 to 10, written
   by `settings pinning --keep N`. Deploying a release takes up to `keep` earlier
   deployments on each target into the new deployment's pin list, only from the
   deployment it replaces and that deployment's own list, newest first. Without
@@ -1258,8 +1258,8 @@ the release's `oauth` resource, and a release without the file leaves the
 authorization server off. There is no `disable` command yet: remove the file,
 or set `enabled` to `false`, and deploy.
 `settings pinning --keep N` (required) writes `{"keep": N}` into
-`.zitadel/pinning/pinning.json` the same way: one file under
-`.zitadel/pinning/` (a second is refused with `E_VALIDATION`), nothing uploaded,
+`.zitadel/releases/pinning.json` the same way: only that file is read, so
+another file under `.zitadel/releases/` is never pinning settings, nothing uploaded,
 `data.keep` and `data.files_written` on `ok`, `skipped` with
 `reason: already-set` when the file already states `N`, and `deploy --dry-run`
 then `deploy` in `data.next_commands`. A settings file the contract refuses,

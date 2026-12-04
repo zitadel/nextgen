@@ -98,6 +98,7 @@ export type { ConfigStore } from "@/lib/zitadel/storage/types";
 export { isJsonObject, isJsonValue } from "@/lib/zitadel/utils/json";
 export {
   CONFIG_DIRECTORIES,
+  CONFIG_FILES,
   type ConfigFile,
   type ConfigurationBundle,
   type ConfigKind,
