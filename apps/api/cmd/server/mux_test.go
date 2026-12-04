@@ -545,7 +545,7 @@ func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 		}),
 		idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, nil)
+		nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	// Under the prefix and at the root alias (ADR 077).
