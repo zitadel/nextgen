@@ -4,7 +4,7 @@ description: |
   The pinning settings of a release: how many earlier deployments a pin may
   still reach once the release is deployed. It is the `pinning` resource of
   the bundle `buildRelease` (`POST /releases/build`) takes, and locally the
-  `.zitadel/pinning/pinning.json` file. The server does not apply these
+  `.zitadel/releases/pinning.json` file. The server does not apply these
   settings yet, and `zitadel deploy` does not publish the file yet: until
   then every release keeps none.
 

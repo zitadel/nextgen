@@ -58,7 +58,7 @@ export const OAUTH_FILE_SCHEMA_REF = "../meta/oauth-settings.json";
 
 /**
  * The `$schema` value the pinning settings file carries, relative to
- * `.zitadel/pinning/` — resolves to `{@link META_SCHEMA_DIR}/pinning-settings.json`.
+ * `.zitadel/releases/` — resolves to `{@link META_SCHEMA_DIR}/pinning-settings.json`.
  */
 export const PINNING_FILE_SCHEMA_REF = "../meta/pinning-settings.json";
 
