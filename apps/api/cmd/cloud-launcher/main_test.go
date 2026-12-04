@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,11 +103,16 @@ const (
 // the launcher sets itself.
 func setLauncherEnv(t *testing.T, dataDir string) {
 	t.Helper()
+	// A deployment's run sets the Go memory limit on this process's runtime
+	// (vercelDefaults); the next test starts from the limit before it.
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(runtimeLimit) })
 	for _, key := range []string{
 		"BOOTSTRAP_ADMIN_USER_JSON_B64",
 		"CLOUD_DATABASE_URL",
 		"CLOUD_MIGRATOR_DATABASE_URL",
 		"CLOUD_PRODUCTION_BRANCH",
+		"GOMEMLIMIT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE",
@@ -789,6 +796,49 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 	assert.Equal(t, "text", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
 	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_ENABLED"))
 	assert.Equal(t, "claude.ai", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"))
+}
+
+// A Vercel function has no cgroup memory limit the server could read, so the
+// launcher derives the Go memory limit from the VM's memory, which is the
+// function's.
+func TestPrepareServerSetsTheGoMemoryLimitOnVercel(t *testing.T) {
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+	original := systemMemory
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() {
+		systemMemory = original
+		debug.SetMemoryLimit(runtimeLimit)
+	})
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+
+	t.Run("from the function's memory", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t)
+		assert.Equal(t, "1932735276", os.Getenv("GOMEMLIMIT"), "90% of 2 GiB")
+		assert.EqualValues(t, 1932735276, debug.SetMemoryLimit(-1), "the server runs in this process, whose runtime read GOMEMLIMIT at its start")
+	})
+	t.Run("a limit of its own wins", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "GOMEMLIMIT", "1GiB")
+		assert.Equal(t, "1GiB", os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
+	t.Run("a local run keeps the server's own detection", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
 }
 
 func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {

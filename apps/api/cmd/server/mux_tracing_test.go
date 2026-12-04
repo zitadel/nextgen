@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -240,7 +241,8 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 				assert.Equal(t, server.SpanID().String(), line[slogotel.DefaultKeySpanID], "%s", raw)
 				messages = append(messages, line["msg"].(string))
 			}
-			assert.Contains(t, messages, "request served")
+			assert.True(t, slices.ContainsFunc(messages, func(m string) bool { return strings.HasPrefix(m, "GET "+path+" ") }),
+				"the request line: %v", messages)
 		})
 	}
 }

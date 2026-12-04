@@ -36,8 +36,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
@@ -339,7 +341,17 @@ func (s *server) buildTools() (http.Handler, error) {
 	}
 	// The library's own default is the logging capability alone, which a
 	// server that declares capabilities of its own keeps by saying so.
-	capabilities := &sdk.ServerCapabilities{Logging: &sdk.LoggingCapabilities{}}
+	// Tools and resources are declared without listChanged: the library
+	// would otherwise add both with it, and a client would then hold a
+	// subscriptions/listen stream open for a notification that a stateless
+	// endpoint, whose tools change only with a deployment, never sends. Each
+	// such stream held a function for the server's whole write timeout,
+	// and the client opened the next one a second after it ended.
+	capabilities := &sdk.ServerCapabilities{
+		Logging:   &sdk.LoggingCapabilities{},
+		Tools:     &sdk.ToolCapabilities{},
+		Resources: &sdk.ResourceCapabilities{},
+	}
 	capabilities.AddExtension(skillsExtension, nil)
 	mcpServer := sdk.NewServer(
 		&sdk.Implementation{Name: "zitadel", Version: s.cfg.Version},
@@ -377,8 +389,51 @@ func (s *server) buildTools() (http.Handler, error) {
 			// rebinding gains nothing here: the endpoint takes no ambient
 			// credential, only a bearer a page in a browser does not hold.
 			DisableLocalhostProtection: true,
+			OnRequestSummary:           tagMethod,
 		},
 	), nil
+}
+
+// methodNameKey is the attribute the OpenTelemetry conventions for MCP name
+// a request's JSON-RPC method with.
+const methodNameKey = "mcp.method.name"
+
+// otherMethod stands for a method that is not one of [rpcMethods], as
+// _OTHER does for an HTTP method the conventions do not list.
+const otherMethod = "_OTHER"
+
+// rpcMethods are the JSON-RPC methods of the MCP specification a client may
+// send a server, requests and notifications. A span names one of these and
+// no other: the method is the client's text, read before the library checks
+// it, and a span-based metric grouped by it must not grow with what a client
+// makes up.
+var rpcMethods = map[string]bool{
+	"initialize": true, "ping": true, "server/discover": true,
+	"tools/list": true, "tools/call": true,
+	"resources/list": true, "resources/read": true, "resources/templates/list": true,
+	"resources/subscribe": true, "resources/unsubscribe": true,
+	"prompts/list": true, "prompts/get": true,
+	"completion/complete": true, "logging/setLevel": true, "subscriptions/listen": true,
+	"notifications/initialized": true, "notifications/cancelled": true,
+	"notifications/progress": true, "notifications/roots/list_changed": true,
+	"notifications/elicitation/complete": true,
+}
+
+// tagMethod puts the JSON-RPC method of a request on the request's server
+// span, so that what the endpoint was asked can be told apart where the route
+// cannot: a tool call answers when its operation does, a list at once. A
+// batch, and a request refused before its body is read, carry no method.
+func tagMethod(ctx context.Context, summary sdk.StreamableHTTPRequestSummary) {
+	method := summary.Method
+	if method == "" {
+		return
+	}
+	if !rpcMethods[method] {
+		method = otherMethod
+	}
+	if span, ok := middleware.ServerSpan(ctx); ok {
+		span.SetAttributes(attribute.String(methodNameKey, method))
+	}
 }
 
 // challenging answers a request that carries no bearer with the challenge

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -588,12 +589,11 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	var record map[string]any
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &record), "one line: %q", logs.String())
-	assert.Equal(t, "request served", record["msg"])
+	assert.Regexp(t, "^GET "+regexp.QuoteMeta(consoleRuntimePath)+" 200 ", record["msg"])
 	assert.NotEmpty(t, record["request_id"])
-	request, ok := record["request"].(map[string]any)
-	require.True(t, ok, "the request fields are grouped: %v", record)
-	assert.Equal(t, consoleRuntimePath, request["path"])
-	assert.EqualValues(t, http.StatusOK, request["status"])
+	assert.Equal(t, consoleRuntimePath, record["url.path"])
+	assert.Equal(t, consoleRuntimePath, record["http.route"], "the route the mux matched")
+	assert.EqualValues(t, http.StatusOK, record["http.response.status_code"])
 }
 
 // The platform issuer's login is the Console's sign-in page on the public
