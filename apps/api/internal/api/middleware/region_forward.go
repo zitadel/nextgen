@@ -189,6 +189,9 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 	}
 	clientIP := clientIP(r)
 	failed := false
+	// The answering server names itself; the proxy adds its headers to
+	// those already set, so drop this region's own.
+	w.Header().Del(ServedRegionHeader)
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(base)
@@ -214,6 +217,7 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		},
 		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
 			failed = true
+			w.Header().Set(ServedRegionHeader, f.local)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
 		},

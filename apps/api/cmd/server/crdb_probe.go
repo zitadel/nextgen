@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -547,6 +548,9 @@ func probeCRDBExchange(ctx context.Context, mux *http.ServeMux, stmts service.Al
 	forwarded := middleware.WithRegionForward(otel.GetTracerProvider(), otel.GetTextMapPropagator())(mux)
 	var servedBy []string
 	defer func() { out["served by"] = servedBy }()
+	if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() {
+		out["trace_id"] = sc.TraceID().String()
+	}
 	call := func(method, path, bearer string, body any) (int, []byte, time.Duration) {
 		raw, _ := json.Marshal(body)
 		req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(raw))
