@@ -716,9 +716,10 @@ the root admin.
   instead. The project's log drain forwards these lines to the telemetry
   backend (Datadog's integration names them `service:cloud`), together with
   the lines only Vercel writes, its request reports and the launcher's own
-  errors. The server therefore exports no log records over OTLP on Vercel,
-  or each would arrive twice; only `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` turns
-  that export on there. A drained line carries Vercel's request context,
+  errors. The server therefore exports no log records over OTLP on Vercel by
+  default, or each would arrive twice; `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
+  or an explicit `NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE`, turns that
+  export on there. A drained line carries Vercel's request context,
   the client's IP address, location and user agent included, and Vercel's
   trace ID, which is the server's own since the server continues Vercel's
   trace.
