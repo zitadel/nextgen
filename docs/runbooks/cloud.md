@@ -744,7 +744,7 @@ the root admin.
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
   Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
   with neither it exports nothing. The launcher sets
-  the service name `nextgen-cloud`, exports spans every second and
+  the service name `zitadel`, exports spans every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
