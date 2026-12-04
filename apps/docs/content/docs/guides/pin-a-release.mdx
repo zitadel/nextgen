@@ -10,6 +10,7 @@ A release pin keeps a build of your app on the [release](/docs/concepts/releases
 - **An app from `zitadel setup`**, with the login component (`<zitadel-login>`) on its sign-in page ([Quickstart](/docs/get-started/quickstart)). Run the commands in that directory.
 - **A primary origin** for the URL your app is served from. `npx @zitadel/cli@latest origin list` shows them ([Origins and previews](/docs/concepts/origins-and-previews)).
 - **A build that can run the CLI**, if you deploy from CI. It needs `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, the values setup wrote to `.env.local` ([Deploy from GitHub Actions](/docs/guides/deploy#deploy-from-github-actions)).
+- **[`jq`](https://jqlang.org)**, if you build in the same step that deploys. The script below reads the release ID from the CLI's JSON output with it.
 
 ## Choose how far back a pin can reach
 
@@ -20,9 +21,9 @@ npx @zitadel/cli@latest settings pinning --keep 2
 ```
 
 ```text
-Set pinning to keep 2 earlier deployments in .zitadel/pinning/pinning.json
+Set pinning to keep 2 earlier deployments in .zitadel/releases/pinning.json
 
-Wrote .zitadel/pinning/pinning.json
+Wrote .zitadel/releases/pinning.json
 Wrote .zitadel/meta/pinning-settings.json
 ```
 
