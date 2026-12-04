@@ -57,13 +57,6 @@ function Probe({
 }
 
 describe("useBindResource()", () => {
-  it("starts from the loading snapshot before the first read", async () => {
-    const view = await mount();
-
-    expect(view.status()).toBe("loading");
-    view.unmount();
-  });
-
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 

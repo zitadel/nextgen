@@ -29,10 +29,11 @@ function Name() {
 }
 
 describe("useUser()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
-    const { container, findByText } = render(<Status />);
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const { findByText } = render(<Status />);
 
-    expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
   });
 

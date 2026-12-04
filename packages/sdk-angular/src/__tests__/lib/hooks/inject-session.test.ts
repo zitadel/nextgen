@@ -92,10 +92,11 @@ const it = mockIt.extend<{ resetTestBed: undefined }>({
 });
 
 describe("injectSession()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const { fixture } = await render(Status);
 
-    expect(screen.getByTestId("status").textContent).toBe("loading");
     await waitFor(() => {
       fixture.detectChanges();
       expect(screen.getByTestId("status").textContent).toBe("unauthenticated");

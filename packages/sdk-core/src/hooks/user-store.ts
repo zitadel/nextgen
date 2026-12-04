@@ -1,9 +1,8 @@
 import {
-  $user,
-  currentSession,
   handOver,
   sessionStore,
   userView,
+  type ZitadelSessionStore,
   type ZitadelUserSnapshot,
 } from "./session-store.js";
 
@@ -67,24 +66,49 @@ const serverStore: ZitadelUserStore = {
 };
 
 /**
- * The store that a browser gets: the user view of the page's one session read.
+ * Builds the user view of a session store: the same reads, with the user in place of the session.
+ * The page's user store is the view of the page's session store; a test builds the view of a session
+ * store of its own.
+ *
+ * @param session - The session store to view.
+ * @returns A browser user store.
+ *
+ * @internal
+ *
+ * @example
+ * ```ts
+ * import { createSessionStore, createUserStore } from "@zitadel/sdk-core/session";
+ *
+ * const user = createUserStore(
+ *   createSessionStore({
+ *     config: () => ({ projectId: "my-project", proxyPath: "/__nextgen" }),
+ *     events: new EventTarget(),
+ *   }),
+ * );
+ * ```
  */
-const browserStore: ZitadelUserStore = {
-  getSnapshot: () => userView(currentSession()),
-  getServerSnapshot: () => loading,
-  subscribe: (listener) => {
-    const stop = $user.listen(listener);
-    handOver(listener, userView(currentSession()));
-    void sessionStore().settled();
-    return stop;
-  },
-  refresh: async () => {
-    return userView(await sessionStore().refresh());
-  },
-  settled: async () => {
-    return userView(await sessionStore().settled());
-  },
-};
+export function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
+  return {
+    getSnapshot: () => userView(session.getSnapshot()),
+    getServerSnapshot: () => loading,
+    subscribe: (listener) => {
+      return session.subscribe((snapshot) => {
+        listener(userView(snapshot));
+      });
+    },
+    refresh: async () => {
+      return userView(await session.refresh());
+    },
+    settled: async () => {
+      return userView(await session.settled());
+    },
+  };
+}
+
+/**
+ * The page's one browser user store, built the first time a browser asks for it.
+ */
+const page: { store?: ZitadelUserStore } = {};
 
 /**
  * The page's user store. Components share it: every call returns the same store.
@@ -109,5 +133,6 @@ export function userStore(): ZitadelUserStore {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return serverStore;
   }
-  return browserStore;
+  page.store ??= createUserStore(sessionStore());
+  return page.store;
 }

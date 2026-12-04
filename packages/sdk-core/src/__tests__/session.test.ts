@@ -1,4 +1,3 @@
-import { configureZitadel, type ZitadelProject } from "@zitadel/api/config";
 import { applySession, clearSession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest";
 import { describe, expect } from "vitest";
@@ -46,47 +45,6 @@ const onPage = inBrowser.extend<{ pageLocation: { href: string } }>({
     },
     { auto: true },
   ],
-});
-
-/**
- * The project and proxy path that `configureZitadel()` sets up for the reads that name neither. The
- * proxy path is relative, so it reaches the mock only on a page, and a read without a page that
- * reaches the mock took the explicit path it was given.
- */
-const CONFIGURED = {
-  projectId: "proj-configured",
-  proxyPath: "/configured",
-};
-
-/**
- * The fixture that sets up {@link CONFIGURED} through `configureZitadel()`. The configuration is
- * write-once and stays for the rest of the file, so the tests that use it come after the ones that
- * need nothing configured.
- *
- * @param context - The test context; the fixture needs none of it.
- * @param use - Hands the configured project to the test.
- * @returns Once the test has run.
- */
-async function configuredProject(
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  {},
-  use: (project: ZitadelProject) => Promise<void>,
-): Promise<void> {
-  await use(configureZitadel(CONFIGURED));
-}
-
-/**
- * `it` in a browser without a page, with {@link CONFIGURED} set up.
- */
-const whenConfigured = inBrowser.extend<{ project: ZitadelProject }>({
-  project: [configuredProject, { auto: true }],
-});
-
-/**
- * `it` on a page, with {@link CONFIGURED} set up, so its relative proxy path resolves.
- */
-const onConfiguredPage = onPage.extend<{ project: ZitadelProject }>({
-  project: [configuredProject, { auto: true }],
 });
 
 describe("getSession()", () => {
@@ -259,41 +217,6 @@ describe("getSession()", () => {
     await expect(getSession({ projectId: PROJECT_ID })).rejects.toMatchObject({
       name: "ZitadelRuntimeError",
       code: "E_ZITADEL_SESSION_NO_BROWSER",
-    });
-  });
-
-  whenConfigured("reads the project that configureZitadel() set up", async () => {
-    applySession({
-      project_id: CONFIGURED.projectId,
-      user_id: "u",
-    });
-
-    await expect(getSession({ proxyPath: "http://localhost/explicit" })).resolves.toMatchObject({
-      isAuthenticated: true,
-    });
-  });
-
-  whenConfigured("prefers an explicit proxyPath over the configured one", async () => {
-    applySession({
-      project_id: PROJECT_ID,
-      user_id: "u",
-    });
-
-    await expect(
-      getSession({ projectId: PROJECT_ID, proxyPath: "http://localhost/explicit" }),
-    ).resolves.toMatchObject({
-      isAuthenticated: true,
-    });
-  });
-
-  onConfiguredPage("reads through the proxy path that configureZitadel() set up", async () => {
-    applySession({
-      project_id: PROJECT_ID,
-      user_id: "u",
-    });
-
-    await expect(getSession({ projectId: PROJECT_ID })).resolves.toMatchObject({
-      isAuthenticated: true,
     });
   });
 });

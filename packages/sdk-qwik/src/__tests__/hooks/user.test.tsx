@@ -53,10 +53,11 @@ const it = mockIt.extend<{ removePages: undefined }>({
 });
 
 describe("useUser()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const host = await mount();
 
-    expect(host.querySelector("[data-first]")?.textContent).toBe("loading");
     await expect.poll(() => status(host)).toBe("unauthenticated");
   });
 

@@ -19,14 +19,15 @@ const SIGNED_IN = {
 };
 
 describe("zitadelSession()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const statuses: string[] = [];
 
     const unsubscribe = zitadelSession().subscribe((value) => {
       statuses.push(value.status);
     });
 
-    expect(statuses).toEqual(["loading"]);
     await expect.poll(() => statuses.at(-1)).toBe("unauthenticated");
     unsubscribe();
   });

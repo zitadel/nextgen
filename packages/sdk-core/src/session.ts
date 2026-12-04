@@ -9,12 +9,14 @@
  */
 export * from "./session-read.js";
 export {
+  createSessionStore,
   sessionStore,
   type ZitadelSessionError,
   type ZitadelSessionErrorCode,
   type ZitadelSessionSnapshot,
   type ZitadelSessionStatus,
   type ZitadelSessionStore,
+  type ZitadelSessionStoreSource,
   type ZitadelUserSnapshot,
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";

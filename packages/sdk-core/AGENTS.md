@@ -35,17 +35,20 @@ project configuration from `@zitadel/sdk-core/config`.
 
 ## Adding a store
 
-A store is one shared browser read, like `sessionStore`: one atom in `src/hooks/<name>-store.ts`, kept
-for the life of the page.
+A store is one shared browser read, like `sessionStore`: a `create<Name>Store()` factory in
+`src/hooks/<name>-store.ts`, and the page's one store built from it, kept for the life of the page.
 
-- **Hold one atom per page,** read on the first subscribe, `settled()` or `refresh()` and never reset;
-  never key, reference-count or time a store by hand.
-- **Take no arguments.** The project and proxy path come from `configureZitadel()` only.
-- **Export the store and its types from `src/session.ts`.**
+- **Keep a store's state inside its factory,** read on the first subscribe, `settled()` or `refresh()`
+  and never reset; never key, reference-count or time a store by hand.
+- **Give the page's store function no arguments.** It builds its store from `configureZitadel()` and
+  `document`; only the `@internal` factory takes them.
+- **Export the store, its factory and its types from `src/session.ts`.**
 - **Keep the read from rejecting:** run everything that can throw inside its `try`, and publish a
   failure through a helper that keeps the last answer.
-- **Arrange a test's answer with `applySession(...)` and `refresh()`,** never by resetting the store,
-  and give each test file one configured project, since `configureZitadel()` is write-once.
+- **Give each sdk-core store test a store of its own** from the factory, with its own `EventTarget`,
+  so no test depends on another's answer.
+- **Arrange an SDK test's answer with `applySession(...)` and `refresh()`,** never by resetting the
+  store, and give each test file one configured project, since `configureZitadel()` is write-once.
 
 Known limits of every resource hook, from
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):

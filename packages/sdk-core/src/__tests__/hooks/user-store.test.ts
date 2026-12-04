@@ -3,65 +3,83 @@ import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, describe, expect, vi } from "vitest";
 
-import { sessionStore, userStore, type ZitadelUserSnapshot } from "../../session.js";
+import {
+  createSessionStore,
+  createUserStore,
+  userStore,
+  type ZitadelSessionStore,
+  type ZitadelUserSnapshot,
+  type ZitadelUserStore,
+} from "../../session.js";
 
-const PROJECT_ID = "user-proj";
-
-configureZitadel({ projectId: PROJECT_ID });
+const PROJECT = configureZitadel({ projectId: "user-proj" });
 
 const BOB = {
-  project_id: PROJECT_ID,
+  project_id: "user-proj",
   user_id: "user-1",
   user: { user_id: "user-1", display: "Bob" },
 };
 
+/**
+ * `it` with a session store of the test's own and its user view, so a test starts with no answer
+ * whatever the others did.
+ */
+const test = it.extend<{ session: ZitadelSessionStore; user: ZitadelUserStore }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  session: async ({}, use) => {
+    await use(createSessionStore({ config: () => PROJECT, events: new EventTarget() }));
+  },
+  user: async ({ session }, use) => {
+    await use(createUserStore(session));
+  },
+});
+
 describe("userStore()", () => {
+  it("returns the same store to every caller", () => {
+    expect(userStore()).toBe(userStore());
+  });
+});
+
+describe("createUserStore()", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("hands the same loading snapshot to a hydrating render as it holds before any read", () => {
-    const store = userStore();
-
-    expect(store.getServerSnapshot()).toBe(store.getSnapshot());
+  test("hands the same loading snapshot to a hydrating render as it holds before any read", ({
+    user,
+  }) => {
+    expect(user.getServerSnapshot()).toBe(user.getSnapshot());
   });
 
-  it("starts at loading, then publishes the signed-out answer to the first subscriber", async () => {
+  test("starts at loading, then publishes the signed-out answer to the first subscriber", async ({
+    user,
+  }) => {
     applySession(null);
-    const store = userStore();
     const seen: string[] = [];
-    const unsubscribe = store.subscribe((snapshot) => {
+    const unsubscribe = user.subscribe((snapshot) => {
       seen.push(snapshot.status);
     });
 
-    await store.settled();
+    await user.settled();
     unsubscribe();
 
-    expect(store.getServerSnapshot().status).toBe("loading");
-    expect(seen).toContain("unauthenticated");
+    expect(seen).toEqual(["loading", "unauthenticated"]);
   });
 
-  it("returns the same store to every caller", () => {
-    expect(userStore()).toBe(userStore());
-  });
-
-  it("publishes the signed-in user from the session's answer", async () => {
+  test("publishes the signed-in user from the session's answer", async ({ user }) => {
     applySession(BOB);
-    const store = userStore();
-    const unsubscribe = store.subscribe(() => {});
+    const unsubscribe = user.subscribe(() => {});
 
-    const snapshot = await store.refresh();
+    const snapshot = await user.refresh();
     unsubscribe();
 
     expect(snapshot.user).toMatchObject({ userId: "user-1", display: "Bob" });
   });
 
-  it("shares one session read with the session store", async () => {
+  test("shares one session read with the session store", async ({ session, user }) => {
     applySession(BOB);
-    const session = sessionStore();
     const unsubscribe = session.subscribe(() => {});
     await session.refresh();
-    const user = userStore();
 
     const snapshot = await user.refresh();
     unsubscribe();
@@ -69,85 +87,86 @@ describe("userStore()", () => {
     expect(snapshot.user).toBe(session.getSnapshot().session);
   });
 
-  it("follows a refresh of the session", async () => {
+  test("follows a refresh of the session", async ({ user }) => {
     applySession(null);
-    const store = userStore();
     const seen: string[] = [];
-    const unsubscribe = store.subscribe((snapshot) => {
+    const unsubscribe = user.subscribe((snapshot) => {
       seen.push(snapshot.status);
     });
-    await store.settled();
+    await user.settled();
 
     applySession(BOB);
-    await store.refresh();
+    await user.refresh();
     unsubscribe();
 
     expect(seen.at(-1)).toBe("authenticated");
   });
 
-  it("a user hook that remounts reads a sign-out it missed", async () => {
+  test("a user hook that remounts reads a sign-out it missed", async ({ session, user }) => {
     applySession(BOB);
-    const session = sessionStore().subscribe(() => {});
-    const first = userStore().subscribe(() => {});
-    await sessionStore().refresh();
+    const kept = session.subscribe(() => {});
+    const first = user.subscribe(() => {});
+    await session.refresh();
     first();
     applySession(null);
-    await sessionStore().refresh();
+    await session.refresh();
 
-    const seen = userStore().getSnapshot();
-    session();
+    const seen = user.getSnapshot();
+    kept();
 
     expect(seen.user).toBeNull();
   });
 
-  it("a settled user view reflects a sign-out made after it was read", async () => {
+  test("a settled user view reflects a sign-out made after it was read", async ({
+    session,
+    user,
+  }) => {
     applySession(BOB);
-    const store = userStore();
-    const before = await store.refresh();
+    const before = await user.refresh();
     expect(before.user).toMatchObject({ userId: "user-1", display: "Bob" });
 
     applySession(null);
-    await sessionStore().refresh();
-    const snapshot = await store.settled();
+    await session.refresh();
+    const snapshot = await user.settled();
 
     expect(snapshot.user).toBeNull();
   });
 
-  it("reads nothing when its snapshot is taken", async ({ mock }) => {
+  test("reads nothing when its snapshot is taken", async ({ user, mock }) => {
     applySession(BOB);
     mock.refuseNextSessionRead(502, { error: "boom" });
-    const store = userStore();
 
-    store.getSnapshot();
-    const snapshot = await store.refresh();
+    user.getSnapshot();
+    const snapshot = await user.refresh();
 
     expect(snapshot.error?.code).toBe("session.read_failed");
   });
 
-  it("keeps the refreshing flag set while a session read started after the first answer is pending", async () => {
+  test("keeps the refreshing flag set while a session read started after the first answer is pending", async ({
+    session,
+    user,
+  }) => {
     applySession(BOB);
-    const user = userStore();
     const unsubscribe = user.subscribe(() => {});
     await user.settled();
 
     applySession(null);
-    const pending = sessionStore().refresh();
+    const pending = session.refresh();
 
     expect(user.getSnapshot().isRefreshing).toBe(true);
     await pending;
     unsubscribe();
   });
 
-  it("hands a new subscriber the current snapshot at once", async () => {
-    const store = userStore();
-    await store.settled();
+  test("hands a new subscriber the current snapshot at once", async ({ user }) => {
+    await user.settled();
     const seen: { first?: ZitadelUserSnapshot } = {};
 
-    const unsubscribe = store.subscribe((snapshot) => {
+    const unsubscribe = user.subscribe((snapshot) => {
       seen.first ??= snapshot;
     });
     unsubscribe();
 
-    expect(seen.first).toBe(store.getSnapshot());
+    expect(seen.first).toBe(user.getSnapshot());
   });
 });
