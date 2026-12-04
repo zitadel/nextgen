@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEVICE_ID_STORAGE_KEY, MIXPANEL_ENDPOINT, postToMixpanel } from "./mixpanel";
+import {
+  DEVICE_ID_STORAGE_KEY,
+  DEVICE_USER_STORAGE_KEY,
+  MIXPANEL_ENDPOINT,
+  postToMixpanel,
+} from "./mixpanel";
 
 const fetchMock = vi.fn<typeof fetch>(async () => new Response());
 
@@ -79,6 +84,35 @@ describe("postToMixpanel", () => {
     expect(properties.distinct_id).toBe("abc123");
     expect(properties.$device_id).toBe(localStorage.getItem(DEVICE_ID_STORAGE_KEY));
     expect(properties).not.toHaveProperty("user_hash");
+  });
+
+  it("keeps the browser's id from the sign-in page into the session", () => {
+    postToMixpanel("development", "viewed_page", { page: "/login" });
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "ada" });
+    postToMixpanel("development", "viewed_page", { page: "/teams", user_hash: "ada" });
+
+    expect(sentEvent(1).properties.$device_id).toBe(sentEvent(0).properties.$device_id);
+    expect(sentEvent(2).properties.$device_id).toBe(sentEvent(0).properties.$device_id);
+    expect(localStorage.getItem(DEVICE_USER_STORAGE_KEY)).toBe("ada");
+  });
+
+  it("mints a new id for the browser once the person signs out", () => {
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "ada" });
+    postToMixpanel("development", "viewed_page", { page: "/login" });
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "grace" });
+
+    const [ada, signedOut, grace] = [0, 1, 2].map((call) => sentEvent(call).properties);
+    expect(signedOut?.$device_id).not.toBe(ada?.$device_id);
+    // The next person's sign-in page is theirs, not the last person's.
+    expect(grace?.$device_id).toBe(signedOut?.$device_id);
+  });
+
+  it("mints a new id for the browser when another person is signed in", () => {
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "ada" });
+    postToMixpanel("development", "viewed_page", { page: "/users", user_hash: "grace" });
+
+    expect(sentEvent(1).properties.$device_id).not.toBe(sentEvent(0).properties.$device_id);
+    expect(localStorage.getItem(DEVICE_USER_STORAGE_KEY)).toBe("grace");
   });
 
   it("never throws: not without storage, and not when the request fails", () => {

@@ -6,7 +6,7 @@ This is the list of questions the CLI's events answer, and how to build each one
 
 - **Source.** Every event carries `surface` (`cli`, `console`, `website`, `docs`, `server`). Console and CLI events go to the same Mixpanel project, so any report can be filtered or split by `surface`. The console sends `viewed_page` only (#2233): which pages are opened, by route pattern in `page`. Every other number here comes from `surface = cli`.
 - **Environment.** Add the filter `environment = production` to every report on the production project. Runs from CI or from a source checkout are `development`.
-- **A person.** One install is one person: `distinct_id` is the install's random id. From the console it is the browser's random id. The same human on two machines is two installs. A signed-in CLI run and a signed-in console session carry the same `user_hash`, which Mixpanel holds as `$user_id` (ADR 096), which joins the two.
+- **A person.** Without a sign-in, one install is one person: `distinct_id` is the install's random id, and from the console the browser's. The same human on two machines is then two people. A signed-in CLI run and a signed-in console session are keyed by the same `user_hash`, which Mixpanel holds as `$user_id` and `distinct_id` (ADR 096). Mixpanel joins an install or a browser to the person it signed in as, so one person signed in on two machines counts once. "Unique users" below is therefore people where they signed in and installs where they did not.
 - **People or agents.** `is_agent` says the CLI ran inside a coding agent and `host_agent` says which one (`claude_code`, `cursor`, `codex`, `vscode`, `unknown`). It says where the CLI ran, not who typed the command.
 - **Installed.** There is no install event. An install is its first `cli_command_started`. The Users tab counts them too, one card per install.
 - **Up and running.** A successful `deploy`: `cli_command_completed` with `command = deploy`, `dry_run = false` and `status = ok`. A dry run and a deploy the person declined (`status = skipped`) also send `cli_command_completed`, so every deploy step below carries those two filters. A failed deploy is `cli_command_failed`, so it never counts.
@@ -42,8 +42,8 @@ All funnels but F5 count unique users, use a 30-day window, and read the median 
 
 | # | Chart | Event | Measure | Split by |
 | --- | --- | --- | --- | --- |
-| C1 | Active installs | `cli_command_started` | unique users | `is_agent` |
-| C2 | Active installs by agent | `cli_command_started` | unique users | `host_agent` |
+| C1 | Active users | `cli_command_started` | unique users | `is_agent` |
+| C2 | Active users by agent | `cli_command_started` | unique users | `host_agent` |
 | C3 | Onboardings completed by framework | `flow_completed` (`flow = onboarding`) | unique users | `framework` |
 | C4 | Password-first or passkey-first | `flow_completed` (`flow = onboarding`) | unique users | `preset` |
 | C5 | Local or remote server | `flow_completed` (`flow = onboarding`) | unique users | `server_type` |

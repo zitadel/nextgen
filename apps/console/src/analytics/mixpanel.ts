@@ -32,8 +32,11 @@ const PROJECT_TOKENS = {
 /** Holds the browser's random id, written only when an event is sent. */
 export const DEVICE_ID_STORAGE_KEY = "zitadel.console.analytics-id";
 
-/** Kept for the page when storage is unavailable, so one visit is still one visitor. */
-let fallbackDeviceId: string | undefined;
+/** Holds the hash of the person the browser's id was last sent with. */
+export const DEVICE_USER_STORAGE_KEY = "zitadel.console.analytics-user";
+
+/** What storage would hold, kept for the page when storage is unavailable. */
+const fallback: { id?: string; user?: string } = {};
 
 /**
  * A random id as 32 hex characters. Not `crypto.randomUUID`, which a browser
@@ -45,16 +48,27 @@ function randomId(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function deviceId(): string {
+/**
+ * The browser's id for an event of `user`, the hash of who is signed in.
+ * Mixpanel ties an id to the first person it arrives with, for good, so the
+ * id is replaced once that person signs out or another signs in: what the
+ * next person does in this browser is not counted as the last one's.
+ */
+function deviceId(user: string | undefined): string {
   try {
-    const stored = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-    if (stored) return stored;
-    const minted = randomId();
-    localStorage.setItem(DEVICE_ID_STORAGE_KEY, minted);
-    return minted;
+    const linked = localStorage.getItem(DEVICE_USER_STORAGE_KEY) ?? undefined;
+    let id = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (!id || (linked && linked !== user)) {
+      id = randomId();
+      localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+      localStorage.removeItem(DEVICE_USER_STORAGE_KEY);
+    }
+    if (user) localStorage.setItem(DEVICE_USER_STORAGE_KEY, user);
+    return id;
   } catch {
-    fallbackDeviceId ??= randomId();
-    return fallbackDeviceId;
+    if (!fallback.id || (fallback.user && fallback.user !== user)) fallback.id = randomId();
+    fallback.user = user;
+    return fallback.id;
   }
 }
 
@@ -68,10 +82,11 @@ function deviceId(): string {
 export function postToMixpanel(
   project: keyof typeof PROJECT_TOKENS,
   event: string,
-  { user_hash: user, ...properties }: AnalyticsProperties,
+  { user_hash, ...properties }: AnalyticsProperties,
 ): void {
   try {
-    const device = deviceId();
+    const user = typeof user_hash === "string" && user_hash ? user_hash : undefined;
+    const device = deviceId(user);
     const payload = {
       event,
       properties: {

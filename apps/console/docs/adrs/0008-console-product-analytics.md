@@ -88,8 +88,10 @@ dropped: analytics never changes what the console does.
 
 ### 4. A random id per browser, and a hash of the person signed in
 
-The sender keeps one random id in the browser's local storage, written the
-first time it sends, and sends it as `$device_id`. No location is derived
+The sender keeps a random id in the browser's local storage, written the
+first time it sends, and sends it as `$device_id`. Beside it, it keeps the
+hash of the person the id was last sent with, and replaces the id once that
+person signs out or another signs in. No location is derived
 from the request's address (`ip=0`), and the request carries no `Referer`.
 Chromium still names the console's origin in the `Origin` header of the
 POST, which reaches the proxy; no event property holds it. Mixpanel stores the request's
@@ -106,9 +108,10 @@ self-hosted servers too; the server's off switch stops it with everything
 else.
 
 Mixpanel joins a browser's id to the person the first time one event
-carries both. It then counts that browser's other events as that person's
-too: the ones from before the sign-in, such as the sign-in page, and the
-ones after a sign-out. The hash is not keyed, so someone who knows a user
+carries both, for good. It then counts that id's other events as that
+person's too: the ones from before the sign-in, such as the sign-in page.
+What follows a sign-out carries a new id, so the next person in the same
+browser is not counted as the last one. The hash is not keyed, so someone who knows a user
 id can compute it.
 
 ## Consequences
