@@ -81,7 +81,9 @@ func exec(c *pgx.Conn, q string) error {
 // serverMs returns service latency of the last statement on this connection.
 func serverMs(c *pgx.Conn) float64 {
 	var s string
-	if err := c.QueryRow(ctx, "SELECT service_latency::STRING FROM [SHOW LAST QUERY STATISTICS RETURNING service_latency]", pgx.QueryExecModeSimpleProtocol).Scan(&s); err != nil {
+	// v26.2 rejects SHOW LAST QUERY STATISTICS as a statement source
+	// ([SHOW ...] in FROM), so run it directly.
+	if err := c.QueryRow(ctx, "SHOW LAST QUERY STATISTICS RETURNING service_latency", pgx.QueryExecModeSimpleProtocol).Scan(&s); err != nil {
 		return -1
 	}
 	d, err := time.ParseDuration(strings.Replace(s, ":", "h", 1)) // fallback below
