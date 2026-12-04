@@ -44,6 +44,7 @@ import type {
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
+import { pinRelease, RELEASE_HEADER } from "@zitadel/api/runtime/release";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
@@ -59,12 +60,6 @@ const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
-/**
- * The header a flow start pins a release with, and every flow response names
- * the release that serves the flow in.
- */
-const RELEASE_HEADER = "X-Zitadel-Release";
-
 /** A flow response, and the release its `X-Zitadel-Release` says served it. */
 export interface ServedFlow {
   readonly wire: CreateFlow201;
@@ -72,36 +67,19 @@ export interface ServedFlow {
 }
 
 /**
- * Starts a flow. `release` pins it to the release the bundle was built
- * against, sent as given: the server decides whether it serves it, and
- * serves the newest release otherwise. A blank pin pins nothing, and one no
- * header can carry is dropped with a warning rather than failing the start.
+ * Starts a flow. A client from a project handle that carries a `release`
+ * pins it already; `release` pins a flow whose handle carries none, through
+ * the same rules (`pinRelease`).
  */
 export async function startFlow(
   client: ZitadelClient,
   input: CreateFlowBody,
   release?: string,
 ): Promise<ServedFlow> {
-  const pin = carriedPin(release);
-  const init =
-    pin === undefined ? apiRequestInit : { ...apiRequestInit, headers: { [RELEASE_HEADER]: pin } };
+  const headers = new Headers();
+  pinRelease(headers, release);
+  const init = headers.has(RELEASE_HEADER) ? { ...apiRequestInit, headers } : apiRequestInit;
   return served(client, (reading) => createFlow(reading, input, init));
-}
-
-/** The pin as a header can carry it, or `undefined` for none. */
-function carriedPin(release: string | undefined): string | undefined {
-  if (release === undefined || release.trim() === "") {
-    return undefined;
-  }
-  try {
-    new Headers([[RELEASE_HEADER, release]]);
-    return release;
-  } catch {
-    console.warn(
-      "[zitadel-login] the release pin is not a valid header value; starting the flow unpinned.",
-    );
-    return undefined;
-  }
 }
 
 /** Reads the current step of a flow being resumed, and the release that serves it. */

@@ -6974,7 +6974,7 @@
               }
             }
           ],
-          "description": "Starts a flow. `release` pins it to the release the bundle was built\nagainst, sent as given: the server decides whether it serves it, and\nserves the newest release otherwise. A blank pin pins nothing, and one no\nheader can carry is dropped with a warning rather than failing the start."
+          "description": "Starts a flow. A client from a project handle that carries a `release`\npins it already; `release` pins a flow whose handle carries none, through\nthe same rules (`pinRelease`)."
         },
         {
           "kind": "function",

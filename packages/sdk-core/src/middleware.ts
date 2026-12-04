@@ -12,6 +12,7 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
+import { pinRelease } from "@zitadel/api/runtime/release";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -257,11 +258,6 @@ export function requiresProjectSecret(
 }
 
 /**
- * The header that pins a flow start to the release the app was built against.
- */
-const RELEASE_HEADER = "x-zitadel-release";
-
-/**
  * Pins a proxied flow start to the release this deployment of the app was built against, when the
  * browser sent no pin of its own.
  *
@@ -290,21 +286,8 @@ export function pinFlowStart(
   headers: Headers,
   release: string | undefined,
 ): void {
-  if (
-    release === undefined ||
-    release.trim() === "" ||
-    method.toUpperCase() !== "POST" ||
-    operationPath(pathname) !== "/flows" ||
-    headers.has(RELEASE_HEADER)
-  ) {
-    return;
-  }
-  try {
-    headers.set(RELEASE_HEADER, release);
-  } catch {
-    console.warn(
-      "[zitadel] The release is not a valid header value, so this flow start goes unpinned.",
-    );
+  if (method.toUpperCase() === "POST" && operationPath(pathname) === "/flows") {
+    pinRelease(headers, release);
   }
 }
 

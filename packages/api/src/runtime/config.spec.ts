@@ -138,3 +138,73 @@ describe("getApi", () => {
     expect(authorizations).toEqual([undefined]);
   });
 });
+
+/** A local server that answers `{}` and records each request's path and `X-Zitadel-Release`. */
+async function pins(): Promise<{ base: string; sent: { path: string; pin?: string }[] }> {
+  const sent: { path: string; pin?: string }[] = [];
+  const server = createServer((req, res) => {
+    const pin = req.headers["x-zitadel-release"];
+    sent.push({ path: (req.url ?? "").split("?")[0] ?? "", ...(pin ? { pin: String(pin) } : {}) });
+    res.setHeader("content-type", "application/json");
+    res.end("{}");
+  });
+  servers.push(server);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, sent };
+}
+
+describe("getApi of a handle that pins a release", () => {
+  /** A handle on a local server, pinning `release`. */
+  const pinned = (base: string, release: string) => ({
+    proxyPath: `${base}/__nextgen`,
+    projectId: "proj_pin",
+    release,
+  });
+
+  test("pins the flow start, and no other call", async () => {
+    const { base, sent } = await pins();
+    const api = getApi(pinned(base, "rel_build"));
+
+    await api.createFlow({ project_id: "proj_pin", purpose: "login" });
+    await api.getFlowStep("flow_1");
+    await api.getLive();
+
+    expect(sent).toEqual([
+      { path: "/__nextgen/api/v1/flows", pin: "rel_build" },
+      { path: "/__nextgen/api/v1/flows/flow_1" },
+      { path: "/__nextgen/api/v1/livez" },
+    ]);
+  });
+
+  test("keeps a pin the caller sends", async () => {
+    const { base, sent } = await pins();
+
+    await getApi(pinned(base, "rel_build")).createFlow(
+      { project_id: "proj_pin", purpose: "login" },
+      { headers: { "X-Zitadel-Release": "rel_caller" } },
+    );
+
+    expect(sent[0]?.pin).toBe("rel_caller");
+  });
+
+  test("pins nothing for a blank release", async () => {
+    const { base, sent } = await pins();
+
+    await getApi(pinned(base, "   ")).createFlow({ project_id: "proj_pin", purpose: "login" });
+
+    expect(sent[0]).not.toHaveProperty("pin");
+  });
+
+  test("starts the flow unpinned, with a warning, for a release no header can carry", async () => {
+    const { base, sent } = await pins();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await getApi(pinned(base, "rel_1\nInjected: yes")).createFlow({
+      project_id: "proj_pin",
+      purpose: "login",
+    });
+
+    expect(sent[0]).not.toHaveProperty("pin");
+    expect(warn).toHaveBeenCalledOnce();
+  });
+});

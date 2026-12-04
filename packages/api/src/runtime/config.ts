@@ -1,6 +1,7 @@
 import { createZitadelApi, type ZitadelApi } from "./api-factory";
 import { DEFAULT_PROXY_PATH } from "./base-url";
 import { ZitadelClient } from "./client";
+import { pinRelease, startsFlow } from "./release";
 
 /**
  * Input options for {@link configureZitadel}.
@@ -162,8 +163,10 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
 /**
  * Returns the {@link ZitadelClient} for the given project: its proxy path as
  * the base URL and its publishable key (when the handle carries one) as the
- * bearer, the ADR 036 public-plane credential. Cached per project handle —
- * safe to call multiple times.
+ * bearer, the ADR 036 public-plane credential. A handle that carries a
+ * `release` pins every flow start (`createFlow`) to it, and no other call,
+ * unless the caller sends an `X-Zitadel-Release` of its own. Cached per
+ * project handle — safe to call multiple times.
  *
  * Call the generated operations with it to bundle only those you use:
  *
@@ -175,13 +178,31 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
 export function getClient(project: ZitadelProject): ZitadelClient {
   let client = clientCache.get(project);
   if (!client) {
+    const release = project.release;
     client = new ZitadelClient({
       baseUrl: project.proxyPath,
       token: project.publishableKey,
+      ...(release?.trim() ? { fetch: pinningFetch(release) } : {}),
     });
     clientCache.set(project, client);
   }
   return client;
+}
+
+/**
+ * The `fetch` a pinned project's client sends through: the runtime's own, with
+ * `release` added to each flow start.
+ */
+function pinningFetch(release: string): typeof fetch {
+  return (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!startsFlow(init?.method ?? "GET", new URL(url, "http://base.invalid").pathname)) {
+      return fetch(input, init);
+    }
+    const headers = new Headers(init?.headers);
+    pinRelease(headers, release);
+    return fetch(input, { ...init, headers });
+  };
 }
 
 /**
