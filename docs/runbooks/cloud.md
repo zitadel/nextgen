@@ -659,8 +659,16 @@ Before step 3, confirm the re-wrap finished. Each function instance re-wraps
 once when it starts, keeps serving when that fails, and its
 `master key migration done` line covers only its own scan; an instance of the
 previous deployment, still encrypting with the old key, can wrap a project key
-after it. So once the new deployment serves all traffic, redeploy it once more
-and go on only when that deployment's runtime logs show
+after it, and so can a request that reaches an old deployment by its own URL.
+So once the new deployment serves all traffic, stop the old ones from running:
+check that Deployment Protection covers their generated URLs (Standard
+Protection does; a legacy scope can leave past production deployments open) or
+remove them with `vercel remove <old-deployment-url>`, exclude them from Skew
+Protection, and let their in-flight requests finish. Removing one also removes
+it as an Instant Rollback target, which knows only the old key and could not
+read the re-wrapped project keys anyway
+([Vercel](https://vercel.com/kb/guide/how-to-stop-traffic-to-an-old-deployment-on-vercel)).
+Then redeploy once more and go on only when that deployment's runtime logs show
 `master key migration done rewrapped=0` and no
 `error during master key migration`. Redeploying without the previous key
 before then leaves the keys it did not re-wrap unreadable.
