@@ -695,13 +695,12 @@ takes an access token the platform project's issuer signed for a person
   project: `publishApplication` takes a project secret, and the platform
   project hands none out. Public clients for applications are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **A grant that outlives its session.** A session lasts a day by default
-  and using it does not extend it, so a connected agent asks the person to
-  sign in again every day. A client the project vouches for could keep its
-  grant longer; none can be named yet.
-- **Revoking a refresh token** (RFC 7009): a client cannot end its own
-  grant at the token endpoint; the person ends it by revoking their
-  consent.
+- ~~**A grant that outlives its session.**~~ and ~~**Revoking a refresh
+  token** (RFC 7009)~~: built since, by the amendment of 2026-12-03 to
+  [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
+  A grant lasts 30 days idle and 90 at most, a client revokes it at the
+  issuer's `revocation_endpoint`, and an administrator ends a person's
+  grants with `revokeUserConsents`.
 
 MCP needs none of OpenID Connect.
 

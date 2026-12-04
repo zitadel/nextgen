@@ -25,6 +25,18 @@ type ConsentService interface {
 	// person, a first-party client's that never asked for consent included
 	// (ADR 082, amendment of 2026-12-03). A person with none is no error.
 	RevokeAllMine(ctx context.Context, input RevokeAllMyConsentsInput) error
+	// RevokeAllOfUser does what RevokeAllMine does, for an administrator who
+	// ends another person's grants (ADR 082, amendment of 2026-12-03). The
+	// caller has checked that they may; the event names the reason
+	// admin_revoked.
+	RevokeAllOfUser(ctx context.Context, input RevokeAllUserConsentsInput) error
+}
+
+// RevokeAllUserConsentsInput names the person whose grants an administrator
+// ends.
+type RevokeAllUserConsentsInput struct {
+	ProjectID string
+	UserID    string
 }
 
 // RevokeAllMyConsentsInput names the person.
@@ -149,8 +161,21 @@ func (s *consentService) RevokeAllMine(ctx context.Context, input RevokeAllMyCon
 	ctx, end := startSpan(ctx, "ConsentService.RevokeAllMine")
 	defer end(&err)
 
-	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		return endUserGrants(ctx, tx.Statements(), input.ProjectID, input.UserID, domain.AuthTokenRevokedReasonAppsDisconnected)
+	return s.endAllGrants(ctx, input.ProjectID, input.UserID, domain.AuthTokenRevokedReasonAppsDisconnected)
+}
+
+// RevokeAllOfUser implements [ConsentService].
+func (s *consentService) RevokeAllOfUser(ctx context.Context, input RevokeAllUserConsentsInput) (err error) {
+	ctx, end := startSpan(ctx, "ConsentService.RevokeAllOfUser")
+	defer end(&err)
+
+	return s.endAllGrants(ctx, input.ProjectID, input.UserID, domain.AuthTokenRevokedReasonAdminRevoked)
+}
+
+// endAllGrants runs endUserGrants in a transaction of its own.
+func (s *consentService) endAllGrants(ctx context.Context, projectID, userID, reason string) error {
+	err := s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return endUserGrants(ctx, tx.Statements(), projectID, userID, reason)
 	})
 	if err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {

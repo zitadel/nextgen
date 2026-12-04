@@ -114,6 +114,7 @@ const (
 	RevokeMySessionOperation                 OperationName = "RevokeMySession"
 	RevokeReleaseOperation                   OperationName = "RevokeRelease"
 	RevokeSessionOperation                   OperationName = "RevokeSession"
+	RevokeUserConsentsOperation              OperationName = "RevokeUserConsents"
 	RollbackDeploymentOperation              OperationName = "RollbackDeployment"
 	RotateApplicationClientSecretOperation   OperationName = "RotateApplicationClientSecret"
 	SearchOperation                          OperationName = "Search"

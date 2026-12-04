@@ -23,10 +23,12 @@ const maxClientIDLength = 255
 // UUID, 40 characters.
 const maxDeploymentIDLength = 64
 
-// RefreshStore reads and renews the refresh tokens of a project's grants.
+// RefreshStore reads, renews and revokes the refresh tokens of a project's
+// grants.
 type RefreshStore interface {
 	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
 	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
+	Revoke(ctx context.Context, token *domain.RefreshToken) error
 }
 
 // VerifyClient finds the client of a token request and authenticates it: a
@@ -38,7 +40,8 @@ type RefreshStore interface {
 func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCredentials]) (_ op.Client, err error) {
 	// The library authenticates the client of every endpoint it serves with
 	// one; the others are not served yet and answer as before.
-	if !strings.HasSuffix(r.URL.Path, TokenPath) {
+	revoking := strings.HasSuffix(r.URL.Path, RevokePath)
+	if !revoking && !strings.HasSuffix(r.URL.Path, TokenPath) {
 		return s.UnimplementedServer.VerifyClient(ctx, r)
 	}
 	defer func() { keepError(ctx, err) }()
@@ -81,7 +84,24 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		deploymentID string
 		refreshing   *domain.RefreshToken
 	)
-	switch oidc.GrantType(r.Form.Get("grant_type")) {
+	grantType := oidc.GrantType(r.Form.Get("grant_type"))
+	if revoking {
+		// A revocation names no grant type. Its token names the deployment
+		// as a refresh's does; a token that is no refresh token of the
+		// project revokes nothing, and the client is not looked up for it,
+		// as at the token endpoint (Revocation).
+		refreshing, deploymentID, err = s.revokedDeployment(ctx, projectID, platform, r.Form.Get("token"))
+		if err != nil {
+			return nil, err
+		}
+		if refreshing == nil {
+			c := newClient(r.Data.ClientID, domain.ApplicationClientDocument{})
+			c.projectID = projectID
+			return c, nil
+		}
+		grantType = ""
+	}
+	switch grantType {
 	case oidc.GrantTypeCode:
 		// The code names the deployment that served its authorization
 		// request (domain.NewAuthCode). Text no dialect stores, or longer
@@ -210,6 +230,40 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 	case !settings.Enabled:
 		return nil, "", oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").
 			WithParent(errors.New("the authorization server is off at the grant's issuer"))
+	}
+	return token, settings.DeploymentID, nil
+}
+
+// revokedDeployment opens the token of a revocation and finds the deployment
+// that serves its client, as refreshDeployment does for a refresh. Text that
+// is no refresh token of the project is no token and no error: RFC 7009
+// §2.2 answers it as revoked. An issuer whose authorization server is off
+// by now still lets the client revoke: the client is then looked up with no
+// deployment, which finds a registered client or one with a document, and
+// refuses a declared one.
+func (s opServer) revokedDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
+	if sealed == "" || s.refreshTokens == nil {
+		return nil, "", nil
+	}
+	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
+	if errors.Is(err, domain.ErrRefreshTokenInvalid()) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", refreshError(err)
+	}
+	issuerURL, err := url.Parse(token.Issuer)
+	if err != nil {
+		return nil, "", oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
+	}
+	settings, err := s.settings.Get(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	switch {
+	case errors.Is(err, domain.ErrUnavailable()):
+		return nil, "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	case err != nil:
+		return nil, "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	case !settings.Enabled:
+		return token, "", nil
 	}
 	return token, settings.DeploymentID, nil
 }
