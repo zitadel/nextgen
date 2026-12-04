@@ -67,9 +67,9 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
-framework's event or context, which is synchronous. `sdk-next` is the
-exception: `auth()` reads the request from Next.js's async context, takes no
-request and is `async`, so it keeps the name it has always had.
+framework's event or context, which is synchronous. `sdk-next` differs in
+signature only: `getAuth()` reads the request from Next.js's async context,
+takes no request and is `async`.
 
 In five SDKs the handler is exported from `./server`. `sdk-next` exports
 `zitadelMiddleware` and `createProxy` from `./middleware`, as its
@@ -204,9 +204,102 @@ Rules that follow:
   packages hold the case (`describeSharedConfigHelpers`, `describeClientEntry`),
   and each SDK calls it with the same lines, so a forked function with the shared
   name and types cannot pass.
-- **Session reading is standard.** Every UI SDK exports the same session names
-  (`sessionStore` and the `ZitadelSession*` types) and a hook named for its
-  framework, with no extras left to one SDK.
+- **Session reading is standard.** Every UI SDK and every widget entry exports
+  the same session names, and the hook of each framework is declared in its
+  `public-api.json`. See [Reading the session](#reading-the-session).
+
+## Reading the session
+
+Every UI SDK (`sdk-react`, `sdk-vue`, `sdk-svelte`, `sdk-solid`, `sdk-angular`, `sdk-qwik`) and every
+widget entry (`./components`) exports the same session names, so an app that reads the session in
+one framework reads it the same way in another. The required names are `sessionStore`,
+`ZitadelSessionResult`, `ZitadelSessionSnapshot`, `ZitadelSessionStatus`, `ZitadelSessionError`,
+`ZitadelSessionErrorCode`, `ZitadelSessionStore` and `ZitadelClientSession`.
+The shared read is `sessionStore` in `@zitadel/sdk-core/session`; each framework binds its reactivity to
+it and adds nothing of its own, so a fork of the read cannot pass the contract spec.
+
+Each SDK names its hook after its framework, and declares it in its `public-api.json` as `session` with
+the reason, which the contract spec checks against the export:
+
+| SDK | Hook | Reactive form of the snapshot fields |
+| --- | --- | --- |
+| `sdk-react` | `useSession` | plain fields, updated through `useSyncExternalStore` |
+| `sdk-vue` | `useSession` | refs typed read-only (`toRefs` of a `shallowReactive` state) |
+| `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result, with `refresh` also on the store |
+| `sdk-solid` | `createSession` | a Solid store read by property access, which must not be destructured |
+| `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
+| `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
+
+The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
+`sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
+re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
+re-exports `zitadelSession` from `sdk-svelte`, `sdk-solid-start` re-exports `createSession` from `sdk-solid`
+and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
+
+Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
+proxy path falls back to `/__nextgen`. It returns the snapshot's fields
+(`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
+`status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:
+on a server and during hydration every hook reports it and reads nothing, so the first client render
+matches the server markup. `error` means that no answer exists yet, with the code `session.no_project`
+(no project id is known, a misconfiguration) or `session.read_failed` (the server answered something other
+than a session or a signed-out answer); a later failed refresh keeps the last answer and reports `error`
+beside it. The result type is `ZitadelSessionResult` in every SDK, which in `sdk-react` was
+`ZitadelUseSessionResult` before this rename. `refresh` reads again and resolves with the snapshot of the
+newest read; an answer from a read that began earlier is never shown, and it never rejects. It reads the
+project that `configureZitadel()` set up in this browser page. In Qwik Router, a resumed page runs no
+module-scope code in the browser, so the app calls `configureZitadel()` inside a `useVisibleTask$` of the
+component that renders the hook, and the hook reads again once that call runs.
+Unsubscribing happens when the owner is destroyed.
+
+The store is one nanostores atom per page: the first subscriber, `settled()` or `refresh()` starts listening
+for the page events below and a read of `GET /sessions/me`, and every hook shares it. The answer is kept for
+the rest of the page's life, so a subscriber that comes later reuses it instead of asking again.
+`getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
+`settled()` resolves once no read runs, reading first when the store has no answer.
+
+Besides `refresh()`, the store reads again by itself in three cases. `configureZitadel()` dispatches `zitadel-configured` on
+`document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
+moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
+session, so a sign-out in place updates every hook. It does not read again on `zitadel-flow-complete`,
+because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
+signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
+completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
+A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
+never starts a read after the first one, and only `refresh()`, a sign-out or the configuration retries. A
+read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
+`session.read_failed`.
+
+Every session hook is one call of its framework's `bindResource` in `hooks/bind-resource.ts`, which has the
+same shape in every SDK, in this order: the guard (`requireHookContext`), the store lookup, the framework's state
+built from the `initial` snapshot, the subscription (an `update` callback and its `unsubscribe`), the `refresh`,
+the cleanup and the return. Only the framework primitive differs. React names it `useBindResource`, because the
+rules of hooks allow hook calls only in functions named `use…`. Qwik takes the resource's kind instead of the
+lookup function and looks the store up again inside its browser-only task and its `refresh`, because a QRL
+cannot capture a function.
+
+### Known limits
+
+- The first render of a client hook shows `loading` on the server and during hydration, and a cached answer
+  shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
+- The server renders `loading` and does not send the session to the browser, because there is no server
+  seeding yet.
+- A sign-in completed in place, without navigating, needs `refresh()` once the app has exchanged the
+  handoff, because the store does not read again on `zitadel-flow-complete`.
+
+## Reading the signed-in user
+
+Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+
+## Adding a resource
+
+A resource is a shared browser read that every UI SDK binds to a hook, like the session and the user. A new
+resource is these changes, and the contract spec fails until all of them are in:
+
+- the store, in `packages/sdk-core/src/hooks/<name>-store.ts`: a `create<Name>Store()` factory, and one store per page built from it, whose function takes no arguments;
+- its export, in `packages/sdk-core/src/session.ts`;
+- the hook in each of the six UI SDKs, one call of the SDK's `bindResource`, and its re-export from every widget entry;
+- the hook, declared under the resource word, on every `ui` and `widgets` entry of each SDK's `public-api.json`.
 
 ## Naming of types
 
@@ -268,8 +361,12 @@ These rules apply to every exported type, interface and class of every SDK,
 | `ZitadelRuntimeInput` | `ZitadelRuntimeOptions` (rule 4) |
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
-| `UseSessionResult`, `GetSessionOptions` | `ZitadelSessionResult`, `ZitadelGetSessionOptions` (rule 4) |
-| `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore`, `SessionStoreOptions` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
+| `UseSessionResult` | `ZitadelSessionResult`, the result of every session hook, named the same in every SDK |
+| `GetSessionOptions` as an export of `sdk-react` | not re-exported by any UI SDK; it is `ZitadelGetSessionOptions` in `@zitadel/sdk-core/session` (rule 4) |
+| `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
+| `SessionStoreOptions`, and the options of `sessionStore()` and of every session hook | none: the store and the hooks take no arguments and read the project from `configureZitadel()` |
+| `auth()` (`sdk-next`) | `getAuth()`, the name of every server read |
+| `getSession()` from `@zitadel/sdk-next/session` | `useSession()` and `sessionStore()` from `@zitadel/sdk-next/components`; the `session` entry keeps only the client-safe types |
 | `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps` of `sdk-angular`, which were the callback props of `sdk-core` | the inputs of each component only |
 | `@Input()` and `@Output()` in `sdk-angular`, peers `@angular/core` and `@angular/common` `>=17` | `input()` and `output()`, peers `>=19` |
 | the local `configureZitadel` of `sdk-angular` | the shared one from `@zitadel/sdk-core/config` |

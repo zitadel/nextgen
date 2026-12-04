@@ -17,7 +17,7 @@
         "ZitadelAuthSession",
         "ZitadelMiddlewareOptions",
         "ZitadelProvider",
-        "auth",
+        "getAuth",
         "createProxy",
         "useAuth",
         "useAuthContext",
@@ -28,8 +28,8 @@
       "source": "src/server.ts",
       "kind": "server",
       "authReader": {
-        "name": "auth",
-        "why": "auth() reads the request from the async context that Next.js provides (headers()), so it takes no request argument and is async. The other SDKs' getAuth(event) are synchronous and need the framework's event handed to them, which is why the two names differ."
+        "name": "getAuth",
+        "why": "getAuth() reads the request from the async context that Next.js provides (headers()), so it takes no request argument and is async. The other SDKs' getAuth(event) are synchronous and need the framework's event handed to them, which is why the signatures differ."
       },
       "extras": [
         "ZitadelAuthOptions",
@@ -48,7 +48,15 @@
       "extras": [
         "businessLocales",
         "configureZitadel"
-      ]
+      ],
+      "session": {
+        "name": "useSession",
+        "why": "React hooks are named use*. The name is the same as the React SDK so an app imports it from its framework package."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "React hooks are named use*, and useUser reads the signed-in user from the same shared store as useSession."
+      }
     },
     "./react": {
       "source": "src/react.ts",
@@ -90,9 +98,7 @@
       "extras": [
         "ZitadelClientAuthResult",
         "ZitadelClientAuthState",
-        "ZitadelClientSession",
-        "ZitadelGetSessionOptions",
-        "getSession"
+        "ZitadelClientSession"
       ]
     }
   }

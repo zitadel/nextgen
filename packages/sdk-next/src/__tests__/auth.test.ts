@@ -1,7 +1,7 @@
 /**
- * Unit tests for auth().
+ * Unit tests for getAuth().
  *
- * auth() reads the `x-zitadel-auth-token` request header and must treat it as
+ * getAuth() reads the `x-zitadel-auth-token` request header and must treat it as
  * **untrusted input**: on routes outside the middleware `matcher` the header
  * arrives straight from the client, so every value is re-verified — JWTs
  * cryptographically (signature via a real RSA key pair and a mocked JWKS
@@ -110,8 +110,8 @@ function routeFetch(kid: string, sessionsMe: (url: string) => Response | Promise
 }
 
 async function importAuth() {
-  const { auth } = await import("../auth.js");
-  return auth;
+  const { getAuth } = await import("../auth.js");
+  return getAuth;
 }
 
 beforeEach(() => {
@@ -129,7 +129,7 @@ afterEach(() => {
 
 // Each test re-imports the module after resetModules, and the first import of a
 // cold run can outlast the default 5 s on a loaded CI runner.
-describe("auth()", { timeout: 30_000 }, () => {
+describe("getAuth()", { timeout: 30_000 }, () => {
   it("returns unauthenticated when the x-zitadel-auth-token header is absent", async () => {
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
@@ -426,7 +426,7 @@ describe("auth()", { timeout: 30_000 }, () => {
 
   // configureZitadel() is write-once for the whole file, so this test runs last.
   // A middleware built with createProxy(config) holds sessions to the handle's
-  // project; auth() reads it from the same handle when no variable names one.
+  // project; getAuth() reads it from the same handle when no variable names one.
   it("falls back to the project of configureZitadel()", async () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");

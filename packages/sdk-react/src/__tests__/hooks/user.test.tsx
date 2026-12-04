@@ -1,15 +1,15 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
-import { configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { configureZitadel } from "@zitadel/sdk-core/config";
+import { applySession } from "@zitadel/api-mock";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
-import { useSession } from "../index";
+import { useUser } from "../../index";
 
-const PROJECT_ID = "react-session";
+const PROJECT_ID = "react-user";
 
 configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
 
@@ -20,19 +20,15 @@ const SIGNED_IN = {
 };
 
 function Status() {
-  return <span>{useSession().status}</span>;
+  return <span>{useUser().status}</span>;
 }
 
 function Name() {
-  const { session } = useSession();
-  return <span>{session?.display ?? "…"}</span>;
+  const { user } = useUser();
+  return <span>{user?.display ?? "…"}</span>;
 }
 
-afterEach(() => {
-  cleanup();
-});
-
-describe("useSession()", () => {
+describe("useUser()", () => {
   it("renders the signed-out status the mock answers", async () => {
     applySession(null);
     await sessionStore().refresh();
@@ -41,7 +37,7 @@ describe("useSession()", () => {
     expect(await findByText("unauthenticated")).toBeTruthy();
   });
 
-  it("shows the same status in every component of the page", async () => {
+  it("shows the same status in every component", async () => {
     applySession(null);
     await sessionStore().refresh();
 
@@ -59,9 +55,11 @@ describe("useSession()", () => {
   it("refresh() updates every component and resolves with the new snapshot", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const first = renderHook(() => useSession());
-    const second = renderHook(() => useSession());
-    await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
+    const first = renderHook(() => useUser());
+    const second = renderHook(() => useUser());
+    await waitFor(() => {
+      expect(second.result.current.status).toBe("unauthenticated");
+    });
 
     applySession(SIGNED_IN);
     let snapshot: unknown;
@@ -74,21 +72,19 @@ describe("useSession()", () => {
     expect(second.result.current.status).toBe("authenticated");
   });
 
-  it("keeps the answer for a component that mounts later", async () => {
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
-    const first = renderHook(() => useSession());
-    await act(async () => {
-      await first.result.current.refresh();
+    await sessionStore().refresh();
+
+    const { result } = renderHook(() => useUser());
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
     });
-    first.unmount();
-
-    const { result } = renderHook(() => useSession());
-
-    expect(result.current.status).toBe("authenticated");
-    expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
+    expect(result.current.user).toMatchObject({ userId: "user-1", display: "Bob" });
   });
 
-  it("shows the signed-in user in every component of the page", async () => {
+  it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 

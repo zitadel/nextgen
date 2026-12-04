@@ -1,27 +1,7 @@
-import { type ZitadelSessionSnapshot, sessionStore } from "@zitadel/sdk-core/session";
-import * as React from "react";
+import { resourceStore } from "@zitadel/sdk-core/session";
 
-/**
- * The state {@link useSession} returns: the session snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the token
- * is an `HttpOnly` cookie that client code cannot read.
- */
-export type ZitadelSessionResult = ZitadelSessionSnapshot & {
-  /**
-   * Reads the session again and updates every component on the page.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component on the page without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+import { useBindResource } from "./bind-resource.js";
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -33,11 +13,10 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * is on the page shares that one read, so a header, a menu and a profile link cause one
  * request. The
- * project comes from `configureZitadel()`, and the answer is kept for the rest of the page's life,
- * so a component that mounts later reuses it instead of asking again. The store reads again on
- * refresh, on sign-out, and when a later mount finds that the last read failed. A mounted hook
- * reads again only on refresh: a change of the configuration does not restart it, and the next
- * refresh reads the newly configured project.
+ * project comes from `configureZitadel()`. The answer is kept for the rest of the page's life, so a
+ * component that mounts later reuses it instead of asking again; the store reads again on refresh, on
+ * sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one
+ * of these reads again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
@@ -50,8 +29,10 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * session card runs after the session cookie is cleared, so calling refresh there updates every
  * component. The stock login widget sets the session cookie only when post-sign-in-url is set,
  * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
- * state; read the session after the next page load instead. The zero-argument form reads the
- * project that configureZitadel() set up in this browser page.
+ * state; read the session after the next page load instead.
+ *
+ * The project and proxy path come from `configureZitadel()`. Without a project id the snapshot is an
+ * `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor.
  *
  * @example
  * ```tsx
@@ -85,14 +66,7 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function useSession(): ZitadelSessionResult {
-  const store = sessionStore();
-  const snapshot = React.useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getServerSnapshot,
-  );
-  return React.useMemo(() => ({ ...snapshot, refresh: store.refresh }), [snapshot, store]);
+  return useBindResource("useSession", resourceStore("session"));
 }

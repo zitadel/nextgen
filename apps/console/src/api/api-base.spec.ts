@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { getZitadelConfig } from "@zitadel/api/config";
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import { devApiRoute } from "../../vite.config";
-import { readApiBase } from "./zitadel";
+import { apiBase, readApiBase } from "./zitadel";
 
 /**
  * Pins the API base (Console ADR 0002 §4, revised): the console puts nothing
@@ -26,6 +27,10 @@ describe("apiBase", () => {
       expect(readApiBase(raw)).toBe(expected);
     },
   );
+
+  it("is the proxy path the console configures the API with", () => {
+    expect(getZitadelConfig()?.proxyPath).toBe(apiBase);
+  });
 });
 
 // The dev proxy reads VITE_CONSOLE_API_BASE as the client does, so the path

@@ -42,33 +42,6 @@ describe("hydrating a server-rendered login", () => {
     host.remove();
   });
 
-  it("shows the register step once hydrated", async () => {
-    const globalProject = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await commands.renderServerLogin({
-      project: globalProject,
-      purpose: "register",
-    });
-    const rendered = host.querySelector(widgetTags.login);
-
-    Object.assign(window, {
-      _$HY: {
-        events: [],
-        completed: new WeakSet(),
-        r: {},
-      },
-    });
-    const dispose = hydrate(
-      () => <ZitadelLogin project={globalProject} purpose="register" />,
-      host,
-    );
-
-    await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
-    dispose();
-    host.remove();
-  });
-
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
     applyTerminalResume();
     const globalProject = { projectId: "t2-0", proxyPath: "https://flow.test.invalid" };
@@ -102,6 +75,33 @@ describe("hydrating a server-rendered login", () => {
 
     await waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toBeTruthy();
+    dispose();
+    host.remove();
+  });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      purpose: "register",
+    });
+    const rendered = host.querySelector(widgetTags.login);
+
+    Object.assign(window, {
+      _$HY: {
+        events: [],
+        completed: new WeakSet(),
+        r: {},
+      },
+    });
+    const dispose = hydrate(
+      () => <ZitadelLogin project={globalProject} purpose="register" />,
+      host,
+    );
+
+    await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
     dispose();
     host.remove();
   });

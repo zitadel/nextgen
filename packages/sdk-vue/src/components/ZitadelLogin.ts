@@ -236,7 +236,7 @@ const Base = defineComponent({
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-complete="adoptSession" />
+     * <ZitadelLogin :project="project" @flowComplete="adoptSession" />
      * ```
      */
     onFlowComplete: {
@@ -305,8 +305,8 @@ const Base = defineComponent({
         "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         url: props.project?.url,
         "publishable-key": props.project?.publishableKey,
-        projectId: props.projectId,
-        proxyPath: proxyPathAttr(props.proxyPath),
+        projectId: props.project?.projectId ?? props.projectId,
+        proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         purpose: props.purpose,
         "post-sign-in-url": props.postSignInUrl || undefined,
         "force-post-sign-in-url": props.forcePostSignInUrl ? "" : undefined,

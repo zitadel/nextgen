@@ -608,7 +608,7 @@ describe("SDK specs ↔ the contract packages", () => {
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-angular/src/__tests__/lib/components.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
@@ -619,7 +619,7 @@ describe("SDK specs ↔ the contract packages", () => {
       // standard-attribute cases; it runs every other shared case.
       "describeServerStandardAttributes(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
@@ -712,6 +712,7 @@ describe("SDK public API ↔ the standard", () => {
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
     readonly session?: ReasonedName;
+    readonly user?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -745,7 +746,6 @@ describe("SDK public API ↔ the standard", () => {
    * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
    */
   const SESSION_NAMES = [
-    "getSession",
     "sessionStore",
     "ZitadelSessionResult",
     "ZitadelSessionSnapshot",
@@ -756,23 +756,9 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientSession",
   ];
   /**
-   * The SDKs that do not export the session names yet. The follow-up tracked in #3489 adds the session
-   * hook to these SDKs and removes each one from this list in the same change. Until then their entries are
-   * checked without the session names, because the hook is not part of their public API yet.
+   * The user names every UI SDK exports (ADR 090, "Reading the session").
    */
-  const SESSION_PENDING: ReadonlySet<string> = new Set([
-    "sdk-vue",
-    "sdk-svelte",
-    "sdk-solid",
-    "sdk-angular",
-    "sdk-qwik",
-    "sdk-next",
-    "sdk-nuxt",
-    "sdk-sveltekit",
-    "sdk-solid-start",
-    "sdk-qwik-router",
-    "sdk-tanstack-start",
-  ]);
+  const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
   /**
    * The names a changeset under `.changeset/` lists as no longer exported from a UI SDK. No test reads
    * the changesets, so a name added to a changeset's removal list is added here in the same change, and
@@ -783,6 +769,8 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientAuthResult",
     "ZitadelClientAuthState",
     "ZitadelGetSessionOptions",
+    "ZitadelSessionStoreOptions",
+    "getSession",
   ];
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
@@ -794,23 +782,30 @@ describe("SDK public API ↔ the standard", () => {
   ];
 
   /** The names an entry must export, from its kind (ADR 090). */
-  function required(entry: EntryDeclaration, dir: string): string[] {
+  function required(entry: EntryDeclaration): string[] {
     return [
-      ...requiredByKind(entry, dir),
+      ...requiredByKind(entry),
       ...(entry.handler ? [entry.handler.name] : []),
       ...(entry.session ? [entry.session.name] : []),
+      ...(entry.user ? [entry.user.name] : []),
     ];
   }
 
   /** The names that the kind of an entry requires, before its declared handler. */
-  function requiredByKind(entry: EntryDeclaration, dir: string): string[] {
+  function requiredByKind(entry: EntryDeclaration): string[] {
     const components = COMPONENTS;
-    const sessionNames = SESSION_PENDING.has(dir) ? [] : SESSION_NAMES;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...sessionNames];
+        return [
+          ...components,
+          ...WIDGET_TYPES,
+          ...SETUP,
+          "businessLocales",
+          ...SESSION_NAMES,
+          ...USER_NAMES,
+        ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...sessionNames];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
@@ -864,12 +859,28 @@ describe("SDK public API ↔ the standard", () => {
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
   });
 
+  it.each(sdkDirs)("%s declares the user hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.user)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
+  });
+
+  it.each(sdkDirs)("%s declares the session hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.session)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
+  });
+
   describe.each(sdkDirs)("%s", (dir) => {
     const api = existsSync(`${packagesDir}${dir}/public-api.json`) ? read(dir) : { entries: {} };
     it.each(Object.entries(api.entries))(
       "entry %s exports the standard and its declared extras, nothing else",
       (_entry, declaration) => {
-        const expected = [...required(declaration, dir), ...(declaration.extras ?? [])].sort();
+        const expected = [...required(declaration), ...(declaration.extras ?? [])].sort();
         expect(exportsOf(dir, declaration.source)).toEqual(expected);
       },
       120_000,
