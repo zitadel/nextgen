@@ -265,6 +265,36 @@ func TestRegionForwardFallback(t *testing.T) {
 		assert.Equal(t, "N", rec.Header().Get(ServedRegionHeader))
 		assert.Equal(t, "local:fallback", s.serverAttrs(t)[attrRegionDecision].AsString())
 	})
+	t.Run("platform error before the function", func(t *testing.T) {
+		down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(vercelErrorHeader, "INTERNAL_FUNCTION_UNAVAILABLE")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		t.Cleanup(down.Close)
+		u, _ := url.Parse(down.URL)
+		s := newRegionServer(t, "N", []string{down.URL}, ok)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectIn("E")+"/claim/init", strings.NewReader("body"))
+		req.Host = u.Host
+		rec := httptest.NewRecorder()
+		s.handler.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusCreated, rec.Code)
+		assert.Equal(t, "local:fallback", s.serverAttrs(t)[attrRegionDecision].AsString())
+	})
+	t.Run("function crashed", func(t *testing.T) {
+		crashed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(vercelErrorHeader, "FUNCTION_INVOCATION_FAILED")
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		t.Cleanup(crashed.Close)
+		u, _ := url.Parse(crashed.URL)
+		s := newRegionServer(t, "N", []string{crashed.URL}, ok)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectIn("E")+"/claim/init", strings.NewReader("body"))
+		req.Host = u.Host
+		rec := httptest.NewRecorder()
+		s.handler.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusInternalServerError, rec.Code, "a function that started may have written")
+		assert.EqualValues(t, 0, s.calls.Load())
+	})
 	t.Run("failed after sent", func(t *testing.T) {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)

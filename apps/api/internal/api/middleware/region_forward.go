@@ -432,6 +432,27 @@ func homeRegion(r *http.Request) (string, string) {
 // (protection, no route): the request never ran, so it is served here.
 var errHopRefused = errors.New("hop refused by the platform")
 
+// vercelErrorHeader names the error of a response Vercel answered itself,
+// without the function: a region that is down, a function that is not
+// ready, a deployment it cannot find.
+const vercelErrorHeader = "X-Vercel-Error"
+
+// platformNeverRan says whether a Vercel error proves the function did not
+// run the request. Errors of a function that started (it crashed, timed
+// out or never answered) may follow a committed write, so they end the
+// hop as failed.
+func platformNeverRan(code string) bool {
+	if code == "" {
+		return false
+	}
+	switch code {
+	case "FUNCTION_INVOCATION_FAILED", "FUNCTION_INVOCATION_TIMEOUT", "NO_RESPONSE_FROM_FUNCTION",
+		"EDGE_FUNCTION_INVOCATION_FAILED", "EDGE_FUNCTION_INVOCATION_TIMEOUT":
+		return false
+	}
+	return true
+}
+
 func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next http.Handler, d *regionDecision, rt RegionRoute) {
 	_, method := requestMethod(r.Method)
 	// Name the server span as the home server's router names its own, so both
@@ -511,9 +532,10 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 			FlushInterval: -1,
 			ModifyResponse: func(resp *http.Response) error {
 				span.SetAttributes(semconv.HTTPResponseStatusCode(resp.StatusCode))
-				if resp.Header.Get(ServedRegionHeader) == "" && resp.StatusCode < http.StatusInternalServerError {
+				if resp.Header.Get(ServedRegionHeader) == "" && (resp.StatusCode < http.StatusInternalServerError || platformNeverRan(resp.Header.Get(vercelErrorHeader))) {
 					// A refusal by the platform in front, not the server's
-					// answer: the request never ran.
+					// answer: the request never ran, so the next region
+					// may take it.
 					return errHopRefused
 				}
 				resp.Header.Set(forwardedByHeader, f.local)
