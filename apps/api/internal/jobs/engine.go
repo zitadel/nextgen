@@ -56,8 +56,8 @@ type registered struct {
 // that fires before parent cancel still reaches Fail (wakeInterrupted).
 var errWorkerTimeout = errors.New("jobs: worker timeout")
 
-// errEngineClosed is returned when RunDueOnce is refused after Close.
-var errEngineClosed = errors.New("jobs: engine closed")
+// ErrEngineClosed is returned when RunDueOnce is refused after Close.
+var ErrEngineClosed = errors.New("jobs: engine closed")
 
 // Engine is the shared jobs runtime: RegisterWorker, Start/Close poll, and
 // RunDueOnce drain (ADR 065).
@@ -172,7 +172,7 @@ func (e *Engine) poll(ctx context.Context) {
 			return
 		}
 		zlog.Debug(ctx, "jobs: poll tick")
-		// TakeBatchSize is the per-tick Perform budget; each Take still claims 1.
+		// Poll passes TakeBatchSize as RunDueOnce budget; each Take still claims 1.
 		_, err := e.RunDueOnce(ctx, e.cfg.TakeBatchSize)
 		if err != nil {
 			// Soft-swallow cancel/deadline only when the poll context itself ended.
@@ -239,14 +239,15 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 	if err := validateLeaseHeartbeat(e.cfg); err != nil {
 		return 0, err
 	}
-	if budget <= 0 {
-		return 0, nil
-	}
 
 	e.admitMu.Lock()
 	if e.closed {
 		e.admitMu.Unlock()
-		return 0, errEngineClosed
+		return 0, ErrEngineClosed
+	}
+	if budget <= 0 {
+		e.admitMu.Unlock()
+		return 0, nil
 	}
 	e.drains.Add(1)
 	e.admitMu.Unlock()
@@ -484,22 +485,23 @@ func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts
 	return e.db.Transaction(ctx, fn)
 }
 
-// wakeInterrupted is true when the handler returned cancel/deadline because the
-// RunDueOnce/drain parent context ended — not a WorkerOpts.Timeout. Timeout is
-// identified by performCtx's cause so a late parent cancel after the timeout
-// fired does not skip Fail.
+// wakeInterrupted is true when the handler returned the same cancel/deadline
+// the RunDueOnce/drain parent ended with — not a WorkerOpts.Timeout and not a
+// handler-local deadline while the wake is still live. Timeout is identified by
+// performCtx's cause so a late parent cancel after the timeout fired does not
+// skip Fail.
 func wakeInterrupted(parent, performCtx context.Context, herr error) bool {
 	if herr == nil {
-		return false
-	}
-	if !errors.Is(herr, context.Canceled) && !errors.Is(herr, context.DeadlineExceeded) {
 		return false
 	}
 	if errors.Is(context.Cause(performCtx), errWorkerTimeout) {
 		return false
 	}
-	err := parent.Err()
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	parentErr := parent.Err()
+	if parentErr == nil {
+		return false
+	}
+	return errors.Is(herr, parentErr)
 }
 
 func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop func()) {
@@ -529,7 +531,13 @@ func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop fun
 				})
 				tickCancel()
 				if err != nil {
-					if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+					// Soft-swallow cancel/deadline only when heartbeat shutdown
+					// ended the tick. A tick DeadlineExceeded while hbLife is
+					// live is logged (lease may expire without a visible fail).
+					shutdown := hbLife.Err() != nil
+					soft := shutdown &&
+						(errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))
+					if !soft {
 						zlog.Warn(hbCtx, "jobs: heartbeat failed",
 							slog.String("id", id),
 							slog.String("lease_token", token),

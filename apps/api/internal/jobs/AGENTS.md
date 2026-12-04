@@ -6,5 +6,8 @@ Shared `jobs.Engine` above `service.JobStatements` (ADR 065).
   `RunDueOnce`, and Take / Heartbeat / Complete / Fail transactions.
 - Product handlers (e.g. `sessions.gc`) and server / Cron wiring live outside
   this package.
+- Before `JobStatements.Enqueue`, call `ApplyEnqueueDefaults(cfg, job)` (or set
+  `MaxAttempts` yourself) so `jobs.max_attempts` is honored. Raw Enqueue is
+  config-blind and falls back to `domain.JobDefaultMaxAttempts` (5).
 - Guide: [`docs/design/jobs/`](../../../../docs/design/jobs/README.md).
   Contract tests: `engine_test.go` and `stmttest` JobStatements.

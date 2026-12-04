@@ -271,7 +271,8 @@ func testConfig(overrides ...func(*jobs.Config)) jobs.Config {
 	cfg := jobs.DefaultConfig()
 	cfg.PollInterval = 20 * time.Millisecond
 	cfg.HeartbeatInterval = 15 * time.Millisecond
-	cfg.LeaseDuration = 200 * time.Millisecond
+	// lease >= heartbeat + 1s (Engine floor).
+	cfg.LeaseDuration = time.Second + 50*time.Millisecond
 	for _, o := range overrides {
 		o(&cfg)
 	}
@@ -383,8 +384,8 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 	})
 
 	var inFlight atomic.Int32
-	var hbErr atomic.Value
 	entered := make(chan struct{})
+	hbDone := make(chan error, 1)
 	store.heartbeatHook = func(ctx context.Context) error {
 		inFlight.Add(1)
 		defer inFlight.Add(-1)
@@ -395,7 +396,10 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 		}
 		<-ctx.Done()
 		err := ctx.Err()
-		hbErr.Store(err)
+		select {
+		case hbDone <- err:
+		default:
+		}
 		return err
 	}
 	store.completeHook = func() {
@@ -413,8 +417,6 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		// Hold Perform briefly so stop must cancel the blocked Heartbeat.
-		time.Sleep(20 * time.Millisecond)
 		return nil
 	}, jobs.WorkerOpts{}))
 
@@ -423,8 +425,12 @@ func TestRunDueOnce_HeartbeatStopCancelsBeforeComplete(t *testing.T) {
 	assert.Equal(t, 1, ran)
 	require.Len(t, store.snapshotCompletes(), 1)
 	assert.Equal(t, int32(0), inFlight.Load())
-	got, _ := hbErr.Load().(error)
-	assert.ErrorIs(t, got, context.Canceled, "hbStop must cancel the heartbeat, not only wait out its tick deadline")
+	select {
+	case got := <-hbDone:
+		assert.ErrorIs(t, got, context.Canceled, "hbStop must cancel the heartbeat, not only wait out its tick deadline")
+	case <-time.After(time.Second):
+		t.Fatal("heartbeat hook did not finish")
+	}
 }
 
 func TestRunDueOnce_EmptyAllowlistDoesNotSteal(t *testing.T) {
@@ -674,6 +680,7 @@ func TestRunDueOnce_ConcurrencySerializesTakes(t *testing.T) {
 		t.Fatal("first Perform did not start")
 	}
 	time.Sleep(30 * time.Millisecond)
+	assert.Equal(t, 1, len(store.snapshotTakes()), "second drain must not Take while first holds the slot")
 	assert.Equal(t, int32(1), maxConcurrent.Load(), "Concurrency=1 must not run two Performs at once")
 	close(release)
 	wg.Wait()
@@ -682,6 +689,7 @@ func TestRunDueOnce_ConcurrencySerializesTakes(t *testing.T) {
 		require.NoError(t, err)
 	}
 	assert.Equal(t, int32(1), maxConcurrent.Load())
+	assert.Equal(t, 2, len(store.snapshotTakes()), "second Take proceeds after the first Perform releases the slot")
 }
 
 func TestClose_WaitsAdmittedDrainInTake(t *testing.T) {
@@ -728,7 +736,11 @@ func TestClose_WaitsAdmittedDrainInTake(t *testing.T) {
 		defer cancel()
 		closeFinished <- eng.Close(closeCtx)
 	}()
-	time.Sleep(30 * time.Millisecond)
+	require.Eventually(t, func() bool {
+		// budget 0: closed check without acquiring a concurrency slot (first drain holds it).
+		_, err := eng.RunDueOnce(t.Context(), 0)
+		return errors.Is(err, jobs.ErrEngineClosed)
+	}, time.Second, 5*time.Millisecond, "Close must refuse new admits before Take unblocks")
 	select {
 	case err := <-closeFinished:
 		t.Fatalf("Close returned while drain still in Take: %v", err)
@@ -825,7 +837,42 @@ func TestStart_RejectsHeartbeatNotLessThanLease(t *testing.T) {
 	}))
 	err := eng.Start(t.Context())
 	require.Error(t, err)
+	assert.Contains(t, err.Error(), "lease_duration")
 	assert.Contains(t, err.Error(), "heartbeat_interval")
+}
+
+func TestStart_RejectsLeaseWithoutOneSecondMargin(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	// HB < lease, but lease < HB+1s — must still reject.
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.HeartbeatInterval = 500 * time.Millisecond
+		c.LeaseDuration = time.Second
+	}))
+	err := eng.Start(t.Context())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "lease_duration")
+}
+
+func TestRunDueOnce_HandlerOwnDeadlineStillFails(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_own_deadline", Name: "probe.deadline",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.deadline", func(ctx context.Context, _ jobs.Work) error {
+		dctx, cancel := context.WithTimeout(ctx, 10*time.Millisecond)
+		defer cancel()
+		<-dctx.Done()
+		return dctx.Err() // DeadlineExceeded while wake parent is still live
+	}, jobs.WorkerOpts{}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ran)
+	require.Len(t, store.snapshotFails(), 1, "handler-local deadline must Fail when wake is live")
 }
 
 func TestClose_Idempotent(t *testing.T) {

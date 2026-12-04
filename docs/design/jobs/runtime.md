@@ -92,10 +92,10 @@ the job is gone.
 |------|---------|------|
 | `jobs.concurrency` | `1` | Simultaneous Takes/Performs per process (poll + drain; SQLite max 1) |
 | `jobs.poll_interval` | `1s` | `Start()` idle wait |
-| `jobs.take_batch_size` | `1` | Perform budget per poll tick / `RunDueOnce` (each Take still claims 1) |
-| `jobs.lease_duration` | `30s` | Initial lease |
-| `jobs.heartbeat_interval` | `10s` | Heartbeat while Perform |
-| `jobs.max_attempts` | `5` | Default queued Fail ceiling |
+| `jobs.take_batch_size` | `1` | Poll-loop `RunDueOnce` budget only (direct drains pass their own budget; each Take still claims 1) |
+| `jobs.lease_duration` | `30s` | Initial lease (must be ≥ `heartbeat_interval` + 1s) |
+| `jobs.heartbeat_interval` | `10s` | Heartbeat while Perform (~lease/3 preferred) |
+| `jobs.max_attempts` | `5` | Default queued Fail ceiling via `ApplyEnqueueDefaults` when Enqueue omits |
 | `jobs.backoff_cap` | `1h` | Backoff cap |
 | `jobs.retain` | `7d` | `DeleteCompleted` window |
 | `jobs.trigger_secret` | unset | Set ⇒ Cron drain, no poll |
