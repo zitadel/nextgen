@@ -7,6 +7,7 @@ import { country } from "@/lib/telemetry/dimensions/country";
 import { hostAgent } from "@/lib/telemetry/dimensions/host-agent";
 import { invocationChannel } from "@/lib/telemetry/dimensions/invocation-channel";
 import { operatingSystem } from "@/lib/telemetry/dimensions/operating-system";
+import { userHash } from "@/lib/telemetry/dimensions/user-hash";
 import type { GlobalOptions } from "@/cli/core";
 
 /**
@@ -45,7 +46,9 @@ export function vercelEventKeys(dimension?: string): readonly string[] {
 export const FIRST_RUN_NOTICE =
   "Zitadel CLI collects anonymous usage analytics to help improve the tool. " +
   "It never collects your name, email, project IDs, server URLs, file contents " +
-  "or secrets. Opt out any time with DO_NOT_TRACK=1, ZITADEL_TELEMETRY=0, " +
+  "or secrets. After you sign in, it also sends a hash of your user ID. " +
+  "Opt out any time with " +
+  "DO_NOT_TRACK=1, ZITADEL_TELEMETRY=0, " +
   "or the --no-telemetry flag.";
 
 type DeviceFacts = {
@@ -148,6 +151,26 @@ export function commandEventProperties(
  */
 function isAgent(host: string): boolean {
   return host !== "vscode" && host !== "unknown";
+}
+
+/**
+ * The payload property that holds a signed-in user's hash on a command event. The Mixpanel sink
+ * is told to key the event by it.
+ */
+export const USER_HASH_KEY = "user_hash";
+
+/**
+ * The sign-in properties of a command event: the SHA-256 of the signed-in user's id under
+ * {@link USER_HASH_KEY}, or nothing for a run with no sign-in.
+ *
+ * @param signedIn - The signed-in user's id, or `undefined` when the run holds none.
+ * @returns The properties to add to the event.
+ */
+export function signedInProperties(signedIn: string | undefined): Properties {
+  if (signedIn === undefined) {
+    return {};
+  }
+  return { [USER_HASH_KEY]: userHash.value(signedIn) };
 }
 
 /**

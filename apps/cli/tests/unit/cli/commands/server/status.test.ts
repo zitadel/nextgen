@@ -10,7 +10,8 @@ import { Claim } from "@/lib/claim";
 import { LocalRuntime, type RuntimeMetadata } from "@/lib/server";
 import { it } from "@tests/fixtures";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { stripAnsi } from "@tests/helpers/run-cli";
 
 // The platform is unreachable unless a test says otherwise — a network error,

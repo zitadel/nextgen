@@ -959,6 +959,16 @@ describe("get sections", () => {
 
     expect(stdout).toContain("Read a\\x0ab");
   });
+
+  it("spells out a line break in the heading for a pipe too", async () => {
+    const odd = bindOperation(GetOperation as OperationClass<Ctx, GetSpec<Ctx>>, {
+      ...definition<GetSpec<Ctx>>({ call: async () => ({ id: "a\nb", name: "core" }) }),
+    }) as unknown as { run(argv: string[]): Promise<unknown> };
+
+    const { stdout } = await printing(() => odd.run(["x"]));
+
+    expect(stdout.split("\n")).toContain("a\\x0ab");
+  });
 });
 
 describe("delete confirmation", () => {

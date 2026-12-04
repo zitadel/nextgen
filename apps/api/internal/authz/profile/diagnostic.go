@@ -61,6 +61,10 @@ const (
 	// leaves — present in the catalog but never satisfiable. Crafted JSON can
 	// produce this; the DSL grammar cannot.
 	CodeEmptyRelationDefinition Code = "empty_relation_definition"
+	// CodeUnknownImpliedTupleset: a relation that can hold no assignment, so
+	// only the resolver could answer it, that is not one the resolver answers
+	// (domain.AuthzImpliedTuplesets, ADR 094 §2). The compiler reports it.
+	CodeUnknownImpliedTupleset Code = "unknown_implied_tupleset"
 )
 
 // Diagnostic is a single profile violation. Type, Relation, and Condition are

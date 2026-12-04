@@ -157,8 +157,14 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 			}
 			if isFactor {
 				if !isChallenge {
-					verifiedAtNano = now.UnixNano()
-					factor.SetLastVerifiedAt(now)
+					// A factor a step-up attempt inherits from its session
+					// keeps the time it was verified at: stamping it as
+					// verified now would let whoever holds the session make
+					// an old sign-in look recent without proving anything.
+					if factor.GetLastVerifiedAt().IsZero() {
+						factor.SetLastVerifiedAt(now)
+					}
+					verifiedAtNano = factor.GetLastVerifiedAt().UnixNano()
 				}
 				p, err := authattempt.MarshalPayloadString(factor.Payload())
 				if err != nil {

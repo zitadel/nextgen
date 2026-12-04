@@ -45,6 +45,8 @@ const (
 	// PathPlatformOperator: the deployment-wide operator relation allowed it
 	// (ADR 075 §3).
 	PathPlatformOperator
+	// PathSessionUser: the caller is the session's own user (ADR 094 §2).
+	PathSessionUser
 )
 
 func (p Path) String() string {
@@ -55,6 +57,8 @@ func (p Path) String() string {
 		return "grant"
 	case PathPlatformOperator:
 		return domain.EventAuthorizationPathPlatformOperator
+	case PathSessionUser:
+		return "session_user"
 	default:
 		return fmt.Sprintf("Path(%d)", uint8(p))
 	}

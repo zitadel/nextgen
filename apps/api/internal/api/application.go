@@ -59,6 +59,30 @@ func (h *Handler) GetApplication(ctx context.Context, params api.GetApplicationP
 	return &resp, nil
 }
 
+// RotateApplicationClientSecret gives a client of a registered application a
+// new secret. It is a write on the application, as publishing a revision is,
+// so it asks what publishApplication asks: the editor relation on the
+// project, which a retry of a publish already replaced a secret under.
+func (h *Handler) RotateApplicationClientSecret(ctx context.Context, req *api.RotateClientSecretRequest, params api.RotateApplicationClientSecretParams) (api.RotateApplicationClientSecretRes, error) {
+	projectID := string(params.ProjectID)
+	if err := h.requireProjectAccess(ctx, projectID, applicationAccess, opWrite); err != nil {
+		return nil, err
+	}
+	result, err := h.applicationService.RotateClientSecret(ctx, service.RotateClientSecretInput{
+		ProjectID:     projectID,
+		ApplicationID: params.ApplicationID,
+		Client:        req.Client,
+		KeepPrevious:  req.PreviousSecrets == api.RotateClientSecretRequestPreviousSecretsKeepOneDay,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.RotateClientSecretResponse{
+		ClientSecret:         api.ApplicationClientSecret{Client: result.Secret.Slug, ClientID: result.Secret.ClientID, Secret: result.Secret.Secret},
+		PreviousSecretsEndAt: result.PreviousSecretsEndAt,
+	}, nil
+}
+
 func (h *Handler) QueryApplications(ctx context.Context, req *api.QueryApplicationsRequest, params api.QueryApplicationsParams) (api.QueryApplicationsRes, error) {
 	ctx, _, err := h.requireProjectListAccess(ctx, string(params.ProjectID), applicationAccess, domain.ResourceKindApplication)
 	if err != nil {

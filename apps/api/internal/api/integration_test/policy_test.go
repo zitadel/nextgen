@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -378,13 +378,13 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 		assert.Equal(t, api.NewOptInt(domain.MaxPasswordLength), shown.MaxLength)
 
 		// Ten characters are refused on the step that collects them.
-		submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+		submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
 			Action: "submit",
 			Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 				"email":                   jx.Raw(`"policy-register@example.com"`),
 				"x-auth-methods#password": jx.Raw(`"short-pass"`),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID, Zflow: mustExtractZflow(t, flowHeaders.SetCookie)})
+		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
 		badStep := badRequestStep(t, submitResp)

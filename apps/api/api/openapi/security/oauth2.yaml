@@ -12,6 +12,7 @@ flows:
       user.write: Permission to create and manage users
       user.read: Permission to read users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams
@@ -61,6 +62,9 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
+      personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
+      personal_access_token.delete: Permission to revoke your own personal access tokens
       auth_attempt.read: Permission to read authentication attempts
       auth_attempt.write: Permission to create and manage authentication attempts
   clientCredentials:
@@ -72,6 +76,7 @@ flows:
       user.read: Permission to read users
       user.write: Permission to create and manage users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams
@@ -121,5 +126,8 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
+      personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
+      personal_access_token.delete: Permission to revoke your own personal access tokens
       auth_attempt.read: Permission to read authentication attempts
       auth_attempt.write: Permission to create and manage authentication attempts

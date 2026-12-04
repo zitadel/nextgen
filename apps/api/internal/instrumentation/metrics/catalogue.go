@@ -49,6 +49,9 @@ const (
 
 	AuditInsertDuration = "zitadel.audit.insert.duration"
 	AuditEventsWritten  = "zitadel.audit.events.written"
+
+	MCPToolCalls     = "zitadel.mcp.tool.calls"
+	MCPConfirmations = "zitadel.mcp.confirmations"
 )
 
 // Attribute keys. The database keys are the semantic convention's; CacheNameKey
@@ -66,6 +69,7 @@ const (
 	OperationKey = attribute.Key("operation")
 	SourceKey    = attribute.Key("source")
 	EventTypeKey = attribute.Key("type")
+	RevisionKey  = attribute.Key("mcp.revision")
 )
 
 // Kind is the OpenTelemetry instrument type of an instrument.
@@ -117,7 +121,6 @@ type DBSystem string
 const (
 	DBSystemPostgreSQL DBSystem = "postgresql"
 	DBSystemSQLite     DBSystem = "sqlite"
-	DBSystemSpanner    DBSystem = "gcp.spanner"
 )
 
 // PoolName names a connection pool. There is one per dialect that pools
@@ -270,6 +273,58 @@ const (
 	AuditEvent AuditSource = "event"
 )
 
+// MCPCallResult is what became of one tool call on the MCP endpoint.
+type MCPCallResult string
+
+const (
+	// MCPCallSucceeded is a call sent to the API that it answered with 2xx.
+	MCPCallSucceeded MCPCallResult = "success"
+	// MCPCallFailed is a call sent to the API that it refused or failed: the
+	// agent got the API's error as the result.
+	MCPCallFailed MCPCallResult = "failed"
+	// MCPCallInvalid is a call whose arguments made no request, so nothing
+	// was sent.
+	MCPCallInvalid MCPCallResult = "invalid"
+	// MCPCallOutside is a call of a tool the URL the client connects to does
+	// not list, or a write on a URL that reads only, so nothing was sent.
+	MCPCallOutside MCPCallResult = "outside"
+	// MCPCallHeld is a call that needs its user's yes and was not sent: the
+	// client was asked, it declined, or it cannot ask
+	// (zitadel.mcp.confirmations says which).
+	MCPCallHeld MCPCallResult = "held"
+)
+
+// MCPConfirmation is what became of a call that needs its user's yes.
+type MCPConfirmation string
+
+const (
+	// MCPConfirmationAsked is a call answered with the question, for the
+	// client to put to its user and send again.
+	MCPConfirmationAsked MCPConfirmation = "asked"
+	// MCPConfirmationAccepted is a call sent again with its user's yes, and
+	// sent on to the API.
+	MCPConfirmationAccepted MCPConfirmation = "accepted"
+	// MCPConfirmationDeclined is a call sent again with an answer that is no
+	// yes, so it was not sent.
+	MCPConfirmationDeclined MCPConfirmation = "declined"
+	// MCPConfirmationCannotAsk is a call from a client on a revision that
+	// cannot ask its user, refused and not sent.
+	MCPConfirmationCannotAsk MCPConfirmation = "cannot_ask"
+	// MCPConfirmationUnasked is a call marked to be asked about where the
+	// client can ask, from a client that cannot, sent without asking: the
+	// scope the person consented to is its gate.
+	MCPConfirmationUnasked MCPConfirmation = "unasked"
+)
+
+// MCPRevision says whether the client's protocol revision can ask its user
+// before a call: 2026-07-28 and later can, earlier ones cannot.
+type MCPRevision string
+
+const (
+	MCPRevisionCanAsk    MCPRevision = "can_ask"
+	MCPRevisionCannotAsk MCPRevision = "cannot_ask"
+)
+
 func values[T ~string](vs ...T) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {
@@ -287,15 +342,15 @@ func Catalogue() []Instrument {
 	}
 	poolName := Attribute{
 		Key:         DBConnectionPoolKey,
-		Description: "The connection pool. Spanner has no pool and reports neither instrument.",
+		Description: "The connection pool.",
 		Values:      values(PoolPostgres, PoolSQLite),
 	}
 	return []Instrument{
 		{
 			Name: DBOperationDuration, Kind: KindHistogram, Unit: "s",
-			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
+			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
 			Attributes: []Attribute{
-				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite, DBSystemSpanner)},
+				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite)},
 				{Key: DBQuerySummaryKey, Description: "The statement method that issued the call, as `type.Method` (for example `tokenStatements.GetTokenByID`). Fixed in code."},
 			},
 		},
@@ -369,6 +424,21 @@ func Catalogue() []Instrument {
 			Description: "Audit events handed to storage successfully, by event type. An event written inside a transaction that later rolls back is still counted.",
 			Attributes: []Attribute{
 				{Key: EventTypeKey, Description: "Event type, such as `auth.token.revoked`. Fixed in code."},
+			},
+		},
+		{
+			Name: MCPToolCalls, Kind: KindCounter, Unit: "{call}",
+			Description: "Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them.",
+			Attributes: []Attribute{
+				{Key: ResultKey, Description: "What became of the call: `success` and `failed` were sent to the API, which answered 2xx or refused; `invalid`, `outside` and `held` were not sent (arguments that made no request, a tool the connection's URL does not list, a call that needs its user's yes and did not get it).", Values: values(MCPCallSucceeded, MCPCallFailed, MCPCallInvalid, MCPCallOutside, MCPCallHeld)},
+				{Key: RevisionKey, Description: "Whether the client's protocol revision can ask its user (2026-07-28 or later).", Values: values(MCPRevisionCanAsk, MCPRevisionCannotAsk)},
+			},
+		},
+		{
+			Name: MCPConfirmations, Kind: KindCounter, Unit: "{call}",
+			Description: "MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again.",
+			Attributes: []Attribute{
+				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
 			},
 		},
 		{

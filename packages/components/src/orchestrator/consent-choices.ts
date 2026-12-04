@@ -39,17 +39,12 @@ export function consentChoiceAttributes(scopes: unknown, locale: Locale): Record
   return {
     name: CONSENT_SCOPES_FIELD,
     choices: JSON.stringify(consentChoices(scopes, locale)),
-    "presets-label": locale["consent.presets"] ?? "Choose",
-    "read-only-label": locale["consent.preset.read_only"] ?? "Read only",
-    "everything-label": locale["consent.preset.everything"] ?? "Everything requested",
+    "view-label": locale["consent.access.read"] ?? "View",
+    "edit-label": locale["consent.access.change"] ?? "Create and change",
+    "delete-label": locale["consent.access.delete"] ?? "Delete",
+    "count-label": locale["consent.count"] ?? "{granted} of {requested}",
+    "details-label": locale["consent.details"] ?? "Show details",
     "offline-hint": locale["consent.offline_hint"] ?? "",
-    "change-label": locale["consent.change"] ?? "Change",
-    "granted-label": locale["consent.granted"] ?? "{granted} of {requested} permissions",
-    "granted-none-label": locale["consent.granted.none"] ?? "No permissions",
-    "stay-connected-label": locale["consent.granted.stay_connected"] ?? "Stay connected",
-    "granted-view-label": locale["consent.granted.view"] ?? "View: {groups}",
-    "granted-edit-label": locale["consent.granted.edit"] ?? "Edit: {groups}",
-    "granted-delete-label": locale["consent.granted.delete"] ?? "Delete: {groups}",
     "required-label":
       locale["consent.required"] ?? "Tick at least one permission to allow, or deny.",
   };

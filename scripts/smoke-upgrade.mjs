@@ -29,8 +29,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { isDirectRun, runCapture } from "./dev-process.mjs";
-import { installPublishedServer, runServerCommand, startServer } from "./smoke-server.mjs";
+import { isDirectRun } from "./dev-process.mjs";
+import {
+  installPublishedServer,
+  npmWithDeadline,
+  runServerCommand,
+  startServer,
+} from "./smoke-server.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -52,7 +57,10 @@ export function previousRelease(version, times) {
 }
 
 async function npmView(field, cwd) {
-  const { stdout } = await runCapture("npm", ["view", "@zitadel/server", field, "--json"], { cwd });
+  const { stdout } = await npmWithDeadline(["view", "@zitadel/server", field, "--json"], {
+    cwd,
+    timeoutMs: 30_000,
+  });
   return JSON.parse(stdout);
 }
 
@@ -88,6 +96,8 @@ async function api(baseUrl, method, path, { body, token } = {}) {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      // The server answers in milliseconds; a request that hangs fails the smoke.
+      signal: AbortSignal.timeout(60_000),
     });
     // Project creation is rate-limited per client.
     if (response.status === 429 && attempt < 10) {

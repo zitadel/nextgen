@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -18,7 +18,7 @@ func (h *Harness) EnsureGrantService(t testing.TB) *service.GrantService {
 		h.grantService.value = service.NewGrantService(
 			db,
 			service.StatementsUserRefResolver{Pool: db},
-			h.EnsurePlatformProject(t).ID,
+			h.platformProjectID(t),
 		)
 	}
 	return h.grantService.value
