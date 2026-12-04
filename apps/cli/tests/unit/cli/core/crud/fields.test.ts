@@ -96,9 +96,9 @@ describe("describeBody", () => {
     const fields = describeBody(PublishIdpBody, { root: "idp" });
     expect(fields.length).toBe(22);
     // A list of objects has no flag of its own: --set or --data takes it.
-    expect(
-      fields.filter((field) => field.flag === undefined).map((field) => field.name),
-    ).toEqual(["teams"]);
+    expect(fields.filter((field) => field.flag === undefined).map((field) => field.name)).toEqual([
+      "teams",
+    ]);
   });
 
   it("makes a field required with its optional object, not with every body", () => {
