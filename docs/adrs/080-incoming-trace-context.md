@@ -95,10 +95,12 @@ callers.
   front of ZITADEL; the setting's documentation says so.
 - `baggage` is extracted too when trusted. Nothing in the server reads it
   today, and the propagator caps its size.
-- The hosted cloud on Vercel turns the setting on: every request passes
-  Vercel's edge, which starts the trace its Trace Drain forwards, and the
-  server samples every request there, so a forced sampled flag costs nothing
-  extra. The cloud runbook records it.
+- The hosted cloud on Vercel turns the setting on, so the server's spans
+  nest under the Vercel spans its Trace Drain forwards. Vercel's edge
+  continues a client's `traceparent` rather than replacing it, so a client
+  can choose the trace ID there; the server samples every request, so a
+  forced sampled flag costs nothing extra. Lowering `fraction` there means
+  turning the setting off. The cloud runbook records it.
 - The decision is covered by a test that sends a `traceparent` through the
   real tracer provider and sampler in both states and asserts the span's trace
   ID and parent.

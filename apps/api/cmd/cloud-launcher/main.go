@@ -830,11 +830,13 @@ func prepareServer(extra []string) ([]string, error) {
 		// tells them apart (Datadog's env).
 		if deployed(r.env) {
 			// Every request reaches the server through Vercel's edge, which
-			// starts the trace a Trace Drain forwards and hands the function
-			// its own traceparent. Continuing it nests the server's spans
-			// under Vercel's (ADR 080). The sampled flag a client could
-			// force costs nothing extra while the server samples every
-			// request (instrumentation.trace.fraction 1).
+			// hands the function the traceparent of the trace a Trace Drain
+			// forwards. Continuing it nests the server's spans under
+			// Vercel's (ADR 080). The edge itself continues a client's
+			// traceparent, so a client can choose the trace ID, as it can
+			// for Vercel's own spans; the sampled flag it could force costs
+			// nothing extra while the server samples every request
+			// (instrumentation.trace.fraction 1).
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
 				return nil, err
 			}
