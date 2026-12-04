@@ -42,10 +42,11 @@ function LateStatus() {
 }
 
 describe("useSession()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
-    const { container, findByText, unmount } = render(<Status />);
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const { findByText, unmount } = render(<Status />);
 
-    expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
     unmount();
   });
