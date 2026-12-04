@@ -65,7 +65,7 @@ type crdbProbeResult struct {
 	FollowerReads map[string]crdbProbeFollowerRead `json:"follower_reads,omitempty"`
 	// Placement is the tokens zone configuration and replica placement.
 	Placement []string `json:"placement,omitempty"`
-	Errors        []string                         `json:"errors,omitempty"`
+	Errors    []string `json:"errors,omitempty"`
 }
 
 type crdbProbeFollowerRead struct {
