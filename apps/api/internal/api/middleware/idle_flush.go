@@ -4,11 +4,19 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"sync/atomic"
 	"time"
 
 	slogctx "github.com/veqryn/slog-context"
 )
+
+// idleFlushExportLimit bounds a flush that outlasts the response's wait: the
+// export keeps its own deadline, longer than the wait, so a slow backend
+// finishes the export in the background instead of losing it to the wait's
+// deadline. The exporters drop a batch whose export fails, so cancelling it
+// at the end of the wait would lose what the wait was for.
+const idleFlushExportLimit = 10 * time.Second
 
 // WithIdleFlush flushes the telemetry the server holds when the last request
 // in flight ends, before its response does, waiting at most timeout. It goes
@@ -24,10 +32,16 @@ import (
 // and the exporters' own cadence suffices: only the request that leaves the
 // server idle waits, and under load few do.
 //
+// A response whose handler declared its Content-Length could reach the
+// client whole before the handler returns, and the host then counts the
+// request done. Its last byte is therefore held back until the flush has
+// finished or the wait has ended; every other response ends only once the
+// handler has returned.
+//
 // The wait adds to that request's response time: one round trip to the
 // telemetry backend, and timeout at most when it is slow. A flush that does
-// not finish in time goes on in the background and is logged. A timeout of
-// zero or less returns next unchanged.
+// not finish in time goes on in the background, up to its own deadline, and
+// is logged. A timeout of zero or less returns next unchanged.
 func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		if timeout <= 0 || flush == nil {
@@ -36,22 +50,114 @@ func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) fun
 		var inFlight atomic.Int64
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			inFlight.Add(1)
+			hw := &lastByteWriter{ResponseWriter: w, remaining: -1}
+			returned := false
 			// Deferred, so a handler that panics still leaves the count
 			// right and its spans flushed.
 			defer func() {
-				if inFlight.Add(-1) != 0 {
-					return
+				if inFlight.Add(-1) == 0 {
+					waitForFlush(r.Context(), timeout, flush)
 				}
-				// The client may be gone; the export is still worth
-				// finishing.
-				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), timeout)
-				defer cancel()
-				if err := flush(ctx); err != nil {
-					slog.WarnContext(ctx, "telemetry flush did not finish before the response",
-						slog.Duration("timeout", timeout), slogctx.Err(err))
+				// After a panic the server drops the connection; the held
+				// byte stays unsent.
+				if returned {
+					hw.release()
 				}
 			}()
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(hw, r)
+			returned = true
 		})
 	}
+}
+
+// waitForFlush starts flush and waits for it at most timeout. The flush runs
+// on without the request's cancellation, which a client that left would
+// otherwise bring, up to [idleFlushExportLimit].
+func waitForFlush(parent context.Context, timeout time.Duration, flush func(context.Context) error) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), idleFlushExportLimit)
+		defer cancel()
+		if err := flush(ctx); err != nil {
+			slog.WarnContext(ctx, "telemetry flush failed", slogctx.Err(err))
+		}
+	}()
+	wait := time.NewTimer(timeout)
+	defer wait.Stop()
+	select {
+	case <-done:
+	case <-wait.C:
+		slog.WarnContext(parent, "telemetry flush did not finish before the response; it goes on in the background",
+			slog.Duration("timeout", timeout))
+	}
+}
+
+// lastByteWriter holds back the last byte of a body whose Content-Length the
+// handler declared, so the response cannot end before [WithIdleFlush] lets
+// it. A body without a declared length, or one written past it, passes
+// through unchanged.
+type lastByteWriter struct {
+	http.ResponseWriter
+	wroteHeader bool
+	// remaining is what the declared length still allows, or -1 when no
+	// length was declared.
+	remaining int64
+	held      []byte
+}
+
+func (w *lastByteWriter) WriteHeader(code int) {
+	if !w.wroteHeader && code >= http.StatusOK {
+		w.wroteHeader = true
+		if n, err := strconv.ParseInt(w.Header().Get("Content-Length"), 10, 64); err == nil && n > 0 {
+			w.remaining = n
+		}
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *lastByteWriter) Write(b []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.remaining <= 0 || int64(len(b)) != w.remaining {
+		n, err := w.ResponseWriter.Write(b)
+		if w.remaining > 0 {
+			w.remaining -= int64(n)
+		}
+		return n, err
+	}
+	// This write completes the declared body: send all but its last byte.
+	last := len(b) - 1
+	n, err := w.ResponseWriter.Write(b[:last])
+	w.remaining -= int64(n)
+	if err != nil {
+		return n, err
+	}
+	w.held = append(w.held[:0], b[last])
+	w.remaining = 0
+	return len(b), nil
+}
+
+// release sends the held byte, which ends the response.
+func (w *lastByteWriter) release() {
+	if len(w.held) == 0 {
+		return
+	}
+	_, _ = w.ResponseWriter.Write(w.held)
+	w.held = nil
+}
+
+// Flush keeps streaming working through the wrapper; flushing sends the
+// headers, and a held byte stays held.
+func (w *lastByteWriter) Flush() {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Unwrap lets http.NewResponseController reach the writer underneath.
+func (w *lastByteWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }

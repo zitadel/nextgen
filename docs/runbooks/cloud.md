@@ -778,8 +778,10 @@ the root admin.
     server idle exports what the server holds before its response ends,
     which adds one round trip to Datadog's intake to that request. A
     `WARN` line `telemetry flush did not finish before the response` is a
-    flush that took longer; `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the
-    project turns the wait off. On SIGTERM the server flushes its
+    flush that took longer and went on in the background, and
+    `telemetry flush failed` one that failed;
+    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project turns the wait
+    off. On SIGTERM the server flushes its
     exporters last, after the HTTP server and the database pool have shut
     down.
   - Preview and production export under the same service name; the

@@ -271,8 +271,14 @@ The hosted cloud calls it from a Vercel Cron Job
   the server holds before its response ends. A request that ends while
   another is in flight does not wait.
 - The wait is one round trip to the telemetry backend, and `idle_flush` at
-  most. An export that takes longer goes on in the background, with a
-  `WARN` line `telemetry flush did not finish before the response`.
+  most. An export that takes longer goes on in the background, for up to
+  10 seconds, with a `WARN` line
+  `telemetry flush did not finish before the response`; one that fails
+  logs `telemetry flush failed`.
+- A response with a declared `Content-Length` could otherwise reach the
+  client whole before the server is done with the request, so its last
+  byte waits for the flush too. Headers and the rest of the body stream as
+  usual.
 
 ## Logging
 

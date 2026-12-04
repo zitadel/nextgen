@@ -1,10 +1,14 @@
 package middleware
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -109,4 +113,93 @@ func TestWithIdleFlushOffReturnsNext(t *testing.T) {
 	}
 	WithIdleFlush(time.Second, nil)(next).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	assert.False(t, called)
+}
+
+func TestWithIdleFlushLetsTheExportOutliveTheWait(t *testing.T) {
+	exported := make(chan error, 1)
+	handler := WithIdleFlush(10*time.Millisecond, func(ctx context.Context) error {
+		time.Sleep(50 * time.Millisecond)
+		exported <- ctx.Err()
+		return nil
+	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	start := time.Now()
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	assert.Less(t, time.Since(start), 45*time.Millisecond, "the response waits only the timeout")
+
+	select {
+	case err := <-exported:
+		assert.NoError(t, err, "the export is not cancelled when the wait ends")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the export did not finish")
+	}
+}
+
+func TestWithIdleFlushHoldsADeclaredBodyUntilTheFlush(t *testing.T) {
+	body := bytes.Repeat([]byte("telemetry"), 16<<10)
+	flushing := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(WithIdleFlush(5*time.Second, func(context.Context) error {
+		close(flushing)
+		<-release
+		return nil
+	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		// Written in parts large enough to bypass the server's buffers, so
+		// without the middleware the client would read it all before the
+		// handler returns.
+		for part := range slices.Chunk(body, 32<<10) {
+			_, _ = w.Write(part)
+		}
+	})))
+	t.Cleanup(server.Close)
+
+	response, err := server.Client().Get(server.URL)
+	require.NoError(t, err, "the headers arrive while the flush runs")
+	t.Cleanup(func() { _ = response.Body.Close() })
+
+	read := make(chan []byte, 1)
+	go func() {
+		got, _ := io.ReadAll(response.Body)
+		read <- got
+	}()
+	<-flushing
+	select {
+	case <-read:
+		t.Fatal("the response ended before the flush finished")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(release)
+	select {
+	case got := <-read:
+		assert.Equal(t, body, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the response did not end after the flush")
+	}
+}
+
+func TestLastByteWriterPassesOtherBodiesThrough(t *testing.T) {
+	t.Run("no declared length", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		w := &lastByteWriter{ResponseWriter: rec, remaining: -1}
+		n, err := w.Write([]byte("abc"))
+		require.NoError(t, err)
+		assert.Equal(t, 3, n)
+		assert.Equal(t, "abc", rec.Body.String())
+	})
+	t.Run("declared length", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		w := &lastByteWriter{ResponseWriter: rec, remaining: -1}
+		w.Header().Set("Content-Length", "5")
+		_, _ = w.Write([]byte("ab"))
+		n, err := w.Write([]byte("cde"))
+		require.NoError(t, err)
+		assert.Equal(t, 3, n)
+		assert.Equal(t, "abcd", rec.Body.String(), "the last byte waits")
+		w.release()
+		assert.Equal(t, "abcde", rec.Body.String())
+	})
 }
