@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -384,10 +385,15 @@ func applyCockroachRegionalSteps(ctx context.Context, conn *sql.Conn, fresh bool
 		if done {
 			continue
 		}
+		// The time is logged per statement: a schema change waits for every
+		// connection to drop the old table version, which a round trip to the
+		// primary does not explain.
 		for _, stmt := range step.stmts {
+			start := time.Now()
 			if _, err := conn.ExecContext(ctx, stmt); err != nil {
 				return fmt.Errorf("regional step %q: %w", step.name, err)
 			}
+			slog.InfoContext(ctx, "cockroach regional step", "step", step.name, "statement", stmt, "duration", time.Since(start))
 		}
 		if _, err := conn.ExecContext(ctx, "INSERT INTO "+cockroachStepsTable+" (name) VALUES ($1)", step.name); err != nil {
 			return fmt.Errorf("record regional step %q: %w", step.name, err)
