@@ -46,6 +46,13 @@ type RefreshService interface {
 	// except a scope the grant does not hold, which is
 	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
+	// Revoke ends the grant token belongs to, at the request of the client
+	// it was issued to (RFC 7009), writing auth.token.revoked with reason
+	// client_revoked. Any token of the grant ends it, the current one or one
+	// a rotation replaced, since only the server sealed it. A grant that is
+	// gone, or that token names another client, user or session than, ends
+	// nothing and is no error: the client holds no live token of it.
+	Revoke(ctx context.Context, token *domain.RefreshToken) error
 }
 
 // RefreshInput is a refresh token and what the caller may do with it.
@@ -154,6 +161,40 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 	return issued, nil
 }
 
+// Revoke implements [RefreshService].
+func (s *refreshService) Revoke(ctx context.Context, token *domain.RefreshToken) (err error) {
+	ctx, end := startSpan(ctx, "RefreshService.Revoke")
+	defer end(&err)
+
+	if token == nil {
+		return domain.ErrInternal(nil).WithMessage("a revocation needs the token it was asked with")
+	}
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		grant, err := stmts.GetRefreshGrant(ctx, token.ProjectID, token.GrantID)
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if grant.ClientID != token.ClientID || grant.UserID != token.UserID || grant.SessionID != token.SessionID {
+			return nil
+		}
+		return endRefreshGrant(ctx, stmts, grant, domain.AuthTokenRevokedReasonClientRevoked)
+	})
+	if err != nil {
+		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
+			return domain.ErrUnavailable().WithParent(err)
+		}
+		if _, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(err) {
+			return err
+		}
+		return domain.ErrInternal(err).WithMessage("failed to revoke the grant")
+	}
+	return nil
+}
+
 // refresh is one attempt at Refresh, inside its transaction. A refusal
 // returns a nil error, so what it wrote (an ended grant and its event)
 // commits.
@@ -179,7 +220,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		}
 		use := grant.Use(token.TokenID, now)
 		if use == domain.RefreshUseReused || now.After(grant.ExpiresAt) {
-			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
+			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
 		}
 		// The grant outlives the session it was given in, and ends with its
 		// user (ADR 082, amendment of 2026-12-03).
@@ -188,7 +229,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			return IssuedTokens{}, nil, err
 		}
 		if user == nil {
-			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant)
+			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
 		}
 		// The grant keeps the scopes its API still defines, and this answer
 		// those of them the caller asks for.
@@ -298,8 +339,9 @@ func refreshExpiry(givenAt, now time.Time) time.Time {
 	return expiresAt
 }
 
-// endRefreshGrant deletes the grant and writes auth.token.revoked for it.
-func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.RefreshGrant) error {
+// endRefreshGrant deletes the grant and writes auth.token.revoked for it,
+// with reason when one is given.
+func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.RefreshGrant, reason string) error {
 	if err := stmts.DeleteRefreshGrant(ctx, grant.ProjectID, grant.ID); err != nil {
 		return err
 	}
@@ -312,7 +354,7 @@ func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.Ref
 		UserID:     grant.UserID,
 		SessionID:  &grant.SessionID,
 		ClientID:   grant.ClientID,
-		Payload:    domain.AuthTokenRevokedPayload{},
+		Payload:    domain.AuthTokenRevokedPayload{Reason: reason},
 	})
 }
 

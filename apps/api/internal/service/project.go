@@ -348,7 +348,7 @@ func (s *projectService) Get(ctx context.Context, id string, opts ProjectQueryOp
 	ctx, end := startSpan(ctx, "ProjectService.Get")
 	defer end(&err)
 	logger := getLoggingContext(ctx, "project")
-	logger.Info("getting project", slog.String("project_id", id))
+	logger.Debug("getting project", slog.String("project_id", id))
 	project, err := s.v2Pool.Statements().GetProject(ctx, id, opts)
 	return project, mapStorageError(err)
 }

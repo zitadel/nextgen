@@ -16,9 +16,11 @@ import (
 
 type MetricsConfig struct {
 	ServiceName     string
+	ServiceVersion  string
 	TraceIdFraction float64
 	TraceExporter   ExporterConfig
 	MetricExporter  ExporterConfig
+	DropMetrics     []string
 	LogExporter     ExporterConfig
 }
 
@@ -30,7 +32,7 @@ type Metrics interface {
 }
 
 func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, error) {
-	otelResource, err := CreateResource(config.ServiceName)
+	otelResource, err := CreateResource(config.ServiceName, config.ServiceVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +49,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 	}
 	otel.SetTracerProvider(tracerProvider)
 
-	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, otelResource)
+	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, otelResource)
 	if err != nil {
 		return nil, err
 	}

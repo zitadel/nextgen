@@ -66,20 +66,27 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
+	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
+	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
 const (
@@ -413,6 +420,35 @@ func deployed(env string) bool {
 	return env == "production" || env == "preview"
 }
 
+// systemMemory is the memory of the machine the server runs on; a variable,
+// so tests can stand in for it.
+var systemMemory = memlimit.FromSystem
+
+// vercelDefaults sets what a Vercel deployment's server runs with by default.
+// An explicit value keeps winning.
+//
+// A Vercel function runs in a VM sized to the function's memory, with no
+// cgroup memory controller the server could read a limit from: the server
+// would then run without a Go memory limit, fall back to a fixed password
+// hashing budget, and warn about both on every start. The VM's memory is the
+// function's, so the Go memory limit is the share of it the server takes of
+// a cgroup limit (automemlimit's default ratio, 0.9). The server runs in
+// this process, whose runtime read GOMEMLIMIT when it started, so the limit
+// is set on the runtime too; the variable tells the server's own detection
+// that the limit is already chosen.
+func vercelDefaults() error {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return nil
+	}
+	total, err := systemMemory()
+	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
+		return nil
+	}
+	limit := total / 10 * 9
+	debug.SetMemoryLimit(int64(limit))
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
+}
+
 // prepareMigration is the deploy-time mode: it creates a preview's database
 // when it is missing and points the server's migrate command at the direct
 // URL of the deployment's database (deploymentDatabase). A local run migrates
@@ -735,6 +771,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")
@@ -795,7 +834,18 @@ func prepareServer(extra []string) ([]string, error) {
 		{"METRIC", "METRICS", "10s"},
 		{"LOG", "LOGS", "1s"},
 	} {
-		if !generic && os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") == "" {
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		if !generic && !own {
+			continue
+		}
+		// On Vercel the project's log drain already carries what the
+		// server writes to stderr, which is every log record, as JSON,
+		// together with the lines only Vercel sees (its request reports,
+		// the launcher's own errors) and without the loss of an export an
+		// instance pauses in. Exporting the records over OTLP as well would
+		// send each one twice, so there only a logs endpoint of its own
+		// turns the log exporter on.
+		if signal.name == "LOG" && deployed(r.env) && !own {
 			continue
 		}
 		exporting = true
@@ -809,16 +859,47 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "nextgen-cloud",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
 			}
 		}
+		// A release spans many deployments, so the version telemetry carries
+		// is the commit each was built from: the backend tells deployments
+		// apart by it and compares one with the one before (Datadog's
+		// version). The resource names the full commit besides.
+		if commit := buildCommit(); build.Stamped(commit) {
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
+				return nil, err
+			}
+		}
+		// The request and statement duration histograms are dropped while
+		// spans export: their tags are the route and the statement method,
+		// about 16 billed series each per tag set on a backend that bills per
+		// series, and the backend derives the same latency from the request
+		// and statement spans. Without spans there is nothing to replace
+		// them. The variable set, even empty, wins: empty keeps both.
+		if _, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"); !set && exportsSpans() {
+			if err := os.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", strings.Join(droppedWithSpans, ",")); err != nil {
+				return nil, err
+			}
+		}
 		// Preview and production share the service name; the environment
 		// tells them apart (Datadog's env).
 		if deployed(r.env) {
+			// Every request reaches the server through Vercel's edge, which
+			// hands the function the traceparent of the trace a Trace Drain
+			// forwards. Continuing it nests the server's spans under
+			// Vercel's (ADR 080). The edge itself continues a client's
+			// traceparent, so a client can choose the trace ID, as it can
+			// for Vercel's own spans; the sampled flag it could force costs
+			// nothing extra while the server samples every request
+			// (instrumentation.trace.fraction 1).
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
+				return nil, err
+			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
@@ -836,6 +917,33 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 	}
 	return append(args, extra...), nil
+}
+
+// buildCommit is the commit the launcher was built from; a variable, so tests
+// can stamp one.
+var buildCommit = build.Commit
+
+// shortCommit abbreviates a commit to the 12 characters the other builds of
+// the server put in their versions.
+func shortCommit(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
+}
+
+// droppedWithSpans are the instruments a deployment that exports spans does
+// not record: the spans carry the same latency.
+var droppedWithSpans = []string{metrics.DBOperationDuration, otelogen.ServerDuration}
+
+// exportsSpans reports whether the server will export spans, as the exporter
+// type the environment ends up with says.
+func exportsSpans() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))) {
+	case "", "none", "unspecified":
+		return false
+	}
+	return true
 }
 
 // otlpEndpointSet reports whether the environment names an OTLP endpoint,
