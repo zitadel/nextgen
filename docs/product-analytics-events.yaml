@@ -83,8 +83,8 @@ properties:
     values: [list, details]
     description: >-
       The kind of page; on a modal, the page it was opened from. On the
-      Console's page views, `details` for a route that ends in a parameter,
-      `list` for one with such a route beneath it, and absent otherwise.
+      Console's page views, what the route declares, and absent for a page
+      that is neither.
   tab:
     type: string
     values: [sign_in_methods, identity_providers, overview, authentication, active, deactivated]

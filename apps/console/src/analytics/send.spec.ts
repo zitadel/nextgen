@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 
 import { signedInUserId } from "@/auth/session";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
@@ -7,6 +11,21 @@ import { DEVICE_ID_STORAGE_KEY } from "./mixpanel";
 import { analyticsHeader, sendEvent } from "./send";
 
 vi.mock("@/auth/session", () => ({ signedInUserId: vi.fn() }));
+
+/**
+ * `docs/product-analytics-events.yaml` is the contract for what the console
+ * may send to Mixpanel: a name in a saved report cannot be renamed later.
+ */
+const catalogPath = join(import.meta.dirname, "../../../../docs/product-analytics-events.yaml");
+
+/** What Mixpanel's track API takes beside an event's properties. */
+const TRANSPORT = ["token", "time"];
+
+/**
+ * How the catalog's `user_hash` reaches Mixpanel: in its identity fields
+ * beside the browser's id, not under its own name, as from the CLI (ADR 096).
+ */
+const IDENTITY = ["$user_id", "$device_id"];
 
 const released = {
   analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
@@ -107,13 +126,45 @@ describe("sendEvent", () => {
       analytics: { server_kind: "local", environment: "development" },
     });
     vi.mocked(signedInUserId).mockReturnValue("usr_2");
-    const { randomUUID } = crypto;
-    vi.stubGlobal("crypto", { randomUUID: randomUUID.bind(crypto) });
+    // A page not served securely: random values, but no `subtle`.
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
 
     sendEvent("viewed_page", { page: "/users" });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
     const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
     expect(JSON.parse(body.get("data") ?? "")[0].properties).not.toHaveProperty("$user_id");
+  });
+
+  it("sends viewed_page with the header and exactly the properties the catalog lists", async () => {
+    const catalog = parse(await readFile(catalogPath, "utf8"));
+    const listed = catalog.components.console.events.viewed_page;
+    _setRuntimeForTesting({
+      mode: "standalone",
+      analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
+    });
+    vi.mocked(signedInUserId).mockReturnValue("usr_1");
+
+    sendEvent("viewed_page", { page: "/users", view: "list" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
+    const sent = JSON.parse(body.get("data") ?? "")[0].properties;
+    const header = (catalog.header.properties as string[]).map((name) =>
+      name.replace("<surface>", "console"),
+    );
+
+    expect(listed.status).toBe("emitted");
+    expect(listed.destinations).toEqual(["mixpanel"]);
+    expect(listed.properties).toContain("user_hash");
+    expect(Object.keys(sent).sort()).toEqual(
+      [
+        ...TRANSPORT,
+        ...header,
+        ...(listed.properties as string[]).flatMap((name) =>
+          name === "user_hash" ? IDENTITY : [name],
+        ),
+      ].sort(),
+    );
   });
 });

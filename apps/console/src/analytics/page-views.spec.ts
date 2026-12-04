@@ -7,29 +7,45 @@ import {
 } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { createAppRouter } from "@/router";
+
 import { watchPageViews } from "./page-views";
 
 /**
  * A tree of the console's shapes: a pathless layout, a list with a detail
- * beneath it, and a page that is neither.
+ * beneath it, a page that is neither, and a route that declares nothing.
  */
 function makeRouter(entry: string) {
   const root = createRootRoute({ component: Outlet });
   const authed = createRoute({ getParentRoute: () => root, id: "_authed" });
-  const overview = createRoute({ getParentRoute: () => authed, path: "/" });
+  const overview = createRoute({
+    getParentRoute: () => authed,
+    path: "/",
+    staticData: { view: "none" },
+  });
   const users = createRoute({ getParentRoute: () => authed, path: "users" });
   const usersIndex = createRoute({
     getParentRoute: () => users,
     path: "/",
+    staticData: { view: "list" },
     validateSearch: (search: Record<string, unknown>) => ({
       q: typeof search.q === "string" ? search.q : undefined,
     }),
   });
-  const user = createRoute({ getParentRoute: () => users, path: "$userId" });
-  const branding = createRoute({ getParentRoute: () => authed, path: "branding" });
+  const user = createRoute({
+    getParentRoute: () => users,
+    path: "$userId",
+    staticData: { view: "details" },
+  });
+  const branding = createRoute({
+    getParentRoute: () => authed,
+    path: "branding",
+    staticData: { view: "none" },
+  });
+  const undeclared = createRoute({ getParentRoute: () => authed, path: "undeclared" });
   return createRouter({
     routeTree: root.addChildren([
-      authed.addChildren([overview, users.addChildren([usersIndex, user]), branding]),
+      authed.addChildren([overview, users.addChildren([usersIndex, user]), branding, undeclared]),
     ]),
     basepath: "/console",
     history: createMemoryHistory({ initialEntries: [`/console${entry}`] }),
@@ -73,6 +89,12 @@ describe("watchPageViews", () => {
     expect(send).toHaveBeenLastCalledWith("viewed_page", { page: "/" });
   });
 
+  it("still reports a page whose route declares no view, without one", async () => {
+    const { send } = await watched("/undeclared");
+
+    expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", { page: "/undeclared" });
+  });
+
   it("sends nothing when only the search changes", async () => {
     const { router, send } = await watched("/users");
 
@@ -97,5 +119,20 @@ describe("watchPageViews", () => {
     await router.navigate({ to: "/branding" });
 
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the console's routes", () => {
+  it("each declare the view their page views carry", () => {
+    const router = createAppRouter({ history: createMemoryHistory() });
+    const screens = Object.values(router.routesById).filter(
+      (route) => route.id !== "__root__" && !route.children,
+    );
+    const undeclared = screens
+      .filter((route) => !["list", "details", "none"].includes(route.options.staticData?.view))
+      .map((route) => route.id);
+
+    expect(screens.length).toBeGreaterThan(0);
+    expect(undeclared).toEqual([]);
   });
 });

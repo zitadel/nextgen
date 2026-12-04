@@ -1,7 +1,7 @@
 /**
  * Everything the console knows about Mixpanel (Console ADR 0008): the
- * endpoint, the projects, the shape of a request and the browser's id. Only `./send` calls it, once it has decided that this page
- * sends analytics, so another destination replaces this file and nothing else
+ * endpoint, the projects, the shape of a request and the browser's id. Only
+ * `./send` calls it, once it has decided that this page sends analytics, so another destination replaces this file and nothing else
  * in the console.
  *
  * It is one request per event to Mixpanel's track API, written here instead
@@ -35,15 +35,25 @@ export const DEVICE_ID_STORAGE_KEY = "zitadel.console.analytics-id";
 /** Kept for the page when storage is unavailable, so one visit is still one visitor. */
 let fallbackDeviceId: string | undefined;
 
+/**
+ * A random id as 32 hex characters. Not `crypto.randomUUID`, which a browser
+ * has only on a page served securely: a self-hosted console on plain HTTP
+ * would send nothing.
+ */
+function randomId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function deviceId(): string {
   try {
     const stored = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
     if (stored) return stored;
-    const minted = crypto.randomUUID();
+    const minted = randomId();
     localStorage.setItem(DEVICE_ID_STORAGE_KEY, minted);
     return minted;
   } catch {
-    fallbackDeviceId ??= crypto.randomUUID();
+    fallbackDeviceId ??= randomId();
     return fallbackDeviceId;
   }
 }
@@ -73,7 +83,7 @@ export function postToMixpanel(
         ...(user ? { $user_id: user } : {}),
         // Mixpanel drops a second event with the same id, so a retried
         // request counts once.
-        $insert_id: crypto.randomUUID(),
+        $insert_id: randomId(),
         $screen_width: window.screen.width,
         $screen_height: window.screen.height,
         ...properties,

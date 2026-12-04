@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("postToMixpanel", () => {
@@ -90,6 +91,17 @@ describe("postToMixpanel", () => {
     expect(() => postToMixpanel("development", "viewed_page", { page: "/teams" })).not.toThrow();
     // Without storage the page still reads as one visitor.
     expect(sentEvent(1).properties.distinct_id).toBe(sentEvent(0).properties.distinct_id);
-    vi.restoreAllMocks();
+  });
+
+  it("sends from a page not served securely, where the browser has no randomUUID", () => {
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    vi.stubGlobal("crypto", { getRandomValues });
+
+    postToMixpanel("development", "viewed_page", { page: "/users" });
+
+    const { properties } = sentEvent();
+    expect(properties.distinct_id).toBe(localStorage.getItem(DEVICE_ID_STORAGE_KEY));
+    expect(properties.distinct_id).toMatch(/^[0-9a-f]{32}$/);
+    expect(properties.$insert_id).toMatch(/^[0-9a-f]{32}$/);
   });
 });

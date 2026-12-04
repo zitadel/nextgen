@@ -47,6 +47,7 @@ import {
  * self-service endpoint yet.
  */
 export const Route = createFileRoute("/_authed/account/")({
+  staticData: { view: "none" },
   // No sidebar row: the account menu's first row opens it, as Vercel's account
   // settings open from the avatar, apart from the team's Settings (D42).
   loader: async () => {

@@ -115,8 +115,10 @@ id can compute it.
   it. It is one folder with no dependency, and does nothing unless the
   server says so.
 - `page` follows the route tree: moving a route changes its value in
-  Mixpanel. Every event carries `console_version`, so a report can tell the
-  two apart.
+  Mixpanel, and a report over both periods has to name the old and the new
+  pattern.
+- A route declares its `view` (`staticData.view`); a spec fails for a screen
+  that declares none.
 - Custom events still leave through the add-on's `track`
   (`src/addon/analytics.ts`) to Vercel, in the cloud build only. Sending
   one to Mixpanel as well means handing it to `sendEvent` there.
