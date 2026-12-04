@@ -229,18 +229,31 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	return err
 }
 
-func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) error {
+func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (err error) {
 	baseline := cockroachBaseline
 	regional := false
 	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
-		regions, err := parseCockroachRegions(spec)
-		if err != nil {
-			return err
+		regions, perr := parseCockroachRegions(spec)
+		if perr != nil {
+			return perr
+		}
+		// Multi-region changes refuse to overwrite a zone config set by
+		// hand (cockroachFollowerReplicas) unless this is set; they then
+		// overwrite it, and it is set again after the steps.
+		if _, err := conn.ExecContext(ctx, "SET override_multi_region_zone_config = true"); err != nil {
+			return fmt.Errorf("allow zone config overrides: %w", err)
 		}
 		if err := ensureCockroachRegions(ctx, conn, regions); err != nil {
 			return err
 		}
 		baseline, regional = regionalBaseline(regions), true
+		// err is the named result: replicas are placed once the schema
+		// and its steps are in place.
+		defer func() {
+			if err == nil {
+				placeCockroachReplicas(ctx, conn, regions)
+			}
+		}()
 	}
 
 	var exists bool
@@ -372,6 +385,71 @@ var cockroachRegionalSteps = []struct {
 	// takes back the GLOBAL step a preview already ran, and changes nothing
 	// on a fresh baseline.
 	{"regional resource_scope_index", "resource_scope_index", "REGIONAL BY ROW AS home_region"},
+}
+
+// cockroachFollowerReadTables are the regional tables the request path reads
+// from every region: tokens, sessions, the user row (ids, status, no
+// personal data), the scope index and memberships. Their rows stay homed
+// with their user, so writes and foreign keys stay in one region, but each
+// other region holds a non-voting copy that serves stale reads (AS OF
+// SYSTEM TIME follower_read_timestamp(), about 4 s behind). Every other
+// regional table, the personal data, keeps the restricted placement: all
+// replicas in its home region.
+var cockroachFollowerReadTables = []string{
+	"tokens", "users", "sessions", "resource_scope_index", "team_memberships", "refresh_grants",
+}
+
+// placeCockroachReplicas gives cockroachFollowerReadTables a non-voting
+// replica in each other region, and spreads the voters of GLOBAL tables
+// over the regions, so that losing the primary region does not take the
+// configuration every request reads with it. Both override what the
+// multi-region settings place, which re-placing the database (every
+// deploy) undoes, so they run on every deploy, after it. A refusal is
+// logged and the deploy goes on: the data stays where restricted
+// placement puts it, and reads stay correct, only slower.
+func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockroachRegion) {
+	var names []string
+	for _, r := range regions {
+		if !slices.Contains(names, r.name) {
+			names = append(names, r.name)
+		}
+	}
+	if len(names) < 2 {
+		return
+	}
+	var each []string
+	for _, n := range names {
+		each = append(each, "+region="+n+": 1")
+	}
+	constraints := "{" + strings.Join(each, ", ") + "}"
+	// Zone survival keeps three voters in the home region; one non-voter
+	// in each other region comes on top.
+	replicas := 3 + len(names) - 1
+	var stmts []string
+	for _, table := range cockroachFollowerReadTables {
+		for _, n := range names {
+			stmts = append(stmts, fmt.Sprintf(
+				`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, constraints = '%s'`,
+				n, SchemaName, table, replicas, constraints))
+		}
+	}
+	if len(names) == 3 {
+		var dbName string
+		if err := conn.QueryRowContext(ctx, "SELECT current_database()").Scan(&dbName); err == nil {
+			db := `"` + strings.ReplaceAll(dbName, `"`, `""`) + `"`
+			stmts = append(stmts, fmt.Sprintf(
+				`ALTER DATABASE %s ALTER LOCALITY GLOBAL CONFIGURE ZONE USING num_replicas = 5, num_voters = 5, voter_constraints = '{+region=%s: 2, +region=%s: 2, +region=%s: 1}'`,
+				db, names[0], names[1], names[2]))
+		}
+	}
+	for _, stmt := range stmts {
+		start := time.Now()
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			slog.WarnContext(ctx, "cockroach replica placement refused", "statement", stmt, "error", err)
+			continue
+		}
+		slog.InfoContext(ctx, "cockroach replica placement", "statement", stmt, "duration", time.Since(start))
+	}
 }
 
 // cockroachStepTimeout bounds one statement of a regional step.

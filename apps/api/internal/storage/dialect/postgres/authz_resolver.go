@@ -48,12 +48,7 @@ func (s authzResolverStatements) ActiveSystemCatalogID(ctx context.Context) (str
 func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error) {
 	var c statementCompiler
 	authz.WriteHasAuthzProjectFoothold(&c, postgresAuthzEnv(), projectID, homeProjectID, principalType, principalID)
-	var ok bool
-	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return ok, nil
+	return s.checkFollowerRead(ctx, &c, principalID, projectID)
 }
 
 // CheckAuthz implements [service.AuthzResolverStatements].
@@ -61,6 +56,17 @@ func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.A
 	var c statementCompiler
 	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
 	var allowed, foothold bool
+	// A grant from the last seconds may be missing from a follower read:
+	// only an allow it finds is taken, a deny is asked again current.
+	if followerRead(s.client, params.PrincipalID, params.ProjectID) {
+		err := s.client.QueryRow(ctx, asOfFollowerRead(c.String()), c.args...).Scan(&allowed, &foothold)
+		if err != nil {
+			return false, false, wrapError(err)
+		}
+		if allowed {
+			return allowed, foothold, nil
+		}
+	}
 	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold)
 	if err != nil {
 		return false, false, wrapError(err)
@@ -96,24 +102,14 @@ func (s authzResolverStatements) CheckAuthzProjects(ctx context.Context, params 
 func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	var c statementCompiler
 	authz.WriteCheckPlatformOperator(&c, postgresAuthzEnv(), params)
-	var ok bool
-	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return ok, nil
+	return s.checkFollowerRead(ctx, &c, params.UserID, params.PlatformProjectID)
 }
 
 // CheckSessionUser implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
 	var c statementCompiler
 	authz.WriteCheckSessionUser(&c, postgresAuthzEnv(), params)
-	var ok bool
-	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return ok, nil
+	return s.checkFollowerRead(ctx, &c, params.UserID, params.SessionID)
 }
 
 // ListAuthzObjectIDs implements [service.AuthzResolverStatements].
@@ -132,6 +128,26 @@ func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params 
 		return nil, wrapError(err)
 	}
 	return ids, nil
+}
+
+// checkFollowerRead runs a check that answers one boolean. When the rows it
+// reads are homed in another region it asks the nearest replica first
+// (CockroachDB POC, [followerRead]); a grant from the last seconds may be
+// missing there, so only a true is taken, a false is asked again current.
+func (s authzResolverStatements) checkFollowerRead(ctx context.Context, c *statementCompiler, homedWith ...string) (bool, error) {
+	var ok bool
+	if followerRead(s.client, homedWith...) {
+		if err := s.client.QueryRow(ctx, asOfFollowerRead(c.String()), c.args...).Scan(&ok); err != nil {
+			return false, wrapError(err)
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok); err != nil {
+		return false, wrapError(err)
+	}
+	return ok, nil
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)

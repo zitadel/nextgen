@@ -177,12 +177,102 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 				return err
 			})
 		}
+		probeCRDBTokenCheck(ctx, pool, stmts, home, user.ID, rounds, homeTimings, measure, fail)
 		res.HomeUsers["project homed in "+code] = summarizeCRDBProbe(homeTimings)
 	}
 	if len(res.Errors) > 0 {
 		slog.Warn("crdb probe", slog.Any("errors", res.Errors))
 	}
 	return res
+}
+
+// crdbProbeTokenAge is how old a probe token must be for its reads to
+// measure the steady state: younger, a follower read in another region may
+// miss it and read it again from its home region.
+const crdbProbeTokenAge = 10 * time.Second
+
+// probeCRDBTokenCheck measures what every authenticated request reads for
+// the home user of a project: the token record (the revocation check) and
+// whether the token's session is the user's. Each is measured as the
+// request path reads it, outside a transaction, where a row homed in
+// another region is a follower read, and current, inside a transaction.
+// It needs a session token older than crdbProbeTokenAge; the first run
+// makes one and measures from the next run on.
+func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.AllStatements, project, userID string, rounds int,
+	into map[string][]time.Duration, measure func(map[string][]time.Duration, string, func() error) bool, fail func(string, error),
+) {
+	list, err := stmts.ListTokens(ctx, &database.ListOptions[domain.TokenField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TokenFieldProjectID), project),
+			database.Equal(database.Col(domain.TokenFieldUserID), userID),
+			database.Equal(database.Col(domain.TokenFieldType), domain.TokenTypeSessionToken.String()),
+		),
+		Pagination: database.Page[domain.TokenField]{Limit: 20},
+	})
+	if err != nil {
+		fail("list probe tokens", err)
+		return
+	}
+	var token *domain.Token
+	for _, t := range list.Items {
+		if t.SessionID != nil && time.Since(t.CreatedAt) > crdbProbeTokenAge {
+			token = t
+			break
+		}
+	}
+	if token == nil {
+		if len(list.Items) > 0 {
+			return // made by an earlier run moments ago
+		}
+		session, err := domain.NewSession(project, nil)
+		if err != nil {
+			fail("new probe session", err)
+			return
+		}
+		session.UserID = &userID
+		if err := stmts.CreateSession(ctx, session); err != nil {
+			fail("probe session", err)
+			return
+		}
+		expires := time.Now().Add(365 * 24 * time.Hour)
+		if err := stmts.CreateToken(ctx, &domain.Token{
+			ProjectID: project, UserID: userID, Type: domain.TokenTypeSessionToken,
+			SessionID: &session.ID, ExpiresAt: &expires,
+		}); err != nil {
+			fail("probe token", err)
+		}
+		return
+	}
+	check := domain.AuthzSessionUserParams{ProjectID: project, SessionID: *token.SessionID, UserID: userID}
+	txPool, canTx := pool.(service.Pool)
+	for range rounds {
+		measure(into, "token check", func() error {
+			_, err := stmts.GetTokenByID(ctx, project, token.TokenID)
+			return err
+		})
+		measure(into, "session user check", func() error {
+			ok, err := stmts.CheckSessionUser(ctx, check)
+			if err == nil && !ok {
+				err = errors.New("session user check denied")
+			}
+			return err
+		})
+		if !canTx {
+			continue
+		}
+		measure(into, "token check current", func() error {
+			return txPool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				_, err := tx.Statements().GetTokenByID(ctx, project, token.TokenID)
+				return err
+			})
+		})
+		measure(into, "session user check current", func() error {
+			return txPool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				_, err := tx.Statements().CheckSessionUser(ctx, check)
+				return err
+			})
+		})
+	}
 }
 
 // crdbProbeHomeEmail is the user each probe project keeps for the probes in

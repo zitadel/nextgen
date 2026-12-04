@@ -10,7 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -158,4 +160,52 @@ func retryCockroach(ctx context.Context, fn func() error) error {
 func isSerializationFailure(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "40001"
+}
+
+// followerRead says whether a read of the rows homed with ids may be served
+// from the nearest replica, up to about 4 s stale, instead of from each
+// row's home region (CockroachDB POC, see the design's consistency
+// pattern). It may when the database is regional, the read is not part of
+// a transaction (AS OF SYSTEM TIME cannot run in one), and one of ids is
+// homed in another region than the one serving the request: a row homed
+// here is read current at no extra cost. Callers read current again when a
+// stale read finds nothing or denies, so only a revocation or a removal
+// shows late.
+func followerRead(client queryExecutor, ids ...string) bool {
+	if !uniqueClaims.Load() || !region.Enabled() {
+		return false
+	}
+	if _, ok := untraced(client).(*pgxpool.Pool); !ok {
+		return false
+	}
+	here := managedIDs.Region()
+	if here == "" {
+		return false
+	}
+	var hereName string
+	for _, r := range region.List() {
+		if r.Code == here {
+			hereName = r.Name
+		}
+	}
+	if hereName == "" {
+		return false
+	}
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if home, ok := region.OfID(id); ok && home.Name != hereName {
+			return true
+		}
+	}
+	return false
+}
+
+// asOfFollowerRead runs a read-only statement as a follower read: the
+// nearest replica answers, as of follower_read_timestamp(). The statement
+// is wrapped, so it may have no FROM clause of its own or start with WITH;
+// its columns and placeholders stay as they are.
+func asOfFollowerRead(stmt string) string {
+	return "SELECT * FROM (" + stmt + ") AS follower_read AS OF SYSTEM TIME follower_read_timestamp()"
 }

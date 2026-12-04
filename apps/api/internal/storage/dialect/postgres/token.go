@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"errors"
 	"context"
 	"time"
 
@@ -116,6 +117,24 @@ func (ts tokenStatements) GetTokenByID(ctx context.Context, projectID, tokenID s
 		return nil, err
 	}
 
+	// Every request with a token reads it, and a token from another region
+	// is read from the nearest replica. No row there may be a token made in
+	// the last seconds, so it is read again from its home region before it
+	// counts as revoked; only a revocation shows late, by the follower read
+	// lag (CockroachDB POC).
+	if followerRead(ts.client, tokenID) {
+		rows, err := ts.client.Query(ctx, asOfFollowerRead(compiler.String()), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		token, err := pgx.CollectExactlyOneRow(rows, ts.scanToken)
+		if err == nil {
+			return token, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, wrapError(err)
+		}
+	}
 	rows, err := ts.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
 		return nil, wrapError(err)
