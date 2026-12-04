@@ -12,6 +12,7 @@ flows:
       user.write: Permission to create and manage users
       user.read: Permission to read users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams
@@ -74,6 +75,7 @@ flows:
       user.read: Permission to read users
       user.write: Permission to create and manage users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams

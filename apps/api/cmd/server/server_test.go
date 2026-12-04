@@ -361,6 +361,32 @@ func TestLoadConfigAcceptsStreamsFromEnv(t *testing.T) {
 	assert.Equal(t, []zlog.Stream{zlog.StreamRequest, zlog.StreamService}, cfg.Instrumentation.Log.Streams)
 }
 
+// The cloud launcher names the instruments to drop in one comma-separated
+// variable; it must reach the config as a list, not one name with commas.
+func TestLoadConfigReadsMetricDropFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", "db.client.operation.duration,ogen.server.duration")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"db.client.operation.duration", "ogen.server.duration"}, cfg.Instrumentation.Metric.Drop)
+}
+
+func TestLoadConfigReadsServiceVersionFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", "0123456789ab")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, "0123456789ab", cfg.Instrumentation.ServiceVersion)
+}
+
 func TestLoadConfigReadsPlatformOperatorsFromEnv(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "true")

@@ -44,6 +44,8 @@ type instruments struct {
 	auditDuration      metric.Float64Histogram
 	auditEvents        metric.Int64Counter
 	webhookDeliveries  metric.Int64Counter
+	mcpCalls           metric.Int64Counter
+	mcpConfirmations   metric.Int64Counter
 }
 
 func mustInstruments(m metric.Meter) *instruments {
@@ -107,6 +109,8 @@ func newInstruments(m metric.Meter) (*instruments, error) {
 		auditDuration:      duration(AuditInsertDuration),
 		auditEvents:        counter(AuditEventsWritten, "{event}"),
 		webhookDeliveries:  counter(WebhookDeliveries, "{delivery}"),
+		mcpCalls:           counter(MCPToolCalls, "{call}"),
+		mcpConfirmations:   counter(MCPConfirmations, "{call}"),
 	}
 	if err != nil {
 		return nil, err
@@ -144,6 +148,7 @@ var (
 	keyKinds          = closed(KeyKindKey, KeyKindMaster, KeyKindProject)
 	auditSources      = closed(SourceKey, AuditRequest, AuditEvent)
 	webhookResults    = closed(ResultKey, WebhookDelivered, WebhookFailed)
+	mcpConfirmations  = closed(ResultKey, MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)
 )
 
 // StatementEnabled reports whether a statement duration recorded now would
@@ -265,4 +270,19 @@ func RecordAuditEvents(ctx context.Context, eventType string, n int) {
 // project's webhook.
 func RecordWebhookDelivery(ctx context.Context, result WebhookDeliveryResult) {
 	global.webhookDeliveries.Add(ctx, 1, webhookResults.of(result))
+}
+
+// RecordMCPToolCall counts one tool call on the MCP endpoint, by what became
+// of it and whether its client's revision can ask its user.
+func RecordMCPToolCall(ctx context.Context, result MCPCallResult, revision MCPRevision) {
+	global.mcpCalls.Add(ctx, 1, metric.WithAttributes(
+		ResultKey.String(string(result)),
+		RevisionKey.String(string(revision)),
+	))
+}
+
+// RecordMCPConfirmation counts what became of one call that needs its user's
+// yes.
+func RecordMCPConfirmation(ctx context.Context, result MCPConfirmation) {
+	global.mcpConfirmations.Add(ctx, 1, mcpConfirmations.of(result))
 }

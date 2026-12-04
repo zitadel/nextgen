@@ -121,6 +121,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // on their own credential, revoked on their session only.
   listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
+  revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",
@@ -156,6 +157,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  revokeUserConsents:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:
     "not yet exposed — `zitadel origin add` lands with the origins CLI surface (#1578)",
   removeProjectOrigin:
