@@ -26520,14 +26520,17 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
-              "password_set"
+              "password_set",
+              "apps_disconnected",
+              "admin_revoked",
+              "client_revoked"
             ],
-            "description": "Why the tokens ended, for personal access tokens a password set ended. No other event has it."
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `admin_revoked`: an administrator\ndisconnected every app of the person (`revokeUserConsents`).\n`client_revoked`: the client revoked its refresh token at the\nrevocation endpoint (RFC 7009), which ended its grant. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",

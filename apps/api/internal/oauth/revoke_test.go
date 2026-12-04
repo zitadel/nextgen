@@ -1,11 +1,14 @@
 package oauth
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"net/http"
 	"net/url"
 	"testing"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -13,6 +16,38 @@ import (
 )
 
 const revokePath = "/oauth/proj_123/revoke"
+
+// projectKey signs as the project signs its access tokens; otherKey is a
+// key the project does not hold.
+var (
+	projectKey, otherKey = newSigningKey("key_1"), newSigningKey("key_1")
+	signedByProject      = signJWS(projectKey)
+	signedElsewhere      = signJWS(otherKey)
+)
+
+func newSigningKey(kid string) jose.JSONWebKey {
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return jose.JSONWebKey{Key: private, KeyID: kid, Algorithm: string(jose.EdDSA), Use: "sig"}
+}
+
+func signJWS(key jose.JSONWebKey) string {
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.EdDSA, Key: key}, nil)
+	if err != nil {
+		panic(err)
+	}
+	signed, err := signer.Sign([]byte(`{"sub":"user_1"}`))
+	if err != nil {
+		panic(err)
+	}
+	compact, err := signed.CompactSerialize()
+	if err != nil {
+		panic(err)
+	}
+	return compact
+}
 
 // revokeForm is a valid revocation request, with set applied; an empty value
 // removes the parameter.
@@ -118,6 +153,7 @@ func TestRevocationRefusals(t *testing.T) {
 		openErr        error
 		revokeErr      error
 		settings       SettingsSource
+		keysErr        error
 		noStore        bool
 		wantStatus     int
 		// want is the error body; none for a 200.
@@ -125,12 +161,36 @@ func TestRevocationRefusals(t *testing.T) {
 		wantRevoked bool
 	}{
 		{
-			// RFC 7009 §2.2: an invalid token is answered as revoked, and
-			// the client is not looked up for it.
+			// RFC 7009 §2.2: an invalid token is answered as revoked.
 			name:       "token_invalid",
-			set:        map[string]string{"client_id": "nobody"},
+			set:        map[string]string{"client_id": "native"},
 			openErr:    domain.ErrRefreshTokenInvalid(),
 			wantStatus: http.StatusOK,
+		},
+		{
+			// RFC 7009 §2.1: the client authenticates for an invalid token
+			// too, so the answer tells nobody without credentials whether a
+			// token is live.
+			name:       "token_invalid_unknown_client",
+			set:        map[string]string{"client_id": "nobody"},
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusUnauthorized,
+			want:       &tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"},
+		},
+		{
+			name:       "token_invalid_wrong_secret",
+			user:       "web",
+			password:   "wrong",
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusUnauthorized,
+			want:       &tokenError{Error: "invalid_client", Description: "client authentication failed"},
+		},
+		{
+			name:       "token_invalid_confidential_client_without_its_secret",
+			set:        map[string]string{"client_id": "web"},
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusUnauthorized,
+			want:       &tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"},
 		},
 		{
 			name:       "grant_not_served",
@@ -142,17 +202,39 @@ func TestRevocationRefusals(t *testing.T) {
 			// An access token is not stored, so it cannot be revoked by
 			// itself (RFC 7009 §2.2.1).
 			name:       "access_token",
-			set:        map[string]string{"client_id": "native", "token": "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.c2ln"},
+			set:        map[string]string{"client_id": "native", "token": signedByProject},
 			openErr:    domain.ErrRefreshTokenInvalid(),
 			wantStatus: http.StatusBadRequest,
 			want:       &tokenError{Error: "unsupported_token_type", Description: "only a refresh token can be revoked; revoke the refresh token of its grant"},
 		},
 		{
+			// Two dots make no access token: only the project's signature
+			// does.
+			name:       "jws_another_key_signed",
+			set:        map[string]string{"client_id": "native", "token": signedElsewhere},
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "three_parts_that_are_no_token",
+			set:        map[string]string{"client_id": "native", "token": "not.a.token"},
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			wantStatus: http.StatusOK,
+		},
+		{
+			// RFC 7009 §2.1: the hint is only a hint.
 			name:       "invalid_token_hinted_as_access_token",
 			set:        map[string]string{"client_id": "native", "token_type_hint": "access_token"},
 			openErr:    domain.ErrRefreshTokenInvalid(),
-			wantStatus: http.StatusBadRequest,
-			want:       &tokenError{Error: "unsupported_token_type", Description: "only a refresh token can be revoked; revoke the refresh token of its grant"},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "signing_keys_unavailable",
+			set:        map[string]string{"client_id": "native", "token": signedByProject},
+			openErr:    domain.ErrRefreshTokenInvalid(),
+			keysErr:    domain.ErrUnavailable(),
+			wantStatus: http.StatusServiceUnavailable,
+			want:       &tokenError{Error: "temporarily_unavailable"},
 		},
 		{
 			// RFC 7009 §2.1: a client revokes only its own tokens.
@@ -222,7 +304,8 @@ func TestRevocationRefusals(t *testing.T) {
 				granted = native
 			}
 			store := &refreshes{granted: granted, openErr: tt.openErr, revokeErr: tt.revokeErr}
-			cfg := Config{Settings: deployed, Clients: refreshers, RefreshTokens: store}
+			keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_123": {projectKey.Public()}}, err: tt.keysErr}
+			cfg := Config{Settings: deployed, Clients: refreshers, RefreshTokens: store, SigningKeys: keys}
 			if tt.settings != nil {
 				cfg.Settings = tt.settings
 			}

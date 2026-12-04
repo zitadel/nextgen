@@ -17587,6 +17587,12 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 	switch AuthTokenRevokedPayloadReason(v) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		*s = AuthTokenRevokedPayloadReasonAdminRevoked
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		*s = AuthTokenRevokedPayloadReasonClientRevoked
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}

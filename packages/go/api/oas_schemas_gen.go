@@ -11031,10 +11031,14 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
 // When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so.
+// them and says so. When a refresh grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
-	// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+	// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+	// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+	// Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -11072,17 +11076,27 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 	s.Count = val
 }
 
-// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+// Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
-	AuthTokenRevokedPayloadReasonPasswordSet AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
+	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
+	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
 func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason {
 	return []AuthTokenRevokedPayloadReason{
 		AuthTokenRevokedPayloadReasonPasswordSet,
+		AuthTokenRevokedPayloadReasonAppsDisconnected,
+		AuthTokenRevokedPayloadReasonAdminRevoked,
+		AuthTokenRevokedPayloadReasonClientRevoked,
 	}
 }
 
@@ -11090,6 +11104,12 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11101,6 +11121,15 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 	switch AuthTokenRevokedPayloadReason(data) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
+		return nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		*s = AuthTokenRevokedPayloadReasonAdminRevoked
+		return nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		*s = AuthTokenRevokedPayloadReasonClientRevoked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
