@@ -399,7 +399,8 @@ var personOrNobodyOperations = map[api.OperationName]bool{
 
 // invitationAnswerOperations answer an invitation for the person the link
 // was sent to (invitationRedeemer): their session or a token of theirs, never
-// a secret, which names no person to grant the role to.
+// a secret, which names no person to grant the role to. The spec marks them
+// x-zitadel-self, so the CLI and the docs class them a person's.
 var invitationAnswerOperations = map[api.OperationName]bool{
 	api.LookupInvitationOperation: true,
 	api.AcceptInvitationOperation: true,
@@ -408,10 +409,10 @@ var invitationAnswerOperations = map[api.OperationName]bool{
 
 // takesNoSecret reports whether operation is a person's own, which the spec
 // marks x-zitadel-self where a bearer may call it: a person's own reads and
-// update and their personal access tokens. No project secret is anyone's
-// person. So is an operation that takes a person's token or nothing
-// (personOrNobodyOperations), and the answer to an invitation
-// (invitationAnswerOperations).
+// update, their personal access tokens and the answer to an invitation
+// (invitationAnswerOperations). No project secret is anyone's person. So is
+// an operation that takes a person's token or nothing
+// (personOrNobodyOperations).
 func takesNoSecret(operation api.OperationName) bool {
 	return personOwnOperations[operation] || personalAccessTokenOperations[operation] ||
 		personOrNobodyOperations[operation] || invitationAnswerOperations[operation]

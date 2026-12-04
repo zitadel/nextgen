@@ -302,12 +302,16 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 	// A person's own personal access tokens are marked too. They are a class
 	// of their own (classOwnCredentials): they name no project, since only the
 	// platform project's people hold one (ADR 095 §5).
+	// So are the answers to an invitation, which name no project either: the
+	// link's token names the invitation (invitationRedeemer).
 	own, takeABearer := slices.Clone(selfServiceOperations), maps.Clone(personOwnOperations)
-	for operation := range personalAccessTokenOperations {
-		own = append(own, string(operation))
-		takeABearer[operation] = true
+	for _, class := range []map[api.OperationName]bool{personalAccessTokenOperations, invitationAnswerOperations} {
+		for operation := range class {
+			own = append(own, string(operation))
+			takeABearer[operation] = true
+		}
 	}
-	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class and a person's own personal access tokens")
+	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class, a person's own personal access tokens and the answers to an invitation")
 	assert.Equal(t, bearer, takeABearer, "a bearer reaches a marked operation only as a person's token")
 }
 
