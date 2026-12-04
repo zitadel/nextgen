@@ -1,0 +1,14 @@
+title: RetainedDeployment
+type: object
+description: |
+  An earlier deployment a flow start may still request the release of, with
+  the release it made live. The request names the release; the deployment
+  says which variable values serve it.
+required:
+  - deployment_id
+  - release_id
+properties:
+  deployment_id:
+    $ref: ../../components/schemas/deployment-id.yaml
+  release_id:
+    $ref: ../../components/schemas/release-id.yaml

@@ -21,6 +21,7 @@ required:
   - status
   - deployed_at
   - metadata
+  - retained_deployments
 properties:
   id:
     readOnly: true
@@ -60,6 +61,12 @@ properties:
   metadata:
     readOnly: true
     $ref: deployment-metadata.yaml
+  retained_deployments:
+    readOnly: true
+    description: |
+      Fixed at creation. The live view narrows it as it narrows `targets`,
+      so a target a later deployment took over shows none.
+    $ref: retained-deployments.yaml
   release:
     readOnly: true
     description: |

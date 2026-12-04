@@ -1767,6 +1767,13 @@ function bundleDigestEntries(
       content: bundle.oauth,
     });
   }
+  if (isObject(bundle.release_retention)) {
+    entries.push({
+      kind: "release_retention",
+      handle: "default",
+      content: bundle.release_retention,
+    });
+  }
   return entries;
 }
 
@@ -2207,6 +2214,8 @@ function deploymentResponse(
       deployed_by: null,
       deployed_by_type: "service",
     },
+    // The mock retains no earlier deployments.
+    retained_deployments: [],
   };
   if (expand?.release) {
     const release = store.releases.get(deployment.releaseId);

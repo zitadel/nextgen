@@ -18149,11 +18149,14 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - a schema without an `objectType`.
 //
 // Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
-// `branding`, and one that never turned on its OAuth authorization server omits `oauth`. `branding`
-// and `oauth` are single objects, because a project has one of each. The bundle carries at least one
-// resource. The release it builds pins at most 50 resources, which counts the resources the bundle
-// carries plus those resolved from the project. The server refuses anything outside that with
-// `rel.invalid`. Unknown keys are refused.
+// `branding`, one that never turned on its OAuth authorization server omits `oauth`, and one that
+// retains no earlier deployments omits `release_retention`. `branding`, `oauth` and
+// `release_retention` are single objects, because a project has one of each. The bundle carries at
+// least one resource. The release it builds pins at most 50 resources, which counts the resources the
+// bundle carries plus those resolved from the project. `release_retention` is a setting of the
+// release, not a resource: it does not count toward that limit, and a bundle needs at least one
+// resource besides it. The server refuses anything outside that with `rel.invalid`. Unknown keys are
+// refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
@@ -18214,6 +18217,9 @@ type ConfigurationBundle struct {
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
 	// OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
+	// The release's release retention settings, from `.zitadel/releases/retention.json`. Omit it to keep
+	// none.
+	ReleaseRetention OptReleaseRetentionSettings `json:"release_retention"`
 }
 
 // GetSchemas returns the value of Schemas.
@@ -18251,6 +18257,11 @@ func (s *ConfigurationBundle) GetOAuth() OptOAuthSettings {
 	return s.OAuth
 }
 
+// GetReleaseRetention returns the value of ReleaseRetention.
+func (s *ConfigurationBundle) GetReleaseRetention() OptReleaseRetentionSettings {
+	return s.ReleaseRetention
+}
+
 // SetSchemas sets the value of Schemas.
 func (s *ConfigurationBundle) SetSchemas(val []ConfigurationBundleSchemasItem) {
 	s.Schemas = val
@@ -18284,6 +18295,11 @@ func (s *ConfigurationBundle) SetBranding(val OptBranding) {
 // SetOAuth sets the value of OAuth.
 func (s *ConfigurationBundle) SetOAuth(val OptOAuthSettings) {
 	s.OAuth = val
+}
+
+// SetReleaseRetention sets the value of ReleaseRetention.
+func (s *ConfigurationBundle) SetReleaseRetention(val OptReleaseRetentionSettings) {
+	s.ReleaseRetention = val
 }
 
 // ConfigurationBundleSchemasItem represents sum type.
@@ -30533,6 +30549,9 @@ type Deployment struct {
 	// When the deployment was created.
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
+	// Fixed at creation. The live view narrows it as it narrows `targets`, so a target a later deployment
+	// took over shows none.
+	RetainedDeployments RetainedDeployments `json:"retained_deployments"`
 	// The release named by `release_id`, present only when the request asked for it with
 	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
 	// it was not requested.
@@ -30579,6 +30598,11 @@ func (s *Deployment) GetMetadata() DeploymentMetadata {
 	return s.Metadata
 }
 
+// GetRetainedDeployments returns the value of RetainedDeployments.
+func (s *Deployment) GetRetainedDeployments() RetainedDeployments {
+	return s.RetainedDeployments
+}
+
 // GetRelease returns the value of Release.
 func (s *Deployment) GetRelease() OptRelease {
 	return s.Release
@@ -30622,6 +30646,11 @@ func (s *Deployment) SetDeployedAt(val time.Time) {
 // SetMetadata sets the value of Metadata.
 func (s *Deployment) SetMetadata(val DeploymentMetadata) {
 	s.Metadata = val
+}
+
+// SetRetainedDeployments sets the value of RetainedDeployments.
+func (s *Deployment) SetRetainedDeployments(val RetainedDeployments) {
+	s.RetainedDeployments = val
 }
 
 // SetRelease sets the value of Release.
@@ -31196,10 +31225,11 @@ func (s *DeploymentCreatedEventDelegationType) UnmarshalText(data []byte) error 
 type DeploymentCreatedPayload struct {
 	ReleaseID OptString `json:"release_id"`
 	// The origins the release went live on, sorted.
-	Targets    []string  `json:"targets"`
-	Reason     OptString `json:"reason"`
-	Message    OptString `json:"message"`
-	RollbackTo OptString `json:"rollback_to"`
+	Targets             []string            `json:"targets"`
+	Reason              OptString           `json:"reason"`
+	Message             OptString           `json:"message"`
+	RollbackTo          OptString           `json:"rollback_to"`
+	RetainedDeployments RetainedDeployments `json:"retained_deployments"`
 }
 
 // GetReleaseID returns the value of ReleaseID.
@@ -31227,6 +31257,11 @@ func (s *DeploymentCreatedPayload) GetRollbackTo() OptString {
 	return s.RollbackTo
 }
 
+// GetRetainedDeployments returns the value of RetainedDeployments.
+func (s *DeploymentCreatedPayload) GetRetainedDeployments() RetainedDeployments {
+	return s.RetainedDeployments
+}
+
 // SetReleaseID sets the value of ReleaseID.
 func (s *DeploymentCreatedPayload) SetReleaseID(val OptString) {
 	s.ReleaseID = val
@@ -31250,6 +31285,11 @@ func (s *DeploymentCreatedPayload) SetMessage(val OptString) {
 // SetRollbackTo sets the value of RollbackTo.
 func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 	s.RollbackTo = val
+}
+
+// SetRetainedDeployments sets the value of RetainedDeployments.
+func (s *DeploymentCreatedPayload) SetRetainedDeployments(val RetainedDeployments) {
+	s.RetainedDeployments = val
 }
 
 // A related object to embed on each returned deployment.
@@ -32753,6 +32793,7 @@ type Event struct {
 	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
+	FlowRequestedReleaseNotServedEvent  FlowRequestedReleaseNotServedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                 FlowdefCreatedEvent
@@ -32819,6 +32860,7 @@ const (
 	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
+	FlowRequestedReleaseNotServedEventEvent  EventType = "flow.requested_release_not_served"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
@@ -32929,6 +32971,11 @@ func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedE
 
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
+
+// IsFlowRequestedReleaseNotServedEvent reports whether Event is FlowRequestedReleaseNotServedEvent.
+func (s Event) IsFlowRequestedReleaseNotServedEvent() bool {
+	return s.Type == FlowRequestedReleaseNotServedEventEvent
+}
 
 // IsFlowSignupChallengeConsumedEvent reports whether Event is FlowSignupChallengeConsumedEvent.
 func (s Event) IsFlowSignupChallengeConsumedEvent() bool {
@@ -33470,6 +33517,27 @@ func (s Event) GetDeploymentCreatedEvent() (v DeploymentCreatedEvent, ok bool) {
 func NewDeploymentCreatedEventEvent(v DeploymentCreatedEvent) Event {
 	var s Event
 	s.SetDeploymentCreatedEvent(v)
+	return s
+}
+
+// SetFlowRequestedReleaseNotServedEvent sets Event to FlowRequestedReleaseNotServedEvent.
+func (s *Event) SetFlowRequestedReleaseNotServedEvent(v FlowRequestedReleaseNotServedEvent) {
+	s.Type = FlowRequestedReleaseNotServedEventEvent
+	s.FlowRequestedReleaseNotServedEvent = v
+}
+
+// GetFlowRequestedReleaseNotServedEvent returns FlowRequestedReleaseNotServedEvent and true boolean if Event is FlowRequestedReleaseNotServedEvent.
+func (s Event) GetFlowRequestedReleaseNotServedEvent() (v FlowRequestedReleaseNotServedEvent, ok bool) {
+	if !s.IsFlowRequestedReleaseNotServedEvent() {
+		return v, false
+	}
+	return s.FlowRequestedReleaseNotServedEvent, true
+}
+
+// NewFlowRequestedReleaseNotServedEventEvent returns new Event from FlowRequestedReleaseNotServedEvent.
+func NewFlowRequestedReleaseNotServedEventEvent(v FlowRequestedReleaseNotServedEvent) Event {
+	var s Event
+	s.SetFlowRequestedReleaseNotServedEvent(v)
 	return s
 }
 
@@ -37615,6 +37683,522 @@ func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type FlowRequestedReleaseNotServedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category FlowRequestedReleaseNotServedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilFlowRequestedReleaseNotServedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptFlowRequestedReleaseNotServedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                           `json:"delegation_id"`
+	Grantor        OptString                                           `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                         `json:"correlation_id"`
+	Metadata      OptEventMetadata                     `json:"metadata"`
+	Payload       FlowRequestedReleaseNotServedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *FlowRequestedReleaseNotServedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *FlowRequestedReleaseNotServedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *FlowRequestedReleaseNotServedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *FlowRequestedReleaseNotServedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *FlowRequestedReleaseNotServedEvent) GetCategory() FlowRequestedReleaseNotServedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *FlowRequestedReleaseNotServedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FlowRequestedReleaseNotServedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *FlowRequestedReleaseNotServedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *FlowRequestedReleaseNotServedEvent) GetActorType() OptNilFlowRequestedReleaseNotServedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *FlowRequestedReleaseNotServedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *FlowRequestedReleaseNotServedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *FlowRequestedReleaseNotServedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *FlowRequestedReleaseNotServedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *FlowRequestedReleaseNotServedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *FlowRequestedReleaseNotServedEvent) GetDelegationType() OptFlowRequestedReleaseNotServedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *FlowRequestedReleaseNotServedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *FlowRequestedReleaseNotServedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *FlowRequestedReleaseNotServedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *FlowRequestedReleaseNotServedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *FlowRequestedReleaseNotServedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *FlowRequestedReleaseNotServedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *FlowRequestedReleaseNotServedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *FlowRequestedReleaseNotServedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *FlowRequestedReleaseNotServedEvent) GetPayload() FlowRequestedReleaseNotServedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *FlowRequestedReleaseNotServedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *FlowRequestedReleaseNotServedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *FlowRequestedReleaseNotServedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *FlowRequestedReleaseNotServedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *FlowRequestedReleaseNotServedEvent) SetCategory(val FlowRequestedReleaseNotServedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *FlowRequestedReleaseNotServedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FlowRequestedReleaseNotServedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *FlowRequestedReleaseNotServedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *FlowRequestedReleaseNotServedEvent) SetActorType(val OptNilFlowRequestedReleaseNotServedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *FlowRequestedReleaseNotServedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *FlowRequestedReleaseNotServedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *FlowRequestedReleaseNotServedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *FlowRequestedReleaseNotServedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *FlowRequestedReleaseNotServedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *FlowRequestedReleaseNotServedEvent) SetDelegationType(val OptFlowRequestedReleaseNotServedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *FlowRequestedReleaseNotServedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *FlowRequestedReleaseNotServedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *FlowRequestedReleaseNotServedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *FlowRequestedReleaseNotServedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *FlowRequestedReleaseNotServedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *FlowRequestedReleaseNotServedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *FlowRequestedReleaseNotServedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *FlowRequestedReleaseNotServedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *FlowRequestedReleaseNotServedEvent) SetPayload(val FlowRequestedReleaseNotServedPayload) {
+	s.Payload = val
+}
+
+type FlowRequestedReleaseNotServedEventActorType string
+
+const (
+	FlowRequestedReleaseNotServedEventActorTypeHuman   FlowRequestedReleaseNotServedEventActorType = "human"
+	FlowRequestedReleaseNotServedEventActorTypeService FlowRequestedReleaseNotServedEventActorType = "service"
+	FlowRequestedReleaseNotServedEventActorTypeSystem  FlowRequestedReleaseNotServedEventActorType = "system"
+	FlowRequestedReleaseNotServedEventActorTypeAgent   FlowRequestedReleaseNotServedEventActorType = "agent"
+)
+
+// AllValues returns all FlowRequestedReleaseNotServedEventActorType values.
+func (FlowRequestedReleaseNotServedEventActorType) AllValues() []FlowRequestedReleaseNotServedEventActorType {
+	return []FlowRequestedReleaseNotServedEventActorType{
+		FlowRequestedReleaseNotServedEventActorTypeHuman,
+		FlowRequestedReleaseNotServedEventActorTypeService,
+		FlowRequestedReleaseNotServedEventActorTypeSystem,
+		FlowRequestedReleaseNotServedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowRequestedReleaseNotServedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowRequestedReleaseNotServedEventActorTypeHuman:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventActorTypeService:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventActorTypeSystem:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowRequestedReleaseNotServedEventActorType) UnmarshalText(data []byte) error {
+	switch FlowRequestedReleaseNotServedEventActorType(data) {
+	case FlowRequestedReleaseNotServedEventActorTypeHuman:
+		*s = FlowRequestedReleaseNotServedEventActorTypeHuman
+		return nil
+	case FlowRequestedReleaseNotServedEventActorTypeService:
+		*s = FlowRequestedReleaseNotServedEventActorTypeService
+		return nil
+	case FlowRequestedReleaseNotServedEventActorTypeSystem:
+		*s = FlowRequestedReleaseNotServedEventActorTypeSystem
+		return nil
+	case FlowRequestedReleaseNotServedEventActorTypeAgent:
+		*s = FlowRequestedReleaseNotServedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type FlowRequestedReleaseNotServedEventCategory string
+
+const (
+	FlowRequestedReleaseNotServedEventCategoryRequest FlowRequestedReleaseNotServedEventCategory = "request"
+	FlowRequestedReleaseNotServedEventCategoryAuth    FlowRequestedReleaseNotServedEventCategory = "auth"
+	FlowRequestedReleaseNotServedEventCategorySession FlowRequestedReleaseNotServedEventCategory = "session"
+	FlowRequestedReleaseNotServedEventCategoryAdmin   FlowRequestedReleaseNotServedEventCategory = "admin"
+	FlowRequestedReleaseNotServedEventCategoryEntity  FlowRequestedReleaseNotServedEventCategory = "entity"
+	FlowRequestedReleaseNotServedEventCategorySignal  FlowRequestedReleaseNotServedEventCategory = "signal"
+	FlowRequestedReleaseNotServedEventCategoryPolicy  FlowRequestedReleaseNotServedEventCategory = "policy"
+)
+
+// AllValues returns all FlowRequestedReleaseNotServedEventCategory values.
+func (FlowRequestedReleaseNotServedEventCategory) AllValues() []FlowRequestedReleaseNotServedEventCategory {
+	return []FlowRequestedReleaseNotServedEventCategory{
+		FlowRequestedReleaseNotServedEventCategoryRequest,
+		FlowRequestedReleaseNotServedEventCategoryAuth,
+		FlowRequestedReleaseNotServedEventCategorySession,
+		FlowRequestedReleaseNotServedEventCategoryAdmin,
+		FlowRequestedReleaseNotServedEventCategoryEntity,
+		FlowRequestedReleaseNotServedEventCategorySignal,
+		FlowRequestedReleaseNotServedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowRequestedReleaseNotServedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowRequestedReleaseNotServedEventCategoryRequest:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategoryAuth:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategorySession:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategoryAdmin:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategoryEntity:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategorySignal:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowRequestedReleaseNotServedEventCategory) UnmarshalText(data []byte) error {
+	switch FlowRequestedReleaseNotServedEventCategory(data) {
+	case FlowRequestedReleaseNotServedEventCategoryRequest:
+		*s = FlowRequestedReleaseNotServedEventCategoryRequest
+		return nil
+	case FlowRequestedReleaseNotServedEventCategoryAuth:
+		*s = FlowRequestedReleaseNotServedEventCategoryAuth
+		return nil
+	case FlowRequestedReleaseNotServedEventCategorySession:
+		*s = FlowRequestedReleaseNotServedEventCategorySession
+		return nil
+	case FlowRequestedReleaseNotServedEventCategoryAdmin:
+		*s = FlowRequestedReleaseNotServedEventCategoryAdmin
+		return nil
+	case FlowRequestedReleaseNotServedEventCategoryEntity:
+		*s = FlowRequestedReleaseNotServedEventCategoryEntity
+		return nil
+	case FlowRequestedReleaseNotServedEventCategorySignal:
+		*s = FlowRequestedReleaseNotServedEventCategorySignal
+		return nil
+	case FlowRequestedReleaseNotServedEventCategoryPolicy:
+		*s = FlowRequestedReleaseNotServedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type FlowRequestedReleaseNotServedEventDelegationType string
+
+const (
+	FlowRequestedReleaseNotServedEventDelegationTypeDirect    FlowRequestedReleaseNotServedEventDelegationType = "direct"
+	FlowRequestedReleaseNotServedEventDelegationTypeDelegated FlowRequestedReleaseNotServedEventDelegationType = "delegated"
+	FlowRequestedReleaseNotServedEventDelegationTypePatShared FlowRequestedReleaseNotServedEventDelegationType = "pat_shared"
+	FlowRequestedReleaseNotServedEventDelegationTypeExchanged FlowRequestedReleaseNotServedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all FlowRequestedReleaseNotServedEventDelegationType values.
+func (FlowRequestedReleaseNotServedEventDelegationType) AllValues() []FlowRequestedReleaseNotServedEventDelegationType {
+	return []FlowRequestedReleaseNotServedEventDelegationType{
+		FlowRequestedReleaseNotServedEventDelegationTypeDirect,
+		FlowRequestedReleaseNotServedEventDelegationTypeDelegated,
+		FlowRequestedReleaseNotServedEventDelegationTypePatShared,
+		FlowRequestedReleaseNotServedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowRequestedReleaseNotServedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowRequestedReleaseNotServedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case FlowRequestedReleaseNotServedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowRequestedReleaseNotServedEventDelegationType) UnmarshalText(data []byte) error {
+	switch FlowRequestedReleaseNotServedEventDelegationType(data) {
+	case FlowRequestedReleaseNotServedEventDelegationTypeDirect:
+		*s = FlowRequestedReleaseNotServedEventDelegationTypeDirect
+		return nil
+	case FlowRequestedReleaseNotServedEventDelegationTypeDelegated:
+		*s = FlowRequestedReleaseNotServedEventDelegationTypeDelegated
+		return nil
+	case FlowRequestedReleaseNotServedEventDelegationTypePatShared:
+		*s = FlowRequestedReleaseNotServedEventDelegationTypePatShared
+		return nil
+	case FlowRequestedReleaseNotServedEventDelegationTypeExchanged:
+		*s = FlowRequestedReleaseNotServedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `flow.requested_release_not_served`. The event's `entity_id` is the authentication
+// attempt the flow started, and its `flow_id` is the flow. The flow was served another release than
+// the one its `X-Zitadel-Release` header requested.
+// Ref: #
+type FlowRequestedReleaseNotServedPayload struct {
+	// The `X-Zitadel-Release` header as the request sent it. It need not be a release id, nor a release of
+	// the project.
+	RequestedRelease string `json:"requested_release"`
+	// The release that served the flow.
+	ServedReleaseID string `json:"served_release_id"`
+}
+
+// GetRequestedRelease returns the value of RequestedRelease.
+func (s *FlowRequestedReleaseNotServedPayload) GetRequestedRelease() string {
+	return s.RequestedRelease
+}
+
+// GetServedReleaseID returns the value of ServedReleaseID.
+func (s *FlowRequestedReleaseNotServedPayload) GetServedReleaseID() string {
+	return s.ServedReleaseID
+}
+
+// SetRequestedRelease sets the value of RequestedRelease.
+func (s *FlowRequestedReleaseNotServedPayload) SetRequestedRelease(val string) {
+	s.RequestedRelease = val
+}
+
+// SetServedReleaseID sets the value of ServedReleaseID.
+func (s *FlowRequestedReleaseNotServedPayload) SetServedReleaseID(val string) {
+	s.ServedReleaseID = val
+}
+
 // The state of a flow, with its handle, its session and the step to render.
 // Ref: #
 type FlowResponse struct {
@@ -37737,9 +38321,10 @@ func (s *FlowResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
 
 // FlowResponseHeaders wraps FlowResponse with response headers.
 type FlowResponseHeaders struct {
-	CacheControl OptString
-	SetCookie    []string
-	Response     FlowResponse
+	CacheControl    OptString
+	SetCookie       []string
+	XZitadelRelease string
+	Response        FlowResponse
 }
 
 // GetCacheControl returns the value of CacheControl.
@@ -37750,6 +38335,11 @@ func (s *FlowResponseHeaders) GetCacheControl() OptString {
 // GetSetCookie returns the value of SetCookie.
 func (s *FlowResponseHeaders) GetSetCookie() []string {
 	return s.SetCookie
+}
+
+// GetXZitadelRelease returns the value of XZitadelRelease.
+func (s *FlowResponseHeaders) GetXZitadelRelease() string {
+	return s.XZitadelRelease
 }
 
 // GetResponse returns the value of Response.
@@ -37765,6 +38355,11 @@ func (s *FlowResponseHeaders) SetCacheControl(val OptString) {
 // SetSetCookie sets the value of SetCookie.
 func (s *FlowResponseHeaders) SetSetCookie(val []string) {
 	s.SetCookie = val
+}
+
+// SetXZitadelRelease sets the value of XZitadelRelease.
+func (s *FlowResponseHeaders) SetXZitadelRelease(val string) {
+	s.XZitadelRelease = val
 }
 
 // SetResponse sets the value of Response.
@@ -74755,6 +75350,52 @@ func (o OptFlowRateLimitedDetails) Or(d FlowRateLimitedDetails) FlowRateLimitedD
 	return d
 }
 
+// NewOptFlowRequestedReleaseNotServedEventDelegationType returns new OptFlowRequestedReleaseNotServedEventDelegationType with value set to v.
+func NewOptFlowRequestedReleaseNotServedEventDelegationType(v FlowRequestedReleaseNotServedEventDelegationType) OptFlowRequestedReleaseNotServedEventDelegationType {
+	return OptFlowRequestedReleaseNotServedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowRequestedReleaseNotServedEventDelegationType is optional FlowRequestedReleaseNotServedEventDelegationType.
+type OptFlowRequestedReleaseNotServedEventDelegationType struct {
+	Value FlowRequestedReleaseNotServedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptFlowRequestedReleaseNotServedEventDelegationType was set.
+func (o OptFlowRequestedReleaseNotServedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowRequestedReleaseNotServedEventDelegationType) Reset() {
+	var v FlowRequestedReleaseNotServedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowRequestedReleaseNotServedEventDelegationType) SetTo(v FlowRequestedReleaseNotServedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowRequestedReleaseNotServedEventDelegationType) Get() (v FlowRequestedReleaseNotServedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowRequestedReleaseNotServedEventDelegationType) Or(d FlowRequestedReleaseNotServedEventDelegationType) FlowRequestedReleaseNotServedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFlowRestartRequiredDetails returns new OptFlowRestartRequiredDetails with value set to v.
 func NewOptFlowRestartRequiredDetails(v FlowRestartRequiredDetails) OptFlowRestartRequiredDetails {
 	return OptFlowRestartRequiredDetails{
@@ -80495,6 +81136,74 @@ func (o OptNilFlowDefinitionStepTransitionsItemPurpose) Get() (v FlowDefinitionS
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilFlowDefinitionStepTransitionsItemPurpose) Or(d FlowDefinitionStepTransitionsItemPurpose) FlowDefinitionStepTransitionsItemPurpose {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilFlowRequestedReleaseNotServedEventActorType returns new OptNilFlowRequestedReleaseNotServedEventActorType with value set to v.
+func NewOptNilFlowRequestedReleaseNotServedEventActorType(v FlowRequestedReleaseNotServedEventActorType) OptNilFlowRequestedReleaseNotServedEventActorType {
+	return OptNilFlowRequestedReleaseNotServedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilFlowRequestedReleaseNotServedEventActorType is optional nullable FlowRequestedReleaseNotServedEventActorType.
+type OptNilFlowRequestedReleaseNotServedEventActorType struct {
+	Value FlowRequestedReleaseNotServedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilFlowRequestedReleaseNotServedEventActorType was set.
+func (o OptNilFlowRequestedReleaseNotServedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilFlowRequestedReleaseNotServedEventActorType) Reset() {
+	var v FlowRequestedReleaseNotServedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilFlowRequestedReleaseNotServedEventActorType) SetTo(v FlowRequestedReleaseNotServedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilFlowRequestedReleaseNotServedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilFlowRequestedReleaseNotServedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v FlowRequestedReleaseNotServedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilFlowRequestedReleaseNotServedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilFlowRequestedReleaseNotServedEventActorType) Get() (v FlowRequestedReleaseNotServedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilFlowRequestedReleaseNotServedEventActorType) Or(d FlowRequestedReleaseNotServedEventActorType) FlowRequestedReleaseNotServedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87591,6 +88300,52 @@ func (o OptReleaseID) Get() (v ReleaseID, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReleaseID) Or(d ReleaseID) ReleaseID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReleaseRetentionSettings returns new OptReleaseRetentionSettings with value set to v.
+func NewOptReleaseRetentionSettings(v ReleaseRetentionSettings) OptReleaseRetentionSettings {
+	return OptReleaseRetentionSettings{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReleaseRetentionSettings is optional ReleaseRetentionSettings.
+type OptReleaseRetentionSettings struct {
+	Value ReleaseRetentionSettings
+	Set   bool
+}
+
+// IsSet returns true if OptReleaseRetentionSettings was set.
+func (o OptReleaseRetentionSettings) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReleaseRetentionSettings) Reset() {
+	var v ReleaseRetentionSettings
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReleaseRetentionSettings) SetTo(v ReleaseRetentionSettings) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReleaseRetentionSettings) Get() (v ReleaseRetentionSettings, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReleaseRetentionSettings) Or(d ReleaseRetentionSettings) ReleaseRetentionSettings {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -108067,6 +108822,46 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// The release retention settings of a release: how many earlier deployments a flow start may still
+// request the release of once the release is deployed. It is the `release_retention` resource of the
+// bundle `buildRelease` (`POST /releases/build`) takes, and locally the
+// `.zitadel/releases/retention.json` file. The server does not apply these settings yet, and
+// `zitadel deploy` does not publish the file yet: until then every release keeps none.
+//
+// A release is the only writer: there is no operation that publishes release retention settings on
+// their own. A release without `release_retention` keeps none, as `keep: 0` does.
+// Ref: #
+type ReleaseRetentionSettings struct {
+	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
+	// autocompletes it. The CLI strips it before upload; the platform ignores it.
+	Schema OptString `json:"$schema"`
+	// How many earlier deployments each primary origin retains once this release is deployed there (a
+	// preview URL retains none): the deployment's `retained_deployments`. `0` cuts every earlier
+	// deployment off for good; a later release with a higher `keep` does not bring them back. Absent means
+	// `0`.
+	Keep OptInt `json:"keep"`
+}
+
+// GetSchema returns the value of Schema.
+func (s *ReleaseRetentionSettings) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetKeep returns the value of Keep.
+func (s *ReleaseRetentionSettings) GetKeep() OptInt {
+	return s.Keep
+}
+
+// SetSchema sets the value of Schema.
+func (s *ReleaseRetentionSettings) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetKeep sets the value of Keep.
+func (s *ReleaseRetentionSettings) SetKeep(val OptInt) {
+	s.Keep = val
+}
+
 // The release is revoked and cannot be deployed.
 // Ref: #
 type ReleaseRevokedConflict struct {
@@ -110081,6 +110876,64 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// An earlier deployment a flow start may still request the release of, with the release it made live.
+// The request names the release; the deployment says which variable values serve it.
+// Ref: #
+type RetainedDeployment struct {
+	DeploymentID DeploymentID `json:"deployment_id"`
+	ReleaseID    ReleaseID    `json:"release_id"`
+}
+
+// GetDeploymentID returns the value of DeploymentID.
+func (s *RetainedDeployment) GetDeploymentID() DeploymentID {
+	return s.DeploymentID
+}
+
+// GetReleaseID returns the value of ReleaseID.
+func (s *RetainedDeployment) GetReleaseID() ReleaseID {
+	return s.ReleaseID
+}
+
+// SetDeploymentID sets the value of DeploymentID.
+func (s *RetainedDeployment) SetDeploymentID(val DeploymentID) {
+	s.DeploymentID = val
+}
+
+// SetReleaseID sets the value of ReleaseID.
+func (s *RetainedDeployment) SetReleaseID(val ReleaseID) {
+	s.ReleaseID = val
+}
+
+type RetainedDeployments []RetainedDeploymentsTarget
+
+// The earlier deployments one primary origin retains for flow starts that request their release.
+// Ref: #
+type RetainedDeploymentsTarget struct {
+	Origin Origin `json:"origin"`
+	// The retained deployments on this target, newest first.
+	Deployments []RetainedDeployment `json:"deployments"`
+}
+
+// GetOrigin returns the value of Origin.
+func (s *RetainedDeploymentsTarget) GetOrigin() Origin {
+	return s.Origin
+}
+
+// GetDeployments returns the value of Deployments.
+func (s *RetainedDeploymentsTarget) GetDeployments() []RetainedDeployment {
+	return s.Deployments
+}
+
+// SetOrigin sets the value of Origin.
+func (s *RetainedDeploymentsTarget) SetOrigin(val Origin) {
+	s.Origin = val
+}
+
+// SetDeployments sets the value of Deployments.
+func (s *RetainedDeploymentsTarget) SetDeployments(val []RetainedDeployment) {
+	s.Deployments = val
 }
 
 // RevokeMyConsentErrorResponse represents sum type.
@@ -132434,6 +133287,7 @@ func (*WebhookDelivered) authzGrantedRes()                   {}
 func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
+func (*WebhookDelivered) flowRequestedReleaseNotServedRes()  {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookDelivered) flowdefCreatedRes()                 {}
@@ -132509,6 +133363,7 @@ func (*WebhookNotDelivered) authzGrantedRes()                   {}
 func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
+func (*WebhookNotDelivered) flowRequestedReleaseNotServedRes()  {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                 {}

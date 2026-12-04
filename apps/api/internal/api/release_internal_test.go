@@ -255,6 +255,19 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "oauth_settings.write")
 	})
 
+	t.Run("missing release_retention_settings.write is named", func(t *testing.T) {
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID: "proj_a",
+			Scope:     []string{"release.write"},
+		})
+		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
+			ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{}),
+		})
+		require.Error(t, err)
+		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assert.Contains(t, err.Error(), "release_retention_settings.write")
+	})
+
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",

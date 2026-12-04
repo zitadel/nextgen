@@ -29,6 +29,9 @@ import oauthSettingsMetaSchema from "../meta-schemas/oauth-settings.json" with {
 import policyMetaSchema from "../meta-schemas/policy.json" with { type: "json" };
 import policyTestMetaSchema from "../meta-schemas/policy-test.json" with { type: "json" };
 import propertyNameMetaSchema from "../meta-schemas/property-name.json" with { type: "json" };
+import releaseRetentionSettingsMetaSchema from "../meta-schemas/release-retention-settings.json" with {
+  type: "json",
+};
 import ssoAuthMethodMetaSchema from "../meta-schemas/sso-auth-method.json" with { type: "json" };
 import userPropertyMetaSchema from "../meta-schemas/user-property.json" with { type: "json" };
 import userSchemaMetaSchema from "../meta-schemas/user-schema.json" with { type: "json" };
@@ -54,6 +57,12 @@ export const BRANDING_FILE_SCHEMA_REF = "../meta/branding.json";
  * `.zitadel/oauth/` — resolves to `{@link META_SCHEMA_DIR}/oauth-settings.json`.
  */
 export const OAUTH_FILE_SCHEMA_REF = "../meta/oauth-settings.json";
+
+/**
+ * The `$schema` value the release retention settings file carries, relative to
+ * `.zitadel/releases/` — resolves to `{@link META_SCHEMA_DIR}/release-retention-settings.json`.
+ */
+export const RELEASE_RETENTION_FILE_SCHEMA_REF = "../meta/release-retention-settings.json";
 
 /**
  * The `$schema` value policy files carry, relative to `.zitadel/policies/` —
@@ -94,6 +103,7 @@ export function metaSchemaFiles(): ReadonlyArray<MetaSchemaFile> {
     { name: "branding.json", body: brandingMetaSchema as object },
     { name: "application.json", body: applicationMetaSchema as object },
     { name: "oauth-settings.json", body: oauthSettingsMetaSchema as object },
+    { name: "release-retention-settings.json", body: releaseRetentionSettingsMetaSchema as object },
     { name: "policy.json", body: policyMetaSchema as object },
     { name: "policy-test.json", body: policyTestMetaSchema as object },
     { name: "project.json", body: projectConfigSchema as object },

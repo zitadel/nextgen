@@ -83,6 +83,7 @@ export {
 };
 export type { MockSsoProvider } from "./sso-providers.js";
 export { serverCanonicalFlow } from "./server-canonical-flow.js";
+export { NEWEST_RELEASE_ID } from "./handlers.js";
 
 /**
  * The password step's field name — the schema pointer the real server emits.

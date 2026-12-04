@@ -570,6 +570,7 @@ export function usePlatformMock(): PlatformMock {
           deployed_at: "2026-01-01T00:00:00Z",
           metadata: { reason: "deploy" },
           targets: [{ origin }],
+          retained_deployments: [],
         };
       };
       server.use(

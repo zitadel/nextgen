@@ -75,7 +75,7 @@ var (
 		"GET": "Authorization",
 	}
 	rn22AllowedHeaders = map[string]string{
-		"POST": "Content-Type,Origin",
+		"POST": "Content-Type,Origin,X-Zitadel-Release",
 	}
 	rn141AllowedHeaders = map[string]string{
 		"POST": "Content-Type,Origin",

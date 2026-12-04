@@ -81,9 +81,10 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+// `release_retention_settings.write`, as the per-kind create endpoints do. A missing scope answers
+// `403` with `rel.permission_denied`, naming the kind. Request a token with that scope. An empty kind
+// needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -311,7 +312,14 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
 //     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
 //     `zitadel deploy`.
-//   - A revoked release answers `409` with `rel.revoked`.
+//   - When the newest deployment's release is revoked, the request answers `409` with `rel.revoked`.
+//
+// Every `409` comes from the target and its newest deployment, never from a requested release.
+//
+// An app may request the release it was built against with the `X-Zitadel-Release` header. A requested
+// release that is not served gets the deployment the flow would get without it, with the same `201`,
+// and records a `flow.requested_release_not_served` event. A preview URL always serves its newest
+// deployment. The `X-Zitadel-Release` response header names the release that serves the flow.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
 // console previews a project's login. Both are served the project's newest primary deployment unless

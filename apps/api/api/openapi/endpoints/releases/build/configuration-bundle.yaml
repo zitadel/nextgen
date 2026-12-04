@@ -25,12 +25,15 @@ description: |
   - a schema without an `objectType`.
 
   Each kind is optional, and the arrays may be empty: a project that never
-  ejected its branding omits `branding`, and one that never turned on its
-  OAuth authorization server omits `oauth`. `branding` and `oauth` are
-  single objects, because a project has one of each. The bundle carries at
+  ejected its branding omits `branding`, one that never turned on its
+  OAuth authorization server omits `oauth`, and one that retains no earlier
+  deployments omits `release_retention`. `branding`, `oauth` and
+  `release_retention` are single objects, because a project has one of each. The bundle carries at
   least one resource. The release it builds pins at most 50 resources, which
   counts the resources the bundle carries plus those resolved from the
-  project. The server refuses anything outside that with `rel.invalid`.
+  project. `release_retention` is a setting of the release, not a resource: it does not
+  count toward that limit, and a bundle needs at least one resource besides
+  it. The server refuses anything outside that with `rel.invalid`.
   Unknown keys are refused.
 additionalProperties: false
 properties:
@@ -142,3 +145,8 @@ properties:
       a single object, and the release is its only writer: there is no
       per-kind create endpoint. Omit it to leave the project's OAuth
       authorization server off.
+  release_retention:
+    $ref: ../../../components/release-retention/release-retention-settings.yaml
+    description: |
+      The release's release retention settings, from `.zitadel/releases/retention.json`.
+      Omit it to keep none.

@@ -382,3 +382,42 @@ func TestEventToAPI_RequestAPIMCPClient(t *testing.T) {
 	assert.Equal(t, "2026-07-28", mcp.ProtocolVersion.Or(""))
 	assert.True(t, mcp.Confirmed.Or(false))
 }
+
+// A deployment.created event stored without retained deployments reads with
+// none; stored ones read as they are.
+func TestEventToAPI_DeploymentCreatedRetainedDeployments(t *testing.T) {
+	t.Parallel()
+	deployment := func(payload string) *domain.Event {
+		now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+		return &domain.Event{
+			ID:         "evt_1",
+			ProjectID:  "proj_1",
+			EventType:  domain.EventTypeDeploymentCreated,
+			Category:   domain.EventCategoryAdmin,
+			OccurredAt: now,
+			CreatedAt:  now,
+			Payload:    json.RawMessage(payload),
+		}
+	}
+
+	got, err := eventToAPI(deployment(`{"release_id":"rel_1","targets":["https://app.test"]}`))
+	require.NoError(t, err)
+	v, ok := got.GetDeploymentCreatedEvent()
+	require.True(t, ok)
+	assert.Equal(t, api.RetainedDeployments{}, v.Payload.RetainedDeployments)
+	assert.Equal(t, "rel_1", v.Payload.ReleaseID.Or(""))
+
+	got, err = eventToAPI(deployment(`{"release_id":"rel_2","retained_deployments":[{"origin":"https://app.test","deployments":[{"deployment_id":"dep_1","release_id":"rel_1"}]}]}`))
+	require.NoError(t, err)
+	v, ok = got.GetDeploymentCreatedEvent()
+	require.True(t, ok)
+	require.Len(t, v.Payload.RetainedDeployments, 1)
+	assert.Equal(t, api.DeploymentID("dep_1"), v.Payload.RetainedDeployments[0].Deployments[0].DeploymentID)
+
+	// The decoder refuses a null list, so a stored null reads as empty too.
+	got, err = eventToAPI(deployment(`{"release_id":"rel_1","retained_deployments":null}`))
+	require.NoError(t, err)
+	v, ok = got.GetDeploymentCreatedEvent()
+	require.True(t, ok)
+	assert.Equal(t, api.RetainedDeployments{}, v.Payload.RetainedDeployments)
+}

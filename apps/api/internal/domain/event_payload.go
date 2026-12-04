@@ -371,9 +371,32 @@ type DeploymentPayload struct {
 	Reason     string   `json:"reason,omitempty"`
 	Message    string   `json:"message,omitempty"`
 	RollbackTo string   `json:"rollback_to,omitempty"`
+	// RetainedDeployments is, per target, the earlier deployments a flow start
+	// may still request the release of.
+	RetainedDeployments []RetainedDeploymentsTargetPayload `json:"retained_deployments"`
+}
+
+// RetainedDeploymentsTargetPayload is one target's retained deployments.
+type RetainedDeploymentsTargetPayload struct {
+	Origin      string                      `json:"origin"`
+	Deployments []RetainedDeploymentPayload `json:"deployments"`
+}
+
+// RetainedDeploymentPayload is one retained deployment, newest first.
+type RetainedDeploymentPayload struct {
+	DeploymentID string `json:"deployment_id"`
+	ReleaseID    string `json:"release_id"`
 }
 
 type DeploymentCreatedPayload = DeploymentPayload
+
+// FlowRequestedReleaseNotServedPayload records a requested release that its
+// target did not serve; the entity is the flow's auth attempt, the flow is the
+// flow_id column.
+type FlowRequestedReleaseNotServedPayload struct {
+	RequestedRelease string `json:"requested_release"`
+	ServedReleaseID  string `json:"served_release_id"`
+}
 
 // DeploymentPayloadSnapshot is the allowlisted create snapshot for deployment
 // events.
@@ -385,6 +408,8 @@ func DeploymentPayloadSnapshot(dep *Deployment) DeploymentPayload {
 		ReleaseID: dep.ReleaseID,
 		Targets:   dep.Origins(),
 		Reason:    dep.Metadata.Reason.String(),
+		// No deployment retains earlier ones yet.
+		RetainedDeployments: []RetainedDeploymentsTargetPayload{},
 	}
 	if dep.Metadata.Message != nil {
 		payload.Message = *dep.Metadata.Message

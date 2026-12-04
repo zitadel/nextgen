@@ -52,6 +52,7 @@ describe("meta-schemas", () => {
       "branding.json",
       "application.json",
       "oauth-settings.json",
+      "release-retention-settings.json",
       "policy.json",
       "policy-test.json",
       "project.json",

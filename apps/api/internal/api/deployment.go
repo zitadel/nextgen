@@ -333,6 +333,8 @@ func toAPIDeployment(entity *domain.Deployment, status api.DeploymentStatus) api
 		Metadata: api.DeploymentMetadata{
 			Reason: api.DeploymentReason(entity.Metadata.Reason.String()),
 		},
+		// No deployment retains earlier ones yet.
+		RetainedDeployments: api.RetainedDeployments{},
 	}
 	for i, target := range entity.Targets {
 		resp.Targets[i] = api.DeploymentTarget{Origin: api.Origin(target.Origin)}

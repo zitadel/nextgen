@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	apigen "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 func TestToFlowField_OmitsValidationWhenAbsent(t *testing.T) {
@@ -365,4 +367,17 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 	purpose := apigen.NewOptNilFlowDefinitionStepTransitionsItemPurpose(apigen.FlowDefinitionStepTransitionsItemPurposeRegister)
 	require.Error(t, (&apigen.FlowDefinitionStepTransitionsItem{Target: apigen.NewOptString(""), Purpose: purpose}).Validate())
 	require.NoError(t, (&apigen.FlowDefinitionStepTransitionsItem{Purpose: purpose}).Validate())
+}
+
+// A flow answered without a sign-in records no release in its state; its
+// response still names the release the request resolved.
+func TestServingReleaseID_FallsBackToTheResolvedRelease(t *testing.T) {
+	t.Parallel()
+
+	ctx := service.WithRuntimeResolution(context.Background(),
+		&service.RuntimeResolution{Release: &domain.Release{ID: "rel_resolved"}})
+
+	require.Equal(t, "rel_sealed", servingReleaseID(ctx, &flowengine.State{ReleaseID: "rel_sealed"}))
+	require.Equal(t, "rel_resolved", servingReleaseID(ctx, &flowengine.State{}))
+	require.Equal(t, "rel_resolved", servingReleaseID(ctx, nil))
 }

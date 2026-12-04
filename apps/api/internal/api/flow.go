@@ -186,13 +186,15 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if result.State != nil {
 		bindFlowRequest(ctx, result.State)
 	}
+	releaseID := servingReleaseID(ctx, result.State)
 
 	// A flow that ends as it starts, an authorization request answered
 	// without a sign-in, leaves no state behind to continue.
 	if result.Step != nil && result.Step.Complete != nil {
 		return &api.FlowResponseHeaders{
-			CacheControl: api.NewOptString(sessionStateCacheControl),
-			Response:     h.buildFlowResponse(ctx, result, true),
+			CacheControl:    api.NewOptString(sessionStateCacheControl),
+			XZitadelRelease: releaseID,
+			Response:        h.buildFlowResponse(ctx, result, true),
 		}, nil
 	}
 	cookieValue, err := h.sealState(ctx, result.State)
@@ -202,10 +204,23 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 
 	resp := h.buildFlowResponse(ctx, result, false)
 	return &api.FlowResponseHeaders{
-		SetCookie:    startFlowSetCookies(ctx, result.State.ID, cookieValue),
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     resp,
+		SetCookie:       startFlowSetCookies(ctx, result.State.ID, cookieValue),
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: releaseID,
+		Response:        resp,
 	}, nil
+}
+
+// servingReleaseID is the release that serves the flow: the one its state
+// records, or the request's resolved release for a state that records none.
+func servingReleaseID(ctx context.Context, state *flowengine.State) string {
+	if state != nil && state.ReleaseID != "" {
+		return state.ReleaseID
+	}
+	if resolution := service.RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Release != nil {
+		return resolution.Release.ID
+	}
+	return ""
 }
 
 // bindFlowRequest stamps a flow request with what its sealed state names: the
@@ -369,9 +384,10 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		cookies = append(cookies, ssoBindingSetCookie(ctx, result.SSOBindingNonce))
 	}
 	return &api.FlowResponseHeaders{
-		SetCookie:    cookies,
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     flowResp,
+		SetCookie:       cookies,
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: servingReleaseID(ctx, state),
+		Response:        flowResp,
 	}, nil
 }
 
@@ -422,9 +438,10 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 		logFlowStepFailure(ctx, state.ProjectID, result.Step)
 	}
 	return &api.FlowResponseHeaders{
-		SetCookie:    setCookie,
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     h.buildFlowResponse(ctx, result, terminal),
+		SetCookie:       setCookie,
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: servingReleaseID(ctx, state),
+		Response:        h.buildFlowResponse(ctx, result, terminal),
 	}, nil
 }
 

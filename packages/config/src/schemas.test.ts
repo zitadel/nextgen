@@ -14,6 +14,7 @@ import {
   oauthConfigSchema,
   policyConfigSchema,
   policyTestFileSchema,
+  releaseRetentionConfigSchema,
   schemaConfigSchema,
 } from "./schemas.js";
 
@@ -394,6 +395,26 @@ describe("oauthConfigSchema", () => {
   it("refuses a missing switch and an unknown key", () => {
     expect(parses({})).toBe(false);
     expect(parses({ enabled: true, enabeld: false })).toBe(false);
+  });
+});
+
+describe("releaseRetentionConfigSchema", () => {
+  const parses = (value: object): boolean => releaseRetentionConfigSchema.safeParse(value).success;
+
+  it("takes keep with the editor's $schema pointer, and an empty file", () => {
+    expect(parses({ $schema: "../meta/release-retention-settings.json", keep: 2 })).toBe(true);
+    expect(parses({})).toBe(true);
+  });
+
+  it("takes keep up to 10", () => {
+    expect(parses({ keep: 10 })).toBe(true);
+    expect(parses({ keep: 11 })).toBe(false);
+  });
+
+  it("refuses a negative or fractional keep and an unknown key", () => {
+    expect(parses({ keep: -1 })).toBe(false);
+    expect(parses({ keep: 1.5 })).toBe(false);
+    expect(parses({ keep: 2, kepe: 1 })).toBe(false);
   });
 });
 

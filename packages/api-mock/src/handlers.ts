@@ -18,7 +18,6 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * module-level and shared by every handle in the process, which is why the
  * vitest harness clears all five before each test.
  */
-import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
@@ -71,7 +70,7 @@ import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 import { consentGrantAccepted } from "./consent-scope.js";
 
 export type CapturedRequest =
-  | { kind: "createFlow"; body: CreateFlowBody }
+  | { kind: "createFlow"; body: CreateFlowBody; release?: string }
   | { kind: "submitFlowStep"; flowId: string; body: SubmitFlowStepBody }
   | { kind: "getFlowStep"; flowId: string }
   | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string };
@@ -131,6 +130,13 @@ export type MockHandle = {
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
+   * Start every later flow on {@link NEWEST_RELEASE_ID}, whatever release its
+   * `X-Zitadel-Release` header requests, as the server does for a requested
+   * release its target does not serve. Until then a requested release that is
+   * a release id is served.
+   */
+  ignoreRequestedReleases: () => void;
+  /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
    * Useful in component tests that exercise the orchestrator's auto-submit
@@ -175,6 +181,12 @@ export type MockHandle = {
 };
 
 const FLOW_ID = "flow_mock";
+
+/** The release of the newest deployment, which serves a flow whose requested release is not served. */
+export const NEWEST_RELEASE_ID = "rel_mock_newest";
+
+/** The form of a release id, the only requested release the server can serve. */
+const RELEASE_ID = /^rel_[A-Za-z0-9_-]+$/;
 
 /** The purpose a step of the default flow serves, where the step decides it. */
 const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
@@ -348,6 +360,9 @@ export function setupMockHandlers(
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
+  let requestedReleasesIgnored = false;
+  // The release that serves the flow, named on every step's response.
+  let servedRelease = NEWEST_RELEASE_ID;
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
@@ -416,6 +431,8 @@ export function setupMockHandlers(
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
+    requestedReleasesIgnored = false;
+    servedRelease = NEWEST_RELEASE_ID;
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
@@ -437,10 +454,15 @@ export function setupMockHandlers(
    * `request` is the authorization request the walk answers, whose client is
    * asked for consent unless it is the project's own.
    */
-  function startFlow(purpose: CreateFlowBodyPurpose, request: MockAuthRequest | null = null): void {
+  function startFlow(
+    purpose: CreateFlowBodyPurpose,
+    request: MockAuthRequest | null = null,
+    release: string = NEWEST_RELEASE_ID,
+  ): void {
     actor = startFlowActor();
     pendingStepError = null;
     answering = request;
+    servedRelease = release;
     actor.send({
       type: "START",
       purpose,
@@ -671,7 +693,12 @@ export function setupMockHandlers(
     // with whatever it is given, and the refusal below is a 400.
     http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
-      captured.push({ kind: "createFlow", body });
+      const requested = request.headers.get("x-zitadel-release") ?? undefined;
+      captured.push({
+        kind: "createFlow",
+        body,
+        ...(requested === undefined ? {} : { release: requested }),
+      });
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -687,13 +714,28 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
-      startFlow(body.purpose, answered);
-      return HttpResponse.json(await currentResponse(), { status: 201 });
+      // A requested release is never refused: one the mock does not serve gets the newest.
+      const served =
+        requested !== undefined &&
+        !requestedReleasesIgnored &&
+        !answered &&
+        RELEASE_ID.test(requested)
+          ? requested
+          : NEWEST_RELEASE_ID;
+      startFlow(body.purpose, answered, served);
+      return HttpResponse.json(await currentResponse(), {
+        status: 201,
+        headers: { "X-Zitadel-Release": servedRelease },
+      });
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
     // with whatever it is given, and the refusal below is a 400.
     http.post("*/flows/:flow_id/submit", async ({ params, request }) => {
-      const ok = (step: CreateFlow201) => HttpResponse.json(step, { status: 200 });
+      const ok = (step: CreateFlow201) =>
+        HttpResponse.json(step, {
+          status: 200,
+          headers: { "X-Zitadel-Release": servedRelease },
+        });
       const flowId = String(params.flow_id);
       const body = (await request.clone().json()) as SubmitFlowStepBody;
       captured.push({ kind: "submitFlowStep", flowId, body });
@@ -907,8 +949,9 @@ export function setupMockHandlers(
           : response,
       );
     }),
-    getGetFlowStepMockHandler(async ({ params }) => {
-      captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+    // Hand-written rather than the generated wrapper, which sets no headers.
+    http.get("*/flows/:flow_id", async ({ params }) => {
+      captured.push({ kind: "getFlowStep", flowId: String(params.flow_id) });
       const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
@@ -917,7 +960,7 @@ export function setupMockHandlers(
           ...signupGate(actor.getSnapshot().context.sessionToken),
         };
       }
-      return response;
+      return HttpResponse.json(response, { headers: { "X-Zitadel-Release": servedRelease } });
     }),
     // Both mounts the engine serves (`internal/api/flow_sso.go`): the
     // published path, and the one an SDK proxy forwards after stripping its
@@ -1068,6 +1111,9 @@ export function setupMockHandlers(
     },
     failNextExchange: () => {
       exchangeFails = true;
+    },
+    ignoreRequestedReleases: () => {
+      requestedReleasesIgnored = true;
     },
   };
 }

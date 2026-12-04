@@ -35,7 +35,18 @@ post:
     - A loopback origin the project does not list answers `409` with
       `rel.not_deployed` too, as no deployment can name it. Add it with
       `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.
-    - A revoked release answers `409` with `rel.revoked`.
+    - When the newest deployment's release is revoked, the request answers
+      `409` with `rel.revoked`.
+
+    Every `409` comes from the target and its newest deployment, never from
+    a requested release.
+
+    An app may request the release it was built against with the
+    `X-Zitadel-Release` header. A requested release that is not served gets
+    the deployment the flow would get without it, with the same `201`, and
+    records a `flow.requested_release_not_served` event. A preview URL always
+    serves its newest deployment. The `X-Zitadel-Release` response header
+    names the release that serves the flow.
 
     A request with no `Origin` passes the check, and so does the server's own
     origin, from which its console previews a project's login. Both are served
@@ -77,6 +88,7 @@ post:
         type: string
         format: uri
         example: https://www.acme.com
+    - $ref: ../../components/parameters/requested-release.yaml
   requestBody:
     required: true
     content:
@@ -91,6 +103,8 @@ post:
           $ref: ../../components/headers/set-cookie-flow.yaml
         Cache-Control:
           $ref: ../../components/headers/cache-control-private-no-store.yaml
+        X-Zitadel-Release:
+          $ref: ../../components/headers/release.yaml
       content:
         application/json:
           schema:
@@ -125,8 +139,8 @@ post:
       description: |
         Nothing is deployed to the resolved target (`rel.not_deployed`), the
         request needs a primary deployment and the project has none
-        (`rel.no_default`), or the release of that deployment is revoked
-        (`rel.revoked`).
+        (`rel.no_default`), or the release of the newest deployment is revoked
+        (`rel.revoked`). A requested release never causes one.
       content:
         application/json:
           schema:

@@ -834,6 +834,18 @@ type CreateFlowParams struct {
 	// Browsers send it automatically; no client action is required. Absent when the caller is not a
 	// browser.
 	Origin OptURI `json:",omitempty,omitzero"`
+	// The release the app requests: the one it was built against. Send the release id that
+	// `zitadel deploy` printed, unchanged, and treat it as opaque. Only a release id, `rel_` followed by
+	// letters, digits, `_` or `-`, can be served.
+	//
+	// The `Origin` header picks the target and its newest deployment first, as it does without a requested
+	// release. The requested release serves when it is that deployment's release or the release of one of
+	// that deployment's retained deployments, and it is not revoked. Only primary origins retain
+	// deployments: a preview URL always serves its newest deployment. Any other requested release, a
+	// revoked one included, is served the newest deployment, as if the request named none, and never fails
+	// the request. A flow that answers an authorization request (`auth_request_id`) ignores the header: it
+	// stays on the deployment the authorization request started on.
+	XZitadelRelease OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateFlowParams(packed middleware.Parameters) (params CreateFlowParams) {
@@ -844,6 +856,15 @@ func unpackCreateFlowParams(packed middleware.Parameters) (params CreateFlowPara
 		}
 		if v, ok := packed[key]; ok {
 			params.Origin = v.(OptURI)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "X-Zitadel-Release",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.XZitadelRelease = v.(OptString)
 		}
 	}
 	return params
@@ -886,6 +907,45 @@ func decodeCreateFlowParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	// Decode header: X-Zitadel-Release.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "X-Zitadel-Release",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotXZitadelReleaseVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotXZitadelReleaseVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.XZitadelRelease.SetTo(paramsDotXZitadelReleaseVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "X-Zitadel-Release",
 			In:   "header",
 			Err:  err,
 		}

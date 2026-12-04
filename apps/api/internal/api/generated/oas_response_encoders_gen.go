@@ -933,7 +933,7 @@ func encodeCreateFlowResponse(response CreateFlowRes, w http.ResponseWriter, spa
 			return errors.Wrap(err, "validate")
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
+		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie,X-Zitadel-Release")
 		// Encoding response headers.
 		{
 			h := uri.NewHeaderEncoder(w.Header())
@@ -974,6 +974,18 @@ func encodeCreateFlowResponse(response CreateFlowRes, w http.ResponseWriter, spa
 					return nil
 				}); err != nil {
 					return errors.Wrap(err, "encode Set-Cookie header")
+				}
+			}
+			// Encode "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterEncodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+					return e.EncodeValue(conv.StringToString(response.XZitadelRelease))
+				}); err != nil {
+					return errors.Wrap(err, "encode X-Zitadel-Release header")
 				}
 			}
 		}
@@ -3163,7 +3175,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 			return errors.Wrap(err, "validate")
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
+		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie,X-Zitadel-Release")
 		// Encoding response headers.
 		{
 			h := uri.NewHeaderEncoder(w.Header())
@@ -3204,6 +3216,18 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 					return nil
 				}); err != nil {
 					return errors.Wrap(err, "encode Set-Cookie header")
+				}
+			}
+			// Encode "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterEncodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+					return e.EncodeValue(conv.StringToString(response.XZitadelRelease))
+				}); err != nil {
+					return errors.Wrap(err, "encode X-Zitadel-Release header")
 				}
 			}
 		}
@@ -9593,7 +9617,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 			return errors.Wrap(err, "validate")
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
+		w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie,X-Zitadel-Release")
 		// Encoding response headers.
 		{
 			h := uri.NewHeaderEncoder(w.Header())
@@ -9634,6 +9658,18 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 					return nil
 				}); err != nil {
 					return errors.Wrap(err, "encode Set-Cookie header")
+				}
+			}
+			// Encode "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterEncodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+					return e.EncodeValue(conv.StringToString(response.XZitadelRelease))
+				}); err != nil {
+					return errors.Wrap(err, "encode X-Zitadel-Release header")
 				}
 			}
 		}

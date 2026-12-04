@@ -79,6 +79,7 @@ func TestDeploymentConflictRendersTheDeployment(t *testing.T) {
 			RollbackTo:     api.NewOptNilDeploymentID("dep_0"),
 			DeployedByType: api.NewOptNilDeploymentMetadataDeployedByType(api.DeploymentMetadataDeployedByTypeService),
 		},
+		RetainedDeployments: api.RetainedDeployments{},
 	}), resp.DeploymentGuardConflict.Details.Deployment)
 }
 

@@ -452,3 +452,14 @@ export const oauthConfigSchema = z.strictObject({
   $schema: z.string().optional(),
   ...BuildReleaseBody.shape.bundle.shape.oauth.unwrap().shape,
 });
+
+/**
+ * The local `.zitadel/releases/retention.json` dialect: the bundle's
+ * `release_retention` shape (the meta-schema `release-retention-settings.json`
+ * mirrors this), strict so a misspelt key fails the dry run instead of being
+ * dropped by the server.
+ */
+export const releaseRetentionConfigSchema = z.strictObject({
+  $schema: z.string().optional(),
+  ...BuildReleaseBody.shape.bundle.shape.release_retention.unwrap().shape,
+});

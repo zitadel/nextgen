@@ -18,7 +18,7 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 		"occurred_at": e.OccurredAt.UTC().Format(time.RFC3339Nano),
 		"created_at":  e.CreatedAt.UTC().Format(time.RFC3339Nano),
 		"client_id":   e.ClientID,
-		"payload":     json.RawMessage(NormalizeJSON(e.Payload)),
+		"payload":     json.RawMessage(withRetainedDeployments(e.EventType, NormalizeJSON(e.Payload))),
 	}
 	if e.TeamID != nil {
 		m["team_id"] = *e.TeamID
@@ -70,4 +70,25 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 		m["metadata"] = json.RawMessage(meta)
 	}
 	return json.Marshal(m)
+}
+
+// withRetainedDeployments gives a deployment.created payload stored without
+// retained deployments, or with null, an empty list.
+func withRetainedDeployments(eventType domain.EventType, payload json.RawMessage) json.RawMessage {
+	if eventType != domain.EventTypeDeploymentCreated {
+		return payload
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return payload
+	}
+	if list, ok := fields["retained_deployments"]; ok && string(list) != "null" {
+		return payload
+	}
+	fields["retained_deployments"] = json.RawMessage("[]")
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return payload
+	}
+	return out
 }
