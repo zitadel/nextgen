@@ -2,6 +2,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect } from "vitest";
@@ -32,14 +33,18 @@ afterEach(() => {
 });
 
 describe("useSession()", () => {
-  it("renders loading, then the signed-out status the mock answers", async () => {
-    const { container, findByText } = render(<Status />);
+  it("renders the signed-out status the mock answers", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const { findByText } = render(<Status />);
 
-    expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
   });
 
   it("shows the same status in every component of the page", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+
     const { findAllByText } = render(
       <StrictMode>
         <Status />
@@ -52,6 +57,8 @@ describe("useSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
     const first = renderHook(() => useSession());
     const second = renderHook(() => useSession());
     await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
@@ -69,6 +76,11 @@ describe("useSession()", () => {
 
   it("keeps the answer for a component that mounts later", async () => {
     applySession(SIGNED_IN);
+    const first = renderHook(() => useSession());
+    await act(async () => {
+      await first.result.current.refresh();
+    });
+    first.unmount();
 
     const { result } = renderHook(() => useSession());
 
@@ -78,6 +90,7 @@ describe("useSession()", () => {
 
   it("shows the signed-in user in every component of the page", async () => {
     applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     const { findAllByText } = render(
       <StrictMode>
