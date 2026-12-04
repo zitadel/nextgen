@@ -16,15 +16,17 @@ import (
 )
 
 // refreshes is a fake RefreshStore. It opens every token as granted, or
-// fails with openErr, and answers every refresh with tokens or refreshErr,
-// recording what it is asked.
+// fails with openErr, answers every refresh with tokens or refreshErr and
+// every revocation with revokeErr, recording what it is asked.
 type refreshes struct {
 	granted    domain.RefreshToken
 	openErr    error
 	tokens     service.IssuedTokens
 	refreshErr error
+	revokeErr  error
 	opened     []string
 	got        []service.RefreshInput
+	revoked    []domain.RefreshToken
 }
 
 func (f *refreshes) Open(_ context.Context, projectID, sealed string) (*domain.RefreshToken, error) {
@@ -42,6 +44,11 @@ func (f *refreshes) Refresh(_ context.Context, input service.RefreshInput) (serv
 		return service.IssuedTokens{}, f.refreshErr
 	}
 	return f.tokens, nil
+}
+
+func (f *refreshes) Revoke(_ context.Context, token *domain.RefreshToken) error {
+	f.revoked = append(f.revoked, *token)
+	return f.revokeErr
 }
 
 // issuerSettings is a SettingsSource that records the issuers it is asked

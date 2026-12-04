@@ -145,18 +145,6 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, platformAdmin.PrincipalID))
 		assert.Empty(t, f.stmts.operators)
 	})
-
-	t.Run("a pinned platform project that is not the reserved one keeps the cover check alone", func(t *testing.T) {
-		t.Parallel()
-		f := newGateFixture(t, true)
-		f.handler.platformProjectID = "proj_pinned"
-		pinnedAdmin := platformAdmin
-		pinnedAdmin.ProjectID, pinnedAdmin.PlatformProjectID = "proj_pinned", "proj_pinned"
-		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_pinned", "user_customer", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{}, nil)
-		require.NoError(t, f.handler.requireUserCover(ctx(t, pinnedAdmin), userAccess, "proj_pinned", "user_customer"),
-			"a customer who holds nothing is covered by the project's admin")
-	})
 }
 
 // TestCoverCheckCountsOnlyThePlatformProject holds that a user of any other

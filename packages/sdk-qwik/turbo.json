@@ -34,7 +34,6 @@
     "test": {
       "dependsOn": [
         "@zitadel/api-mock#build",
-        "install-browsers",
         "build",
         "@zitadel/client-sdk-contract#typecheck"
       ],

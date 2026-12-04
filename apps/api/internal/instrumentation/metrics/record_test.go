@@ -34,6 +34,8 @@ func TestCatalogue_MatchesWhatIsRecorded(t *testing.T) {
 	metrics.RecordAuditInsert(ctx, metrics.AuditEvent, time.Millisecond)
 	metrics.RecordAuditEvents(ctx, "auth.token.revoked", 1)
 	metrics.RecordWebhookDelivery(ctx, metrics.WebhookDelivered)
+	metrics.RecordMCPToolCall(ctx, metrics.MCPCallSucceeded, metrics.MCPRevisionCanAsk)
+	metrics.RecordMCPConfirmation(ctx, metrics.MCPConfirmationAccepted)
 	unregister := metrics.RegisterPool(metrics.PoolSQLite, func() metrics.PoolStats {
 		return metrics.PoolStats{Used: 1, Idle: 2, Max: 3}
 	})

@@ -2,6 +2,7 @@ post:
   operationId: queryProjects
   x-zitadel-cli: project list
   x-zitadel-read-only: true
+  x-zitadel-secret-only: true
   summary: Query projects
   # ADR 036 widens a credential beyond one project.
   description: |

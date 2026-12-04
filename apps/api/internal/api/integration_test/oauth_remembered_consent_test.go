@@ -237,9 +237,71 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked), "as if nothing was ever answered")
 }
 
+// TestOAuthRevokingEveryApp is a person disconnecting every app at once
+// (ADR 082, amendment of 2026-12-03): signing out no longer stops one, so
+// this does, for every client that holds a grant of theirs, the project's
+// own included, and each asks again.
+func TestOAuthRevokingEveryApp(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	harness.AdmitClientDocuments(t, f.project.ID)
+	host := harness.EnsureClientDocumentHost(t)
+	client := documentClient{
+		f: f,
+		clientID: host.Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
+			"client_name":                "Example Agent",
+			"redirect_uris":              []string{"https://agent.example.com/callback"},
+			"grant_types":                []string{"authorization_code", "refresh_token"},
+			"token_endpoint_auth_method": "none",
+		}),
+		redirectURI: "https://agent.example.com/callback",
+	}
+	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+
+	asked, cookie := client.signIn(t, nil)
+	done := client.accept(t, asked, cookie, "offline_access")
+	person := f.signedInAs(t, done)
+	answer, err := url.Parse(done.RedirectURI)
+	require.NoError(t, err)
+	resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+	agentToken := refreshTokenOf(t, tokens)
+
+	// The project's own client, in a sign-in of its own. It is asked with
+	// prompt=consent, but its answer is not remembered: its grant has no
+	// consent row, so only the agent is listed.
+	keeper := refreshRun{f: f, clientID: signInOwnClient}
+	kept, _ := keeper.grant(t, "offline_access")
+	keeperToken := refreshTokenOf(t, kept)
+	before, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	require.Len(t, before.(*api.ListMyConsentsResponseHeaders).Response.Consents, 1, "the project's own client has no consent to list")
+
+	revoked, err := person.RevokeMyConsents(t.Context(), api.RevokeMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	require.IsType(t, &api.RevokeMyConsentsNoContent{}, revoked, "%v", revoked)
+
+	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {agentToken}})
+	requireInvalidGrant(t, resp, body)
+	resp, body = keeper.refresh(t, keeperToken)
+	requireInvalidGrant(t, resp, body)
+
+	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	assert.Empty(t, listed.(*api.ListMyConsentsResponseHeaders).Response.Consents)
+
+	again, err := person.RevokeMyConsents(t.Context(), api.RevokeMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	assert.IsType(t, &api.RevokeMyConsentsNoContent{}, again, "nothing left to revoke is no error")
+
+	asked, _ = client.signIn(t, nil)
+	require.Equal(t, "consent", asked.Step.Name, "the agent is asked again")
+}
+
 // A password set for the person by someone else is how they get back an
-// account they lost: every consent ends with it, as revoking each would end
-// it, and the client is asked again (ADR 082, amendment of 2026-12-02).
+// account they lost: every consent and grant ends with it, the project's own
+// client's too, and the client is asked again (ADR 082, amendments of
+// 2026-12-02 and 2026-12-03).
 func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
 	t.Parallel()
 	f := newSignInFixture(t)
@@ -263,6 +325,10 @@ func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
 	resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 	refreshToken := refreshTokenOf(t, tokens)
+	// The project's own client ends too (ADR 082, amendment of 2026-12-03).
+	keeper := refreshRun{f: f, clientID: signInOwnClient}
+	kept, _ := keeper.grant(t, "offline_access")
+	keeperToken := refreshTokenOf(t, kept)
 
 	f.password = "another-correct-horse-battery"
 	set, err := f.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: f.password},
@@ -271,6 +337,8 @@ func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
 	require.IsType(t, &api.SetUserPasswordNoContent{}, set, "%v", set)
 
 	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
+	requireInvalidGrant(t, resp, body)
+	resp, body = keeper.refresh(t, keeperToken)
 	requireInvalidGrant(t, resp, body)
 	client.f = f
 	asked, _ = client.signIn(t, nil)
