@@ -494,7 +494,8 @@ Each invocation prints one JSON object:
   variable to pin this release; the human output prints it in a line that says
   so, but a script reads the field), `data.content_hash` (the release digest),
   `data.origins` (the origins it went live on) and `data.resources` (how many it
-  pinned). A re-run on unchanged config returns the same release. Use it to
+  pinned, at most 50; the pinning settings are stored on the release, not
+  counted). A re-run on unchanged config returns the same release. Use it to
   confirm what went live.
 - A pinned build sends that release id, unchanged, as `X-Zitadel-Release` when
   a flow starts; no other call sends it. The release variable is the
@@ -510,10 +511,10 @@ Each invocation prints one JSON object:
   page's origin, or a deployment on that deployment's pin list, is that
   release; any other pin, a revoked release included, gets the newest release,
   never an error. A flow that answers an authorization request
-  (`auth_request_id`) stays on that request's deployment and serves no pin. The response's `X-Zitadel-Release` names the release that
-  served, and the widget hands it to the app as `servedRelease` on every
-  `zitadel-flow-step` (`onFlowStep`); when it differs from the pin, the app was
-  served the newest release. The project sees each miss as a
+  (`auth_request_id`) stays on that request's deployment and serves no pin. The
+  response's `X-Zitadel-Release` names the release that served, and the widget
+  hands it to the app as `servedRelease` on every `zitadel-flow-step`
+  (`onFlowStep`); when it differs from the pin, another release served. The project sees each miss as a
   `flow.pin_not_served` event (`event list`).
 - How far back a pin reaches is the release's own setting:
   `.zitadel/pinning/pinning.json`, `{"keep": N}` with `N` from 0 to 10, written

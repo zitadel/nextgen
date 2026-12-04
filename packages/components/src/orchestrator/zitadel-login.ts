@@ -1144,7 +1144,8 @@ export class ZitadelLogin extends ZitadelSurface {
         ({ wire, servedRelease: this.servedRelease } = await apiStartFlow(
           client,
           request,
-          cfg.release?.trim() ? cfg.release : this.release,
+          // The handle's client pins its own release; the attribute pins only without one.
+          cfg.release?.trim() ? undefined : this.release,
         ).catch((error: unknown) => {
           throw describeStartError(error, request);
         }));

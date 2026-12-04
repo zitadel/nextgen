@@ -89,11 +89,12 @@ export interface ZitadelConfig {
   /**
    * The release this build was made against, as `zitadel deploy` or `zitadel preview` printed it.
    *
-   * The login widget sends it unchanged as the `X-Zitadel-Release` header when a flow starts, and on
-   * no other call. It is not a secret. The server serves the pinned release while the newest
+   * Every flow start the project's client makes, the login widget's and `getApi(project).createFlow`
+   * alike, sends it unchanged as the `X-Zitadel-Release` header, unless the call sends its own; no
+   * other call does. It is not a secret. The server serves the pinned release while the newest
    * deployment on the page's origin lets a pin reach it, and the newest release otherwise, never an
    * error; the widget's `zitadel-flow-step` event names the release that served as `servedRelease`,
-   * so the app can tell when its pin was not served. An empty value pins nothing.
+   * so the app can tell when another release served. A blank value pins nothing.
    *
    * Pass the public build variable the app sets to the id `zitadel deploy` printed, such as
    * `import.meta.env.VITE_ZITADEL_RELEASE`. The pin travels with the browser bundle, so a tab that

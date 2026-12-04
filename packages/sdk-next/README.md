@@ -305,7 +305,7 @@ On top of that pipeline, the Next.js middleware adds:
 
 ## Pinning a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Set `NEXT_PUBLIC_ZITADEL_RELEASE`; this package's `configureZitadel()` reads it when no `release` is given.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; while the newest deployment's `keep` still reaches that release, the browser pin keeps a stale tab on it. Set `NEXT_PUBLIC_ZITADEL_RELEASE`; this package's `configureZitadel()` reads it when no `release` is given.
 
 The proxy pins a flow start the browser sent unpinned to the `release` option, else `ZITADEL_RELEASE`, then the `createProxy` handle's `release`.
 

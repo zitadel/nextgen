@@ -18153,8 +18153,9 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 // keeps no earlier deployments for pins omits `pinning`. `branding`, `oauth` and `pinning` are single
 // objects, because a project has one of each. The bundle carries at least one resource. The release it
 // builds pins at most 50 resources, which counts the resources the bundle carries plus those resolved
-// from the project. The server refuses anything outside that with `rel.invalid`. Unknown keys are
-// refused.
+// from the project. `pinning` is a setting of the release, not a resource: it does not count toward
+// that limit, and a bundle needs at least one resource besides it. The server refuses anything outside
+// that with `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.

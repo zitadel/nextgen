@@ -216,11 +216,11 @@ client never sends it.
 
 ## Pinning a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Set `NUXT_PUBLIC_ZITADEL_RELEASE` or `zitadel.release` in `nuxt.config.ts`; the plugin passes it to `configureZitadel()`.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; while the newest deployment's `keep` still reaches that release, the browser pin keeps a stale tab on it. Set `NUXT_PUBLIC_ZITADEL_RELEASE` or `zitadel.release` in `nuxt.config.ts`; the plugin passes it to `configureZitadel()`.
 
 The proxy pins a flow start the browser sent unpinned to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release.
 
-`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
+`@flowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 
