@@ -152,9 +152,8 @@ export interface ZitadelFlowStepDetail {
    *
    * Every step of a flow is served by the release that started it, so the value is the same on
    * every step. Compare it with the `release` of the project handle to tell whether the pin was
-   * served: the server never refuses a pin, and serves its newest release instead of one the
-   * newest deployment on the page's origin does not let a pin reach. It is unset when the server
-   * named no release.
+   * served: the server never refuses a pin, and another release serving the flow means it was not.
+   * It is unset when the server named no release.
    *
    * @defaultValue unset
    */

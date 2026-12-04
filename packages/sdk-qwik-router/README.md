@@ -164,11 +164,11 @@ A signed-out request for a protected route is redirected with an absolute URL on
 
 ## Pinning a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; while the newest deployment's `keep` still reaches that release, the browser pin keeps a stale tab on it. Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`.
 
 The proxy pins a flow start the browser sent unpinned to the `release` option, else `ZITADEL_RELEASE` (also read from `ev.env`).
 
-`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
+`onFlowStep$` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

@@ -311,7 +311,7 @@ to `""` in `locales` (`notice.user_not_found`, `notice.user_already_exists`,
 unless that language has its own text for it. Its detail also carries
 `servedRelease`, the release the server named in `X-Zitadel-Release` as serving
 the flow: when it differs from the pinned `release`, the pin was not served and
-the newest release serves the flow instead.
+another release serves the flow.
 
 `zitadel-flow-redirect` fires when a step hands the browser to an identity
 provider, carrying the URL to send it to. The widget then navigates there

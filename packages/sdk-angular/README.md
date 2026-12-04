@@ -187,7 +187,7 @@ straight at the backend (cross-origin), e.g. `proxyPath: "http://localhost:8080"
 
 ## Pinning a release
 
-Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Pass the release from your build's environment file as `release` to `configureZitadel()`.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; while the newest deployment's `keep` still reaches that release, the browser pin keeps a stale tab on it. Pass the release from your build's environment file as `release` to `configureZitadel()`.
 
 `onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
