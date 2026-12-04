@@ -120,6 +120,21 @@ func TestFlowServesRequestedRelease(t *testing.T) {
 		assert.Equal(t, string(cut.(*api.CreateDeploymentCreated).ReleaseID), resp.Header.Get("X-Zitadel-Release"))
 		assert.Len(t, events, 1)
 	})
+
+	t.Run("a preview URL serves its newest deployment, whatever is requested", func(t *testing.T) {
+		older := fixture.buildKeeping(t, "6", domain.MaxRetentionKeep)
+		fixture.deployPreview(t, older)
+		newer := fixture.buildKeeping(t, "7", domain.MaxRetentionKeep)
+		deployed := fixture.deployPreview(t, newer)
+		for _, target := range deployed.Deployment.Targets {
+			assert.Empty(t, target.RetainedDeployments, target.Origin)
+		}
+
+		resp, body, events := fixture.openRequesting(t, previewOrigin, string(older))
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
+		assert.Equal(t, string(newer), resp.Header.Get("X-Zitadel-Release"))
+		assert.Equal(t, []domain.FlowRequestedReleaseNotServedPayload{{RequestedRelease: string(older), ServedReleaseID: string(newer)}}, events)
+	})
 }
 
 // openRequesting opens a flow requesting release and returns the

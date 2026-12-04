@@ -67,13 +67,20 @@ func NextRetainedDeployments(previous *OriginDeployment, keep int) []RetainedDep
 	return list
 }
 
-// AssignRetainedDeployments sets each target's retained deployments from read,
-// the newest row per origin; a primary target counts only a row of current.
+// AssignRetainedDeployments sets each primary target's retained deployments
+// from read, the newest row per origin of current. A preview target retains
+// none: it always serves its newest deployment.
 func (d *Deployment) AssignRetainedDeployments(read []OriginDeployment, current *Deployment, keep int) {
+	if d.OriginKind != DeploymentOriginKindPrimary {
+		for i := range d.Targets {
+			d.Targets[i].RetainedDeployments = nil
+		}
+		return
+	}
 	byOrigin := make(map[string]*OriginDeployment, len(read))
 	for i := range read {
 		row := &read[i]
-		if d.OriginKind == DeploymentOriginKindPrimary && (current == nil || row.DeploymentID != current.ID) {
+		if current == nil || row.DeploymentID != current.ID {
 			continue
 		}
 		byOrigin[row.Origin] = row
@@ -84,14 +91,18 @@ func (d *Deployment) AssignRetainedDeployments(read []OriginDeployment, current 
 }
 
 // ServingRequestedRelease is the deployment that serves a request for releaseID
-// on origin: the newest deployment itself, or the newest of that release among
-// its retained deployments.
+// on origin: the newest deployment itself, or, on a primary target, the newest
+// of that release among its retained deployments. A preview deployment serves
+// only its own release, whatever was stored for it.
 func (d *Deployment) ServingRequestedRelease(origin, releaseID string) (RetainedDeployment, bool) {
 	if releaseID == "" {
 		return RetainedDeployment{}, false
 	}
 	if d.ReleaseID == releaseID {
 		return RetainedDeployment{DeploymentID: d.ID, ReleaseID: d.ReleaseID}, true
+	}
+	if d.OriginKind != DeploymentOriginKindPrimary {
+		return RetainedDeployment{}, false
 	}
 	for _, target := range d.Targets {
 		if target.Origin != origin {
