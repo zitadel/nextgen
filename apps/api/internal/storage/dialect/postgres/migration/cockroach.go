@@ -430,7 +430,7 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 	// which drops the partition overrides. The extension goes first so
 	// the overrides are set last.
 	var stmts []string
-	if len(names) == 3 {
+	if len(names) == 3 && !globalVotersSpread(ctx, conn, names) {
 		var dbName string
 		if err := conn.QueryRowContext(ctx, "SELECT current_database()").Scan(&dbName); err == nil {
 			db := `"` + strings.ReplaceAll(dbName, `"`, `""`) + `"`
@@ -454,6 +454,23 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 		}
 		slog.InfoContext(ctx, "cockroach replica placement", "statement", stmt, "duration", time.Since(start))
 	}
+}
+
+// globalVotersSpread says whether the GLOBAL tables already have their
+// voters spread over names 2/2/1. Setting the extension again would rebuild
+// every zone config and drop the non-voters for a while, on every deploy.
+func globalVotersSpread(ctx context.Context, conn *sql.Conn, names []string) bool {
+	var raw string
+	if err := conn.QueryRowContext(ctx, "SELECT raw_config_sql FROM [SHOW ZONE CONFIGURATION FROM TABLE "+SchemaName+".unique_attribute_claims]").Scan(&raw); err != nil {
+		return false
+	}
+	want := []string{"num_voters = 5", "+region=" + names[0] + ": 2", "+region=" + names[1] + ": 2", "+region=" + names[2] + ": 1"}
+	for _, w := range want {
+		if !strings.Contains(raw, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // cockroachStepTimeout bounds one statement of a regional step.
