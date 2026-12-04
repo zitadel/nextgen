@@ -743,7 +743,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
-		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux),
+		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), middleware.WithRegionForward(telemetry.TracerProvider(), telemetry.TextMapPropagator())(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

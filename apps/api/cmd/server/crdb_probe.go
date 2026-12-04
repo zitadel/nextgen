@@ -21,7 +21,10 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel"
+
 	"github.com/zitadel/nextgen/internal/api"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/service"
@@ -540,6 +543,10 @@ func createCRDBProbeProject(ctx context.Context, mux *http.ServeMux, pool databa
 // auth attempt and exchanges its handoff token, timing the API call.
 func probeCRDBExchange(ctx context.Context, mux *http.ServeMux, stmts service.AllStatements, r *http.Request, home string, rounds int) map[string]any {
 	out := map[string]any{"function_region": os.Getenv("VERCEL_REGION")}
+	// The exchange goes through region forwarding as a real request would.
+	forwarded := middleware.WithRegionForward(otel.GetTracerProvider(), otel.GetTextMapPropagator())(mux)
+	var servedBy []string
+	defer func() { out["served by"] = servedBy }()
 	call := func(method, path, bearer string, body any) (int, []byte, time.Duration) {
 		raw, _ := json.Marshal(body)
 		req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(raw))
@@ -548,9 +555,21 @@ func probeCRDBExchange(ctx context.Context, mux *http.ServeMux, stmts service.Al
 			req.Header.Set("Authorization", "Bearer "+bearer)
 		}
 		req.Host = r.Host
+		// The hop to another region goes through the public origin, which
+		// a protected preview only lets through with the caller's cookie.
+		for _, h := range []string{"Cookie", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-For"} {
+			if v := r.Header.Get(h); v != "" {
+				req.Header.Set(h, v)
+			}
+		}
 		rec := httptest.NewRecorder()
 		start := time.Now()
-		mux.ServeHTTP(rec, req)
+		forwarded.ServeHTTP(rec, req)
+		served := rec.Header().Get(middleware.ServedRegionHeader)
+		if by := rec.Header().Get("X-Zitadel-Forwarded-By"); by != "" {
+			served += " (forwarded by " + by + ")"
+		}
+		servedBy = append(servedBy, served)
 		return rec.Code, rec.Body.Bytes(), time.Since(start)
 	}
 	status, answer, took := call(http.MethodPost, "/api/v1/projects", "", map[string]any{"name": "crdb-exchange-" + rand.Text()[:6], "seed_defaults": false, "home_region": home})
