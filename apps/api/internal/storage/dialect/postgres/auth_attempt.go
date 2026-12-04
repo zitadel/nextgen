@@ -131,7 +131,7 @@ func newAuthAttemptStatements(client queryExecutor) authAttemptStatements {
 
 // CreateAuthAttempt implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, authAttempt *domain.AuthAttempt) error {
-	if err := ensureManagedID(&authAttempt.ID, domain.PrefixAuthAttempt); err != nil {
+	if err := ensureProjectID(&authAttempt.ID, domain.PrefixAuthAttempt, authAttempt.ProjectID); err != nil {
 		return err
 	}
 	checkIDs := make([]string, len(authAttempt.Checks))

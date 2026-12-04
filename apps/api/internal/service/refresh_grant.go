@@ -13,6 +13,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -209,7 +210,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		next.Scopes = granted
 		next.TokenID = grant.TokenID
 		if use == domain.RefreshUseCurrent {
-			if next.TokenID, err = stmts.NewManagedID(string(domain.TokenPrefix)); err != nil {
+			if next.TokenID, err = newTokenID(stmts, grant.ProjectID); err != nil {
 				return IssuedTokens{}, nil, err
 			}
 			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(grant.CreatedAt, now))
@@ -246,7 +247,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 // startRefreshGrant stores a new grant for token and returns its first
 // refresh token and the grant's id, writing auth.token.issued for the grant.
 func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, string, error) {
-	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
+	tokenID, err := newTokenID(stmts, token.ProjectID)
 	if err != nil {
 		return "", "", err
 	}
@@ -335,7 +336,7 @@ type accessTokenGrant struct {
 // session, whose zero ExpiresAt never expires; one issued from a grant
 // ignores the session, which may be nil.
 func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenGrant, session *domain.Session, now time.Time) (token, tokenID string, expiresIn time.Duration, err error) {
-	tokenID, err = stmts.NewManagedID(string(domain.TokenPrefix))
+	tokenID, err = newTokenID(stmts, grant.UserID)
 	if err != nil {
 		return "", "", 0, err
 	}
@@ -409,4 +410,14 @@ func activeUser(ctx context.Context, stmts AllStatements, projectID, userID stri
 		return nil, err
 	}
 	return user, nil
+}
+
+// newTokenID mints a token id placed in the region of anchor: the token's
+// project, or its user, who lives in the project's home region.
+func newTokenID(stmts AllStatements, anchor string) (string, error) {
+	id, err := stmts.NewManagedID(string(domain.TokenPrefix))
+	if err != nil {
+		return "", err
+	}
+	return region.Place(id, anchor), nil
 }

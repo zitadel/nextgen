@@ -445,6 +445,10 @@ type ListProjectPreviewsRes interface {
 	listProjectPreviewsRes()
 }
 
+type ListRegionsRes interface {
+	listRegionsRes()
+}
+
 type ListReleasesRes interface {
 	listReleasesRes()
 }

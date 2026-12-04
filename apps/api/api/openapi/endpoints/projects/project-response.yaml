@@ -35,3 +35,9 @@ properties:
     oneOf:
       - $ref: password-hash-policy.yaml
       - type: 'null'
+  home_region:
+    type: string
+    description: |
+      The database region the project's users, sessions and tokens are placed
+      in, chosen when it was created. Absent on a database without regions.
+    example: aws-eu-central-1

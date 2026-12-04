@@ -8,12 +8,13 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
-	project, err := h.projectService.Create(ctx, req.Name, apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true))
+	project, err := h.projectService.CreateInRegion(ctx, req.Name, apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true), req.HomeRegion.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -37,6 +38,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		PreviewSecret: previewSecret,
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
+		HomeRegion:    homeRegion(project.ID),
 	}, nil
 }
 
@@ -334,6 +336,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
+		HomeRegion:   homeRegion(project.ID),
 	}
 }
 
@@ -348,6 +351,7 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
+		HomeRegion:   homeRegion(project.ID),
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -355,6 +359,15 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		resp.OwningTeamID.SetToNull()
 	}
 	return resp
+}
+
+// homeRegion is the region a project lives in, which its id carries
+// (package region); unset on a database without regions.
+func homeRegion(projectID string) api.OptString {
+	if r, ok := region.OfID(projectID); ok {
+		return api.NewOptString(r.Name)
+	}
+	return api.OptString{}
 }
 
 // ------------------ Errors ---------------
@@ -369,7 +382,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectRegionUnknown("").Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

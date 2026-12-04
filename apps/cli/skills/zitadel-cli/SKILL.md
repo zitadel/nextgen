@@ -765,6 +765,11 @@ Ask about:
   the default (`minimal`) is the login identifier only, **not** names. Confirm
   which fields they want (first/last name, phone, username, display name) and
   choose the use-case or edit the schema accordingly.
+- **Data region** — only when the server has regions: `zitadel api
+  listRegions --server <server>` lists them (an empty `regions` list means
+  the server has none, so don't ask). A project's users, sessions and tokens
+  are stored in its region, `setup --region <name>` picks it, and it cannot be
+  changed later; without `--region` the project lives in the primary region.
 
 Offer only what the installed CLI actually supports: read the real sign-in
 presets, profile fields, and SSO options from the CLI first (`setup --help`,

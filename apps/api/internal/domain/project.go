@@ -38,6 +38,12 @@ func ErrProjectNameInvalid() Error {
 	return newError(PrefixProject.ErrorCodePrefix("name_invalid"), "The project name is invalid. Expected a non-empty string.", nil, nil)
 }
 
+// ErrProjectRegionUnknown is a home region the deployment has no region of,
+// or any home region on a database without regions.
+func ErrProjectRegionUnknown(name string) Error {
+	return newError(PrefixProject.ErrorCodePrefix("region_unknown"), "The home region is none of the deployment's regions; listRegions lists them.", map[string]string{"home_region": name}, nil)
+}
+
 func ErrProjectMissingID() Error {
 	return newError(PrefixProject.ErrorCodePrefix("missing_id"), "project: missing id", nil, nil)
 }
@@ -108,6 +114,11 @@ type Project struct {
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string
+	// HomeRegion is the database region the project's users and their
+	// sessions and tokens are placed in, chosen when the project is created
+	// (package region). Empty on a database without regions, and when
+	// creating, for the database's primary region.
+	HomeRegion string
 }
 
 func NewProject(name string, origins []Origin) (*Project, error) {

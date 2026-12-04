@@ -53,7 +53,7 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 	if err := token.ValidatePersisted(); err != nil {
 		return err
 	}
-	if err := ensureManagedID(&token.TokenID, domain.TokenPrefix); err != nil {
+	if err := ensureProjectID(&token.TokenID, domain.TokenPrefix, token.ProjectID); err != nil {
 		return err
 	}
 

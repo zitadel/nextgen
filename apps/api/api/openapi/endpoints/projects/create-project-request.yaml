@@ -19,3 +19,11 @@ properties:
       Whether the server creates a default user schema and flow for the project.
       CLI-managed projects set this to `false` and upload their local `.zitadel/`
       files through the schema and flow APIs.
+  home_region:
+    type: string
+    description: |
+      The database region the project's users, sessions and tokens are placed
+      in, one of the names `listRegions` returns. Omitted, it is the
+      database's primary region. Only a deployment on a multi-region
+      CockroachDB has regions; any other refuses a value.
+    example: aws-eu-central-1

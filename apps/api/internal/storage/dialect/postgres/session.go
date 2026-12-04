@@ -175,7 +175,7 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 	if session.TimeToLive <= 0 {
 		session.TimeToLive = domain.SessionAnonymousTTL
 	}
-	if err := ensureManagedID(&session.ID, domain.PrefixSession); err != nil {
+	if err := ensureProjectID(&session.ID, domain.PrefixSession, session.ProjectID); err != nil {
 		return err
 	}
 	var userAgentID *string
@@ -195,7 +195,7 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 			return fmt.Errorf("failed to marshal user agent info: %w", err)
 		}
 		uaID := ""
-		if err := ensureManagedID(&uaID, domain.PrefixUserAgent); err != nil {
+		if err := ensureProjectID(&uaID, domain.PrefixUserAgent, session.ProjectID); err != nil {
 			return err
 		}
 		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, raw); err != nil {

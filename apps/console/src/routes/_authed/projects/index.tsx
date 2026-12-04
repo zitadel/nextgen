@@ -129,6 +129,8 @@ function ProjectsScreen() {
     "Could not load more projects.",
   );
   const projects = [...loaded.projects, ...paging.extra];
+  // A server whose database has regions says where each project lives.
+  const regional = projects.some((project) => project.home_region !== undefined);
 
   // Latched for the screen's lifetime: a cleared search drops `?q=` before the
   // full list is back, and the field must not unmount in between. A person
@@ -212,13 +214,16 @@ function ProjectsScreen() {
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
+                  {regional && <ResourceHeadCell>Region</ResourceHeadCell>}
                   <ResourceHeadCell>Created</ResourceHeadCell>
                   <ResourceMenuHead className="w-15" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>
                 {projects.length === 0 ? (
-                  <ResourceEmptyRow colSpan={4}>No projects match “{loaded.q}”.</ResourceEmptyRow>
+                  <ResourceEmptyRow colSpan={regional ? 5 : 4}>
+                    No projects match “{loaded.q}”.
+                  </ResourceEmptyRow>
                 ) : (
                   projects.map((project) => {
                     const host = primaryHost(project.origins);
@@ -255,6 +260,11 @@ function ProjectsScreen() {
                           </span>
                         </TableCell>
                         <ResourceIdCell id={project.id} name={project.name} />
+                        {regional && (
+                          <TableCell className={RESOURCE_CELL_MUTED}>
+                            {project.home_region}
+                          </TableCell>
+                        )}
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>

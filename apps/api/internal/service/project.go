@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -27,6 +28,9 @@ type ProjectService interface {
 	// created with the project for non-CLI creation paths.
 	// Returns the stored project including timestamps.
 	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
+	// CreateInRegion is Create with the project's home region, one of
+	// [region.List]; empty is the database's primary region.
+	CreateInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error)
 
 	// AddOrigin stores one origin pattern on the project (idempotent for the
 	// same pattern+kind; rejects kind conflicts).
@@ -126,6 +130,17 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	ctx, end := startSpan(ctx, "ProjectService.Create")
 	defer end(&err)
 
+	return s.createInRegion(ctx, name, origins, seedDefaults, "")
+}
+
+func (s *projectService) CreateInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateInRegion")
+	defer end(&err)
+
+	return s.createInRegion(ctx, name, origins, seedDefaults, homeRegion)
+}
+
+func (s *projectService) createInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error) {
 	project, err := domain.NewProject(name, origins)
 	if err != nil {
 		return nil, err
@@ -133,6 +148,12 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	if homeRegion != "" {
+		if _, ok := region.ByName(homeRegion); !ok {
+			return nil, domain.ErrProjectRegionUnknown(homeRegion)
+		}
+	}
+	project.HomeRegion = homeRegion
 	return s.create(ctx, project, seedDefaults)
 }
 

@@ -61,6 +61,17 @@ func (g *ULID) Region() string {
 
 // New implements [Generator].
 func (g *ULID) New(prefix string) (string, error) {
+	return g.NewIn(prefix, "")
+}
+
+// NewIn is [ULID.New] with code, one character of the ULID alphabet, in
+// place of the code set by [ULID.SetRegion]: the ID of a row that belongs in
+// another region than the one this process serves. An empty code is the one
+// set by [ULID.SetRegion].
+func (g *ULID) NewIn(prefix, code string) (string, error) {
+	if code != "" && (len(code) != 1 || !strings.Contains(crockford, code)) {
+		return "", fmt.Errorf("idgen: region code %q is not one character of %q", code, crockford)
+	}
 	prefix, err := normalizePrefix(prefix)
 	if err != nil {
 		return "", err
@@ -74,8 +85,11 @@ func (g *ULID) New(prefix string) (string, error) {
 		return "", err
 	}
 	str := id.String()
-	if code := g.region.Load(); code != 0 {
-		str = str[:RegionCodeIndex] + string(rune(code)) + str[RegionCodeIndex+1:]
+	if code == "" {
+		code = g.Region()
+	}
+	if code != "" {
+		str = str[:RegionCodeIndex] + code + str[RegionCodeIndex+1:]
 	}
 	return prefix + "_" + str, nil
 }

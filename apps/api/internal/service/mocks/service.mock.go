@@ -18352,6 +18352,45 @@ func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, strin
 	return c
 }
 
+// CreateInRegion mocks base method.
+func (m *MockProjectService) CreateInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateInRegion", ctx, name, origins, seedDefaults, homeRegion)
+	ret0, _ := ret[0].(*domain.Project)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateInRegion indicates an expected call of CreateInRegion.
+func (mr *MockProjectServiceMockRecorder) CreateInRegion(ctx, name, origins, seedDefaults, homeRegion any) *MockProjectServiceCreateInRegionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateInRegion", reflect.TypeOf((*MockProjectService)(nil).CreateInRegion), ctx, name, origins, seedDefaults, homeRegion)
+	return &MockProjectServiceCreateInRegionCall{Call: call}
+}
+
+// MockProjectServiceCreateInRegionCall wrap *gomock.Call
+type MockProjectServiceCreateInRegionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceCreateInRegionCall) Return(arg0 *domain.Project, arg1 error) *MockProjectServiceCreateInRegionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceCreateInRegionCall) Do(f func(context.Context, string, []domain.Origin, bool, string) (*domain.Project, error)) *MockProjectServiceCreateInRegionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceCreateInRegionCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string) (*domain.Project, error)) *MockProjectServiceCreateInRegionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateWithID mocks base method.
 func (m *MockProjectService) CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
 	m.ctrl.T.Helper()

@@ -49,10 +49,18 @@ const MAP_LISTS = {
   listDeploymentVariables: "returns the variables a deployment froze as one map",
 };
 
+/**
+ * Lists of what the deployment is configured with, which has no page to turn:
+ * a database has a handful of regions.
+ */
+const DEPLOYMENT_LISTS = {
+  listRegions: "the database's regions, a handful at most, from the deployment's configuration",
+};
+
 /** Departures by design. */
 const EXEMPT = {
-  "list-response-shape": MAP_LISTS,
-  "list-pagination": MAP_LISTS,
+  "list-response-shape": { ...MAP_LISTS, ...DEPLOYMENT_LISTS },
+  "list-pagination": { ...MAP_LISTS, ...DEPLOYMENT_LISTS },
   "collection-plural": {
     "/branding": "the project's one branding; `{branding_id}` names a revision of it",
   },

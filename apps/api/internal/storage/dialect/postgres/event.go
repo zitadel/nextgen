@@ -169,7 +169,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	if event.EventType == "" || event.Category == "" {
 		return domain.ErrEventInvalid("missing event_type or category", nil)
 	}
-	if err := ensureManagedID(&event.ID, domain.PrefixEvent); err != nil {
+	if err := ensureProjectID(&event.ID, domain.PrefixEvent, event.ProjectID); err != nil {
 		return err
 	}
 	payload := events.NormalizeJSON(event.Payload)

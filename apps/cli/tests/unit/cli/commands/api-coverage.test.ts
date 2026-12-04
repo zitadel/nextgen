@@ -46,6 +46,8 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   readyz: "readiness probe, not a resource",
+  regions:
+    "the database regions `zitadel setup --region` takes; `zitadel api listRegions` lists them",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s

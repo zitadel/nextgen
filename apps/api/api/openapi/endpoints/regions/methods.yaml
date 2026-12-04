@@ -1,0 +1,30 @@
+get:
+  operationId: listRegions
+  tags:
+    - System
+  summary: List the database regions
+  description: |
+    Lists the database regions a project can be created in, the primary region
+    first.
+
+    A deployment on a multi-region CockroachDB places each project's users,
+    sessions and tokens in the project's home region, chosen with
+    `home_region` when the project is created (`createProject`) and the
+    primary region when none is chosen. On any other database the list is
+    empty and projects have no home region.
+
+    The request needs no credential.
+  security: []
+  responses:
+    '200':
+      description: The deployment's regions.
+      content:
+        application/json:
+          schema:
+            $ref: list-regions-response.yaml
+    '4XX':
+      description: The request was rejected by the server.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

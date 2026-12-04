@@ -1417,6 +1417,19 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/previews
 	ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (ListProjectPreviewsRes, error)
+	// ListRegions invokes listRegions operation.
+	//
+	// Lists the database regions a project can be created in, the primary region first.
+	//
+	// A deployment on a multi-region CockroachDB places each project's users, sessions and tokens in the
+	// project's home region, chosen with `home_region` when the project is created (`createProject`) and
+	// the primary region when none is chosen. On any other database the list is empty and projects have no
+	// home region.
+	//
+	// The request needs no credential.
+	//
+	// GET /regions
+	ListRegions(ctx context.Context) (ListRegionsRes, error)
 	// ListReleases invokes listReleases operation.
 	//
 	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
@@ -16203,6 +16216,93 @@ func (c *Client) sendListProjectPreviews(ctx context.Context, params ListProject
 
 	stage = "DecodeResponse"
 	result, err := decodeListProjectPreviewsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListRegions invokes listRegions operation.
+//
+// Lists the database regions a project can be created in, the primary region first.
+//
+// A deployment on a multi-region CockroachDB places each project's users, sessions and tokens in the
+// project's home region, chosen with `home_region` when the project is created (`createProject`) and
+// the primary region when none is chosen. On any other database the list is empty and projects have no
+// home region.
+//
+// The request needs no credential.
+//
+// GET /regions
+func (c *Client) ListRegions(ctx context.Context) (ListRegionsRes, error) {
+	res, err := c.sendListRegions(ctx)
+	return res, err
+}
+
+func (c *Client) sendListRegions(ctx context.Context) (res ListRegionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listRegions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/regions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListRegionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/regions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListRegionsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

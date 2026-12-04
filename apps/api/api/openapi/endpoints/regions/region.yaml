@@ -1,0 +1,15 @@
+type: object
+description: A region of the database that a project can live in.
+required:
+  - name
+  - primary
+properties:
+  name:
+    type: string
+    description: The database's name for the region, which `home_region` takes.
+    example: aws-eu-central-1
+  primary:
+    type: boolean
+    description: |
+      Whether it is the database's primary region, where a project created
+      without a `home_region` lives.

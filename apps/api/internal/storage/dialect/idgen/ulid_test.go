@@ -107,3 +107,27 @@ func TestULIDRegion(t *testing.T) {
 	require.Error(t, g.SetRegion("UU"))
 	require.NoError(t, g.SetRegion(""))
 }
+
+func TestULIDNewInCarriesTheGivenCode(t *testing.T) {
+	g := NewULID()
+	if err := g.SetRegion("E"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := g.NewIn("user", "N")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := id[len("user_")+RegionCodeIndex]; got != 'N' {
+		t.Fatalf("NewIn code = %c in %s", got, id)
+	}
+	id, err = g.NewIn("user", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := id[len("user_")+RegionCodeIndex]; got != 'E' {
+		t.Fatalf("NewIn without code = %c in %s, want the set region", got, id)
+	}
+	if _, err := g.NewIn("user", "NN"); err == nil {
+		t.Fatal("NewIn took a two-character code")
+	}
+}

@@ -302,6 +302,10 @@ export default class Setup extends Telemetered(
       description:
         "Dev-server port; also the issuer origin registered with Zitadel. Defaults to the detected port. Use distinct ports to run several scaffolded apps side by side. In an app already set up, moves it to this port: the dev script, ZITADEL_ISSUER and the allowed origin.",
     }),
+    region: Flags.string({
+      description:
+        "Database region the project lives in: its users, sessions and tokens are stored there. One of the names the server's listRegions operation returns; only a server on a multi-region CockroachDB has regions. Defaults to the database's primary region. It cannot be changed later.",
+    }),
     "skip-install": Flags.boolean({
       description: "Do not install dependencies after setup updates package.json.",
     }),

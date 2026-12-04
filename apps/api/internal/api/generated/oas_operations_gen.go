@@ -85,6 +85,7 @@ const (
 	ListPolicyRevisionsOperation             OperationName = "ListPolicyRevisions"
 	ListProjectMembersOperation              OperationName = "ListProjectMembers"
 	ListProjectPreviewsOperation             OperationName = "ListProjectPreviews"
+	ListRegionsOperation                     OperationName = "ListRegions"
 	ListReleasesOperation                    OperationName = "ListReleases"
 	ListSchemasOperation                     OperationName = "ListSchemas"
 	ListUserIdentityLinksOperation           OperationName = "ListUserIdentityLinks"

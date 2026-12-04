@@ -32,7 +32,7 @@ func newRefreshGrantStatements(client queryExecutor) refreshGrantStatements {
 
 // CreateRefreshGrant implements [service.RefreshGrantStatements].
 func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error {
-	if err := ensureManagedID(&grant.ID, domain.PrefixRefreshGrant); err != nil {
+	if err := ensureProjectID(&grant.ID, domain.PrefixRefreshGrant, grant.ProjectID); err != nil {
 		return err
 	}
 	if err := s.client.QueryRow(ctx, createRefreshGrantStmt,

@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
@@ -24,6 +25,9 @@ type stubProjectService struct {
 }
 
 func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
+	return s.created, nil
+}
+func (s stubProjectService) CreateInRegion(context.Context, string, []domain.Origin, bool, string) (*domain.Project, error) {
 	return s.created, nil
 }
 func (s stubProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
@@ -121,8 +125,11 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 // other. The fixture fills every field, which the first check enforces.
 func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 	now := time.Now()
+	t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1")
+	region.Reload()
+	t.Cleanup(region.Reload)
 	project := &domain.Project{
-		ID:        "proj_detail",
+		ID:        "proj_01JABCDEFGNXXXXXXXXXXXXXXX",
 		Name:      "Acme",
 		Origins:   []domain.Origin{{Pattern: "https://preview.example.com", Kind: domain.OriginKindPreview}},
 		CreatedAt: now.Add(-time.Hour),

@@ -148,6 +148,11 @@
           "type": "option"
         },
         {
+          "name": "region",
+          "description": "Database region the project lives in: its users, sessions and tokens are stored there. One of the names the server's listRegions operation returns; only a server on a multi-region CockroachDB has regions. Defaults to the database's primary region. It cannot be changed later.",
+          "type": "option"
+        },
+        {
           "name": "skip-install",
           "description": "Do not install dependencies after setup updates package.json.",
           "type": "boolean"

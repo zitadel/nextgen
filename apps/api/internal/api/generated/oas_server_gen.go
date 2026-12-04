@@ -1396,6 +1396,19 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/previews
 	ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (ListProjectPreviewsRes, error)
+	// ListRegions implements listRegions operation.
+	//
+	// Lists the database regions a project can be created in, the primary region first.
+	//
+	// A deployment on a multi-region CockroachDB places each project's users, sessions and tokens in the
+	// project's home region, chosen with `home_region` when the project is created (`createProject`) and
+	// the primary region when none is chosen. On any other database the list is empty and projects have no
+	// home region.
+	//
+	// The request needs no credential.
+	//
+	// GET /regions
+	ListRegions(ctx context.Context) (ListRegionsRes, error)
 	// ListReleases implements listReleases operation.
 	//
 	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
