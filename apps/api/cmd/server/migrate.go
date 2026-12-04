@@ -30,6 +30,7 @@ func newMigrateCommand(configPath *string) *cobra.Command {
 func migrateDatabase(ctx context.Context, cfg Config) error {
 	metrics, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
+		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,

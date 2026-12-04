@@ -15,10 +15,13 @@ import (
 )
 
 type Config struct {
-	ServiceName string       `mapstructure:"service_name"`
-	Log         LogConfig    `mapstructure:"log"`
-	Trace       TraceConfig  `mapstructure:"trace"`
-	Metric      MetricConfig `mapstructure:"metric"`
+	ServiceName string `mapstructure:"service_name"`
+	// ServiceVersion is the service.version telemetry carries; empty is the
+	// release the binary was built as.
+	ServiceVersion string       `mapstructure:"service_version"`
+	Log            LogConfig    `mapstructure:"log"`
+	Trace          TraceConfig  `mapstructure:"trace"`
+	Metric         MetricConfig `mapstructure:"metric"`
 }
 
 type LogConfig struct {

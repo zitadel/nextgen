@@ -753,6 +753,12 @@ the root admin.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
     Datadog shows as `env`.
+  - The launcher sets the version telemetry carries
+    (`instrumentation.service_version`) to the first 12 characters of the
+    commit the deployment was built from, which Datadog shows as `version`
+    and compares deployments by; the release stays in the logs. Every
+    signal also names the full commit and the repository, which Datadog
+    links errors and spans to the source on GitHub by.
   - Vercel's own request metrics (`vercel.*` in Datadog) come from the
     Vercel integration, not from the server: compare their request count
     with the server's spans to see what an export lost.

@@ -80,6 +80,7 @@ import (
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
+	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
@@ -805,6 +806,15 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 		}
+		// A release spans many deployments, so the version telemetry carries
+		// is the commit each was built from: the backend tells deployments
+		// apart by it and compares one with the one before (Datadog's
+		// version). The resource names the full commit besides.
+		if commit := buildCommit(); build.Stamped(commit) {
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
+				return nil, err
+			}
+		}
 		// The request and statement duration histograms are dropped while
 		// spans export: their tags are the route and the statement method,
 		// about 16 billed series each per tag set on a backend that bills per
@@ -829,6 +839,19 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 	}
 	return append(args, extra...), nil
+}
+
+// buildCommit is the commit the launcher was built from; a variable, so tests
+// can stamp one.
+var buildCommit = build.Commit
+
+// shortCommit abbreviates a commit to the 12 characters the other builds of
+// the server put in their versions.
+func shortCommit(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
 }
 
 // droppedWithSpans are the instruments a deployment that exports spans does
