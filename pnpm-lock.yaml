@@ -458,6 +458,9 @@ catalogs:
     msw-storybook-addon:
       specifier: ^3.0.3
       version: 3.0.3
+    nanostores:
+      specifier: ^1.5.5
+      version: 1.5.5
     next:
       specifier: ^16.4.2
       version: 16.4.6
@@ -2359,6 +2362,9 @@ importers:
       '@zitadel/api':
         specifier: workspace:*
         version: link:../api
+      nanostores:
+        specifier: 'catalog:'
+        version: 1.5.5
       ufo:
         specifier: 'catalog:'
         version: 1.6.4
@@ -2387,6 +2393,9 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      msw:
+        specifier: 'catalog:'
+        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -14539,6 +14548,10 @@ packages:
     resolution: {integrity: sha512-kVrnsrJqMR8+oLJnGEmSWw9BivK5mt7H3FZatVRjrc5wGqFYuBxX1yG7+A7Gi5AefkX6t/oCkizcQgpu0cY1dQ==}
     engines: {node: ^18 || >=20}
     hasBin: true
+
+  nanostores@1.5.5:
+    resolution: {integrity: sha512-FixtE239Gl6Gz0ZGCK0WzvNwObNCIwVT+L7zQcf1QgcA6AzBxblzqe9OT88qiucNkhsjSOqiogSaF5jVbJiqSA==}
+    engines: {node: ^20.0.0 || >=22.0.0}
 
   nanotar@0.3.0:
     resolution: {integrity: sha512-Kv2JYYiCzt16Kt5QwAc9BFG89xfPNBx+oQL4GQXD9nLqPkZBiNaqaCWtwnbk/q7UVsTYevvM1b0UF8zmEI4pCg==}
@@ -31345,6 +31358,8 @@ snapshots:
   nanoid@3.3.20: {}
 
   nanoid@5.1.16: {}
+
+  nanostores@1.5.5: {}
 
   nanotar@0.3.0: {}
 

@@ -2,16 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import * as root from "../index";
-import { getSession } from "../session";
-
-describe("package exports", () => {
-  it("keeps browser-only getSession on the dedicated session subpath", () => {
-    expect("getSession" in root).toBe(false);
-    expect(typeof getSession).toBe("function");
-  });
-});
-
 // The package ships only what its build emits, so an `exports` target the build
 // misses breaks every consumer that imports it. `test` runs after `build`.
 describe("package manifest", () => {

@@ -64,7 +64,7 @@ endpoint:
 import { routeLoader$ } from '@qwik.dev/router';
 import { getAuth } from '@zitadel/sdk-qwik-router/server';
 
-export const useUser = routeLoader$((ev) => {
+export const useAuthLoader = routeLoader$((ev) => {
   const auth = getAuth(ev);
   if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
   return { userId: auth.session.userId };
@@ -123,3 +123,26 @@ names and defaults against the installed version rather than assuming.
   `process.env`, so the handler reads it per request.
 - **Client-side `<Link>` navigation skips the handler.** Without a route
   loader guard, only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. In Qwik Router, a resumed
+  page runs no module-scope code in the browser, so call `configureZitadel()`
+  inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the
+  component that renders the header. A mounted hook reads again when
+  `configureZitadel()` stores a configuration for the first time. The README has the result fields
+  and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It is the user
+  view of the session: it shares the read of `useSession`, loads the same way
+  and never carries a token. The README has the result fields and the statuses.

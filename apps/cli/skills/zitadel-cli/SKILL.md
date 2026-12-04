@@ -927,6 +927,17 @@ asked for to them: a link to sign in on the page that should offer it, and a
 sign-out control wherever they want one, copying how the generated profile page
 signs out. Do not leave that for the developer to do.
 
+To show who is signed in on the app's own pages, use the framework's session
+hook that the `AGENTS.md` section setup writes names (`useSession`,
+`zitadelSession`, `createSession` or `injectSession`). The hook takes no
+arguments: it reads the project `configureZitadel()` set up in the page, so
+that section also says where the scaffold calls it. Next.js, TanStack Start,
+SvelteKit and Qwik Router scaffolds call it only on their widget pages, and
+SolidStart scaffolds on none; add the call where that section says, or the hook
+answers `error` with `session.no_project`. In Qwik Router the call goes inside a
+`useVisibleTask$` of the component that renders the header, because a resumed
+page never runs module-scope code in the browser.
+
 `setup` scaffolds into an empty directory, or patches an existing app project
 where it detects a framework. What `start` leaves in a directory —
 `.zitadel/local/` and the `.gitignore` line that ignores it — still counts as

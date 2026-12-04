@@ -24,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
@@ -40,6 +41,24 @@ func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
 	require.True(t, ok)
 
 	assert.Equal(t, "postgresql://postgres@localhost:5432/nextgen?sslmode=disable", postgresConfig)
+}
+
+// A deployment configured for Spanner only through the environment fails at
+// startup, as one configured in the file does, rather than falling back to
+// the local SQLite default.
+func TestLoadConfigRejectsRetiredSpannerEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_DATABASE_SPANNER", "projects/p/instances/i/databases/d")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	require.Contains(t, cfg.Database.Raw, "spanner")
+
+	_, err = buildDatabaseDialect(cfg)
+	require.ErrorIs(t, err, database.ErrUnsupportedDialect("spanner"))
 }
 
 func TestConsoleBaseURL(t *testing.T) {
