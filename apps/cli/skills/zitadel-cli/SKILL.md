@@ -512,7 +512,8 @@ Each invocation prints one JSON object:
   retained deployments, is that release; any other requested release, a
   revoked one included, gets the release the flow would get without it, never
   an error. A flow that answers an authorization request (`auth_request_id`)
-  stays on that request's deployment whatever it requests. The
+  stays on that request's deployment whatever it requests, and a preview URL
+  always serves its newest deployment. The
   response's `X-Zitadel-Release` names the release that served, and the widget
   hands it to the app as `servedRelease` on every `zitadel-flow-step`
   (`onFlowStep`); when it differs from the requested release, another release
@@ -577,8 +578,8 @@ Each invocation prints one JSON object:
   incomplete, not that users are locked out, and it never stops the deploy.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the
   build's preview URLs (from the platform, or `--origin`) for `--ttl` and emits
-  `data.previews` plus `data.release_id`, the id a build sets as its release
-  variable to request this release (its human output ends with a line naming it).
+  `data.previews` plus `data.release_id`, the release it deployed; a preview
+  URL always serves its newest deployment, so no build requests it.
   Each `data.previews[]` entry is `{ url, expires_at }`, where
   `expires_at` is the live preview's expiry read after the deploy; a later
   deploy to the URL renews it (`preview list` reads it again). Every preview
