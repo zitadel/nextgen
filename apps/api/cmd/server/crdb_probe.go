@@ -164,7 +164,16 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 		home := crdbProbeProject(code)
 		user, err := findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail)
 		if err != nil {
-			continue // no probe ran there yet
+			// No probe ran in that region yet: make its home user from
+			// here, homed with its project all the same.
+			if err := stmts.CreateUser(ctx, newCRDBProbeUser(home, crdbProbeHomeEmail)); err != nil {
+				fail("home user in "+code, err)
+				continue
+			}
+			if user, err = findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail); err != nil {
+				fail("home user in "+code, err)
+				continue
+			}
 		}
 		homeTimings := map[string][]time.Duration{}
 		for range rounds {
