@@ -543,6 +543,23 @@ describe("<zitadel-session>", () => {
         "alice@acme.com",
       );
     });
+
+    it("forgets the identity when moved in the DOM during a sign-out the server carried out", async () => {
+      const element = mount();
+      await flush(element);
+      const release = hold(mock.delayNextSignOutUntil);
+
+      activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+      await new Promise((resolve) => setTimeout(resolve, 32));
+      element.remove();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 32));
+      host.appendChild(element);
+      await new Promise((resolve) => setTimeout(resolve, 64));
+      await flush(element);
+
+      expect(element.shadowRoot?.querySelector(".identity") ?? null).toBeNull();
+    });
   });
 });
 

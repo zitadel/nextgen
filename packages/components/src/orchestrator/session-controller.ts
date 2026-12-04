@@ -222,7 +222,9 @@ export class SessionController implements ReactiveController {
         "identity",
       );
     } catch (error) {
-      if (!isNoSession(error)) {
+      if (isNoSession(error)) {
+        this.clearIdentity();
+      } else {
         const detail = sessionErrorDetail(error, "load");
         this.errorMessage = detail.message;
         this.host.requestUpdate();
@@ -235,8 +237,11 @@ export class SessionController implements ReactiveController {
       return;
     }
     const session = outcome.value;
-    // A live session of another project: nobody to show here.
-    if (session !== null) {
+    // A live session of another project: nobody to show here. A read that redoes one a move
+    // aborted may find the session gone, so a shown identity is cleared then too.
+    if (session === null) {
+      this.clearIdentity();
+    } else {
       this.display = session.user?.display ?? "";
       this.identifier = session.user?.identifier ?? "";
       this.userId = session.user_id ?? "";

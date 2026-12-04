@@ -1373,12 +1373,16 @@ export class ZitadelLogin extends ZitadelSurface {
     // (`terminate()` in flow_state_machine.go). That is a finished sign-in,
     // not a trip to a provider, and it belongs to `maybeCompleteFlow`.
     if (!target || response.step.complete) return false;
-    await emit(
-      this,
-      "zitadel-flow-redirect",
-      { redirect_url: target, step: response.step },
-      { waitForListeners: true },
+    // Tracked as work, so a removal while listeners run drops the redirect and a move redoes it.
+    const waited = await this.work.run(() =>
+      emit(
+        this,
+        "zitadel-flow-redirect",
+        { redirect_url: target, step: response.step },
+        { waitForListeners: true },
+      ),
     );
+    if (!waited.current) return true;
     if (typeof window === "undefined") return false;
     return this.navigateTo(target);
   }
@@ -1426,17 +1430,21 @@ export class ZitadelLogin extends ZitadelSurface {
     const behavior = response.step.complete;
     if (!behavior) return;
 
-    await emit(
-      this,
-      "zitadel-flow-complete",
-      {
-        behavior,
-        redirect_uri: response.redirect_uri,
-        handoff_token: response.handoff_token,
-        handoff_token_expires_at: response.handoff_token_expires_at,
-      },
-      { waitForListeners: true },
+    // Tracked as work, so a removal while listeners run drops the navigation and a move redoes it.
+    const waited = await this.work.run(() =>
+      emit(
+        this,
+        "zitadel-flow-complete",
+        {
+          behavior,
+          redirect_uri: response.redirect_uri,
+          handoff_token: response.handoff_token,
+          handoff_token_expires_at: response.handoff_token_expires_at,
+        },
+        { waitForListeners: true },
+      ),
     );
+    if (!waited.current) return;
 
     if (typeof window === "undefined") return;
     const handoffToken = response.handoff_token;
