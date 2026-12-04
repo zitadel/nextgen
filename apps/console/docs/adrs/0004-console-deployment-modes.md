@@ -450,6 +450,17 @@ without changing its Console build or moving operator identities.
   removal at cutover, together with the first-created fallback it overrides.
   It is transitional configuration, not a supported way to choose the
   platform project.
+
+> **Amendment (2026-12-04):** `platform.project_id` no longer pins an
+> ordinary project: the server refuses to start with any value but
+> `proj_platform`. An ordinary project as the platform project let its
+> editors write the sign-in configuration (identity providers, flows,
+> releases) of the platform's users, who can be granted any project and can
+> be platform operators: an editor could sign in as an operator (ADR 094,
+> escalation path 10). The value `proj_platform` stays, without
+> `bootstrap_project`, for a platform project that predates seeding (#527).
+> The first-created fallback is unchanged, and a deployment that used the
+> pin now has no platform project.
 - A deployment whose runtime document is unreachable renders a connectivity
   error, so a server outage no longer reads as "no project yet". Backend-less
   development and preview builds are the cases the old silent fallback

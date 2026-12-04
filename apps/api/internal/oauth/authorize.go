@@ -74,9 +74,9 @@ type answeredErrorKey struct{}
 type errorWriter struct {
 	http.ResponseWriter
 	page bool
-	// token is set at the token endpoint, the only one that authenticates
-	// clients with HTTP Basic. /revoke authenticates the client the same way
-	// and needs the challenge when it is served.
+	// token is set at the endpoints that authenticate clients with HTTP
+	// Basic, the token endpoint and /revoke (RFC 7009 §2.1 authenticates
+	// as RFC 6749 §2.3 does), which answer a failed authentication alike.
 	token  bool
 	status int
 	body   bytes.Buffer
@@ -592,7 +592,7 @@ func withErrorPages(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept")
 		var answered error
-		ew := &errorWriter{ResponseWriter: w, page: errorpage.Wants(r), token: strings.HasSuffix(r.URL.Path, TokenPath)}
+		ew := &errorWriter{ResponseWriter: w, page: errorpage.Wants(r), token: strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath)}
 		next.ServeHTTP(ew, r.WithContext(context.WithValue(r.Context(), answeredErrorKey{}, &answered)))
 		refusal := new(oidc.Error)
 		// A body that is not the library's JSON leaves the line and the page without a description.

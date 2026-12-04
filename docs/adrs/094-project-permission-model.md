@@ -349,6 +349,12 @@ test holds.
   operations are a person's own and take a person's token: the `/users/me`
   reads (§6), `updateMyUser`, `completeProjectClaim`, and `lookupInvitation`,
   `acceptInvitation`, `rejectInvitation`.
+  **Built 2026-12-04, in part:** `updateMyUser` takes a person's token with
+  `user.write`, `lookupInvitation` with `grant.read`, and `acceptInvitation`
+  and `rejectInvitation` with `grant.create`, so each is an MCP tool for an
+  agent acting for the person. A project secret is taken as no credential
+  on the three invitation answers (`invitationAnswerOperations`): it names
+  no person to answer as. `completeProjectClaim` stays cookie-only for now.
 - **`createProjectClaim` keeps the project secret.** A claim is bound to the
   hash of the secret that started it (`secretHashOperations`, `claim.go`),
   and the secret is what proves the project is the claimant's. A signed-in
@@ -360,6 +366,14 @@ test holds.
   a team the caller may create projects for (ADR 054 §7), with no anonymous
   create-then-claim link. Its anonymous form stays for the cloud's sign-up.
   `getProjectClaimWindow` belongs to that anonymous flow and stays public.
+  **Built 2026-12-04, in part:** `createProject` takes no credential or a
+  person's token with `project.write`, an access token or a PAT. The
+  person's personal team in the platform project owns the project from the
+  start, attached in the same transaction as a claim attaches it, and the
+  answer names it as `team_id`. A project secret is taken as no credential
+  there (`personOrNobodyOperations`), so a secret is shown no such tool.
+  Still open: an explicit `team_id`, which waits on the `team.owner`
+  relation that §7 of ADR 054 checks, and machine identities.
 - **Scopes.** Every management operation names a scope
   (`TestEveryOperationAPersonsTokenReachesNamesAScope`). This ADR adds:
   - `session.read` and `session.delete`, which the catalog already declares;
@@ -393,6 +407,23 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 
 - The last two rows wait for §4 and §7: neither admits a person's credential
   before the cover check is enforced.
+- **Built 2026-12-04:** every row of the table, with `rotateApplicationClientSecret`
+  beside `publishApplication`. `setUserPassword` takes the new
+  `user.set_password` scope, and it and `setVariables` carry
+  `x-zitadel-takes-secret`. On the reserved platform project a person's write
+  to a schema, flow, branding, policy, variable, release, identity provider
+  or application asks `platform#operator` after `admin`
+  (`resourceAccess.signsIn`). Where the configuration names no operator, no
+  person writes it: admins stand in for an operator only under the cover
+  check, and nothing checks what an identity provider or release signs
+  someone in as. That also holds `revokeRelease` there to operators.
+  Origins and deployments keep `admin`. A scope that reaches an operation
+  marked `x-zitadel-takes-secret` is never remembered by a consent, the tool
+  says what its body holds, and the question before a destructive call
+  leaves that body out.
+  `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
+  the project secret: a claim is bound to the secret that started it, and
+  `listMyProjects` is a person's list of projects.
 - The passkey registrations stay on the application plane, out of MCP,
   with the other application sign-in calls (decided on 2026-12-02).
 - **The platform project's sign-in configuration is operators' only.** Today
@@ -651,7 +682,8 @@ own. So the checks land before the operations they bound.
    the platform project's configuration at `platform#operator`, and ADR 092
    §4's amendment. Marked and destructive calls from clients that cannot
    answer stay refused until scope choice and per-operation scopes ship.
-   `createProject` for a signed-in caller follows.
+   `createProject` for a signed-in caller follows. **Built** for a person's
+   token, on their personal team (§5, "Two operations take no credential").
 6. **§9 and §10:** the platform resource, `kind`, and effective access; the
    Console drops its probe.
 7. PATs and machine identities, once their own record is accepted.

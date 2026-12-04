@@ -12,6 +12,7 @@ content:
         - $ref: '../../components/schemas/errors/app-not_found.yaml'
         - $ref: '../../components/schemas/errors/app-permission_denied.yaml'
         - $ref: '../../components/schemas/errors/app-revision_conflict.yaml'
+        - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../components/schemas/errors/internal.yaml'
@@ -29,6 +30,7 @@ content:
           app.not_found: '../../components/schemas/errors/app-not_found.yaml'
           app.permission_denied: '../../components/schemas/errors/app-permission_denied.yaml'
           app.revision_conflict: '../../components/schemas/errors/app-revision_conflict.yaml'
+          auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../components/schemas/errors/internal.yaml'
@@ -52,6 +54,8 @@ content:
         $ref: '../../components/examples/errors/app-permission_denied.yaml'
       app.revision_conflict:
         $ref: '../../components/examples/errors/app-revision_conflict.yaml'
+      auth.scope_insufficient:
+        $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

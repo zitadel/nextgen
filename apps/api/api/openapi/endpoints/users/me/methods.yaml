@@ -66,11 +66,16 @@ patch:
 
     With `project_id`, the user is updated only when the session belongs to
     that project.
+
+    A token issued for the person, or one of their personal access tokens,
+    updates them as their session does, with the `user.write` scope.
   tags:
     - Users
   parameters:
     - $ref: ../../../components/parameters/session-project-id.yaml
   security:
+    - oauth2:
+        - user.write
     - sessionCookie: []
   requestBody:
     description: The changes to merge into the user.

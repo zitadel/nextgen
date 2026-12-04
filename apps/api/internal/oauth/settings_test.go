@@ -82,6 +82,25 @@ func TestReleaseSettingsPlatformUsesThePrimaryDeployment(t *testing.T) {
 	assert.Equal(t, []string{domain.PlatformProjectID + "|"}, rt.resolved)
 }
 
+// The back channel's own requests have no customer issuer: a project's
+// newest primary deployment answers them, whichever origin it serves.
+func TestReleaseSettingsPrimaryUsesTheNewestPrimaryDeployment(t *testing.T) {
+	t.Parallel()
+	resolution := releaseWith(oauthPin("oauthset_on"))
+	resolution.Source, resolution.Origin, resolution.Target = "default", "", ""
+	rt := &runtime{resolution: resolution}
+	source := NewReleaseSettings(rt, revisions{"oauthset_on": {ID: "oauthset_on", Enabled: true}})
+
+	got, err := source.Primary(t.Context(), "proj_app")
+	require.NoError(t, err)
+	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1"}, got)
+	assert.Equal(t, []string{"proj_app|"}, rt.resolved)
+
+	off, err := NewReleaseSettings(&runtime{err: domain.ErrReleaseNoDefault()}, revisions{}).Primary(t.Context(), "proj_app")
+	require.NoError(t, err)
+	assert.False(t, off.Enabled, "no primary deployment means off")
+}
+
 func TestReleaseSettingsOff(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {

@@ -37,9 +37,8 @@ type personalTeamService struct {
 	v2Pool StatementPool
 	// platformProjectID is PlatformConfig.ProvisioningProjectID: the built-in
 	// platform id when the deployment opted in via platform.bootstrap_project,
-	// empty otherwise. Empty makes every call a no-op — a standalone
-	// deployment that merely pins platform.project_id as its console default
-	// must never mint teams for its end users (#605, #736).
+	// empty otherwise. Empty makes every call a no-op: a deployment that did
+	// not opt in must never mint teams for its end users (#605, #736).
 	platformProjectID string
 }
 
