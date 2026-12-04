@@ -111,11 +111,15 @@ Generate 32 random bytes as a symmetric JSON Web Key with your own tooling and h
 secrets:
 
 ```sh
-node -e 'console.log(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
-  k: require("node:crypto").randomBytes(32).toString("base64url")}))' > master-key-2026-12.jwk
-```
+# umask 077 in a subshell: the file is created owner-only (0600), never
+# readable by other local users, not even for a moment.
+(umask 077 && node -e 'console.log(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
+  k: require("node:crypto").randomBytes(32).toString("base64url")}))' > master-key-2026-12.jwk)
 
-or, without Node, `printf '{"kty":"oct","alg":"A256KW","use":"enc","k":"%s"}' "$(openssl rand 32 | basenc --base64url | tr -d '=\n')"`.
+# or, without Node:
+(umask 077 && printf '{"kty":"oct","alg":"A256KW","use":"enc","k":"%s"}\n' \
+  "$(openssl rand 32 | basenc --base64url | tr -d '=\n')" > master-key-2026-12.jwk)
+```
 
 Accepted input formats (`internal/crypto.ParseMasterKey`):
 
