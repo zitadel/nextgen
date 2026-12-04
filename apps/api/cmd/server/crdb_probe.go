@@ -63,6 +63,8 @@ type crdbProbeResult struct {
 	// FollowerReads shows, per home region, whether a token read there
 	// takes the follower read path and the regions EXPLAIN ANALYZE names.
 	FollowerReads map[string]crdbProbeFollowerRead `json:"follower_reads,omitempty"`
+	// Placement is the tokens zone configuration and replica placement.
+	Placement []string `json:"placement,omitempty"`
 	Errors        []string                         `json:"errors,omitempty"`
 }
 
@@ -112,6 +114,7 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	if res.DBGateway, res.IDRegionCode, err = v2postgres.CockroachGateway(ctx, pool); err != nil {
 		fail("gateway", err)
 	}
+	res.Placement = v2postgres.CockroachPlacement(ctx, pool)
 	// The project homed where this function runs, as an app would choose.
 	project := crdbProbeProject(res.IDRegionCode)
 	for _, code := range crdbProbeCodes {

@@ -235,3 +235,47 @@ func CockroachFollowerReadPlan(ctx context.Context, p database.Pool, projectID, 
 	plan, err = pgx.CollectRows(rows, pgx.RowTo[string])
 	return applies, plan, err
 }
+
+// CockroachPlacement returns the zone configuration the tokens partitions
+// carry and where the replicas of each tokens range are, as SHOW ZONE
+// CONFIGURATION and SHOW RANGES report them (CockroachDB POC probe). It
+// shows whether the non-voting replicas the migration asks for exist.
+func CockroachPlacement(ctx context.Context, p database.Pool) []string {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return []string{"not CockroachDB"}
+	}
+	var out []string
+	run := func(label, stmt string) {
+		rows, err := pp.pool.Query(ctx, stmt)
+		if err != nil {
+			out = append(out, label+": "+err.Error())
+			return
+		}
+		defer rows.Close()
+		names := []string{}
+		for _, f := range rows.FieldDescriptions() {
+			names = append(names, f.Name)
+		}
+		for rows.Next() {
+			vals, err := rows.Values()
+			if err != nil {
+				out = append(out, label+": "+err.Error())
+				return
+			}
+			parts := make([]string, len(vals))
+			for i, v := range vals {
+				parts[i] = fmt.Sprintf("%s=%v", names[i], v)
+			}
+			out = append(out, label+": "+strings.Join(parts, " "))
+		}
+		if err := rows.Err(); err != nil {
+			out = append(out, label+": "+err.Error())
+		}
+	}
+	for _, r := range region.List() {
+		run("zone "+r.Name, `SELECT raw_config_sql FROM [SHOW ZONE CONFIGURATION FROM PARTITION "`+r.Name+`" OF INDEX zitadel_nextgen.tokens@tokens_pkey]`)
+	}
+	run("ranges", `SELECT range_id, replica_localities, voting_replicas, non_voting_replicas, lease_holder FROM [SHOW RANGES FROM INDEX zitadel_nextgen.tokens@tokens_pkey WITH DETAILS] LIMIT 20`)
+	return out
+}
