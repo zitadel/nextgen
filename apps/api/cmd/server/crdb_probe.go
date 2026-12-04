@@ -142,6 +142,15 @@ func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMo
 				_ = json.NewEncoder(w).Encode(res)
 				return
 			}
+			if code := r.URL.Query().Get("global_plan"); code != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				res := v2postgres.CockroachGlobalReadPlan(ctx, pool, crdbProbeProject(code))
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
 			if home := r.URL.Query().Get("remote_read"); home != "" {
 				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 				defer cancel()

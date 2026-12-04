@@ -567,3 +567,50 @@ func CockroachGatewayProbe(ctx context.Context, p database.Pool, home, projectID
 	}
 	return out
 }
+
+// CockroachGlobalReadPlan returns EXPLAIN ANALYZE of the two GLOBAL table
+// reads GetProjectByID makes for this project, and where the replicas of
+// the projects row are (CockroachDB POC probe). It shows whether a GLOBAL
+// read is served by a replica in this region or by the leaseholder.
+func CockroachGlobalReadPlan(ctx context.Context, p database.Pool, projectID string) map[string][]string {
+	out := map[string][]string{}
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		out["error"] = []string{"not CockroachDB"}
+		return out
+	}
+	// EXPLAIN takes no placeholders; ids are letters, digits and
+	// underscores, anything else is refused.
+	if strings.Trim(projectID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != "" {
+		out["error"] = []string{fmt.Sprintf("id %q is not plain", projectID)}
+		return out
+	}
+	run := func(label, stmt string) {
+		rows, err := pp.pool.Query(ctx, stmt)
+		if err != nil {
+			out[label] = []string{err.Error()}
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			vals, err := rows.Values()
+			if err != nil {
+				out[label] = append(out[label], err.Error())
+				return
+			}
+			parts := make([]string, len(vals))
+			for i, v := range vals {
+				parts[i] = fmt.Sprintf("%v", v)
+			}
+			out[label] = append(out[label], strings.Join(parts, " "))
+		}
+		if err := rows.Err(); err != nil {
+			out[label] = append(out[label], err.Error())
+		}
+	}
+	run("project", "EXPLAIN ANALYZE "+projectQuery+" WHERE id = '"+projectID+"'")
+	run("origins", "EXPLAIN ANALYZE "+originQuery+" WHERE project_id = '"+projectID+"'")
+	run("project range", "SELECT lease_holder_locality, replica_localities, voting_replicas, non_voting_replicas FROM [SHOW RANGE FROM TABLE zitadel_nextgen.projects FOR ROW ('"+projectID+"')]")
+	run("origins ranges", "SELECT range_id, lease_holder, replicas, voting_replicas, non_voting_replicas FROM [SHOW RANGES FROM TABLE zitadel_nextgen.project_origins WITH DETAILS]")
+	return out
+}
