@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/enc_key-not_found.yaml'
@@ -24,6 +25,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           enc_key.decrypt_failed: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           enc_key.not_found: '../../components/schemas/errors/enc_key-not_found.yaml'
@@ -42,6 +44,8 @@ content:
           var.not_found: '../../components/schemas/errors/var-not_found.yaml'
           var.permission_denied: '../../components/schemas/errors/var-permission_denied.yaml'
     examples:
+      auth.scope_insufficient:
+        $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       enc_key.decrypt_failed:

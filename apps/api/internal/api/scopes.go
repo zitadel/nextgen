@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+	api "github.com/zitadel/nextgen/internal/api/generated"
 )
 
 // DeclaredScopes are the scopes the API's document declares for its bearer:
@@ -73,6 +74,11 @@ var PersonScopes = sync.OnceValues(func() ([]string, error) {
 				// A project read is read with project.read ([projectReads]).
 				if projectReads[name] && slices.Contains(named, scopeProjectWrite) {
 					named = append(slices.Clone(named), scopeProjectRead)
+				}
+				// A release is built with the scope of each kind its bundle
+				// holds, which the handler checks ([buildKindScopes]).
+				if name == api.BuildReleaseOperation && len(named) > 0 {
+					named = append(slices.Clone(named), buildKindScopes...)
 				}
 				for _, scope := range named {
 					if !slices.Contains(scopes, scope) {
