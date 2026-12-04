@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -45,6 +46,14 @@ LEFT JOIN zitadel_nextgen.checks c ON c.project_id = s.project_id AND c.session_
 	sessionQueryJoinsRegional = `) s
 LEFT JOIN zitadel_nextgen.user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
 LEFT JOIN zitadel_nextgen.checks c ON c.home_region = s.home_region AND c.project_id = s.project_id AND c.session_id = s.id`
+	// GetSessionByID of a session homed in another region
+	// (getSessionByIDRemote): the session with its user agent, and its
+	// checks, read at once.
+	sessionByIDNoChecksRegionalStmt = sessionQuerySelect + sessionQueryInner + ` WHERE s.project_id = $1 AND s.id = $2` + `) s
+LEFT JOIN zitadel_nextgen.user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
+LEFT JOIN zitadel_nextgen.checks c ON false`
+	sessionChecksRegionalStmt = `SELECT c.type, c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload
+FROM zitadel_nextgen.checks c WHERE c.home_region = $1 AND c.project_id = $2 AND c.session_id = $3`
 	loadAttemptChecksRegionalStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.auth_attempts WHERE project_id = $1 AND id = $2) AND project_id = $1 AND auth_attempt_id = $2 AND last_verified_at IS NOT NULL`
 	loadSessionChecksRegionalStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2) AND project_id = $1 AND session_id = $2 AND last_verified_at IS NOT NULL`
 	deleteSessionCheckLoserRegionalStmt = `DELETE FROM zitadel_nextgen.checks WHERE home_region = (SELECT home_region FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2) AND project_id = $1 AND session_id = $2 AND type = $3 AND id <> $4`
@@ -63,6 +72,9 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 }
 
 func (ss sessionStatements) GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error) {
+	if home, ok := remoteHome(ss.client, sessionID); ok {
+		return ss.getSessionByIDRemote(ctx, projectID, sessionID, home)
+	}
 	sessions, err := ss.querySessions(ctx, &database.ListOptions[domain.SessionField]{
 		Filter: database.And(
 			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
@@ -381,31 +393,8 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 			byID[id] = session
 			order = append(order, id)
 		}
-		if checkType == nil || checkID == nil || *checkID == "" {
-			continue
-		}
-		var challengedAt, failedAt, verifiedAt time.Time
-		var failures uint16
-		if lastChallengedAt != nil {
-			challengedAt = *lastChallengedAt
-		}
-		if lastFailedAt != nil {
-			failedAt = *lastFailedAt
-		}
-		if lastVerifiedAt != nil {
-			verifiedAt = *lastVerifiedAt
-		}
-		if failureCount != nil {
-			failures = *failureCount
-		}
-		checks, err := v2session.DecodeAuthChecks(domain.AuthCheckType(*checkType), *checkID, challengedAt, failedAt, verifiedAt, failures, challenge, factor)
-		if err != nil {
+		if err := appendSessionCheck(session, checkType, checkID, lastChallengedAt, lastVerifiedAt, lastFailedAt, failureCount, challenge, factor); err != nil {
 			return nil, err
-		}
-		for _, check := range checks {
-			if f, ok := check.(domain.AuthFactor); ok {
-				v2session.AppendFactor(session, f)
-			}
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -416,6 +405,95 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 		out = append(out, byID[id])
 	}
 	return out, nil
+}
+
+// appendSessionCheck adds the factors of one stored check to session; a row
+// without a check (the outer join found none) adds nothing.
+func appendSessionCheck(session *domain.Session, checkType *int64, checkID *string, lastChallengedAt, lastVerifiedAt, lastFailedAt *time.Time, failureCount *uint16, challenge, factor []byte) error {
+	if checkType == nil || checkID == nil || *checkID == "" {
+		return nil
+	}
+	var challengedAt, failedAt, verifiedAt time.Time
+	var failures uint16
+	if lastChallengedAt != nil {
+		challengedAt = *lastChallengedAt
+	}
+	if lastFailedAt != nil {
+		failedAt = *lastFailedAt
+	}
+	if lastVerifiedAt != nil {
+		verifiedAt = *lastVerifiedAt
+	}
+	if failureCount != nil {
+		failures = *failureCount
+	}
+	checks, err := v2session.DecodeAuthChecks(domain.AuthCheckType(*checkType), *checkID, challengedAt, failedAt, verifiedAt, failures, challenge, factor)
+	if err != nil {
+		return err
+	}
+	for _, check := range checks {
+		if f, ok := check.(domain.AuthFactor); ok {
+			v2session.AppendFactor(session, f)
+		}
+	}
+	return nil
+}
+
+// getSessionByIDRemote reads a session homed in another region as two
+// statements at once, the session with its user agent and the session's
+// checks, instead of one that joins them: each join step of that one is a
+// round trip to the session's region (CockroachDB POC). The checks are read
+// by the region the session id names. Outside a transaction only: the two
+// reads see different moments, and a check is only ever added to a session
+// later than the session, so the later read can only hold more of them.
+func (ss sessionStatements) getSessionByIDRemote(ctx context.Context, projectID, sessionID, homeRegion string) (*domain.Session, error) {
+	var (
+		sessions []*domain.Session
+		checks   []sessionCheckRow
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		rows, err := ss.client.Query(gctx, sessionByIDNoChecksRegionalStmt, projectID, sessionID)
+		if err != nil {
+			return wrapError(err)
+		}
+		defer rows.Close()
+		sessions, err = scanSessions(rows)
+		return wrapError(err)
+	})
+	g.Go(func() error {
+		rows, err := ss.client.Query(gctx, sessionChecksRegionalStmt, homeRegion, projectID, sessionID)
+		if err != nil {
+			return wrapError(err)
+		}
+		checks, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (sessionCheckRow, error) {
+			var c sessionCheckRow
+			err := row.Scan(&c.checkType, &c.checkID, &c.lastChallengedAt, &c.lastVerifiedAt, &c.lastFailedAt, &c.failureCount, &c.challenge, &c.factor)
+			return c, err
+		})
+		return wrapError(err)
+	})
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	if len(sessions) == 0 {
+		return nil, domain.ErrSessionNotFound()
+	}
+	session := sessions[0]
+	for _, c := range checks {
+		if err := appendSessionCheck(session, c.checkType, c.checkID, c.lastChallengedAt, c.lastVerifiedAt, c.lastFailedAt, c.failureCount, c.challenge, c.factor); err != nil {
+			return nil, err
+		}
+	}
+	return session, nil
+}
+
+type sessionCheckRow struct {
+	checkType                                      *int64
+	checkID                                        *string
+	lastChallengedAt, lastVerifiedAt, lastFailedAt *time.Time
+	failureCount                                   *uint16
+	challenge, factor                              []byte
 }
 
 func coerceSessionDuration(v any) (any, error) {

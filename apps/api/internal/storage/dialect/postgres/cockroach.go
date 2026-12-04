@@ -203,6 +203,21 @@ func followerRead(client queryExecutor, ids ...string) bool {
 	return false
 }
 
+// remoteHome returns the name of the region the row with id is homed in,
+// when the database is regional, the read is not part of a transaction and
+// that region is not the one serving the request: a read that would take
+// several round trips there may be split into statements read at once.
+func remoteHome(client queryExecutor, id string) (string, bool) {
+	if !followerRead(client, id) {
+		return "", false
+	}
+	home, ok := region.OfID(id)
+	if !ok {
+		return "", false
+	}
+	return home.Name, true
+}
+
 // asOfFollowerRead runs a read-only statement as a follower read: the
 // nearest replica answers, as of follower_read_timestamp(). The statement
 // is wrapped, so it may have no FROM clause of its own or start with WITH;
