@@ -103,7 +103,35 @@ const $session = atom<ZitadelSessionSnapshot>(loading);
  * The reads of the session. Each read takes the next generation, and only the newest one publishes,
  * so an answer from a read that began earlier never replaces a newer one.
  */
-const reads: { generation: number; current?: Promise<void> } = { generation: 0 };
+const reads: { generation: number; current?: Promise<void>; replaced: Replaced } = {
+  generation: 0,
+  replaced: replacedSignal(),
+};
+
+/**
+ * A promise that settles when a newer read replaces the running one, so a caller waiting on the
+ * running read moves on to the newer read, even when the running one never answers.
+ */
+type Replaced = {
+  promise: Promise<void>;
+  wake: () => void;
+};
+
+/**
+ * Creates the signal for the reads that start before the next one replaces them.
+ *
+ * @returns A pending promise and the function that settles it.
+ */
+function replacedSignal(): Replaced {
+  const signal: Replaced = {
+    promise: Promise.resolve(),
+    wake: () => {},
+  };
+  signal.promise = new Promise<void>((resolve) => {
+    signal.wake = resolve;
+  });
+  return signal;
+}
 
 /**
  * Publishes a snapshot to every subscriber.
@@ -181,7 +209,7 @@ async function answer(): Promise<ZitadelSessionSnapshot> {
  */
 async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
   while (reads.current) {
-    await reads.current;
+    await Promise.race([reads.current, reads.replaced.promise]);
   }
   return $session.get();
 }
@@ -195,6 +223,8 @@ async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
 function read(): Promise<ZitadelSessionSnapshot> {
   reads.generation += 1;
   const generation = reads.generation;
+  reads.replaced.wake();
+  reads.replaced = replacedSignal();
   const previous = $session.get();
   if (previous.status !== "loading" && !previous.isRefreshing) {
     publish(Object.freeze({ ...previous, isRefreshing: true }));
