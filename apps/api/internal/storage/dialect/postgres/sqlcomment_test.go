@@ -247,6 +247,25 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []any{pgx.QueryExecModeDescribeExec, formats, "user-1"}, ex.args)
 	})
+
+	t.Run("result format without a value uses describe-exec", func(t *testing.T) {
+		setCockroach(t, true)
+		parent := sampledContext(t)
+		const query = "SELECT 1::int4"
+
+		ex := &captureExecutor{}
+		formats := pgx.QueryResultFormats{1}
+		_, err := traced(ex).Query(parent, query, formats)
+		require.NoError(t, err)
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.Equal(t, []any{pgx.QueryExecModeDescribeExec, formats}, ex.args)
+
+		ex = &captureExecutor{}
+		byOID := pgx.QueryResultFormatsByOID{23: 1}
+		require.NoError(t, traced(ex).QueryRow(parent, query, byOID).Scan())
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.Equal(t, []any{pgx.QueryExecModeDescribeExec, byOID}, ex.args)
+	})
 }
 
 func TestTraceComment_doesNotMutateAnExistingComment(t *testing.T) {

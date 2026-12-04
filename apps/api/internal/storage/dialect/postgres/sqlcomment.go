@@ -84,21 +84,18 @@ func traceComment(ctx context.Context) string {
 // statement cache, or false when the caller already chose one. No arguments
 // use the simple protocol. Query and QueryRow do not switch to it themselves,
 // so the mode has to be passed. Arguments use describe-exec, which prepares
-// the unnamed statement and does not cache it.
+// the unnamed statement and does not cache it. A result-format option is not
+// an argument, but the simple protocol ignores it and returns text, so a
+// format-only call uses describe-exec too.
 func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
-	sawValue := false
 	for _, arg := range args {
-		switch arg.(type) {
-		case pgx.QueryExecMode:
+		if _, ok := arg.(pgx.QueryExecMode); ok {
 			return 0, false
-		case pgx.QueryRewriter:
-			sawValue = true
-		case pgx.QueryResultFormats, pgx.QueryResultFormatsByOID:
-		default:
-			sawValue = true
 		}
 	}
-	if sawValue {
+	// Anything else, including a result-format option and no query argument,
+	// must not use the simple protocol: that protocol drops the format.
+	if len(args) > 0 {
 		return pgx.QueryExecModeDescribeExec, true
 	}
 	return pgx.QueryExecModeSimpleProtocol, true
