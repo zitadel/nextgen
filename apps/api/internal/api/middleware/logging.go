@@ -90,10 +90,11 @@ func requestLine(method, path string, status int, duration time.Duration) string
 	} else {
 		duration = duration.Round(time.Microsecond)
 	}
-	// ReplaceAll rather than a Replacer: it is the sanitizer CodeQL's
-	// log-injection query recognizes.
-	path = strings.ReplaceAll(strings.ReplaceAll(path, "\r", ""), "\n", "")
-	return fmt.Sprintf("%s %s %d %s", method, path, status, duration)
+	line := fmt.Sprintf("%s %s %d %s", method, path, status, duration)
+	// Line breaks come out of the whole line, the method being the caller's
+	// text as much as the path, and with ReplaceAll rather than a Replacer:
+	// it is the sanitizer CodeQL's log-injection query recognizes.
+	return strings.ReplaceAll(strings.ReplaceAll(line, "\r", ""), "\n", "")
 }
 
 // requestRoute is the http.route of a request the mux matched with pattern:
