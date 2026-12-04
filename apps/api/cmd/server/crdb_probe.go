@@ -238,9 +238,12 @@ func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.
 			fail("new probe session", err)
 			return
 		}
-		session.UserID = &userID
 		if err := stmts.CreateSession(ctx, session); err != nil {
 			fail("probe session", err)
+			return
+		}
+		if err := bindCRDBProbeSession(ctx, stmts, project, session.ID, userID); err != nil {
+			fail("probe session user", err)
 			return
 		}
 		expires := time.Now().Add(365 * 24 * time.Hour)
@@ -254,6 +257,25 @@ func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.
 	}
 	check := domain.AuthzSessionUserParams{ProjectID: project, SessionID: *token.SessionID, UserID: userID}
 	txPool, canTx := pool.(service.Pool)
+	// A fixture made before sessions were given their user gets it now and
+	// is measured from the next run on.
+	if canTx {
+		var bound bool
+		if err := txPool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			var err error
+			bound, err = tx.Statements().CheckSessionUser(ctx, check)
+			return err
+		}); err != nil {
+			fail("probe session user", err)
+			return
+		}
+		if !bound {
+			if err := bindCRDBProbeSession(ctx, stmts, project, check.SessionID, userID); err != nil {
+				fail("probe session user", err)
+			}
+			return
+		}
+	}
 	for range rounds {
 		measure(into, "token check", func() error {
 			_, err := stmts.GetTokenByID(ctx, project, token.TokenID)
@@ -282,6 +304,17 @@ func probeCRDBTokenCheck(ctx context.Context, pool database.Pool, stmts service.
 			})
 		})
 	}
+}
+
+// bindCRDBProbeSession gives a probe session its user, as signing in does.
+func bindCRDBProbeSession(ctx context.Context, stmts service.AllStatements, project, sessionID, userID string) error {
+	binder, ok := stmts.(interface {
+		UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error
+	})
+	if !ok {
+		return errors.New("sessions cannot be bound to a user here")
+	}
+	return binder.UpdateSessionAfterExchange(ctx, project, sessionID, &userID, 0)
 }
 
 // crdbProbeHomeEmail is the user each probe project keeps for the probes in
