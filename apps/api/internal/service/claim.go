@@ -120,7 +120,17 @@ type claimStatements interface {
 // team. (The same fallback covers an active membership on a deactivated team,
 // which DeactivateTeam's cascade to removed should already prevent.)
 func (s *claimService) noPersonalTeamErr(ctx context.Context, stmts claimStatements, userID string) error {
-	membership, err := stmts.GetEarliestTeamMembership(ctx, s.platformProjectID, userID)
+	return personalTeamRefusal(ctx, stmts, s.platformProjectID, userID)
+}
+
+// personalTeamRefusal is the refusal for a person GetPersonalTeamForUser
+// found no personal team for in platformProjectID, told apart as
+// noPersonalTeamErr says. Creating a project for a person refuses the same
+// way a claim does, since it attaches the project to the same team.
+func personalTeamRefusal(ctx context.Context, stmts interface {
+	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+}, platformProjectID, userID string) error {
+	membership, err := stmts.GetEarliestTeamMembership(ctx, platformProjectID, userID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrClaimNoPersonalTeam()

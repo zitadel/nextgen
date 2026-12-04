@@ -18352,6 +18352,45 @@ func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, strin
 	return c
 }
 
+// CreateOwned mocks base method.
+func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID)
+	ret0, _ := ret[0].(*domain.Project)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateOwned indicates an expected call of CreateOwned.
+func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID any) *MockProjectServiceCreateOwnedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID)
+	return &MockProjectServiceCreateOwnedCall{Call: call}
+}
+
+// MockProjectServiceCreateOwnedCall wrap *gomock.Call
+type MockProjectServiceCreateOwnedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceCreateOwnedCall) Return(arg0 *domain.Project, arg1 error) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateWithID mocks base method.
 func (m *MockProjectService) CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
 	m.ctrl.T.Helper()

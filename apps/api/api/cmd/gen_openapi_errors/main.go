@@ -103,7 +103,9 @@ type endpointOperation struct {
 	csrfChecked bool
 	// personToken: the operation takes a bearer and a Console session may
 	// call it, so it takes a token issued for a person, which the security
-	// handler refuses when it lacks a scope the operation names.
+	// handler refuses when it lacks a scope the operation names. So does one
+	// that takes a bearer or no credential at all: a secret is taken there as
+	// no credential, so the bearer it names is a person's (createProject).
 	personToken bool
 }
 
@@ -713,7 +715,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				yamlPath:     path,
 				requiresAuth: requiresAuth,
 				csrfChecked:  acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
-				personToken:  acceptsSessionCookie(op) && acceptsBearer(op),
+				personToken:  acceptsBearer(op) && (acceptsSessionCookie(op) || acceptsNoCredential(op)),
 			})
 		}
 
@@ -994,6 +996,20 @@ func acceptsBearer(op methodsFileOperation) bool {
 	}
 	for _, requirement := range *op.Security {
 		if _, ok := requirement["oauth2"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// acceptsNoCredential reports whether one of the operation's security
+// requirements is empty, so it also takes a request with no credential.
+func acceptsNoCredential(op methodsFileOperation) bool {
+	if op.Security == nil {
+		return false
+	}
+	for _, requirement := range *op.Security {
+		if len(requirement) == 0 {
 			return true
 		}
 	}

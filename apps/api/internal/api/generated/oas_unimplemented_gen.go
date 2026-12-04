@@ -22,8 +22,10 @@ var _ Handler = UnimplementedHandler{}
 // claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 // their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
-// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-// that scheme's CSRF rules.
+// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+// person and is never taken.
 //
 // POST /invitations/accept
 func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (r AcceptInvitationRes, _ error) {
@@ -429,12 +431,21 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // Creates a project and returns its project secret and preview secret, which no other endpoint
 // returns.
 //
-// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+// A project is the top-level boundary that holds users, sessions and configuration.
 //
-// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-// to `false` and uploads its own from `.zitadel/`.
+// With a person's token, an access token issued for them or one of their personal access tokens, the
+// project is owned from the start by the person's personal team in the platform project, as a claim
+// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+// without an active personal team is refused, with `claim.no_personal_team` or
+// `claim.personal_team_not_active`.
+//
+// Without a credential, the project has no owning team until someone claims it; see
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
+//
+// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+// from `.zitadel/`.
 //
 // POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
@@ -1728,9 +1739,10 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // with access can neither accept nor decline the invitation.
 //
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-// still do).
+// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
 func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (r LookupInvitationRes, _ error) {
@@ -2011,8 +2023,10 @@ func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersReque
 // Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 // administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
+// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+// way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (r RejectInvitationRes, _ error) {
@@ -2468,6 +2482,9 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // the user's schema before commit. Concurrent writes are last-write-wins.
 //
 // With `project_id`, the user is updated only when the session belongs to that project.
+//
+// A token issued for the person, or one of their personal access tokens, updates them as their session
+// does, with the `user.write` scope.
 //
 // PATCH /users/me
 func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (r UpdateMyUserRes, _ error) {

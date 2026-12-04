@@ -389,11 +389,33 @@ var personalAccessTokenOperations = map[api.OperationName]bool{
 	api.RevokeMyPersonalAccessTokenOperation: true,
 }
 
+// personOrNobodyOperations take a person's token or no credential at all,
+// and treat a secret as no credential: createProject, which makes the
+// project its creator's when a person asks (ADR 094 §5). A secret names no
+// person whose team could own it, so a secret is shown no such tool.
+var personOrNobodyOperations = map[api.OperationName]bool{
+	api.CreateProjectOperation: true,
+}
+
+// invitationAnswerOperations answer an invitation for the person the link
+// was sent to (invitationRedeemer): their session or a token of theirs, never
+// a secret, which names no person to grant the role to. The spec marks them
+// x-zitadel-self, so the CLI and the docs class them a person's.
+var invitationAnswerOperations = map[api.OperationName]bool{
+	api.LookupInvitationOperation: true,
+	api.AcceptInvitationOperation: true,
+	api.RejectInvitationOperation: true,
+}
+
 // takesNoSecret reports whether operation is a person's own, which the spec
 // marks x-zitadel-self where a bearer may call it: a person's own reads and
-// their personal access tokens. No project secret is anyone's person.
+// update, their personal access tokens and the answer to an invitation
+// (invitationAnswerOperations). No project secret is anyone's person. So is
+// an operation that takes a person's token or nothing
+// (personOrNobodyOperations).
 func takesNoSecret(operation api.OperationName) bool {
-	return personOwnOperations[operation] || personalAccessTokenOperations[operation]
+	return personOwnOperations[operation] || personalAccessTokenOperations[operation] ||
+		personOrNobodyOperations[operation] || invitationAnswerOperations[operation]
 }
 
 // operationName is the generated server's name of the operation with
@@ -474,12 +496,14 @@ func introspectionFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
-// personOwnOperations read the person the request is made for (requireSelf):
-// a session cookie or a token issued for a person reaches them, each held to
-// the project it belongs to, and no secret does (ADR 094 §6). The updates and
-// the reads of the browser's own session stay with the cookie.
+// personOwnOperations read or update the person the request is made for
+// (requireSelf): a session cookie or a token issued for a person reaches
+// them, each held to the project it belongs to, and no secret does (ADR 094
+// §5 and §6). The browser's own session, and the consents, stay with the
+// cookie.
 var personOwnOperations = map[api.OperationName]bool{
 	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
 	api.ListMyProjectsOperation:      true,
 	api.ListMyTeamsOperation:         true,
 	api.GetMyUserSchemaOperation:     true,
@@ -531,6 +555,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.SearchOperation:              true,
 	api.GetTeamOperation:             true,
 	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
 	api.ListMyProjectsOperation:      true,
 	api.GetMyUserSchemaOperation:     true,
 	api.ListMyTeamsOperation:         true,
@@ -617,6 +642,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.CreateMyPersonalAccessTokenOperation: true,
 	api.ListMyPersonalAccessTokensOperation:  true,
 	api.RevokeMyPersonalAccessTokenOperation: true,
+	// A person creates a project their personal team owns (ADR 094 §5). No
+	// session cookie is taken on it yet: the Console does not create one.
+	api.CreateProjectOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

@@ -170,6 +170,10 @@ func (f *fakeProjectService) CreateWithID(context.Context, string, string, []dom
 	panic("unused")
 }
 
+func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error) {
+	panic("unused")
+}
+
 func (f *fakeProjectService) Get(context.Context, string, service.ProjectQueryOptions) (*domain.Project, error) {
 	panic("unused")
 }

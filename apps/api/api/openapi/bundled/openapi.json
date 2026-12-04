@@ -1448,7 +1448,7 @@
         "operationId": "updateMyUser",
         "x-zitadel-self": true,
         "summary": "Update my user information",
-        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n",
+        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n\nA token issued for the person, or one of their personal access tokens,\nupdates them as their session does, with the `user.write` scope.\n",
         "tags": [
           "Users"
         ],
@@ -1458,6 +1458,11 @@
           }
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -3214,11 +3219,18 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration. It has no owning team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).\n\nThe request needs no credential and is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
-        "security": [],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10614,13 +10626,19 @@
     "/invitations/lookup": {
       "post": {
         "operationId": "lookupInvitation",
+        "x-zitadel-self": true,
         "x-zitadel-read-only": true,
         "summary": "Look up an invitation by token",
-        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate with a\nplatform-project user session cookie (`sessionCookie`). Lookup is a read:\nsame-origin cookie requests need no `X-Zitadel-CSRF` token (accept and\nreject still do).\n",
+        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate as a\nplatform-project user: with their session cookie (`sessionCookie`), or\nwith a token issued for them or one of their personal access tokens, with\nthe `grant.read` scope. A project secret names no person and is never\ntaken. Lookup is a read: same-origin cookie requests need no\n`X-Zitadel-CSRF` token (accept and reject still do).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10685,12 +10703,18 @@
     "/invitations/accept": {
       "post": {
         "operationId": "acceptInvitation",
+        "x-zitadel-self": true,
         "summary": "Accept an invitation",
-        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, since acceptance ends in a grant. A project secret\nnames no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10775,12 +10799,18 @@
     "/invitations/reject": {
       "post": {
         "operationId": "rejectInvitation",
-        "summary": "Decline an invitation",
-        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "x-zitadel-self": true,
+        "summary": "Reject an invitation",
+        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, the scope of answering an invitation either way. A\nproject secret names no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -19054,6 +19084,26 @@
           }
         }
       },
+      "claim-no_personal_team": {
+        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.no_personal_team"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sch-invalid_request": {
         "description": "Invalid request\n\nError code: sch.invalid_request\n",
         "allOf": [
@@ -19134,6 +19184,26 @@
           }
         ]
       },
+      "claim-personal_team_not_active": {
+        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.personal_team_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-name_invalid": {
         "description": "The project name is invalid. Expected a non-empty string.\n\nError code: proj.name_invalid\n",
         "allOf": [
@@ -19192,6 +19262,10 @@
             "type": "string",
             "format": "date-time",
             "description": "The time when the project was created."
+          },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
           }
         }
       },
@@ -19759,46 +19833,6 @@
             "$ref": "#/components/schemas/challenge-id"
           }
         }
-      },
-      "claim-no_personal_team": {
-        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.no_personal_team"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "claim-personal_team_not_active": {
-        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.personal_team_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "complete-claim-response": {
         "type": "object",
@@ -30134,6 +30168,13 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "claim-no_personal_team": {
+        "summary": "claim.no_personal_team",
+        "value": {
+          "code": "claim.no_personal_team",
+          "message": "The user has no active personal team in the platform project."
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
@@ -30160,6 +30201,13 @@
         "value": {
           "code": "origin.primary_not_exact",
           "message": "a primary origin is an exact URL, no wildcard"
+        }
+      },
+      "claim-personal_team_not_active": {
+        "summary": "claim.personal_team_not_active",
+        "value": {
+          "code": "claim.personal_team_not_active",
+          "message": "The user's personal team in the platform project is not active."
         }
       },
       "proj-name_invalid": {
@@ -30216,20 +30264,6 @@
         "value": {
           "code": "proj.claim_expired",
           "message": "the claim challenge has expired"
-        }
-      },
-      "claim-no_personal_team": {
-        "summary": "claim.no_personal_team",
-        "value": {
-          "code": "claim.no_personal_team",
-          "message": "The user has no active personal team in the platform project."
-        }
-      },
-      "claim-personal_team_not_active": {
-        "summary": "claim.personal_team_not_active",
-        "value": {
-          "code": "claim.personal_team_not_active",
-          "message": "The user's personal team in the platform project is not active."
         }
       },
       "origin-not_found": {
@@ -32289,6 +32323,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32326,6 +32363,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32343,6 +32381,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34915,6 +34956,15 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-no_personal_team"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -34948,6 +34998,9 @@
                   "$ref": "#/components/schemas/origin-primary_not_exact"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-personal_team_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
@@ -34963,6 +35016,9 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -34974,6 +35030,7 @@
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.kind_conflict": "#/components/schemas/origin-kind_conflict",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
+                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
@@ -34982,6 +35039,15 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.no_personal_team": {
+                "$ref": "#/components/examples/claim-no_personal_team"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -35014,6 +35080,9 @@
               },
               "origin.primary_not_exact": {
                 "$ref": "#/components/examples/origin-primary_not_exact"
+              },
+              "claim.personal_team_not_active": {
+                "$ref": "#/components/examples/claim-personal_team_not_active"
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
@@ -40936,6 +41005,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -40958,6 +41030,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -40970,6 +41043,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41001,6 +41077,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -41043,6 +41122,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41061,6 +41141,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41112,6 +41195,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41143,6 +41229,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41158,6 +41245,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
