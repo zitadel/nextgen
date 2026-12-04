@@ -20,6 +20,12 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 
+## Console
+
+| YAML key                    | Environment                          | Default | Description |
+| --------------------------- | ------------------------------------ | ------- | ----------- |
+| `console.analytics.enabled` | `NEXTGEN_CONSOLE_ANALYTICS_ENABLED`  | `true`  | Lets the console send its page views to Zitadel's product analytics. Off, the console sends nothing and stores no ID. [What it sends](../../apps/docs/content/docs/reference/cli/telemetry.mdx#the-console). |
+
 ## Platform
 
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
