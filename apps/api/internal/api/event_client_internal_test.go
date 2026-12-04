@@ -75,6 +75,18 @@ func TestEventsAnswerTheRequestClientToAdminsOnly(t *testing.T) {
 		assert.Same(t, e, redacted)
 	})
 
+	t.Run("an MCP client's name and version are an admin's to read", func(t *testing.T) {
+		redacted, err := withoutRequestClient(requestAPIEvent(t, json.RawMessage(`{"invoked_by":"mcp","mcp":{"client_name":"claude-code","client_version":"2.1.0","protocol_version":"2026-07-28","confirmed":true}}`)))
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"invoked_by":"mcp","mcp":{"protocol_version":"2026-07-28","confirmed":true}}`, string(redacted.Metadata))
+	})
+
+	t.Run("an MCP client with nothing left is dropped", func(t *testing.T) {
+		redacted, err := withoutRequestClient(requestAPIEvent(t, json.RawMessage(`{"invoked_by":"mcp","mcp":{"client_name":"claude-code"}}`)))
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(redacted.Metadata))
+	})
+
 	t.Run("a client with nothing left is dropped", func(t *testing.T) {
 		redacted, err := withoutRequestClient(requestAPIEvent(t, json.RawMessage(`{"client":{"ip":"203.0.113.9"}}`)))
 		require.NoError(t, err)

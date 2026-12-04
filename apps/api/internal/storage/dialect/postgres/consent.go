@@ -29,6 +29,13 @@ const (
 		` WHERE project_id = $1 AND user_id = $2 AND client_id = $3 AND code_hash IS NOT NULL`
 	// The client's refresh grants for the person end with the consent.
 	deleteRefreshGrantsByClientStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND user_id = $2 AND client_id = $3`
+	// Ending every grant of a person reaches past their consents, to the
+	// clients that never asked for one. The codes go before the grants, as
+	// in RevokeConsent: a redemption in flight holds its code, so the
+	// delete waits for it and then ends the grant it made.
+	deleteUserConsentsStmt        = `DELETE FROM zitadel_nextgen.consents WHERE project_id = $1 AND user_id = $2`
+	deleteUserRefreshGrantsStmt   = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND user_id = $2`
+	deleteUserUnredeemedCodesStmt = `DELETE FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND user_id = $2 AND code_hash IS NOT NULL`
 )
 
 type consentStatements struct{ statement }
@@ -113,6 +120,24 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 		return nil, err
 	}
 	return revoked, nil
+}
+
+// EndUserGrants implements [service.ConsentStatements].
+func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt} {
+			if _, err := tx.Exec(ctx, stmt, projectID, userID); err != nil {
+				return wrapError(err)
+			}
+		}
+		tag, err := tx.Exec(ctx, deleteUserRefreshGrantsStmt, projectID, userID)
+		if err != nil {
+			return wrapError(err)
+		}
+		grants = tag.RowsAffected()
+		return nil
+	})
+	return grants, err
 }
 
 // consentScopesArg is the scopes column's value: never NULL.

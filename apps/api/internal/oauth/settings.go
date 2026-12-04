@@ -48,7 +48,22 @@ func (s *ReleaseSettings) Get(ctx context.Context, issuer Issuer) (Settings, err
 	if !issuer.Platform && !deployedToIssuer(resolution, issuer) {
 		return Settings{}, nil
 	}
-	settings, err := service.ResolveOAuthSettings(ctx, s.settings, issuer.ProjectID, resolution.Release.Pins(domain.ReleasePointerKindOauth))
+	return s.settingsOf(ctx, issuer.ProjectID, resolution)
+}
+
+// Primary implements [PrimarySettings]: the settings of the project's newest
+// primary deployment, whichever origin it serves.
+func (s *ReleaseSettings) Primary(ctx context.Context, projectID string) (Settings, error) {
+	resolution, err := s.runtime.ResolvePrimary(ctx, projectID)
+	if err != nil {
+		return Settings{}, notDeployedIsOff(err)
+	}
+	return s.settingsOf(ctx, projectID, resolution)
+}
+
+// settingsOf reads the OAuth settings the release of resolution pins.
+func (s *ReleaseSettings) settingsOf(ctx context.Context, projectID string, resolution *service.RuntimeResolution) (Settings, error) {
+	settings, err := service.ResolveOAuthSettings(ctx, s.settings, projectID, resolution.Release.Pins(domain.ReleasePointerKindOauth))
 	if err != nil {
 		return Settings{}, err
 	}
@@ -86,4 +101,7 @@ func notDeployedIsOff(err error) error {
 	return domain.ErrInternal(err).WithMessage("failed to resolve the issuer's release")
 }
 
-var _ SettingsSource = (*ReleaseSettings)(nil)
+var (
+	_ SettingsSource  = (*ReleaseSettings)(nil)
+	_ PrimarySettings = (*ReleaseSettings)(nil)
+)

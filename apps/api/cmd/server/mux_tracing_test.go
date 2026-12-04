@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,8 +115,9 @@ func (liveHandler) GetLive(context.Context) (oasapi.GetLiveRes, error) {
 
 // Every request has exactly one server span, whatever answers it: an
 // operation, the API's own answer for a request no operation takes, or a
-// mount outside the API. An operation names its span and gives it the route;
-// any other request keeps the method for a name and has no route. With
+// mount outside the API. An operation names its span and gives it the route,
+// a mount outside the API its pattern; a request only the API's catch-alls
+// take keeps the method for a name and has no route. With
 // trust_remote_spans on the span is the child of the caller's span, which is
 // how the hosted cloud's wrapper finds the span of a request it forwarded.
 func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
@@ -136,7 +138,8 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		wantStatus int
 		// wantName is the span's name; the method when empty.
 		wantName string
-		// wantRoute is the http.route of an operation's span.
+		// wantRoute is the span's http.route: an operation's route, or
+		// the pattern of a mount outside the API.
 		wantRoute string
 		wantAttrs []attribute.KeyValue
 	}{
@@ -151,13 +154,13 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		{name: "the bare prefix", method: http.MethodGet, path: "/api/v1", wantStatus: http.StatusNotFound},
 		{name: "a path at the root", method: http.MethodPost, path: "/no-such-page", wantStatus: http.StatusNotFound},
 		{name: "a method the path does not take", method: http.MethodDelete, path: "/api/v1/livez", wantStatus: http.StatusMethodNotAllowed},
-		{name: "a method a probe does not take", method: http.MethodDelete, path: "/livez", wantStatus: http.StatusMethodNotAllowed},
+		{name: "a method a probe does not take", method: http.MethodDelete, path: "/livez", wantStatus: http.StatusMethodNotAllowed, wantName: "DELETE /livez", wantRoute: "/livez"},
 		{name: "a CORS preflight", method: http.MethodOptions, path: "/api/v1/livez", preflight: true, wantStatus: http.StatusNoContent},
-		{name: "the OpenAPI document", method: http.MethodGet, path: openapibundled.Path, wantStatus: http.StatusOK},
-		{name: "the console's runtime document", method: http.MethodGet, path: consoleRuntimePath, wantStatus: http.StatusOK},
-		{name: "a policy report", method: http.MethodPost, path: securityheaders.ReportPath, wantStatus: http.StatusNoContent},
-		{name: "the retention trigger", method: http.MethodPost, path: audit.RetentionTriggerPath, wantStatus: http.StatusAccepted},
-		{name: "the IdP callback", method: http.MethodGet, path: api.IDPCallbackPath("google"), wantStatus: http.StatusTeapot},
+		{name: "the OpenAPI document", method: http.MethodGet, path: openapibundled.Path, wantStatus: http.StatusOK, wantName: "GET " + openapibundled.Path, wantRoute: openapibundled.Path},
+		{name: "the console's runtime document", method: http.MethodGet, path: consoleRuntimePath, wantStatus: http.StatusOK, wantName: "GET " + consoleRuntimePath, wantRoute: consoleRuntimePath},
+		{name: "a policy report", method: http.MethodPost, path: securityheaders.ReportPath, wantStatus: http.StatusNoContent, wantName: "POST " + securityheaders.ReportPath, wantRoute: securityheaders.ReportPath},
+		{name: "the retention trigger", method: http.MethodPost, path: audit.RetentionTriggerPath, wantStatus: http.StatusAccepted, wantName: "POST " + audit.RetentionTriggerPath, wantRoute: audit.RetentionTriggerPath},
+		{name: "the IdP callback", method: http.MethodGet, path: api.IDPCallbackPath("google"), wantStatus: http.StatusTeapot, wantName: "GET " + api.IDPCallbackPattern, wantRoute: api.IDPCallbackPattern},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			muxSpans.Reset()
@@ -199,7 +202,7 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 				assert.Contains(t, server.Attributes, want)
 			}
 			if tt.wantRoute == "" {
-				assert.Len(t, server.Attributes, 2, "a request no operation answers has its method and status alone: %v", server.Attributes)
+				assert.Len(t, server.Attributes, 2, "a request nothing names has its method and status alone: %v", server.Attributes)
 			}
 		})
 	}
@@ -238,7 +241,8 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 				assert.Equal(t, server.SpanID().String(), line[slogotel.DefaultKeySpanID], "%s", raw)
 				messages = append(messages, line["msg"].(string))
 			}
-			assert.Contains(t, messages, "request served")
+			assert.True(t, slices.ContainsFunc(messages, func(m string) bool { return strings.HasPrefix(m, "GET "+path+" ") }),
+				"the request line: %v", messages)
 		})
 	}
 }

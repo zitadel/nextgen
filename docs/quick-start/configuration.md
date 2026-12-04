@@ -25,8 +25,8 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
 | ----------------------------- | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `platform.bootstrap_project` | `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`  | `false` | Provisions the well-known platform project (encryption/signing keys, default user schema, default login flow) when the server seeds: at startup, or in the `seed` command. Needed for `zitadel claim` and self-registration to work on this deployment. `zitadel start` turns it on itself; set it to `false` to opt out of the platform project and the local admin.   |
-| `platform.operators`         | `NEXTGEN_PLATFORM_OPERATORS`          | (empty) | User ids, comma-separated in the environment, of the platform-project users who administer every project of the deployment ([ADR 075](../adrs/075-platform-operators.md)). Reconciled at every seeding (a start, or the `seed` command): listed users that exist are granted, and those an earlier list granted are revoked. Needs a platform project (`bootstrap_project` or `project_id`). |
-| `platform.project_id`        | `NEXTGEN_PLATFORM_PROJECT_ID`         | (empty) | Pins an existing project as the standalone Console's sign-in target, overriding the first-created-project fallback. Does **not** provision the platform project or enable claiming, self-registration, or personal teams — only `bootstrap_project` does that. Mutually exclusive with `bootstrap_project` unless set to its built-in id. Transitional ([Console ADR 0004](../../apps/console/docs/adrs/0004-console-deployment-modes.md)); expect it to be removed once bootstrap always provisions the platform project. |
+| `platform.operators`         | `NEXTGEN_PLATFORM_OPERATORS`          | (empty) | User ids, comma-separated in the environment, of the platform-project users who administer every project of the deployment ([ADR 075](../adrs/075-platform-operators.md)). Reconciled at every seeding (a start, or the `seed` command): listed users that exist are granted, and those an earlier list granted are revoked. Needs a platform project (`bootstrap_project`, or `project_id` set to `proj_platform`). |
+| `platform.project_id`        | `NEXTGEN_PLATFORM_PROJECT_ID`         | (empty) | Empty, or `proj_platform`, the built-in platform project. Any other value stops the start: an ordinary project can't be the platform project, because its editors would write the sign-in setup of accounts that can be granted any project. Set to `proj_platform` without `bootstrap_project`, it keeps a platform project that an older bootstrap created on that project without seeding it. Empty and without `bootstrap_project`, the deployment has no platform project, and the Console signs in to the first project created ([Console ADR 0004](../../apps/console/docs/adrs/0004-console-deployment-modes.md)). |
 
 On a server you start by hand (Docker Compose, or the Go binary), set both to
 make claiming work against that deployment:
@@ -284,6 +284,20 @@ curl -fsS -H "Authorization: Bearer $TRIGGER_SECRET" https://zitadel.example.com
 - An event waits for the next call, so call as often as the scheduler allows.
   Two calls at once are safe: each webhook is sent to by one of them.
 
+## Telemetry identity
+
+| YAML key                          | Environment                               | Default             | Description                                     |
+| --------------------------------- | ----------------------------------------- | ------------------- | ----------------------------------------------- |
+| `instrumentation.service_name`    | `NEXTGEN_INSTRUMENTATION_SERVICE_NAME`    | `Zitadel`           | `service.name` of every span, metric and log    |
+| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span, metric and log |
+
+- `service_version` tells deployments apart where many deployments ship one
+  release, such as one per commit: a backend such as Datadog compares a
+  deployment with the one before it by this version.
+- A binary built with a commit stamped in also names it and the repository,
+  as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
+  Datadog links a span or an error to its source code by.
+
 ## Logging
 
 | YAML key                                     | Environment                                          | Default                                       | Description                                                 |
@@ -361,6 +375,10 @@ instrumentation:
   the operation (`GetMyUser`) and carries `http.route`. The span of any other
   request, such as a `404`, a `405`, the OpenAPI document or a console file,
   is named after its method and has no `http.route`.
+- A request to the MCP endpoint also carries its JSON-RPC method as
+  `mcp.method.name` (`tools/list`, `tools/call`), or `_OTHER` for a method
+  the MCP specification does not name, so a tool call can be measured apart
+  from the lists that share its route.
 
 With `trust_remote_spans` off (the default), an incoming `traceparent`,
 `tracestate` or `baggage` header is ignored and every request starts a new
@@ -396,6 +414,7 @@ instrumentation:
 | `instrumentation.metric.exporter.insecure`          | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE`          | `false` | Plain-text connection for `grpc` and `http`     |
 | `instrumentation.metric.exporter.batch_duration`    | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION`    | `60s`   | Interval between exports for push exporters     |
 | `instrumentation.metric.exporter.google_project_id` | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID` | unset   | Google Cloud project for the `google` exporter  |
+| `instrumentation.metric.drop`                       | `NEXTGEN_INSTRUMENTATION_METRIC_DROP`                       | unset   | Instruments that record and export nothing      |
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
@@ -412,6 +431,14 @@ instrumentation:
   box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
   `/metrics` on `localhost:9464`, or on the host and port
   `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `drop` lists instruments by name, comma-separated in the environment, for
+  a backend that bills per series. A dropped instrument records nothing; a
+  statement outside a traced request then also skips the stack walk that
+  names it. With tracing on, the spans cover what the two duration
+  histograms measure: every request and every storage statement is a span,
+  timed and named the same way, though only for the requests the trace
+  fraction samples. A name that is not one of the instruments below, or
+  one of the API's request instruments, stops the server from starting.
 - `exporter.batch_duration` is how often a push exporter (`stdout`, `stderr`,
   `grpc`, `http`, `google`) sends what it collected. Left unset, the
   OpenTelemetry default applies: `OTEL_METRIC_EXPORT_INTERVAL`, or 60 seconds.
@@ -469,6 +496,8 @@ is `zitadel_auth_attempt_outcomes_total`.
 | `zitadel.audit.insert.duration` | histogram | `s` | `source`: `request`, `event` | Duration of one audit insert: a single event in its transaction, or one attempt to write a batch of buffered request events (a retried batch is timed per attempt). |
 | `zitadel.audit.events.written` | counter | `{event}` | `type`: fixed in code | Audit events handed to storage successfully, by event type. An event written inside a transaction that later rolls back is still counted. |
 | `zitadel.webhook.deliveries` | counter | `{delivery}` | `result`: `delivered`, `failed` | Attempts to deliver an event to a project's webhook, by how they ended. A retry is an attempt of its own. Events sent to the sinks of `events.export` are not counted. |
+| `zitadel.mcp.tool.calls` | counter | `{call}` | `result`: `success`, `failed`, `invalid`, `outside`, `held`; `mcp.revision`: `can_ask`, `cannot_ask` | Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them. |
+| `zitadel.mcp.confirmations` | counter | `{call}` | `result`: `asked`, `accepted`, `declined`, `cannot_ask`, `unasked` | MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again. |
 | `zitadel.cache.lookups` | counter | - | `cache`: fixed in code; `result`: `hit`, `miss` | Cache lookups, split into hits and misses. |
 | `zitadel.cache.evictions` | counter | - | `cache`: fixed in code | Entries dropped from a cache because it was full. |
 | `zitadel.cache.entries` | gauge | - | `cache`: fixed in code | Entries currently held in a cache. |

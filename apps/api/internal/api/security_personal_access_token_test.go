@@ -112,7 +112,7 @@ func TestHandleOAuth2TakesAPersonalAccessTokenOnlyWhereAPersonsTokenIsTaken(t *t
 	t.Parallel()
 	everyScope := personalAccessToken("application.write", "project.write", "user.write")
 	for _, operation := range []api.OperationName{
-		api.PublishApplicationOperation,
+		api.QueryProjectsOperation,
 		api.CreateProjectClaimOperation,
 		api.CreateUserPasskeyRegistrationOperation,
 	} {
