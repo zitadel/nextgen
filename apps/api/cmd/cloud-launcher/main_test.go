@@ -864,6 +864,20 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
 	})
+	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "each record would arrive twice")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+	})
+	t.Run("a logs endpoint of its own exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "https://otlp.example.com/v1/logs")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION"))
+	})
+	t.Run("a local run exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+	})
 	t.Run("trust of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "false")
 		assert.Equal(t, "false", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"))
@@ -897,6 +911,7 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
 		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
 	})
 	for name, key := range map[string]string{

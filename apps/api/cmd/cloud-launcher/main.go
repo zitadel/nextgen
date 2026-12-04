@@ -785,7 +785,18 @@ func prepareServer(extra []string) ([]string, error) {
 		{"METRIC", "METRICS", "10s"},
 		{"LOG", "LOGS", "1s"},
 	} {
-		if !generic && os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") == "" {
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		if !generic && !own {
+			continue
+		}
+		// On Vercel the project's log drain already carries what the
+		// server writes to stderr, which is every log record, as JSON,
+		// together with the lines only Vercel sees (its request reports,
+		// the launcher's own errors) and without the loss of an export an
+		// instance pauses in. Exporting the records over OTLP as well would
+		// send each one twice, so there only a logs endpoint of its own
+		// turns the log exporter on.
+		if signal.name == "LOG" && deployed(r.env) && !own {
 			continue
 		}
 		exporting = true

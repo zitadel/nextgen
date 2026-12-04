@@ -713,10 +713,15 @@ the root admin.
   the one an error page and `X-Request-Id` quote: search for the part after
   `req_`. On a protected preview the response's `x-vercel-id` names an outer
   hop that Vercel does not log; search for `X-Request-Id`, without `req_`,
-  instead. With an OTLP backend set the server also exports its log records
-  there, with their level; the project's log drain then must not forward
-  the `server` function's lines (`lambda` source) too, or each line arrives
-  twice.
+  instead. The project's log drain forwards these lines to the telemetry
+  backend (Datadog's integration names them `service:cloud`), together with
+  the lines only Vercel writes, its request reports and the launcher's own
+  errors. The server therefore exports no log records over OTLP on Vercel,
+  or each would arrive twice; only `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` turns
+  that export on there. A drained line carries Vercel's request context,
+  the client's IP address, location and user agent included, and Vercel's
+  trace ID, which is the server's own since the server continues Vercel's
+  trace.
 - **Errors:** Vercel tags every line of the Go function `info`, whatever
   stream it is written to and whatever its `level` field says, Vercel's own
   crash messages included, so the dashboard's level filter finds no error.
@@ -732,13 +737,14 @@ the root admin.
 
   A server that fails to start shows up the same way: the request that
   started the instance answers 500, and its lines end with the launcher's
-  error. The OTLP backend, where one is set, keeps each record's level.
+  error. The JSON line's `level` field, which Datadog reads, keeps each
+  record's level.
 
 - **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
   Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
   with neither it exports nothing. The launcher sets
-  the service name `nextgen-cloud`, exports spans and logs every second and
+  the service name `nextgen-cloud`, exports spans every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
@@ -761,7 +767,7 @@ the root admin.
     shuts the instance down. The server flushes its exporters last, after
     the HTTP server and the database pool have shut down, so a short grace
     period can cut the flush off: an instance's last interval (a second of
-    spans and logs, up to 10 seconds of metrics) can be lost.
+    spans, up to 10 seconds of metrics) can be lost.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
     Datadog shows as `env`.
