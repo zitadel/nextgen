@@ -12,6 +12,10 @@ content:
         - $ref: '../../components/schemas/errors/idp-permission_denied.yaml'
         - $ref: '../../components/schemas/errors/idp-revision_conflict.yaml'
         - $ref: '../../components/schemas/errors/idp-endpoints_partial.yaml'
+        - $ref: '../../components/schemas/errors/idp-field_not_for_protocol.yaml'
+        - $ref: '../../components/schemas/errors/idp-protocol_unavailable.yaml'
+        - $ref: '../../components/schemas/errors/idp-team_not_found.yaml'
+        - $ref: '../../components/schemas/errors/idp-teams_invalid.yaml'
         - $ref: '../../components/schemas/errors/internal.yaml'
         - $ref: '../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
@@ -27,6 +31,10 @@ content:
           idp.permission_denied: '../../components/schemas/errors/idp-permission_denied.yaml'
           idp.revision_conflict: '../../components/schemas/errors/idp-revision_conflict.yaml'
           idp.endpoints_partial: '../../components/schemas/errors/idp-endpoints_partial.yaml'
+          idp.field_not_for_protocol: '../../components/schemas/errors/idp-field_not_for_protocol.yaml'
+          idp.protocol_unavailable: '../../components/schemas/errors/idp-protocol_unavailable.yaml'
+          idp.team_not_found: '../../components/schemas/errors/idp-team_not_found.yaml'
+          idp.teams_invalid: '../../components/schemas/errors/idp-teams_invalid.yaml'
           internal: '../../components/schemas/errors/internal.yaml'
           not_implemented: '../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
@@ -48,6 +56,14 @@ content:
         $ref: '../../components/examples/errors/idp-revision_conflict.yaml'
       idp.endpoints_partial:
         $ref: '../../components/examples/errors/idp-endpoints_partial.yaml'
+      idp.field_not_for_protocol:
+        $ref: '../../components/examples/errors/idp-field_not_for_protocol.yaml'
+      idp.protocol_unavailable:
+        $ref: '../../components/examples/errors/idp-protocol_unavailable.yaml'
+      idp.team_not_found:
+        $ref: '../../components/examples/errors/idp-team_not_found.yaml'
+      idp.teams_invalid:
+        $ref: '../../components/examples/errors/idp-teams_invalid.yaml'
       internal:
         $ref: '../../components/examples/errors/internal.yaml'
       not_implemented:

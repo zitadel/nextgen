@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -64,8 +65,13 @@ func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID str
 	ctx, end := startSpan(ctx, "IDPConnectionService.CreateOrRevise")
 	defer end(&err)
 
-	slug, err := s.validate(document)
+	slug, teamIDs, err := s.validate(projectID, document)
 	if err != nil {
+		return nil, err
+	}
+	// Read outside the write's transaction: a team that ends after this
+	// read is met again by every grant, which checks it anew.
+	if err := requireMappedTeams(ctx, s.v2Pool.Statements(), projectID, teamIDs); err != nil {
 		return nil, err
 	}
 
@@ -208,19 +214,57 @@ var errIDPSlugTaken = errors.New("identity provider connection slug taken")
 // an oidc block that sets an endpoint without the others. The parse's other
 // rules repeat the schema's, which already passed, so any other refusal is
 // reported as req.invalid.
-func (s *idpConnectionService) validate(document []byte) (string, error) {
+// validate checks document for projectID without reading the database: the
+// connection schema, then the engine's parse for its protocol. It returns the
+// document's slug and the teams the connection maps people into.
+func (s *idpConnectionService) validate(projectID string, document []byte) (slug string, teamIDs []string, err error) {
 	doc, err := validateBuiltinSchema(s.schemas, domain.SchemaKindIDPConnection, document)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	if _, err := idp.ParseConnection("", document); err != nil {
-		if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrIDPEndpointsPartial(nil).Code {
-			return "", err
+	slug, _ = doc["slug"].(string)
+	teamIDs, err = idp.CheckConnection(document)
+	if err != nil {
+		// The rules the schema cannot state keep their codes, so the caller
+		// learns which one it broke; any other is one the schema states too.
+		if de, ok := errors.AsType[domain.Error](err); ok && slices.Contains([]string{
+			domain.ErrIDPEndpointsPartial(nil).Code,
+			domain.ErrIDPFieldNotForProtocol("").Code,
+			domain.ErrIDPTeamsInvalid().Code,
+		}, de.Code) {
+			return slug, nil, err
 		}
-		return "", domain.ErrRequestInvalid().WithParent(err)
+		return slug, nil, domain.ErrRequestInvalid().WithParent(err)
 	}
-	slug, _ := doc["slug"].(string)
-	return slug, nil
+	// An identity assertion is traded for an access token to an API of the
+	// project's issuer, and only the platform project's issuer has one
+	// (ADR 082 §5).
+	if protocol, _ := doc["protocol"].(string); protocol == domain.IDPProtocolIdentityAssertion && projectID != domain.PlatformProjectID {
+		return slug, nil, domain.ErrIDPProtocolUnavailable(protocol)
+	}
+	return slug, teamIDs, nil
+}
+
+// requireMappedTeams refuses a connection that maps people into a team
+// projectID does not have, or one that is not active: such a mapping would
+// sign nobody in, and say so only to the people it refuses.
+func requireMappedTeams(ctx context.Context, stmts AllStatements, projectID string, teamIDs []string) error {
+	for _, teamID := range teamIDs {
+		team, err := stmts.GetTeam(ctx, database.And(
+			database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
+			database.Equal(database.Col(domain.TeamFieldID), teamID),
+		))
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrIDPTeamNotFound(teamID)
+		}
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to look up a team the connection maps to")
+		}
+		if team.Status != domain.TeamStatusActive {
+			return domain.ErrIDPTeamNotFound(teamID)
+		}
+	}
+	return nil
 }
 
 // create inserts entity and emits its created event on stmts.

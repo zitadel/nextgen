@@ -14,6 +14,9 @@ content:
         - $ref: '../../../components/schemas/errors/flowdef-invalid.yaml'
         - $ref: '../../../components/schemas/errors/idp-field_immutable.yaml'
         - $ref: '../../../components/schemas/errors/idp-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+        - $ref: '../../../components/schemas/errors/idp-not_sign_in.yaml'
+        - $ref: '../../../components/schemas/errors/idp-team_not_found.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_denied.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
@@ -46,6 +49,9 @@ content:
           flowdef.invalid: '../../../components/schemas/errors/flowdef-invalid.yaml'
           idp.field_immutable: '../../../components/schemas/errors/idp-field_immutable.yaml'
           idp.not_found: '../../../components/schemas/errors/idp-not_found.yaml'
+          idp.issuer_taken: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+          idp.not_sign_in: '../../../components/schemas/errors/idp-not_sign_in.yaml'
+          idp.team_not_found: '../../../components/schemas/errors/idp-team_not_found.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           sch.fetch_denied: '../../../components/schemas/errors/sch-fetch_denied.yaml'
           sch.fetch_downgrade: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
@@ -86,6 +92,12 @@ content:
         $ref: '../../../components/examples/errors/idp-field_immutable.yaml'
       idp.not_found:
         $ref: '../../../components/examples/errors/idp-not_found.yaml'
+      idp.issuer_taken:
+        $ref: '../../../components/examples/errors/idp-issuer_taken.yaml'
+      idp.not_sign_in:
+        $ref: '../../../components/examples/errors/idp-not_sign_in.yaml'
+      idp.team_not_found:
+        $ref: '../../../components/examples/errors/idp-team_not_found.yaml'
       internal:
         $ref: '../../../components/examples/errors/internal.yaml'
       sch.fetch_denied:

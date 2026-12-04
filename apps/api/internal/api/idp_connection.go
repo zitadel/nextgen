@@ -187,7 +187,13 @@ func idpErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrIDPConnectionNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrIDPConnectionFieldImmutable(nil).Code:
+	case domain.ErrIDPConnectionFieldImmutable(nil).Code,
+		domain.ErrIDPFieldNotForProtocol("").Code,
+		domain.ErrIDPTeamsInvalid().Code,
+		domain.ErrIDPProtocolUnavailable("").Code,
+		domain.ErrIDPTeamNotFound("").Code,
+		domain.ErrIDPIssuerTaken(nil).Code,
+		domain.ErrIDPNotSignIn("").Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrIDPConnectionPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

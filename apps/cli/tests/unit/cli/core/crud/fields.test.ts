@@ -94,8 +94,11 @@ describe("describeBody", () => {
 
   it("gives every leaf of a connection a flag of its own", () => {
     const fields = describeBody(PublishIdpBody, { root: "idp" });
-    expect(fields.length).toBe(20);
-    expect(fields.every((field) => field.flag !== undefined)).toBe(true);
+    expect(fields.length).toBe(22);
+    // A list of objects has no flag of its own: --set or --data takes it.
+    expect(
+      fields.filter((field) => field.flag === undefined).map((field) => field.name),
+    ).toEqual(["teams"]);
   });
 
   it("makes a field required with its optional object, not with every body", () => {
