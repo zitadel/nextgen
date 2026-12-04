@@ -425,14 +425,11 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 	// Zone survival keeps three voters in the home region; one non-voter
 	// in each other region comes on top.
 	replicas := 3 + len(names) - 1
+	// A change to a zone config extension (the GLOBAL one below) makes
+	// CockroachDB rebuild the zone configs of every table in the database,
+	// which drops the partition overrides. The extension goes first so
+	// the overrides are set last.
 	var stmts []string
-	for _, table := range cockroachFollowerReadTables {
-		for _, n := range names {
-			stmts = append(stmts, fmt.Sprintf(
-				`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, constraints = '%s'`,
-				n, SchemaName, table, replicas, constraints))
-		}
-	}
 	if len(names) == 3 {
 		var dbName string
 		if err := conn.QueryRowContext(ctx, "SELECT current_database()").Scan(&dbName); err == nil {
@@ -440,6 +437,13 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 			stmts = append(stmts, fmt.Sprintf(
 				`ALTER DATABASE %s ALTER LOCALITY GLOBAL CONFIGURE ZONE USING num_replicas = 5, num_voters = 5, voter_constraints = '{+region=%s: 2, +region=%s: 2, +region=%s: 1}'`,
 				db, names[0], names[1], names[2]))
+		}
+	}
+	for _, table := range cockroachFollowerReadTables {
+		for _, n := range names {
+			stmts = append(stmts, fmt.Sprintf(
+				`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, constraints = '%s'`,
+				n, SchemaName, table, replicas, constraints))
 		}
 	}
 	for _, stmt := range stmts {

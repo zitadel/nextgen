@@ -276,6 +276,7 @@ func CockroachPlacement(ctx context.Context, p database.Pool) []string {
 	for _, r := range region.List() {
 		run("zone "+r.Name, `SELECT raw_config_sql FROM [SHOW ZONE CONFIGURATION FROM PARTITION "`+r.Name+`" OF INDEX zitadel_nextgen.tokens@tokens_pkey]`)
 	}
+	run("zone GLOBAL", `SELECT raw_config_sql FROM [SHOW ZONE CONFIGURATION FROM TABLE `+uniqueClaimsTable+`]`)
 	run("ranges", `SELECT range_id, replica_localities, voting_replicas, non_voting_replicas, lease_holder FROM [SHOW RANGES FROM INDEX zitadel_nextgen.tokens@tokens_pkey WITH DETAILS] LIMIT 20`)
 	return out
 }
