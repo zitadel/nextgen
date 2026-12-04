@@ -608,7 +608,7 @@ describe("SDK specs ↔ the contract packages", () => {
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-angular/src/__tests__/lib/components.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
@@ -619,7 +619,7 @@ describe("SDK specs ↔ the contract packages", () => {
       // standard-attribute cases; it runs every other shared case.
       "describeServerStandardAttributes(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
@@ -712,6 +712,7 @@ describe("SDK public API ↔ the standard", () => {
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
     readonly session?: ReasonedName;
+    readonly user?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -755,6 +756,10 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientSession",
   ];
   /**
+   * The user names every UI SDK exports (ADR 090, "Reading the session").
+   */
+  const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
+  /**
    * The names a changeset under `.changeset/` lists as no longer exported from a UI SDK. No test reads
    * the changesets, so a name added to a changeset's removal list is added here in the same change, and
    * a UI entry that still exports it fails below.
@@ -782,6 +787,7 @@ describe("SDK public API ↔ the standard", () => {
       ...requiredByKind(entry),
       ...(entry.handler ? [entry.handler.name] : []),
       ...(entry.session ? [entry.session.name] : []),
+      ...(entry.user ? [entry.user.name] : []),
     ];
   }
 
@@ -790,9 +796,16 @@ describe("SDK public API ↔ the standard", () => {
     const components = COMPONENTS;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...SESSION_NAMES];
+        return [
+          ...components,
+          ...WIDGET_TYPES,
+          ...SETUP,
+          "businessLocales",
+          ...SESSION_NAMES,
+          ...USER_NAMES,
+        ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
@@ -844,6 +857,14 @@ describe("SDK public API ↔ the standard", () => {
       ).exports ?? {},
     ).filter((key) => key !== "./package.json");
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
+  });
+
+  it.each(sdkDirs)("%s declares the user hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.user)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
   });
 
   it.each(sdkDirs)("%s declares the session hook on every UI and widget entry", (dir) => {

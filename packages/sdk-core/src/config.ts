@@ -26,6 +26,14 @@ import {
 export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 
 /**
+ * The name of the event `configureZitadel()` dispatches on `document` the first time it stores a
+ * project, so a store that read before the app configured can read again.
+ *
+ * @internal
+ */
+export { ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
+
+/**
  * The input of `configureZitadel`: which project the app signs users in to and how the
  * widgets reach the server.
  *

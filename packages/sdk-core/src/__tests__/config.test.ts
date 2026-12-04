@@ -10,6 +10,7 @@ import {
 } from "../config.js";
 
 // configureZitadel() is write-once for this file, so this file configures one project, once.
+const before = getZitadelConfig();
 const project = configureZitadel({ projectId: "p1" });
 
 describe("the configuration the SDKs declare themselves", () => {
@@ -51,6 +52,10 @@ describe("configureZitadel", () => {
 });
 
 describe("getZitadelConfig", () => {
+  it("is null before the project is configured", () => {
+    expect(before).toBeNull();
+  });
+
   it("returns the handle that configureZitadel registered", () => {
     expect(getZitadelConfig()).toBe(project);
   });

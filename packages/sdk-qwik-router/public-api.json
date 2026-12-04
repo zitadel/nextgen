@@ -51,6 +51,10 @@
         "name": "useSession",
         "why": "Qwik hooks are named use*, and useSession keeps the snapshot in a Qwik store that a browser-only visible task subscribes to."
       },
+      "user": {
+        "name": "useUser",
+        "why": "Qwik hooks are named use*, and useUser reads the signed-in user from the same shared store as useSession."
+      },
       "extras": [
         "businessLocales",
         "configureZitadel"

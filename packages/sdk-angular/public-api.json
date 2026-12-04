@@ -7,6 +7,10 @@
         "name": "injectSession",
         "why": "Angular reads dependencies with inject* functions in an injection context, and injectSession returns the snapshot as signals and unsubscribes with DestroyRef."
       },
+      "user": {
+        "name": "injectUser",
+        "why": "Angular reads dependencies with inject* functions in an injection context, and injectUser returns the signed-in user as signals and unsubscribes with DestroyRef."
+      },
       "extras": []
     }
   }

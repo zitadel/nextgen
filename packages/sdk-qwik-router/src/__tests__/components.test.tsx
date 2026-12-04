@@ -23,6 +23,8 @@ describe("@zitadel/sdk-qwik-router/components", () => {
   it("re-exports the session helpers the UI SDK ships", () => {
     expect(entry.useSession).toBe(ui.useSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
+    expect(entry.useUser).toBe(ui.useUser);
+    expect(entry.userStore).toBe(ui.userStore);
   });
 
   it("exports nothing besides the widgets and the helpers", () => {
@@ -34,6 +36,8 @@ describe("@zitadel/sdk-qwik-router/components", () => {
       "configureZitadel",
       "sessionStore",
       "useSession",
+      "useUser",
+      "userStore",
     ]);
   });
 });

@@ -38,6 +38,7 @@
         "$TURBO_ROOT$/packages/sdk-react/src/__tests__/index.test.tsx",
         "$TURBO_ROOT$/packages/sdk-react/src/__tests__/index.ssr.test.tsx",
         "$TURBO_ROOT$/packages/sdk-vue/src/__tests__/components.test.ts",
+        "$TURBO_ROOT$/packages/sdk-vue/src/__tests__/components.ssr.test.ts",
         "$TURBO_ROOT$/packages/sdk-angular/src/__tests__/lib/components.test.ts",
         "$TURBO_ROOT$/packages/sdk-svelte/src/__tests__/index.test.ts",
         "$TURBO_ROOT$/packages/sdk-svelte/src/__tests__/index.ssr.test.ts",
