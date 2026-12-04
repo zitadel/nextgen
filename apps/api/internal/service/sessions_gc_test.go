@@ -39,7 +39,6 @@ func TestSessionsGC_Perform_EmitsAndDeletes(t *testing.T) {
 					return []*domain.Session{expired}, nil
 				},
 			)
-			stmts.EXPECT().DeleteRefreshGrantsBySessionID(gomock.Any(), expired.ProjectID, expired.ID).Return(nil)
 			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, ev *domain.Event) error {
 					assert.Equal(t, domain.EventTypeSessionExpired, ev.EventType)
@@ -105,8 +104,7 @@ func TestSessionsGC_Perform_DrainsUntilShortPage(t *testing.T) {
 					return batch, nil
 				},
 			)
-			for _, session := range batch {
-				stmts.EXPECT().DeleteRefreshGrantsBySessionID(gomock.Any(), session.ProjectID, session.ID).Return(nil)
+			for range batch {
 				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 			}
 			return fn(ctx, tx)
@@ -123,4 +121,7 @@ func TestApplySessionsGCDefaults(t *testing.T) {
 	got := service.ApplySessionsGCDefaults(service.SessionsGCConfig{})
 	assert.Equal(t, time.Minute, got.Period)
 	assert.Equal(t, 100, got.BatchSize)
+
+	capped := service.ApplySessionsGCDefaults(service.SessionsGCConfig{BatchSize: int(^uint32(0)) + 1})
+	assert.Equal(t, int(^uint32(0)), capped.BatchSize)
 }

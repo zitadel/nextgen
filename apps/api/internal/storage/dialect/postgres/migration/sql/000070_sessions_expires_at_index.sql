@@ -5,7 +5,7 @@
 -- on every run. CONCURRENTLY: sessions is a hot write path (see 000019).
 -- DROP before CREATE so a rerun after a failed CONCURRENTLY build converges.
 
-DROP INDEX IF EXISTS zitadel_nextgen.idx_sessions_expires_at;
+DROP INDEX CONCURRENTLY IF EXISTS zitadel_nextgen.idx_sessions_expires_at;
 CREATE INDEX CONCURRENTLY idx_sessions_expires_at
     ON zitadel_nextgen.sessions (expires_at, id);
 

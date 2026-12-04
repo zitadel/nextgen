@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -14,6 +15,10 @@ import (
 
 // JobNameSessionsGC is the periodic job that reaps expired sessions (#881).
 const JobNameSessionsGC = "sessions.gc"
+
+// maxSessionsGCBatchSize caps batch_size at uint32 so Pagination.Limit cannot
+// wrap to an unbounded page.
+const maxSessionsGCBatchSize = math.MaxUint32
 
 // SessionsGCConfig controls the sessions.gc sweeper (ADR 065).
 type SessionsGCConfig struct {
@@ -33,6 +38,7 @@ func DefaultSessionsGCConfig() SessionsGCConfig {
 
 // ApplySessionsGCDefaults fills zero Period and BatchSize from defaults.
 // Enabled is left as-is (viper SetDefault owns the boot default).
+// BatchSize above math.MaxUint32 is capped so uint32(Limit) cannot wrap.
 func ApplySessionsGCDefaults(cfg SessionsGCConfig) SessionsGCConfig {
 	def := DefaultSessionsGCConfig()
 	if cfg.Period <= 0 {
@@ -40,6 +46,9 @@ func ApplySessionsGCDefaults(cfg SessionsGCConfig) SessionsGCConfig {
 	}
 	if cfg.BatchSize <= 0 {
 		cfg.BatchSize = def.BatchSize
+	}
+	if cfg.BatchSize > maxSessionsGCBatchSize {
+		cfg.BatchSize = maxSessionsGCBatchSize
 	}
 	return cfg
 }
@@ -51,12 +60,16 @@ func (c SessionsGCConfig) Validate() error {
 	if c.BatchSize < 0 {
 		return fmt.Errorf("session.gc.batch_size must not be negative")
 	}
+	if c.BatchSize > maxSessionsGCBatchSize {
+		return fmt.Errorf("session.gc.batch_size must be <= %d", maxSessionsGCBatchSize)
+	}
 	return nil
 }
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
-// sessions (and their refresh grants), emit session.expired (system actor),
-// draining batches until a short page or the context ends.
+// sessions, emit session.expired (system actor), draining batches until a
+// short page or the context ends. Refresh grants outlive the session
+// (ADR 082) and are not deleted here.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -73,10 +86,9 @@ func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 }
 
 // Perform deletes expired sessions in batches of batchSize via DeleteSessions,
-// clears refresh grants for each deleted session (ADR 082 §9), emits Path B
-// session.expired, and logs the total deleted count. Stops when a batch
-// returns fewer than batchSize rows or ctx is done. Idempotent under
-// at-least-once.
+// emits Path B session.expired, and logs the total deleted count. Stops when
+// a batch returns fewer than batchSize rows or ctx is done. Idempotent under
+// at-least-once. Refresh grants are left in place (ADR 082).
 func (g *SessionsGC) Perform(ctx context.Context) error {
 	now := time.Now().UTC()
 	total := 0
@@ -104,9 +116,6 @@ func (g *SessionsGC) Perform(ctx context.Context) error {
 				return fmt.Errorf("sessions.gc delete expired: %w", err)
 			}
 			for _, session := range deleted {
-				if err := stmts.DeleteRefreshGrantsBySessionID(ctx, session.ProjectID, session.ID); err != nil {
-					return fmt.Errorf("sessions.gc delete refresh grants for %s: %w", session.ID, err)
-				}
 				if err := emitSessionExpired(ctx, stmts, session); err != nil {
 					return err
 				}

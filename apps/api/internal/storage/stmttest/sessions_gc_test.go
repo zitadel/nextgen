@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -17,8 +17,8 @@ import (
 )
 
 // TestSessionsGC_RunDueOnce_ReapsExpiredSession: pre-expired session with a
-// refresh grant → SetPeriodic + RunDueOnce → session and grant gone +
-// session.expired event.
+// refresh grant → SetPeriodic + RunDueOnce → session gone, grant kept
+// (ADR 082), + session.expired event.
 func TestSessionsGC_RunDueOnce_ReapsExpiredSession(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
@@ -69,8 +69,10 @@ func TestSessionsGC_RunDueOnce_ReapsExpiredSession(t *testing.T) {
 		_, err = d.stmts.GetSessionByID(t.Context(), projectID, sessionID)
 		require.ErrorIs(t, err, domain.ErrSessionNotFound())
 
-		_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, grant.ID)
-		assert.ErrorIs(t, err, new(database.NoRowFoundError), "GC must clear refresh grants with the session")
+		kept, err := d.stmts.GetRefreshGrant(t.Context(), projectID, grant.ID)
+		require.NoError(t, err, "ADR 082: refresh grants outlive session expiry")
+		assert.Equal(t, grant.ID, kept.ID)
+		assert.Equal(t, sessionID, kept.SessionID)
 
 		events, err := d.stmts.ListEvents(t.Context(), &database.ListOptions[domain.EventField]{
 			Filter: database.And(

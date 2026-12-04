@@ -120,7 +120,11 @@ func (ss sessionStatements) DeleteSessions(ctx context.Context, opts *database.L
 		del.WriteString(`DELETE FROM zitadel_nextgen.sessions WHERE (project_id, id) IN (`)
 		del.WriteString(pick.String())
 		del.args = append(del.args, pick.args...)
-		del.WriteString(`) RETURNING project_id, id, user_id, expires_at`)
+		// Recheck expiry on the outer DELETE so a session renewed after the
+		// subquery snapshot is not removed (ExchangeSession race).
+		del.WriteString(`) AND expires_at < `)
+		del.WriteArg(time.Now().UTC())
+		del.WriteString(` RETURNING project_id, id, user_id, expires_at`)
 		rows, err := tx.Query(ctx, del.String(), del.args...)
 		if err != nil {
 			return wrapError(err)
