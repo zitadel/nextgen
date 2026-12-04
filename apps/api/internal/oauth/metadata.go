@@ -62,6 +62,10 @@ type metadataServer struct {
 	// clientDocuments says whether the issuer admits client documents. Nil,
 	// none does.
 	clientDocuments ClientDocumentAdmission
+	// acceptsAssertions says whether the platform project's issuer accepts
+	// identity assertions with the JWT bearer grant (ADR 082, amendment of
+	// 2026-12-04).
+	acceptsAssertions bool
 }
 
 func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.Request[op.MetadataRequest]) (*op.Response, error) {
@@ -95,6 +99,10 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 			return nil, metadataError(domain.ErrInternal(err))
 		}
 	}
+	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	if issuer.Platform && m.acceptsAssertions {
+		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+	}
 	urls := m.endpoints.For(issuer)
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),
@@ -104,7 +112,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		ScopesSupported:        scopes,
 		ResponseTypesSupported: []oidc.ResponseType{oidc.ResponseTypeCode},
 		ResponseModesSupported: []oidc.ResponseMode{oidc.ResponseModeQuery},
-		GrantTypesSupported:    []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken},
+		GrantTypesSupported:    grantTypes,
 		// A public client authenticates with nothing (`none`).
 		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
