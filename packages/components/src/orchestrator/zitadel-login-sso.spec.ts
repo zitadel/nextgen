@@ -635,7 +635,7 @@ describe("<zitadel-login> with identity providers", () => {
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
     });
 
-    it("starts the replacement flow again when moved in the DOM while it was starting", async () => {
+    it("shows the replacement flow, and takes no submit meanwhile, when moved in the DOM while it was starting", async () => {
       const element = await mountLogin();
       server.use(
         http.post("*/flows/:id/submit", restartRequired, { once: true }),
@@ -660,6 +660,13 @@ describe("<zitadel-login> with identity providers", () => {
 
       element.remove();
       host.appendChild(element);
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
       release();
       await waitFor(() =>
         element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
@@ -667,7 +674,11 @@ describe("<zitadel-login> with identity providers", () => {
           : null,
       );
 
-      expect(element.shadowRoot?.querySelector("zl-field")).not.toBeNull();
+      expect({
+        field: element.shadowRoot?.querySelector("zl-field") !== null,
+        starts: mock.getCaptured().filter((r) => r.kind === "createFlow").length,
+        submits: mock.getCaptured().filter((r) => r.kind === "submitFlowStep").length,
+      }).toStrictEqual({ field: true, starts: 2, submits: 0 });
     });
 
     it("does not carry typed values into the replacement flow", async () => {

@@ -2,8 +2,10 @@ import { webcrypto } from "node:crypto";
 import {
   applyBranding,
   applyPasskey,
+  applyTerminalResume,
   clearBranding,
   clearPasskey,
+  clearTerminalResume,
   PASSWORD_FIELD,
   setupMockHandlers,
   type CapturedRequest,
@@ -179,6 +181,26 @@ function holdNextFlowStart(): Held {
     }),
   );
   return { release: () => release() };
+}
+
+/**
+ * Holds the next step read (`GET /flows/{id}`) until released, then lets the mock answer it.
+ *
+ * @returns Releases the held read.
+ */
+function holdNextStepGet(): () => void {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  server.use(
+    http.get(
+      "*/flows/:id",
+      async () => {
+        await held;
+      },
+      { once: true },
+    ),
+  );
+  return release;
 }
 
 /**
@@ -1048,18 +1070,41 @@ describe("<zitadel-login> against the typed Flow API", () => {
     );
   });
 
-  it("starts the flow again when moved in the DOM while the start was in flight", async () => {
+  it("finishes a resumed sign-in when moved in the DOM while the read that opens it was in flight", async () => {
+    const visited = recordNavigations();
+    applyTerminalResume();
+    onTestFinished(() => clearTerminalResume());
+    const release = holdNextStepGet();
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    element.resumeFlowId = "flow_finished";
+    element.postSignInUrl = "/admin";
+    host.appendChild(element);
+    await waitFor(() => element.getAttribute("aria-busy") === "true" || null);
+
+    element.remove();
+    release();
+    await waitFor(() => mock.getCaptured().some((r) => r.kind === "getFlowStep") || null);
+    host.appendChild(element);
+
+    await waitFor(() => visited.length > 0 || null);
+    expect(visited).toStrictEqual(["/admin"]);
+  });
+
+  it("shows the flow whose start was in flight when moved in the DOM", async () => {
     const released = holdNextFlowStart();
     const element = attachLogin(host);
     await waitFor(() => mock.getCaptured().some((r) => r.kind === "createFlow") || null);
     element.remove();
     host.appendChild(element);
     released.release();
-
     await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+
+    expect(mock.getCaptured().filter((r) => r.kind === "createFlow")).toHaveLength(1);
   });
 
-  it("reports no error for a flow start its removal aborted", async () => {
+  it("reports no error for a flow start that answers after its removal", async () => {
     const released = holdNextFlowStart();
     const element = attachLogin(host);
     const errors: string[] = [];
@@ -2267,22 +2312,6 @@ describe("<zitadel-login> against the typed Flow API", () => {
         response: CreateFlow201;
         applyResponse(wire: CreateFlow201): Promise<void>;
       };
-
-    /** Holds the next step GET until `release`, then lets the mock answer it. */
-    function holdNextStepGet(): () => void {
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      server.use(
-        http.get(
-          "*/flows/:id",
-          async () => {
-            await held;
-          },
-          { once: true },
-        ),
-      );
-      return release;
-    }
 
     const passwordValue = (element: ZitadelLogin) =>
       element.shadowRoot?.querySelector<ZlField>(`zl-field[name="${PASSWORD_FIELD}"]`)?.formValue;

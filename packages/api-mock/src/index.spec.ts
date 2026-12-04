@@ -1586,6 +1586,17 @@ describe("a flow read that answers with its terminal step", () => {
     expect(decodeJwtPayload(resumed.handoff_token as string).sub).toBe("alice@example.com");
   });
 
+  test("hands the handoff out once, refusing a second read of the finished flow", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    applyTerminalResume();
+    await getFlowStep(client, start.id);
+
+    await expect(getFlowStep(client, start.id)).rejects.toMatchObject({
+      status: 410,
+      body: { code: "flow.completed" },
+    });
+  });
+
   test("consumes a parked step error instead of leaving it for the next response", async () => {
     const id = mock.returnFromProvider({
       provider: "google",

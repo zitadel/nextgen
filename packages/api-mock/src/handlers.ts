@@ -373,6 +373,9 @@ export function setupMockHandlers(
   // The machine state whose terminal step a response already carried. Snapshots are immutable and
   // replaced on every transition, so a new flow, or a flow that moved on, no longer matches it.
   let completed: ReturnType<FlowActor["getSnapshot"]> | undefined;
+  // The same for the terminal step a resumed flow answers with (`applyTerminalResume`). Kept apart
+  // from `completed`: clearing the resume goes back to the step the flow actually sits on.
+  let terminalServed: ReturnType<FlowActor["getSnapshot"]> | undefined;
   let captured: CapturedRequest[] = [];
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
@@ -444,6 +447,7 @@ export function setupMockHandlers(
   function reset(): void {
     actor = startFlowActor();
     completed = undefined;
+    terminalServed = undefined;
     pendingStepError = null;
     captured = [];
     submitError = undefined;
@@ -622,9 +626,12 @@ export function setupMockHandlers(
    * can start a sign-in. Both are off unless a caller opted in.
    */
   async function currentResponse(): Promise<CreateFlow201> {
-    const response = takeStepError(withOverlays(await renderCurrentStep()));
+    // Taken before the render, which is asynchronous: a flow started meanwhile replaces the actor,
+    // and only the state this response renders may be recorded as completed.
+    const snapshot = actor.getSnapshot();
+    const response = takeStepError(withOverlays(await renderCurrentStep(snapshot)));
     if (response.step.complete) {
-      completed = actor.getSnapshot();
+      completed = snapshot;
     }
     return response;
   }
@@ -636,7 +643,11 @@ export function setupMockHandlers(
    * start a sign-in are not applied: the flow it would start has already finished.
    */
   async function terminalResponse(): Promise<CreateFlow201> {
-    return takeStepError(withClient(withBranding(await doneStep(stepFixtureInput()))));
+    const snapshot = actor.getSnapshot();
+    // Recorded before the asynchronous render, as the server commits the handoff on the read: a
+    // second read arriving meanwhile is refused too.
+    terminalServed = snapshot;
+    return takeStepError(withClient(withBranding(await doneStep(stepFixtureInput(snapshot)))));
   }
 
   /**
@@ -664,9 +675,11 @@ export function setupMockHandlers(
    * Reads `capturedFields.email` from the actor snapshot to look up the user's
    * registered credentials in `authn`, then selects and renders the matching
    * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
+   *
+   * @param snapshot - The machine state to render; defaults to the actor's current one.
+   * @returns The step that state answers with.
    */
-  async function renderCurrentStep(): Promise<CreateFlow201> {
-    const snapshot = actor.getSnapshot();
+  async function renderCurrentStep(snapshot = actor.getSnapshot()): Promise<CreateFlow201> {
     const input = stepFixtureInput(snapshot);
     const step = snapshot.value as FlowStepName | "idle";
     switch (step) {
@@ -958,8 +971,10 @@ export function setupMockHandlers(
       captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
       // As on the server (`GetFlowStep` in `internal/api/flow.go`): a flow whose terminal step was
       // already served has handed out its handoff, so a later read is refused rather than
-      // answering that step again. The read that first renders it (a provider's return) answers.
-      if (!resumesTerminal() && completed !== undefined && actor.getSnapshot() === completed) {
+      // answering that step again. The read that first renders it (a provider's return, or a
+      // resumed flow that finished) answers.
+      const served = resumesTerminal() ? terminalServed : completed;
+      if (served !== undefined && actor.getSnapshot() === served) {
         return HttpResponse.json(
           { code: "flow.completed", message: "flow has already completed" },
           { status: 410 },

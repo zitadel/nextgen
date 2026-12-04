@@ -1082,14 +1082,17 @@ export class ZitadelLogin extends ZitadelSurface {
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
-    // False once the answer is dropped: the element left the page, or a newer
-    // flow request owns `loading` now.
+    // False once a newer flow request owns `loading`: one that superseded this answer, or the
+    // replacement flow a restart started.
     let current = true;
     try {
       // Resolved inside the run so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
       // unhandled promise rejection from `firstUpdated`'s microtask.
-      const outcome = await this.work.run((signal) => this.openFlow(signal), FLOW_WORK);
+      // Parked: the read that opens a resumed flow can complete it on the server (a provider's
+      // return), which a second read is refused, so a move must not abort it. Its answer is
+      // applied once the element is back; a removed element never applies it.
+      const outcome = await this.work.runParked((signal) => this.openFlow(signal), FLOW_WORK);
       if (!outcome.current) {
         current = false;
         return;
@@ -1105,7 +1108,11 @@ export class ZitadelLogin extends ZitadelSurface {
       // after the visitor's first submit.
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {
-      if (await this.restartIfRequired(error)) return;
+      if (await this.restartIfRequired(error)) {
+        // The replacement flow owns `loading` now, and may still be starting after a move.
+        current = false;
+        return;
+      }
       this.handleTransportError(error);
     } finally {
       if (current) {
@@ -1163,10 +1170,10 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Redoes the flow request a move in the DOM aborted. Before any step rendered, or while a
-   * replacement flow was starting, the flow starts again; otherwise the step is read afresh, since
-   * the aborted request may or may not have reached the server. A finished sign-in has nothing to
-   * redo, and a preview makes no flow requests to redo.
+   * Redoes the flow request a move in the DOM aborted. The flow's start and submits run parked and
+   * finish themselves; what a move aborts is a read. Before any step rendered, or while a
+   * replacement flow was starting, the flow starts again; otherwise the step is read afresh. A
+   * finished sign-in has nothing to redo, and a preview makes no flow requests to redo.
    *
    * @returns Once the step is shown again or the failure is reported.
    */
@@ -1174,8 +1181,9 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!this.hasUpdated) {
       return;
     }
-    // A flow the server refused keeps refusing a read, and a second refusal would end the restart
-    // in a startup error, so the replacement is started again instead.
+    // There is no step to read yet, or the shown one belongs to a flow the server refused and keeps
+    // refusing: a second refusal would end the restart in a startup error. Start instead; a
+    // start still in flight loses to this one.
     if (!this.response || this.restarting) {
       await this.startFlow();
       return;
@@ -2146,7 +2154,8 @@ export class ZitadelLogin extends ZitadelSurface {
     this.submitted = new Promise((resolve) => (settle = resolve));
     // From the step GET to the solved proof: a failure there keeps the form.
     let checking = false;
-    // False once the answer is dropped: a newer flow request superseded it.
+    // False once a newer flow request owns `loading`: one that superseded this answer, or the
+    // replacement flow a restart started.
     let current = true;
     try {
       // Only send field values the current step defines. `formValues` carries
@@ -2246,7 +2255,11 @@ export class ZitadelLogin extends ZitadelSurface {
         if (challengeResponse && this.response === shown) this.holdCeremony();
         return;
       }
-      if (await this.restartIfRequired(error)) return;
+      if (await this.restartIfRequired(error)) {
+        // The replacement flow owns `loading` now, and may still be starting after a move.
+        current = false;
+        return;
+      }
       const code = apiErrorCode(error);
       const refused = code === "flow.proof_invalid" || code === "flow.rate_limited";
       // A dropped connection or a server fault during the check can pass on a

@@ -10978,7 +10978,7 @@
                   "text": ""
                 }
               },
-              "description": "Redoes the flow request a move in the DOM aborted. Before any step rendered, or while a\nreplacement flow was starting, the flow starts again; otherwise the step is read afresh, since\nthe aborted request may or may not have reached the server. A finished sign-in has nothing to\nredo, and a preview makes no flow requests to redo."
+              "description": "Redoes the flow request a move in the DOM aborted. The flow's start and submits run parked and\nfinish themselves; what a move aborts is a read. Before any step rendered, or while a\nreplacement flow was starting, the flow starts again; otherwise the step is read afresh. A\nfinished sign-in has nothing to redo, and a preview makes no flow requests to redo."
             },
             {
               "kind": "method",
