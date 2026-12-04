@@ -210,7 +210,7 @@ A signed-out request for a protected route is redirected with an absolute URL on
 
 ## Requesting a release
 
-Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Pass `release: PUBLIC_ZITADEL_RELEASE` (from `$env/static/public`) to `configureZitadel()`.
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
 
 For a flow start the browser sent without a requested release, the proxy requests the `release` option, else `ZITADEL_RELEASE`.
 
