@@ -453,10 +453,15 @@ export function setupMockHandlers(
    * `request` is the authorization request the walk answers, whose client is
    * asked for consent unless it is the project's own.
    */
-  function startFlow(purpose: CreateFlowBodyPurpose, request: MockAuthRequest | null = null): void {
+  function startFlow(
+    purpose: CreateFlowBodyPurpose,
+    request: MockAuthRequest | null = null,
+    release: string = NEWEST_RELEASE_ID,
+  ): void {
     actor = startFlowActor();
     pendingStepError = null;
     answering = request;
+    servedRelease = release;
     actor.send({
       type: "START",
       purpose,
@@ -705,11 +710,11 @@ export function setupMockHandlers(
         );
       }
       // A pin is never refused: one the mock does not serve gets the newest release.
-      servedRelease =
+      const served =
         pin !== undefined && !pinsIgnored && !answered && RELEASE_ID.test(pin)
           ? pin
           : NEWEST_RELEASE_ID;
-      startFlow(body.purpose, answered);
+      startFlow(body.purpose, answered, served);
       return HttpResponse.json(await currentResponse(), {
         status: 201,
         headers: { "X-Zitadel-Release": servedRelease },
