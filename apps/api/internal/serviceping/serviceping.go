@@ -67,7 +67,7 @@ type Facts struct {
 func (f Facts) Properties() map[string]any {
 	return map[string]any{
 		"surface":        "server",
-		"server_version": f.ReportedVersion(),
+		"server_version": f.reportedVersion(),
 		"server_kind":    f.Kind(),
 		"dialect":        f.Dialect,
 		"os":             nodeOS(runtime.GOOS),
@@ -75,9 +75,9 @@ func (f Facts) Properties() map[string]any {
 	}
 }
 
-// ReportedVersion is the release version, except in the cloud, which deploys
+// reportedVersion is the release version, except in the cloud, which deploys
 // every commit under the same one and so reports the commit.
-func (f Facts) ReportedVersion() string {
+func (f Facts) reportedVersion() string {
 	if f.OnVercel {
 		return f.Commit
 	}
