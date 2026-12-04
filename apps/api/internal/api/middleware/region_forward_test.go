@@ -316,6 +316,8 @@ func TestRegionForwardTargetsStayInTheSuperRegion(t *testing.T) {
 	assert.Equal(t, []string{"E", "K", "D"}, f.targets("E"), "home first, then its siblings")
 	assert.Equal(t, []string{"N"}, f.targets("N"))
 	assert.Empty(t, f.targets("J"), "Jakarta is served by sin1 itself")
+	assert.True(t, f.nearHome("J"), "a read inside the super region stays")
+	assert.False(t, f.nearHome("E"), "a read of EU data in Singapore is forwarded")
 
 	lhr := &regionForwarder{local: "K", localCodes: []string{"K"}, servers: f.servers}
 	assert.Equal(t, []string{"E"}, lhr.targets("E"), "past its own region a sibling serves the request itself")

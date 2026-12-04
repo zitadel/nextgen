@@ -482,6 +482,14 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 	if len(names) < 2 {
 		return
 	}
+	if supers, _ := region.ParseSuper(os.Getenv(region.SuperEnv)); len(supers) > 0 {
+		// With super regions every region of a row's super region holds a
+		// replica it can read, and none outside may: a copy there would
+		// leave the residency, and changing a super region drops such
+		// overrides anyway. Reads from outside are forwarded instead.
+		slog.InfoContext(ctx, "cockroach replica placement: super regions place the replicas")
+		return
+	}
 	var each []string
 	for _, n := range names {
 		each = append(each, "+region="+n+": 1")

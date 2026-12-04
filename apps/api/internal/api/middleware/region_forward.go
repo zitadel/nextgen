@@ -351,6 +351,20 @@ func (f *regionForwarder) serveLocal(w http.ResponseWriter, r *http.Request, nex
 	next.ServeHTTP(w, r)
 }
 
+// nearHome says whether a read of data homed in home is served well here:
+// without super regions always (every region holds a copy to read), with
+// them only inside home's super region, the only place its replicas are. A
+// read that lands outside is forwarded like a write: one hop beats every
+// statement crossing an ocean.
+func (f *regionForwarder) nearHome(home string) bool {
+	here, ok := region.ByCode(f.local)
+	if !ok || here.Super == "" {
+		return true
+	}
+	h, ok := region.ByCode(home)
+	return !ok || h.Super == here.Super
+}
+
 // decide says whether a request is forwarded, and why not when it is not.
 func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRoute) {
 	switch {
@@ -358,7 +372,7 @@ func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRo
 		return decisionLocalNoProj, RegionRoute{}
 	case slices.Contains(f.localCodes, home):
 		return decisionLocalHome, RegionRoute{}
-	case isReadMethod(r.Method):
+	case isReadMethod(r.Method) && f.nearHome(home):
 		return decisionLocalRead, RegionRoute{}
 	case !f.enabled:
 		return decisionLocalOff, RegionRoute{}
@@ -367,7 +381,7 @@ func (f *regionForwarder) decide(r *http.Request, home string) (string, RegionRo
 	switch {
 	case !ok:
 		return decisionLocalNoRoute, rt
-	case rt.ReadOnly:
+	case (rt.ReadOnly || isReadMethod(r.Method)) && f.nearHome(home):
 		return decisionLocalRead, rt
 	case len(f.targets(home)) == 0:
 		return decisionLocalNoServer, rt
