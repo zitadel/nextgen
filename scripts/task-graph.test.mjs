@@ -223,9 +223,11 @@ describe.sequential("task graph cache and ordering contracts", () => {
   // restores a cached console build file by file, each under a temporary name
   // it then renames. A Go command that compiles the embed beside that lists a
   // temporary file and fails to open it. The module's own tasks are
-  // @zitadel/server's, which wait for the console; turbo's built-in `go
-  // build ./...` waits for nothing, and a `dependsOn: ["build"]` reaching
-  // the module brings it back though apps/api/turbo.json drops it.
+  // @zitadel/server's: the binaries wait for the console, and vet, the
+  // analysis and the tests compile with -tags noconsole, which leaves the
+  // embed out. turbo's built-in `go build ./...` waits for nothing, and a
+  // `dependsOn: ["build"]` reaching the module brings it back though
+  // apps/api/turbo.json drops it.
   test("nothing compiles the server module beside the console build it embeds", () => {
     const consoleBuild = "@zitadel/console#build";
     const embedDir = "apps/api/internal/staticui/console/dist";
@@ -266,15 +268,39 @@ describe.sequential("task graph cache and ordering contracts", () => {
       expect.arrayContaining([
         "@zitadel/server#build",
         "@zitadel/server#vet",
-        "@zitadel/server#lint",
+        "@zitadel/server#analyze",
         "@zitadel/server#test:unit",
         "@zitadel/server#test:sqlite",
         "@zitadel/server#test:postgres",
         ...SERVER_PLATFORM_PACKAGES.map(({ packageName }) => `${packageName}#build-binary`),
       ]),
     );
-    for (const { taskId } of compiles) {
-      expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+    // A task leaves the console out only where every step of it that compiles
+    // does: one plain `go test` after a `-tags noconsole` step reads the embed.
+    // go-lint.test.mjs checks that go-lint.mjs passes its tags to every run.
+    const leavesTheConsoleOut = (command) =>
+      command
+        .split("&&")
+        .filter((step) =>
+          /\bgo (build|vet|test|run) |scripts\/(server-build|go-lint|smoke-upgrade)\.mjs|release\.mjs binary/.test(
+            step,
+          ),
+        )
+        .every((step) => /-tags[ =]\S*\bnoconsole\b|go-lint\.mjs \S*\bnoconsole\b/.test(step));
+    for (const { taskId, command } of compiles) {
+      if (!leavesTheConsoleOut(command)) {
+        expect(after(taskId).has(consoleBuild), taskId).toBe(true);
+      }
+    }
+    // The checks and the tests wait for no console build.
+    for (const taskId of [
+      "@zitadel/server#vet",
+      "@zitadel/server#analyze",
+      "@zitadel/server#lint",
+      "@zitadel/server#test:unit",
+      "@zitadel/server#test:sqlite",
+    ]) {
+      expect(after(taskId).has(consoleBuild), taskId).toBe(false);
     }
   });
 
@@ -343,8 +369,10 @@ describe.sequential("task graph cache and ordering contracts", () => {
   // depend on every public package's own build and on each server platform
   // package's binary, and so wait for no test (tools/release/turbo.json).
   // A browser project launches the Playwright shell another package's
-  // install-browsers may still be writing, and the exec fails with ETXTBSY.
-  test("every suite that opens a browser waits for the browser install", () => {
+  // install may still be writing, and the exec fails with ETXTBSY. The suite
+  // runs the install itself, which waits on Playwright's lock, so a suite
+  // turbo replays from the cache installs nothing.
+  test("every suite that opens a browser installs the browser first", () => {
     const browserPackages = [...baseline.keys()]
       .flatMap((taskId) => taskId.match(/^(.+)#test$/)?.slice(1, 2) ?? [])
       .filter((pkg) => {
@@ -356,8 +384,15 @@ describe.sequential("task graph cache and ordering contracts", () => {
     expect(browserPackages.length).toBeGreaterThan(10);
 
     for (const pkg of browserPackages) {
-      expect(baseline.get(`${pkg}#test`).dependencies, pkg).toContain(`${pkg}#install-browsers`);
+      expect(baseline.get(`${pkg}#test`).command, pkg).toMatch(/^playwright install chromium && /);
+      expect(baseline.get(`${pkg}#test`).dependencies, pkg).not.toContain(
+        `${pkg}#install-browsers`,
+      );
     }
+    // The test kit's integration suite opens one too, under a task name of its own.
+    expect(baseline.get("@zitadel/testing#test:integration").command).toMatch(
+      /^playwright install chromium && /,
+    );
   });
 
   test("turbo's release entry points pack the graph's builds and wait for no test", () => {

@@ -23,6 +23,12 @@ func Handler(prefix string) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("staticui/console: sub dist: %w", err)
 	}
+	return HandlerFor(prefix, root)
+}
+
+// HandlerFor serves the console build in root at prefix, under the policies
+// its index.html needs.
+func HandlerFor(prefix string, root fs.FS) (http.Handler, error) {
 	index, err := fs.ReadFile(root, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("staticui/console: read index.html: %w", err)

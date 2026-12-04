@@ -34,6 +34,11 @@ var (
 	deleteRefreshGrantsByClientStmt = `DELETE FROM refresh_grants WHERE project_id = @p1 AND user_id = @p2 AND client_id = @p3`
 	// A code the client has not redeemed would buy a token after the revoke.
 	deleteUnredeemedCodesByClientStmt = `DELETE FROM auth_requests WHERE project_id = @p1 AND user_id = @p2 AND client_id = @p3 AND code_hash IS NOT NULL`
+	// Ending every grant of a person reaches past their consents, to the
+	// clients that never asked for one.
+	deleteUserConsentsStmt        = `DELETE FROM consents WHERE project_id = @p1 AND user_id = @p2`
+	deleteUserRefreshGrantsStmt   = `DELETE FROM refresh_grants WHERE project_id = @p1 AND user_id = @p2`
+	deleteUserUnredeemedCodesStmt = `DELETE FROM auth_requests WHERE project_id = @p1 AND user_id = @p2 AND code_hash IS NOT NULL`
 )
 
 type consentStatements struct{ statement }
@@ -131,6 +136,21 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 		return nil, err
 	}
 	return revoked, nil
+}
+
+// EndUserGrants implements [service.ConsentStatements].
+func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.db, func(ctx context.Context, tx queryExecutor) error {
+		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt} {
+			if _, err := tx.Update(ctx, buildStatement(stmt, projectID, userID).statement()); err != nil {
+				return err
+			}
+		}
+		var err error
+		grants, err = tx.Update(ctx, buildStatement(deleteUserRefreshGrantsStmt, projectID, userID).statement())
+		return err
+	})
+	return grants, err
 }
 
 // nonNilScopes is a scopes column's value: never NULL.

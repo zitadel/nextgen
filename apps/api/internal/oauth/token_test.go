@@ -792,21 +792,3 @@ func TestTokenRefusesTheCode(t *testing.T) {
 		})
 	}
 }
-
-// Only the token endpoint authenticates clients. The revocation endpoint is
-// not served yet: it answers as it did before, whatever secret the client
-// sends, and the client is not looked up.
-func TestRevocationIsNotServed(t *testing.T) {
-	t.Parallel()
-	mux := newMux(t, Config{Clients: failing{err: errors.New("the resolver must not be called")}, AuthRequests: &codes{}})
-	form := url.Values{"token": {"a-token"}}
-
-	right := postToken(t, mux, http.MethodPost, "/oauth/proj_123/revoke", form, "shop", clientSecret)
-	wrong := postToken(t, mux, http.MethodPost, "/oauth/proj_123/revoke", form, "shop", "wrong")
-
-	require.Equal(t, http.StatusNotFound, right.Code, right.Body.String())
-	assert.Equal(t, "server_error", decodeTokenError(t, right).Error)
-	assert.Equal(t, right.Code, wrong.Code)
-	assert.Equal(t, right.Body.String(), wrong.Body.String())
-	assert.Empty(t, wrong.Header().Get("WWW-Authenticate"))
-}

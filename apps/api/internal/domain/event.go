@@ -306,8 +306,26 @@ type EventMetadata struct {
 	// InvokedBy names what made a request.api event's request for its
 	// caller, when it was no client's own HTTP request: "mcp" for a call the
 	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.
-	InvokedBy     string                      `json:"invoked_by,omitempty"`
+	InvokedBy string `json:"invoked_by,omitempty"`
+	// MCP is the MCP client that made the tool call, on a request.api event
+	// whose InvokedBy is "mcp": what the client says it is, the protocol
+	// revision it speaks, and whether its user confirmed the call. Observed
+	// context, as Client is: the client names itself (ADR 092 §2).
+	MCP           *EventMCPMetadata           `json:"mcp,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
+}
+
+// EventMCPMetadata is events.metadata.mcp: the MCP client behind a tool call.
+type EventMCPMetadata struct {
+	// ClientName and ClientVersion are the clientInfo the client sent, as it
+	// sent them: nothing verifies them.
+	ClientName    string `json:"client_name,omitempty"`
+	ClientVersion string `json:"client_version,omitempty"`
+	// ProtocolVersion is the MCP revision the call was made in.
+	ProtocolVersion string `json:"protocol_version,omitempty"`
+	// Confirmed says the client sent the call again with its user's yes to
+	// the endpoint's question (ADR 092 §6).
+	Confirmed bool `json:"confirmed,omitempty"`
 }
 
 // EventAuthorizationMetadata is events.metadata.authorization: the path that

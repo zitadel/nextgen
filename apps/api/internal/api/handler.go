@@ -45,9 +45,11 @@ type Handler struct {
 	runtime              *service.RuntimeResolver
 	pool                 *service.DB
 
-	// platformProjectID is the configured platform.project_id pin (ADR 046 §2).
-	// Empty means the platform project is unresolved, so claim/complete rejects
-	// every session.
+	// platformProjectID is the deployment's platform project (ADR 046 §2):
+	// the reserved domain.PlatformProjectID, the only one PlatformConfig.Validate
+	// admits. Tests give it a minted id so harnesses sharing a database each own
+	// one. Empty means the deployment has none, so claim/complete rejects every
+	// session.
 	platformProjectID string
 	// platformOperatorsNamed says platform.operators names an operator (ADR
 	// 075 §4). Where it names none, the platform project's admins stand in

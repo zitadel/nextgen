@@ -1,9 +1,8 @@
-// Command launcher starts the nextgen server in the cloud's Vercel function.
+// Command launcher starts the nextgen server on Vercel's Go runtime.
 //
-// The function is a Node.js wrapper (apps/cloud/server) that runs this
-// binary as its child and forwards requests to it, so that the server's spans
-// and metrics reach Vercel (exportToWrapper). The binary itself turns the
-// environment a Vercel function receives into what the server accepts:
+// Vercel's Go framework preset runs one binary with no script in front of
+// it, so the binary itself turns the environment a Vercel function receives
+// into what the server accepts:
 //
 //   - The database (database.go). CLOUD_DATABASE_URL (pooled, through
 //     PgBouncer) and CLOUD_MIGRATOR_DATABASE_URL (direct) name PlanetScale
@@ -67,21 +66,27 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
+	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
+	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
 const (
@@ -410,6 +415,35 @@ func deployed(env string) bool {
 	return env == "production" || env == "preview"
 }
 
+// systemMemory is the memory of the machine the server runs on; a variable,
+// so tests can stand in for it.
+var systemMemory = memlimit.FromSystem
+
+// vercelDefaults sets what a Vercel deployment's server runs with by default.
+// An explicit value keeps winning.
+//
+// A Vercel function runs in a VM sized to the function's memory, with no
+// cgroup memory controller the server could read a limit from: the server
+// would then run without a Go memory limit, fall back to a fixed password
+// hashing budget, and warn about both on every start. The VM's memory is the
+// function's, so the Go memory limit is the share of it the server takes of
+// a cgroup limit (automemlimit's default ratio, 0.9). The server runs in
+// this process, whose runtime read GOMEMLIMIT when it started, so the limit
+// is set on the runtime too; the variable tells the server's own detection
+// that the limit is already chosen.
+func vercelDefaults() error {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return nil
+	}
+	total, err := systemMemory()
+	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
+		return nil
+	}
+	limit := total / 10 * 9
+	debug.SetMemoryLimit(int64(limit))
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
+}
+
 // prepareMigration is the deploy-time mode: it creates a preview's database
 // when it is missing and points the server's migrate command at the direct
 // URL of the deployment's database (deploymentDatabase). A local run migrates
@@ -726,6 +760,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")
@@ -737,33 +774,178 @@ func prepareServer(extra []string) ([]string, error) {
 		args = append(args, admin...)
 	}
 
-	if err := exportToWrapper(r.port); err != nil {
-		return nil, err
+	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
+	// the project. A deployment that names no OTLP endpoint of its own, for
+	// any signal, exports to that site's Vercel OTLP intake with that key; the
+	// key never goes to another backend, and replaces any headers meant for
+	// one. Telemetry is not worth an outage: without DD_SITE the server runs
+	// and exports nothing. A local run never exports to Datadog.
+	if deployed(r.env) && !otlpEndpointSet() {
+		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
+		site := strings.TrimSpace(os.Getenv("DD_SITE"))
+		switch {
+		case key == "":
+		case site == "":
+			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
+		default:
+			for k, v := range map[string]string{
+				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
+				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
+			} {
+				if err := os.Setenv(k, v); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
+
 	// An OTLP endpoint on the environment makes that backend the telemetry
-	// sink, for spans, metrics and logs; behind the wrapper's collector none
-	// is left to name one (exportToWrapper). The OTLP SDK reads it and
-	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials,
-	// itself, so the exporters' own endpoint stays unset; an environment
-	// without it exports nothing rather than retry localhost:4318. The batch
-	// durations are the SDK's defaults, named so the cloud's export cadence is
-	// read here rather than inherited.
-	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" {
+	// sink, for spans, metrics and logs (Datadog:
+	// https://vercel.integrations.otlp.datadoghq.eu with
+	// OTEL_EXPORTER_OTLP_HEADERS=dd-api-key=<key>). The OTLP SDK reads it and
+	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials, itself, so the
+	// exporters' own endpoint stays unset; an environment without it exports
+	// nothing rather than retry localhost:4318.
+	//
+	// The cadence is short because Vercel pauses an instance between
+	// requests: what an exporter still holds then waits for the instance's
+	// next request, and is lost if Vercel shuts the instance down instead.
+	// The server shuts its exporters down on SIGTERM, which flushes them if
+	// Vercel's grace period outlasts the shutdown.
+	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
+	// delta also loses only its own interval when an instance goes away.
+	// A signal exports when the generic endpoint or its own is set; one with
+	// neither stays off, and an exporter type set explicitly wins.
+	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
+	exporting := false
+	for _, signal := range []struct{ name, otel, batch string }{
+		{"TRACE", "TRACES", "1s"},
+		{"METRIC", "METRICS", "10s"},
+		{"LOG", "LOGS", "1s"},
+	} {
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		if !generic && !own {
+			continue
+		}
+		// On Vercel the project's log drain already carries what the
+		// server writes to stderr, which is every log record, as JSON,
+		// together with the lines only Vercel sees (its request reports,
+		// the launcher's own errors) and without the loss of an export an
+		// instance pauses in. Exporting the records over OTLP as well would
+		// send each one twice, so there only a logs endpoint of its own
+		// turns the log exporter on.
+		if signal.name == "LOG" && deployed(r.env) && !own {
+			continue
+		}
+		exporting = true
+		prefix := "NEXTGEN_INSTRUMENTATION_" + signal.name + "_EXPORTER_"
+		if err := setDefault(prefix+"TYPE", "http"); err != nil {
+			return nil, err
+		}
+		if err := setDefault(prefix+"BATCH_DURATION", signal.batch); err != nil {
+			return nil, err
+		}
+	}
+	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":                   "nextgen-cloud",
-			"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE":            "http",
-			"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION":  "5s",
-			"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE":           "http",
-			"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION": "60s",
-			"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE":              "http",
-			"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION":    "1s",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
+			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
 			}
 		}
+		// A release spans many deployments, so the version telemetry carries
+		// is the commit each was built from: the backend tells deployments
+		// apart by it and compares one with the one before (Datadog's
+		// version). The resource names the full commit besides.
+		if commit := buildCommit(); build.Stamped(commit) {
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
+				return nil, err
+			}
+		}
+		// The request and statement duration histograms are dropped while
+		// spans export: their tags are the route and the statement method,
+		// about 16 billed series each per tag set on a backend that bills per
+		// series, and the backend derives the same latency from the request
+		// and statement spans. Without spans there is nothing to replace
+		// them. The variable set, even empty, wins: empty keeps both.
+		if _, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"); !set && exportsSpans() {
+			if err := os.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", strings.Join(droppedWithSpans, ",")); err != nil {
+				return nil, err
+			}
+		}
+		// Preview and production share the service name; the environment
+		// tells them apart (Datadog's env).
+		if deployed(r.env) {
+			// Every request reaches the server through Vercel's edge, which
+			// hands the function the traceparent of the trace a Trace Drain
+			// forwards. Continuing it nests the server's spans under
+			// Vercel's (ADR 080). The edge itself continues a client's
+			// traceparent, so a client can choose the trace ID, as it can
+			// for Vercel's own spans; the sampled flag it could force costs
+			// nothing extra while the server samples every request
+			// (instrumentation.trace.fraction 1).
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
+				return nil, err
+			}
+			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
+			if !strings.Contains(attrs, "deployment.environment") {
+				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
+				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	return append(args, extra...), nil
+}
+
+// buildCommit is the commit the launcher was built from; a variable, so tests
+// can stamp one.
+var buildCommit = build.Commit
+
+// shortCommit abbreviates a commit to the 12 characters the other builds of
+// the server put in their versions.
+func shortCommit(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
+}
+
+// droppedWithSpans are the instruments a deployment that exports spans does
+// not record: the spans carry the same latency.
+var droppedWithSpans = []string{metrics.DBOperationDuration, otelogen.ServerDuration}
+
+// exportsSpans reports whether the server will export spans, as the exporter
+// type the environment ends up with says.
+func exportsSpans() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))) {
+	case "", "none", "unspecified":
+		return false
+	}
+	return true
+}
+
+// otlpEndpointSet reports whether the environment names an OTLP endpoint,
+// for every signal or for one, in OpenTelemetry's variables or the server's
+// own exporter configuration.
+func otlpEndpointSet() bool {
+	for _, key := range []string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
+	} {
+		if os.Getenv(key) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // consoleOrigins is configured, comma separated, followed by every host
@@ -897,88 +1079,4 @@ func renderConfig(s *serving) ([]byte, error) {
 		config["events"] = map[string]any{"retention": map[string]any{"trigger_secret": s.cronSecret}}
 	}
 	return yaml.Marshal(config)
-}
-
-// otlpCollectorEnv names the wrapper's OTLP collector. The cloud's server
-// service is a Node.js function (apps/cloud/server) that runs this launcher
-// as its child, because only a Node.js function can add spans to Vercel
-// Tracing and report Vercel custom metrics. The wrapper sets the variable to
-// its loopback collector.
-const otlpCollectorEnv = "CLOUD_OTLP_COLLECTOR"
-
-// otlpBackendEnv is what names an OTLP backend to the SDK's exporters: where
-// it is, for every signal or for one, and its credentials.
-var otlpBackendEnv = []string{
-	"OTEL_EXPORTER_OTLP_ENDPOINT",
-	"OTEL_EXPORTER_OTLP_HEADERS",
-	"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-	"OTEL_EXPORTER_OTLP_TRACES_HEADERS",
-	"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-	"OTEL_EXPORTER_OTLP_METRICS_HEADERS",
-	"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
-	"OTEL_EXPORTER_OTLP_LOGS_HEADERS",
-}
-
-// exportToWrapper points the server's traces and metrics at the wrapper when
-// the wrapper names its collector, and keeps the server off every other
-// interface. Vercel is the telemetry sink then, and the only one: the wrapper
-// names its collector only while the environment names no OTLP backend
-// (apps/cloud/server/sink.mjs), and prints the server's log lines as Vercel's
-// logs. The settings are set, not defaulted: they follow from how the wrapper
-// runs the server.
-//
-//   - Spans go to the wrapper's collector over OTLP/HTTP, batched for at most
-//     100ms, so a request's spans arrive soon after its response.
-//   - The server continues the incoming traceparent (ADR 080). The wrapper
-//     replaces the client's trace context with Vercel's root span for the
-//     request, and the server listens on loopback only, so no caller can
-//     reach it with a traceparent of its own.
-//   - A fraction of 0 leaves sampling to Vercel: a request is traced when
-//     Vercel's sampling rules trace it and the wrapper sends a sampled
-//     traceparent, and a root the server starts itself is dropped.
-//   - Metrics go to the same collector every 100ms, as deltas: Vercel takes
-//     single data points and aggregates them itself, so the wrapper needs
-//     what happened since the last export, not a running total. The interval
-//     is short because the wrapper can only send from a request: what an
-//     instance exports after its last request waits until it serves again,
-//     and is lost if it never does. At 10s, a quarter of the sessions a burst
-//     of requests created never showed up.
-//   - What names an OTLP backend is cleared, so nothing is exported a second
-//     time, and so the exports to the wrapper stay where it serves them: an
-//     exporter given only a host takes its path from
-//     OTEL_EXPORTER_OTLP_ENDPOINT, and beside Grafana Cloud's /otlp every
-//     export went to /otlp/v1/…, which the collector answers with 404.
-func exportToWrapper(port string) error {
-	collector := os.Getenv(otlpCollectorEnv)
-	if collector == "" {
-		return nil
-	}
-	host, _, err := net.SplitHostPort(collector)
-	if err != nil || host != "127.0.0.1" {
-		return fmt.Errorf("%s must be 127.0.0.1:<port>, the wrapper's loopback collector, got %q", otlpCollectorEnv, collector)
-	}
-	for _, key := range otlpBackendEnv {
-		if err := os.Unsetenv(key); err != nil {
-			return err
-		}
-	}
-	for key, value := range map[string]string{
-		"NEXTGEN_SERVER_ADDRESS":                                 "127.0.0.1:" + port,
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE":            "http",
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT":        collector,
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE":        "true",
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION":  "100ms",
-		"NEXTGEN_INSTRUMENTATION_TRACE_FRACTION":                 "0",
-		"NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS":       "true",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE":           "http",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT":       collector,
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE":       "true",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION": "100ms",
-		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE":      "delta",
-	} {
-		if err := os.Setenv(key, value); err != nil {
-			return err
-		}
-	}
-	return nil
 }
