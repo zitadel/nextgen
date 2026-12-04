@@ -199,10 +199,24 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	if err := locker.SessionLock(ctx, conn); err != nil {
 		return err
 	}
+	// The pool sets this timeout on every new connection, but connections
+	// opened by older deployments do not have it, and an open transaction
+	// there holds a table version that a schema change waits out. On the
+	// role it reaches every new session. Best effort: it needs a privileged
+	// user.
+	if _, err := conn.ExecContext(ctx, "ALTER ROLE current_user SET idle_in_transaction_session_timeout = '30s'"); err != nil {
+		slog.WarnContext(ctx, "set idle transaction timeout on the migration role", "error", err)
+	}
 	stopRenewing := renewCockroachLock(ctx, db)
 	baselineErr := applyCockroachBaseline(ctx, db, conn)
 	stopRenewing()
 	unlockErr := locker.SessionUnlock(context.WithoutCancel(ctx), conn)
+	if unlockErr != nil {
+		// A hung step cancels conn's session; release through the pool.
+		if _, err := db.ExecContext(context.WithoutCancel(ctx), "DELETE FROM "+cockroachLockTable+" WHERE id = $1", migrationLockID); err == nil {
+			unlockErr = nil
+		}
+	}
 	if err := errors.Join(baselineErr, unlockErr); err != nil {
 		return err
 	}
@@ -250,7 +264,7 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		}
 		if versions > 0 && placed {
 			if regional {
-				return applyCockroachRegionalSteps(ctx, conn, false)
+				return applyCockroachRegionalSteps(ctx, db, conn, false)
 			}
 			return nil
 		}
@@ -320,7 +334,7 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		if err := recordRegionalBaseline(ctx, conn, baseline); err != nil {
 			return err
 		}
-		return applyCockroachRegionalSteps(ctx, conn, true)
+		return applyCockroachRegionalSteps(ctx, db, conn, true)
 	}
 	return nil
 }
@@ -333,9 +347,13 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 // table first; it stays unlocked (the lock only speeds up changefeeds) so a
 // step pays one schema change fewer, each waiting for every connection to
 // drop the old version.
+// cockroachRegionalSteps set a table's locality, ahead of what the baseline
+// says, on a preview whose schema already exists. A step reads the table's
+// state first and changes only what differs, so it never unlocks a table
+// that is not locked: on the Cloud cluster one such unlock sat 38 minutes in
+// its commit.
 var cockroachRegionalSteps = []struct {
-	name  string
-	stmts []string
+	name, table, locality string
 }{
 	// Authorization is read on every request by columns that do not hold the
 	// row's region: a team's assignments, a project's tuplesets, the edges
@@ -345,35 +363,27 @@ var cockroachRegionalSteps = []struct {
 	// rarely and wait out the commit (about half a second). They link user
 	// ids to teams and grants, so they are personal data copied to every
 	// region: a residency-strict project needs them regional (POC only).
-	{"global authz_assignments", []string{
-		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = false)",
-		"ALTER TABLE " + SchemaName + ".authz_assignments SET LOCALITY GLOBAL",
-	}},
-	{"global authz_membership_edges", []string{
-		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = false)",
-		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET LOCALITY GLOBAL",
-	}},
+	{"global authz_assignments", "authz_assignments", "GLOBAL"},
+	{"global authz_membership_edges", "authz_membership_edges", "GLOBAL"},
 	// resource_scope_index first went GLOBAL with them, but every new
 	// session and user writes a row there, and a GLOBAL write waits out the
 	// commit (create session went from 0.2 s to 0.6 s). Its reads name the
 	// resource, whose id holds the region, so it stays regional; this step
 	// takes back the GLOBAL step a preview already ran, and changes nothing
 	// on a fresh baseline.
-	{"regional resource_scope_index", []string{
-		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = false)",
-		"ALTER TABLE " + SchemaName + ".resource_scope_index SET LOCALITY REGIONAL BY ROW AS home_region",
-	}},
+	{"regional resource_scope_index", "resource_scope_index", "REGIONAL BY ROW AS home_region"},
 }
 
 // cockroachStepTimeout bounds one statement of a regional step.
-const cockroachStepTimeout = 5 * time.Minute
+var cockroachStepTimeout = 5 * time.Minute
 
 const cockroachStepsTable = "public.zitadel_nextgen_regional_steps"
 
 // applyCockroachRegionalSteps runs the steps the schema has not seen. fresh
 // says the baseline was just applied, so steps recorded for a schema it
-// replaced run again.
-func applyCockroachRegionalSteps(ctx context.Context, conn *sql.Conn, fresh bool) error {
+// replaced run again. db is the pool conn came from, used to look at and
+// cancel conn's session when a statement hangs.
+func applyCockroachRegionalSteps(ctx context.Context, db *sql.DB, conn *sql.Conn, fresh bool) error {
 	if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachStepsTable+" (name STRING PRIMARY KEY)"); err != nil {
 		return fmt.Errorf("create regional steps table: %w", err)
 	}
@@ -390,28 +400,112 @@ func applyCockroachRegionalSteps(ctx context.Context, conn *sql.Conn, fresh bool
 		if done {
 			continue
 		}
-		// The time is logged per statement: a schema change waits for every
-		// connection to drop the old table version, which a round trip to the
-		// primary does not explain.
-		for _, stmt := range step.stmts {
-			// On the Cloud cluster an unlock from the build once sat in an
-			// open transaction for 38 minutes while the same change from a
-			// console session took 200 ms. Fail the build instead of
-			// hanging it: the step is not recorded and runs again next time.
-			start := time.Now()
-			stmtCtx, cancel := context.WithTimeout(ctx, cockroachStepTimeout)
-			_, err := conn.ExecContext(stmtCtx, stmt)
-			cancel()
-			if err != nil {
-				return fmt.Errorf("regional step %q after %s: %w", step.name, time.Since(start).Round(time.Second), err)
+		table := SchemaName + "." + step.table
+		var locked, placed bool
+		if err := conn.QueryRowContext(ctx,
+			"SELECT create_statement LIKE '%schema_locked = true%', create_statement LIKE $1 FROM [SHOW CREATE TABLE "+table+"]",
+			"%LOCALITY "+step.locality+";",
+		).Scan(&locked, &placed); err != nil {
+			return fmt.Errorf("read state of %s: %w", table, err)
+		}
+		var stmts []string
+		if !placed {
+			if locked {
+				stmts = append(stmts, "ALTER TABLE "+table+" SET (schema_locked = false)")
 			}
-			slog.InfoContext(ctx, "cockroach regional step", "step", step.name, "statement", stmt, "duration", time.Since(start))
+			stmts = append(stmts, "ALTER TABLE "+table+" SET LOCALITY "+step.locality)
+		}
+		for _, stmt := range stmts {
+			if err := execCockroachStep(ctx, db, conn, stmt); err != nil {
+				return fmt.Errorf("regional step %q: %w", step.name, err)
+			}
 		}
 		if _, err := conn.ExecContext(ctx, "INSERT INTO "+cockroachStepsTable+" (name) VALUES ($1)", step.name); err != nil {
 			return fmt.Errorf("record regional step %q: %w", step.name, err)
 		}
 	}
 	return nil
+}
+
+// execCockroachStep runs one schema change on conn and logs how long it
+// took. A statement that runs past cockroachStepTimeout is looked at from
+// another connection, its session, transaction, the table's leases and
+// jobs go to the log, and the session is cancelled, so the build fails with
+// the evidence instead of hanging. The step is not recorded and runs again
+// on the next deploy.
+func execCockroachStep(ctx context.Context, db *sql.DB, conn *sql.Conn, stmt string) error {
+	var sessionID string
+	if err := conn.QueryRowContext(ctx, "SHOW session_id").Scan(&sessionID); err != nil {
+		return fmt.Errorf("read session id: %w", err)
+	}
+	start := time.Now()
+	done := make(chan error, 1)
+	go func() {
+		_, err := conn.ExecContext(ctx, stmt)
+		done <- err
+	}()
+	timer := time.NewTimer(cockroachStepTimeout)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("%s after %s: %w", stmt, time.Since(start).Round(time.Second), err)
+		}
+		slog.InfoContext(ctx, "cockroach regional step", "statement", stmt, "duration", time.Since(start))
+		return nil
+	case <-timer.C:
+	}
+	logCockroachHang(ctx, db, sessionID, stmt)
+	if _, err := db.ExecContext(ctx, "CANCEL SESSION IF EXISTS $1", sessionID); err != nil {
+		slog.WarnContext(ctx, "cancel hung cockroach session", "session", sessionID, "error", err)
+	}
+	err := <-done
+	return fmt.Errorf("%s hung for %s and was cancelled: %w", stmt, time.Since(start).Round(time.Second), err)
+}
+
+// logCockroachHang logs what a hung schema change could be waiting on. Each
+// query is best effort: an error is logged in its place.
+func logCockroachHang(ctx context.Context, db *sql.DB, sessionID, stmt string) {
+	queries := []struct{ what, query string }{
+		{"session", "SELECT s.node_id, s.status, s.kv_txn, t.start, t.num_stmts, t.num_retries, t.num_auto_retries, t.last_auto_retry_reason " +
+			"FROM crdb_internal.cluster_sessions s LEFT JOIN crdb_internal.cluster_transactions t ON t.session_id = s.session_id WHERE s.session_id = $1"},
+		{"leases", "SELECT l.desc_id, l.version, l.sql_instance_id, i.locality::STRING, crdb_internal.sql_liveness_is_alive(l.session_id) " +
+			"FROM system.lease l LEFT JOIN system.sql_instances i ON i.id = l.sql_instance_id " +
+			"WHERE l.desc_id IN (SELECT table_id FROM crdb_internal.tables WHERE database_name = current_database() AND schema_name = '" + SchemaName + "') " +
+			"AND l.version < (SELECT version FROM crdb_internal.tables WHERE table_id = l.desc_id)"},
+		{"open transactions", "SELECT node_id, session_id, start, application_name, num_stmts, txn_string FROM crdb_internal.cluster_transactions WHERE start < now() - '1 minute'::INTERVAL"},
+		{"jobs", "SELECT job_id, job_type, status, running_status, description FROM crdb_internal.jobs WHERE status NOT IN ('succeeded', 'failed', 'canceled') AND job_type IN ('SCHEMA CHANGE', 'NEW SCHEMA CHANGE')"},
+	}
+	for _, q := range queries {
+		var rows *sql.Rows
+		var err error
+		if strings.Contains(q.query, "$1") {
+			rows, err = db.QueryContext(ctx, q.query, sessionID)
+		} else {
+			rows, err = db.QueryContext(ctx, q.query)
+		}
+		if err != nil {
+			slog.WarnContext(ctx, "cockroach hang diagnostics", "statement", stmt, "what", q.what, "error", err)
+			continue
+		}
+		cols, _ := rows.Columns()
+		for rows.Next() {
+			vals := make([]any, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				break
+			}
+			attrs := []any{"statement", stmt, "what", q.what}
+			for i, c := range cols {
+				attrs = append(attrs, c, fmt.Sprint(vals[i]))
+			}
+			slog.WarnContext(ctx, "cockroach hang diagnostics", attrs...)
+		}
+		_ = rows.Close()
+	}
 }
 
 // splitSQL splits a pg_dump style script into statements. Statements end with
