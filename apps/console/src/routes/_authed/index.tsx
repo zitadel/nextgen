@@ -30,7 +30,11 @@ import { formatDate } from "@/lib/date";
  */
 export const Route = createFileRoute("/_authed/")({
   // First: the project's own page, in the slot Projects holds above it.
-  staticData: { scope: "project", nav: { label: "Overview", order: 1, icon: LayoutGrid } },
+  staticData: {
+    view: "none",
+    scope: "project",
+    nav: { label: "Overview", order: 1, icon: LayoutGrid },
+  },
   loaderDeps: projectScopeDeps,
   loader: ({ deps }) => loadProjectOverview(requireProjectScope(deps.project)),
   component: OverviewScreen,

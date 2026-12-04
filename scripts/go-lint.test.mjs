@@ -40,7 +40,6 @@ test("every analyzer pass carries the tags the script is given", async () => {
   expect(passes).toEqual([
     "-tags=noconsole",
     "-tags=noconsole,postgres_integration",
-    "-tags=noconsole,spanner_integration",
     "-tags=noconsole,sqlite_integration",
   ]);
 });

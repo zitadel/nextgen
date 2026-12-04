@@ -104,10 +104,23 @@ func snapshotDialects() map[string]DialectDecoder {
 	return out
 }
 
+// retiredDialects are dialects the server once took and no longer does.
+// Their keys stay bound to the environment, so a deployment that still names
+// one fails at startup with ErrUnsupportedDialect instead of falling back to
+// the default dialect.
+var retiredDialects = []string{"spanner"}
+
+// DialectKeysForEnv returns the keys under database that the environment can
+// set: every registered dialect, and every retired one so it is refused.
 func DialectKeysForEnv() []string {
 	dialectRegistryMu.RLock()
 	defer dialectRegistryMu.RUnlock()
 
-	keys := maps.Keys(dialectRegistry)
-	return slices.Collect(keys)
+	keys := slices.Collect(maps.Keys(dialectRegistry))
+	for _, name := range retiredDialects {
+		if _, ok := dialectRegistry[name]; !ok {
+			keys = append(keys, name)
+		}
+	}
+	return keys
 }

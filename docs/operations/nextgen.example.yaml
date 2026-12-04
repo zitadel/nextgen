@@ -44,8 +44,13 @@ server:
 #   sqlite: ./nextgen-data/zitadel.db
 #   # or:
 #   # postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
-#   # or:
-#   # spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
+
+# console:
+#   analytics:
+#     # Lets the console send its page views to Zitadel's product analytics
+#     # (env: NEXTGEN_CONSOLE_ANALYTICS_ENABLED). Off, the console sends
+#     # nothing and stores no ID.
+#     enabled: true
 
 password_hasher:
   # Algorithm used to hash new passwords/secrets. Defaults to argon2id

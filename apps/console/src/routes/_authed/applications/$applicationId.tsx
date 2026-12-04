@@ -28,7 +28,7 @@ import { formatDate } from "@/lib/date";
  * Read-only: an application is written from the CLI or a release.
  */
 export const Route = createFileRoute("/_authed/applications/$applicationId")({
-  staticData: { scope: "project", resource: "application" },
+  staticData: { view: "details", scope: "project", resource: "application" },
   loaderDeps: projectScopeDeps,
   loader: ({ params, deps }) =>
     // Scoped to the selected project: an id of another project reads as not

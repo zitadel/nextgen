@@ -27,6 +27,7 @@ import { handOverInvitationToken, INVITATION_ACCEPT_PATH } from "@/features/invi
  * back here from `/login`.
  */
 export const Route = createFileRoute("/invitations/accept")({
+  staticData: { view: "none" },
   loader: async (): Promise<{ account: string; state: InvitationPageState }> => {
     const session = await fetchSession();
     // `fetchSession` only resolves a session that has a user.
