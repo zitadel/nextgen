@@ -303,12 +303,16 @@ database, reads AES master keys.
    `master-key-2026-12`.
 2. Add it with `use_for_encryption: true`, keep the RSA key as decrypt-only, and restart. The startup warning about an
    RSA encryption key goes away.
-3. The background re-wrap moves every project KEK from `RSA-OAEP-256` to `A256KW` (step 3 above). It runs after the
-   server starts and does not stop the server when it fails, so wait for `master key migration done` in the logs, with no
-   `error during master key migration` after it, before going on.
+3. The background re-wrap moves every project KEK from `RSA-OAEP-256` to `A256KW` (step 3 above). It runs once when a
+   server starts, does not stop the server when it fails, and its `master key migration done` line covers only the
+   server that logged it: a server still encrypting with RSA can create an RSA-wrapped KEK after that scan. So wait
+   until every server of the deployment runs with the AES key for encryption, start one of them once more, and go on
+   only when that start logs `master key migration done rewrapped=0` with no `error during master key migration`.
+   With no RSA writer left, nothing can be wrapped with RSA after that scan.
 4. Remove the RSA key from the server's configuration.
-5. Keep the RSA key itself, offline, until every database backup taken before step 3 has expired: restoring such a backup
-   needs it, and without it the backup cannot be decrypted. Then destroy it and every copy (password manager, CI secrets,
+5. Keep the RSA key itself, offline, until every database backup taken before the re-wrap finished (step 3) has expired:
+   a backup taken during the re-wrap can hold both RSA- and AES-wrapped keys, restoring it needs the RSA key, and without
+   it the backup cannot be decrypted. Then destroy it and every copy (password manager, CI secrets,
    files). Those older backups stay exposed to "harvest now, decrypt later" until they expire; nothing written after
    the rotation is.
 
