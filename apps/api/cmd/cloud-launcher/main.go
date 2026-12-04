@@ -66,10 +66,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -423,16 +425,21 @@ var systemMemory = memlimit.FromSystem
 // would then run without a Go memory limit, fall back to a fixed password
 // hashing budget, and warn about both on every start. The VM's memory is the
 // function's, so the Go memory limit is the share of it the server takes of
-// a cgroup limit (automemlimit's default ratio, 0.9).
+// a cgroup limit (automemlimit's default ratio, 0.9). The server runs in
+// this process, whose runtime read GOMEMLIMIT when it started, so the limit
+// is set on the runtime too; the variable tells the server's own detection
+// that the limit is already chosen.
 func vercelDefaults() error {
 	if os.Getenv("GOMEMLIMIT") != "" {
 		return nil
 	}
 	total, err := systemMemory()
-	if err != nil || total == 0 {
+	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
 		return nil
 	}
-	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(total/10*9, 10))
+	limit := total / 10 * 9
+	debug.SetMemoryLimit(int64(limit))
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
 }
 
 // prepareMigration is the deploy-time mode: it creates a preview's database

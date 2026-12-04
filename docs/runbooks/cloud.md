@@ -743,7 +743,7 @@ the root admin.
   built from, as the server's spans carry it.
 
 - **Memory:** a Vercel function's VM has no cgroup memory limit the server
-  could read, so the launcher sets `GOMEMLIMIT` to 90% of the VM's memory,
+  could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,
   which is the function's; the password hashing budget follows from it.
   The server's start logs it as `Go memory limit set`. A `GOMEMLIMIT` on
   the project wins.

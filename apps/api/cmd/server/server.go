@@ -1626,8 +1626,11 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider)
 	// The OpenTelemetry SDK reports what fails in it, an export that timed
 	// out above all, through its global error handler, which by default
 	// writes through the standard library's logger and so lands at Info.
-	// Telemetry that is lost is worth a warning.
+	// Telemetry that is lost is worth a warning. It goes to stderr alone: a
+	// failing log export would otherwise get a record of its own failure to
+	// export, and fail again.
+	telemetryLogger := zlog.NewLogger(zlog.NewHandler(cfg.Level, cfg.Streams, stdErrHandler), instr.ServiceName, instr.ServiceVersion)
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		slog.Warn("telemetry error", slogctx.Err(err))
+		telemetryLogger.Warn("telemetry error", slogctx.Err(err))
 	}))
 }
