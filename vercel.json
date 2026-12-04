@@ -12,7 +12,7 @@
         }
       }
     },
-    "server-fra1": {
+    "server-fra": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -23,7 +23,7 @@
         }
       }
     },
-    "server-lhr1": {
+    "server-lhr": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -34,7 +34,7 @@
         }
       }
     },
-    "server-iad1": {
+    "server-iad": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -45,7 +45,7 @@
         }
       }
     },
-    "server-cle1": {
+    "server-cle": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -56,7 +56,7 @@
         }
       }
     },
-    "server-sin1": {
+    "server-sin": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -245,7 +245,7 @@
         }
       ],
       "destination": {
-        "service": "server-fra1"
+        "service": "server-fra"
       }
     },
     {
@@ -258,7 +258,7 @@
         }
       ],
       "destination": {
-        "service": "server-lhr1"
+        "service": "server-lhr"
       }
     },
     {
@@ -271,7 +271,7 @@
         }
       ],
       "destination": {
-        "service": "server-lhr1"
+        "service": "server-lhr"
       }
     },
     {
@@ -284,7 +284,7 @@
         }
       ],
       "destination": {
-        "service": "server-iad1"
+        "service": "server-iad"
       }
     },
     {
@@ -297,7 +297,7 @@
         }
       ],
       "destination": {
-        "service": "server-cle1"
+        "service": "server-cle"
       }
     },
     {
@@ -310,7 +310,7 @@
         }
       ],
       "destination": {
-        "service": "server-cle1"
+        "service": "server-cle"
       }
     },
     {
@@ -323,7 +323,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
@@ -336,7 +336,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
@@ -349,7 +349,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
@@ -362,7 +362,7 @@
         }
       ],
       "destination": {
-        "service": "server-fra1"
+        "service": "server-fra"
       }
     },
     {
@@ -375,7 +375,7 @@
         }
       ],
       "destination": {
-        "service": "server-lhr1"
+        "service": "server-lhr"
       }
     },
     {
@@ -388,7 +388,7 @@
         }
       ],
       "destination": {
-        "service": "server-lhr1"
+        "service": "server-lhr"
       }
     },
     {
@@ -401,7 +401,7 @@
         }
       ],
       "destination": {
-        "service": "server-iad1"
+        "service": "server-iad"
       }
     },
     {
@@ -414,7 +414,7 @@
         }
       ],
       "destination": {
-        "service": "server-cle1"
+        "service": "server-cle"
       }
     },
     {
@@ -427,7 +427,7 @@
         }
       ],
       "destination": {
-        "service": "server-cle1"
+        "service": "server-cle"
       }
     },
     {
@@ -440,7 +440,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
@@ -453,7 +453,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
@@ -466,7 +466,7 @@
         }
       ],
       "destination": {
-        "service": "server-sin1"
+        "service": "server-sin"
       }
     },
     {
