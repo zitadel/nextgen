@@ -44,6 +44,37 @@ function decodeJwtPayload(token: string): { sub: string } {
   };
 }
 
+/**
+ * A hold the mock awaits before it answers, which records when the mock starts waiting on it.
+ * Once `entered()` is true and the hold is not released, the request cannot have been answered.
+ */
+type Hold = {
+  readonly released: Promise<void>;
+  readonly entered: () => boolean;
+  readonly release: () => void;
+};
+
+/**
+ * Creates a {@link Hold}.
+ *
+ * @returns The hold to pass to one of the mock's delay switches.
+ */
+function hold(): Hold {
+  let release = () => {};
+  let entered = false;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const released = {
+    // biome-ignore lint/suspicious/noThenProperty: the mock awaits this thenable, so the call marks entry.
+    then: (...args: Parameters<Promise<void>["then"]>) => {
+      entered = true;
+      return gate.then(...args);
+    },
+  } as unknown as Promise<void>;
+  return { released, entered: () => entered, release: () => release() };
+}
+
 const server = setupServer();
 let mock: MockHandle = setupMockHandlers();
 
@@ -108,23 +139,20 @@ describe("setupMockHandlers", () => {
   });
 
   test("a delayed flow start is captured and answers once released", async () => {
-    const releases: Array<() => void> = [];
-    mock.delayNextFlowStartUntil(
-      new Promise<void>((resolve) => {
-        releases.push(resolve);
-      }),
-    );
+    const gate = hold();
+    mock.delayNextFlowStartUntil(gate.released);
 
-    const held = createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-    await vi.waitFor(() =>
-      expect(mock.getCaptured().some((r) => r.kind === "createFlow")).toBe(true),
-    );
-    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => {
-      release();
+    let answered = false;
+    const held = createFlow(client, { purpose: "login", project_id: PROJECT_ID }).then((flow) => {
+      answered = true;
+      return flow;
     });
+    await vi.waitFor(() => expect(gate.entered()).toBe(true));
+    const settled = answered;
+    gate.release();
 
-    expect(settled).toBe("waiting");
+    expect(mock.getCaptured().some((r) => r.kind === "createFlow")).toBe(true);
+    expect(settled).toBe(false);
     expect((await held).step.name).toBe("identifier");
   });
 
@@ -1612,20 +1640,19 @@ describe("a seeded session", () => {
 
   test("holds one read until released, then answers the session", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
-    const releases: Array<() => void> = [];
-    mock.delayNextSessionReadUntil(
-      new Promise<void>((resolve) => {
-        releases.push(resolve);
-      }),
-    );
+    const gate = hold();
+    mock.delayNextSessionReadUntil(gate.released);
 
-    const held = fetch("http://localhost/api/v1/sessions/me");
-    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => {
-      release();
+    let answered = false;
+    const held = fetch("http://localhost/api/v1/sessions/me").then((response) => {
+      answered = true;
+      return response;
     });
+    await vi.waitFor(() => expect(gate.entered()).toBe(true));
+    const settled = answered;
+    gate.release();
 
-    expect(settled).toBe("waiting");
+    expect(settled).toBe(false);
     expect((await held).status).toBe(200);
   });
 
@@ -1735,23 +1762,22 @@ describe("a seeded session", () => {
   test("holds one sign-out until released, then signs out", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     const token = await csrfToken();
-    const releases: Array<() => void> = [];
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) => {
-        releases.push(resolve);
-      }),
-    );
+    const gate = hold();
+    mock.delayNextSignOutUntil(gate.released);
 
+    let answered = false;
     const held = fetch("http://localhost/api/v1/sessions/me", {
       method: "DELETE",
       headers: { "x-zitadel-csrf": token },
+    }).then((response) => {
+      answered = true;
+      return response;
     });
-    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => {
-      release();
-    });
+    await vi.waitFor(() => expect(gate.entered()).toBe(true));
+    const settled = answered;
+    gate.release();
 
-    expect(settled).toBe("waiting");
+    expect(settled).toBe(false);
     expect((await held).status).toBe(204);
   });
 
