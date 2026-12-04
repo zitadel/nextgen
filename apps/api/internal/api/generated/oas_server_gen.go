@@ -1839,6 +1839,34 @@ type Handler interface {
 	//
 	// DELETE /sessions/{session_id}
 	RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error)
+	// RevokeUserConsents implements revokeUserConsents operation.
+	//
+	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
+	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
+	// holds for them, including the project's own clients that never asked for consent, and every
+	// authorization code not redeemed yet.
+	//
+	// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
+	// all, so this is how an administrator stops an agent or app connected to an account they fear is
+	// compromised, without deactivating the user or setting their password. An access token issued with a
+	// refresh token is refused from its next call; one issued without stays valid until it expires, within
+	// minutes. The user's sessions and personal access tokens are not touched.
+	//
+	// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+	// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+	// deleted).
+	//
+	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
+	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
+	// every other project, at least each role the user holds there, and be a platform operator when the
+	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
+	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
+	// (reason `operators_only`).
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /users/{user_id}/consents
+	RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error)
 	// RollbackDeployment implements rollbackDeployment operation.
 	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the

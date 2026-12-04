@@ -625,6 +625,77 @@
         }
       }
     },
+    "/users/{user_id}/consents": {
+      "delete": {
+        "operationId": "revokeUserConsents",
+        "x-zitadel-destructive": true,
+        "summary": "Revoke all of a user's consents",
+        "description": "Disconnects every app of a user at once, as `revokeMyConsents`\n(`DELETE /users/me/consents`) does for the signed-in user: revokes all of\nthe user's consents and ends every refresh token any client holds for\nthem, including the project's own clients that never asked for consent,\nand every authorization code not redeemed yet.\n\nA refresh token outlives the session it was issued in, for up to 30 days\nwithout use and 90 days in all, so this is how an administrator stops an\nagent or app connected to an account they fear is compromised, without\ndeactivating the user or setting their password. An access token issued\nwith a refresh token is refused from its next call; one issued without\nstays valid until it expires, within minutes. The user's sessions and\npersonal access tokens are not touched.\n\nOne `auth.token.revoked` event records every call, with `reason`\n`admin_revoked` and the `count` of refresh tokens that ended, absent\nwhen none did (consents and unredeemed codes may still have been\ndeleted).\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nwhoever may set the user's password (`setUserPassword`). An admin of the\nuser's project; for a user of the deployment's platform project the\ncaller must also hold, on every other project, at least each role the\nuser holds there, and be a platform operator when the user is one, or\nanswers `403 user.permission_denied` with `details.details.reason`\n`target_holds_more`. On the reserved platform project only an operator\nmay call it for another user (reason `operators_only`).\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every consent was revoked and every refresh token ended."
+          },
+          "401": {
+            "description": "Client was not authorized or the session is anonymous.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Client does not have the permissions to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user was found for the provided user ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on the server. This was not your fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeUserConsents-error-response"
+          }
+        }
+      }
+    },
     "/users/{user_id}/identity_links": {
       "get": {
         "operationId": "listUserIdentityLinks",
@@ -26449,14 +26520,17 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
-              "password_set"
+              "password_set",
+              "apps_disconnected",
+              "admin_revoked",
+              "client_revoked"
             ],
-            "description": "Why the tokens ended, for personal access tokens a password set ended. No other event has it."
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `admin_revoked`: an administrator\ndisconnected every app of the person (`revokeUserConsents`).\n`client_revoked`: the client revoked its refresh token at the\nrevocation endpoint (RFC 7009), which ended its grant. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -31285,6 +31359,87 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.permission_denied": {
+                "$ref": "#/components/examples/user-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "revokeUserConsents-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               },
               "user.invalid": {
                 "$ref": "#/components/examples/user-invalid"

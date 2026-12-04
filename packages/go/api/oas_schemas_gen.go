@@ -11031,10 +11031,14 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
 // When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so.
+// them and says so. When a refresh grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
-	// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+	// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+	// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+	// Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -11072,17 +11076,27 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 	s.Count = val
 }
 
-// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
+// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `admin_revoked`: an
+// administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
+// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
+// Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
-	AuthTokenRevokedPayloadReasonPasswordSet AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
+	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
+	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
 func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason {
 	return []AuthTokenRevokedPayloadReason{
 		AuthTokenRevokedPayloadReasonPasswordSet,
+		AuthTokenRevokedPayloadReasonAppsDisconnected,
+		AuthTokenRevokedPayloadReasonAdminRevoked,
+		AuthTokenRevokedPayloadReasonClientRevoked,
 	}
 }
 
@@ -11090,6 +11104,12 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11101,6 +11121,15 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 	switch AuthTokenRevokedPayloadReason(data) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
+		return nil
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		*s = AuthTokenRevokedPayloadReasonAdminRevoked
+		return nil
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		*s = AuthTokenRevokedPayloadReasonClientRevoked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111243,6 +111272,320 @@ func (*RevokeSessionNoContent) revokeSessionRes() {}
 type RevokeSessionUnauthorized ErrorDetails
 
 func (*RevokeSessionUnauthorized) revokeSessionRes() {}
+
+// RevokeUserConsentsErrorResponse represents sum type.
+type RevokeUserConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 RevokeUserConsentsErrorResponseType
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	Unavailable          Unavailable
+	UserInvalid          UserInvalid
+	UserNotFound         UserNotFound
+	UserPermissionDenied UserPermissionDenied
+}
+
+// RevokeUserConsentsErrorResponseType is oneOf type of RevokeUserConsentsErrorResponse.
+type RevokeUserConsentsErrorResponseType string
+
+// Possible values for RevokeUserConsentsErrorResponseType.
+const (
+	AuthUnauthorizedRevokeUserConsentsErrorResponse     RevokeUserConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "evt.invalid"
+	InternalRevokeUserConsentsErrorResponse             RevokeUserConsentsErrorResponseType = "internal"
+	NotImplementedRevokeUserConsentsErrorResponse       RevokeUserConsentsErrorResponseType = "not_implemented"
+	ReqInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "req.invalid"
+	UnavailableRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "unavailable"
+	UserInvalidRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "user.invalid"
+	UserNotFoundRevokeUserConsentsErrorResponse         RevokeUserConsentsErrorResponseType = "user.not_found"
+	UserPermissionDeniedRevokeUserConsentsErrorResponse RevokeUserConsentsErrorResponseType = "user.permission_denied"
+)
+
+// IsAuthUnauthorized reports whether RevokeUserConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeUserConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeUserConsentsErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeUserConsentsErrorResponse is EvtInvalid.
+func (s RevokeUserConsentsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsInternal reports whether RevokeUserConsentsErrorResponse is Internal.
+func (s RevokeUserConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeUserConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeUserConsentsErrorResponse is NotImplemented.
+func (s RevokeUserConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeUserConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeUserConsentsErrorResponse is ReqInvalid.
+func (s RevokeUserConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsUnavailable reports whether RevokeUserConsentsErrorResponse is Unavailable.
+func (s RevokeUserConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeUserConsentsErrorResponse
+}
+
+// IsUserInvalid reports whether RevokeUserConsentsErrorResponse is UserInvalid.
+func (s RevokeUserConsentsErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidRevokeUserConsentsErrorResponse
+}
+
+// IsUserNotFound reports whether RevokeUserConsentsErrorResponse is UserNotFound.
+func (s RevokeUserConsentsErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundRevokeUserConsentsErrorResponse
+}
+
+// IsUserPermissionDenied reports whether RevokeUserConsentsErrorResponse is UserPermissionDenied.
+func (s RevokeUserConsentsErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedRevokeUserConsentsErrorResponse
+}
+
+// SetAuthUnauthorized sets RevokeUserConsentsErrorResponse to AuthUnauthorized.
+func (s *RevokeUserConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeUserConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeUserConsentsErrorResponse is AuthUnauthorized.
+func (s RevokeUserConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeUserConsentsErrorResponse(v AuthUnauthorized) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeUserConsentsErrorResponse to EvtInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeUserConsentsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeUserConsentsErrorResponse is EvtInvalid.
+func (s RevokeUserConsentsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeUserConsentsErrorResponse(v EvtInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeUserConsentsErrorResponse to Internal.
+func (s *RevokeUserConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeUserConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeUserConsentsErrorResponse is Internal.
+func (s RevokeUserConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from Internal.
+func NewInternalRevokeUserConsentsErrorResponse(v Internal) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeUserConsentsErrorResponse to NotImplemented.
+func (s *RevokeUserConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeUserConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeUserConsentsErrorResponse is NotImplemented.
+func (s RevokeUserConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from NotImplemented.
+func NewNotImplementedRevokeUserConsentsErrorResponse(v NotImplemented) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeUserConsentsErrorResponse to ReqInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeUserConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeUserConsentsErrorResponse is ReqInvalid.
+func (s RevokeUserConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeUserConsentsErrorResponse(v ReqInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets RevokeUserConsentsErrorResponse to Unavailable.
+func (s *RevokeUserConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeUserConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeUserConsentsErrorResponse is Unavailable.
+func (s RevokeUserConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from Unavailable.
+func NewUnavailableRevokeUserConsentsErrorResponse(v Unavailable) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserInvalid sets RevokeUserConsentsErrorResponse to UserInvalid.
+func (s *RevokeUserConsentsErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidRevokeUserConsentsErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if RevokeUserConsentsErrorResponse is UserInvalid.
+func (s RevokeUserConsentsErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserInvalid.
+func NewUserInvalidRevokeUserConsentsErrorResponse(v UserInvalid) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserNotFound sets RevokeUserConsentsErrorResponse to UserNotFound.
+func (s *RevokeUserConsentsErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundRevokeUserConsentsErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if RevokeUserConsentsErrorResponse is UserNotFound.
+func (s RevokeUserConsentsErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserNotFound.
+func NewUserNotFoundRevokeUserConsentsErrorResponse(v UserNotFound) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPermissionDenied sets RevokeUserConsentsErrorResponse to UserPermissionDenied.
+func (s *RevokeUserConsentsErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedRevokeUserConsentsErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if RevokeUserConsentsErrorResponse is UserPermissionDenied.
+func (s RevokeUserConsentsErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedRevokeUserConsentsErrorResponse(v UserPermissionDenied) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// RevokeUserConsentsErrorResponseStatusCode wraps RevokeUserConsentsErrorResponse with StatusCode.
+type RevokeUserConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeUserConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeUserConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeUserConsentsErrorResponseStatusCode) GetResponse() RevokeUserConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeUserConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeUserConsentsErrorResponseStatusCode) SetResponse(val RevokeUserConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsForbidden ErrorDetails
+
+func (*RevokeUserConsentsForbidden) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsInternalServerError ErrorDetails
+
+func (*RevokeUserConsentsInternalServerError) revokeUserConsentsRes() {}
+
+// RevokeUserConsentsNoContent is response for RevokeUserConsents operation.
+type RevokeUserConsentsNoContent struct{}
+
+func (*RevokeUserConsentsNoContent) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsNotFound ErrorDetails
+
+func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
+
+type RevokeUserConsentsUnauthorized ErrorDetails
+
+func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
 
 type RollbackDeploymentCreated Deployment
 
