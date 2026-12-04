@@ -292,14 +292,23 @@ function recordTraffic(page: Page): Promise<string>[] {
   return recorded;
 }
 
-/** The client secret is in none of the recorded traffic and in none of the browser's cookies. */
+/**
+ * The client secret is in none of the recorded traffic and in none of the
+ * browser's cookies, neither as itself nor as the Basic credential the backend
+ * sends it in.
+ */
 async function expectSecretNeverReachedBrowser(
   page: Page,
   traffic: Promise<string>[],
 ): Promise<void> {
+  // What `oauth.ClientSecretBasic` puts in the authorization header.
+  const basicCredential = Buffer.from(
+    `${encodeURIComponent(client.client_id)}:${encodeURIComponent(clientSecret)}`,
+  ).toString("base64");
+  const leaks = (text: string) => text.includes(clientSecret) || text.includes(basicCredential);
   const recorded = await Promise.all(traffic);
   expect(recorded.length).toBeGreaterThan(0);
-  expect(recorded.filter((text) => text.includes(clientSecret))).toEqual([]);
+  expect(recorded.filter(leaks)).toEqual([]);
   const cookies = await page.context().cookies();
-  expect(cookies.filter((cookie) => cookie.value.includes(clientSecret))).toEqual([]);
+  expect(cookies.filter((cookie) => leaks(cookie.value))).toEqual([]);
 }
