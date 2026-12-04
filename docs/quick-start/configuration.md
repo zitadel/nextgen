@@ -340,9 +340,9 @@ instrumentation:
   request, such as a `404`, a `405`, the OpenAPI document or a console file,
   is named after its method and has no `http.route`.
 - A request to the MCP endpoint also carries its JSON-RPC method as
-  `mcp.method.name` (`tools/call`, `subscriptions/listen`). A
-  `subscriptions/listen` stream stays open until the server's 30-second write
-  timeout ends it, so leave it out of latency measurements.
+  `mcp.method.name` (`tools/list`, `tools/call`), or `_OTHER` for a method
+  the MCP specification does not name, so a tool call can be measured apart
+  from the lists that share its route.
 
 With `trust_remote_spans` off (the default), an incoming `traceparent`,
 `tracestate` or `baggage` header is ignored and every request starts a new

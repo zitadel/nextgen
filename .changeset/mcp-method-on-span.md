@@ -2,4 +2,4 @@
 "@zitadel/server": patch
 ---
 
-A request to the MCP endpoint now carries its JSON-RPC method on its server span as `mcp.method.name`, so a `subscriptions/listen` stream, which stays open for the server's 30-second write timeout, can be left out of latency measurements and tool calls on the same route can be measured on their own.
+The MCP endpoint no longer offers list-changed notifications for its tools and resources, which it never sent: a client that followed the offer held a `subscriptions/listen` stream open until the server's 30-second write timeout cut it, and opened the next one a second later. A request to the endpoint also carries its JSON-RPC method on its server span as `mcp.method.name` (`_OTHER` for a method the specification does not name), so a tool call can be measured apart from the lists on the same route.
