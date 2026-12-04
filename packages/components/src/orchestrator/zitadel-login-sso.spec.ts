@@ -286,44 +286,6 @@ describe("<zitadel-login> with identity providers", () => {
     expect(calls).toEqual(["https://idp.mock.invalid/authorize"]);
   });
 
-  it("redirects to the provider when moved in the DOM while a zitadel-flow-redirect listener worked", async () => {
-    const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
-    const redirects: string[] = [];
-    let finish = () => {};
-    element.addEventListener("zitadel-flow-redirect", (event) => {
-      const { detail } = event as CustomEvent<{
-        redirect_url: string;
-        waitUntil: (work: Promise<unknown>) => void;
-      }>;
-      redirects.push(detail.redirect_url);
-      if (redirects.length === 1) {
-        detail.waitUntil(
-          new Promise<void>((resolve) => {
-            finish = resolve;
-          }),
-        );
-      }
-    });
-
-    const calls = await withStubbedNavigation(async (assign) => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await vi.waitFor(() => expect(redirects).toHaveLength(1));
-      element.remove();
-      finish();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(assign).not.toHaveBeenCalled();
-      host.appendChild(element);
-      await vi.waitFor(() => expect(assign).toHaveBeenCalled());
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-
-    expect(calls).toStrictEqual(["https://idp.mock.invalid/authorize"]);
-  });
-
   it("does not paint the redirect step it is navigating away from", async () => {
     const element = await mountLogin();
     const atom = providerAtom(element);
@@ -379,60 +341,6 @@ describe("<zitadel-login> with identity providers", () => {
     expect(completes).toHaveLength(1);
     expect(completes[0]?.detail.behavior).toBe("redirect");
     expect(redirects).toHaveLength(0);
-  });
-
-  it("redirects to the relying party when moved in the DOM while a zitadel-flow-complete listener worked", async () => {
-    clearSsoProviders();
-    const terminal = {
-      id: "flow_terminal",
-      session_id: "sess",
-      session_token: "tok",
-      step: {
-        name: "done",
-        complete: "redirect",
-        fields: [],
-        actions: [],
-        gates: {},
-      },
-      redirect_uri: "https://rp.example.invalid/cb?code=abc",
-    };
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "login";
-    element.project = testProject;
-    host.appendChild(element);
-    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-    const completes: string[] = [];
-    let finish = () => {};
-    element.addEventListener("zitadel-flow-complete", (event) => {
-      const { detail } = event as CustomEvent<{
-        behavior: string;
-        waitUntil: (work: Promise<unknown>) => void;
-      }>;
-      completes.push(detail.behavior);
-      if (completes.length === 1) {
-        detail.waitUntil(
-          new Promise<void>((resolve) => {
-            finish = resolve;
-          }),
-        );
-      }
-    });
-
-    const calls = await withStubbedNavigation(async (assign) => {
-      void (element as unknown as { applyResponse(wire: unknown): Promise<void> }).applyResponse(
-        terminal,
-      );
-      await vi.waitFor(() => expect(completes).toHaveLength(1));
-      element.remove();
-      finish();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(assign).not.toHaveBeenCalled();
-      host.appendChild(element);
-      await vi.waitFor(() => expect(assign).toHaveBeenCalled());
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-
-    expect(calls).toStrictEqual(["https://rp.example.invalid/cb?code=abc"]);
   });
 
   describe("the navigation scheme check", () => {
@@ -633,52 +541,6 @@ describe("<zitadel-login> with identity providers", () => {
 
       expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
-    });
-
-    it("shows the replacement flow, and takes no submit meanwhile, when moved in the DOM while it was starting", async () => {
-      const element = await mountLogin();
-      server.use(
-        http.post("*/flows/:id/submit", restartRequired, { once: true }),
-        http.get("*/flows/:id", restartRequired),
-      );
-      let release = () => {};
-      mock.delayNextFlowStartUntil(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
-      element.shadowRoot?.dispatchEvent(
-        new CustomEvent("zl-submit", {
-          bubbles: true,
-          composed: true,
-          detail: { action: "submit" },
-        }),
-      );
-      await waitFor(
-        () => mock.getCaptured().filter((r) => r.kind === "createFlow").length === 2 || null,
-      );
-
-      element.remove();
-      host.appendChild(element);
-      element.shadowRoot?.dispatchEvent(
-        new CustomEvent("zl-submit", {
-          bubbles: true,
-          composed: true,
-          detail: { action: "submit" },
-        }),
-      );
-      release();
-      await waitFor(() =>
-        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
-          ? true
-          : null,
-      );
-
-      expect({
-        field: element.shadowRoot?.querySelector("zl-field") !== null,
-        starts: mock.getCaptured().filter((r) => r.kind === "createFlow").length,
-        submits: mock.getCaptured().filter((r) => r.kind === "submitFlowStep").length,
-      }).toStrictEqual({ field: true, starts: 2, submits: 0 });
     });
 
     it("does not carry typed values into the replacement flow", async () => {

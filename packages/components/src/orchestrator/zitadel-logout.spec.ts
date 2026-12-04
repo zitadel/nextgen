@@ -411,66 +411,6 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".error-bar")).toBeNull();
   });
 
-  it("does not navigate when the sign-out answers after the widget was removed", async () => {
-    signIn({ display: "Alice", identifier: "alice@acme.com" });
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/done";
-    await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    let release = () => {};
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    );
-
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    element.remove();
-    release();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-
-    expect(window.location.href).toBe("");
-  });
-
-  it("does not navigate when moved in the DOM while a zitadel-signout listener worked", async () => {
-    signIn({ display: "Alice", identifier: "alice@acme.com" });
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/done";
-    await flush(element);
-    let finish = () => {};
-    element.addEventListener("zitadel-signout", (event) => {
-      const { detail } = event as CustomEvent<{ waitUntil: (work: Promise<unknown>) => void }>;
-      detail.waitUntil(
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-      );
-    });
-    const signedOut = nextEvent(element, "zitadel-signout");
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await signedOut;
-    element.remove();
-    host.appendChild(element);
-    finish();
-    await new Promise((resolve) => setTimeout(resolve, 64));
-
-    expect(window.location.href).toBe("");
-  });
-
   it("navigates to post-sign-out-url after successful revoke", async () => {
     signIn({ display: "Alice", identifier: "alice@acme.com" });
     Object.defineProperty(window, "location", {
@@ -546,6 +486,67 @@ describe("<zitadel-logout>", () => {
     expect(window.location.href).toBe("");
 
     finish.abort();
+    await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
+  });
+
+  it("does not navigate to post-sign-out-url when removed while signing out", async () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/done";
+    await flush(element);
+    const finish = new AbortController();
+    const signedOut = vi.fn();
+    element.addEventListener("zitadel-signout", (event) => {
+      signedOut();
+      if (event instanceof CustomEvent) {
+        event.detail.waitUntil(
+          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
+        );
+      }
+    });
+
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
+    element.remove();
+    finish.abort();
+    await flush(element);
+
+    expect(window.location.href).toBe("");
+  });
+
+  it("navigates to post-sign-out-url when moved while signing out", async () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/done";
+    await flush(element);
+    const finish = new AbortController();
+    const signedOut = vi.fn();
+    element.addEventListener("zitadel-signout", (event) => {
+      signedOut();
+      if (event instanceof CustomEvent) {
+        event.detail.waitUntil(
+          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
+        );
+      }
+    });
+
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
+    host.append(element);
+    finish.abort();
+
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });
 

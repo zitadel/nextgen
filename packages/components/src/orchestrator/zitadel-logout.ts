@@ -323,7 +323,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       this.open = false;
     };
     if (!(await this.session.signOut(closeMenu))) return;
-    if (this.postSignOutUrl && typeof window !== "undefined") {
+    if (this.postSignOutUrl && typeof window !== "undefined" && this.isConnected) {
       const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
         window.location.href = url;
       });
@@ -341,8 +341,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   /**
    * Navigates the browser to `target` when it resolves to an `http:` or
    * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message in the open menu. A
-   * widget that left the page while signing out navigates nowhere.
+   * `data:`, …) is refused and shown as the error message in the open menu.
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
@@ -362,7 +361,8 @@ export class ZitadelLogout extends ZitadelConfigured {
       this.requestUpdate();
       return false;
     }
-    return this.session.work.navigate(() => assign(target));
+    assign(target);
+    return true;
   }
 
   private handleSignOutClick(event: Event): void {

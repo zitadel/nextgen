@@ -6965,13 +6965,6 @@
               "type": {
                 "text": "CreateFlowBody"
               }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
-              }
             }
           ]
         },
@@ -7001,13 +6994,6 @@
               "type": {
                 "text": "SubmitFlowStepBody"
               }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
-              }
             }
           ]
         },
@@ -7030,13 +7016,6 @@
               "name": "id",
               "type": {
                 "text": "string"
-              }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
               }
             }
           ]
@@ -7067,13 +7046,6 @@
               "type": {
                 "text": "ExchangeHandoffParams"
               }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
-              }
             }
           ],
           "description": "Exchange a terminal-flow `handoff_token` for an authenticated session.\nThe server sets the HttpOnly session cookie on success.\n\nUses the generated `exchangeHandoff`, which handles the\n`project_id` query parameter via ExchangeHandoffParams."
@@ -7098,13 +7070,6 @@
               "type": {
                 "text": "string"
               }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
-              }
             }
           ],
           "description": "Reads the current session (`GET /sessions/me`) with credentials so the\nsession cookie authenticates the request. Used by the\norchestrator's signed-in surfaces to render the user's identity.\n\nThe read names the element's project. A session of another project on the\nsame server, which the server refuses (`403 sess.project_mismatch`) or a\nserver that predates the parameter answers for, resolves to `null`: it is\nlive, but not this app's. Any other failure rejects."
@@ -7128,13 +7093,6 @@
               "name": "projectId",
               "type": {
                 "text": "string"
-              }
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
               }
             }
           ],
@@ -7478,276 +7436,6 @@
           "declaration": {
             "name": "resolveLogoUrl",
             "module": "src/orchestrator/branding.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/orchestrator/connected-work.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "Ties a widget's requests and navigations to the time it is on the page.\n\nLit's `@lit/task` aborts a run only when its arguments change, not when the host leaves the\npage, so a removed widget would still act on answers to requests it started before. This\ncontroller holds one `AbortController` per connected lifetime: it is aborted when the host\ndisconnects and replaced when it connects again. Work started through run receives that\nsignal, optionally combined with a per-key signal so a newer run of the same kind aborts the\nolder one, and its outcome says whether the answer is still current. A host drops a stale\nanswer without touching its state, firing events or navigating.\n\nA host moved in the DOM disconnects and connects again, which aborts what was in flight. The\n`onResume` callback runs on that reconnect so the host can redo the interrupted work.",
-          "name": "ConnectedWork",
-          "members": [
-            {
-              "kind": "field",
-              "name": "host",
-              "type": {
-                "text": "ReactiveControllerHost & HTMLElement"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "host"
-            },
-            {
-              "kind": "field",
-              "name": "onResume",
-              "type": {
-                "text": "(() => void) | undefined"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "onResume"
-            },
-            {
-              "kind": "field",
-              "name": "lifetime",
-              "privacy": "private",
-              "default": "new AbortController()"
-            },
-            {
-              "kind": "field",
-              "name": "latest",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new Map<string, AbortController>()"
-            },
-            {
-              "kind": "field",
-              "name": "parked",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new WeakSet<AbortController>()"
-            },
-            {
-              "kind": "field",
-              "name": "pending",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "field",
-              "name": "interrupted",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "connected",
-              "type": {
-                "text": "Promise<void>"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "reconnect",
-              "type": {
-                "text": "() => void"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "signal",
-              "type": {
-                "text": "AbortSignal"
-              },
-              "description": "The signal of the current connected lifetime, aborted once the host disconnects.",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "readonly": true
-            },
-            {
-              "kind": "method",
-              "name": "hostConnected",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Starts a new lifetime when the host connects again, and asks the host to redo what the\ndisconnect interrupted."
-            },
-            {
-              "kind": "method",
-              "name": "hostDisconnected",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Aborts every request of the ending lifetime, and parks the answers of parked runs until the\nhost connects again."
-            },
-            {
-              "kind": "method",
-              "name": "run",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "work",
-                  "type": {
-                    "text": "(signal: AbortSignal) => Promise<T>"
-                  },
-                  "description": "The step to run; it should pass the signal to every request it makes."
-                },
-                {
-                  "name": "key",
-                  "optional": true,
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "Names the kind of work, so the newest run of the kind wins."
-                }
-              ],
-              "description": "Runs one asynchronous step bound to the host's lifetime.\n\nThe step receives a signal that aborts when the host disconnects and, with a `key`, when a\nnewer run of the same key starts. A step that rejects because that signal aborted settles as\nstale instead of rejecting, so an aborted request never reaches the host's error handling."
-            },
-            {
-              "kind": "method",
-              "name": "runParked",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "work",
-                  "type": {
-                    "text": "(signal: AbortSignal) => Promise<T>"
-                  },
-                  "description": "The step to run; it should pass the signal to every request it makes."
-                },
-                {
-                  "name": "key",
-                  "optional": true,
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "Names the kind of work, so the newest run of the kind wins."
-                }
-              ],
-              "description": "Runs one asynchronous step that a move in the DOM must not abort, such as a request the server\nmay already have acted on and that cannot be sent twice.\n\nThe step's signal aborts only when a newer run of the same `key` starts, never when the host\ndisconnects, so the request reaches its answer. An answer that arrives while the host is off\nthe page is parked until the host connects again, and then handed back as current in the new\nlifetime; for a host that never comes back the returned promise never settles, so a removed\nwidget never acts on it. A parked run is not interrupted work: the host's `onResume` does not\nrun for it."
-            },
-            {
-              "kind": "method",
-              "name": "hasParked",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "key",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The kind of work, as passed to {@link runParked}.\n   * "
-                }
-              ],
-              "description": "Whether a parked run of `key` is in flight and still the newest run of it. A host that would\nredo work of that kind after a move waits for the parked answer instead, since starting a newer\nrun of the key would supersede it."
-            },
-            {
-              "kind": "method",
-              "name": "whenConnected",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "signal",
-                  "optional": true,
-                  "type": {
-                    "text": "AbortSignal"
-                  },
-                  "description": "Ends the wait when it aborts, such as when a newer run of the kind superseded\nthe waiting one."
-                }
-              ],
-              "description": "Settles once the host is on the page: at once while it is connected, after the next connect\nwhile it is not, and never for a host that stays removed. Parked work awaits it before it\nstarts a write, so a widget that left the page sends nothing new, while a write already sent\nsurvives a move."
-            },
-            {
-              "kind": "method",
-              "name": "sendWhenConnected",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "send",
-                  "type": {
-                    "text": "() => T"
-                  },
-                  "description": "Starts the write; it runs synchronously right after the connection check."
-                },
-                {
-                  "name": "signal",
-                  "optional": true,
-                  "type": {
-                    "text": "AbortSignal"
-                  },
-                  "description": "Ends the wait when it aborts."
-                }
-              ],
-              "description": "Starts a write only while the host is on the page. It waits until the host is connected and\nchecks the connection again in the same step as the send, because a removal can land between\na wait and its continuation. A host that stays removed never sends; a write already sent\nsurvives a later move."
-            },
-            {
-              "kind": "method",
-              "name": "navigate",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "go",
-                  "type": {
-                    "text": "() => void"
-                  },
-                  "description": "Performs the navigation."
-                }
-              ],
-              "description": "Navigates only while the host is on the page and its lifetime has not ended."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "ConnectedWork",
-          "declaration": {
-            "name": "ConnectedWork",
-            "module": "src/orchestrator/connected-work.ts"
           }
         }
       ]
@@ -9624,16 +9312,6 @@
             },
             {
               "kind": "field",
-              "name": "work",
-              "type": {
-                "text": "ConnectedWork"
-              },
-              "readonly": true,
-              "description": "The host's connected lifetime: every session request and every navigation after one goes\nthrough it, so a widget that left the page neither acts on a late answer nor navigates.",
-              "default": "new ConnectedWork(host, () => this.resume())"
-            },
-            {
-              "kind": "field",
               "name": "identityRequested",
               "type": {
                 "text": "boolean"
@@ -9744,18 +9422,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt resolves `false` too when the widget left the page, or was moved in the\nDOM, before the revoke answered or the `zitadel-signout` listeners finished,\nso the caller navigates only from the lifetime that signed out.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
-            },
-            {
-              "kind": "method",
-              "name": "resume",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Readies the controller to redo what a move in the DOM aborted: the sign-out button is usable\nagain and the identity is read afresh, since the session may have changed meanwhile."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -9773,7 +9440,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
               "parameters": [
@@ -9782,13 +9449,8 @@
                   "type": {
                     "text": "Resolved"
                   }
-                },
-                {
-                  "description": "The host's project and API handle.",
-                  "name": "resolved"
                 }
-              ],
-              "description": "Reads who is signed in and shows it. An answer that arrives after the host left the page, or\nafter a newer read started, is dropped: it neither changes the identity nor reports an error."
+              ]
             }
           ],
           "events": [
@@ -10805,14 +10467,6 @@
               "description": "Bound `popstate` handler stored for cleanup in `disconnectedCallback`."
             },
             {
-              "kind": "field",
-              "name": "work",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new ConnectedWork(this, () => void this.resumeFlow())",
-              "description": "Bounds every flow request and navigation to the time the element is on the page, and\nre-reads the step when a move in the DOM aborted a request (resumeFlow)."
-            },
-            {
               "kind": "method",
               "name": "resolveTranslations",
               "privacy": "private",
@@ -11004,6 +10658,16 @@
             },
             {
               "kind": "field",
+              "name": "droppedNavigation",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false",
+              "description": "Set when an answer that would have left the page arrived while the element was off it. The\nnavigation is dropped, never replayed, and the element starts a fresh flow when it is attached\nagain, since the flow it dropped may already be spent."
+            },
+            {
+              "kind": "field",
               "name": "restartNotice",
               "type": {
                 "text": "string"
@@ -11018,40 +10682,20 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "openFlow",
-              "privacy": "private",
-              "return": {
-                "type": {
                   "text": ""
                 }
               },
               "parameters": [
                 {
-                  "name": "signal",
+                  "name": "options",
+                  "default": "{}",
                   "type": {
-                    "text": "AbortSignal"
+                    "text": "{ resume?: boolean }"
                   },
-                  "description": "Aborts the requests when the element leaves the page."
+                  "description": "`resume: false` starts a new flow even where one is named."
                 }
               ],
-              "description": "Fetches the step the element opens on: the flow the page resumes, when its handle still\nresolves, else a new flow."
-            },
-            {
-              "kind": "method",
-              "name": "resumeFlow",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Redoes the flow request a move in the DOM aborted. The flow's start and submits run parked and\nfinish themselves; what a move aborts is a read. Before any step rendered, or while a\nreplacement flow was starting, the flow starts again; otherwise the step is read afresh. A\nfinished sign-in has nothing to redo, and a preview makes no flow requests to redo."
+              "description": "Shows the first step: the flow the page or `resume-flow-id` names, else a new one."
             },
             {
               "kind": "method",
@@ -11157,7 +10801,7 @@
                   "description": "The server- or app-supplied URL to navigate to."
                 }
               ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and reported through `zitadel-flow-error`. An\nelement that left the page navigates nowhere."
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and reported through `zitadel-flow-error`."
             },
             {
               "kind": "method",
@@ -11165,7 +10809,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
               "parameters": [
@@ -11173,8 +10817,7 @@
                   "name": "response",
                   "type": {
                     "text": "CreateFlow201"
-                  },
-                  "description": "The terminal step to act on."
+                  }
                 }
               ],
               "description": "Acts on terminal flow steps. The wire surfaces two kinds of completion:\n\n- `step.complete === \"redirect\"` — navigate the browser to\n  `response.redirect_uri` (OIDC/SAML `auth_request_id` resolved). This\n  takes precedence over `post-sign-in-url`.\n- `step.complete === \"show\"` — when `post-sign-in-url` is set, exchange\n  the `handoff_token` for a session cookie and navigate to\n  postSignInTarget.\n\n`zitadel-flow-complete` is always emitted so hosts with custom post-sign-in\nflows can handle the handoff themselves when `post-sign-in-url` is omitted."
@@ -11185,7 +10828,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
               "parameters": [
@@ -11193,18 +10836,16 @@
                   "name": "handoffToken",
                   "type": {
                     "text": "string"
-                  },
-                  "description": "The single-use token the terminal step carries."
+                  }
                 },
                 {
                   "name": "target",
                   "type": {
                     "text": "() => string"
-                  },
-                  "description": "Returns where to send the browser once the session holds the sign-in."
+                  }
                 }
               ],
-              "description": "Exchanges the handoff for the session, then sends the browser to\n`target`: always in that order, since the page it lands on, or the code\nit carries there, is good only once the session holds the sign-in. A\nfailed exchange is reported and the browser stays. `target` is read after\nthe exchange.\n\nThe handoff is single-use and the server refuses a spent one like an unknown one, so the\nexchange runs parked: a move in the DOM does not abort it, and its answer is acted on once the\nelement is back."
+              "description": "Exchanges the handoff for the session, then sends the browser to\n`target`: always in that order, since the page it lands on, or the code\nit carries there, is good only once the session holds the sign-in. A\nfailed exchange is reported and the browser stays. `target` is read after\nthe exchange."
             },
             {
               "kind": "method",
@@ -11493,7 +11134,7 @@
               "kind": "field",
               "name": "signupPrepare",
               "type": {
-                "text": "{\n    ceremony: string;\n    controller: AbortController;\n    signal: AbortSignal;\n    done: Promise<void>;\n  } | undefined"
+                "text": "{ ceremony: string; controller: AbortController; done: Promise<void> } | undefined"
               },
               "privacy": "private",
               "description": "The check a passkey sign-up solves while its ceremony runs, by the ceremony's id."
@@ -12330,7 +11971,7 @@
                   "description": "Performs the navigation once the scheme is allowed."
                 }
               ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message in the open menu. A\nwidget that left the page while signing out navigates nowhere."
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message in the open menu."
             },
             {
               "kind": "method",
@@ -12623,7 +12264,7 @@
                   "description": "Performs the navigation once the scheme is allowed."
                 }
               ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message. A widget that left\nthe page while signing out navigates nowhere."
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message."
             },
             {
               "kind": "method",

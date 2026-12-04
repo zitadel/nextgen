@@ -44,37 +44,6 @@ function decodeJwtPayload(token: string): { sub: string } {
   };
 }
 
-/**
- * A hold the mock awaits before it answers, which records when the mock starts waiting on it.
- * Once `entered()` is true and the hold is not released, the request cannot have been answered.
- */
-type Hold = {
-  readonly released: Promise<void>;
-  readonly entered: () => boolean;
-  readonly release: () => void;
-};
-
-/**
- * Creates a {@link Hold}.
- *
- * @returns The hold to pass to one of the mock's delay switches.
- */
-function hold(): Hold {
-  let release = () => {};
-  let entered = false;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const released = {
-    // biome-ignore lint/suspicious/noThenProperty: the mock awaits this thenable, so the call marks entry.
-    then: (...args: Parameters<Promise<void>["then"]>) => {
-      entered = true;
-      return gate.then(...args);
-    },
-  } as unknown as Promise<void>;
-  return { released, entered: () => entered, release: () => release() };
-}
-
 const server = setupServer();
 let mock: MockHandle = setupMockHandlers();
 
@@ -136,24 +105,6 @@ describe("setupMockHandlers", () => {
     });
     expect(done.step.complete).toBe("show");
     expect(done.handoff_token).toBeTruthy();
-  });
-
-  test("a delayed flow start is captured and answers once released", async () => {
-    const gate = hold();
-    mock.delayNextFlowStartUntil(gate.released);
-
-    let answered = false;
-    const held = createFlow(client, { purpose: "login", project_id: PROJECT_ID }).then((flow) => {
-      answered = true;
-      return flow;
-    });
-    await vi.waitFor(() => expect(gate.entered()).toBe(true));
-    const settled = answered;
-    gate.release();
-
-    expect(mock.getCaptured().some((r) => r.kind === "createFlow")).toBe(true);
-    expect(settled).toBe(false);
-    expect((await held).step.name).toBe("identifier");
   });
 
   test("a delayed submit is captured before it advances, and reset clears pending faults", async () => {
@@ -239,56 +190,6 @@ describe("setupMockHandlers", () => {
     expect(done.step.complete).toBe("show");
     expect(done.redirect_uri).toBeUndefined();
     expect(done.handoff_token).toBeTruthy();
-  });
-
-  test("refuses a read of a flow whose terminal step it already answered", async () => {
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-    const password = await submitFlowStep(client, start.id, {
-      session_token: start.session_token,
-      action: "submit",
-      fields: { email: "alice@acme.com" },
-    });
-    await submitFlowStep(client, start.id, {
-      session_token: password.session_token,
-      action: "submit",
-      fields: { [PASSWORD_FIELD]: "hunter2" },
-    });
-
-    await expect(getFlowStep(client, start.id)).rejects.toMatchObject({
-      status: 410,
-      body: { code: "flow.completed" },
-    });
-  });
-
-  test("a delayed exchange is captured and answers once released", async () => {
-    const gate = hold();
-    mock.delayNextExchangeUntil(gate.released);
-
-    let answered = false;
-    const held = exchangeHandoff(
-      client,
-      { handoff_token: "mock-handoff" },
-      { project_id: PROJECT_ID },
-    ).then((session) => {
-      answered = true;
-      return session;
-    });
-    await vi.waitFor(() => expect(gate.entered()).toBe(true));
-    const settled = answered;
-    gate.release();
-
-    expect(mock.getCaptured().some((r) => r.kind === "exchangeHandoff")).toBe(true);
-    expect(settled).toBe(false);
-    await expect(held).resolves.toBeDefined();
-  });
-
-  test("reset clears a pending exchange delay", async () => {
-    mock.delayNextExchangeUntil(new Promise<void>(() => {}));
-    mock.reset();
-
-    await expect(
-      exchangeHandoff(client, { handoff_token: "mock-handoff" }, { project_id: PROJECT_ID }),
-    ).resolves.toBeDefined();
   });
 
   test("reports each step's purpose, and switches it only when asked", async () => {
@@ -1586,17 +1487,6 @@ describe("a flow read that answers with its terminal step", () => {
     expect(decodeJwtPayload(resumed.handoff_token as string).sub).toBe("alice@example.com");
   });
 
-  test("hands the handoff out once, refusing a second read of the finished flow", async () => {
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-    applyTerminalResume();
-    await getFlowStep(client, start.id);
-
-    await expect(getFlowStep(client, start.id)).rejects.toMatchObject({
-      status: 410,
-      body: { code: "flow.completed" },
-    });
-  });
-
   test("consumes a parked step error instead of leaving it for the next response", async () => {
     const id = mock.returnFromProvider({
       provider: "google",
@@ -1701,19 +1591,20 @@ describe("a seeded session", () => {
 
   test("holds one read until released, then answers the session", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
-    const gate = hold();
-    mock.delayNextSessionReadUntil(gate.released);
+    const releases: Array<() => void> = [];
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
 
-    let answered = false;
-    const held = fetch("http://localhost/api/v1/sessions/me").then((response) => {
-      answered = true;
-      return response;
+    const held = fetch("http://localhost/api/v1/sessions/me");
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => {
+      release();
     });
-    await vi.waitFor(() => expect(gate.entered()).toBe(true));
-    const settled = answered;
-    gate.release();
 
-    expect(settled).toBe(false);
+    expect(settled).toBe("waiting");
     expect((await held).status).toBe(200);
   });
 
@@ -1818,28 +1709,6 @@ describe("a seeded session", () => {
       headers: { "x-zitadel-csrf": token },
     });
     expect(signedOut.status).toBe(204);
-  });
-
-  test("holds one sign-out until released, then signs out", async () => {
-    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
-    const token = await csrfToken();
-    const gate = hold();
-    mock.delayNextSignOutUntil(gate.released);
-
-    let answered = false;
-    const held = fetch("http://localhost/api/v1/sessions/me", {
-      method: "DELETE",
-      headers: { "x-zitadel-csrf": token },
-    }).then((response) => {
-      answered = true;
-      return response;
-    });
-    await vi.waitFor(() => expect(gate.entered()).toBe(true));
-    const settled = answered;
-    gate.release();
-
-    expect(settled).toBe(false);
-    expect((await held).status).toBe(204);
   });
 
   test("refuses a sign-out with the token of an earlier sign-in", async () => {

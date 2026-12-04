@@ -8,11 +8,9 @@ import {
   startFlow,
   submitStep,
   getCurrentStep,
-  getSession,
   revokeSession,
 } from "./api-client.js";
 import { resolveApi } from "./resolve-api.js";
-import type { ZitadelClient } from "@zitadel/api/runtime/client";
 
 const API_BASE = "https://api-client.test.invalid";
 const PROJECT_ID = "proj_demo";
@@ -87,53 +85,5 @@ describe("revokeSession", () => {
       { method: "GET", credentials: "include", projectId: PROJECT_ID },
       { method: "DELETE", credentials: "include", projectId: PROJECT_ID },
     ]);
-  });
-});
-
-describe("a request whose signal aborted", () => {
-  it.each([
-    [
-      "startFlow",
-      (client: ZitadelClient, signal: AbortSignal) =>
-        startFlow(client, { project_id: PROJECT_ID, purpose: "login" }, signal),
-    ],
-    [
-      "submitStep",
-      (client: ZitadelClient, signal: AbortSignal) =>
-        submitStep(
-          client,
-          "flow_test",
-          { session_token: "tok", action: "submit", fields: {} },
-          signal,
-        ),
-    ],
-    [
-      "getCurrentStep",
-      (client: ZitadelClient, signal: AbortSignal) => getCurrentStep(client, "flow_test", signal),
-    ],
-    [
-      "exchangeSession",
-      (client: ZitadelClient, signal: AbortSignal) =>
-        exchangeSession(client, { handoff_token: "handoff" }, { project_id: PROJECT_ID }, signal),
-    ],
-    [
-      "getSession",
-      (client: ZitadelClient, signal: AbortSignal) => getSession(client, PROJECT_ID, signal),
-    ],
-    [
-      "revokeSession",
-      (client: ZitadelClient, signal: AbortSignal) => revokeSession(client, PROJECT_ID, signal),
-    ],
-  ])("%s rejects with the abort and sends nothing", async (_name, request) => {
-    const { client } = resolveApi(
-      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-      "test",
-    );
-    const aborted = new AbortController();
-    aborted.abort();
-
-    await expect(request(client, aborted.signal)).rejects.toMatchObject({ name: "AbortError" });
-    expect(sessionRequests).toStrictEqual([]);
   });
 });

@@ -123,7 +123,7 @@ export class ZitadelSession extends ZitadelSurface {
   /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
   private async doLogout(): Promise<void> {
     if (!(await this.session.signOut())) return;
-    if (this.postSignOutUrl && typeof window !== "undefined") {
+    if (this.postSignOutUrl && typeof window !== "undefined" && this.isConnected) {
       this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
     }
   }
@@ -131,8 +131,7 @@ export class ZitadelSession extends ZitadelSurface {
   /**
    * Navigates the browser to `target` when it resolves to an `http:` or
    * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message. A widget that left
-   * the page while signing out navigates nowhere.
+   * `data:`, …) is refused and shown as the error message.
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
@@ -150,7 +149,7 @@ export class ZitadelSession extends ZitadelSurface {
       this.requestUpdate();
       return;
     }
-    this.session.work.navigate(() => assign(target));
+    assign(target);
   }
 
   private handleLogout(event: Event): void {
