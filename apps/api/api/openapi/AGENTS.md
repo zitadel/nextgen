@@ -166,6 +166,16 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## Operations only a project secret calls — `x-zitadel-secret-only`
+
+- An operator's operation that names a scope under `oauth2` and still refuses a
+  person's token (`queryProjects`, the project claim) says so with
+  `x-zitadel-secret-only: true` after its other `x-zitadel-` keys.
+- Its error contract then leaves out `auth.scope_insufficient`, which only a
+  person's token is answered with; `TestPersonOperationsListScopeInsufficient`
+  holds the server's list of operations that take a person's token to the
+  marker.
+
 ## Cookies only a browser carries — `x-zitadel-cookie`
 
 - An operation that reads a cookie whose name depends on the request, which

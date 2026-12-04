@@ -8,6 +8,7 @@ content:
         - $ref: '../../../components/schemas/errors/app-invalid.yaml'
         - $ref: '../../../components/schemas/errors/app-registered.yaml'
         - $ref: '../../../components/schemas/errors/app-revision_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/flowdef-invalid.yaml'
@@ -39,6 +40,7 @@ content:
           app.invalid: '../../../components/schemas/errors/app-invalid.yaml'
           app.registered: '../../../components/schemas/errors/app-registered.yaml'
           app.revision_conflict: '../../../components/schemas/errors/app-revision_conflict.yaml'
+          auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           flowdef.invalid: '../../../components/schemas/errors/flowdef-invalid.yaml'
@@ -72,6 +74,8 @@ content:
         $ref: '../../../components/examples/errors/app-registered.yaml'
       app.revision_conflict:
         $ref: '../../../components/examples/errors/app-revision_conflict.yaml'
+      auth.scope_insufficient:
+        $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

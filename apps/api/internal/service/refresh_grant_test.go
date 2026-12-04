@@ -45,6 +45,7 @@ func newRefreshFixture(rotatedAgo time.Duration) refreshFixture {
 			ClientID:        "shop",
 			UserID:          "user_1",
 			SessionID:       "sess_1",
+			CreatedAt:       time.Now().Add(-time.Hour),
 			ExpiresAt:       time.Now().Add(time.Hour),
 		},
 		current: domain.RefreshToken{
@@ -89,10 +90,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 	type step uint8
 	const (
 		// stepGrant reads the grant and stops; stepEnd deletes it;
-		// stepSession and stepUser read that far; stepIssue issues.
+		// stepUser reads that far; stepIssue issues.
 		stepGrant step = iota
 		stepEnd
-		stepSession
 		stepUser
 		stepIssue
 	)
@@ -105,10 +105,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 		// empty.
 		present string
 		change  func(f *refreshFixture, in *service.RefreshInput)
-		session *domain.Session
 		// Each fault is returned by the step of its name.
-		grantErr, sessionErr, userErr, rotateErr, deleteErr, emitErr error
-		reach                                                        step
+		grantErr, userErr, rotateErr, deleteErr, emitErr error
+		reach                                            step
 		// wantRotated is whether the grant gets a new current token.
 		wantRotated bool
 		wantScopes  []string
@@ -163,14 +162,8 @@ func TestRefreshService_Refresh(t *testing.T) {
 			change: func(f *refreshFixture, _ *service.RefreshInput) { f.grant.ExpiresAt = time.Now().Add(-time.Second) },
 			reach:  stepEnd, wantErr: domain.ErrRefreshTokenInvalid(),
 		},
-		// The grant ends with the session it was given in (ADR 082 §9).
-		{name: "session_gone", sessionErr: domain.ErrSessionNotFound(), reach: stepSession, wantErr: domain.ErrRefreshTokenInvalid()},
-		{
-			name:    "session_expired",
-			session: &domain.Session{ProjectID: "proj_1", ID: "sess_1", UserID: new("user_1"), ExpiresAt: time.Now().Add(-time.Second), Factors: []domain.AuthFactor{&domain.AuthFactorUser{UserID: "user_1"}}},
-			reach:   stepSession, wantErr: domain.ErrRefreshTokenInvalid(),
-		},
-		{name: "session_of_another_user", session: activeSession(new("user_2")), reach: stepSession, wantErr: domain.ErrRefreshTokenInvalid()},
+		// The grant outlives the session it was given in and is never read
+		// for it; it ends with its user (ADR 082, amendment of 2026-12-03).
 		{name: "user_not_active", userErr: database.NewNoRowFoundError(nil), reach: stepUser, wantErr: domain.ErrRefreshTokenInvalid()},
 		{
 			// A scope the API no longer defines leaves the grant: the next
@@ -195,7 +188,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 		},
 		{name: "grant_read_fails", grantErr: boom, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "grant_read_unavailable", grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable(), wantRollback: true},
-		{name: "session_read_fails", sessionErr: boom, reach: stepSession, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "user_read_fails", userErr: boom, reach: stepUser, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "rotation_fails", rotateErr: boom, reach: stepIssue, wantRotated: true, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "ending_fails", present: "tkn_older", deleteErr: boom, reach: stepEnd, wantErr: domain.ErrInternal(nil), wantRollback: true},
@@ -223,12 +215,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 				presented.TokenID = tt.present
 			}
 			input.Token = &presented
-			session := activeSession(new("user_1"))
-			if tt.session != nil {
-				session = tt.session
-			}
 			ended := tt.reach == stepEnd ||
-				(tt.reach == stepSession && tt.sessionErr != boom) ||
 				(tt.reach == stepUser && errors.Is(tt.wantErr, domain.ErrRefreshTokenInvalid()))
 
 			var callbackErr error
@@ -240,9 +227,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
-			if tt.reach >= stepSession {
-				stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, tt.sessionErr)
-			}
 			if tt.reach >= stepUser {
 				stmts.EXPECT().GetUser(gomock.Any(), database.And(
 					database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
@@ -321,7 +305,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			want.TokenID = "tkn_current"
 			if tt.wantRotated {
 				want.TokenID = "tkn_next"
-				assert.WithinDuration(t, session.ExpiresAt, rotatedTo, time.Second, "the grant ends with its session, which is sooner than the refresh token's lifetime")
+				assert.WithinDuration(t, time.Now().Add(domain.RefreshGrantIdleTTL), rotatedTo, time.Second, "each rotation renews the idle window, whatever the session")
 			}
 			want.Scopes = []string{"user.read", "user.write", oidc.ScopeOfflineAccess}
 			if len(input.Defined) == 1 {
@@ -336,7 +320,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 			assert.Equal(t, "user_1", claims["sub"])
 			assert.Equal(t, "shop", claims["client_id"])
 			assert.Equal(t, "sess_1", claims[service.AccessTokenSessionClaim])
+			assert.Equal(t, "refresh_1", claims[service.AccessTokenGrantClaim], "the token is checked against its grant, not its session")
 			assert.Equal(t, "tkn_access", claims["jti"])
+			assert.InDelta(t, float64(time.Now().Add(domain.AccessTokenTTL).Unix()), claims["exp"], 2, "a token from a grant is not cut short by its session")
 
 			require.Len(t, events, 1)
 			assert.Equal(t, domain.EventTypeAuthTokenIssued, events[0].EventType)
@@ -345,6 +331,84 @@ func TestRefreshService_Refresh(t *testing.T) {
 			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
 			assert.Equal(t, "shop", payload.ClientID)
 			assert.Equal(t, "shop", events[0].ClientID)
+		})
+	}
+}
+
+// A client revokes one of its grant's tokens (RFC 7009): any token of the
+// grant ends it, current or replaced, and the event says the client asked.
+// A token that is not the grant's ends nothing and is no error.
+func TestRefreshService_Revoke(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	tests := []struct {
+		name                         string
+		change                       func(f *refreshFixture)
+		grantErr, deleteErr, emitErr error
+		wantEnded                    bool
+		wantErr                      error
+	}{
+		{name: "current_token", wantEnded: true},
+		{name: "replaced_token", change: func(f *refreshFixture) { f.current.TokenID = "tkn_older" }, wantEnded: true},
+		{name: "expired_grant", change: func(f *refreshFixture) { f.grant.ExpiresAt = time.Now().Add(-time.Hour) }, wantEnded: true},
+		{name: "grant_gone", grantErr: database.NewNoRowFoundError(nil)},
+		{name: "token_of_another_client", change: func(f *refreshFixture) { f.current.ClientID = "other" }},
+		{name: "token_of_another_user", change: func(f *refreshFixture) { f.current.UserID = "user_2" }},
+		{name: "token_of_another_session", change: func(f *refreshFixture) { f.current.SessionID = "sess_2" }},
+		{name: "grant_read_unavailable", grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable()},
+		{name: "grant_read_fails", grantErr: boom, wantErr: domain.ErrInternal(nil)},
+		{name: "delete_fails", deleteErr: boom, wantEnded: true, wantErr: domain.ErrInternal(nil)},
+		{name: "event_fails", emitErr: boom, wantEnded: true, wantErr: domain.ErrInternal(nil)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+			fixture := newRefreshFixture(time.Hour)
+			if tt.change != nil {
+				tt.change(&fixture)
+			}
+			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+					return fn(ctx, statementer)
+				},
+			)
+			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
+			var events []*domain.Event
+			if tt.wantEnded {
+				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr)
+				if tt.deleteErr == nil {
+					stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+						events = append(events, ev)
+						return tt.emitErr
+					})
+				}
+			}
+
+			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).Revoke(t.Context(), &fixture.current)
+
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			if !tt.wantEnded {
+				assert.Empty(t, events)
+				return
+			}
+			require.Len(t, events, 1)
+			assert.Equal(t, domain.EventTypeAuthTokenRevoked, events[0].EventType)
+			assert.Equal(t, new("refresh_grant"), events[0].EntityType)
+			assert.Equal(t, new("refresh_1"), events[0].EntityID)
+			assert.Equal(t, new("user_1"), events[0].UserID)
+			assert.Equal(t, "shop", events[0].ClientID)
+			var payload domain.AuthTokenRevokedPayload
+			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
+			assert.Equal(t, domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonClientRevoked}, payload)
 		})
 	}
 }
@@ -383,7 +447,6 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, nil),
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(&won, nil),
 	)
-	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(activeSession(new("user_1")), nil).Times(2)
 	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil).Times(2)
 	gomock.InOrder(
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_loser", nil),
@@ -567,9 +630,10 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			}, nil)
 			stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, nil)
 			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil)
+			// The grant starts first, so the access token can name it.
 			gomock.InOrder(
-				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil),
 				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_refresh", nil),
+				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil).MaxTimes(1),
 			)
 			var stored *domain.RefreshGrant
 			stmts.EXPECT().CreateRefreshGrant(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, grant *domain.RefreshGrant) error {
@@ -600,6 +664,8 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, []string{"user.read", oidc.ScopeOfflineAccess}, issued.Scopes)
+			assert.WithinDuration(t, time.Now().Add(domain.RefreshGrantIdleTTL), stored.ExpiresAt, time.Second, "the grant lasts its idle window, not its session")
+			stored.ExpiresAt = time.Time{}
 			assert.Equal(t, &domain.RefreshGrant{
 				ProjectID: "proj_1",
 				ID:        "refresh_1",
@@ -607,8 +673,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				ClientID:  "shop",
 				UserID:    "user_1",
 				SessionID: "sess_1",
-				ExpiresAt: session.ExpiresAt,
-			}, stored, "the grant ends with its session, which is sooner than the refresh token's lifetime")
+			}, stored)
 
 			token, err := domain.OpenRefreshToken(issued.RefreshToken, testTokenCrypter)
 			require.NoError(t, err)
@@ -627,6 +692,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 
 			claims := accessTokenClaims(t, issued.AccessToken, verifyKey)
 			assert.Equal(t, "user.read", claims["scope"], "offline_access is no scope of the API")
+			assert.Equal(t, "refresh_1", claims[service.AccessTokenGrantClaim], "the first access token belongs to the grant too")
 			// One event for the grant, one for the access token.
 			require.Len(t, events, 2)
 			assert.Equal(t, domain.EventTypeAuthTokenIssued, events[0].EventType)

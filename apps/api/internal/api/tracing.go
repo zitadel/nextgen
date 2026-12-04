@@ -25,6 +25,12 @@ import (
 // server built without the middleware in front, as tests build one, gets a
 // span started here.
 //
+// An operation the MCP endpoint calls in-process ([ThroughEndpoint]) runs
+// inside the endpoint's request, whose server span is the endpoint's: it gets
+// a span of its own, an internal child of that one, so the endpoint's span
+// keeps its name and route, and the operation is not counted as a request the
+// server received.
+//
 // ogen records every failed request with RecordError, which stores the error
 // message as a span event, and messages can carry user values (a database
 // error quoting the duplicate value, for one). On the span of an operation,
@@ -45,6 +51,14 @@ type ogenTracer struct{ trace.Tracer }
 func (t ogenTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
 	if server, ok := middleware.ServerSpan(ctx); ok {
 		if cfg := trace.NewSpanStartConfig(opts...); cfg.SpanKind() == trace.SpanKindServer {
+			if throughEndpoint(ctx) {
+				opts = append(opts, trace.WithSpanKind(trace.SpanKindInternal))
+				ctx, span := t.Tracer.Start(ctx, name, opts...)
+				if !span.IsRecording() {
+					return ctx, span
+				}
+				return ctx, ogenSpan{span}
+			}
 			// End on a span that records nothing does nothing.
 			if !server.IsRecording() {
 				return ctx, server

@@ -3171,6 +3171,12 @@ func (s AuthTokenRevokedPayloadReason) Validate() error {
 	switch s {
 	case "password_set":
 		return nil
+	case "apps_disconnected":
+		return nil
+	case "admin_revoked":
+		return nil
+	case "client_revoked":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -6749,6 +6755,24 @@ func (s *CreateProjectResponse) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "origins",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TeamID.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "team_id",
 			Error: err,
 		})
 	}
