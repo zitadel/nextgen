@@ -6,6 +6,7 @@ package server
 // the deployment protection keeps it private.
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strconv"
@@ -27,14 +29,23 @@ import (
 )
 
 const (
-	crdbProbePath    = "/api/__crdb_probe"
-	crdbProbeProject = "proj_crdbprobe"
-	crdbProbeSchema  = "https://example.com/schemas/crdb-probe"
+	crdbProbePath   = "/api/__crdb_probe"
+	crdbProbeSchema = "https://example.com/schemas/crdb-probe"
 )
 
-// crdbProbeRegions are the Vercel regions whose home users each probe reads,
-// to show what a user pays who signs in far from home.
-var crdbProbeRegions = []string{"fra1", "iad1", "sin1"}
+// crdbProbeProject is the probe's project homed in the region of code: its
+// id carries the code where a ULID's region character sits, so its users and
+// sessions are placed there (package region).
+func crdbProbeProject(code string) string {
+	if code == "" {
+		code = "E"
+	}
+	return "proj_CRDBPROBE0" + code + "000000000000000"
+}
+
+// crdbProbeCodes are the regions whose probe project's home user each probe
+// reads, to show what a user pays who signs in far from home.
+var crdbProbeCodes = []string{"E", "N", "A"}
 
 type crdbProbeOp struct {
 	P50 float64 `json:"p50_ms"`
@@ -55,6 +66,15 @@ type crdbProbeResult struct {
 func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
 	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, _ api.Servers) error {
 		mux.Handle(crdbProbePath, observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if home, ok := r.URL.Query()["create_project_in"]; ok {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				res := createCRDBProbeProject(ctx, mux, pool, db.Statements(), r, home[0])
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
 			rounds, _ := strconv.Atoi(r.URL.Query().Get("rounds"))
 			if rounds <= 0 || rounds > 50 {
 				rounds = 10
@@ -83,13 +103,17 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	if res.DBGateway, res.IDRegionCode, err = v2postgres.CockroachGateway(ctx, pool); err != nil {
 		fail("gateway", err)
 	}
-	if err := ensureCRDBProbeProject(ctx, stmts); err != nil {
-		fail("project", err)
-		return res
+	// The project homed where this function runs, as an app would choose.
+	project := crdbProbeProject(res.IDRegionCode)
+	for _, code := range crdbProbeCodes {
+		if err := ensureCRDBProbeProject(ctx, stmts, crdbProbeProject(code)); err != nil {
+			fail("project", err)
+			return res
+		}
 	}
-	// The user who lives here, for probes in the other regions to read.
-	if _, err := findCRDBProbeUser(ctx, stmts, crdbProbeHomeEmail(region)); err != nil {
-		if err := stmts.CreateUser(ctx, newCRDBProbeUser(crdbProbeHomeEmail(region))); err != nil {
+	// The user who lives in this project, for probes in the other regions to read.
+	if _, err := findCRDBProbeUser(ctx, stmts, project, crdbProbeHomeEmail); err != nil {
+		if err := stmts.CreateUser(ctx, newCRDBProbeUser(project, crdbProbeHomeEmail)); err != nil {
 			fail("home user", err)
 		}
 	}
@@ -107,52 +131,53 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	run := rand.Text()[:8]
 	for i := range rounds {
 		email := fmt.Sprintf("probe-%s-%s-%d@example.com", region, run, i)
-		user := newCRDBProbeUser(email)
+		user := newCRDBProbeUser(project, email)
 		if !measure(timings, "create user", func() error { return stmts.CreateUser(ctx, user) }) {
 			break
 		}
 		measure(timings, "find by email", func() error {
-			_, err := findCRDBProbeUser(ctx, stmts, email)
+			_, err := findCRDBProbeUser(ctx, stmts, project, email)
 			return err
 		})
 		measure(timings, "get user", func() error {
-			_, err := getCRDBProbeUser(ctx, stmts, user.ID)
+			_, err := getCRDBProbeUser(ctx, stmts, project, user.ID)
 			return err
 		})
-		session, err := domain.NewSession(crdbProbeProject, nil)
+		session, err := domain.NewSession(project, nil)
 		if err != nil {
 			fail("new session", err)
 			break
 		}
 		measure(timings, "create session", func() error { return stmts.CreateSession(ctx, session) })
 		measure(timings, "get session", func() error {
-			_, err := stmts.GetSessionByID(ctx, crdbProbeProject, session.ID)
+			_, err := stmts.GetSessionByID(ctx, project, session.ID)
 			return err
 		})
 		measure(timings, "get project", func() error {
-			_, err := stmts.GetProjectByID(ctx, crdbProbeProject)
+			_, err := stmts.GetProjectByID(ctx, project)
 			return err
 		})
 	}
 	res.Local = summarizeCRDBProbe(timings)
 
-	for _, home := range crdbProbeRegions {
-		user, err := findCRDBProbeUser(ctx, stmts, crdbProbeHomeEmail(home))
+	for _, code := range crdbProbeCodes {
+		home := crdbProbeProject(code)
+		user, err := findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail)
 		if err != nil {
 			continue // no probe ran there yet
 		}
 		homeTimings := map[string][]time.Duration{}
 		for range rounds {
 			measure(homeTimings, "find by email", func() error {
-				_, err := findCRDBProbeUser(ctx, stmts, crdbProbeHomeEmail(home))
+				_, err := findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail)
 				return err
 			})
 			measure(homeTimings, "get user", func() error {
-				_, err := getCRDBProbeUser(ctx, stmts, user.ID)
+				_, err := getCRDBProbeUser(ctx, stmts, home, user.ID)
 				return err
 			})
 		}
-		res.HomeUsers[home+" ("+user.ID[len(user.ID)-26+10:len(user.ID)-26+11]+")"] = summarizeCRDBProbe(homeTimings)
+		res.HomeUsers["project homed in "+code] = summarizeCRDBProbe(homeTimings)
 	}
 	if len(res.Errors) > 0 {
 		slog.Warn("crdb probe", slog.Any("errors", res.Errors))
@@ -160,16 +185,22 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	return res
 }
 
-func crdbProbeHomeEmail(region string) string { return "probe-home-" + region + "@example.com" }
+// crdbProbeHomeEmail is the user each probe project keeps for the probes in
+// the other regions to read.
+const crdbProbeHomeEmail = "probe-home@example.com"
 
-func ensureCRDBProbeProject(ctx context.Context, stmts service.AllStatements) error {
-	if _, err := stmts.GetProjectByID(ctx, crdbProbeProject); err == nil {
+func ensureCRDBProbeProject(ctx context.Context, stmts service.AllStatements, project string) error {
+	if _, err := stmts.GetProjectByID(ctx, project); err == nil {
 		return nil
 	}
-	if err := stmts.CreateProject(ctx, &domain.Project{ID: crdbProbeProject, Name: "CockroachDB probe", Origins: []domain.Origin{}}); err != nil && !isUnique(err) {
+	if err := stmts.CreateProject(ctx, &domain.Project{ID: project, Name: "CockroachDB probe", Origins: []domain.Origin{}}); err != nil && !isUnique(err) {
 		return err
 	}
-	err := stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: crdbProbeProject, URL: crdbProbeSchema, Schema: []byte(`{"type":"object"}`)})
+	return ensureCRDBProbeSchema(ctx, stmts, project)
+}
+
+func ensureCRDBProbeSchema(ctx context.Context, stmts service.AllStatements, project string) error {
+	err := stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: project, URL: crdbProbeSchema, Schema: []byte(`{"type":"object"}`)})
 	if err != nil && !isUnique(err) {
 		return err
 	}
@@ -181,19 +212,19 @@ func isUnique(err error) bool {
 	return errors.As(err, &unique) || strings.Contains(err.Error(), "unique")
 }
 
-func newCRDBProbeUser(email string) *domain.CreateUser {
+func newCRDBProbeUser(project, email string) *domain.CreateUser {
 	emailAttr, _ := domain.NewCreateAttribute("email", email, domain.AttributeUniquenessProject)
 	nameAttr, _ := domain.NewCreateAttribute("name", "probe", domain.AttributeUniquenessUnspecified)
 	return &domain.CreateUser{
-		ProjectID:  crdbProbeProject,
+		ProjectID:  project,
 		SchemaURL:  crdbProbeSchema,
 		Attributes: []domain.CreateAttribute{*emailAttr, *nameAttr},
 	}
 }
 
-func findCRDBProbeUser(ctx context.Context, stmts service.AllStatements, email string) (*domain.User, error) {
+func findCRDBProbeUser(ctx context.Context, stmts service.AllStatements, project, email string) (*domain.User, error) {
 	return stmts.GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), crdbProbeProject),
+		database.Equal(database.Col(domain.UserFieldProjectID), project),
 		database.Or(database.Equal(database.Col(domain.UserFieldSchemaURL), crdbProbeSchema)),
 	), service.UserQueryOptions{
 		Attributes:           []domain.Attribute{{Key: "email", Value: email}},
@@ -201,9 +232,9 @@ func findCRDBProbeUser(ctx context.Context, stmts service.AllStatements, email s
 	})
 }
 
-func getCRDBProbeUser(ctx context.Context, stmts service.AllStatements, id string) (*domain.User, error) {
+func getCRDBProbeUser(ctx context.Context, stmts service.AllStatements, project, id string) (*domain.User, error) {
 	return stmts.GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), crdbProbeProject),
+		database.Equal(database.Col(domain.UserFieldProjectID), project),
 		database.Equal(database.Col(domain.UserFieldID), id),
 	), service.UserQueryOptions{})
 }
@@ -217,4 +248,72 @@ func summarizeCRDBProbe(timings map[string][]time.Duration) map[string]crdbProbe
 		out[op] = crdbProbeOp{P50: ms(d[len(d)/2]), P95: ms(d[(len(d)*95)/100]), Max: ms(d[len(d)-1])}
 	}
 	return out
+}
+
+// crdbProbePlacement is what creating a project in a region placed where.
+type crdbProbePlacement struct {
+	FunctionRegion string            `json:"function_region"`
+	Status         int               `json:"create_status"`
+	Created        json.RawMessage   `json:"created,omitempty"`
+	ProjectID      string            `json:"project_id,omitempty"`
+	RowRegions     map[string]string `json:"row_regions,omitempty"`
+	Errors         []string          `json:"errors,omitempty"`
+}
+
+// createCRDBProbeProject creates a project through the API, as the CLI's
+// setup does, with home_region set (empty: none sent), then a user and a
+// session in it, and reads back the region the database placed each row in.
+func createCRDBProbeProject(ctx context.Context, mux *http.ServeMux, pool database.Pool, stmts service.AllStatements, r *http.Request, home string) crdbProbePlacement {
+	res := crdbProbePlacement{FunctionRegion: os.Getenv("VERCEL_REGION"), RowRegions: map[string]string{}}
+	fail := func(what string, err error) { res.Errors = append(res.Errors, what+": "+err.Error()) }
+	body := map[string]any{"name": "crdb-probe-" + rand.Text()[:6], "seed_defaults": false}
+	if home != "" {
+		body["home_region"] = home
+	}
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/projects", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Host = r.Host
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	res.Status = rec.Code
+	var created struct {
+		ID         string `json:"id"`
+		HomeRegion string `json:"home_region"`
+	}
+	answer := rec.Body.Bytes()
+	if err := json.Unmarshal(answer, &created); err != nil || created.ID == "" {
+		res.Created = json.RawMessage(answer)
+		return res
+	}
+	// Only what tells where it went: the answer also carries the secrets.
+	res.Created, _ = json.Marshal(map[string]string{"id": created.ID, "home_region": created.HomeRegion})
+	res.ProjectID = created.ID
+	if err := ensureCRDBProbeSchema(ctx, stmts, created.ID); err != nil {
+		fail("schema", err)
+		return res
+	}
+	user := newCRDBProbeUser(created.ID, "probe-placed@example.com")
+	if err := stmts.CreateUser(ctx, user); err != nil {
+		fail("user", err)
+		return res
+	}
+	session, err := domain.NewSession(created.ID, nil)
+	if err != nil {
+		fail("session", err)
+		return res
+	}
+	if err := stmts.CreateSession(ctx, session); err != nil {
+		fail("session", err)
+		return res
+	}
+	for table, id := range map[string]string{"users": user.ID, "sessions": session.ID} {
+		region, err := v2postgres.CockroachRowRegion(ctx, pool, table, id)
+		if err != nil {
+			fail(table, err)
+			continue
+		}
+		res.RowRegions[table] = region
+	}
+	return res
 }

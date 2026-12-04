@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"sync/atomic"
 	"time"
@@ -94,6 +95,21 @@ func CockroachGateway(ctx context.Context, p database.Pool) (gateway, idCode str
 		return "", "", err
 	}
 	return gateway, managedIDs.Region(), nil
+}
+
+// CockroachRowRegion returns the region a regional table placed the row
+// with this id in (CockroachDB POC probe). Only users and sessions.
+func CockroachRowRegion(ctx context.Context, p database.Pool, table, id string) (string, error) {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return "", errors.New("not CockroachDB")
+	}
+	if table != "users" && table != "sessions" {
+		return "", fmt.Errorf("no region read for %s", table)
+	}
+	var region string
+	err := pp.pool.QueryRow(ctx, "SELECT home_region::STRING FROM zitadel_nextgen."+table+" WHERE id = $1", id).Scan(&region)
+	return region, err
 }
 
 // IsCockroach reports whether the connected database is CockroachDB.
