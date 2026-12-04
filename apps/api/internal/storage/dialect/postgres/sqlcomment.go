@@ -18,12 +18,14 @@ import (
 // parent of the pgx.query client span. Neither database parents its own
 // spans on that text.
 //
-// The comment is different for every span. Arguments, and a result-format
-// option with no argument, use [pgx.QueryExecModeCacheDescribe]. That sends
-// Parse and Bind in one exchange, which is what the cloud launcher sets on
-// its PgBouncer connection: a transaction pooler may assign a different
-// backend between exchanges, and describe-exec would bind an unnamed
-// statement prepared on the previous one. A query with no arguments uses
+// The comment is different for every span. A query with arguments, or with
+// only a result-format option, uses [pgx.QueryExecModeExec]. That sends
+// Parse, Bind, and Execute in one exchange and does not read or write the
+// statement or description cache, so it still runs when
+// description_cache_capacity is 0 and a transaction pooler may switch
+// backends between exchanges. pgx asks for text results in that mode and
+// does not apply [pgx.QueryResultFormats]; the option is left in the
+// arguments. A query with no arguments uses
 // [pgx.QueryExecModeSimpleProtocol]: only Exec would have switched to that
 // on its own, and Query and QueryRow would cache the comment. A caller that
 // already set a mode keeps it. A query that already carries a comment is
@@ -87,11 +89,9 @@ func traceComment(ctx context.Context) string {
 // traceCommentExecMode is the mode for a tagged query, or false when the
 // caller already chose one. No arguments use the simple protocol. Query and
 // QueryRow do not switch to it themselves, so the mode has to be passed.
-// Anything else uses cache-describe. The execution parses and binds in one
-// exchange and passes result formats through, so a format-only call cannot
-// use the simple protocol: that protocol returns text. The description is
-// cached under the full SQL text, including the per-span comment, so a tagged
-// query never hits it and it is not a named statement the pooler must track.
+// Anything else uses exec mode, including a result-format option with no
+// query argument: the simple protocol would ignore that option, and exec
+// mode does not need a description cache.
 func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 	for _, arg := range args {
 		if _, ok := arg.(pgx.QueryExecMode); ok {
@@ -99,7 +99,7 @@ func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 		}
 	}
 	if len(args) > 0 {
-		return pgx.QueryExecModeCacheDescribe, true
+		return pgx.QueryExecModeExec, true
 	}
 	return pgx.QueryExecModeSimpleProtocol, true
 }

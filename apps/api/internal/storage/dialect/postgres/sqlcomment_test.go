@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/attribute"
@@ -83,7 +84,7 @@ func TestTraceComment_correlatesStatementSpan(t *testing.T) {
 	assert.Equal(t, stmt.SpanID().String(), gotSpan)
 	assert.NotEqual(t, parentSC.SpanID().String(), gotSpan)
 	require.NotEmpty(t, ex.args)
-	assert.Equal(t, pgx.QueryExecModeCacheDescribe, ex.args[0])
+	assert.Equal(t, pgx.QueryExecModeExec, ex.args[0])
 	assert.Equal(t, "user-1", ex.args[1])
 
 	var pgxSpans int
@@ -163,7 +164,7 @@ func TestTraceComment_tracestateIsOneEncodedPair(t *testing.T) {
 	assert.Equal(t, carrier.Get("traceparent"), got["traceparent"])
 	assert.Equal(t, carrier.Get("tracestate"), got["tracestate"])
 	assert.Less(t, strings.Index(body, "traceparent="), strings.Index(body, "tracestate="))
-	assert.Equal(t, pgx.QueryExecModeCacheDescribe, ex.args[0])
+	assert.Equal(t, pgx.QueryExecModeExec, ex.args[0])
 }
 
 func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
@@ -177,7 +178,22 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, ex.sql, "traceparent=")
 		assert.NotEqual(t, sql, ex.sql)
-		assert.Equal(t, []any{pgx.QueryExecModeCacheDescribe, "user-1"}, ex.args)
+		assert.Equal(t, []any{pgx.QueryExecModeExec, "user-1"}, ex.args)
+	})
+
+	// description_cache_capacity=0 leaves pgx with no description cache, and
+	// QueryExecModeCacheDescribe then fails before execution. Exec mode does
+	// not consult that cache.
+	t.Run("description cache disabled", func(t *testing.T) {
+		cfg, err := pgxpool.ParseConfig("postgres://localhost/db?description_cache_capacity=0")
+		require.NoError(t, err)
+		assert.Equal(t, 0, cfg.ConnConfig.DescriptionCacheCapacity)
+
+		ex := &captureExecutor{}
+		_, err = traced(ex).Query(sampledContext(t), sql, "user-1")
+		require.NoError(t, err)
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.Equal(t, []any{pgx.QueryExecModeExec, "user-1"}, ex.args)
 	})
 
 	t.Run("no span", func(t *testing.T) {
@@ -238,10 +254,10 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		formats := pgx.QueryResultFormats{1}
 		_, err := traced(ex).Exec(sampledContext(t), sql, formats, "user-1")
 		require.NoError(t, err)
-		assert.Equal(t, []any{pgx.QueryExecModeCacheDescribe, formats, "user-1"}, ex.args)
+		assert.Equal(t, []any{pgx.QueryExecModeExec, formats, "user-1"}, ex.args)
 	})
 
-	t.Run("result format without a value uses cache-describe", func(t *testing.T) {
+	t.Run("result format without a value uses exec mode", func(t *testing.T) {
 		parent := sampledContext(t)
 		const query = "SELECT 1::int4"
 
@@ -250,13 +266,13 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		_, err := traced(ex).Query(parent, query, formats)
 		require.NoError(t, err)
 		assert.Contains(t, ex.sql, "traceparent=")
-		assert.Equal(t, []any{pgx.QueryExecModeCacheDescribe, formats}, ex.args)
+		assert.Equal(t, []any{pgx.QueryExecModeExec, formats}, ex.args)
 
 		ex = &captureExecutor{}
 		byOID := pgx.QueryResultFormatsByOID{23: 1}
 		require.NoError(t, traced(ex).QueryRow(parent, query, byOID).Scan())
 		assert.Contains(t, ex.sql, "traceparent=")
-		assert.Equal(t, []any{pgx.QueryExecModeCacheDescribe, byOID}, ex.args)
+		assert.Equal(t, []any{pgx.QueryExecModeExec, byOID}, ex.args)
 	})
 }
 
