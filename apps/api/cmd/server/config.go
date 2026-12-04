@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -107,6 +108,42 @@ type OAuthConfig struct {
 	// every client of the platform issuer for consent. A client with a
 	// metadata document is asked always, so none may be listed.
 	FirstPartyClients []string `mapstructure:"first_party_clients"`
+	// TrustedAssertionIssuers are the issuers of identity assertions the
+	// platform project's issuer accepts with the JWT bearer grant (RFC 7523,
+	// ADR 082, amendment of 2026-12-04), each as `<issuer URL>=<team ID>`:
+	// the issuer's whole URL, path included, and the team of the platform
+	// project whose active members its assertions sign in. Empty, the
+	// default, the grant is not served.
+	TrustedAssertionIssuers []string `mapstructure:"trusted_assertion_issuers"`
+}
+
+// TrustedIssuers reads TrustedAssertionIssuers, which Validate has checked.
+func (c OAuthConfig) TrustedIssuers() ([]oauth.TrustedIssuer, error) {
+	trusted := make([]oauth.TrustedIssuer, 0, len(c.TrustedAssertionIssuers))
+	seen := map[oauth.TrustedIssuer]bool{}
+	for _, entry := range c.TrustedAssertionIssuers {
+		// The team ID holds no `=`, so the last one splits the entry.
+		i := strings.LastIndex(entry, "=")
+		if i < 0 {
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is not <issuer URL>=<team ID>", entry)
+		}
+		issuer, teamID := entry[:i], entry[i+1:]
+		u, err := url.Parse(issuer)
+		switch {
+		case err != nil, strings.TrimSpace(issuer) != issuer, u.Scheme != "https", u.Host == "", u.User != nil,
+			u.RawQuery != "", u.ForceQuery, u.Fragment != "", u.Opaque != "", u.String() != issuer:
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is no https URL without query or fragment, spelled as its assertions spell iss", issuer)
+		case !domain.PrefixTeam.Matches(teamID):
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is no team ID", teamID)
+		}
+		t := oauth.TrustedIssuer{Issuer: issuer, TeamID: teamID}
+		if seen[t] {
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is listed twice", entry)
+		}
+		seen[t] = true
+		trusted = append(trusted, t)
+	}
+	return trusted, nil
 }
 
 func (c OAuthConfig) Validate() error {
@@ -118,6 +155,9 @@ func (c OAuthConfig) Validate() error {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
 	}
 	if err := c.validateFirstPartyClients(); err != nil {
+		return err
+	}
+	if _, err := c.TrustedIssuers(); err != nil {
 		return err
 	}
 	return c.validateClientDocumentHosts()

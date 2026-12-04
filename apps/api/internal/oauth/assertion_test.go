@@ -608,3 +608,23 @@ func TestAssertionGrantIsNotServedElsewhere(t *testing.T) {
 	assert.Equal(t, "unsupported_grant_type", decodeTokenError(t, rec).Error)
 	assert.Empty(t, f.keys.asked)
 }
+
+// The platform issuer's metadata lists the JWT bearer grant only while an
+// issuer is trusted; no other issuer's ever does.
+func TestMetadataListsTheAssertionGrant(t *testing.T) {
+	t.Parallel()
+	grantTypes := func(t *testing.T, mux http.Handler, path string) []any {
+		t.Helper()
+		rec := send(t, mux, http.MethodGet, path, "api.example.com", https)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var doc map[string]any
+		require.NoError(t, decodeJSON(rec.Body.String(), &doc))
+		return doc["grant_types_supported"].([]any)
+	}
+	f := newAssertionFixture(t)
+	assert.Equal(t, []any{"authorization_code", "refresh_token", jwtBearer}, grantTypes(t, f.mux, metadataPath+"/oauth"))
+	assert.Equal(t, []any{"authorization_code", "refresh_token"}, grantTypes(t, f.mux, metadataPath+"/oauth/proj_123"))
+
+	none := newMux(t, Config{PlatformEnabled: true, PlatformAPI: platformAPI, AssertionGrants: &grants{}, IssuerKeys: &issuerKeyRing{}})
+	assert.Equal(t, []any{"authorization_code", "refresh_token"}, grantTypes(t, none, metadataPath+"/oauth"))
+}

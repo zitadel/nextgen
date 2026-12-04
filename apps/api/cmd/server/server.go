@@ -86,6 +86,10 @@ const flagSeed = "seed"
 // handful; the bound is for the URLs anyone can make it fetch.
 const clientDocumentCacheSize = 1024
 
+// issuerKeysTimeout bounds a request for a trusted issuer's discovery
+// document or key set; the token request waits on it.
+const issuerKeysTimeout = 5 * time.Second
+
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
@@ -674,6 +678,28 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				return err
 			}
 		}
+		// Identity assertions of the trusted issuers are checked with the
+		// keys each publishes (ADR 082, amendment of 2026-12-04), fetched
+		// with the egress policy, without a redirect, and within the bounds
+		// of a key set. Only a trusted issuer's are ever fetched.
+		trustedIssuers, err := cfg.OAuth.TrustedIssuers()
+		if err != nil {
+			return err
+		}
+		var issuerKeys oauth.IssuerKeys
+		if len(trustedIssuers) > 0 {
+			issuerKeysConfig := cfg.HTTPClient
+			issuerKeysConfig.MaxRedirects = 0
+			issuerKeysConfig.Timeout = issuerKeysTimeout
+			if issuerKeysConfig.MaxBodySize == 0 || issuerKeysConfig.MaxBodySize > oauth.MaxIssuerDocumentBytes+1 {
+				issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+			}
+			issuerKeysClient, err := issuerKeysConfig.NewClient()
+			if err != nil {
+				return fmt.Errorf("failed to build the issuer keys http client: %w", err)
+			}
+			issuerKeys = oauth.NewIssuerKeys(issuerKeysClient)
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
@@ -697,6 +723,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
 			},
+			TrustedIssuers:  trustedIssuers,
+			AssertionGrants: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys:      issuerKeys,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -1052,6 +1081,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty (ADR 094 §8): the platform project's issuer asks every client for
 	// consent until the configuration names the deployment's own.
 	v.SetDefault("oauth.first_party_clients", []string{})
+	// Empty (ADR 082, amendment of 2026-12-04): no issuer's identity
+	// assertions are accepted, and the JWT bearer grant is not served.
+	v.SetDefault("oauth.trusted_assertion_issuers", []string{})
 	// On (ADR 082, amendment of 2026-12-02): a remembered consent skips the
 	// step for a client whose identity is assured.
 	v.SetDefault("oauth.consent_skip", true)

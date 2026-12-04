@@ -55,8 +55,8 @@ const (
 	// publish has its keys fetched again, so a made-up kid costs the issuer
 	// one request in that time at most.
 	issuerKeysRefetch = 30 * time.Second
-	// maxIssuerDocumentBytes bounds the discovery document and the key set.
-	maxIssuerDocumentBytes = 64 << 10
+	// MaxIssuerDocumentBytes bounds the discovery document and the key set.
+	MaxIssuerDocumentBytes = 64 << 10
 	// minRSAKeyBits is the smallest RSA key an assertion is checked with.
 	minRSAKeyBits = 2048
 )
@@ -206,12 +206,12 @@ func (k *issuerKeys) get(ctx context.Context, target string, v any) error {
 	case resp.StatusCode != http.StatusOK:
 		return issuerKeysInvalid("the issuer answered %d", resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxIssuerDocumentBytes+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxIssuerDocumentBytes+1))
 	if err != nil {
 		return issuerUnavailable("the issuer's answer was cut off: %w", err)
 	}
-	if len(body) > maxIssuerDocumentBytes {
-		return issuerKeysInvalid("the issuer's document is larger than %d bytes", maxIssuerDocumentBytes)
+	if len(body) > MaxIssuerDocumentBytes {
+		return issuerKeysInvalid("the issuer's document is larger than %d bytes", MaxIssuerDocumentBytes)
 	}
 	if err := json.Unmarshal(body, v); err != nil {
 		return issuerKeysInvalid("the issuer's document is no JSON it should be: %w", err)
