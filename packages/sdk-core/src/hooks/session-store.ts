@@ -359,7 +359,10 @@ export function sessionStore(): ZitadelSessionStore {
 const serverStore: ZitadelSessionStore = {
   getSnapshot: () => loading,
   getServerSnapshot: () => loading,
-  subscribe: () => () => {},
+  subscribe: (listener) => {
+    handOver(listener, loading);
+    return () => {};
+  },
   refresh: () => Promise.resolve(loading),
   settled: () => Promise.resolve(loading),
 };

@@ -58,7 +58,10 @@ const loading: ZitadelUserSnapshot = userView(sessionStore().getServerSnapshot()
 const serverStore: ZitadelUserStore = {
   getSnapshot: () => loading,
   getServerSnapshot: () => loading,
-  subscribe: () => () => {},
+  subscribe: (listener) => {
+    handOver(listener, loading);
+    return () => {};
+  },
   refresh: () => Promise.resolve(loading),
   settled: () => Promise.resolve(loading),
 };
