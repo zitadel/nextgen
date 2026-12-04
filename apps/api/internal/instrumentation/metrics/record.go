@@ -43,6 +43,8 @@ type instruments struct {
 	flowTransitions    metric.Int64Counter
 	auditDuration      metric.Float64Histogram
 	auditEvents        metric.Int64Counter
+	mcpCalls           metric.Int64Counter
+	mcpConfirmations   metric.Int64Counter
 }
 
 func mustInstruments(m metric.Meter) *instruments {
@@ -105,6 +107,8 @@ func newInstruments(m metric.Meter) (*instruments, error) {
 		flowTransitions:    counter(FlowStepTransitions, "{transition}"),
 		auditDuration:      duration(AuditInsertDuration),
 		auditEvents:        counter(AuditEventsWritten, "{event}"),
+		mcpCalls:           counter(MCPToolCalls, "{call}"),
+		mcpConfirmations:   counter(MCPConfirmations, "{call}"),
 	}
 	if err != nil {
 		return nil, err
@@ -141,6 +145,7 @@ var (
 	revocationResults = closed(ResultKey, RevocationActive, RevocationRevoked, RevocationError)
 	keyKinds          = closed(KeyKindKey, KeyKindMaster, KeyKindProject)
 	auditSources      = closed(SourceKey, AuditRequest, AuditEvent)
+	mcpConfirmations  = closed(ResultKey, MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)
 )
 
 // StatementEnabled reports whether a statement duration recorded now would
@@ -256,4 +261,19 @@ func RecordAuditEvents(ctx context.Context, eventType string, n int) {
 		return
 	}
 	global.auditEvents.Add(ctx, int64(n), metric.WithAttributes(EventTypeKey.String(eventType)))
+}
+
+// RecordMCPToolCall counts one tool call on the MCP endpoint, by what became
+// of it and whether its client's revision can ask its user.
+func RecordMCPToolCall(ctx context.Context, result MCPCallResult, revision MCPRevision) {
+	global.mcpCalls.Add(ctx, 1, metric.WithAttributes(
+		ResultKey.String(string(result)),
+		RevisionKey.String(string(revision)),
+	))
+}
+
+// RecordMCPConfirmation counts what became of one call that needs its user's
+// yes.
+func RecordMCPConfirmation(ctx context.Context, result MCPConfirmation) {
+	global.mcpConfirmations.Add(ctx, 1, mcpConfirmations.of(result))
 }

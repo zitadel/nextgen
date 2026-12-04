@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../components/schemas/errors/flowdef-invalid.yaml'
@@ -19,6 +20,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
           flowdef.invalid: '../../components/schemas/errors/flowdef-invalid.yaml'
@@ -32,6 +34,8 @@ content:
           flowdef.schema_fetch_failed: '../../components/schemas/errors/flowdef-schema_fetch_failed.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
     examples:
+      auth.scope_insufficient:
+        $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

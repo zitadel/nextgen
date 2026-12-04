@@ -1,4 +1,5 @@
 import { createSign, generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
@@ -999,12 +1000,12 @@ describe("proxySessionCookies", () => {
 
   it("sends the project's session cookie up once, under the server's canonical name", () => {
     const cookies = proxySessionCookies(
-      proxied({ cookie: `theme=dark; ${OWN}=mine; _zflow=f` }),
+      proxied({ cookie: `theme=dark; ${OWN}=mine; _zflow_flow_1=f` }),
       PROJECT,
       UPSTREAM,
     );
 
-    expect(cookies.upstreamCookie).toBe("theme=dark; _zflow=f; __Host-zitadel_session=mine");
+    expect(cookies.upstreamCookie).toBe("theme=dark; _zflow_flow_1=f; __Host-zitadel_session=mine");
   });
 
   it("sends the project's session cookie of an https app up under the same name", () => {
@@ -1025,12 +1026,12 @@ describe("proxySessionCookies", () => {
     ],
   ])("keeps %s session cookies back", (_label, sessions) => {
     const cookies = proxySessionCookies(
-      proxied({ cookie: `${sessions}; _zflow=f` }),
+      proxied({ cookie: `${sessions}; _zflow_flow_1=f` }),
       PROJECT,
       UPSTREAM,
     );
 
-    expect(cookies.upstreamCookie).toBe("_zflow=f");
+    expect(cookies.upstreamCookie).toBe("_zflow_flow_1=f");
   });
 
   // Any sibling host can plant an unprefixed cookie, and an https app never
@@ -1072,12 +1073,12 @@ describe("proxySessionCookies", () => {
       const cookies = proxySessionCookies(proxied(), PROJECT, UPSTREAM);
 
       const { setCookies } = await cookies.toBrowser(
-        answer(200, {}, [setCookie, "_zflow=; Path=/; Max-Age=0"]),
+        answer(200, {}, [setCookie, "_zflow_flow_1=; Path=/; Max-Age=0"]),
       );
 
       expect(setCookies).toEqual([
         `${OWN}=tok; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax`,
-        "_zflow=; Path=/; Max-Age=0",
+        "_zflow_flow_1=; Path=/; Max-Age=0",
       ]);
     },
   );
@@ -2024,9 +2025,6 @@ describe("resolveSession", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // A render layer that checks the session itself, sdk-next's auth(), is
-  // handed the token instead: nothing is asked, so nothing is known to clear or
-  // copy.
   it.each([
     ["the project's own cookie", { [OWN]: "opaque-token" }],
     ["the server's cookie", { [SHARED]: "opaque-token" }],
@@ -2202,5 +2200,22 @@ describe("resolveSession", () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe("the middleware module's imports", () => {
+  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+    const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+    const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
+      return match[1];
+    });
+
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
+  });
+
+  it("does not import the config module, which loads the generated API client", () => {
+    const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+
+    expect(source).not.toContain('from "./config.js"');
   });
 });

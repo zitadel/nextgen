@@ -61,7 +61,7 @@ Install `@zitadel/sdk-solid-start`. It re-exports the Solid widgets, so the app 
       <File name="package.json" />
     </Files>
 
-    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`.
+    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
   </Tab>
   <Tab>
     Create `src/middleware.ts`. SolidStart 2 registers this module's default export as h3 middleware, so wrap the config in its `createMiddleware`; a bare config object registers nothing.

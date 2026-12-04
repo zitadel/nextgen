@@ -12,6 +12,7 @@ import {
   commandEventProperties,
   deviceProfileProperties,
   firstSeenProperties,
+  signedInProperties,
   vercelEventKeys,
 } from "@/cli/telemetry/properties";
 import type { GlobalOptions } from "@/cli/core";
@@ -435,7 +436,9 @@ describe("CLI telemetry against the catalog", () => {
       if (!definition) {
         throw new Error(`${event} is not in the catalog`);
       }
-      const sent = new Set([...base, ...(await lifecycleExtras(constant))]);
+      const signedIn =
+        event === CLI_COMMAND_STARTED ? [] : Object.keys(signedInProperties("a-user"));
+      const sent = new Set([...base, ...(await lifecycleExtras(constant)), ...signedIn]);
       expect(new Set(eventProperties(catalog, "cli", definition)), event).toEqual(sent);
     }
   });

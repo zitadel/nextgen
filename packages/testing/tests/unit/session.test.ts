@@ -60,7 +60,7 @@ const server = setupServer(
     captured.flowStartOrigin = request.headers.get("origin");
     return HttpResponse.json(identifierStep, {
       status: 201,
-      headers: { "set-cookie": "_zflow=state-1; HttpOnly; Path=/" },
+      headers: { "set-cookie": "_zflow_flow_1=state-1; HttpOnly; Path=/" },
     });
   }),
   http.post(`${BASE}/api/v1/flows/:id/submit`, async ({ request }) => {
@@ -68,7 +68,9 @@ const server = setupServer(
     captured.submits.push(body);
     captured.submitCookies.push(request.headers.get("cookie"));
     return HttpResponse.json(captured.submits.length === 1 ? passwordStep : terminalStep, {
-      headers: { "set-cookie": `_zflow=state-${captured.submits.length + 1}; HttpOnly; Path=/` },
+      headers: {
+        "set-cookie": `_zflow_flow_1=state-${captured.submits.length + 1}; HttpOnly; Path=/`,
+      },
     });
   }),
   http.post(`${BASE}/api/v1/sessions/exchange`, async ({ request }) => {
@@ -117,9 +119,9 @@ describe("seedSession", () => {
     // (msw's node interceptor appends its own virtual cookie store to the
     // header, so assert containment, not equality — the real path has no
     // auto-jar, which is why the kit carries its own.)
-    expect(captured.submitCookies[0]).toContain("_zflow=state-1");
-    expect(captured.submitCookies[1]).toContain("_zflow=state-2");
-    expect(captured.submitCookies[1]).not.toContain("_zflow=state-1");
+    expect(captured.submitCookies[0]).toContain("_zflow_flow_1=state-1");
+    expect(captured.submitCookies[1]).toContain("_zflow_flow_1=state-2");
+    expect(captured.submitCookies[1]).not.toContain("_zflow_flow_1=state-1");
     // The project's origin allowlist applies to flow calls; the handle's
     // registered app origin is the default.
     expect(captured.flowStartOrigin).toBe("http://app.invalid:3002");

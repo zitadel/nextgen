@@ -1,0 +1,10 @@
+name: personal_access_token_id
+in: path
+required: true
+description: |
+  The personal access token's ID (`tkn_<opaque>`): the `id` that
+  `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`)
+  returns or `listMyPersonalAccessTokens` lists.
+schema:
+  $ref: '../schemas/personal-access-token-id.yaml'
+example: tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E

@@ -24,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
@@ -40,6 +41,24 @@ func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
 	require.True(t, ok)
 
 	assert.Equal(t, "postgresql://postgres@localhost:5432/nextgen?sslmode=disable", postgresConfig)
+}
+
+// A deployment configured for Spanner only through the environment fails at
+// startup, as one configured in the file does, rather than falling back to
+// the local SQLite default.
+func TestLoadConfigRejectsRetiredSpannerEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_DATABASE_SPANNER", "projects/p/instances/i/databases/d")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	require.Contains(t, cfg.Database.Raw, "spanner")
+
+	_, err = buildDatabaseDialect(cfg)
+	require.ErrorIs(t, err, database.ErrUnsupportedDialect("spanner"))
 }
 
 func TestConsoleBaseURL(t *testing.T) {
@@ -309,6 +328,32 @@ func TestLoadConfigAcceptsStreamsFromEnv(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []zlog.Stream{zlog.StreamRequest, zlog.StreamService}, cfg.Instrumentation.Log.Streams)
+}
+
+// The cloud launcher names the instruments to drop in one comma-separated
+// variable; it must reach the config as a list, not one name with commas.
+func TestLoadConfigReadsMetricDropFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", "db.client.operation.duration,ogen.server.duration")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"db.client.operation.duration", "ogen.server.duration"}, cfg.Instrumentation.Metric.Drop)
+}
+
+func TestLoadConfigReadsServiceVersionFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", "0123456789ab")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, "0123456789ab", cfg.Instrumentation.ServiceVersion)
 }
 
 func TestLoadConfigReadsPlatformOperatorsFromEnv(t *testing.T) {
@@ -664,4 +709,53 @@ func TestLoadConfigHashConcurrencyOverrides(t *testing.T) {
 	assert.Equal(t, 3, cfg.PasswordHasher.Concurrency.MaxOperations)
 	assert.Equal(t, int64(1<<20), cfg.PasswordHasher.Concurrency.MemoryBudget)
 	assert.Equal(t, 250*time.Millisecond, cfg.PasswordHasher.Concurrency.MaxWait)
+}
+
+// oauth.first_party_clients names the clients the platform project's issuer
+// asks no consent (ADR 094 §8). Empty by default, so that issuer asks every
+// client until the deployment names its own.
+func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to none", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.FirstPartyClients)
+	})
+
+	t.Run("names clients from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS", "console,cli")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"console", "cli"}, cfg.OAuth.FirstPartyClients)
+	})
+
+	t.Run("names clients from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  first_party_clients:\n    - console\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"console"}, cfg.OAuth.FirstPartyClients)
+	})
+
+	for name, clients := range map[string]string{
+		"a client with a metadata document": "https://client.example/oauth/client.json",
+		"a client named twice":              "console,console",
+		"an empty entry":                    "console,",
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+			t.Setenv("NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS", clients)
+			_, err := loadConfig(emptyConfig(t))
+			require.ErrorContains(t, err, "oauth.first_party_clients")
+		})
+	}
 }

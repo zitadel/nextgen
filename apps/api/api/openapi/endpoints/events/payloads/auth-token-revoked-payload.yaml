@@ -1,0 +1,33 @@
+title: AuthTokenRevokedPayload
+type: object
+description: |
+  Payload for `auth.token.revoked` events. Empty for one revoked token and for
+  a session's tokens. When setting a person's password ended their personal
+  access tokens, one event stands for all of them and says so. When a refresh
+  grant ended because someone revoked it, `reason` says who.
+properties:
+  reason:
+    type: string
+    enum:
+      - password_set
+      - apps_disconnected
+      - admin_revoked
+      - client_revoked
+    description: |
+      Why the tokens ended. `password_set`: a password set ended the person's
+      personal access tokens. `apps_disconnected`: the person disconnected
+      every app (`revokeMyConsents`). `admin_revoked`: an administrator
+      disconnected every app of the person (`revokeUserConsents`).
+      `client_revoked`: the client revoked its refresh token at the
+      revocation endpoint (RFC 7009), which ended its grant. Absent for a
+      token that ended otherwise.
+  type:
+    type: string
+    enum:
+      - personal_access_token
+    description: The kind of token that ended, with `reason`.
+  count:
+    type: integer
+    format: int64
+    minimum: 1
+    description: How many tokens that had not expired ended, with `reason`.

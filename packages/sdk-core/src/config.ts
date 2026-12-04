@@ -17,6 +17,23 @@ import {
 } from "@zitadel/api/config";
 
 /**
+ * The proxy path a project uses when `configureZitadel()` was given none.
+ *
+ * The SDKs read it here, so the API package's configuration is reached from this module only.
+ *
+ * @internal
+ */
+export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
+
+/**
+ * The name of the event `configureZitadel()` dispatches on `document` the first time it stores a
+ * project, so a store that read before the app configured can read again.
+ *
+ * @internal
+ */
+export { ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
+
+/**
  * The input of `configureZitadel`: which project the app signs users in to and how the
  * widgets reach the server.
  *
@@ -35,6 +52,9 @@ export interface ZitadelConfig {
    * The browser only ever talks to its own origin, so no cross-origin setup is needed and the
    * project secret never reaches the page. In local development the value may also be the origin
    * of a backend, which makes the calls cross-origin.
+   *
+   * An empty string means the page's own origin with no prefix, which is how the console calls its
+   * own server. Leave the value out to use the default.
    *
    * @defaultValue "/__nextgen"
    */

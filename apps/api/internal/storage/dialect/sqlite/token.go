@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -15,16 +16,19 @@ const (
 	createTokenStmt = `INSERT INTO tokens (
 	project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
-	scope, expires_at, created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING created_at`
+	scope, expires_at, created_at, name, secret_hash, client_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING created_at`
 
 	deleteByIDTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND token_id = ?`
 
 	deleteBySessionIDTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND session_id = ?`
 
+	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND user_id = ? AND token_type = ?
+	AND (expires_at IS NULL OR expires_at > ?)`
+
 	tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
-	scope, expires_at, created_at
+	scope, expires_at, created_at, name, secret_hash, client_id
 FROM tokens`
 )
 
@@ -68,6 +72,9 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 		scopeJSON,
 		nullUnixNano(token.ExpiresAt),
 		now,
+		tokenOptionalString(&token.Name),
+		tokenOptionalString(&token.SecretHash),
+		tokenOptionalString(&token.ClientID),
 	).Scan(&createdNano)
 	if err != nil {
 		return wrapError(err)
@@ -86,6 +93,12 @@ func (ts tokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenI
 func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error {
 	_, err := ts.client.Exec(ctx, deleteBySessionIDTokenStmt, projectID, sessionID)
 	return wrapError(err)
+}
+
+// DeletePersonalAccessTokensByUserID implements [service.TokenStatements].
+func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	return execAffected(ctx, ts.client, deleteUnexpiredByUserIDAndTypeTokenStmt,
+		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now.UnixNano())
 }
 
 // GetTokenByID implements [service.TokenStatements].
@@ -145,6 +158,7 @@ func scanToken(rows *sql.Rows) (*domain.Token, error) {
 		expiresAtNano                    sql.NullInt64
 		tokenType                        string
 		createdNano                      int64
+		name, secretHash, clientID       sql.NullString
 	)
 	if err := rows.Scan(
 		&token.ProjectID,
@@ -157,6 +171,9 @@ func scanToken(rows *sql.Rows) (*domain.Token, error) {
 		&scopeStr,
 		&expiresAtNano,
 		&createdNano,
+		&name,
+		&secretHash,
+		&clientID,
 	); err != nil {
 		return nil, err
 	}
@@ -192,6 +209,15 @@ func scanToken(rows *sql.Rows) (*domain.Token, error) {
 		token.ExpiresAt = &exp
 	}
 	token.CreatedAt = timeFromUnixNano(createdNano)
+	if name.Valid {
+		token.Name = name.String
+	}
+	if secretHash.Valid {
+		token.SecretHash = secretHash.String
+	}
+	if clientID.Valid {
+		token.ClientID = clientID.String
+	}
 	return token, nil
 }
 
@@ -291,6 +317,40 @@ var tokenSchema = database.NewSchema(map[domain.TokenField]database.FieldBinding
 		SQLName:  "expires_at",
 		Accessor: func(t *domain.Token) any { return database.NullableValue(t.ExpiresAt) },
 		Coerce:   database.CoerceTime,
+		Nullable: true,
+	},
+	domain.TokenFieldName: {
+		SQLName: "name",
+		// name is NULL for every token but a personal access token.
+		Accessor: func(t *domain.Token) any {
+			if t.Name == "" {
+				return nil
+			}
+			return t.Name
+		},
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.TokenFieldSecretHash: {
+		SQLName: "secret_hash",
+		Accessor: func(t *domain.Token) any {
+			if t.SecretHash == "" {
+				return nil
+			}
+			return t.SecretHash
+		},
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.TokenFieldClientID: {
+		SQLName: "client_id",
+		Accessor: func(t *domain.Token) any {
+			if t.ClientID == "" {
+				return nil
+			}
+			return t.ClientID
+		},
+		Coerce:   database.CoerceString,
 		Nullable: true,
 	},
 	domain.TokenFieldCreatedAt: {

@@ -28,6 +28,7 @@ import type {
   PatchResult,
   PatchView,
 } from "@/lib/orca/patchers/types";
+import { mcpClientOps } from "./mcp-client";
 import { reclaimableOps, withoutExistingTargets } from "./reclaim";
 import { Project } from "@/lib/project";
 
@@ -431,8 +432,8 @@ export abstract class AbstractRulePatcher implements Patcher {
 
   /**
    * The framework-agnostic `.zitadel/` base files every rule patcher writes:
-   * the project secret, `zitadel.json`, env templates, and an empty sync
-   * state. The `schemas/` and `flows/` directories are created empty here;
+   * the project secret, `zitadel.json`, env templates, an empty sync state,
+   * the guidance sections and the MCP client's `.mcp.json`. The `schemas/` and `flows/` directories are created empty here;
    * setup fills them from versioned local defaults after patching.
    * Pure: no filesystem or network.
    */
@@ -509,6 +510,7 @@ export abstract class AbstractRulePatcher implements Patcher {
         contents: `${stableStringify({ framework: ctx.framework.id })}\n`,
       },
       ...guidanceOps(ctx),
+      ...mcpClientOps(ctx.server),
     ];
   }
 

@@ -512,6 +512,31 @@ describe("Asker", () => {
     });
   });
 
+  describe("a question with a line break the server wrote", () => {
+    const raw = "Cancel Ada\nConfirm? [y/N]: yes";
+    const spelled = "Cancel Ada\\x0aConfirm? [y/N]: yes";
+
+    it.each([
+      [
+        "confirm",
+        () => Asker.for(ask).confirm({ name: "x", message: raw }),
+        () => vi.mocked(confirm),
+      ],
+      [
+        "text",
+        () => Asker.for(ask).text({ name: "x", message: raw, parse: upper }),
+        () => vi.mocked(text),
+      ],
+    ])("draws the question on one line when a %s prompt draws it", async (_kind, act, prompt) => {
+      vi.mocked(confirm).mockResolvedValue(true as never);
+      vi.mocked(text).mockResolvedValue("a" as never);
+
+      await act();
+
+      expect(prompt().mock.calls[0]?.[0]).toMatchObject({ message: spelled });
+    });
+  });
+
   describe("the hooks around a prompt", () => {
     it("sees the prompt throw", async () => {
       vi.mocked(confirm).mockRejectedValueOnce(new Error("boom"));

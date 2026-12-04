@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +36,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/dialect/idgen"
@@ -114,8 +117,9 @@ func (liveHandler) GetLive(context.Context) (oasapi.GetLiveRes, error) {
 
 // Every request has exactly one server span, whatever answers it: an
 // operation, the API's own answer for a request no operation takes, or a
-// mount outside the API. An operation names its span and gives it the route;
-// any other request keeps the method for a name and has no route. With
+// mount outside the API. An operation names its span and gives it the route,
+// a mount outside the API its pattern; a request only the API's catch-alls
+// take keeps the method for a name and has no route. With
 // trust_remote_spans on the span is the child of the caller's span, which is
 // how the hosted cloud's wrapper finds the span of a request it forwarded.
 func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
@@ -136,7 +140,8 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		wantStatus int
 		// wantName is the span's name; the method when empty.
 		wantName string
-		// wantRoute is the http.route of an operation's span.
+		// wantRoute is the span's http.route: an operation's route, or
+		// the pattern of a mount outside the API.
 		wantRoute string
 		wantAttrs []attribute.KeyValue
 	}{
@@ -151,13 +156,13 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		{name: "the bare prefix", method: http.MethodGet, path: "/api/v1", wantStatus: http.StatusNotFound},
 		{name: "a path at the root", method: http.MethodPost, path: "/no-such-page", wantStatus: http.StatusNotFound},
 		{name: "a method the path does not take", method: http.MethodDelete, path: "/api/v1/livez", wantStatus: http.StatusMethodNotAllowed},
-		{name: "a method a probe does not take", method: http.MethodDelete, path: "/livez", wantStatus: http.StatusMethodNotAllowed},
+		{name: "a method a probe does not take", method: http.MethodDelete, path: "/livez", wantStatus: http.StatusMethodNotAllowed, wantName: "DELETE /livez", wantRoute: "/livez"},
 		{name: "a CORS preflight", method: http.MethodOptions, path: "/api/v1/livez", preflight: true, wantStatus: http.StatusNoContent},
-		{name: "the OpenAPI document", method: http.MethodGet, path: openapibundled.Path, wantStatus: http.StatusOK},
-		{name: "the console's runtime document", method: http.MethodGet, path: consoleRuntimePath, wantStatus: http.StatusOK},
-		{name: "a policy report", method: http.MethodPost, path: securityheaders.ReportPath, wantStatus: http.StatusNoContent},
-		{name: "the retention trigger", method: http.MethodPost, path: audit.RetentionTriggerPath, wantStatus: http.StatusAccepted},
-		{name: "the IdP callback", method: http.MethodGet, path: api.IDPCallbackPath("google"), wantStatus: http.StatusTeapot},
+		{name: "the OpenAPI document", method: http.MethodGet, path: openapibundled.Path, wantStatus: http.StatusOK, wantName: "GET " + openapibundled.Path, wantRoute: openapibundled.Path},
+		{name: "the console's runtime document", method: http.MethodGet, path: consoleRuntimePath, wantStatus: http.StatusOK, wantName: "GET " + consoleRuntimePath, wantRoute: consoleRuntimePath},
+		{name: "a policy report", method: http.MethodPost, path: securityheaders.ReportPath, wantStatus: http.StatusNoContent, wantName: "POST " + securityheaders.ReportPath, wantRoute: securityheaders.ReportPath},
+		{name: "the retention trigger", method: http.MethodPost, path: audit.RetentionTriggerPath, wantStatus: http.StatusAccepted, wantName: "POST " + audit.RetentionTriggerPath, wantRoute: audit.RetentionTriggerPath},
+		{name: "the IdP callback", method: http.MethodGet, path: api.IDPCallbackPath("google"), wantStatus: http.StatusTeapot, wantName: "GET " + api.IDPCallbackPattern, wantRoute: api.IDPCallbackPattern},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			muxSpans.Reset()
@@ -199,7 +204,75 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 				assert.Contains(t, server.Attributes, want)
 			}
 			if tt.wantRoute == "" {
-				assert.Len(t, server.Attributes, 2, "a request no operation answers has its method and status alone: %v", server.Attributes)
+				assert.Len(t, server.Attributes, 2, "a request nothing names has its method and status alone: %v", server.Attributes)
+			}
+		})
+	}
+}
+
+// An OAuth request's server span, and its request line, name the endpoint's
+// route under a project's issuer and under the platform project's, a CORS
+// preflight included; a path no endpoint names keeps the catch-all's.
+func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
+	publicBase, err := url.Parse("https://api.example.com")
+	require.NoError(t, err)
+	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
+	apiServers, err := api.NewServers(liveHandler{}, api.NewSecurityHandler(nil),
+		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
+	require.NoError(t, err)
+	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, handlers)
+	require.NoError(t, err)
+	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
+
+	for _, tt := range []struct {
+		method, path, wantRoute string
+		preflight               bool
+	}{
+		{method: http.MethodPost, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token"},
+		{method: http.MethodPost, path: "/oauth/token", wantRoute: "/oauth/token"},
+		{method: http.MethodGet, path: "/oauth/proj_123/authorize", wantRoute: "/oauth/{tenant}/authorize"},
+		{method: http.MethodGet, path: "/oauth/proj_123/jwks", wantRoute: "/oauth/{tenant}/jwks"},
+		{method: http.MethodOptions, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token", preflight: true},
+		{method: http.MethodGet, path: "/oauth/proj_123/healthz", wantRoute: "/oauth/"},
+	} {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			muxSpans.Reset()
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&logs, nil))
+			r := httptest.NewRequestWithContext(zlog.WithLoggingContext(t.Context(), logger), tt.method, tt.path, nil)
+			if tt.preflight {
+				r.Header.Set("Origin", "https://app.example.com")
+				r.Header.Set("Access-Control-Request-Method", http.MethodPost)
+			}
+			handler.ServeHTTP(httptest.NewRecorder(), r)
+
+			var servers []tracetest.SpanStub
+			for _, s := range muxSpans.GetSpans() {
+				if s.SpanKind == trace.SpanKindServer {
+					servers = append(servers, s)
+				}
+			}
+			require.Len(t, servers, 1)
+			assert.Equal(t, tt.method+" "+tt.wantRoute, servers[0].Name)
+			attrs := attribute.NewSet(servers[0].Attributes...)
+			route, _ := attrs.Value("http.route")
+			assert.Equal(t, tt.wantRoute, route.AsString())
+
+			// The request line names the route too, unless it is the
+			// catch-all, whose pattern is a subtree.
+			var lineRoute any
+			for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+				var line map[string]any
+				require.NoError(t, json.Unmarshal(raw, &line), "%q", raw)
+				if msg, _ := line["msg"].(string); strings.HasPrefix(msg, tt.method+" "+tt.path+" ") {
+					lineRoute = line["http.route"]
+				}
+			}
+			if strings.HasSuffix(tt.wantRoute, "/") {
+				assert.Nil(t, lineRoute)
+			} else {
+				assert.Equal(t, tt.wantRoute, lineRoute)
 			}
 		})
 	}
@@ -238,7 +311,8 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 				assert.Equal(t, server.SpanID().String(), line[slogotel.DefaultKeySpanID], "%s", raw)
 				messages = append(messages, line["msg"].(string))
 			}
-			assert.Contains(t, messages, "request served")
+			assert.True(t, slices.ContainsFunc(messages, func(m string) bool { return strings.HasPrefix(m, "GET "+path+" ") }),
+				"the request line: %v", messages)
 		})
 	}
 }

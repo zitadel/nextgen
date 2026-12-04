@@ -71,7 +71,7 @@ var platformUnlistedWrites = []gateRow{
 // The configuration writes that ask editor on a project, and so ask admin on
 // top of it on the reserved platform project. RemoveProjectOrigin asks admin anywhere.
 var platformAdminOnlyOperations = []string{
-	"PublishApplication",
+	"PublishApplication", "RotateApplicationClientSecret",
 	"PublishBranding",
 	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
 	"PublishFlowDefinition",
@@ -234,20 +234,36 @@ func TestPlatformProjectConfigurationWritesRefuseAnEditor(t *testing.T) {
 func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 	t.Parallel()
 	const customer = "proj_customer"
-	ctx := WithScopeContext(t.Context(), sessionPrincipal.scope)
+	// A person homed in the platform project, who can be an operator.
+	ctx := WithScopeContext(t.Context(), ScopeContext{
+		ProjectID:         domain.PlatformProjectID,
+		PlatformProjectID: domain.PlatformProjectID,
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       "user_alice",
+	})
 
-	// gate runs one access check on a handler whose platform project is
-	// `platform`, answering the i-th Check with answers[i], and returns the
-	// relations asked and the error.
-	gate := func(t *testing.T, platform, project string, res resourceAccess, op accessOp, answers ...bool) ([]string, error) {
+	// gateAs runs one access check on a handler whose platform project is
+	// `platform`, answering the i-th Check with answers[i] and the operator
+	// question with operator, and returns the relations asked, whether the
+	// operator question was asked, and the error.
+	gateAs := func(t *testing.T, operator bool, platform, project string, res resourceAccess, op accessOp, answers ...bool) ([]string, bool, error) {
 		t.Helper()
 		f := newGateFixture(t, true, answers...)
+		f.stmts.operator = operator
 		f.handler.platformProjectID = platform
 		err := f.handler.requireProjectAccess(ctx, project, res, op)
 		var asked []string
 		for _, check := range f.stmts.recordedChecks() {
 			asked = append(asked, check.Relation)
 		}
+		f.stmts.mu.Lock()
+		defer f.stmts.mu.Unlock()
+		return asked, len(f.stmts.operators) > 0, err
+	}
+	// gate is gateAs for someone who is no platform operator.
+	gate := func(t *testing.T, platform, project string, res resourceAccess, op accessOp, answers ...bool) ([]string, error) {
+		t.Helper()
+		asked, _, err := gateAs(t, false, platform, project, res, op, answers...)
 		return asked, err
 	}
 
@@ -257,9 +273,10 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 			t.Parallel()
 			reserved := domain.PlatformProjectID
 
-			asked, err := gate(t, reserved, reserved, res, opWrite, true, true)
-			assert.NoError(t, err, "an admin of the platform project writes its configuration")
+			asked, askedOperator, err := gateAs(t, true, reserved, reserved, res, opWrite, true, true)
+			assert.NoError(t, err, "an operator writes the platform project's configuration")
 			assert.Equal(t, []string{editor, admin}, asked)
+			assert.Equal(t, res.signsIn, askedOperator)
 
 			asked, err = gate(t, reserved, reserved, res, opWrite, true, false)
 			assertDomainCode(t, err, denied)
@@ -281,8 +298,31 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 			asked, err = gate(t, reserved, customer, res, opWrite, true)
 			assert.NoError(t, err)
 			assert.Equal(t, []string{editor}, asked)
+
+			// Sign-in configuration is written by operators only; an admin
+			// who is not one is refused. Origins and deployments keep admin.
+			asked, askedOperator, err = gateAs(t, false, reserved, reserved, res, opWrite, true, true)
+			assert.Equal(t, []string{editor, admin}, asked)
+			assert.Equal(t, res.signsIn, askedOperator)
+			if res.signsIn {
+				assertDomainCode(t, err, denied)
+				assert.Contains(t, err.Error(), "platform operators")
+			} else {
+				assert.NoError(t, err)
+			}
+			_, askedOperator, err = gateAs(t, false, reserved, customer, res, opWrite, true)
+			assert.NoError(t, err, "another project asks no operator")
+			assert.False(t, askedOperator)
 		})
 	}
+	assert.ElementsMatch(t, []string{"applicationAccess", "brandingAccess", "flowDefinitionAccess", "idpAccess", "policyAccess", "releaseAccess", "schemaAccess", "variableAccess"},
+		slices.Collect(func(yield func(string) bool) {
+			for name, res := range platformConfigurationAccess {
+				if res.signsIn && !yield(name) {
+					return
+				}
+			}
+		}), "the sign-in configuration only operators write on the platform project")
 	for _, res := range platformOwnAccess {
 		t.Run(res.denied().Code, func(t *testing.T) {
 			t.Parallel()
@@ -292,13 +332,19 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		})
 	}
 
-	t.Run("a pinned ordinary project is not reserved", func(t *testing.T) {
+	t.Run("where no operator is named, no person writes the sign-in configuration", func(t *testing.T) {
 		t.Parallel()
-		// platform.project_id names an ordinary project, a self-hoster's only
-		// one: an editor keeps writing its origins, deployments and the rest.
-		asked, err := gate(t, customer, customer, originAccess, opWrite, true)
-		assert.NoError(t, err)
-		assert.Equal(t, []string{editor}, asked)
+		// Admins stand in for an operator only under the cover check, which
+		// no identity provider, flow or release passes through.
+		f := newGateFixture(t, true, true, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		f.handler.WithPlatformOperatorsNamed(false)
+		err := f.handler.requireProjectAccess(ctx, domain.PlatformProjectID, schemaAccess, opWrite)
+		assertDomainCode(t, err, schemaAccess.denied().Code)
+		assert.Contains(t, err.Error(), "names none")
+		f.stmts.mu.Lock()
+		defer f.stmts.mu.Unlock()
+		assert.Empty(t, f.stmts.operators, "no operator is asked about")
 	})
 
 	t.Run("a deployment without a platform project asks nothing more", func(t *testing.T) {

@@ -14,7 +14,6 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
-import { auth } from "../auth.js";
 import { createProxy, zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
@@ -43,8 +42,6 @@ async function serve(
       inbound.set(name.slice("x-middleware-request-".length), value);
     }
   }
-  // A server component reads the session with auth(), which checks the token
-  // the middleware handed on: off a protected route, an opaque one unchecked.
   const auth = continued
     ? await readAuth({ "x-zitadel-auth-token": inbound.get("x-zitadel-auth-token") ?? "" }, options)
     : undefined;
@@ -73,7 +70,8 @@ async function readAuth(context: unknown, options: ServeOptions = {}): Promise<Z
   for (const [name, value] of Object.entries((context ?? {}) as Record<string, string>)) {
     mockHeaders.set(name, value);
   }
-  return auth(options);
+  const { getAuth } = await import("../auth.js");
+  return getAuth(options);
 }
 
 function expectHandlerType(): void {

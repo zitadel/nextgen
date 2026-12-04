@@ -28,6 +28,7 @@ import type {
   ZitadelFlowInputDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
   ZitadelWidgetAttributes,
 } from "./types.js";
 import type {
@@ -186,6 +187,10 @@ declare module "solid-js" {
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
       };
       /**
        * The signed-in session card. Its attributes and properties mirror the props of
@@ -244,6 +249,10 @@ declare module "solid-js" {
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
       };
     }
   }
@@ -408,6 +417,7 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "./types.js";
 
 /*
@@ -415,6 +425,25 @@ export type {
  * direct @zitadel/components dependency (strict package managers reject those).
  */
 export { businessLocales } from "@zitadel/components";
+
+export { sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-core/session";
+export { createSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export { createUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 
 /**
  * Renders the `<zitadel-login>` sign-in flow widget.
@@ -534,6 +563,7 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
       post-sign-out-url={props.postSignOutUrl || undefined}
       theme={props.theme}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
+      on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
   );
 }
@@ -584,6 +614,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       theme={props.theme}
       attr:suppress-header={flag(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
+      on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
   );
 }

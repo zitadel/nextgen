@@ -63,7 +63,21 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-react";
+
+/*
+ * The session read of the React SDK. It is not a widget, so it is a plain re-export: it reads the
+ * session on the client only, and renders the loading state on the server.
+ */
+export { sessionStore, useSession } from "@zitadel/sdk-react";
 
 /**
  * Subscribes to nothing.
@@ -205,3 +219,19 @@ export const ZitadelSession: typeof ReactZitadelSession = clientOnly(
   ReactZitadelSession,
   "ZitadelSession",
 );
+
+/**
+ * The signed-in user read of `@zitadel/sdk-react`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { useUser } from "@zitadel/sdk-tanstack-start/components";
+ * ```
+ */
+export { useUser, userStore } from "@zitadel/sdk-react";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-react";

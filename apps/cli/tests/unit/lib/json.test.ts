@@ -3,10 +3,44 @@ import { describe, expect, it } from "vitest";
 import {
   deepMerge,
   parseJsonObject,
+  setJsonValue,
   setTopLevelJsonKey,
   stableStringify,
   wordOf,
 } from "@/lib/json";
+
+describe("setJsonValue", () => {
+  it("adds a member to a nested object at the document's own indent", () => {
+    const source = `{
+    "mcpServers": {
+        "other": {
+            "type": "http"
+        }
+    }
+}
+`;
+
+    const out = setJsonValue(source, ".mcp.json", ["mcpServers", "zitadel"], { type: "http" });
+
+    expect(out).toBe(`{
+    "mcpServers": {
+        "other": {
+            "type": "http"
+        },
+        "zitadel": {
+            "type": "http"
+        }
+    }
+}
+`);
+  });
+
+  it("creates the objects above the member when the document has none", () => {
+    const out = setJsonValue("{}\n", ".mcp.json", ["mcpServers", "zitadel"], { type: "http" });
+
+    expect(JSON.parse(out)).toEqual({ mcpServers: { zitadel: { type: "http" } } });
+  });
+});
 
 describe("setTopLevelJsonKey", () => {
   it("splices one value and leaves every other byte untouched", () => {

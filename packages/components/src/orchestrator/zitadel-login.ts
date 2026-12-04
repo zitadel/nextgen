@@ -89,8 +89,8 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * also delegates focus, and after each step swap focus moves to the first
  * field so screen-reader and keyboard users land in a sensible spot.
  *
- * Session/state: the server is stateless between requests — a `_zflow`
- * HttpOnly cookie carries orchestration state. We always run with
+ * Session/state: the server is stateless between requests — each flow's
+ * HttpOnly `_zflow_{flow_id}` cookie carries orchestration state. We always run with
  * `credentials: "include"` (set in `api-client.ts`). The flow handle (`id`)
  * may rotate on pivots/pops; we re-read it from every response.
  *
@@ -1117,15 +1117,12 @@ export class ZitadelLogin extends ZitadelSurface {
           ({ wire, servedRelease: this.servedRelease } = await resumeFlow(client, resumeId));
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the
-          // required cookie (400), the cookie names another flow (404), or
-          // the flow finished in another tab (410). This is still the
-          // sign-in page, and a startup error would leave it with no way
-          // forward, so start over. Logged so a host passing a wrong handle
-          // does not get a silent restart.
-          const gone =
-            error instanceof ApiError &&
-            (error.status === 400 || error.status === 404 || error.status === 410);
+          // the external sign-in, so the browser no longer sends the flow's
+          // cookie (404), or the flow finished in another tab (410). This is
+          // still the sign-in page, and a startup error would leave it with
+          // no way forward, so start over. Logged so a host passing a wrong
+          // handle does not get a silent restart.
+          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
           if (!gone) throw error;
           console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
         }
@@ -1505,11 +1502,14 @@ export class ZitadelLogin extends ZitadelSurface {
       step.notice && !translations.isHidden(step.notice)
         ? stepNotice(step.notice, fields, this.resolveLocale())
         : undefined;
+    // The application the visitor signs in to, when the flow answers an OAuth
+    // client's authorization request.
+    const client = this.response?.client ?? null;
     const context: LiquidContext = {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale()),
+        texts: stepTexts(step.texts ?? {}, fields, translations, client !== null),
       },
       fields,
       actions,
@@ -1522,6 +1522,7 @@ export class ZitadelLogin extends ZitadelSurface {
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
       consent: step.consent ?? null,
+      client,
       messages:
         notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),
