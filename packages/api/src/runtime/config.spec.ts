@@ -46,6 +46,22 @@ describe("configureZitadel", () => {
     expect(configureZitadel({ proxyPath: "/__nextgen", projectId: "proj_1" })).toBe(project);
   });
 
+  test.each([
+    ["carries the release a build requests", "rel_01", "rel_01"],
+    ["requests nothing for an empty release", "", undefined],
+  ])("%s", (_case, release, requested) => {
+    // The handle is written once per realm: configure this one in an empty slot, then put the file's back.
+    const slot = Symbol.for("@zitadel/api/config:currentProject");
+    const globals = globalThis as Record<symbol, unknown>;
+    const saved = globals[slot];
+    delete globals[slot];
+    try {
+      expect(configureZitadel({ projectId: "proj_1", release }).release).toBe(requested);
+    } finally {
+      globals[slot] = saved;
+    }
+  });
+
   test("returns the first handle and warns when it is called again with other values", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(vi.fn());
 
@@ -121,4 +137,99 @@ describe("getApi", () => {
 
     expect(authorizations).toEqual([undefined]);
   });
+});
+
+/** A local server that answers `{}` and records each request's path and `X-Zitadel-Release`. */
+async function requests(): Promise<{ base: string; sent: { path: string; release?: string }[] }> {
+  const sent: { path: string; release?: string }[] = [];
+  const server = createServer((req, res) => {
+    const requested = req.headers["x-zitadel-release"];
+    sent.push({
+      path: (req.url ?? "").split("?")[0] ?? "",
+      ...(requested ? { release: String(requested) } : {}),
+    });
+    res.setHeader("content-type", "application/json");
+    res.end("{}");
+  });
+  servers.push(server);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, sent };
+}
+
+describe("getApi of a handle that requests a release", () => {
+  /** A handle on a local server, requesting `release`. */
+  const requesting = (base: string, release: string) => ({
+    proxyPath: `${base}/__nextgen`,
+    projectId: "proj_requested",
+    release,
+  });
+
+  test("requests the release on the flow start, and no other call", async () => {
+    const { base, sent } = await requests();
+    const api = getApi(requesting(base, "rel_build"));
+
+    await api.createFlow({ project_id: "proj_requested", purpose: "login" });
+    await api.getFlowStep("flow_1");
+    await api.getLive();
+
+    expect(sent).toEqual([
+      { path: "/__nextgen/api/v1/flows", release: "rel_build" },
+      { path: "/__nextgen/api/v1/flows/flow_1" },
+      { path: "/__nextgen/api/v1/livez" },
+    ]);
+  });
+
+  test("keeps a release the caller requests", async () => {
+    const { base, sent } = await requests();
+
+    await getApi(requesting(base, "rel_build")).createFlow(
+      { project_id: "proj_requested", purpose: "login" },
+      { headers: { "X-Zitadel-Release": "rel_caller" } },
+    );
+
+    expect(sent[0]?.release).toBe("rel_caller");
+  });
+
+  test("trims surrounding whitespace off the release it requests", async () => {
+    const { base, sent } = await requests();
+
+    await getApi(requesting(base, " rel_1\n")).createFlow({
+      project_id: "proj_requested",
+      purpose: "login",
+    });
+
+    expect(sent[0]).toHaveProperty("release", "rel_1");
+  });
+
+  test("requests nothing for a blank release", async () => {
+    const { base, sent } = await requests();
+
+    await getApi(requesting(base, "   ")).createFlow({
+      project_id: "proj_requested",
+      purpose: "login",
+    });
+
+    expect(sent[0]).not.toHaveProperty("release");
+  });
+
+  test.each([
+    ["a line break", "rel_1\nInjected: yes"],
+    ["a control byte", "rel_\x01"],
+    ["DEL", "rel_\x7f"],
+    ["a character outside ASCII", "rel_é"],
+  ])(
+    "starts the flow without a requested release, with a warning, for a release with %s",
+    async (_case, release) => {
+      const { base, sent } = await requests();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      await getApi(requesting(base, release)).createFlow({
+        project_id: "proj_requested",
+        purpose: "login",
+      });
+
+      expect(sent[0]).not.toHaveProperty("release");
+      expect(warn).toHaveBeenCalledOnce();
+    },
+  );
 });

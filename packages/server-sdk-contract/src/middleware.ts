@@ -1545,6 +1545,95 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(calls[0]?.headers.get("x-zitadel-login-path")).toBe("/signin");
     });
 
+    describe("requesting the release the app was built against on a flow start", () => {
+      const REQUESTING = { ...PROXY, release: "rel_server_build" };
+
+      it("requests a release on a flow start the browser sent without one", async () => {
+        const calls = captureFetch();
+
+        await serve(`${ORIGIN}/__nextgen/api/v1/flows`, { method: "POST" }, REQUESTING);
+
+        expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_server_build");
+      });
+
+      it("keeps the release the browser requested", async () => {
+        const calls = captureFetch();
+
+        await serve(
+          `${ORIGIN}/__nextgen/flows`,
+          { method: "POST", headers: { "x-zitadel-release": "rel_tab_build" } },
+          REQUESTING,
+        );
+
+        expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_tab_build");
+      });
+
+      it.each([
+        ["GET", "/__nextgen/api/v1/flows/flow_1"],
+        ["POST", "/__nextgen/api/v1/flows/flow_1/submit"],
+        ["POST", "/__nextgen/api/v1/sessions/exchange"],
+      ])("requests no release on another call: %s %s", async (method, path) => {
+        const calls = captureFetch();
+
+        await serve(`${ORIGIN}${path}`, { method }, REQUESTING);
+
+        expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
+      });
+
+      it("reads the release from ZITADEL_RELEASE", async () => {
+        const calls = captureFetch();
+        vi.stubEnv("ZITADEL_RELEASE", "rel_from_env");
+
+        await serve(`${ORIGIN}/__nextgen/api/v1/flows`, { method: "POST" }, PROXY);
+
+        expect(calls[0]?.headers.get("x-zitadel-release")).toBe("rel_from_env");
+      });
+
+      it("requests nothing for a blank release", async () => {
+        const calls = captureFetch();
+
+        await serve(
+          `${ORIGIN}/__nextgen/api/v1/flows`,
+          { method: "POST" },
+          { ...PROXY, release: "   " },
+        );
+
+        expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
+      });
+
+      it.each([
+        ["a line break", "rel_1\nInjected: yes"],
+        ["a control byte", "rel_\x01"],
+        ["DEL", "rel_\x7f"],
+        ["a character outside ASCII", "rel_é"],
+      ])(
+        "proxies the flow start without a requested release, with a warning, for a release with %s",
+        async (_case, release) => {
+          const calls = captureFetch();
+          const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+          const served = await serve(
+            `${ORIGIN}/__nextgen/api/v1/flows`,
+            { method: "POST" },
+            { ...PROXY, release },
+          );
+
+          expect(served.status).toBe(200);
+          expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
+          expect(warn).toHaveBeenCalledOnce();
+        },
+      );
+
+      it("requests nothing without a release", async () => {
+        const calls = captureFetch();
+        vi.stubEnv("ZITADEL_RELEASE", "");
+
+        await serve(`${ORIGIN}/__nextgen/api/v1/flows`, { method: "POST" }, PROXY);
+
+        expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
+      });
+    });
+
     it("proxies the metadata of this project's OAuth issuer from its well-known path", async () => {
       const calls = captureFetch();
 

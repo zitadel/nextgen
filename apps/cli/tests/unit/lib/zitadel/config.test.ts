@@ -30,6 +30,7 @@ import {
   aGoogleConnection,
   aLoginFlow,
   anOAuthSettings,
+  aReleaseRetentionSettings,
   anOidcConnection,
   aPasswordPolicy,
   aStore,
@@ -913,6 +914,11 @@ describe("ZitadelConfig.bundle", () => {
     ["a schema, a flow and a connection", ONE_OF_EACH, 3],
     ["a schema and the branding", SCHEMA_AND_BRANDING, 2],
     ["the OAuth settings", { oauth: { "oauth.json": anOAuthSettings() } }, 1],
+    [
+      "a schema but not the release retention settings",
+      { schemas: schemas(1), releaseRetention: { "retention.json": aReleaseRetentionSettings() } },
+      1,
+    ],
     ["a policy file", POLICY_WITH_POINTER, 1],
     ["a policy file but not its test file", POLICY_AND_BROKEN_TEST, 1],
     ["exactly fifty resources", { schemas: schemas(50) }, 50],
@@ -955,6 +961,30 @@ describe("ZitadelConfig.bundle", () => {
     expect(error).toMatchObject({
       message: "A release carries at most one OAuth settings file, but .zitadel/oauth/ holds 2",
     });
+  });
+
+  it("sends the release retention settings as one object under `release_retention`, without their $schema pointer", () => {
+    const config = aConfig({
+      schemas: schemas(1),
+      releaseRetention: {
+        "retention.json": {
+          $schema: "../meta/release-retention-settings.json",
+          ...aReleaseRetentionSettings(),
+        },
+      },
+    });
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle.release_retention).toEqual(aReleaseRetentionSettings());
+  });
+
+  it("leaves `release_retention` out of a bundle without the settings", () => {
+    const config = aConfig(SCHEMA_AND_BRANDING);
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle).not.toHaveProperty("release_retention");
   });
 
   it("sends the branding as one object under `branding`, never a `brandings` list", () => {
@@ -1094,8 +1124,25 @@ describe("ZitadelConfig.bundle", () => {
     });
   });
 
-  it("refuses a bundle over the fifty-resource cap", () => {
-    const config = aConfig({ schemas: schemas(51) });
+  it("takes fifty resources and the release retention settings, which are no revision", () => {
+    const config = aConfig({
+      schemas: schemas(50),
+      releaseRetention: { "retention.json": aReleaseRetentionSettings() },
+    });
+
+    const { resourceCount } = config.bundle(new MemoryStore());
+
+    expect(resourceCount).toBe(50);
+  });
+
+  it.each([
+    ["fifty-one resources", { schemas: schemas(51) }],
+    [
+      "fifty-one resources and the release retention settings",
+      { schemas: schemas(51), releaseRetention: { "retention.json": aReleaseRetentionSettings() } },
+    ],
+  ])("refuses %s, over the fifty-resource cap", (_holding, documents) => {
+    const config = aConfig(documents);
 
     const error = thrownBy(() => {
       return config.bundle(new MemoryStore());

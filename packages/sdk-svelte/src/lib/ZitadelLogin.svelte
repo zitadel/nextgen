@@ -113,6 +113,7 @@
   proxy-path={proxyPathAttr(project?.proxyPath ?? proxyPath)}
   url={project?.url}
   publishable-key={project?.publishableKey}
+  release={project?.release}
   post-sign-in-url={postSignInUrl || undefined}
   resume-flow-id={resumeFlowId || undefined}
   flow-name={flowName}

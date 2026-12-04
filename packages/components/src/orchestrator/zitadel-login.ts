@@ -25,6 +25,7 @@ import { escapeHtml } from "../internal/escape-html.js";
 import {
   exchangeSession,
   getCurrentStep,
+  resumeFlow,
   startFlow as apiStartFlow,
   submitStep as apiSubmitStep,
 } from "./api-client.js";
@@ -335,6 +336,21 @@ export class ZitadelLogin extends ZitadelSurface {
    * of picking one by audience. Omit to run the project's default flow.
    */
   @property({ type: String, attribute: "flow-name" }) accessor flowName = "";
+
+  /**
+   * The release this bundle was built against, as `zitadel deploy` printed
+   * it, sent unchanged as `X-Zitadel-Release` when the flow starts and on no
+   * other call. A project handle (the `project` property or
+   * `configureZitadel()`) that carries a `release` wins, as a handle wins over
+   * every attribute; this applies when none does. The server serves the
+   * requested release while the newest deployment on this page's origin
+   * retains it, and the newest release otherwise, never an error; a preview
+   * URL always serves its newest deployment. `zitadel-flow-step` names the
+   * release that served as
+   * `servedRelease`. A blank value requests nothing, and one no header can carry
+   * is dropped with a warning.
+   */
+  @property({ type: String }) accessor release = "";
 
   /**
    * URL to navigate to after a successful embedded sign-in. When set, the
@@ -1068,6 +1084,21 @@ export class ZitadelLogin extends ZitadelSurface {
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
+  /**
+   * The release the server says serves the current flow, from the
+   * `X-Zitadel-Release` of the response that started or resumed it. Every
+   * step of a flow is served by the release that started it.
+   */
+  private servedRelease: string | undefined;
+
+  /** Announces a step the flow entered, with the release that serves the flow. */
+  private emitStep(wire: CreateFlow201): void {
+    emit(this, "zitadel-flow-step", {
+      step: wire.step,
+      ...(this.servedRelease === undefined ? {} : { servedRelease: this.servedRelease }),
+    });
+  }
+
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
@@ -1084,7 +1115,7 @@ export class ZitadelLogin extends ZitadelSurface {
       const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
       if (resumeId) {
         try {
-          wire = await getCurrentStep(client, resumeId);
+          ({ wire, servedRelease: this.servedRelease } = await resumeFlow(client, resumeId));
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
           // the external sign-in, so the browser no longer sends the flow's
@@ -1111,9 +1142,14 @@ export class ZitadelLogin extends ZitadelSurface {
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
           ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
-        wire = await apiStartFlow(client, request).catch((error: unknown) => {
+        ({ wire, servedRelease: this.servedRelease } = await apiStartFlow(
+          client,
+          request,
+          // The handle's client requests its own release; the attribute only without one.
+          cfg.release?.trim() ? undefined : this.release,
+        ).catch((error: unknown) => {
           throw describeStartError(error, request);
-        });
+        }));
       }
       if (this.restarting) {
         wire = { ...wire, step: { ...wire.step, error: this.restartNotice } };
@@ -1123,7 +1159,7 @@ export class ZitadelLogin extends ZitadelSurface {
       // first one included. A host app driving its own chrome from the step
       // (progress, headings, analytics) would otherwise see nothing until
       // after the visitor's first submit.
-      emit(this, "zitadel-flow-step", { step: wire.step });
+      this.emitStep(wire);
     } catch (error) {
       if (await this.restartIfRequired(error)) return;
       this.handleTransportError(error);
@@ -2094,7 +2130,7 @@ export class ZitadelLogin extends ZitadelSurface {
       }
       wire ??= await apiSubmitStep(client, id, body);
       void this.applyResponse(wire);
-      emit(this, "zitadel-flow-step", { step: wire.step });
+      this.emitStep(wire);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         // Only the step this attestation answered: a response that replaced

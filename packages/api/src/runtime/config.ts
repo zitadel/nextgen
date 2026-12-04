@@ -1,6 +1,7 @@
 import { createZitadelApi, type ZitadelApi } from "./api-factory";
 import { DEFAULT_PROXY_PATH } from "./base-url";
 import { ZitadelClient } from "./client";
+import { requestRelease, startsFlow } from "./release";
 
 /**
  * Input options for {@link configureZitadel}.
@@ -29,6 +30,13 @@ export interface ZitadelConfig {
    * proxy instead.
    */
   publishableKey?: string;
+
+  /**
+   * The release this build was made against, as `zitadel deploy` printed
+   * it, sent unchanged as `X-Zitadel-Release` when
+   * a flow starts. Optional — empty or omitted, no flow start requests a release.
+   */
+  release?: string;
 }
 
 /**
@@ -47,6 +55,9 @@ export interface ZitadelProject {
 
   /** The project's publishable key (ADR 036), sent as the bearer when set. */
   readonly publishableKey?: string;
+
+  /** The release a flow start requests, sent as `X-Zitadel-Release` when set. */
+  readonly release?: string;
 }
 
 export type { ZitadelApi };
@@ -110,6 +121,8 @@ export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
   const resolvedProxyPath = config.proxyPath ?? DEFAULT_PROXY_PATH;
+  // An empty value, as an unset build variable often is, requests nothing.
+  const release = config.release || undefined;
   const existing = readSlot();
 
   if (existing !== null) {
@@ -117,7 +130,8 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
       existing.proxyPath === resolvedProxyPath &&
       existing.projectId === config.projectId &&
       existing.url === config.url &&
-      existing.publishableKey === config.publishableKey
+      existing.publishableKey === config.publishableKey &&
+      existing.release === release
     ) {
       return existing;
     }
@@ -133,6 +147,7 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
     projectId: config.projectId,
     url: config.url,
     publishableKey: config.publishableKey,
+    release,
   });
   writeSlot(project);
   if (typeof document !== "undefined") {
@@ -148,8 +163,10 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
 /**
  * Returns the {@link ZitadelClient} for the given project: its proxy path as
  * the base URL and its publishable key (when the handle carries one) as the
- * bearer, the ADR 036 public-plane credential. Cached per project handle —
- * safe to call multiple times.
+ * bearer, the ADR 036 public-plane credential. A handle that carries a
+ * `release` is requested on every flow start (`createFlow`), and no other call,
+ * unless the caller sends an `X-Zitadel-Release` of its own. Cached per
+ * project handle — safe to call multiple times.
  *
  * Call the generated operations with it to bundle only those you use:
  *
@@ -161,13 +178,31 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
 export function getClient(project: ZitadelProject): ZitadelClient {
   let client = clientCache.get(project);
   if (!client) {
+    const release = project.release;
     client = new ZitadelClient({
       baseUrl: project.proxyPath,
       token: project.publishableKey,
+      ...(release?.trim() ? { fetch: requestingFetch(release) } : {}),
     });
     clientCache.set(project, client);
   }
   return client;
+}
+
+/**
+ * The `fetch` a requesting project's client sends through: the runtime's own, with
+ * `release` added to each flow start.
+ */
+function requestingFetch(release: string): typeof fetch {
+  return (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!startsFlow(init?.method ?? "GET", new URL(url, "http://base.invalid").pathname)) {
+      return fetch(input, init);
+    }
+    const headers = new Headers(init?.headers);
+    requestRelease(headers, release);
+    return fetch(input, { ...init, headers });
+  };
 }
 
 /**

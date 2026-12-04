@@ -305,6 +305,7 @@ const Base = defineComponent({
         "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         url: props.project?.url,
         "publishable-key": props.project?.publishableKey,
+        release: props.project?.release,
         projectId: props.project?.projectId ?? props.projectId,
         proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         purpose: props.purpose,

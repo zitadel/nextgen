@@ -70,6 +70,7 @@ export function configFiles(documents: ConfigDocuments = {}): {
     branding: filesOf(documents, "branding"),
     applications: filesOf(documents, "applications"),
     oauth: filesOf(documents, "oauth"),
+    releaseRetention: filesOf(documents, "releaseRetention"),
   };
 }
 
@@ -259,6 +260,16 @@ export function aBranding(overrides: JsonObject = {}): JsonObject {
  */
 export function anOAuthSettings(overrides: JsonObject = {}): JsonObject {
   return { enabled: true, ...overrides };
+}
+
+/**
+ * Release retention settings the server accepts: two earlier deployments kept.
+ *
+ * @param overrides - Keys to set in place of the defaults.
+ * @returns The settings document.
+ */
+export function aReleaseRetentionSettings(overrides: JsonObject = {}): JsonObject {
+  return { keep: 2, ...overrides };
 }
 
 /**

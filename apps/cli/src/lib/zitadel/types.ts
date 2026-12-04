@@ -58,6 +58,7 @@ export const CONFIG_KINDS = [
   "branding",
   "applications",
   "oauth",
+  "releaseRetention",
 ] as const;
 
 /**
@@ -76,7 +77,16 @@ export const CONFIG_DIRECTORIES = {
   branding: ".zitadel/branding",
   applications: ".zitadel/applications",
   oauth: ".zitadel/oauth",
+  releaseRetention: ".zitadel/releases",
 } as const satisfies Record<ConfigKind, `.zitadel/${string}`>;
+
+/**
+ * The one file a kind is read from, for a kind whose directory other files may
+ * share: any other file there is not of the kind.
+ */
+export const CONFIG_FILES = {
+  releaseRetention: "retention.json",
+} as const satisfies Partial<Record<ConfigKind, `${string}.json`>>;
 
 /**
  * The directory one kind of file lives in.
@@ -291,6 +301,11 @@ export type ConfigurationBundle = {
    * the project's authorization server off.
    */
   readonly oauth?: JsonObject;
+  /**
+   * The release retention settings' wire body; absent when there are none,
+   * which retains no earlier deployment.
+   */
+  readonly release_retention?: JsonObject;
 };
 
 /**

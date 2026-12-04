@@ -113,7 +113,7 @@ Each component event reaches the callback input in the last column. The callback
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step, servedRelease? }` | Login | `onFlowStep` |
 | `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
 | `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
 | `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |

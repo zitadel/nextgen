@@ -58,6 +58,7 @@ export {
   stepName,
 } from "@/lib/zitadel/names";
 export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
+export { ReleaseRetentionSettings } from "@/lib/zitadel/resources/release-retention";
 export {
   CLIENT_ADMIT_POLICY_OPERATION,
   PASSWORD_POLICY_OPERATION,
@@ -97,6 +98,7 @@ export type { ConfigStore } from "@/lib/zitadel/storage/types";
 export { isJsonObject, isJsonValue } from "@/lib/zitadel/utils/json";
 export {
   CONFIG_DIRECTORIES,
+  CONFIG_FILES,
   type ConfigFile,
   type ConfigurationBundle,
   type ConfigKind,

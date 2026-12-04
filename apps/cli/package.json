@@ -92,7 +92,7 @@
         "description": "Add or remove identity providers."
       },
       "settings": {
-        "description": "Change the project's protocol settings."
+        "description": "Change the project's protocol and release settings."
       },
       "settings:oauth": {
         "description": "Turn the OAuth authorization server on."

@@ -1138,6 +1138,17 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "telemetry",
     "verbose",
   ],
+  "settings:release-retention": [
+    "color",
+    "cwd",
+    "debug",
+    "dry-run",
+    "input",
+    "keep",
+    "non-interactive",
+    "telemetry",
+    "verbose",
+  ],
   "setup": [
     "color",
     "cwd",

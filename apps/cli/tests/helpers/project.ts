@@ -1276,6 +1276,34 @@ export class ScaffoldedApp {
     return this.cli(["settings", "oauth", "enable", "--json", ...extraArgs]);
   }
 
+  /** Set how many earlier deployments each target retains with `settings release-retention`. */
+  setReleaseRetention(keep: number, extraArgs: string[] = []): Promise<CliResult> {
+    return this.cli([
+      "settings",
+      "release-retention",
+      "--keep",
+      String(keep),
+      "--json",
+      ...extraArgs,
+    ]);
+  }
+
+  /**
+   * Writes a file under `.zitadel/releases/` by hand, as a project whose
+   * settings someone edited holds it: the release retention settings are
+   * `retention.json`.
+   *
+   * @param name - The file's name under `.zitadel/releases/`.
+   * @param body - The body as the file states it.
+   * @returns The file's project-relative path.
+   */
+  async writeReleasesFile(name: string, body: Record<string, unknown>): Promise<string> {
+    const path = `.zitadel/releases/${name}`;
+    await mkdir(join(this.path, ".zitadel/releases"), { recursive: true });
+    await this.writeProjectFile(path, `${JSON.stringify(body, null, 2)}\n`);
+    return path;
+  }
+
   /**
    * Writes OAuth settings under `.zitadel/oauth/` by hand, as a project set up
    * before the command existed holds them.

@@ -1,6 +1,24 @@
 ---
 "@zitadel/server": minor
 "@zitadel/config": minor
+"@zitadel/cli": minor
+"@zitadel/api": minor
+"@zitadel/components": minor
+"@zitadel/sdk-core": minor
+"@zitadel/sdk-next": minor
+"@zitadel/sdk-nuxt": minor
+"@zitadel/sdk-react": minor
+"@zitadel/sdk-vue": minor
+"@zitadel/sdk-angular": minor
+"@zitadel/sdk-solid": minor
+"@zitadel/sdk-svelte": minor
+"@zitadel/sdk-qwik": minor
+"@zitadel/sdk-sveltekit": minor
+"@zitadel/sdk-solid-start": minor
+"@zitadel/sdk-qwik-router": minor
+"@zitadel/sdk-tanstack-start": minor
 ---
 
-`createFlow` (`POST /flows`) serves the release an app requests in `X-Zitadel-Release` while the newest deployment on its origin retains it, unless the flow answers an authorization request. A release's `release_retention` `keep` sets how many earlier deployments stay retained. An unserved request gets the release the flow would get without it and records `flow.requested_release_not_served`. Responses name the serving release. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
+Keep a build on its release: set the release ID `zitadel deploy` prints as the build's release, and `<zitadel-login>` requests it in `X-Zitadel-Release`. `zitadel settings release-retention --keep N` sets how many earlier deployments stay retained; an unserved request gets the release the flow would get without it. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
+
+**Breaking:** `zitadel preview --json` no longer emits `data.release_env`; read the release ID from `data.release_id`.

@@ -44,6 +44,7 @@ import type {
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
+import { requestRelease, RELEASE_HEADER } from "@zitadel/api/runtime/release";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
@@ -59,11 +60,52 @@ const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
+/** A flow response, and the release its `X-Zitadel-Release` says served it. */
+export interface ServedFlow {
+  readonly wire: CreateFlow201;
+  readonly servedRelease: string | undefined;
+}
+
+/**
+ * Starts a flow. A client from a project handle that carries a `release`
+ * requests one already; `release` is requested for a flow whose handle carries none, through
+ * the same rules (`requestRelease`).
+ */
 export async function startFlow(
   client: ZitadelClient,
   input: CreateFlowBody,
-): Promise<CreateFlow201> {
-  return createFlow(client, input, apiRequestInit);
+  release?: string,
+): Promise<ServedFlow> {
+  const headers = new Headers();
+  requestRelease(headers, release);
+  const init = headers.has(RELEASE_HEADER) ? { ...apiRequestInit, headers } : apiRequestInit;
+  return served(client, (reading) => createFlow(reading, input, init));
+}
+
+/** Reads the current step of a flow being resumed, and the release that serves it. */
+export async function resumeFlow(client: ZitadelClient, id: string): Promise<ServedFlow> {
+  return served(client, (reading) => getFlowStep(reading, id, apiRequestInit));
+}
+
+/**
+ * Runs one flow call through a copy of `client` that reads the response's
+ * `X-Zitadel-Release`, which the generated operations do not return.
+ */
+async function served(
+  client: ZitadelClient,
+  call: (reading: ZitadelClient) => Promise<CreateFlow201>,
+): Promise<ServedFlow> {
+  let servedRelease: string | undefined;
+  const send = client.fetch;
+  const reading = client.with({
+    fetch: async (url, init) => {
+      const response = await (send ?? fetch)(url, init);
+      servedRelease = response.headers.get(RELEASE_HEADER) ?? undefined;
+      return response;
+    },
+  });
+  const wire = await call(reading);
+  return { wire, servedRelease };
 }
 
 // Field validation errors come back as 400 with the step echoed and

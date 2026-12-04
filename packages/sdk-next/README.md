@@ -259,7 +259,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 
 | Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step, servedRelease? }` | Login | `onFlowStep` |
 | `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
 | `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
@@ -278,6 +278,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | ------------------- | -------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `url`                 | `string`             | `ZITADEL_URL` env        | Full URL of the Zitadel auth backend. A trailing slash is ignored.                                                         |
 | `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `NEXT_PUBLIC_ZITADEL_PROJECT_ID` | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts. Pass the same value to `getAuth()` |
+| `release`           | `string`             | `ZITADEL_RELEASE` env, then (`createProxy`) the handle's `release` | The release requested for a flow start the browser sent without `X-Zitadel-Release`; a release the browser requested wins. The widget requests the handle's `release`, which `configureZitadel()` reads from `NEXT_PUBLIC_ZITADEL_RELEASE` when it is not given |
 | `proxyPath`         | `string`             | `"/__nextgen"`           | Path prefix proxied to the auth backend. Sign-in with an external provider currently requires the default: the provider returns to `/__nextgen/idp/{slug}/callback` |
 | `protectedRoutes`   | `string[]`           | `[]`                     | Paths requiring a valid session. Trailing `*` matches sub-paths                                                            |
 | `ignoredRoutes`     | `string[]`           | `[]`                     | Paths skipped entirely — no JWT check, no tunnelling. Useful for webhooks or health checks. Trailing `*` matches sub-paths |
@@ -301,6 +302,14 @@ On top of that pipeline, the Next.js middleware adds:
 
 1. A request that carries an `x-zitadel-auth-token` header is refused with a 400 on every route, including ignored routes and the proxy path: the header is an internal channel that only the middleware writes, so a client never sends it
 2. `getAuth()` re-applies the same verification to the tunnelled token in the server runtime — the header alone is never treated as proof of a session
+
+## Requesting a release
+
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Set `NEXT_PUBLIC_ZITADEL_RELEASE`; this package's `configureZitadel()` reads it when no `release` is given.
+
+For a flow start the browser sent without a requested release, the proxy requests the `release` option, else `ZITADEL_RELEASE`, then the `createProxy` handle's `release`.
+
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

@@ -12,6 +12,7 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
+import { requestRelease } from "@zitadel/api/runtime/release";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -253,6 +254,40 @@ export function requiresProjectSecret(
     return host !== undefined && new URL(origin).host === host;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Requests the release this deployment of the app was built against on a proxied flow start, when
+ * the browser requested none of its own.
+ *
+ * Only the flow start, `POST /flows`, takes a requested release, so every other call goes upstream
+ * unchanged. A release the browser requested wins: a tab that still runs an older build keeps asking for the release it
+ * was built against after the server side was deployed again. The value is sent as it is given,
+ * never parsed: the server serves the requested release while the newest deployment on the page's
+ * origin retains it, and the newest release otherwise, never an error. The path matches
+ * with or without the API prefix. A value no header can carry, such as one with a line break, is
+ * dropped with a warning, so it never fails the flow start.
+ *
+ * @param method - The HTTP method of the proxied request, in any case.
+ * @param pathname - The path after the proxy prefix, for example `/flows` or `/api/v1/flows`.
+ * @param headers - The headers that go upstream, changed in place.
+ * @param release - The release id the app was built against, such as the `ZITADEL_RELEASE`
+ * environment variable, or `undefined` for none. A blank string counts as unset.
+ *
+ * @example
+ * ```ts
+ * requestReleaseOnFlowStart(request.method, pathAfterProxyPrefix, upstreamHeaders, process.env.ZITADEL_RELEASE);
+ * ```
+ */
+export function requestReleaseOnFlowStart(
+  method: string,
+  pathname: string,
+  headers: Headers,
+  release: string | undefined,
+): void {
+  if (method.toUpperCase() === "POST" && operationPath(pathname) === "/flows") {
+    requestRelease(headers, release);
   }
 }
 
@@ -1551,6 +1586,27 @@ export interface ZitadelMiddlewareOptions {
    * @example process.env.ZITADEL_PROJECT_SECRET
    */
   projectSecret?: string;
+
+  /**
+   * The release this deployment of the app was built against, as `zitadel deploy` printed it.
+   *
+   * The proxy sends it as the `X-Zitadel-Release` header of a flow start (`POST /flows`) that the
+   * browser sent without one, and of no other request, so a widget whose build requests no release
+   * still starts on this release. A release the browser requested itself wins. The value is sent as it is, never
+   * parsed. The server serves the requested release while the newest deployment on the page's origin
+   * retains it, and the newest release otherwise; the response names the release that
+   * served. An empty string counts as unset, and with no release the proxy sends no header.
+   *
+   * The browser's own requested release is what keeps a tab that still runs an older build on its release; this
+   * one only covers a widget whose build carries none, and it changes with each deploy of the
+   * server side.
+   *
+   * @defaultValue process.env.ZITADEL_RELEASE (Qwik Router also reads it from `ev.env`). Where the
+   * SDK holds a public release besides, it comes last: the project handle's `release` for
+   * `createProxy` in `sdk-next`, and `runtimeConfig.public.zitadelRelease` in `sdk-nuxt`.
+   * @example "rel_01KB3F7Y4Q2M8XVN"
+   */
+  release?: string;
 
   /**
    * The URL path prefix that is reverse-proxied to the auth backend.

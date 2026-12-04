@@ -217,9 +217,9 @@ export async function refusePrimaryOrigins(
  * cleanly rather than failing the build; `--strict` turns that warning
  * into a failure for a trusted build that expects the token. Outside a preview
  * or development environment there is nothing to preview — even with an explicit
- * `--origin` — so it says so and exits cleanly without writing. The last line it
- * prints is the release digest as `NEXT_PUBLIC_ZITADEL_RELEASE`, for the build
- * to pin.
+ * `--origin` — so it says so and exits cleanly without writing. It names no
+ * release id for a build to request: a preview URL always serves its newest
+ * deployment.
  */
 export default class Preview extends Telemetered(Previewable(ServerCommand(PreviewCommand))) {
   static override description =
@@ -389,7 +389,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
         content_hash: release.content_hash,
         deployment_id: deployment.id,
         previews,
-        release_env: `NEXT_PUBLIC_ZITADEL_RELEASE=${release.content_hash}`,
       },
       pretty: prose(
         [
@@ -399,7 +398,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${preview.url}`
               : `  - ${preview.url} (until ${preview.expires_at})`;
           }),
-          `NEXT_PUBLIC_ZITADEL_RELEASE=${release.content_hash}`,
         ].join("\n"),
       ),
       summary: {
@@ -411,7 +409,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${escapeControlCharacters(preview.url)}`
               : `  - ${escapeControlCharacters(preview.url)} (until ${escapeControlCharacters(preview.expires_at)})`;
           }),
-          `NEXT_PUBLIC_ZITADEL_RELEASE=${escapeControlCharacters(release.content_hash)}`,
         ],
       },
     };

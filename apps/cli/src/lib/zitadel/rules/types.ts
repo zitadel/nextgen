@@ -51,6 +51,7 @@ const RULE_IDS = [
   "application/duplicate-client-id",
   "application/shared-variable",
   "contract/oauth",
+  "contract/release-retention",
   "connection/literal-secret",
   "connection/endpoints",
   "branding/legacy-template-key",

@@ -86,6 +86,24 @@ export interface ZitadelConfig {
    * @defaultValue unset
    */
   readonly publishableKey?: string;
+  /**
+   * The release this build was made against, as `zitadel deploy` printed it.
+   *
+   * Every flow start the project's client makes, the login widget's and `getApi(project).createFlow`
+   * alike, sends it unchanged as the `X-Zitadel-Release` header, unless the call sends its own; no
+   * other call does. It is not a secret. The server serves the requested release while the newest
+   * deployment on the page's origin retains it, and the newest release otherwise, never an error; a
+   * preview URL always serves its newest deployment; the widget's `zitadel-flow-step` event names the release that served as `servedRelease`,
+   * so the app can tell when another release served. A blank value requests nothing.
+   *
+   * Pass the public build variable the app sets to the id `zitadel deploy` printed, such as
+   * `import.meta.env.VITE_ZITADEL_RELEASE`. The requested release travels with the browser bundle, so a tab that
+   * still runs an older build keeps asking for the release it was built against. The Next.js and
+   * Nuxt SDKs fill it from `NEXT_PUBLIC_ZITADEL_RELEASE` and `NUXT_PUBLIC_ZITADEL_RELEASE`.
+   *
+   * @defaultValue unset
+   */
+  readonly release?: string;
 }
 
 /**
@@ -118,6 +136,10 @@ export interface ZitadelProject {
    * The publishable key of the project, sent as the bearer on the public calls when it is set.
    */
   readonly publishableKey?: string;
+  /**
+   * The release a flow start requests, sent as `X-Zitadel-Release` when it is set.
+   */
+  readonly release?: string;
 }
 
 /**
@@ -140,7 +162,8 @@ export type { ZitadelApi };
  * The handle is also kept on the global object, so copies of an SDK that end up twice in a bundle
  * still agree on one project.
  *
- * @param config - The project id and, optionally, the proxy path, server URL and publishable key.
+ * @param config - The project id and, optionally, the proxy path, server URL, publishable key and
+ * release.
  * @returns The frozen handle to pass to the widgets as `project`.
  *
  * @example

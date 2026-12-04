@@ -14,6 +14,7 @@ export {
   matchesRoutes,
   filterResponseHeaders,
   requiresProjectSecret,
+  requestReleaseOnFlowStart,
   proxyRoute,
   refusedProxyResponse,
   checkOpaqueSessionToken,

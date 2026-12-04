@@ -57,6 +57,11 @@
       "types": "./dist/runtime/client.d.mts",
       "import": "./dist/runtime/client.mjs"
     },
+    "./runtime/release": {
+      "@zitadel/source": "./src/runtime/release.ts",
+      "types": "./dist/runtime/release.d.mts",
+      "import": "./dist/runtime/release.mjs"
+    },
     "./runtime/paging": {
       "@zitadel/source": "./src/runtime/paging.ts",
       "types": "./dist/runtime/paging.d.mts",

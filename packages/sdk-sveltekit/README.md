@@ -182,6 +182,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | ------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `url`               | `string`             | `ZITADEL_URL` env    | Full URL of the Zitadel auth backend. A trailing slash is ignored.                             |
 | `projectSecret`     | `string`             | `ZITADEL_PROJECT_SECRET` env | Project secret, sent as the bearer on the handoff exchange only (server-only)               |
+| `release`           | `string`             | `ZITADEL_RELEASE` env | The release requested for a flow start the browser sent without `X-Zitadel-Release`; a release the browser requested wins |
 | `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID` env | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts |
 | `proxyPath`         | `string`             | `"/__nextgen"`       | Path prefix proxied to the auth backend                                                        |
 | `protectedRoutes`   | `string[]`           | `[]`                 | Paths requiring a valid session. Trailing `*` matches sub-paths                                |
@@ -206,6 +207,14 @@ A signed-out request for a protected route is redirected with an absolute URL on
 6. `iss` must be present and must equal `url`
 7. `exp` must be present and in the future (with `clockSkewMs` tolerance); `nbf` and `iat` are validated when present
 8. Opaque (non-JWT) tokens fall back to validation via `GET /sessions/me`
+
+## Requesting a release
+
+Build the app with the release ID `zitadel deploy` printed, which the login widget requests in `X-Zitadel-Release` when a flow starts; that keeps a stale tab on its release for as long as the server still serves it. Preview URLs always serve their newest deployment. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
+
+For a flow start the browser sent without a requested release, the proxy requests the `release` option, else `ZITADEL_RELEASE`.
+
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

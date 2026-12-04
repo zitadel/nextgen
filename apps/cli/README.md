@@ -209,6 +209,7 @@ which ships in this package.
 * [`zitadel session list`](#zitadel-session-list)
 * [`zitadel session revoke ID`](#zitadel-session-revoke-id)
 * [`zitadel settings oauth enable`](#zitadel-settings-oauth-enable)
+* [`zitadel settings release-retention`](#zitadel-settings-release-retention)
 * [`zitadel setup`](#zitadel-setup)
 * [`zitadel skills add`](#zitadel-skills-add)
 * [`zitadel start`](#zitadel-start)
@@ -3566,6 +3567,40 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.
+```
+
+## `zitadel settings release-retention`
+
+Set how many earlier deployments a release retains: write keep into .zitadel/releases/retention.json.
+
+```
+USAGE
+  $ zitadel settings release-retention --keep <value> [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --keep=<value>     (required) How many earlier deployments each target the next deploy reaches retains, newest
+                         first. 0 cuts every earlier deployment on those targets off for good.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Set how many earlier deployments a release retains: write keep into .zitadel/releases/retention.json.
+
+EXAMPLES
+  $ zitadel settings release-retention --keep 2
+
+  $ zitadel settings release-retention --keep 0
 ```
 
 ## `zitadel setup`

@@ -3,7 +3,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ReleaseRetentionSettings",
   "type": "object",
-  "description": "The release retention settings of a release: how many earlier deployments\na flow start may still request the release of once the release is\ndeployed. It is the `release_retention` resource of the bundle\n`buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/retention.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes release\nretention settings on their own. A release without `release_retention`\nkeeps none, as `keep: 0` does.\n",
+  "description": "The release retention settings of a release: how many earlier deployments\na flow start may still request the release of once the release is\ndeployed. It is the `release_retention` resource of the bundle\n`buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/retention.json` file, which\n`zitadel settings release-retention` writes and `zitadel deploy` publishes.\n\nA release is the only writer: there is no operation that publishes release\nretention settings on their own. A release without `release_retention`\nkeeps none, as `keep: 0` does.\n",
   "additionalProperties": false,
   "properties": {
     "$schema": {
