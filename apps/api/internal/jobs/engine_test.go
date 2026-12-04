@@ -148,13 +148,13 @@ func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseF
 	return nil
 }
 
-func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) error {
+func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.completes = append(f.completes, tokenCall{ID: id, Token: leaseToken})
 	job, ok := f.jobs[id]
 	if !ok || job.LeaseToken == nil || *job.LeaseToken != leaseToken {
-		return nil
+		return false, nil
 	}
 	job.Status = domain.JobStatusDone
 	now := time.Now().UTC()
@@ -163,16 +163,16 @@ func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) error {
 	job.LeaseToken = nil
 	job.LeaseUntil = nil
 	job.LeaseBy = nil
-	return nil
+	return true, nil
 }
 
-func (f *fakeStore) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error {
+func (f *fakeStore) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fails = append(f.fails, failCall{ID: id, Token: leaseToken, Cause: cause, Backoff: backoff})
 	job, ok := f.jobs[id]
 	if !ok || job.LeaseToken == nil || *job.LeaseToken != leaseToken {
-		return nil
+		return false, nil
 	}
 	job.Attempt++
 	msg := ""
@@ -187,11 +187,11 @@ func (f *fakeStore) Fail(ctx context.Context, id, leaseToken string, cause error
 		job.Status = domain.JobStatusDead
 		now := time.Now().UTC()
 		job.CompletedAt = &now
-		return nil
+		return true, nil
 	}
 	job.Status = domain.JobStatusPending
 	job.RunAt = time.Now().UTC().Add(backoff)
-	return nil
+	return true, nil
 }
 
 func (f *fakeStore) DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error) {
@@ -498,7 +498,8 @@ func TestRunDueOnce_ContextCancel(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("RunDueOnce hung after cancel")
 	}
-	assert.True(t, errors.Is(runErr, context.Canceled) || ran >= 0)
+	assert.ErrorIs(t, runErr, context.Canceled)
+	assert.GreaterOrEqual(t, ran, 0)
 	takesAfter := len(store.snapshotTakes())
 	time.Sleep(30 * time.Millisecond)
 	assert.Equal(t, takesAfter, len(store.snapshotTakes()), "no new Take after cancel returned")
@@ -568,4 +569,29 @@ func TestDefaultConfig(t *testing.T) {
 	assert.Equal(t, 5, cfg.MaxAttempts)
 	assert.Equal(t, time.Hour, cfg.BackoffCap)
 	assert.Equal(t, 7*24*time.Hour, cfg.Retain)
+}
+
+func TestStart_RejectsHeartbeatNotLessThanLease(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.HeartbeatInterval = 200 * time.Millisecond
+		c.LeaseDuration = 200 * time.Millisecond
+	}))
+	err := eng.Start(t.Context())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "heartbeat_interval")
+}
+
+func TestClose_Idempotent(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.TriggerSecret = "secret"
+	}))
+	require.NoError(t, eng.Start(t.Context()))
+	closeCtx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	require.NoError(t, eng.Close(closeCtx))
+	require.NoError(t, eng.Close(closeCtx))
 }

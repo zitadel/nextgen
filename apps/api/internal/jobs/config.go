@@ -1,6 +1,9 @@
 package jobs
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Config holds process-local Engine knobs (ADR 065 §9).
 type Config struct {
@@ -64,6 +67,16 @@ func applyDefaults(cfg Config) Config {
 		cfg.LeaseBy = def.LeaseBy
 	}
 	return cfg
+}
+
+// validateLeaseHeartbeat requires HeartbeatInterval < LeaseDuration so a
+// leased job is renewed before the lease can expire under load.
+func validateLeaseHeartbeat(cfg Config) error {
+	if cfg.HeartbeatInterval >= cfg.LeaseDuration {
+		return fmt.Errorf("jobs: heartbeat_interval (%s) must be less than lease_duration (%s)",
+			cfg.HeartbeatInterval, cfg.LeaseDuration)
+	}
+	return nil
 }
 
 // WorkerOpts tunes one registered handler. Zero values mean Engine defaults.

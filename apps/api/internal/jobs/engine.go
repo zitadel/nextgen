@@ -21,8 +21,8 @@ import (
 type JobExec interface {
 	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error)
 	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error
-	Complete(ctx context.Context, id, leaseToken string) error
-	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) error
+	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
+	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
 	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)
 }
 
@@ -63,6 +63,7 @@ type Engine struct {
 	handlers map[string]registered
 
 	startOnce sync.Once
+	closeOnce sync.Once
 	stop      chan struct{}
 	done      chan struct{}
 
@@ -111,6 +112,9 @@ func (e *Engine) HasHandler(jobName string) bool {
 // Start launches the poll loop(s) unless a trigger secret hands wake to Cron.
 // It returns once the loops are running (or immediately when they will not).
 func (e *Engine) Start(ctx context.Context) error {
+	if err := validateLeaseHeartbeat(e.cfg); err != nil {
+		return err
+	}
 	var startErr error
 	e.startOnce.Do(func() {
 		if e.cfg.TriggerSecret != "" {
@@ -166,11 +170,9 @@ func (e *Engine) poll(ctx context.Context) {
 // bounded by ctx; a cancelled ctx still signals stop and returns ctx.Err()
 // if the wait does not finish.
 func (e *Engine) Close(ctx context.Context) error {
-	select {
-	case <-e.stop:
-	default:
+	e.closeOnce.Do(func() {
 		close(e.stop)
-	}
+	})
 	e.runMu.Lock()
 	if e.runCancel != nil {
 		e.runCancel()
@@ -198,7 +200,13 @@ func (e *Engine) Close(ctx context.Context) error {
 // Completes or Fails until budget Performs finish, the context cancels, or
 // Take returns nothing runnable. DeadOnTake results skip Perform and do not
 // count toward budget.
+//
+// Each Take claims at most one runnable job so a leased sibling never sits
+// without a Heartbeat while another Perform runs.
 func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error) {
+	if err := validateLeaseHeartbeat(e.cfg); err != nil {
+		return 0, err
+	}
 	if budget <= 0 {
 		return 0, nil
 	}
@@ -206,16 +214,12 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 		if err := ctx.Err(); err != nil {
 			return ran, err
 		}
-		remaining := budget - ran
-		limit := e.cfg.TakeBatchSize
-		if remaining < limit {
-			limit = remaining
-		}
 		names := e.registeredNames()
 		var results []domain.TakeResult
+		takenAt := time.Now()
 		takeErr := e.db.Transaction(ctx, func(ctx context.Context, stmts JobExec) error {
 			var err error
-			results, err = stmts.Take(ctx, limit, e.cfg.LeaseBy, e.cfg.LeaseDuration, names)
+			results, err = stmts.Take(ctx, 1, e.cfg.LeaseBy, e.cfg.LeaseDuration, names)
 			return err
 		})
 		if takeErr != nil {
@@ -226,8 +230,8 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 		}
 		zlog.Debug(ctx, "jobs: take claimed work",
 			slog.Int("count", len(results)),
-			slog.Int("limit", limit),
-			slog.Int("budget_remaining", remaining))
+			slog.Int("limit", 1),
+			slog.Int("budget_remaining", budget-ran))
 		for _, result := range results {
 			if err := ctx.Err(); err != nil {
 				return ran, err
@@ -239,6 +243,7 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 				metrics.RecordJobExpired(ctx, takeName(result))
 				continue
 			}
+			recordTakeLag(ctx, result, takenAt)
 			if err := e.performOne(ctx, result); err != nil {
 				return ran, err
 			}
@@ -249,6 +254,18 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 		}
 	}
 	return ran, nil
+}
+
+func recordTakeLag(ctx context.Context, result domain.TakeResult, takenAt time.Time) {
+	runAt, ok := takeRunAt(result)
+	if !ok || runAt.IsZero() {
+		return
+	}
+	lag := takenAt.Sub(runAt)
+	if lag < 0 {
+		lag = 0
+	}
+	metrics.RecordJobTakeLag(ctx, takeName(result), lag)
 }
 
 func (e *Engine) registeredNames() []string {
@@ -287,13 +304,6 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 	}
 
 	metrics.RecordJobTaken(ctx, work.Name)
-	if runAt, ok := takeRunAt(result); ok && !runAt.IsZero() {
-		lag := time.Since(runAt)
-		if lag < 0 {
-			lag = 0
-		}
-		metrics.RecordJobTakeLag(ctx, work.Name, lag)
-	}
 
 	e.inflight.Add(1)
 	defer e.inflight.Done()
@@ -336,27 +346,35 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 			slog.String("lease_token", token),
 			slog.Duration("backoff", backoff),
 			slog.Any("error", herr))
+		var applied bool
 		if err := e.withJob(outCtx, func(ctx context.Context, stmts JobExec) error {
-			return stmts.Fail(ctx, work.ID, token, herr, backoff)
+			var err error
+			applied, err = stmts.Fail(ctx, work.ID, token, herr, backoff)
+			return err
 		}); err != nil {
 			return err
 		}
-		metrics.RecordJobFailed(outCtx, work.Name)
-		if !work.Periodic {
-			maxAttempts := takeMaxAttempts(result)
-			if maxAttempts <= 0 {
-				maxAttempts = e.cfg.MaxAttempts
-			}
-			// Fail increments attempt; dead when the new count reaches max.
-			if work.Attempt+1 >= maxAttempts {
-				metrics.RecordJobDead(outCtx, work.Name)
+		if applied {
+			metrics.RecordJobFailed(outCtx, work.Name)
+			if !work.Periodic {
+				maxAttempts := takeMaxAttempts(result)
+				if maxAttempts <= 0 {
+					maxAttempts = e.cfg.MaxAttempts
+				}
+				// Fail increments attempt; dead when the new count reaches max.
+				if work.Attempt+1 >= maxAttempts {
+					metrics.RecordJobDead(outCtx, work.Name)
+				}
 			}
 		}
 		return nil
 	}
 
+	var applied bool
 	if err := e.withJob(outCtx, func(ctx context.Context, stmts JobExec) error {
-		return stmts.Complete(ctx, work.ID, token)
+		var err error
+		applied, err = stmts.Complete(ctx, work.ID, token)
+		return err
 	}); err != nil {
 		return err
 	}
@@ -364,8 +382,11 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 		slog.String("name", work.Name),
 		slog.String("id", work.ID),
 		slog.String("lease_token", token),
-		slog.Bool("periodic", work.Periodic))
-	metrics.RecordJobCompleted(outCtx, work.Name)
+		slog.Bool("periodic", work.Periodic),
+		slog.Bool("applied", applied))
+	if applied {
+		metrics.RecordJobCompleted(outCtx, work.Name)
+	}
 	return nil
 }
 
