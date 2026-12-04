@@ -18,14 +18,17 @@ import (
 // parent of the pgx.query client span. Neither database parents its own
 // spans on that text.
 //
-// The comment is different for every span, and pgx's statement cache is
-// keyed by the SQL text, so a tagged query is not cached. Arguments, and a
-// result-format option with no argument, use [pgx.QueryExecModeDescribeExec].
-// A query with no arguments uses [pgx.QueryExecModeSimpleProtocol]: only Exec
-// would have switched to that on its own, and Query and QueryRow would cache
-// the comment. A caller that already set a mode keeps it. A query that
-// already carries a comment is left as it is: the SQLCommenter spec says not
-// to mutate one, and these databases read only the last comment.
+// The comment is different for every span. Arguments, and a result-format
+// option with no argument, use [pgx.QueryExecModeCacheDescribe]. That sends
+// Parse and Bind in one exchange, which is what the cloud launcher sets on
+// its PgBouncer connection: a transaction pooler may assign a different
+// backend between exchanges, and describe-exec would bind an unnamed
+// statement prepared on the previous one. A query with no arguments uses
+// [pgx.QueryExecModeSimpleProtocol]: only Exec would have switched to that
+// on its own, and Query and QueryRow would cache the comment. A caller that
+// already set a mode keeps it. A query that already carries a comment is
+// left as it is: the SQLCommenter spec says not to mutate one, and these
+// databases read only the last comment.
 func withTraceComment(ctx context.Context, sql string, args []any) (string, []any) {
 	if hasSQLComment(sql) {
 		return sql, args
@@ -81,23 +84,22 @@ func traceComment(ctx context.Context) string {
 	return b.String()
 }
 
-// traceCommentExecMode is the mode that keeps a tagged query out of pgx's
-// statement cache, or false when the caller already chose one. No arguments
-// use the simple protocol. Query and QueryRow do not switch to it themselves,
-// so the mode has to be passed. Arguments use describe-exec, which prepares
-// the unnamed statement and does not cache it. A result-format option is not
-// an argument, but the simple protocol ignores it and returns text, so a
-// format-only call uses describe-exec too.
+// traceCommentExecMode is the mode for a tagged query, or false when the
+// caller already chose one. No arguments use the simple protocol. Query and
+// QueryRow do not switch to it themselves, so the mode has to be passed.
+// Anything else uses cache-describe. The execution parses and binds in one
+// exchange and passes result formats through, so a format-only call cannot
+// use the simple protocol: that protocol returns text. The description is
+// cached under the full SQL text, including the per-span comment, so a tagged
+// query never hits it and it is not a named statement the pooler must track.
 func traceCommentExecMode(args []any) (pgx.QueryExecMode, bool) {
 	for _, arg := range args {
 		if _, ok := arg.(pgx.QueryExecMode); ok {
 			return 0, false
 		}
 	}
-	// Anything else, including a result-format option and no query argument,
-	// must not use the simple protocol: that protocol drops the format.
 	if len(args) > 0 {
-		return pgx.QueryExecModeDescribeExec, true
+		return pgx.QueryExecModeCacheDescribe, true
 	}
 	return pgx.QueryExecModeSimpleProtocol, true
 }
