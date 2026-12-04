@@ -345,6 +345,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RevokeSessionOperation: []string{
 		"session.delete",
 	},
+	RevokeUserConsentsOperation: []string{
+		"user.write",
+	},
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
 	},

@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,11 +103,16 @@ const (
 // the launcher sets itself.
 func setLauncherEnv(t *testing.T, dataDir string) {
 	t.Helper()
+	// A deployment's run sets the Go memory limit on this process's runtime
+	// (vercelDefaults); the next test starts from the limit before it.
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(runtimeLimit) })
 	for _, key := range []string{
 		"BOOTSTRAP_ADMIN_USER_JSON_B64",
 		"CLOUD_DATABASE_URL",
 		"CLOUD_MIGRATOR_DATABASE_URL",
 		"CLOUD_PRODUCTION_BRANCH",
+		"GOMEMLIMIT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE",
@@ -791,6 +798,49 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 	assert.Equal(t, "claude.ai", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"))
 }
 
+// A Vercel function has no cgroup memory limit the server could read, so the
+// launcher derives the Go memory limit from the VM's memory, which is the
+// function's.
+func TestPrepareServerSetsTheGoMemoryLimitOnVercel(t *testing.T) {
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+	original := systemMemory
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() {
+		systemMemory = original
+		debug.SetMemoryLimit(runtimeLimit)
+	})
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+
+	t.Run("from the function's memory", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t)
+		assert.Equal(t, "1932735276", os.Getenv("GOMEMLIMIT"), "90% of 2 GiB")
+		assert.EqualValues(t, 1932735276, debug.SetMemoryLimit(-1), "the server runs in this process, whose runtime read GOMEMLIMIT at its start")
+	})
+	t.Run("a limit of its own wins", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "GOMEMLIMIT", "1GiB")
+		assert.Equal(t, "1GiB", os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
+	t.Run("a local run keeps the server's own detection", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
+}
+
 func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	prepare := func(t *testing.T, endpoint string, env ...string) {
 		t.Helper()
@@ -853,7 +903,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 			assert.NotEmpty(t, os.Getenv(prefix+"BATCH_DURATION"), "the cloud names its export cadence")
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
-		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
@@ -863,6 +913,20 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
+	})
+	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "each record would arrive twice")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+	})
+	t.Run("a logs endpoint of its own exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "https://otlp.example.com/v1/logs")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION"))
+	})
+	t.Run("a local run exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 	})
 	t.Run("trust of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "false")
@@ -897,6 +961,7 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
 		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
 	})
 	for name, key := range map[string]string{
@@ -916,7 +981,7 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
-		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
 	t.Run("no site exports nothing and still serves", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123"})

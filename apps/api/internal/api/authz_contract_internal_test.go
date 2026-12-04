@@ -320,6 +320,7 @@ var gateRows = []gateRow{
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "RevokeUserConsents", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CompleteUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 
@@ -930,12 +931,14 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user. Each asks
+// credentialTierOperations set or add a credential of another user, or end
+// the grants the user's credentials gave apps (revokeUserConsents). Each asks
 // admin on the user's project and runs the cover check (ADR 094 §4,
 // TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
 // longer what keeps a platform-project editor off an operator's credential.
 var credentialTierOperations = []string{
 	"SetUserPassword",
+	"RevokeUserConsents",
 	"CreateUserPasskeyRegistration",
 	"CompleteUserPasskeyRegistration",
 }

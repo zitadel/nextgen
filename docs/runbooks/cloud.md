@@ -713,10 +713,16 @@ the root admin.
   the one an error page and `X-Request-Id` quote: search for the part after
   `req_`. On a protected preview the response's `x-vercel-id` names an outer
   hop that Vercel does not log; search for `X-Request-Id`, without `req_`,
-  instead. With an OTLP backend set the server also exports its log records
-  there, with their level; the project's log drain then must not forward
-  the `server` function's lines (`lambda` source) too, or each line arrives
-  twice.
+  instead. The project's log drain forwards these lines to the telemetry
+  backend (Datadog's integration names them `service:cloud`), together with
+  the lines only Vercel writes, its request reports and the launcher's own
+  errors. The server therefore exports no log records over OTLP on Vercel by
+  default, or each would arrive twice; `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
+  or an explicit `NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE`, turns that
+  export on there. A drained line carries Vercel's request context,
+  the client's IP address, location and user agent included, and Vercel's
+  trace ID, which is the server's own since the server continues Vercel's
+  trace.
 - **Errors:** Vercel tags every line of the Go function `info`, whatever
   stream it is written to and whatever its `level` field says, Vercel's own
   crash messages included, so the dashboard's level filter finds no error.
@@ -732,13 +738,21 @@ the root admin.
 
   A server that fails to start shows up the same way: the request that
   started the instance answers 500, and its lines end with the launcher's
-  error. The OTLP backend, where one is set, keeps each record's level.
+  error. The JSON line's `level` field, which Datadog reads, keeps each
+  record's level, and its `version` field the commit the deployment was
+  built from, as the server's spans carry it.
+
+- **Memory:** a Vercel function's VM has no cgroup memory limit the server
+  could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,
+  which is the function's; the password hashing budget follows from it.
+  The server's start logs it as `Go memory limit set`. A `GOMEMLIMIT` on
+  the project wins.
 
 - **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
   Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
   with neither it exports nothing. The launcher sets
-  the service name `nextgen-cloud`, exports spans and logs every second and
+  the service name `zitadel`, exports spans every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
@@ -761,7 +775,7 @@ the root admin.
     shuts the instance down. The server flushes its exporters last, after
     the HTTP server and the database pool have shut down, so a short grace
     period can cut the flush off: an instance's last interval (a second of
-    spans and logs, up to 10 seconds of metrics) can be lost.
+    spans, up to 10 seconds of metrics) can be lost.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
     Datadog shows as `env`.
@@ -794,7 +808,7 @@ the root admin.
   only a few new ones, not one per request: 40 parallel password checks
   on a preview with at most 16 warm instances started 3, and the warm
   instances' handler time rose from about 0.3 s to a median of 0.7 s.
-  To tell the two apart, take a request's `request served` log time minus
+  To tell the two apart, take a request's request line (`GET /api/v1/livez 200 3ms`) log time minus
   its `duration`, and compare it with the edge arrival in its Vercel
   request ID (`<id>-<unix ms>-<hash>`): a gap of a second or more is a cold
   start, a long handler time is sharing.
