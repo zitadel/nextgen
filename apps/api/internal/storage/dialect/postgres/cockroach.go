@@ -31,8 +31,13 @@ func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.C
 			// cannot compute the home region from an id and reads every
 			// region, at the round trip to the farthest one. Under the
 			// default (auto) a statement switches to it after five runs.
-			if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_custom_plan"); err != nil {
-				return err
+			// A transaction left open (a function frozen mid-request) keeps
+			// its schema lease and stalls every schema change on its tables;
+			// the timeout ends it.
+			for _, set := range []string{"SET plan_cache_mode = force_custom_plan", "SET idle_in_transaction_session_timeout = '30s'"} {
+				if _, err := conn.Exec(ctx, set); err != nil {
+					return err
+				}
 			}
 			if !uniqueClaims.Load() {
 				var exists bool

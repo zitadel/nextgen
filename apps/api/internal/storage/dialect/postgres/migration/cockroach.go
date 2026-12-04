@@ -336,9 +336,9 @@ var cockroachRegionalSteps = []struct {
 	// row's region: a team's assignments, a project's tuplesets, the edges
 	// into a team. Regional rows made each check read every region, at the
 	// round trip to the farthest one, several times over. GLOBAL rows are
-	// read locally in every region; grants, memberships and scopes are
-	// written rarely and wait out the commit (about half a second). The
-	// tables hold ids and relation names, no personal data.
+	// read locally in every region; grants and memberships are written
+	// rarely and wait out the commit (about half a second). The tables hold
+	// ids and relation names, no personal data.
 	{"global authz_assignments", []string{
 		"ALTER TABLE " + SchemaName + ".authz_assignments SET (schema_locked = false)",
 		"ALTER TABLE " + SchemaName + ".authz_assignments SET LOCALITY GLOBAL",
@@ -349,9 +349,15 @@ var cockroachRegionalSteps = []struct {
 		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET LOCALITY GLOBAL",
 		"ALTER TABLE " + SchemaName + ".authz_membership_edges SET (schema_locked = true)",
 	}},
-	{"global resource_scope_index", []string{
+	// resource_scope_index first went GLOBAL with them, but every new
+	// session and user writes a row there, and a GLOBAL write waits out the
+	// commit (create session went from 0.2 s to 0.6 s). Its reads name the
+	// resource, whose id holds the region, so it stays regional; this step
+	// takes back the GLOBAL step a preview already ran, and changes nothing
+	// on a fresh baseline.
+	{"regional resource_scope_index", []string{
 		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = false)",
-		"ALTER TABLE " + SchemaName + ".resource_scope_index SET LOCALITY GLOBAL",
+		"ALTER TABLE " + SchemaName + ".resource_scope_index SET LOCALITY REGIONAL BY ROW AS home_region",
 		"ALTER TABLE " + SchemaName + ".resource_scope_index SET (schema_locked = true)",
 	}},
 }
