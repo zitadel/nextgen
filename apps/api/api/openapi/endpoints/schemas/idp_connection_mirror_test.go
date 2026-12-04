@@ -42,13 +42,17 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 	mirrorProperties["protocol"] = readYAML(t, "../idps/idp-protocol.yaml")
 
 	// A root allOf turns the whole object into an untyped field, so the mirror
-	// does not state it. That the oidc protocol requires its block is enforced
-	// by the server against the schema. The body is pinned because the mirror
-	// header restates it in prose.
+	// does not state it. That a protocol requires its block, and the identity
+	// assertion its teams, is enforced by the server against the schema. The
+	// body is pinned because the mirror header restates it in prose.
 	require.Equal(t, []any{
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"protocol": map[string]any{"const": "oidc"}}, "required": []any{"protocol"}},
 			"then": map[string]any{"required": []any{"oidc"}},
+		},
+		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"protocol": map[string]any{"const": "identity_assertion"}}, "required": []any{"protocol"}},
+			"then": map[string]any{"required": []any{"identity_assertion", "teams"}},
 		},
 	}, schema["allOf"], "the root allOf changed; update the mirror header")
 	delete(schema, "allOf")
@@ -77,6 +81,10 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 		require.True(t, ok, "oidc.%s no longer carries format, drop it from this list", name)
 		delete(field, "format")
 	}
+	assertionIssuer := schemaProperties["identity_assertion"].(map[string]any)["properties"].(map[string]any)["issuer"].(map[string]any)
+	_, ok := assertionIssuer["format"]
+	require.True(t, ok, "identity_assertion.issuer no longer carries format, stop dropping it")
+	delete(assertionIssuer, "format")
 
 	// Compared per property so a failure names the field and prints that
 	// subtree alone. Whole-document equality buries one changed line in the

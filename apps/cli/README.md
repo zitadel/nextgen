@@ -1857,13 +1857,14 @@ Create an identity provider connection.
 ```
 USAGE
   $ zitadel idp create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--slug <value>] [--protocol oidc] [--template <value>]
-    [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...] [--verified-claims <value>...]
-    [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri <value>] [--oidc-id-token-mapping]
-    [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>] [--oidc-userinfo-endpoint <value>]
-    [--oidc-client-id <value>] [--oidc-client-secret <value>] [--oidc-token-endpoint-auth-method
-    client_secret_basic|client_secret_post] [--oidc-scopes <value>...] [--oidc-pkce-enabled]
-    [--oidc-static-authorize-parameters <value>...] [--data <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--slug <value>] [--protocol oidc|identity_assertion]
+    [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
+    [--verified-claims <value>...] [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri
+    <value>] [--oidc-id-token-mapping] [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>]
+    [--oidc-userinfo-endpoint <value>] [--oidc-client-id <value>] [--oidc-client-secret <value>]
+    [--oidc-token-endpoint-auth-method client_secret_basic|client_secret_post] [--oidc-scopes <value>...]
+    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--identity-assertion-issuer <value>] [--data
+    <value> | --file <value>] [--set <value>...]
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -1900,9 +1901,13 @@ RAW BODY FLAGS
 
 REQUIRED FIELD FLAGS
   --display-name=<value>  (required) Shown to the user on the sign-in button.
-  --protocol=<option>     (required) The protocol used by the identity provider.
-                          <options: oidc>
+  --protocol=<option>     (required) What the connection does, which names the block it requires.
+                          <options: oidc|identity_assertion>
   --slug=<value>          (required) Stable identifier of the identity provider.
+
+IDENTITY ASSERTION FIELD FLAGS
+  --identity-assertion-issuer=<value>  (required with identity_assertion.*) The issuer's URL, spelled exactly as its
+                                       assertions spell `iss`.
 
 GLOBAL FLAGS
   --json  Format output as json.

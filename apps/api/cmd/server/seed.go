@@ -80,8 +80,13 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	// project. Before the user import, which needs the platform user schema
 	// this release stores.
 	if cfg.Platform.BootstrapProject {
+		assertionIssuers, err := cfg.OAuth.AssertionIssuers()
+		if err != nil {
+			return err
+		}
 		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, build.Date(), s.consoleOrigin,
-			platform.OAuth{Enabled: cfg.OAuth.Enabled, ClientDocumentHosts: cfg.OAuth.ClientDocumentHosts}, s.projects, s.releases, s.deployments); err != nil {
+			platform.OAuth{Enabled: cfg.OAuth.Enabled, ClientDocumentHosts: cfg.OAuth.ClientDocumentHosts, AssertionIssuers: assertionIssuers},
+			s.projects, s.releases, s.deployments); err != nil {
 			return fmt.Errorf("failed to deploy the platform project: %w", err)
 		}
 	}

@@ -11,11 +11,13 @@ import (
 )
 
 const (
-	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at`
+	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, assertion_issuer, created_at, expires_at`
 	createRefreshGrantStmt = `INSERT INTO refresh_grants` +
-		` (project_id, id, token_id, client_id, user_id, session_id, created_at, expires_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-	getRefreshGrantStmt    = `SELECT ` + refreshGrantColumns + ` FROM refresh_grants WHERE project_id = ? AND id = ?`
+		` (project_id, id, token_id, client_id, user_id, session_id, assertion_issuer, created_at, expires_at)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	getRefreshGrantStmt   = `SELECT ` + refreshGrantColumns + ` FROM refresh_grants WHERE project_id = ? AND id = ?`
+	getAssertionGrantStmt = `SELECT ` + refreshGrantColumns + ` FROM refresh_grants` +
+		` WHERE project_id = ? AND user_id = ? AND client_id = ? AND assertion_issuer = ?`
 	rotateRefreshGrantStmt = `UPDATE refresh_grants SET previous_token_id = token_id, token_id = ?, rotated_at = ?, expires_at = ?` +
 		` WHERE project_id = ? AND id = ? AND token_id = ?`
 	deleteRefreshGrantStmt           = `DELETE FROM refresh_grants WHERE project_id = ? AND id = ?`
@@ -37,10 +39,11 @@ func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *d
 	if _, err := s.client.Exec(ctx, createRefreshGrantStmt,
 		grant.ProjectID,
 		grant.ID,
-		grant.TokenID,
+		emptyAsNull(grant.TokenID),
 		grant.ClientID,
 		grant.UserID,
-		grant.SessionID,
+		emptyAsNull(grant.SessionID),
+		emptyAsNull(grant.AssertionIssuer),
 		now,
 		grant.ExpiresAt.UnixNano(),
 	); err != nil {
@@ -53,6 +56,20 @@ func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *d
 // GetRefreshGrant implements [service.RefreshGrantStatements].
 func (s refreshGrantStatements) GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error) {
 	rows, err := s.client.Query(ctx, getRefreshGrantStmt, projectID, id)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	grant, err := collectExactlyOneRow(rows, scanRefreshGrant)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return grant, nil
+}
+
+// GetAssertionGrant implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) GetAssertionGrant(ctx context.Context, projectID, userID, clientID, issuer string) (*domain.RefreshGrant, error) {
+	rows, err := s.client.Query(ctx, getAssertionGrantStmt, projectID, userID, clientID, issuer)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -98,7 +115,10 @@ func (s refreshGrantStatements) DeleteRefreshGrantsBySessionID(ctx context.Conte
 func scanRefreshGrant(rows *sql.Rows) (*domain.RefreshGrant, error) {
 	var (
 		grant       domain.RefreshGrant
+		token       sql.NullString
 		previous    sql.NullString
+		session     sql.NullString
+		assertion   sql.NullString
 		rotatedNano sql.NullInt64
 		createdNano int64
 		expiresNano int64
@@ -106,24 +126,37 @@ func scanRefreshGrant(rows *sql.Rows) (*domain.RefreshGrant, error) {
 	if err := rows.Scan(
 		&grant.ProjectID,
 		&grant.ID,
-		&grant.TokenID,
+		&token,
 		&previous,
 		&rotatedNano,
 		&grant.ClientID,
 		&grant.UserID,
-		&grant.SessionID,
+		&session,
+		&assertion,
 		&createdNano,
 		&expiresNano,
 	); err != nil {
 		return nil, err
 	}
+	grant.TokenID = token.String
 	grant.PreviousTokenID = previous.String
+	grant.SessionID = session.String
+	grant.AssertionIssuer = assertion.String
 	if rotatedNano.Valid {
 		grant.RotatedAt = new(timeFromUnixNano(rotatedNano.Int64))
 	}
 	grant.CreatedAt = timeFromUnixNano(createdNano)
 	grant.ExpiresAt = timeFromUnixNano(expiresNano)
 	return &grant, nil
+}
+
+// emptyAsNull stores an empty string as NULL, for the columns a grant given
+// on an assertion leaves unset.
+func emptyAsNull(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 var _ service.RefreshGrantStatements = (*refreshGrantStatements)(nil)

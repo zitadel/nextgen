@@ -204,7 +204,7 @@ Following Area 1's principle that
 ["vendor knowledge is data"](1-resource-model.md#vendor-knowledge-is-data), the
 catalog is bundled in `packages/config`, so scaffolding works offline.
 Epic 851 includes one entry: `google`.
-GitHub speaks OAuth 2.0 only, and OIDC is the only connection protocol, so
+GitHub speaks OAuth 2.0 only, and OIDC is the only sign-in protocol, so
 GitHub has no entry ([area 1](1-resource-model.md#vendor-knowledge-is-data)).
 [`schemas/catalog.json`](schemas/catalog.json) is an example of the full table.
 

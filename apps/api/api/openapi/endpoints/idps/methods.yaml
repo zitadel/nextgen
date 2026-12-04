@@ -15,7 +15,7 @@ post:
 
     Identity fields are fixed for the life of the identity provider and a
     revision that changes one is rejected: `protocol`, `subject_claim`, and
-    `issuer`, the field that names the authority. Their values decide which provider
+    `issuer`, the field of the protocol's block that names the authority. Their values decide which provider
     account a stored subject belongs to, so changing one would silently
     repoint existing identities at a different provider.
 
@@ -23,7 +23,14 @@ post:
     revision updates `subject_claim` to a different value than the one set
     during creation, the request is rejected.
 
-    OIDC is the only protocol.
+    `protocol` says what the connection does. `oidc` signs users in at the
+    provider, and is the only sign-in protocol. `identity_assertion` signs
+    nobody in at a provider: it trusts the identity assertions an issuer
+    signs, which a client trades at the token endpoint for an access token,
+    and `teams` names the teams whose members it does that for. It takes none
+    of the sign-in fields (`idp.field_not_for_protocol`), its teams must be
+    active teams of the project (`idp.team_not_found`), and only the platform
+    project takes one (`idp.protocol_unavailable`).
 
     The document is validated against the `idp-connection.json` schema before
     anything is stored. The rules the server applies when it starts a sign-in
@@ -110,6 +117,22 @@ post:
                     - openid
                     - profile
                     - email
+          identity_assertion:
+            summary: A connection that trusts an issuer's identity assertions
+            description: |
+              The issuer an organization's MCP client gets its assertions
+              from. An active member of the team gets an access token for an
+              assertion that names them, without a sign-in page. Only the
+              platform project takes this connection.
+            value:
+              idp:
+                slug: claude
+                protocol: identity_assertion
+                display_name: Claude
+                identity_assertion:
+                  issuer: https://identity.example.com/issuers/org-1
+                teams:
+                  - team: team_01KWH3B72K7M7F0N9WD3P2E4YM
   responses:
     '200':
       description: |

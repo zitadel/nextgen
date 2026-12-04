@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -123,6 +126,48 @@ type OAuthConfig struct {
 	// every client of the platform issuer for consent. A client with a
 	// metadata document is asked always, so none may be listed.
 	FirstPartyClients []string `mapstructure:"first_party_clients"`
+	// TrustedAssertionIssuers are the issuers of identity assertions the
+	// platform project's issuer accepts with the JWT bearer grant (RFC 7523,
+	// ADR 082, amendment of 2026-12-04), each as `<issuer URL>=<team ID>`:
+	// the issuer's whole URL, path included, and a team of the platform
+	// project whose active members its assertions sign in. An issuer listed
+	// with several teams signs in the members of each. The seeding declares
+	// one identity assertion connection per issuer on the platform project,
+	// which no API call can write. Empty, the default, declares none, and
+	// the grant is not served.
+	TrustedAssertionIssuers []string `mapstructure:"trusted_assertion_issuers"`
+}
+
+// AssertionIssuers reads TrustedAssertionIssuers, which Validate has checked:
+// the issuers in the order they are first listed, each with its teams.
+func (c OAuthConfig) AssertionIssuers() ([]platform.AssertionIssuer, error) {
+	var issuers []platform.AssertionIssuer
+	for _, entry := range c.TrustedAssertionIssuers {
+		// The team ID holds no `=`, so the last one splits the entry.
+		i := strings.LastIndex(entry, "=")
+		if i < 0 {
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is not <issuer URL>=<team ID>", entry)
+		}
+		issuer, teamID := entry[:i], entry[i+1:]
+		u, err := url.Parse(issuer)
+		switch {
+		case err != nil, strings.TrimSpace(issuer) != issuer, u.Scheme != "https", u.Host == "", u.User != nil,
+			u.RawQuery != "", u.ForceQuery, u.Fragment != "", u.Opaque != "", u.String() != issuer:
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is no https URL without query or fragment, spelled as its assertions spell iss", issuer)
+		case !domain.PrefixTeam.Matches(teamID):
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is no team ID", teamID)
+		}
+		at := slices.IndexFunc(issuers, func(known platform.AssertionIssuer) bool { return known.Issuer == issuer })
+		if at < 0 {
+			issuers = append(issuers, platform.AssertionIssuer{Issuer: issuer, TeamIDs: []string{teamID}})
+			continue
+		}
+		if slices.Contains(issuers[at].TeamIDs, teamID) {
+			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is listed twice", entry)
+		}
+		issuers[at].TeamIDs = append(issuers[at].TeamIDs, teamID)
+	}
+	return issuers, nil
 }
 
 func (c OAuthConfig) Validate() error {
@@ -134,6 +179,9 @@ func (c OAuthConfig) Validate() error {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
 	}
 	if err := c.validateFirstPartyClients(); err != nil {
+		return err
+	}
+	if _, err := c.AssertionIssuers(); err != nil {
 		return err
 	}
 	return c.validateClientDocumentHosts()
