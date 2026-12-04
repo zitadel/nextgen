@@ -332,8 +332,22 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 	metrics.RecordJobPerformDuration(performCtx, work.Name, time.Since(start))
 	hbStop()
 
+	// Wake/poll cancel or deadline interrupted Perform: do not Fail (that would
+	// burn queued attempts or reschedule periodic as if the handler failed).
+	// Leave the lease; reclaim after lease_until. WorkerOpts.Timeout still Fails
+	// because the parent wake ctx stays live.
+	if wakeInterrupted(ctx, herr) {
+		failJobSpan(performCtx, herr)
+		zlog.Debug(ctx, "jobs: perform interrupted by wake",
+			slog.String("name", work.Name),
+			slog.String("id", work.ID),
+			slog.String("lease_token", token),
+			slog.Any("error", herr))
+		return herr
+	}
+
 	// Outcome writes use a context that outlives a cancelled drain so we do
-	// not strand a live lease when the wake ends mid-Perform.
+	// not strand a live lease when a real handler error coincides with wake end.
 	outCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
 
@@ -392,6 +406,19 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 
 func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts JobExec) error) error {
 	return e.db.Transaction(ctx, fn)
+}
+
+// wakeInterrupted is true when the handler returned cancel/deadline because the
+// RunDueOnce/drain parent context ended — not a WorkerOpts.Timeout alone.
+func wakeInterrupted(ctx context.Context, herr error) bool {
+	if herr == nil {
+		return false
+	}
+	if !errors.Is(herr, context.Canceled) && !errors.Is(herr, context.DeadlineExceeded) {
+		return false
+	}
+	err := ctx.Err()
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop func()) {

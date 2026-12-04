@@ -557,10 +557,37 @@ func TestRunDueOnce_ContextCancel(t *testing.T) {
 		t.Fatal("RunDueOnce hung after cancel")
 	}
 	assert.ErrorIs(t, runErr, context.Canceled)
-	assert.GreaterOrEqual(t, ran, 0)
+	assert.Equal(t, 0, ran, "interrupted Perform must not count as ran")
+	assert.Empty(t, store.snapshotFails(), "wake cancel must not Fail / burn attempts")
+	var leased int
+	for i := range 10 {
+		if store.jobStatus(fmt.Sprintf("job_%d", i)) == domain.JobStatusLeased {
+			leased++
+		}
+	}
+	assert.Equal(t, 1, leased, "interrupted Perform must leave its lease for reclaim after expiry")
 	takesAfter := len(store.snapshotTakes())
 	time.Sleep(30 * time.Millisecond)
 	assert.Equal(t, takesAfter, len(store.snapshotTakes()), "no new Take after cancel returned")
+}
+
+func TestRunDueOnce_WorkerTimeoutStillFails(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_timeout", Name: "probe.timeout",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.timeout", func(ctx context.Context, _ jobs.Work) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}, jobs.WorkerOpts{Timeout: 20 * time.Millisecond}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ran)
+	require.Len(t, store.snapshotFails(), 1, "handler deadline with live wake must Fail")
 }
 
 func TestStartClose_ProcessesAndStops(t *testing.T) {
