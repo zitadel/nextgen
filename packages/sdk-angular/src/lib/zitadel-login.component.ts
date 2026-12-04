@@ -73,8 +73,8 @@ import "@zitadel/components";
   template: `<zitadel-login
     #el
     [project]="project()"
-    [projectId]="projectId()"
-    [proxyPath]="proxyPath() === '' ? '/' : proxyPath()"
+    [projectId]="project()?.projectId ?? projectId()"
+    [proxyPath]="proxyPathAttr() ?? undefined"
     [attr.project-id]="project()?.projectId ?? projectId() ?? null"
     [attr.proxy-path]="proxyPathAttr()"
     [attr.url]="project()?.url ?? null"
