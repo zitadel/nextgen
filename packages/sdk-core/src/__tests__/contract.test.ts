@@ -608,7 +608,7 @@ describe("SDK specs ↔ the contract packages", () => {
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-angular/src/__tests__/lib/components.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
@@ -619,7 +619,7 @@ describe("SDK specs ↔ the contract packages", () => {
       // standard-attribute cases; it runs every other shared case.
       "describeServerStandardAttributes(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
