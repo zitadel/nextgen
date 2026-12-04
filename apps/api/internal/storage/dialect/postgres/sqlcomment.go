@@ -11,22 +11,23 @@ import (
 )
 
 // withTraceComment appends a SQLCommenter traceparent, and tracestate when
-// the active span carries one, so CockroachDB can store them as
+// the active span carries one. CockroachDB stores them as
 // querytag-traceparent and querytag-tracestate once
-// sql.sqlcommenter.enabled is on. The comment names the statement span that
-// is current here, the parent of the pgx.query client span. CockroachDB
-// records that text as tags; it does not parent its own spans on it.
+// sql.sqlcommenter.enabled is on. Cloud SQL Query Insights records the same
+// comment. The comment names the statement span that is current here, the
+// parent of the pgx.query client span. Neither database parents its own
+// spans on that text.
 //
-// Postgres is left untouched. The comment is different for every span, and
-// pgx's statement cache is keyed by the SQL text, so a tagged query is not
-// cached. Arguments use [pgx.QueryExecModeDescribeExec]. A query with none
-// uses [pgx.QueryExecModeSimpleProtocol]: only Exec would have switched to
-// that on its own, and Query and QueryRow would cache the comment. A caller
-// that already set a mode keeps it. A query that already carries a comment
-// is left as it is: the SQLCommenter spec says not to mutate one, and
-// CockroachDB reads only the last comment.
+// The comment is different for every span, and pgx's statement cache is
+// keyed by the SQL text, so a tagged query is not cached. Arguments, and a
+// result-format option with no argument, use [pgx.QueryExecModeDescribeExec].
+// A query with no arguments uses [pgx.QueryExecModeSimpleProtocol]: only Exec
+// would have switched to that on its own, and Query and QueryRow would cache
+// the comment. A caller that already set a mode keeps it. A query that
+// already carries a comment is left as it is: the SQLCommenter spec says not
+// to mutate one, and these databases read only the last comment.
 func withTraceComment(ctx context.Context, sql string, args []any) (string, []any) {
-	if !cockroach.Load() || hasSQLComment(sql) {
+	if hasSQLComment(sql) {
 		return sql, args
 	}
 	comment := traceComment(ctx)

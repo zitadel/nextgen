@@ -60,10 +60,8 @@ func (e *captureExecutor) record(ctx context.Context, sql string, args []any) {
 }
 
 // The comment carries the statement span, which is the parent of pgx.query.
-// CockroachDB stores that traceparent as a tag; the client span stays a
-// child span named pgx.query.
+// The client span stays a child span named pgx.query.
 func TestTraceComment_correlatesStatementSpan(t *testing.T) {
-	setCockroach(t, true)
 	spanExporter.Reset()
 	parent := sampledContext(t)
 	ex := &captureExecutor{}
@@ -127,7 +125,6 @@ func parseTraceparent(t *testing.T, sql string) (traceID, spanID string) {
 }
 
 func TestTraceComment_tracestateIsOneEncodedPair(t *testing.T) {
-	setCockroach(t, true)
 	spanExporter.Reset()
 	ts, err := trace.ParseTraceState("congo=t61rcWkgMzE,rojo=00f067aa0ba902b7")
 	require.NoError(t, err)
@@ -178,12 +175,12 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		ex := &captureExecutor{}
 		_, err := traced(ex).Exec(sampledContext(t), sql, "user-1")
 		require.NoError(t, err)
-		assert.Equal(t, sql, ex.sql)
-		assert.Equal(t, []any{"user-1"}, ex.args)
+		assert.Contains(t, ex.sql, "traceparent=")
+		assert.NotEqual(t, sql, ex.sql)
+		assert.Equal(t, []any{pgx.QueryExecModeDescribeExec, "user-1"}, ex.args)
 	})
 
 	t.Run("no span", func(t *testing.T) {
-		setCockroach(t, true)
 		ex := &captureExecutor{}
 		_, err := traced(ex).Exec(t.Context(), sql, "user-1")
 		require.NoError(t, err)
@@ -192,7 +189,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 	})
 
 	t.Run("valid span that is not recording", func(t *testing.T) {
-		setCockroach(t, true)
 		ctx := trace.ContextWithRemoteSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{
 			TraceID: trace.TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
 			SpanID:  trace.SpanID{1, 2, 3, 4, 5, 6, 7, 8},
@@ -208,7 +204,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 	})
 
 	t.Run("no arguments are not cached", func(t *testing.T) {
-		setCockroach(t, true)
 		const query = "SELECT 1"
 		parent := sampledContext(t)
 
@@ -232,7 +227,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 	})
 
 	t.Run("caller mode is kept", func(t *testing.T) {
-		setCockroach(t, true)
 		ex := &captureExecutor{}
 		_, err := traced(ex).Exec(sampledContext(t), sql, pgx.QueryExecModeCacheStatement, "user-1")
 		require.NoError(t, err)
@@ -240,7 +234,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 	})
 
 	t.Run("result format stays a leading option", func(t *testing.T) {
-		setCockroach(t, true)
 		ex := &captureExecutor{}
 		formats := pgx.QueryResultFormats{1}
 		_, err := traced(ex).Exec(sampledContext(t), sql, formats, "user-1")
@@ -249,7 +242,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 	})
 
 	t.Run("result format without a value uses describe-exec", func(t *testing.T) {
-		setCockroach(t, true)
 		parent := sampledContext(t)
 		const query = "SELECT 1::int4"
 
@@ -269,7 +261,6 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 }
 
 func TestTraceComment_doesNotMutateAnExistingComment(t *testing.T) {
-	setCockroach(t, true)
 	for _, sql := range []string{
 		"SELECT 1 /*keep*/",
 		"SELECT 1 -- keep",
