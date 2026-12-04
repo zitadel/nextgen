@@ -120,6 +120,11 @@ func (w *lastByteWriter) Write(b []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
+	if len(w.held) > 0 && len(b) > 0 {
+		// The declared body is complete; more is the handler's error, as
+		// net/http reports it, and the held byte stays the body's last.
+		return 0, http.ErrContentLength
+	}
 	if w.remaining <= 0 || int64(len(b)) != w.remaining {
 		n, err := w.ResponseWriter.Write(b)
 		if w.remaining > 0 {

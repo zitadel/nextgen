@@ -116,19 +116,28 @@ func TestWithIdleFlushOffReturnsNext(t *testing.T) {
 }
 
 func TestWithIdleFlushLetsTheExportOutliveTheWait(t *testing.T) {
+	release := make(chan struct{})
 	exported := make(chan error, 1)
 	handler := WithIdleFlush(10*time.Millisecond, func(ctx context.Context) error {
-		time.Sleep(50 * time.Millisecond)
+		<-release
 		exported <- ctx.Err()
 		return nil
 	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	start := time.Now()
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
-	assert.Less(t, time.Since(start), 45*time.Millisecond, "the response waits only the timeout")
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	}()
+	select {
+	case <-served:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the response waited for the export, not the timeout")
+	}
 
+	close(release)
 	select {
 	case err := <-exported:
 		assert.NoError(t, err, "the export is not cancelled when the wait ends")
@@ -199,6 +208,9 @@ func TestLastByteWriterPassesOtherBodiesThrough(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 3, n)
 		assert.Equal(t, "abcd", rec.Body.String(), "the last byte waits")
+		n, err = w.Write([]byte("f"))
+		assert.ErrorIs(t, err, http.ErrContentLength, "the body is complete")
+		assert.Zero(t, n)
 		w.release()
 		assert.Equal(t, "abcde", rec.Body.String())
 	})
