@@ -139,7 +139,10 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 	}
 
 	params := checkParams(catalogID, req)
-	allowed, foothold, err := stmts.CheckAuthz(ctx, params)
+	// A deny of the grant check may come from a stale replica: it is asked
+	// again current only when the platform operator path denies too.
+	staleDeny := false
+	allowed, foothold, err := stmts.CheckAuthz(domain.WithStaleDeny(ctx, &staleDeny), params)
 	if err != nil {
 		return DecisionUnspecified, PathNone, err
 	}
@@ -153,6 +156,15 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		}
 		if operator {
 			o = outcome{decision: DecisionAllow, path: PathPlatformOperator}
+		}
+	}
+	if o.decision == DecisionNotFound && staleDeny {
+		allowed, foothold, err = stmts.CheckAuthz(ctx, params)
+		if err != nil {
+			return DecisionUnspecified, PathNone, err
+		}
+		if allowed {
+			o = outcome{decision: DecisionAllow, path: PathGrant}
 		}
 	}
 	if o.decision == DecisionNotFound && foothold {

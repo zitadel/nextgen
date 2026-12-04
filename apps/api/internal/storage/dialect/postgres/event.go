@@ -81,10 +81,13 @@ WHERE locktype = 'advisory'
 	// cursor. The CockroachDB-native fix is to page on the commit timestamp
 	// (crdb_internal_mvcc_timestamp) bounded by the closed timestamp, or to
 	// feed sinks from a changefeed with resolved timestamps.
+	//
+	// The statement is a plain INSERT ... VALUES so that CockroachDB plans it
+	// on the insert fast path and commits it in one phase with its write:
+	// one round trip to the row's region. A CTE in front of it (as in
+	// insertEventStmt) takes it off that path and costs a second round trip.
+	// occurred_at reads the clock first, so it is never after created_at.
 	insertEventCockroachStmt = `
-WITH stamp AS MATERIALIZED (
-    SELECT clock_timestamp() AS at
-)
 INSERT INTO zitadel_nextgen.events (
     project_id, id, event_type, category,
     occurred_at, created_at,
@@ -95,16 +98,16 @@ INSERT INTO zitadel_nextgen.events (
     operation_status, status_class,
     payload, metadata
 )
-SELECT
+VALUES (
     $1, $2, $3, $4,
-    stamp.at - ($5::FLOAT8 * interval '1 second'), stamp.at,
+    clock_timestamp() - ($5::FLOAT8 * interval '1 second'), clock_timestamp(),
     $6, $7, $8,
     $9, $10, $11,
     $12, $13, $14, $15, $16, $17,
     $18, $19, $20, $21,
     $22, $23,
     $24, $25
-FROM stamp
+)
 RETURNING occurred_at, created_at`
 
 	eventsSettledBeforeCockroachStmt = `SELECT now() - INTERVAL '5 seconds' WHERE $1::STRING IS NOT NULL`

@@ -57,7 +57,9 @@ func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.A
 	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
 	var allowed, foothold bool
 	// A grant from the last seconds may be missing from a follower read:
-	// only an allow it finds is taken, a deny is asked again current.
+	// only an allow it finds is taken, a deny is asked again current, or,
+	// when the caller allows a stale deny (domain.WithStaleDeny), reported
+	// as one for the caller to ask again once its other paths denied too.
 	if followerRead(s.client, params.PrincipalID, params.ProjectID) {
 		err := s.client.QueryRow(ctx, asOfFollowerRead(c.String()), c.args...).Scan(&allowed, &foothold)
 		if err != nil {
@@ -65,6 +67,10 @@ func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.A
 		}
 		if allowed {
 			return allowed, foothold, nil
+		}
+		if stale := domain.StaleDenyFrom(ctx); stale != nil {
+			*stale = true
+			return false, foothold, nil
 		}
 	}
 	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold)

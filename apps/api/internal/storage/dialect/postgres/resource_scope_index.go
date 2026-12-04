@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -60,7 +61,24 @@ func (s resourceScopeStatements) UpsertResourceScope(ctx context.Context, scope 
 }
 
 // GetResourceScope implements [service.ResourceScopeStatements].
+//
+// A resource homed in another region is read from the nearest replica first
+// (CockroachDB POC, [followerRead]); only a miss there is read again current,
+// so a move to another project or team shows up to about 4 s late.
 func (s resourceScopeStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
+	if followerRead(s.client, resourceID) {
+		rows, err := s.client.Query(ctx, asOfFollowerRead(getResourceScopeStmt), resourceID)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		scope, err := pgx.CollectExactlyOneRow(rows, scanResourceScope)
+		if err == nil {
+			return scope, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, wrapError(err)
+		}
+	}
 	rows, err := s.client.Query(ctx, getResourceScopeStmt, resourceID)
 	if err != nil {
 		return nil, wrapError(err)
