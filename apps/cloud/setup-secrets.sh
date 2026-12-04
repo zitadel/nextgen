@@ -203,8 +203,10 @@ for target in $targets; do
   eval "previous=\"\$previous_$target\""
   if [ -n "$previous" ]; then
     cat <<EOF
-  $target: rotated. Deploy the current deployment; its first start re-wraps every project
-              key. Then remove the previous key:
+  $target: rotated. Deploy the current deployment; it re-wraps the project keys as it
+              starts. Remove the previous key only after the runbook's check ("Rotating
+              the master key": older deployments removed, a later start logs
+              rewrapped=0), or the keys it missed become unreadable:
                 vercel env rm MASTER_KEY_PREVIOUS_PEM_B64 $target --yes
                 vercel env rm MASTER_KEY_PREVIOUS_ID $target --yes
 EOF

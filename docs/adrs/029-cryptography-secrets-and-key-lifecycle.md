@@ -231,8 +231,11 @@ What stays:
 - RSA master keys are still accepted, so existing deployments keep decrypting.
   The server logs a warning at startup while an RSA key is the one that
   encrypts. Moving is an ordinary rotation: configure an AES key for
-  encryption, keep the RSA key for decryption until the re-wrap has run, then
-  destroy it. See
+  encryption, keep the RSA key for decryption until the re-wrap has run, and
+  keep it offline until every backup taken before the re-wrap finished has
+  expired, since restoring one needs it; only then destroy it. The re-wrap
+  keeps each project KEK, so an RSA-wrapped copy taken before it stays exposed
+  until the KEKs themselves are replaced, which nothing does yet. See
   [Rotating from an RSA master key](../operations/encryption-keys.md#rotating-from-an-rsa-master-key).
 - Generated development keys, the hosted cloud's secret setup and the
   integration tests mint AES keys.

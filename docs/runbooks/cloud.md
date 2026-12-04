@@ -660,8 +660,9 @@ once when it starts, keeps serving when that fails, and its
 `master key migration done` line covers only its own scan; an instance of the
 previous deployment, still encrypting with the old key, can wrap a project key
 after it, and so can a request that reaches an old deployment by its own URL.
-So once the new deployment serves all traffic, remove every deployment still
-configured with the old key, `vercel remove <old-deployment-url>`, and let
+So once the new deployment serves all traffic, remove every older deployment,
+the ones that still encrypt with the old key (`vercel remove
+<old-deployment-url>`; not the new one, which only decrypts with it), and let
 their in-flight requests finish. Deployment Protection is not enough: team
 members and bypass tokens still reach a protected deployment. Removing one
 also removes it as an Instant Rollback target, which knows only the old key

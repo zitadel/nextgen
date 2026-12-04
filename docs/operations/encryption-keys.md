@@ -313,8 +313,13 @@ database, reads AES master keys.
 5. Keep the RSA key itself, offline, until every database backup taken before the re-wrap finished (step 3) has expired:
    a backup taken during the re-wrap can hold both RSA- and AES-wrapped keys, restoring it needs the RSA key, and without
    it the backup cannot be decrypted. Then destroy it and every copy (password manager, CI secrets,
-   files). Those older backups stay exposed to "harvest now, decrypt later" until they expire; nothing written after
-   the rotation is.
+   files).
+
+The rotation removes RSA from every envelope from now on; it does not replace the project KEKs, which keep their key
+material under the new wrapping. A copy of an RSA-wrapped KEK taken before the re-wrap finished (a backup, a database
+dump) therefore stays exposed to "harvest now, decrypt later", and so does what that KEK encrypts later, for as long as
+the copy exists. Expiring a backup does not revoke a copy someone already took. Replacing project KEKs is a separate
+rotation the server does not do yet.
 
 On a local data directory that the generator filled before this change, `master-keys/master-key.pem` keeps working as
 it is: the server adopts every file in the directory and only generates a key when it is empty. Configure an AES key as
