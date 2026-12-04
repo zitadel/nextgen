@@ -25775,6 +25775,29 @@
             "type": "string",
             "description": "What made the request for its caller, when the server made it and no\nclient sent it to the API itself, set only on events from an API\nrequest (`request.api`). `mcp`: a tool call on the MCP endpoint\n(`/api/v1/mcp`), which the endpoint sends as the operation's own\nrequest. Absent on a request a client sent directly, so the same\ncredential's calls through an agent and its direct calls can be told\napart. The server sets it; no header does. It is not a filter. Values\ntoday: `mcp`. A later server may record another surface, so a reader\nkeeps a value it does not know rather than refusing the event.\n"
           },
+          "mcp": {
+            "description": "The MCP client that made the tool call, set only on events from an API\nrequest (`request.api`) whose `invoked_by` is `mcp`. The client names\nitself, and nothing verifies what it says.\n",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "client_name": {
+                "type": "string",
+                "description": "The `clientInfo.name` the client sent with the call, such as\n`claude-code`. Absent for a client on a revision before\n`2026-07-28`, which sends it only as it connects; its\n`client.user_agent` is still recorded. Answered only to an admin of\nthe event's project, as a user agent is; absent for anyone else.\n"
+              },
+              "client_version": {
+                "type": "string",
+                "description": "The `clientInfo.version` the client sent. Answered only to an admin\nof the event's project, as a user agent is; absent for anyone else.\n"
+              },
+              "protocol_version": {
+                "type": "string",
+                "description": "The MCP revision the call was made in, from its\n`MCP-Protocol-Version` header, such as `2026-07-28`. A client on a\nrevision before `2026-07-28` cannot ask its user before a call.\n"
+              },
+              "confirmed": {
+                "type": "boolean",
+                "description": "`true` when the call needed its user's yes and the client sent it\nagain with that yes. The client reports the yes; the server cannot\nsee whether it asked anyone, so this describes the call and proves\nno person's approval. Absent otherwise.\n"
+              }
+            }
+          },
           "client": {
             "description": "The observed HTTP requestor context, set only on events from an API request (`request.api`).",
             "type": "object",

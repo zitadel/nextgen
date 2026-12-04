@@ -93,7 +93,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
 
 Path A `request.api` may also carry observed requestor context on metadata
 (`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
-the MCP endpoint made the request for a tool call
+the MCP endpoint made the request for a tool call, with `mcp`
+(`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
+the client as it names itself
 ([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator

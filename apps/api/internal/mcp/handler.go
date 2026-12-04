@@ -38,6 +38,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
 // Path is where the MCP endpoint answers: under the API's prefix, because its
@@ -70,10 +71,30 @@ type Config struct {
 	Logger *slog.Logger
 	// Now is the clock a confirmation's age is read from. Nil is time.Now.
 	Now func() time.Time
+	// Annotate marks a tool call's request with the client that made it, so
+	// the request's event can record it. Nil records nothing.
+	Annotate func(ctx context.Context, call Call) context.Context
 	// Discovery says where a client learns how to get a token for the
 	// endpoint. Nil, the endpoint names no such place: it takes a credential
 	// the client was configured with, and nothing signs a token for it.
 	Discovery *Discovery
+}
+
+// Call is what the endpoint knows of the client behind one tool call it
+// sends to the API.
+type Call struct {
+	// ClientName and ClientVersion are the clientInfo the client sent with
+	// the call, which a client does from revision 2026-07-28. An earlier one
+	// sends it only with initialize, which the stateless endpoint keeps
+	// nowhere, so its calls name none; their user agent is recorded as every
+	// request's is. The client chooses them, and nothing verifies them.
+	ClientName, ClientVersion string
+	// ProtocolVersion is the revision the call was made in, from the
+	// MCP-Protocol-Version header.
+	ProtocolVersion string
+	// Confirmed says the call was sent again with its user's yes to the
+	// endpoint's question.
+	Confirmed bool
 }
 
 // Discovery is the endpoint as an OAuth protected resource (RFC 9728): what a
@@ -474,6 +495,7 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 			if method == callMethod {
 				if params, ok := req.GetParams().(*sdk.CallToolParamsRaw); ok {
 					if named, known := offered[params.Name]; known && !from.chosen.includes(named) {
+						metrics.RecordMCPToolCall(ctx, metrics.MCPCallOutside, revisionOf(from.request))
 						return outside(named, from.chosen, s.cfg.MountPath), nil
 					}
 				}
@@ -670,27 +692,45 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		if !ok {
 			return nil, errors.New("mcp: a tool was called outside the endpoint's handler")
 		}
+		revision := revisionOf(from.request)
+		invalid := func(message string) (*sdk.CallToolResult, error) {
+			metrics.RecordMCPToolCall(ctx, metrics.MCPCallInvalid, revision)
+			return failure(map[string]any{"message": message}), nil
+		}
 		args := map[string]json.RawMessage{}
 		if len(req.Params.Arguments) > 0 {
 			if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-				return failure(map[string]any{"message": "the arguments are not a JSON object"}), nil
+				return invalid("the arguments are not a JSON object")
 			}
 		}
 		fields, err := readFields(op, args)
 		if err != nil {
-			return failure(map[string]any{"message": err.Error()}), nil
+			return invalid(err.Error())
 		}
 		inner, err := op.request(ctx, s.cfg.PathPrefix, args, from)
 		if err != nil {
-			return failure(map[string]any{"message": err.Error()}), nil
+			return invalid(err.Error())
 		}
+		confirmed := false
 		if op.asks() {
-			if asked := confirm(op, inner, from.request, req, s.cfg.Now()); asked != nil {
+			asked, outcome := confirm(op, inner, from.request, req, s.cfg.Now())
+			metrics.RecordMCPConfirmation(ctx, outcome)
+			if asked != nil {
+				metrics.RecordMCPToolCall(ctx, metrics.MCPCallHeld, revision)
 				return asked, nil
 			}
+			confirmed = outcome == metrics.MCPConfirmationAccepted
+		}
+		if s.cfg.Annotate != nil {
+			inner = inner.WithContext(s.cfg.Annotate(inner.Context(), callOf(req, from.request, confirmed)))
 		}
 		recorded := &recorder{header: http.Header{}}
 		s.cfg.API.ServeHTTP(recorded, inner)
+		if recorded.succeeded() {
+			metrics.RecordMCPToolCall(ctx, metrics.MCPCallSucceeded, revision)
+		} else {
+			metrics.RecordMCPToolCall(ctx, metrics.MCPCallFailed, revision)
+		}
 		body := bytes.TrimSpace(recorded.body.Bytes())
 		var result *sdk.CallToolResult
 		// An empty answer (an accepted 202) has nothing to cut, and its
@@ -706,6 +746,27 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		foldNotes(result)
 		return result, nil
 	}
+}
+
+// revisionOf says whether the revision a request names can ask its user.
+// A request that names none speaks an earlier one.
+func revisionOf(r *http.Request) metrics.MCPRevision {
+	if r != nil && r.Header.Get(protocolVersionHeader) >= multiRoundTripVersion {
+		return metrics.MCPRevisionCanAsk
+	}
+	return metrics.MCPRevisionCannotAsk
+}
+
+// callOf is the client behind a tool call, for its request's event: the
+// clientInfo the call carries in _meta from revision 2026-07-28. An earlier
+// revision sends it only with initialize, and a stateless endpoint has no
+// session to keep it in, so such a call names no client.
+func callOf(req *sdk.CallToolRequest, outer *http.Request, confirmed bool) Call {
+	call := Call{ProtocolVersion: outer.Header.Get(protocolVersionHeader), Confirmed: confirmed}
+	if info := req.ClientInfo(); info != nil {
+		call.ClientName, call.ClientVersion = info.Name, info.Version
+	}
+	return call
 }
 
 // defaultsProject reports whether the call leaves out a project_id that the
@@ -914,23 +975,23 @@ func unsafePathValue(value string) bool {
 // the same call again; the endpoint stores nothing that could tell a second
 // use from the first. The client still speaks for its user; a client that
 // answers yes without asking is outside what a server can see.
-func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest, now time.Time) *sdk.CallToolResult {
+func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest, now time.Time) (*sdk.CallToolResult, metrics.MCPConfirmation) {
 	credential := outer.Header.Get("Authorization")
 	answer, answered := req.Params.InputResponses[confirmation]
 	if answered && confirmationStands(req.Params.RequestState, credential, inner, req.Params.Arguments, now) {
 		if result, ok := answer.(*sdk.ElicitResult); ok && result.Action == "accept" && result.Content[confirmation] == true {
-			return nil
+			return nil, metrics.MCPConfirmationAccepted
 		}
-		return failure(map[string]any{"message": op.id + " was not confirmed, so it was not sent"})
+		return failure(map[string]any{"message": op.id + " was not confirmed, so it was not sent"}), metrics.MCPConfirmationDeclined
 	}
 	if version := outer.Header.Get(protocolVersionHeader); version < multiRoundTripVersion {
 		// A call the spec marks x-zitadel-asks is asked about where the
 		// client can ask, and sent where it cannot: its own scope, which the
 		// person ticked, is the gate (ADR 094 §5).
 		if op.asksWhereItCan {
-			return nil
+			return nil, metrics.MCPConfirmationUnasked
 		}
-		return cannotAsk(op, version)
+		return cannotAsk(op, version), metrics.MCPConfirmationCannotAsk
 	}
 	return &sdk.CallToolResult{
 		InputRequests: sdk.InputRequestMap{
@@ -947,7 +1008,7 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 			},
 		},
 		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
-	}
+	}, metrics.MCPConfirmationAsked
 }
 
 // cannotAsk answers a call that needs its user's yes from a client on a
