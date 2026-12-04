@@ -108834,9 +108834,10 @@ type ReleaseRetentionSettings struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
 	// autocompletes it. The CLI strips it before upload; the platform ignores it.
 	Schema OptString `json:"$schema"`
-	// How many earlier deployments each target retains once this release is deployed there: the
-	// deployment's `retained_deployments`. `0` cuts every earlier deployment off for good; a later release
-	// with a higher `keep` does not bring them back. Absent means `0`.
+	// How many earlier deployments each primary origin retains once this release is deployed there (a
+	// preview URL retains none): the deployment's `retained_deployments`. `0` cuts every earlier
+	// deployment off for good; a later release with a higher `keep` does not bring them back. Absent means
+	// `0`.
 	Keep OptInt `json:"keep"`
 }
 
@@ -110906,7 +110907,7 @@ func (s *RetainedDeployment) SetReleaseID(val ReleaseID) {
 
 type RetainedDeployments []RetainedDeploymentsTarget
 
-// The earlier deployments one target retains for flow starts that request their release.
+// The earlier deployments one primary origin retains for flow starts that request their release.
 // Ref: #
 type RetainedDeploymentsTarget struct {
 	Origin Origin `json:"origin"`

@@ -88,9 +88,12 @@ rules never apply to a password change.
 
 ### 2. Each deployment lists the deployments it retains
 
-- Every deployment keeps its **retained deployments**: the earlier deployments
-  on the same target whose release a sign-in may still request. Each target
-  gets its own list. The deploy event records it.
+- Only the project's primary origins retain earlier deployments. On each
+  primary origin, a deployment keeps its **retained deployments**: the earlier
+  deployments there whose release a sign-in may still request. Each primary
+  origin gets its own list. The deploy event records it.
+- A preview URL retains none: it always serves its newest deployment. A
+  preview URL is usually new and has no history worth returning to.
 - The release decides how long the list is, in its **release retention**
   settings, `.zitadel/releases/retention.json`,
   a single settings file like `.zitadel/oauth/oauth.json`. It is reviewed and
@@ -104,13 +107,13 @@ rules never apply to a password change.
   release-retention` writes it.
 - A new list is taken only from the previous deployment and its own retained
   deployments, newest first, up to `keep`. It never reaches further back.
-- So `keep: 0` is a permanent cut on that target: no deployment before it can
-  be requested there again, even if a later release sets a higher `keep`. An older release comes
+- So `keep: 0` is a permanent cut on that primary origin: no deployment before
+  it can be requested there again, even if a later release sets a higher `keep`. An older release comes
   back only through a new deploy of it, which serves it to everyone.
 - A rollback is a new deploy of the older release, and gets its list the same
   way.
 
-Four deploys to one target:
+Four deploys to one primary origin:
 
 | Deploy | Release | `keep` | Retained deployments |
 | --- | --- | --- | --- |
@@ -125,6 +128,7 @@ Four deploys to one target:
 ### 3. Zitadel serves the requested release, or the newest release
 
 - Zitadel finds the target and its newest deployment from `Origin`, as today.
+  On a preview URL that deployment serves, whatever release was requested.
 - If the requested release is the newest deployment's release, or the release
   of one of its retained deployments, Zitadel serves it.
 - Otherwise it serves the newest deployment, as if no release was requested.
@@ -156,9 +160,10 @@ deployment's retained deployments.
   deployments of the newest deployment on any origin the project allows.
 - The list is empty unless a release sets `keep`. A project that never sets it
   is not exposed.
-- A release that tightens security sets `keep: 0`. Once it is deployed to a
-  target, the older releases can no longer be reached on that target, unless someone deploys one of them
-  again.
+- A release that tightens security sets `keep: 0`. Once it is deployed to the
+  primary origins, the older releases can no longer be requested there, unless
+  someone deploys one of them again. A preview URL never serves an earlier
+  release.
 - A requested release outside the list gets the newest release, so it cannot
   weaken a sign-in.
 - Revoking a release still means one thing: never serve or deploy it again.
@@ -176,6 +181,9 @@ deployment's retained deployments.
   security, older ones stay reachable until the window ends.
 - Set `keep` with a deploy flag. Its value would depend on what CI or the
   console passes, outside the reviewed release.
+- Retain earlier deployments on preview URLs too. A preview URL is usually new
+  and has no history worth returning to, and it would be one more place an
+  older, weaker release stays reachable.
 - Refuse a requested release outside the list with `409`. After a host
   rollback, the app reloads into the same build with the same requested
   release, and loops.
