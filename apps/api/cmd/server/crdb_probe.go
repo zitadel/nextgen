@@ -23,6 +23,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	v2postgres "github.com/zitadel/nextgen/internal/storage/dialect/postgres"
@@ -93,6 +94,33 @@ func mountCRDBProbe(pool database.Pool, db *service.DB) muxMount {
 				res := map[string]map[string]any{}
 				for _, home := range strings.Split(homes, ",") {
 					res[home] = probeCRDBExchange(ctx, mux, db.Statements(), r, home, 3)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
+			if home := r.URL.Query().Get("gateway"); home != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				res := map[string][]string{}
+				var err error
+				r, ok := region.ByName(home)
+				if !ok {
+					err = errors.New("unknown region " + home)
+				}
+				project := crdbProbeProject(r.Code)
+				var session *domain.Session
+				if err == nil {
+					session, err = domain.NewSession(project, nil)
+				}
+				if err == nil {
+					err = db.Statements().CreateSession(ctx, session)
+				}
+				if err != nil {
+					res["error"] = []string{err.Error()}
+				} else {
+					res = v2postgres.CockroachGatewayProbe(ctx, pool, home, project, session.ID, 5)
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Cache-Control", "no-store")

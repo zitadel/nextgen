@@ -406,3 +406,120 @@ func CockroachRemoteReadProbe(ctx context.Context, p database.Pool, projectID, s
 	}
 	return out
 }
+
+// crdbClusterRegions are the cluster's regions as they appear in a regional
+// connection host (CockroachDB POC probe).
+var crdbClusterRegions = []string{"aws-eu-central-1", "aws-us-east-1", "aws-ap-southeast-1"}
+
+// CockroachGatewayProbe measures what a transaction on a remote-homed
+// project pays per statement through the gateway this function connects to,
+// against a gateway in the project's home region (CockroachDB POC probe).
+// Through a local gateway every KV lookup a statement makes crosses to the
+// home region; through a home gateway only the statement itself does. The
+// home gateway is reached by swapping the region in the connection host. For
+// each gateway it returns the gateway's region and the median of a session
+// read (with user agent and checks), a session update, and a commit.
+func CockroachGatewayProbe(ctx context.Context, p database.Pool, home, projectID, sessionID string, rounds int) map[string][]string {
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		return map[string][]string{"error": {"not CockroachDB"}}
+	}
+	out := map[string][]string{}
+	cfg := pp.pool.Config()
+	host := cfg.ConnConfig.Host
+	var from string
+	for _, r := range crdbClusterRegions {
+		if strings.Contains(host, r) {
+			from = r
+		}
+	}
+	if from == "" {
+		labels := strings.Split(host, ".")
+		if len(labels) > 0 {
+			labels[0] = "<cluster>"
+		}
+		return map[string][]string{"error": {"connection host has no region: " + strings.Join(labels, ".")}}
+	}
+	homeCfg := cfg.Copy()
+	homeHost := strings.Replace(host, from, home, 1)
+	homeCfg.ConnConfig.Host = homeHost
+	homeCfg.ConnConfig.Fallbacks = nil
+	if homeCfg.ConnConfig.TLSConfig != nil {
+		homeCfg.ConnConfig.TLSConfig.ServerName = homeHost
+	}
+	homeCfg.MaxConns = 2
+	homeCfg.MinConns = 0
+	homePool, err := pgxpool.NewWithConfig(ctx, homeCfg)
+	if err != nil {
+		return map[string][]string{"error": {"home pool: " + err.Error()}}
+	}
+	defer homePool.Close()
+
+	read := sessionQuerySelect + sessionQueryInner + ` WHERE s.project_id = $1 AND s.id = $2` + sessionQueryJoins
+	update := `UPDATE zitadel_nextgen.sessions SET updated_at = now() WHERE project_id = $1 AND id = $2`
+	ms := func(d time.Duration) string { return fmt.Sprintf("%.1f ms", float64(d.Microseconds())/1000) }
+	median := func(ds []time.Duration) string {
+		slices.Sort(ds)
+		if len(ds) == 0 {
+			return "-"
+		}
+		return ms(ds[len(ds)/2])
+	}
+	for _, gw := range []struct {
+		name string
+		pool *pgxpool.Pool
+	}{{"local gateway", pp.pool}, {"home gateway", homePool}} {
+		var gwRegion string
+		if err := gw.pool.QueryRow(ctx, "SELECT gateway_region()").Scan(&gwRegion); err != nil {
+			out[gw.name] = []string{"error: " + err.Error()}
+			continue
+		}
+		// Warm the connection and the plan cache once.
+		if _, err := gw.pool.Exec(ctx, read, projectID, sessionID); err != nil {
+			out[gw.name] = []string{"error: " + err.Error()}
+			continue
+		}
+		var reads, updates, commits []time.Duration
+		err := func() error {
+			for range rounds {
+				tx, err := gw.pool.Begin(ctx)
+				if err != nil {
+					return err
+				}
+				start := time.Now()
+				rows, err := tx.Query(ctx, read, projectID, sessionID)
+				if err != nil {
+					_ = tx.Rollback(ctx)
+					return err
+				}
+				for rows.Next() {
+				}
+				rows.Close()
+				reads = append(reads, time.Since(start))
+				start = time.Now()
+				if _, err := tx.Exec(ctx, update, projectID, sessionID); err != nil {
+					_ = tx.Rollback(ctx)
+					return err
+				}
+				updates = append(updates, time.Since(start))
+				start = time.Now()
+				if err := tx.Commit(ctx); err != nil {
+					return err
+				}
+				commits = append(commits, time.Since(start))
+			}
+			return nil
+		}()
+		if err != nil {
+			out[gw.name] = []string{"error: " + err.Error()}
+			continue
+		}
+		out[gw.name] = []string{
+			"gateway region: " + gwRegion,
+			"session read: " + median(reads),
+			"session update: " + median(updates),
+			"commit: " + median(commits),
+		}
+	}
+	return out
+}
