@@ -36,7 +36,8 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			h.EnsureServiceDB(t),
 			engine,
 			BuiltinSchemaBases(),
-			protection)
+			protection,
+			h.EnsureClientDirectory(t))
 	}
 	return h.flowService.value
 }

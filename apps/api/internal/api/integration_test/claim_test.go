@@ -183,24 +183,24 @@ func TestClaimHappyPath(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	idResp, err := platClient.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
 	idOK := idResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "password", idOK.Response.Step.Name)
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
-	pwResp, err := platClient.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)

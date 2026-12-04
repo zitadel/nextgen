@@ -190,12 +190,11 @@ nothing; `data.skills` and `data.directories` say what it added where.
   check `application list` for the project's OAuth clients. A `client_secret`
   field the CLI knows belongs to an external sign-in provider's connection
   (`idp`, `auth-method sso`), which exists only once someone adds one.
-- **Applications are read only.** `zitadel application list` and
+- **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
-  through the API. Neither command returns a client secret, and the CLI has no
-  command that creates or changes an application.
+  through the API. Neither command returns a client secret.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where
@@ -219,6 +218,32 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Applications.** `zitadel application create` declares a confidential **web**
+  Application under `.zitadel/applications/<slug>.json` (local project config;
+  not `POST /applications`). It takes `--env` / `--env-file` for
+  `ZITADEL_ISSUER` and `ZITADEL_PROJECT_ID`, not `--server`. Needs `--name`,
+  `--preset web`, and at least one `--redirect-uri` (repeat for more).
+  `--origin` is refused until `--preset spa` unlocks. `--preset spa` and
+  `--preset native` are **Coming soon** (listed disabled in the kind menu;
+  non-interactive they refuse with `E_VALIDATION`). Non-interactive, every
+  required flag must be present; missing ones are listed in one `E_VALIDATION`.
+  Interactively, the kind menu includes Help me choose (two questions); answers
+  that map to spa/native refuse Coming soon in place (never announce then
+  refuse). Redirect prompts offer web suggestions plus Custom…. The written
+  client is confidential (`web`), with an opaque `client_id` minted only on a
+  real write (dry-run omits `client_id` and `secret`) and
+  `secret: ${{ <SLUG>_WEB_CLIENT_SECRET }}`. If local OAuth/AS settings are off
+  or missing, create enables them in `.zitadel/oauth/` (takes effect on deploy).
+  Success shows the file path, OAuth issuer
+  (`<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`), Client ID, and callback.
+  `ZITADEL_ISSUER` stays the app origin (sdk-core / setup); create never
+  overwrites it and does not write a `.env` credentials file. Next steps (human
+  and `--json` `data.next_commands`) are in order: `variable set <NAME> --secret`,
+  `deploy --dry-run`, then `deploy -m "…"`. Test sign-in after deploy. Change a
+  callback later by editing the file and redeploying. Use authorization code with
+  PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
+  exists refuses (`E_VALIDATION`). The plural alias `applications create` works
+  the same way.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
@@ -245,8 +270,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   to every call. The CLI prints a one-time notice about it only in an interactive
   terminal, so a run you drive never shows it: when you first run the CLI for a
   user, tell them it sends anonymous usage data (never project IDs,
-  never server URLs or file contents), that it records the coding agent it runs inside, and
-  how to turn it off. Never turn it off for them without being asked.
+  never server URLs or file contents), that once they sign in it sends a hash of
+  their user ID, and that linking with the console's events is still pending, that it
+  records the coding agent it runs inside, and how to turn it off. Never turn it off for them without being asked.
 - **Flag conventions.** Flags follow what a model already expects from curl, ssh
   and wget: `--help`/`-h` (also `zitadel api help`), `--version`, `-v`/`--verbose`,
   kebab-case long flags, both `--flag value` and `--flag=value`, and
@@ -432,8 +458,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject` and `settings oauth enable`
-  refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject`, `settings oauth enable`
+  and `application create` refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.

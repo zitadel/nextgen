@@ -320,6 +320,7 @@ var gateRows = []gateRow{
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "RevokeUserConsents", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CompleteUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 
@@ -381,6 +382,8 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
+	// operator answers CheckPlatformOperator.
+	operator bool
 
 	mu           sync.Mutex
 	checks       []domain.AuthzCheckParams
@@ -411,7 +414,7 @@ func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params do
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)
-	return false, nil
+	return s.operator, nil
 }
 
 func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
@@ -930,12 +933,14 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user. Each asks
+// credentialTierOperations set or add a credential of another user, or end
+// the grants the user's credentials gave apps (revokeUserConsents). Each asks
 // admin on the user's project and runs the cover check (ADR 094 §4,
 // TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
 // longer what keeps a platform-project editor off an operator's credential.
 var credentialTierOperations = []string{
 	"SetUserPassword",
+	"RevokeUserConsents",
 	"CreateUserPasskeyRegistration",
 	"CompleteUserPasskeyRegistration",
 }
@@ -978,6 +983,9 @@ type specOperation struct {
 	schemes map[string]bool
 	// scopes are the scopes its oauth2 requirement names.
 	scopes []string
+	// anonymous says one of its requirements is empty: it also takes a
+	// request that carries no credential.
+	anonymous bool
 	// readOnly says the operation changes nothing: a GET, or a POST the spec
 	// marks x-zitadel-read-only.
 	readOnly bool
@@ -1020,7 +1028,9 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			}
 			schemes := map[string]bool{}
 			var scopes []string
+			anonymous := false
 			for _, requirement := range op.Security {
+				anonymous = anonymous || len(requirement) == 0
 				for scheme, named := range requirement {
 					schemes[scheme] = true
 					if scheme == "oauth2" {
@@ -1029,7 +1039,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				}
 			}
 			ops[name] = specOperation{
-				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes, anonymous: anonymous,
 				readOnly: method == "get" || op.ReadOnly,
 				self:     op.Self,
 			}

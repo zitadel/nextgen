@@ -497,7 +497,7 @@ describe("LiquidJS engine", () => {
     };
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
     expect(result).toContain("<zl-alert data-zl-step-error");
-    expect(result).toContain("The passkey prompt was closed before completing.");
+    expect(result).toContain("Passkey authentication failed.");
     expect(result).toContain('action="setup"');
     expect(result).not.toContain("invalid");
   });

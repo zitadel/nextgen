@@ -19,8 +19,12 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 )
 
 const (
@@ -99,6 +103,13 @@ func byScope(allows func(scope string) bool) func(string, []string) bool {
 // scopes allows says; userReader carries user.read and nothing else.
 func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) endpoint {
 	t.Helper()
+	return newEndpointBehind(t, allows, api, func(next http.Handler) http.Handler { return next })
+}
+
+// newEndpointBehind serves the endpoint behind a middleware of the server's,
+// such as the one that starts a request's server span.
+func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAPI, middleware func(http.Handler) http.Handler) endpoint {
+	t.Helper()
 	handler, err := New(Config{
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
@@ -122,7 +133,7 @@ func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) end
 		},
 	})
 	require.NoError(t, err)
-	server := httptest.NewServer(handler)
+	server := httptest.NewServer(middleware(handler))
 	t.Cleanup(server.Close)
 	return endpoint{url: server.URL, api: api}
 }
@@ -229,6 +240,69 @@ func (e endpoint) post(t *testing.T, token, version, body string) *http.Response
 }
 
 const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+// The request's server span says which JSON-RPC method it carried, so a
+// tool call can be told apart from a list on the same route; a method the
+// specification does not name is _OTHER, so a client cannot fill a metric
+// grouped by it.
+func TestEndpointNamesTheMethodOnTheServerSpan(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ body, method string }{
+		{listTools, "tools/list"},
+		{`{"jsonrpc":"2.0","id":1,"method":"tools/made-up"}`, otherMethod},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			t.Parallel()
+			recorder := tracetest.NewSpanRecorder()
+			provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+			e := newEndpointBehind(t, readScopes, &fakeAPI{status: http.StatusOK}, middleware.WithServerSpan(provider))
+
+			res := e.post(t, testSecret, "2025-06-18", tc.body)
+			_, _ = io.Copy(io.Discard, res.Body)
+			_ = res.Body.Close()
+
+			spans := recorder.Ended()
+			require.Len(t, spans, 1)
+			assert.Contains(t, spans[0].Attributes(), attribute.String(methodNameKey, tc.method))
+		})
+	}
+}
+
+// The endpoint offers no list-changed notification, so a client has nothing
+// to hold a subscriptions/listen stream open for, and one it opens anyway is
+// acknowledged and closed at once instead of holding the request until the
+// server's write timeout.
+func TestEndpointHoldsNoListenStreamOpen(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, testSecret, "2025-06-18",
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), "listChanged")
+	assert.Contains(t, string(body), `"tools":{}`)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.url, strings.NewReader(
+		`{"jsonrpc":"2.0","id":2,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true,"resourcesListChanged":true},`+
+			`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set(protocolVersionHeader, "2026-07-28")
+	req.Header.Set("Mcp-Method", "subscriptions/listen")
+	req.Header.Set("Authorization", "Bearer "+testSecret)
+	listen, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { _ = listen.Body.Close() }()
+	stream, err := io.ReadAll(listen.Body)
+	require.NoError(t, err, "the stream ends on its own")
+	assert.Contains(t, string(stream), "notifications/subscriptions/acknowledged")
+	assert.NotContains(t, string(stream), "toolsListChanged")
+}
 
 func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 	t.Parallel()
@@ -844,6 +918,21 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
 }
 
+// The body of an operation that takes a secret is not shown: the question
+// passes through the client, and a password would sit in its transcript.
+func TestQuestionHidesASecretBody(t *testing.T) {
+	t.Parallel()
+	op := operation{id: "setUserPassword", method: http.MethodPut, takesSecret: true}
+	inner := httptest.NewRequest(http.MethodPut, apiPrefix+"/users/user_1/password", nil)
+	asked := question(op, inner, json.RawMessage(`{"user_id":"user_1","body":{"password":"correct horse"}}`))
+	assert.NotContains(t, asked, "correct horse")
+	assert.Contains(t, asked, `"user_id":"user_1"`)
+	assert.Contains(t, asked, hiddenSecretBody)
+
+	op.takesSecret = false
+	assert.Contains(t, question(op, inner, json.RawMessage(`{"body":{"note":"shown"}}`)), "shown")
+}
+
 // A number is shown, and bound to its question, as it was written: read as a
 // float, an integer past 2^53 would be another number than the API receives.
 func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {
@@ -901,21 +990,107 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 	}
 }
 
+// resultOf decodes the result of the one JSON-RPC answer res carries, sent as
+// JSON or as the one event of a stream, into result.
+func resultOf(t *testing.T, res *http.Response, result any) {
+	t.Helper()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	message := string(body)
+	for line := range strings.Lines(message) {
+		if data, ok := strings.CutPrefix(line, "data: "); ok {
+			message = data
+		}
+	}
+	var answer struct {
+		Result json.RawMessage `json:"result"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(message), &answer), "the answer: %s", body)
+	require.NotEmpty(t, answer.Result, "the answer holds a result: %s", body)
+	require.NoError(t, json.Unmarshal(answer.Result, result))
+}
+
 // A client on an earlier protocol revision takes a question as a request of
 // the server's own, which a stateless endpoint has no connection to send on.
+// The call is not sent, and the answer says which revision can ask and where
+// the person makes the call instead, so the agent can tell them.
 func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, version, spoken string
+	}{
+		{name: "a client that names its revision", version: "2025-06-18", spoken: "MCP 2025-06-18"},
+		{name: "a client that names none", version: "", spoken: "an MCP revision before 2026-07-28"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusNoContent}
+			e := newEndpoint(t, everyScope, api)
+
+			res := e.post(t, testSecret, tc.version, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
+
+			var result sdk.CallToolResult
+			resultOf(t, res, &result)
+			assert.True(t, result.IsError)
+			var answer map[string]any
+			require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
+			assert.Equal(t, "deleteUser needs its user's yes, and this client speaks "+tc.spoken+", which cannot ask its user, so it was not sent", answer["message"])
+			assert.Equal(t, "2026-07-28", answer["required_protocol_version"])
+			if tc.version == "" {
+				assert.NotContains(t, answer, "protocol_version", "a client that names no revision is not told one")
+			} else {
+				assert.Equal(t, tc.version, answer["protocol_version"])
+			}
+			hint, _ := answer["hint"].(string)
+			assert.Contains(t, hint, "update this client to one that speaks MCP 2026-07-28 or later")
+			assert.Contains(t, hint, "in the Console")
+			assert.Contains(t, hint, "`zitadel api deleteUser`")
+			assert.Empty(t, api.requests())
+		})
+	}
+}
+
+// A person's own call (x-zitadel-self) is one the CLI cannot make: it sends
+// the project's secret, which is no person. The refusal points such a call to
+// the Console alone.
+func TestRefusedOwnCallIsNotSentToTheCLI(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusNoContent}
 	e := newEndpoint(t, everyScope, api)
 
-	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"revokeMyPersonalAccessToken","arguments":{"personal_access_token_id":"pat_1"}}}`)
 
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, res.StatusCode)
-	assert.Contains(t, string(body), "this client cannot ask its user to confirm, so it was not sent")
-	assert.Contains(t, string(body), `"isError":true`)
+	var result sdk.CallToolResult
+	resultOf(t, res, &result)
+	assert.True(t, result.IsError)
+	var answer map[string]any
+	require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
+	hint, _ := answer["hint"].(string)
+	assert.Contains(t, hint, "in the Console, signed in as themselves")
+	assert.NotContains(t, hint, "zitadel api")
 	assert.Empty(t, api.requests())
+}
+
+// A client that opens with initialize on a revision that cannot ask learns
+// which calls are refused as it connects, not at the first one. A client that
+// can ask is told nothing of the kind.
+func TestInstructionsTellAClientThatCannotAskWhatIsRefused(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"old","version":"0"}}}`)
+
+	var opened sdk.InitializeResult
+	resultOf(t, res, &opened)
+	assert.Equal(t, "2025-06-18", opened.ProtocolVersion)
+	assert.True(t, strings.HasPrefix(opened.Instructions, instructions), "the endpoint's own instructions come first")
+	assert.Contains(t, opened.Instructions, "This client speaks MCP 2025-06-18, which cannot ask its user, so a call that needs the user's yes")
+	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later, or to make the call in the Console, or with the zitadel CLI where the call is not one of their own (a /users/me operation).")
+
+	current := e.connect(t, &person{}).InitializeResult()
+	require.Equal(t, multiRoundTripVersion, current.ProtocolVersion, "the test client can ask")
+	assert.NotContains(t, current.Instructions, "cannot ask its user")
 }
 
 // cancelInvitation is destructive and marked unasked: the endpoint sends it

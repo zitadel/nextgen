@@ -280,17 +280,11 @@ type GetFlowDefinitionParams struct {
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 }
 
 // GetGrantParams is parameters of getGrant operation.
@@ -1163,6 +1157,21 @@ type RevokeMyConsentParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// RevokeMyConsentsParams is parameters of revokeMyConsents operation.
+type RevokeMyConsentsParams struct {
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
 // RevokeMyPersonalAccessTokenParams is parameters of revokeMyPersonalAccessToken operation.
 type RevokeMyPersonalAccessTokenParams struct {
 	// The personal access token's ID (`tkn_<opaque>`): the `id` that `createMyPersonalAccessToken`
@@ -1201,6 +1210,13 @@ type RevokeSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
 	SessionID SessionID
+}
+
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
 }
 
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
@@ -1254,17 +1270,11 @@ type SetVariablesParams struct {
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
 	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
 	// as well: `return_target` must be on this origin, and the callback route is built under it (see

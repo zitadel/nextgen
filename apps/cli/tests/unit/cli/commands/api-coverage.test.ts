@@ -119,6 +119,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // on their own credential, revoked on their session only.
   listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
+  revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",
@@ -132,9 +133,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
   listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
-  // `application create` writes `.zitadel/applications/<slug>.json` instead of
-  // calling the API, so it is a command of its own and not built yet.
-  publishApplication: "not yet exposed; `application create` is not built (ADR 082 §3)",
+  // Declared applications are written under `.zitadel/applications/` by
+  // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
+  // not call `publishApplication`.
+  publishApplication:
+    "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
   getApplicationRevision:
     "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
@@ -152,6 +155,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  revokeUserConsents:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:
     "not yet exposed — `zitadel origin add` lands with the origins CLI surface (#1578)",
   removeProjectOrigin:

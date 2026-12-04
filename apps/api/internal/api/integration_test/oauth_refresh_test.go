@@ -87,7 +87,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		if answer.Step.Complete != "" {
 			return answer, nil
 		}
-		return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+		return answer, flowCookieFrom(t, resp)
 	}
 	flow, cookie := step("/flows", map[string]any{"project_id": r.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"
@@ -220,16 +220,21 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		assert.Error(t, err, "the grant is gone")
 	})
 
-	t.Run("the grant ends with the session it was given in", func(t *testing.T) {
+	t.Run("the grant outlives the session it was given in", func(t *testing.T) {
 		t.Parallel()
 		tokens, _ := keeper.grant(t, "offline_access")
 		refreshToken := refreshTokenOf(t, tokens)
 		grant := opened(t, refreshToken)
 
+		// The person signs out: an agent they connected keeps working
+		// (ADR 082, amendment of 2026-12-03).
 		require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: f.project.ID, SessionID: grant.SessionID}))
 
-		resp, body := keeper.refresh(t, refreshToken)
-		requireInvalidGrant(t, resp, body)
+		resp, renewed := keeper.refresh(t, refreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
+		next := opened(t, refreshTokenOf(t, renewed))
+		assert.Equal(t, grant.GrantID, next.GrantID)
+		assert.Equal(t, grant.SessionID, next.SessionID, "the grant still names where the person consented")
 	})
 
 	t.Run("a refresh token is the client's it was issued to", func(t *testing.T) {

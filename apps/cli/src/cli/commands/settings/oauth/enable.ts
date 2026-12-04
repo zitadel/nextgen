@@ -8,7 +8,7 @@ import { refuseOutsideProject } from "@/cli/core/not-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { WHAT_CHANGED } from "@/lib/suggestion";
-import { CONFIG_DIRECTORIES, DiskStore, OAuthSettings, ZitadelConfig } from "@/lib/zitadel";
+import { CONFIG_DIRECTORIES, DiskStore, ensureOauthEnabled, ZitadelConfig } from "@/lib/zitadel";
 
 /** The headline of a run that found the switch already on. */
 const ALREADY_ENABLED = "The OAuth authorization server is already enabled";
@@ -141,18 +141,11 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
     const config = (await ZitadelConfig.loadKinds(store, ["oauth"]))
       .refuseBroken(store)
       .refuseSecondOAuth();
-    const existing = config.oauth.all[0];
-    const edit = existing === undefined ? undefined : existing.withEnabled(true);
-    const document = edit?.document ?? OAuthSettings.enabled();
-    const switched = edit?.changed !== false;
-    if (switched) {
-      const change = config.oauth.put(document);
-      if (dryRun) {
-        await change.check(store);
-      } else {
-        await change.save(store);
-      }
-    }
+    const {
+      file,
+      switched,
+      written: settingsWritten,
+    } = await ensureOauthEnabled(store, config, dryRun);
     const meta = MetaSchemas.of(this.cliVersion).only((file) => {
       return file.path === `${META_SCHEMA_DIR}/oauth-settings.json`;
     });
@@ -161,9 +154,9 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
       return artifact.kind === "file" ? [artifact.path] : [];
     });
     return {
-      file: document.path,
+      file,
       switched,
-      written: switched ? [document.path, ...metaPaths] : metaPaths,
+      written: [...settingsWritten, ...metaPaths],
     };
   }
 }

@@ -44,9 +44,6 @@ type client struct {
 	// refreshing is the refresh token a refresh request presented, as
 	// VerifyClient opened it to find the deployment that serves the client.
 	refreshing *domain.RefreshToken
-	// firstParty is whether the client is the project's own, which is asked
-	// no consent (ADR 082 §3).
-	firstParty bool
 	// settings are the issuer's, read when the client was resolved, so
 	// Authorize stores the deployment the client came from.
 	settings Settings
@@ -57,7 +54,7 @@ type client struct {
 
 // newClient wraps doc, the client holding clientID.
 func newClient(clientID string, doc domain.ApplicationClientDocument) *client {
-	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, firstParty: doc.IsFirstParty, public: doc.IsPublic()}
+	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, public: doc.IsPublic()}
 	for _, grant := range doc.GrantTypes {
 		c.grantTypes = append(c.grantTypes, oidc.GrantType(grant))
 	}

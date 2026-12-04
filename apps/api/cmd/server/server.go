@@ -31,6 +31,7 @@ import (
 	"github.com/spf13/viper"
 	slogctx "github.com/veqryn/slog-context"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
@@ -219,9 +220,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
+		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
+		DropMetrics:     cfg.Instrumentation.Metric.Drop,
 		LogExporter:     cfg.Instrumentation.Log.Exporter,
 	})
 	if err != nil {
@@ -229,7 +232,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(telemetry.Shutdown)
 
-	setUpLogging(cfg.Instrumentation.Log, telemetry.LoggerProvider())
+	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -419,7 +422,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	if cfg.Platform.BootstrapProject {
 		for _, origin := range consoleHosts[1:] {
-			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
+			slog.Debug("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
@@ -526,7 +529,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection)
+	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -1021,11 +1024,12 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)
 	v.SetDefault("session.max_ttl", 720*time.Hour)
-	// Empty means "the deployment's first-created non-platform project is the
-	// default" (Console ADR 0004 §2; the built-in platform row is skipped by
-	// the heuristic); set NEXTGEN_PLATFORM_PROJECT_ID to pin an existing
-	// project instead. The server never creates a project itself, unless
-	// platform.bootstrap_project explicitly opts in (#605).
+	// Empty means "no platform project unless bootstrap_project opts in"; the
+	// Console then signs in to the deployment's first-created non-platform
+	// project (Console ADR 0004 §2). The only other value is the built-in
+	// platform project's id (PlatformConfig.Validate). The server never
+	// creates a project itself, unless platform.bootstrap_project explicitly
+	// opts in (#605).
 	v.SetDefault("platform.project_id", "")
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
@@ -1236,6 +1240,20 @@ func idleTimeout(configured time.Duration) time.Duration {
 	return configured
 }
 
+// embeddedConsole serves the console this binary embeds at prefix. The mux's
+// tests serve the console's source page in its place, so the server's tests
+// compile without its build (-tags noconsole).
+var embeddedConsole = func(prefix string) (http.Handler, error) {
+	if err := console.ValidateDist(); err != nil {
+		return nil, err
+	}
+	handler, err := console.Handler(prefix)
+	if err != nil {
+		return nil, fmt.Errorf("build console UI handler: %w", err)
+	}
+	return handler, nil
+}
+
 func buildHTTPMux(
 	cfg ServerConfig,
 	reqIdGen middleware.RequestIDGenerator,
@@ -1250,12 +1268,9 @@ func buildHTTPMux(
 	mux := http.NewServeMux()
 
 	if cfg.ConsoleEnabled {
-		if err := console.ValidateDist(); err != nil {
-			return nil, err
-		}
-		consoleHandler, err := console.Handler(cfg.ConsolePath)
+		consoleHandler, err := embeddedConsole(cfg.ConsolePath)
 		if err != nil {
-			return nil, fmt.Errorf("build console UI handler: %w", err)
+			return nil, err
 		}
 		mux.Handle(cfg.ConsolePath, consoleHandler)
 		mux.Handle(cfg.ConsolePath+"/", consoleHandler)
@@ -1290,6 +1305,8 @@ func buildHTTPMux(
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
+			api.WithFlowCookies,
+			api.WithBrowserSessionCookie,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1343,7 +1360,9 @@ func buildHTTPMux(
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
-	return securityheaders.Middleware(mux), nil
+	// Each request's server span is named after the pattern that takes it,
+	// but for the API's catch-alls, where an operation names it or nothing.
+	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
 }
 
 // platformLoginPath is the path of the Console's sign-in page on the public
@@ -1423,6 +1442,8 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
+			// What the client says it is, on the call's request.api event.
+			Annotate:  annotateMCPCall,
 			Logger:    slog.Default(),
 			Discovery: discovery,
 		})
@@ -1582,7 +1603,8 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider) {
+func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider) {
+	cfg := instr.Log
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
 	errreport.GCPReporting(cfg.Format == instrumentation.LogFormatGCPErrorReporting)
@@ -1601,7 +1623,28 @@ func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider
 			stdErrHandler,
 		),
 	)
-	logger := zlog.NewLogger(handler)
+	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)
 	slog.SetDefault(logger)
+	// The OpenTelemetry SDK reports what fails in it, an export that timed
+	// out above all, through its global error handler, which by default
+	// writes through the standard library's logger and so lands at Info.
+	// Telemetry that is lost is worth a warning. It goes to stderr alone: a
+	// failing log export would otherwise get a record of its own failure to
+	// export, and fail again.
+	telemetryLogger := zlog.NewLogger(zlog.NewHandler(cfg.Level, cfg.Streams, stdErrHandler), instr.ServiceName, instr.ServiceVersion)
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		telemetryLogger.Warn("telemetry error", slogctx.Err(err))
+	}))
+}
+
+// annotateMCPCall carries what an MCP client says it is to the request event
+// middleware, which records it on the call's request.api event.
+func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
+	return middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:      call.ClientName,
+		ClientVersion:   call.ClientVersion,
+		ProtocolVersion: call.ProtocolVersion,
+		Confirmed:       call.Confirmed,
+	})
 }

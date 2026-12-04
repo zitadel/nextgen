@@ -869,6 +869,11 @@ type AuthRequestStatements interface {
 	// expired at now, or already has a code is left as it is, and returns a
 	// [database.NoRowFoundError].
 	SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error
+	// ExpireAuthRequest makes the request of projectID and id expire at now,
+	// so no code is issued for it any more. A row that is unknown, expired
+	// at now, or already has a code is left as it is, and returns a
+	// [database.NoRowFoundError].
+	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
@@ -918,6 +923,12 @@ type ConsentStatements interface {
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
+	// EndUserGrants deletes every consent and refresh grant of userID, and
+	// every authorization request for userID whose code is not redeemed
+	// yet, whichever client holds it: a client that never asked for consent
+	// loses its grant too (ADR 082, amendment of 2026-12-03), and returns how
+	// many refresh grants ended. A person with none is no error.
+	EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error)
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation

@@ -1,6 +1,7 @@
 post:
   operationId: createProjectClaim
   x-zitadel-returns-secret: true
+  x-zitadel-secret-only: true
   summary: Create a project claim
   description: |
     Starts a claim, which attaches a project created before sign-in to a
