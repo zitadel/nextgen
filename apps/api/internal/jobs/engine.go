@@ -20,7 +20,8 @@ import (
 // the transaction; statements stay tx-passive.
 type JobExec interface {
 	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error)
-	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error
+	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
+	ExpireNotAfter(ctx context.Context, id, leaseToken string) (applied bool, err error)
 	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
 	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
 	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)
@@ -55,6 +56,10 @@ type registered struct {
 // errWorkerTimeout is the context cause for WorkerOpts.Timeout so a timeout
 // that fires before parent cancel still reaches Fail (wakeInterrupted).
 var errWorkerTimeout = errors.New("jobs: worker timeout")
+
+// errLeaseLost is the context cause when Heartbeat returns applied=false so
+// Perform stops cooperatively without Fail (Complete/Fail stay token-fenced).
+var errLeaseLost = errors.New("jobs: lease lost")
 
 // ErrEngineClosed is returned when RunDueOnce is refused after Close.
 var ErrEngineClosed = errors.New("jobs: engine closed")
@@ -311,10 +316,15 @@ func (e *Engine) takeAndPerformOne(ctx context.Context, budgetRemaining int) (in
 				continue
 			}
 			recordTakeLag(ctx, result, takenAt)
-			if err := e.performOne(ctx, result); err != nil {
+			performed, err := e.performOne(ctx, result)
+			if err != nil {
 				return 0, err
 			}
-			return 1, nil
+			if performed {
+				return 1, nil
+			}
+			// Dispatch not_after expiry (or unregistered name) — like DeadOnTake.
+			continue
 		}
 		// Only DeadOnTake — claim the next due row without releasing the slot.
 	}
@@ -365,10 +375,12 @@ func (e *Engine) lookup(name string) (registered, bool) {
 	return r, ok
 }
 
-func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error {
+// performOne runs one leased result. performed is false when the handler was
+// not started (unregistered name or dispatch not_after expiry).
+func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) (performed bool, err error) {
 	work, token, ok := workFromTake(result)
 	if !ok {
-		return nil
+		return false, nil
 	}
 	reg, ok := e.lookup(work.Name)
 	if !ok {
@@ -377,7 +389,28 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 			slog.String("name", work.Name),
 			slog.String("id", work.ID),
 			slog.String("lease_token", token))
-		return nil
+		return false, nil
+	}
+
+	// Dispatch-time not_after recheck (DB clock): Take may have claimed with
+	// milliseconds left; if the boundary has passed before Perform, fence dead.
+	if result.Job != nil && result.Job.NotAfter != nil {
+		var expired bool
+		if err := e.withJob(ctx, func(ctx context.Context, stmts JobExec) error {
+			var err error
+			expired, err = stmts.ExpireNotAfter(ctx, work.ID, token)
+			return err
+		}); err != nil {
+			return false, err
+		}
+		if expired {
+			zlog.Debug(ctx, "jobs: dead on dispatch not_after",
+				slog.String("name", work.Name),
+				slog.String("id", work.ID),
+				slog.String("lease_token", token))
+			metrics.RecordJobExpired(ctx, work.Name)
+			return false, nil
+		}
 	}
 
 	metrics.RecordJobTaken(ctx, work.Name)
@@ -387,6 +420,9 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 
 	performCtx, span := startJobSpan(ctx, "jobs.Perform", attribute.String("name", work.Name))
 	defer span.End()
+
+	performCtx, cancelPerform := context.WithCancelCause(performCtx)
+	defer cancelPerform(nil)
 
 	if reg.opts.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -401,13 +437,25 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 		slog.Bool("periodic", work.Periodic),
 		slog.Int("attempt", work.Attempt))
 
-	hbStop := e.startHeartbeat(performCtx, work.ID, token)
+	hbStop := e.startHeartbeat(performCtx, cancelPerform, work.ID, token)
 	defer hbStop()
 
 	start := time.Now()
 	herr := reg.fn(performCtx, work)
 	metrics.RecordJobPerformDuration(performCtx, work.Name, time.Since(start))
 	hbStop()
+
+	// Lease lost mid-Perform (Heartbeat applied=false): do not Fail; leave the
+	// row for reclaim. Complete/Fail stay token-fenced no-ops if another replica Took.
+	if errors.Is(context.Cause(performCtx), errLeaseLost) {
+		failJobSpan(performCtx, herr)
+		zlog.Debug(ctx, "jobs: perform canceled; lease lost",
+			slog.String("name", work.Name),
+			slog.String("id", work.ID),
+			slog.String("lease_token", token),
+			slog.Any("error", herr))
+		return true, nil
+	}
 
 	// Wake/poll cancel or deadline interrupted Perform: do not Fail (that would
 	// burn queued attempts or reschedule periodic as if the handler failed).
@@ -420,7 +468,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 			slog.String("id", work.ID),
 			slog.String("lease_token", token),
 			slog.Any("error", herr))
-		return herr
+		return true, herr
 	}
 
 	// Outcome writes use a context that outlives a cancelled drain so we do
@@ -443,7 +491,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 			applied, err = stmts.Fail(ctx, work.ID, token, herr, backoff)
 			return err
 		}); err != nil {
-			return err
+			return true, err
 		}
 		if applied {
 			metrics.RecordJobFailed(outCtx, work.Name)
@@ -458,7 +506,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 				}
 			}
 		}
-		return nil
+		return true, nil
 	}
 
 	var applied bool
@@ -467,7 +515,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 		applied, err = stmts.Complete(ctx, work.ID, token)
 		return err
 	}); err != nil {
-		return err
+		return true, err
 	}
 	zlog.Debug(outCtx, "jobs: perform complete",
 		slog.String("name", work.Name),
@@ -478,7 +526,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) error
 	if applied {
 		metrics.RecordJobCompleted(outCtx, work.Name)
 	}
-	return nil
+	return true, nil
 }
 
 func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts JobExec) error) error {
@@ -504,7 +552,7 @@ func wakeInterrupted(parent, performCtx context.Context, herr error) bool {
 	return errors.Is(herr, parentErr)
 }
 
-func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop func()) {
+func (e *Engine) startHeartbeat(ctx context.Context, cancelPerform context.CancelCauseFunc, id, token string) (stop func()) {
 	// Dedicated cancel so stop aborts an in-flight Heartbeat; parent cancel alone
 	// must not leave a tick writing after Perform/Close.
 	hbLife, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -526,8 +574,11 @@ func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop fun
 				return
 			case <-ticker.C:
 				hbCtx, tickCancel := context.WithTimeout(hbLife, e.cfg.LeaseDuration)
+				var applied bool
 				err := e.withJob(hbCtx, func(ctx context.Context, stmts JobExec) error {
-					return stmts.Heartbeat(ctx, id, token, e.cfg.LeaseDuration)
+					var err error
+					applied, err = stmts.Heartbeat(ctx, id, token, e.cfg.LeaseDuration)
+					return err
 				})
 				tickCancel()
 				if err != nil {
@@ -544,6 +595,15 @@ func (e *Engine) startHeartbeat(ctx context.Context, id, token string) (stop fun
 							slog.Any("error", err))
 					}
 					continue
+				}
+				if !applied {
+					zlog.Warn(hbCtx, "jobs: heartbeat not applied; canceling perform",
+						slog.String("id", id),
+						slog.String("lease_token", token))
+					if cancelPerform != nil {
+						cancelPerform(errLeaseLost)
+					}
+					return
 				}
 				zlog.Debug(hbCtx, "jobs: heartbeat",
 					slog.String("id", id),
