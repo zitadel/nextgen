@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
@@ -109,6 +110,14 @@ func TestLoadConfigCreatesAndReusesMasterKeyFile(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	}
+
+	// A generated key is an AES-256 key, safe against a quantum computer.
+	raw, err := os.ReadFile(keyFilePath)
+	require.NoError(t, err)
+	material, err := crypto.ParseMasterKey(string(raw))
+	require.NoError(t, err)
+	assert.Len(t, material.AES, crypto.AESMasterKeySize)
+	assert.Nil(t, material.RSA)
 
 	cfg2, err := loadConfig(configPath)
 	require.NoError(t, err)
@@ -325,9 +334,9 @@ func TestIgnoredMasterKeyEnvReportsNothingWhenNoneAreSet(t *testing.T) {
 // a Kubernetes-style projected secret volume creates — the shape Cloud Run and
 // GKE both mount secrets with:
 //
-//	..2026_09_05_12_00_00.123456/master-key.pem   the real file
+//	..2026_09_05_12_00_00.123456/master-key.jwk   the real file
 //	..data -> ..2026_09_05_12_00_00.123456        symlink to the timestamped dir
-//	master-key.pem -> ..data/master-key.pem       symlink to the key
+//	master-key.jwk -> ..data/master-key.jwk       symlink to the key
 //
 // `..data` is a symlink, so DirEntry.IsDir() reports false for it and a scan
 // that only skips directories adopts it as a key named "..data". Startup then
@@ -359,7 +368,7 @@ func TestEnsureServerMasterKeyIgnoresProjectedVolumeMetadata(t *testing.T) {
 	}, cfg.MasterKeys[masterKeyFileName])
 
 	// The mounted key was adopted rather than generated over: the directory
-	// still holds exactly what the projection put there, and master-key.pem is
+	// still holds exactly what the projection put there, and master-key.jwk is
 	// still the symlink, not a regular file createMasterKey wrote.
 	entries, err := os.ReadDir(masterKeyDir)
 	require.NoError(t, err)

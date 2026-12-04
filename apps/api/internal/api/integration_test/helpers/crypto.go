@@ -149,15 +149,12 @@ func (h *Harness) EnsureMasterKey(t testing.TB) *domain.MasterKeys {
 	defer h.masterKeys.mutex.Unlock()
 
 	if h.masterKeys.value == nil {
-		key, err := rsa.GenerateKey(rand.Reader, 4096)
+		material := make([]byte, domain.MasterKeySize)
+		_, err := rand.Read(material)
 		require.NoError(t, err)
-		h.masterKeys.value, err = domain.NewMasterKeys([]domain.MasterKey{
-			domain.NewMasterKey(
-				"master-key",
-				*key,
-				true,
-			),
-		})
+		masterKey, err := domain.NewAESMasterKey("master-key", material, true)
+		require.NoError(t, err)
+		h.masterKeys.value, err = domain.NewMasterKeys([]domain.MasterKey{masterKey})
 		require.NoError(t, err)
 	}
 	return h.masterKeys.value

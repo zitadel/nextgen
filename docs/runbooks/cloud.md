@@ -229,14 +229,15 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 ```
 
 [`setup-secrets.sh`](../../apps/cloud/setup-secrets.sh) mints, per
-environment, an RSA 4096 master key with the id `cloud-<environment>-<year>-<month>`
+environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
+`cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
 a random password, the bootstrap document with its PBKDF2 hash, the ids
 `user_platformadmin` and `team_platformadmin` in the platform project), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
-login as a login item; otherwise store `master-key.pem` and `admin.json` by
+login as a login item; otherwise store `master-key.jwk` and `admin.json` by
 hand. Losing a master key makes every project key of that environment
 unwrappable; losing the admin password means a new document and, for
 production, a password reset by hand.
@@ -653,6 +654,14 @@ only the old key. The launcher renders both: the current key from
 3. Remove the previous key for that environment:
    `vercel env rm MASTER_KEY_PREVIOUS_PEM_B64 <environment> --yes`, the same
    for `MASTER_KEY_PREVIOUS_ID`. The next deployment runs on the new key only.
+
+The variables keep their `PEM_B64` names; they carry either key format. An
+environment minted before master keys became AES-256 holds an RSA
+`master-key.pem`, and its server logs a warning that a quantum computer
+could break it. The rotation above moves it to AES: `--force` mints an AES
+key and makes the RSA key the previous one. After step 3, delete the RSA key
+from 1Password and from the `replaced-<time>/` directory
+([encryption keys](../operations/encryption-keys.md#rotating-from-an-rsa-master-key)).
 
 ## Starting an environment over
 

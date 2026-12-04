@@ -19,7 +19,7 @@
 #
 # Per environment it writes, owner-only:
 #
-#   master-key.pem, master-key.b64, master-key.id   RSA 4096 and the id Vercel gets
+#   master-key.jwk, master-key.b64, master-key.id   AES-256 (A256KW) and the id Vercel gets
 #   admin.json                                       email + password: the 1Password login item
 #   admin-user.json, admin-user.b64                  the bootstrap document: a hash, never the password
 #
@@ -28,7 +28,8 @@
 # MASTER_KEY_PREVIOUS_ID after a rotation (removed otherwise). With the
 # 1Password CLI (`op`) on PATH and OP_VAULT set, the key becomes a document
 # item and the login a login item in that vault; otherwise store
-# master-key.pem and admin.json by hand.
+# master-key.jwk and admin.json by hand. Environments minted before keys went
+# post-quantum hold an RSA master-key.pem; --force rotates them to AES.
 #
 # The running deployment keeps its old variables until the next one. Nothing
 # here prints a secret.
@@ -63,7 +64,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$targets" ] || usage
 
-for tool in openssl node jq; do
+for tool in node jq; do
   command -v "$tool" >/dev/null 2>&1 || { echo "setup-secrets: $tool is required" >&2; exit 69; }
 done
 (cd "$here" && node -e 'import("@zitadel/config/bootstrap-user")') >/dev/null 2>&1 || {
@@ -108,14 +109,14 @@ previous_preview=
 for target in $targets; do
   dir="$out/$target"
   previous=
-  if [ -e "$dir/master-key.pem" ]; then
+  if [ -e "$dir/master-key.jwk" ] || [ -e "$dir/master-key.pem" ]; then
     if [ -z "$force" ]; then
       echo "setup-secrets: $dir already holds a master key; --force rotates it" >&2
       exit 73
     fi
     previous="$dir/replaced-$(date -u +%Y%m%dT%H%M%SZ)"
     mkdir -p "$previous"
-    for f in master-key.pem master-key.b64 master-key.id; do
+    for f in master-key.jwk master-key.pem master-key.b64 master-key.id; do
       [ -e "$dir/$f" ] && mv "$dir/$f" "$previous/"
     done
     if [ -n "$new_admin" ]; then
@@ -129,14 +130,16 @@ for target in $targets; do
   mkdir -p "$dir"
   chmod 700 "$out" "$dir"
 
-  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$dir/master-key.pem" 2>/dev/null
-  base64 <"$dir/master-key.pem" | tr -d '\n' >"$dir/master-key.b64"
+  # AES-256 key wrap: a quantum computer does not break it, unlike RSA.
+  node -e 'process.stdout.write(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
+    k: require("node:crypto").randomBytes(32).toString("base64url")}))' >"$dir/master-key.jwk"
+  base64 <"$dir/master-key.jwk" | tr -d '\n' >"$dir/master-key.b64"
   key_id="cloud-$target-$(date -u +%Y-%m)"
   if [ -n "$previous" ] && [ "$key_id" = "$(cat "$previous/master-key.id")" ]; then
     key_id="$key_id-$(date -u +%d%H%M)" # two rotations in a month need two ids
   fi
   printf '%s\n' "$key_id" >"$dir/master-key.id"
-  echo "$target: master key $key_id at $dir/master-key.pem"
+  echo "$target: master key $key_id at $dir/master-key.jwk"
 
   if [ -e "$dir/admin.json" ]; then
     echo "$target: root admin unchanged ($dir/admin.json)"
@@ -146,7 +149,7 @@ for target in $targets; do
   fi
 
   if command -v op >/dev/null 2>&1 && [ -n "${OP_VAULT:-}" ]; then
-    op document create "$dir/master-key.pem" --vault "$OP_VAULT" \
+    op document create "$dir/master-key.jwk" --vault "$OP_VAULT" \
       --title "nextgen cloud $target master key $key_id" >/dev/null
     if [ -z "$previous" ] || [ -n "$new_admin" ]; then
       # The password passes on the command line; op has no stdin form for it.
@@ -156,7 +159,7 @@ for target in $targets; do
     fi
     echo "$target: stored in 1Password vault $OP_VAULT"
   else
-    echo "$target: store in 1Password: $dir/master-key.pem as a document, the login in $dir/admin.json"
+    echo "$target: store in 1Password: $dir/master-key.jwk as a document, the login in $dir/admin.json"
   fi
 done
 

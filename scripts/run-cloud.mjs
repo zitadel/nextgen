@@ -28,7 +28,7 @@
  * names.
  */
 import { spawn } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -164,14 +164,19 @@ function runGroup(command, args, options) {
  */
 async function ensureLocalSecrets() {
   mkdirSync(localDir, { recursive: true, mode: 0o700 });
-  const keyPath = join(localDir, "master-key.pem");
+  // An AES-256 key (A256KW), safe against a quantum computer. A local
+  // directory minted before keeps its RSA master-key.pem: the local database
+  // is wrapped with it.
+  const legacyKeyPath = join(localDir, "master-key.pem");
+  const keyPath = existsSync(legacyKeyPath) ? legacyKeyPath : join(localDir, "master-key.jwk");
   if (!existsSync(keyPath)) {
-    const { privateKey } = generateKeyPairSync("rsa", {
-      modulusLength: 4096,
-      privateKeyEncoding: { type: "pkcs8", format: "pem" },
-      publicKeyEncoding: { type: "spki", format: "pem" },
-    });
-    writeFileSync(keyPath, privateKey, { mode: 0o600, flag: "wx" });
+    const jwk = {
+      kty: "oct",
+      alg: "A256KW",
+      use: "enc",
+      k: randomBytes(32).toString("base64url"),
+    };
+    writeFileSync(keyPath, JSON.stringify(jwk), { mode: 0o600, flag: "wx" });
     console.log(`[cloud] minted a local master key: ${keyPath}`);
   }
   if (!existsSync(join(localDir, "admin-user.json"))) {
