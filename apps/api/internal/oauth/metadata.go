@@ -62,10 +62,11 @@ type metadataServer struct {
 	// clientDocuments says whether the issuer admits client documents. Nil,
 	// none does.
 	clientDocuments ClientDocumentAdmission
-	// acceptsAssertions says whether the platform project's issuer accepts
+	// assertionConnections finds the identity assertion connections the
+	// platform project's release pins: with one, its issuer accepts
 	// identity assertions with the JWT bearer grant (ADR 082, amendment of
-	// 2026-12-04).
-	acceptsAssertions bool
+	// 2026-12-04). Nil, the server does not serve the grant.
+	assertionConnections AssertionConnections
 }
 
 func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.Request[op.MetadataRequest]) (*op.Response, error) {
@@ -100,8 +101,14 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		}
 	}
 	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
-	if issuer.Platform && m.acceptsAssertions {
-		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+	if issuer.Platform && m.assertionConnections != nil {
+		trusted, err := m.assertionConnections.AssertionConnections(ctx, issuer)
+		if err != nil {
+			return nil, metadataError(err)
+		}
+		if len(trusted) > 0 {
+			grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+		}
 	}
 	urls := m.endpoints.For(issuer)
 	return op.NewResponse(authorizationServerMetadata{

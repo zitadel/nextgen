@@ -173,8 +173,11 @@ oauth:
   # accepts with the JWT bearer grant (MCP's enterprise-managed
   # authorization), each as <issuer URL>=<team ID>: the issuer's whole https
   # URL and the platform project's team whose active members it signs in.
-  # The token reads only, lasts 30 minutes and has no refresh token. Empty
-  # accepts none.
+  # List an issuer once per team to name several. The token reads only,
+  # lasts 30 minutes and has no refresh token. Deployed at every seeding as
+  # one identity assertion connection per issuer in the platform project's
+  # release; a team that does not exist is logged, and no assertion is
+  # accepted until the list is corrected. Empty accepts none.
   # Env: NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS (separated by commas).
   # trusted_assertion_issuers:
   #   - https://assertions.example.com/issuers/org-1=team_01example

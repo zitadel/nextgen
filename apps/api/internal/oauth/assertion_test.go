@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/idp"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -76,6 +77,20 @@ func (g *grants) Grant(_ context.Context, input service.AssertionGrantInput) (se
 	return service.IssuedTokens{AccessToken: "the-access-token", ExpiresIn: domain.AssertionAccessTokenTTL, Scopes: input.Scopes}, nil
 }
 
+// pinned is a fake AssertionConnections: the connections the platform
+// project's live release pins, and none for any other issuer.
+type pinned struct {
+	connections []idp.AssertionConnection
+	err         error
+}
+
+func (p pinned) AssertionConnections(_ context.Context, issuer Issuer) ([]idp.AssertionConnection, error) {
+	if !issuer.Platform {
+		return nil, nil
+	}
+	return p.connections, p.err
+}
+
 type assertionFixture struct {
 	ecKey  *ecdsa.PrivateKey
 	rsaKey *rsa.PrivateKey
@@ -84,14 +99,14 @@ type assertionFixture struct {
 	mux    http.Handler
 }
 
-func newAssertionFixture(t *testing.T, trusted ...TrustedIssuer) *assertionFixture {
+func newAssertionFixture(t *testing.T, trusted ...idp.AssertionConnection) *assertionFixture {
 	t.Helper()
 	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	if len(trusted) == 0 {
-		trusted = []TrustedIssuer{{Issuer: testIssuer, TeamID: testTeam}}
+		trusted = []idp.AssertionConnection{{Slug: "assertions", Issuer: testIssuer, TeamIDs: []string{testTeam}}}
 	}
 	f := &assertionFixture{
 		ecKey:  ecKey,
@@ -105,13 +120,13 @@ func newAssertionFixture(t *testing.T, trusted ...TrustedIssuer) *assertionFixtu
 		grants: &grants{},
 	}
 	f.mux = newMux(t, Config{
-		PlatformEnabled: true,
-		Clients:         clients{assertionClient: {Type: "public"}},
-		AuthRequests:    &codes{},
-		PlatformAPI:     platformAPI,
-		TrustedIssuers:  trusted,
-		AssertionGrants: f.grants,
-		IssuerKeys:      f.keys,
+		PlatformEnabled:      true,
+		Clients:              clients{assertionClient: {Type: "public"}},
+		AuthRequests:         &codes{},
+		PlatformAPI:          platformAPI,
+		AssertionConnections: pinned{connections: trusted},
+		AssertionGrants:      f.grants,
+		IssuerKeys:           f.keys,
 	})
 	return f
 }
@@ -217,7 +232,7 @@ func TestAssertionGrantIssuesAToken(t *testing.T) {
 	assert.Equal(t, domain.PlatformProjectID, got.ProjectID)
 	assert.Equal(t, ourIssuer, got.Issuer)
 	assert.Equal(t, testIssuer, got.AssertionIssuer)
-	assert.Equal(t, testTeam, got.TeamID)
+	assert.Equal(t, []string{testTeam}, got.TeamIDs)
 	assert.Equal(t, "ada@example.com", got.Email)
 	assert.Equal(t, "jti-1", got.JTI)
 	assert.Equal(t, assertionClient, got.ClientID)
@@ -473,23 +488,46 @@ func TestAssertionGrantIssuerKeys(t *testing.T) {
 	assert.Equal(t, "temporarily_unavailable", decodeTokenError(t, rec).Error)
 }
 
-// Two trusted entries for one issuer need the assertion to name its team.
+// A connection that maps two teams signs a person in to either; an assertion
+// that names its team with aud_tenant counts for that team alone.
 func TestAssertionGrantChoosesTheTeam(t *testing.T) {
 	t.Parallel()
-	two := []TrustedIssuer{{Issuer: testIssuer, TeamID: testTeam}, {Issuer: testIssuer, TeamID: "team_second"}}
+	two := idp.AssertionConnection{Slug: "assertions", Issuer: testIssuer, TeamIDs: []string{testTeam, "team_second"}}
 
-	f := newAssertionFixture(t, two...)
+	f := newAssertionFixture(t, two)
 	rec := postToken(t, f.mux, http.MethodPost, assertionTokenPath, assertionForm(f.assertion(t, nil), nil), "", "")
-	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
-	assert.Equal(t, "invalid_grant", decodeTokenError(t, rec).Error)
-	assert.Empty(t, f.keys.asked)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Len(t, f.grants.got, 1)
+	assert.Equal(t, []string{testTeam, "team_second"}, f.grants.got[0].TeamIDs)
+	assert.Equal(t, testIssuer, f.grants.got[0].AssertionIssuer)
 
-	f = newAssertionFixture(t, two...)
+	f = newAssertionFixture(t, two)
 	rec = postToken(t, f.mux, http.MethodPost, assertionTokenPath,
 		assertionForm(f.assertion(t, map[string]any{"aud_tenant": "team_second"}), nil), "", "")
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.Len(t, f.grants.got, 1)
-	assert.Equal(t, "team_second", f.grants.got[0].TeamID)
+	assert.Equal(t, []string{"team_second"}, f.grants.got[0].TeamIDs)
+}
+
+// The release is read for the trust on every request; when it cannot be
+// read the grant fails as a fault of the server, never as a refusal.
+func TestAssertionGrantWhenTheReleaseCannotBeRead(t *testing.T) {
+	t.Parallel()
+	f := newAssertionFixture(t)
+	mux := newMux(t, Config{
+		PlatformEnabled:      true,
+		Clients:              clients{assertionClient: {Type: "public"}},
+		AuthRequests:         &codes{},
+		PlatformAPI:          platformAPI,
+		AssertionConnections: pinned{err: errors.New("the database is away")},
+		AssertionGrants:      f.grants,
+		IssuerKeys:           f.keys,
+	})
+	rec := postToken(t, mux, http.MethodPost, assertionTokenPath, assertionForm(f.assertion(t, nil), nil), "", "")
+	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+	assert.Equal(t, "server_error", decodeTokenError(t, rec).Error)
+	assert.Empty(t, f.grants.got)
+	assert.Empty(t, f.keys.asked)
 }
 
 // What the service refuses: a jti used before is invalid_grant, and a person

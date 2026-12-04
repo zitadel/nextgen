@@ -88,14 +88,6 @@ func (f *fakeAssertionIssuer) assertion(t *testing.T, email, clientID string) st
 	return compact
 }
 
-// enabledPlatformIssuer is the platform issuer's settings with its
-// authorization server on.
-type enabledPlatformIssuer struct{}
-
-func (enabledPlatformIssuer) Get(context.Context, oauth.Issuer) (oauth.Settings, error) {
-	return oauth.Settings{Enabled: true}, nil
-}
-
 // reservedMCPServer mounts the MCP endpoint over the reserved harness's API,
 // as newMCPServer does over the package's.
 func reservedMCPServer(t *testing.T, h *helpers.Harness) *httptest.Server {
@@ -134,14 +126,17 @@ func TestOAuthAssertionGrant(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = h.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), domain.PlatformProjectID)
 	})
-	// The platform release is the server's own, as a start deploys it; the
-	// client's document is admitted by it.
-	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
-		helpers.ConsoleOrigin, platformbootstrap.OAuth{Enabled: true}, h.EnsureProjectService(t),
-		h.EnsureReleaseService(t), h.EnsureDeploymentService(t)))
-
 	team, err := h.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: platform.ID, Name: helpers.TeamName()})
 	require.NoError(t, err)
+	issuer := newFakeAssertionIssuer(t)
+	// The platform release is the server's own, as a start deploys it: it
+	// admits the client's document, and pins the connection that maps the
+	// issuer's people into the team.
+	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
+		helpers.ConsoleOrigin, platformbootstrap.OAuth{
+			Enabled:          true,
+			AssertionIssuers: []platformbootstrap.AssertionIssuer{{Issuer: issuer.issuer, TeamIDs: []string{team.ID}}},
+		}, h.EnsureProjectService(t), h.EnsureReleaseService(t), h.EnsureDeploymentService(t)))
 	local := strings.ToLower(helpers.RandString(10))
 	userID := "user_" + helpers.RandString(8)
 	email, err := domain.NewCreateAttribute("email", local+"@example.com", domain.AttributeUniquenessProject)
@@ -157,7 +152,6 @@ func TestOAuthAssertionGrant(t *testing.T) {
 		_ = h.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, userID)
 	})
 
-	issuer := newFakeAssertionIssuer(t)
 	clientID := h.EnsureClientDocumentHost(t).Publish(t, "/"+helpers.RandString(10)+"/mcp-oauth-client-metadata", map[string]any{
 		"client_name":                "Example Agent",
 		"redirect_uris":              []string{"https://agent.example.com/callback"},
@@ -167,11 +161,14 @@ func TestOAuthAssertionGrant(t *testing.T) {
 
 	publicBase, err := url.Parse("https://zitadel.test")
 	require.NoError(t, err)
+	// Trust is read from the release, as the server reads it.
+	released := oauth.NewReleaseSettings(h.EnsureRuntimeResolver(t), h.EnsureOAuthSettingsService(t)).
+		WithConnections(h.EnsureIDPConnectionService(t))
 	handlers := oauth.New(oauth.Config{
 		PublicBase:      publicBase,
 		PlatformEnabled: true,
 		Admission:       oauth.NewProjectAdmission(h.EnsureProjectService(t), []string{"https://zitadel.test"}),
-		Settings:        enabledPlatformIssuer{},
+		Settings:        released,
 		Clients:         h.EnsureClientDirectory(t),
 		ClientDocuments: h.EnsureClientDirectory(t),
 		AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
@@ -181,12 +178,23 @@ func TestOAuthAssertionGrant(t *testing.T) {
 			Narrowed:    []string{helpers.EndpointAudience},
 			Scopes:      internalapi.DeclaredScopes,
 		},
-		TrustedIssuers:  []oauth.TrustedIssuer{{Issuer: issuer.issuer, TeamID: team.ID}},
-		AssertionGrants: service.NewAssertionGrantService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-		IssuerKeys:      oauth.NewIssuerKeys(issuer.server.Client()),
+		AssertionConnections: released,
+		AssertionGrants:      service.NewAssertionGrantService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
+		IssuerKeys:           oauth.NewIssuerKeys(issuer.server.Client()),
 	})
 	mux := http.NewServeMux()
 	handlers.Mount(mux, func(next http.Handler) http.Handler { return next })
+
+	// The issuer says it takes assertions, because its release pins the
+	// connection.
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://zitadel.test/.well-known/oauth-authorization-server/oauth", nil))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var metadata struct {
+		GrantTypes []string `json:"grant_types_supported"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &metadata))
+	assert.Contains(t, metadata.GrantTypes, "urn:ietf:params:oauth:grant-type:jwt-bearer")
 
 	exchange := func(t *testing.T, assertion string) (int, map[string]any) {
 		t.Helper()

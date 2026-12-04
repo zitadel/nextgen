@@ -1244,9 +1244,11 @@ token endpoint for an access token. This is MCP's enterprise-managed
 authorization, and Claude calls it auto-connect. The trade is the JWT
 bearer grant ([RFC 7523 §2.1](https://www.rfc-editor.org/rfc/rfc7523#section-2.1))
 with an identity assertion JWT authorization grant (ID-JAG) as the
-assertion. The platform project's issuer now accepts it, for issuers the
-server's configuration trusts. It is for Zitadel staff on our own
-deployment first; there is no API, CLI, Console screen or policy for it.
+assertion. The platform project's issuer now accepts it, for issuers a
+connection of the platform project trusts. It is for Zitadel staff on our
+own deployment first: the connection is a resource like any other, but only
+the server's seeding writes it, and there is no CLI command, Console screen
+or policy for it.
 
 **What is accepted.** A `POST` to the platform issuer's token endpoint with
 `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`, `assertion`,
@@ -1254,22 +1256,54 @@ deployment first; there is no API, CLI, Console screen or policy for it.
 and is identified by its client ID metadata document (§9), which is
 fetched only after the assertion's signature is checked. The answer is a
 token response with `expires_in` and no refresh token. Every other issuer,
-and the platform's when no issuer is trusted, answers
+and the platform's when its release pins no such connection, answers
 `unsupported_grant_type` as before, and the grant is listed in the
-platform issuer's metadata only when an issuer is trusted.
+platform issuer's metadata only when its release pins one.
 
-**Trust is a server setting.** `oauth.trusted_assertion_issuers`
-(`NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS`) lists entries of the form
-`<issuer URL>=<team ID>`: an issuer's whole https URL and a team of the
-platform project. The setting is checked when the server starts; empty,
-the default, accepts no assertion.
+**Trust is a connection.** An issuer is trusted by an IdP connection whose
+`protocol` is `identity_assertion`: its `identity_assertion.issuer` is the
+issuer's whole https URL, and its `teams` are the teams of the project the
+connection maps the issuer's people into
+([Where a connection's people land](../design/api/identity-model.md#where-a-connections-people-land)).
+It is revisioned and pinned by a release like every connection, so the
+trust that holds is the one the live release pins: the token endpoint
+reads it from there on every request, and a deployment or a rollback
+changes it at once. The rules a write is held to:
+
+- The connection takes none of the fields a sign-in connection has
+  (`oidc`, `subject_claim`, `claim_mapping`, `verified_claims`,
+  `provisioning`), and a sign-in connection takes no `teams`
+  (`idp.field_not_for_protocol`).
+- Each team is an active team of the connection's project
+  (`idp.team_not_found`), named once (`idp.teams_invalid`).
+- The issuer is fixed for the life of the connection (`idp.field_immutable`),
+  and a release pins at most one connection per issuer
+  (`idp.issuer_taken`).
+- No user schema or flow step may offer it as a sign-in provider
+  (`idp.not_sign_in`).
+- Only the platform project takes one (`idp.protocol_unavailable`): the
+  token is for an API, and only the platform project's issuer has one
+  (§5).
+
+**The server's setting writes it.** On the platform project a person's
+connection write is the operator's ([ADR 094 §5](094-project-permission-model.md)),
+so the operator names the issuers in `oauth.trusted_assertion_issuers`
+(`NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS`), entries of the form
+`<issuer URL>=<team ID>`. The seeding that deploys the platform project
+builds one connection per issuer, with every team the setting lists for
+it, into the platform release. The setting is checked when the server
+starts; empty, the default, deploys none. A team that is gone or not
+active cannot be mapped, and must not keep the platform project from being
+deployed: the seeding logs the refusal and deploys without the
+connections, so no assertion is accepted until the setting is corrected.
 
 **The checks, in order.** Every failure is `invalid_grant`, except where
 noted.
 
-1. `iss` is exactly a trusted issuer, compared as a whole string, before
-   anything is fetched. When the assertion carries `aud_tenant`, it must
-   be the entry's team ID. No entry, or more than one, refuses.
+1. `iss` is exactly the issuer of a connection the live release pins,
+   compared as a whole string, before anything is fetched. When the
+   assertion carries `aud_tenant`, it must be the ID of one of the
+   connection's teams, and then only that team counts.
 2. The keys come from the issuer's discovery document,
    `<iss>/.well-known/openid-configuration`, which must name `iss` as its
    `issuer`; only its `issuer` and `jwks_uri` are read. The key is chosen
@@ -1292,9 +1326,9 @@ noted.
 
 **Who is signed in.** The person is found by the assertion's `email`,
 compared whole and without regard to case, never by `sub`. They must be an
-existing, active user of the platform project and an active member of the
-entry's team, which must be active. No user is created. A person who may
-not be signed in is `access_denied`, with the cause in
+existing, active user of the platform project and an active member of one
+of the connection's teams that is itself active. No user is created. A
+person who may not be signed in is `access_denied`, with the cause in
 `error_description`.
 
 **What the token holds.**
@@ -1307,7 +1341,7 @@ not be signed in is `access_denied`, with the cause in
   the consent step.
 - The access token lasts 30 minutes, a constant that becomes a setting
   with the policy work ([ADR 066](066-operation-policies.md)).
-- It names a grant: one row per person, client and trusted issuer, with no
+- It names a grant: one row per person, client and issuer, with no
   session. The API checks it on every call as the amendment of 2026-12-03
   says, so deactivating the person, deleting them or revoking the client's
   grants ends the token at its next use. The issue is recorded with the
@@ -1340,12 +1374,20 @@ issuing one.
   team proves it holds.
 - **The scope ceiling.** Read scopes only is a constant here; it becomes a
   setting with the policy work.
-- **Trusted issuers as a team resource.** A customer adds their own issuer
-  through the API, and Claude's express setup (`ema_setup_endpoint`, with
-  the `ema_issuer:manage` scope) creates it for them. The identity model
-  proposes the shape: an assertion config on a connection, with a mapping
-  that lands its people in a team
-  ([Where a connection's people land](../design/api/identity-model.md#where-a-connections-people-land)).
+- **Other projects.** A customer's project cannot take the connection
+  until its issuer has an API to give a token for (§5, §11). When it can,
+  a project admin writes the connection through the API, and Claude's
+  express setup (`ema_setup_endpoint`, with the `ema_issuer:manage` scope)
+  creates it for them.
+- **Who may map into a team.** A mapping hands its issuer's people a way
+  in to a team, so the writer must hold that team: the cover rule of
+  [ADR 094 §7](094-project-permission-model.md), as for adding a member. Only the
+  operator's setting writes the connection today, so the rule is not
+  applied yet; it must be before a person can.
+- **A membership that ends.** A token is checked against its person and
+  its grant on every call, not against the team. A person removed from
+  the connection's teams keeps a token they hold until it ends, 30 minutes
+  at most, and gets no new one.
 - **Assertions an identity provider issues.** An assertion from a
   customer's own identity provider would find the person through their
   identity link, by `iss` and `sub`, rather than by email.

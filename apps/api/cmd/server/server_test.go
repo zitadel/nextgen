@@ -19,11 +19,11 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
-	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -759,7 +759,7 @@ func TestLoadConfigOAuthTrustedAssertionIssuers(t *testing.T) {
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Empty(t, cfg.OAuth.TrustedAssertionIssuers)
-		trusted, err := cfg.OAuth.TrustedIssuers()
+		trusted, err := cfg.OAuth.AssertionIssuers()
 		require.NoError(t, err)
 		assert.Empty(t, trusted)
 	})
@@ -767,14 +767,17 @@ func TestLoadConfigOAuthTrustedAssertionIssuers(t *testing.T) {
 	t.Run("names issuers from the environment", func(t *testing.T) {
 		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 		t.Setenv("NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS",
-			"https://assertions.example/issuers/org-1=team_staff,https://assertions.example/issuers/org-2=team_other")
+			"https://assertions.example/issuers/org-1=team_staff,https://assertions.example/issuers/org-2=team_other,"+
+				"https://assertions.example/issuers/org-1=team_support")
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
-		trusted, err := cfg.OAuth.TrustedIssuers()
+		trusted, err := cfg.OAuth.AssertionIssuers()
 		require.NoError(t, err)
-		assert.Equal(t, []oauth.TrustedIssuer{
-			{Issuer: "https://assertions.example/issuers/org-1", TeamID: "team_staff"},
-			{Issuer: "https://assertions.example/issuers/org-2", TeamID: "team_other"},
+		// An issuer listed with several teams is one issuer that maps them
+		// all, in the order they were listed.
+		assert.Equal(t, []platform.AssertionIssuer{
+			{Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_staff", "team_support"}},
+			{Issuer: "https://assertions.example/issuers/org-2", TeamIDs: []string{"team_other"}},
 		}, trusted)
 	})
 

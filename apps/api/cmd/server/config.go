@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -111,16 +113,19 @@ type OAuthConfig struct {
 	// TrustedAssertionIssuers are the issuers of identity assertions the
 	// platform project's issuer accepts with the JWT bearer grant (RFC 7523,
 	// ADR 082, amendment of 2026-12-04), each as `<issuer URL>=<team ID>`:
-	// the issuer's whole URL, path included, and the team of the platform
-	// project whose active members its assertions sign in. Empty, the
-	// default, the grant is not served.
+	// the issuer's whole URL, path included, and a team of the platform
+	// project whose active members its assertions sign in. An issuer listed
+	// with several teams signs in the members of each. The seeding declares
+	// one identity assertion connection per issuer on the platform project,
+	// which no API call can write. Empty, the default, declares none, and
+	// the grant is not served.
 	TrustedAssertionIssuers []string `mapstructure:"trusted_assertion_issuers"`
 }
 
-// TrustedIssuers reads TrustedAssertionIssuers, which Validate has checked.
-func (c OAuthConfig) TrustedIssuers() ([]oauth.TrustedIssuer, error) {
-	trusted := make([]oauth.TrustedIssuer, 0, len(c.TrustedAssertionIssuers))
-	seen := map[oauth.TrustedIssuer]bool{}
+// AssertionIssuers reads TrustedAssertionIssuers, which Validate has checked:
+// the issuers in the order they are first listed, each with its teams.
+func (c OAuthConfig) AssertionIssuers() ([]platform.AssertionIssuer, error) {
+	var issuers []platform.AssertionIssuer
 	for _, entry := range c.TrustedAssertionIssuers {
 		// The team ID holds no `=`, so the last one splits the entry.
 		i := strings.LastIndex(entry, "=")
@@ -136,14 +141,17 @@ func (c OAuthConfig) TrustedIssuers() ([]oauth.TrustedIssuer, error) {
 		case !domain.PrefixTeam.Matches(teamID):
 			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is no team ID", teamID)
 		}
-		t := oauth.TrustedIssuer{Issuer: issuer, TeamID: teamID}
-		if seen[t] {
+		at := slices.IndexFunc(issuers, func(known platform.AssertionIssuer) bool { return known.Issuer == issuer })
+		if at < 0 {
+			issuers = append(issuers, platform.AssertionIssuer{Issuer: issuer, TeamIDs: []string{teamID}})
+			continue
+		}
+		if slices.Contains(issuers[at].TeamIDs, teamID) {
 			return nil, fmt.Errorf("oauth.trusted_assertion_issuers: %q is listed twice", entry)
 		}
-		seen[t] = true
-		trusted = append(trusted, t)
+		issuers[at].TeamIDs = append(issuers[at].TeamIDs, teamID)
 	}
-	return trusted, nil
+	return issuers, nil
 }
 
 func (c OAuthConfig) Validate() error {
@@ -157,7 +165,7 @@ func (c OAuthConfig) Validate() error {
 	if err := c.validateFirstPartyClients(); err != nil {
 		return err
 	}
-	if _, err := c.TrustedIssuers(); err != nil {
+	if _, err := c.AssertionIssuers(); err != nil {
 		return err
 	}
 	return c.validateClientDocumentHosts()

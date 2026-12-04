@@ -678,16 +678,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				return err
 			}
 		}
-		// Identity assertions of the trusted issuers are checked with the
-		// keys each publishes (ADR 082, amendment of 2026-12-04), fetched
-		// with the egress policy, without a redirect, and within the bounds
-		// of a key set. Only a trusted issuer's are ever fetched.
-		trustedIssuers, err := cfg.OAuth.TrustedIssuers()
-		if err != nil {
-			return err
-		}
-		var issuerKeys oauth.IssuerKeys
-		if len(trustedIssuers) > 0 {
+		// The platform issuer trades the identity assertions of the issuers
+		// its release's connections trust (ADR 082, amendment of
+		// 2026-12-04). An assertion is checked with the keys its issuer
+		// publishes, fetched with the egress policy, without a redirect, and
+		// within the bounds of a key set. Only such an issuer's are fetched.
+		releaseSettings := oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService)
+		var (
+			assertionConnections oauth.AssertionConnections
+			issuerKeys           oauth.IssuerKeys
+		)
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			issuerKeysConfig := cfg.HTTPClient
 			issuerKeysConfig.MaxRedirects = 0
 			issuerKeysConfig.Timeout = issuerKeysTimeout
@@ -699,12 +700,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				return fmt.Errorf("failed to build the issuer keys http client: %w", err)
 			}
 			issuerKeys = oauth.NewIssuerKeys(issuerKeysClient)
+			assertionConnections = releaseSettings.WithConnections(idpConnectionService)
 		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
 			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
-			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
+			Settings:        releaseSettings,
 			Clients:         clientDirectory,
 			ClientDocuments: clientDirectory,
 			AuthRequests:    authRequestService,
@@ -723,9 +725,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
 			},
-			TrustedIssuers:  trustedIssuers,
-			AssertionGrants: service.NewAssertionGrantService(serviceDBPool, keyService),
-			IssuerKeys:      issuerKeys,
+			AssertionConnections: assertionConnections,
+			AssertionGrants:      service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys:           issuerKeys,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued

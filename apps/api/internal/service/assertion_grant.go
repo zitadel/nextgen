@@ -36,9 +36,9 @@ type AssertionGrantInput struct {
 	Issuer string
 	// AssertionIssuer is the trusted issuer that signed the assertion.
 	AssertionIssuer string
-	// TeamID is the team of ProjectID the trusted issuer signs people of in:
-	// only its active members are signed in.
-	TeamID string
+	// TeamIDs are the teams of ProjectID the issuer's connection maps
+	// people into: only an active member of one of them is signed in.
+	TeamIDs []string
 	// Email is the assertion's email: the person is the project's user with
 	// that email, compared case-insensitively.
 	Email string
@@ -77,7 +77,7 @@ func (s *assertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 	defer end(&err)
 
 	switch {
-	case input.ProjectID == "", input.Issuer == "", input.AssertionIssuer == "", input.TeamID == "",
+	case input.ProjectID == "", input.Issuer == "", input.AssertionIssuer == "", len(input.TeamIDs) == 0,
 		input.Email == "", input.JTI == "", input.ClientID == "", input.Resource == "":
 		return IssuedTokens{}, domain.ErrInternal(nil).WithMessage("an assertion grant needs a checked assertion")
 	}
@@ -162,8 +162,9 @@ func grantOnAssertion(ctx context.Context, stmts AllStatements, signer jose.Sign
 
 // assertionUser is the person the assertion names, when they may be signed
 // in: the one user of the project whose email is the assertion's, active,
-// and an active member of the issuer's team, which is active. No user is
-// created; the email is never matched as part of another identifier.
+// and an active member of an active team the issuer's connection maps into.
+// No user is created; the email is never matched as part of another
+// identifier.
 func assertionUser(ctx context.Context, stmts AllStatements, input AssertionGrantInput) (*domain.User, error, error) {
 	user, err := stmts.GetUser(ctx, database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID), UserQueryOptions{
 		Attributes:           []domain.Attribute{{Key: domain.AttributeKey(assertionEmailKey), Value: input.Email}},
@@ -187,30 +188,38 @@ func assertionUser(ctx context.Context, stmts AllStatements, input AssertionGran
 	if user.Metadata.Status != domain.UserStatusActive {
 		return nil, &AssertionUserRefusedError{Cause: "the account is not active"}, nil
 	}
-	team, err := stmts.GetTeam(ctx, database.And(
-		database.Equal(database.Col(domain.TeamFieldProjectID), input.ProjectID),
-		database.Equal(database.Col(domain.TeamFieldID), input.TeamID),
-	))
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, &AssertionUserRefusedError{Cause: "the account is not a member of the team this organization signs in to"}, nil
+	// The teams are few, and read in the mapping's order. A team that is
+	// gone or not active gives nobody a way in; the first the person is an
+	// active member of does.
+	refusal := &AssertionUserRefusedError{Cause: "the account is not a member of a team this organization signs in to"}
+	for _, teamID := range input.TeamIDs {
+		team, err := stmts.GetTeam(ctx, database.And(
+			database.Equal(database.Col(domain.TeamFieldProjectID), input.ProjectID),
+			database.Equal(database.Col(domain.TeamFieldID), teamID),
+		))
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if team.Status != domain.TeamStatusActive {
+			refusal = &AssertionUserRefusedError{Cause: "the team this organization signs in to is not active"}
+			continue
+		}
+		membership, err := stmts.GetTeamMembership(ctx, input.ProjectID, teamID, user.ID)
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if membership.Status == domain.MembershipStatusActive {
+			return user, nil, nil
+		}
+		refusal = &AssertionUserRefusedError{Cause: "the account is not an active member of a team this organization signs in to"}
 	}
-	if err != nil {
-		return nil, nil, err
-	}
-	if team.Status != domain.TeamStatusActive {
-		return nil, &AssertionUserRefusedError{Cause: "the team this organization signs in to is not active"}, nil
-	}
-	membership, err := stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, user.ID)
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, &AssertionUserRefusedError{Cause: "the account is not a member of the team this organization signs in to"}, nil
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	if membership.Status != domain.MembershipStatusActive {
-		return nil, &AssertionUserRefusedError{Cause: "the account is not an active member of the team this organization signs in to"}, nil
-	}
-	return user, nil, nil
+	return nil, refusal, nil
 }
 
 // assertionEmailKey is the user property an assertion's email is matched

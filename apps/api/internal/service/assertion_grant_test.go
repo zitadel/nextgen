@@ -31,7 +31,7 @@ func assertionInput() service.AssertionGrantInput {
 		ProjectID:       assertionProject,
 		Issuer:          "https://zitadel.example/oauth",
 		AssertionIssuer: assertionIssuer,
-		TeamID:          assertionTeam,
+		TeamIDs:         []string{assertionTeam},
 		Email:           "ada@example.com",
 		JTI:             "jti-1",
 		ExpiresAt:       time.Now().Add(45 * time.Second),
@@ -105,7 +105,7 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 		},
 		{
 			name: "a team that is gone", fresh: true, teamErr: database.NewNoRowFoundError(nil), reach: stepTeam,
-			wantRefused: "the account is not a member of the team this organization signs in to",
+			wantRefused: "the account is not a member of a team this organization signs in to",
 		},
 		{
 			name: "a deactivated team", fresh: true, reach: stepTeam,
@@ -114,12 +114,12 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 		},
 		{
 			name: "a user not in the team", fresh: true, membershipErr: database.NewNoRowFoundError(nil), reach: stepMembership,
-			wantRefused: "the account is not a member of the team this organization signs in to",
+			wantRefused: "the account is not a member of a team this organization signs in to",
 		},
 		{
 			name: "an inactive member", fresh: true, reach: stepMembership,
 			membership:  &domain.TeamMembership{Status: domain.MembershipStatusInactive},
-			wantRefused: "the account is not an active member of the team this organization signs in to",
+			wantRefused: "the account is not an active member of a team this organization signs in to",
 		},
 		{name: "the jti store fails", jtiErr: boom, reach: stepJTI, wantErr: domain.ErrInternal(nil)},
 		{name: "the jti store is unavailable", jtiErr: database.NewUnavailableError(nil), reach: stepJTI, wantErr: domain.ErrUnavailable()},
@@ -221,6 +221,82 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 			require.Len(t, events, 1)
 			assert.Equal(t, domain.EventTypeAuthTokenIssued, events[0].EventType)
 			assert.Nil(t, events[0].SessionID)
+		})
+	}
+}
+
+// A connection that maps several teams signs in a person who is an active
+// member of any of them: a team that is gone, or one they are not in, does
+// not stand in the way of the next.
+func TestAssertionGrantService_SeveralTeams(t *testing.T) {
+	t.Parallel()
+	const second, third = "team_second", "team_third"
+	for name, tc := range map[string]struct {
+		thirdMembership *domain.TeamMembership
+		wantRefused     string
+	}{
+		"a member of the last team": {thirdMembership: &domain.TeamMembership{Status: domain.MembershipStatusActive}},
+		"an inactive member of the last team": {
+			thirdMembership: &domain.TeamMembership{Status: domain.MembershipStatusInactive},
+			wantRefused:     "the account is not an active member of a team this organization signs in to",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+			keys := servicemocks.NewMockKeyService(ctrl)
+			signer, _ := refreshSigner(t)
+			keys.EXPECT().GetProjectSigner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(signer, nil)
+			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+					return fn(ctx, statementer)
+				},
+			)
+			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			input := assertionInput()
+			input.TeamIDs = []string{assertionTeam, second, third}
+
+			team := func(id string) any {
+				return database.And(
+					database.Equal(database.Col(domain.TeamFieldProjectID), assertionProject),
+					database.Equal(database.Col(domain.TeamFieldID), id),
+				)
+			}
+			stmts.EXPECT().UseAssertionJTI(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(true, nil)
+			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(assertionUser(nil), nil)
+			gomock.InOrder(
+				stmts.EXPECT().GetTeam(gomock.Any(), team(assertionTeam)).Return(nil, database.NewNoRowFoundError(nil)),
+				stmts.EXPECT().GetTeam(gomock.Any(), team(second)).
+					Return(&domain.Team{ProjectID: assertionProject, ID: second, Status: domain.TeamStatusActive}, nil),
+				stmts.EXPECT().GetTeamMembership(gomock.Any(), assertionProject, second, assertionUserID).
+					Return(nil, database.NewNoRowFoundError(nil)),
+				stmts.EXPECT().GetTeam(gomock.Any(), team(third)).
+					Return(&domain.Team{ProjectID: assertionProject, ID: third, Status: domain.TeamStatusActive}, nil),
+				stmts.EXPECT().GetTeamMembership(gomock.Any(), assertionProject, third, assertionUserID).Return(tc.thirdMembership, nil),
+			)
+			if tc.wantRefused == "" {
+				stmts.EXPECT().GetAssertionGrant(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, database.NewNoRowFoundError(nil))
+				stmts.EXPECT().CreateRefreshGrant(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, g *domain.RefreshGrant) error {
+					g.ID = "refresh_1"
+					return nil
+				})
+				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil)
+				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
+			}
+
+			issued, err := service.NewAssertionGrantService(pool, keys).Grant(context.Background(), input)
+			if tc.wantRefused != "" {
+				refused, ok := errors.AsType[*service.AssertionUserRefusedError](err)
+				require.True(t, ok, "%v", err)
+				assert.Equal(t, tc.wantRefused, refused.Cause)
+				return
+			}
+			require.NoError(t, err)
+			assert.NotEmpty(t, issued.AccessToken)
 		})
 	}
 }

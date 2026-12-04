@@ -16,17 +16,16 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/op"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/idp"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// TrustedIssuer is an issuer of identity assertions the platform project's
-// issuer accepts with the JWT bearer grant (RFC 7523 §2.1, ADR 082,
-// amendment of 2026-12-04), and the team of the platform project whose
-// members its assertions sign in.
-type TrustedIssuer struct {
-	// Issuer is the issuer's URL, compared whole, path included.
-	Issuer string
-	TeamID string
+// AssertionConnections finds the identity assertion connections the release
+// deployed to an issuer pins: the issuers whose assertions that issuer
+// accepts with the JWT bearer grant (RFC 7523 §2.1, ADR 082, amendment of
+// 2026-12-04), each with the teams whose members its assertions sign in.
+type AssertionConnections interface {
+	AssertionConnections(ctx context.Context, issuer Issuer) ([]idp.AssertionConnection, error)
 }
 
 // AssertionGrants issues access tokens on checked identity assertions.
@@ -61,27 +60,41 @@ type assertionClaims struct {
 }
 
 // JWTProfile answers the JWT bearer grant (RFC 7523 §2.1) at the platform
-// project's issuer, for identity assertions of a trusted issuer (ADR 082,
-// amendment of 2026-12-04): an access token for the server's MCP endpoint,
-// with read scopes only and no refresh token. Every other issuer, and the
-// platform's when no issuer is trusted, answers unsupported_grant_type, as
-// before. The library calls this without authenticating a client.
+// project's issuer, for identity assertions of an issuer one of its
+// release's connections trusts (ADR 082, amendment of 2026-12-04): an access
+// token for the server's MCP endpoint, with read scopes only and no refresh
+// token. Every other issuer has no API to give a token for, and answers
+// unsupported_grant_type, as the platform's does when its release pins no
+// such connection. The library calls this without authenticating a client.
 func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileGrantRequest]) (_ *op.Response, err error) {
 	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
-	if err != nil || !platform || !s.acceptsAssertions() {
+	connections := s.servedAssertionConnections()
+	if err != nil || !platform || connections == nil {
 		return s.UnimplementedServer.JWTProfile(ctx, r)
 	}
 	defer func() { keepError(ctx, err) }()
 	if err := s.assertionRequest(r); err != nil {
 		return nil, err
 	}
-	settings, err := s.settings.Get(ctx, Issuer{ProjectID: projectID, URL: s.platformIssuer, Platform: true})
+	unavailable := func(err error) error {
+		if errors.Is(err, domain.ErrUnavailable()) {
+			return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		}
+		return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	}
+	issuer := Issuer{ProjectID: projectID, URL: s.platformIssuer, Platform: true}
+	settings, err := s.settings.Get(ctx, issuer)
 	switch {
-	case errors.Is(err, domain.ErrUnavailable()):
-		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
-		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		return nil, unavailable(err)
 	case !settings.Enabled:
+		return s.UnimplementedServer.JWTProfile(ctx, r)
+	}
+	trusted, err := connections.AssertionConnections(ctx, issuer)
+	switch {
+	case err != nil:
+		return nil, unavailable(err)
+	case len(trusted) == 0:
 		return s.UnimplementedServer.JWTProfile(ctx, r)
 	}
 
@@ -92,7 +105,7 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	if !storable(clientID) || len(clientID) > maxClientIDLength {
 		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client authentication failed"), http.StatusUnauthorized)
 	}
-	checked, trusted, err := s.checkAssertion(ctx, r.Data.Assertion, clientID, time.Now())
+	checked, connection, teamIDs, err := s.checkAssertion(ctx, trusted, r.Data.Assertion, clientID, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -117,8 +130,8 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	tokens, err := s.assertionGrants.Grant(ctx, service.AssertionGrantInput{
 		ProjectID:       projectID,
 		Issuer:          s.platformIssuer.String(),
-		AssertionIssuer: trusted.Issuer,
-		TeamID:          trusted.TeamID,
+		AssertionIssuer: connection.Issuer,
+		TeamIDs:         teamIDs,
 		Email:           checked.Email,
 		JTI:             checked.ID,
 		ExpiresAt:       checked.Expiry.Time(),
@@ -132,10 +145,16 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	return tokenResponse(tokens), nil
 }
 
-// acceptsAssertions reports whether the platform issuer serves the grant.
-func (s opServer) acceptsAssertions() bool {
-	return len(s.trustedIssuers) > 0 && s.assertionGrants != nil && s.issuerKeys != nil &&
-		s.platformIssuer != nil && s.platformAPI != nil && len(s.platformAPI.Narrowed) > 0
+// servedAssertionConnections is the source of the connections whose issuers
+// the platform issuer trusts, or nil when this server cannot serve the
+// grant: it lacks a part the grant needs, or the platform issuer has no MCP
+// endpoint to give a token for.
+func (s opServer) servedAssertionConnections() AssertionConnections {
+	if s.assertionConnections == nil || s.assertionGrants == nil || s.issuerKeys == nil ||
+		s.platformIssuer == nil || s.platformAPI == nil || len(s.platformAPI.Narrowed) == 0 {
+		return nil
+	}
+	return s.assertionConnections
 }
 
 // assertionRequest checks the form of the request: a POST with every
@@ -163,24 +182,27 @@ func (s opServer) assertionRequest(r *op.Request[oidc.JWTProfileGrantRequest]) e
 	return nil
 }
 
-// checkAssertion checks an identity assertion sent by clientID, in the
-// order of ADR 082's amendment of 2026-12-04: its issuer is trusted, before
-// anything is fetched for it; its signature with the issuer's key; its typ,
-// audience, client, subject and times. What needs the database, its jti and
+// checkAssertion checks an identity assertion sent by clientID against the
+// connections the issuer's release trusts, in the order of ADR 082's
+// amendment of 2026-12-04: its issuer is a connection's, before anything is
+// fetched for it; its signature with the issuer's key; its typ, audience,
+// client, subject and times. It returns the connection and the teams whose
+// members the assertion may sign in. What needs the database, its jti and
 // its person, the service checks. Every refusal is invalid_grant.
-func (s opServer) checkAssertion(ctx context.Context, assertion, clientID string, now time.Time) (*assertionClaims, TrustedIssuer, error) {
+func (s opServer) checkAssertion(ctx context.Context, trusted []idp.AssertionConnection, assertion, clientID string, now time.Time) (*assertionClaims, idp.AssertionConnection, []string, error) {
+	var none idp.AssertionConnection
 	refuse := func(description string, cause error) error {
 		return oidc.ErrInvalidGrant().WithDescription("%s", description).WithParent(cause)
 	}
 	if len(assertion) > maxAssertionBytes {
-		return nil, TrustedIssuer{}, refuse("the assertion is too large", nil)
+		return nil, none, nil, refuse("the assertion is too large", nil)
 	}
 	parsed, err := jwt.ParseSigned(assertion, assertionAlgorithms)
 	if err != nil {
-		return nil, TrustedIssuer{}, refuse("the assertion is no JWT signed with ES256 or RS256", err)
+		return nil, none, nil, refuse("the assertion is no JWT signed with ES256 or RS256", err)
 	}
 	if len(parsed.Headers) != 1 {
-		return nil, TrustedIssuer{}, refuse("the assertion must have one signature", nil)
+		return nil, none, nil, refuse("the assertion must have one signature", nil)
 	}
 	header := parsed.Headers[0]
 
@@ -188,88 +210,91 @@ func (s opServer) checkAssertion(ctx context.Context, assertion, clientID string
 	// it is checked with: only a trusted issuer's are ever fetched.
 	var unverified assertionClaims
 	if err := parsed.UnsafeClaimsWithoutVerification(&unverified); err != nil {
-		return nil, TrustedIssuer{}, refuse("the assertion's claims cannot be read", err)
+		return nil, none, nil, refuse("the assertion's claims cannot be read", err)
 	}
-	trusted, err := s.trustedIssuer(unverified.Issuer, unverified.AudTenant)
+	connection, teamIDs, err := trustedConnection(trusted, unverified.Issuer, unverified.AudTenant)
 	if err != nil {
-		return nil, TrustedIssuer{}, refuse("the assertion's issuer is not trusted", err)
+		return nil, none, nil, refuse("the assertion's issuer is not trusted", err)
 	}
 
 	// 2. and 3. The issuer's key the header names, never a key or URL the
 	// header carries, and the signature, which go-jose checks.
-	key, err := s.issuerKeys.Key(ctx, trusted.Issuer, header.KeyID, jose.SignatureAlgorithm(header.Algorithm))
+	key, err := s.issuerKeys.Key(ctx, connection.Issuer, header.KeyID, jose.SignatureAlgorithm(header.Algorithm))
 	if errIsIssuerUnavailable(err) {
-		return nil, TrustedIssuer{}, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).
+		return nil, none, nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).
 			WithDescription("the assertion's issuer did not answer").WithParent(err), http.StatusServiceUnavailable)
 	}
 	if err != nil {
-		return nil, TrustedIssuer{}, refuse("the assertion is not signed with a key of its issuer", err)
+		return nil, none, nil, refuse("the assertion is not signed with a key of its issuer", err)
 	}
 	var claims assertionClaims
 	if err := parsed.Claims(key.Key, &claims); err != nil {
-		return nil, TrustedIssuer{}, refuse("the assertion's signature is invalid", err)
+		return nil, none, nil, refuse("the assertion's signature is invalid", err)
 	}
-	// The verified claims must name the issuer whose key checked them.
-	if claims.Issuer != trusted.Issuer {
-		return nil, TrustedIssuer{}, refuse("the assertion's issuer is not trusted", nil)
+	// The verified claims must name the issuer whose key checked them, and
+	// the tenant the connection was chosen by.
+	if claims.Issuer != connection.Issuer || claims.AudTenant != unverified.AudTenant {
+		return nil, none, nil, refuse("the assertion's issuer is not trusted", nil)
 	}
 
 	// 4. The type, exactly.
 	if typ, _ := header.ExtraHeaders[jose.HeaderType].(string); typ != AssertionType {
-		return nil, TrustedIssuer{}, refuse("the assertion's typ must be "+AssertionType, nil)
+		return nil, none, nil, refuse("the assertion's typ must be "+AssertionType, nil)
 	}
 	// 5. The audience is this issuer, and nothing else.
 	if len(claims.Audience) != 1 || claims.Audience[0] != s.platformIssuer.String() {
-		return nil, TrustedIssuer{}, refuse("the assertion's audience is not this issuer", nil)
+		return nil, none, nil, refuse("the assertion's audience is not this issuer", nil)
 	}
 	// 6. The client the assertion was issued to is the one sending it.
 	if claims.ClientID != clientID {
-		return nil, TrustedIssuer{}, refuse("the assertion was issued to another client", nil)
+		return nil, none, nil, refuse("the assertion was issued to another client", nil)
 	}
 	// 7. A subject, and the email the person is found by.
 	if claims.Subject == "" {
-		return nil, TrustedIssuer{}, refuse("the assertion names no subject", nil)
+		return nil, none, nil, refuse("the assertion names no subject", nil)
 	}
 	if claims.Email == "" {
-		return nil, TrustedIssuer{}, refuse("the assertion names no email", nil)
+		return nil, none, nil, refuse("the assertion names no email", nil)
 	}
 	// 8. Its times, with the clock skew allowed.
 	switch {
 	case claims.Expiry == nil, claims.IssuedAt == nil:
-		return nil, TrustedIssuer{}, refuse("the assertion must have exp and iat", nil)
+		return nil, none, nil, refuse("the assertion must have exp and iat", nil)
 	case !now.Before(claims.Expiry.Time().Add(domain.AssertionClockSkew)):
-		return nil, TrustedIssuer{}, refuse("the assertion has expired", nil)
+		return nil, none, nil, refuse("the assertion has expired", nil)
 	case claims.IssuedAt.Time().After(now.Add(domain.AssertionClockSkew)):
-		return nil, TrustedIssuer{}, refuse("the assertion was issued in the future", nil)
+		return nil, none, nil, refuse("the assertion was issued in the future", nil)
 	case claims.NotBefore != nil && claims.NotBefore.Time().After(now.Add(domain.AssertionClockSkew)):
-		return nil, TrustedIssuer{}, refuse("the assertion is not valid yet", nil)
+		return nil, none, nil, refuse("the assertion is not valid yet", nil)
 	case claims.Expiry.Time().After(now.Add(maxAssertionLifetime)):
-		return nil, TrustedIssuer{}, refuse("the assertion lasts too long", nil)
+		return nil, none, nil, refuse("the assertion lasts too long", nil)
 	}
 	// 9. The jti, which the service uses once.
 	if claims.ID == "" {
-		return nil, TrustedIssuer{}, refuse("the assertion has no jti", nil)
+		return nil, none, nil, refuse("the assertion has no jti", nil)
 	}
-	return &claims, trusted, nil
+	return &claims, connection, teamIDs, nil
 }
 
-// trustedIssuer is the one trusted issuer that is issuer, compared whole,
-// for the team audTenant names when it names one. None, or several, is no
-// trusted issuer.
-func (s opServer) trustedIssuer(issuer, audTenant string) (TrustedIssuer, error) {
-	var found []TrustedIssuer
-	for _, trusted := range s.trustedIssuers {
-		if trusted.Issuer == issuer && (audTenant == "" || trusted.TeamID == audTenant) {
-			found = append(found, trusted)
+// trustedConnection is the connection whose issuer is issuer, compared
+// whole, and the teams whose members an assertion of it may sign in: the
+// teams the connection maps into, or, when the assertion names a tenant in
+// aud_tenant, that one team, which must be among them. A release pins at
+// most one connection per issuer.
+func trustedConnection(trusted []idp.AssertionConnection, issuer, audTenant string) (idp.AssertionConnection, []string, error) {
+	for _, connection := range trusted {
+		if connection.Issuer != issuer {
+			continue
 		}
+		if audTenant == "" {
+			return connection, connection.TeamIDs, nil
+		}
+		if !slices.Contains(connection.TeamIDs, audTenant) {
+			return idp.AssertionConnection{}, nil, errors.New("the assertion's aud_tenant is no team its issuer's connection maps into")
+		}
+		return connection, []string{audTenant}, nil
 	}
-	switch len(found) {
-	case 1:
-		return found[0], nil
-	case 0:
-		return TrustedIssuer{}, errors.New("no trusted issuer is the assertion's, for its aud_tenant")
-	}
-	return TrustedIssuer{}, errors.New("several trusted issuers are the assertion's; it must name its team in aud_tenant")
+	return idp.AssertionConnection{}, nil, errors.New("no connection trusts the assertion's issuer")
 }
 
 // assertionResource is the MCP endpoint the token is for (RFC 8707): the one

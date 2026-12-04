@@ -710,7 +710,12 @@ the root admin.
     enterprise-managed authorization) once
     `NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS` names Claude's issuer for our
     organization and a platform project team that staff belong to, as
-    `<issuer URL>=<team ID>`; the launcher sets no default. Claude sends the
+    `<issuer URL>=<team ID>`; the launcher sets no default. The build's
+    seeding deploys it as an identity assertion connection of the platform
+    project, which `queryIdps` lists. A team ID that names no active team is
+    logged as an error by the seeding, which then deploys without the
+    connection, so check the seeding's log when Claude's "Test connection"
+    is refused. Claude sends the
     assertion with `aud` `<public base>/oauth` and `resource`
     `<public base>/api/v1/mcp`. A person is signed in by email, only as an
     active member of that team. Removing someone from the team refuses their
