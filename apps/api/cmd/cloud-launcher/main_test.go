@@ -23,6 +23,7 @@ import (
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
@@ -126,6 +127,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_SERVICE_NAME",
+		"NEXTGEN_INSTRUMENTATION_SERVICE_VERSION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS",
@@ -810,6 +812,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"), "no exporter would retry localhost:4318")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
 	})
 	t.Run("a drop of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "ogen.server.duration")
@@ -823,6 +826,24 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE", "none")
 		_, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP")
 		assert.False(t, set)
+	})
+	t.Run("the commit is the version", func(t *testing.T) {
+		buildCommit = func() string { return "0123456789abcdef0123456789abcdef01234567" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp")
+		assert.Equal(t, "0123456789ab", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("a version of its own wins", func(t *testing.T) {
+		buildCommit = func() string { return "0123456789abcdef0123456789abcdef01234567" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", "canary")
+		assert.Equal(t, "canary", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("an unstamped build keeps the release", func(t *testing.T) {
+		buildCommit = func() string { return "unknown" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
 	})
 	t.Run("with", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp")

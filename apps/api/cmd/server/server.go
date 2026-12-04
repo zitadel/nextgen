@@ -219,6 +219,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
+		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
@@ -1357,7 +1358,9 @@ func buildHTTPMux(
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
-	return securityheaders.Middleware(mux), nil
+	// Each request's server span is named after the pattern that takes it,
+	// but for the API's catch-alls, where an operation names it or nothing.
+	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
 }
 
 // platformLoginPath is the path of the Console's sign-in page on the public
