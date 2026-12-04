@@ -304,8 +304,8 @@ type Invoker interface {
 	//
 	// An app may request the release it was built against with the `X-Zitadel-Release` header. A requested
 	// release that is not served gets the deployment the flow would get without it, with the same `201`,
-	// and records a `flow.requested_release_not_served` event. The `X-Zitadel-Release` response header
-	// names the release that serves the flow.
+	// and records a `flow.requested_release_not_served` event. A preview URL always serves its newest
+	// deployment. The `X-Zitadel-Release` response header names the release that serves the flow.
 	//
 	// A request with no `Origin` passes the check, and so does the server's own origin, from which its
 	// console previews a project's login. Both are served the project's newest primary deployment unless
@@ -3996,8 +3996,8 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 //
 // An app may request the release it was built against with the `X-Zitadel-Release` header. A requested
 // release that is not served gets the deployment the flow would get without it, with the same `201`,
-// and records a `flow.requested_release_not_served` event. The `X-Zitadel-Release` response header
-// names the release that serves the flow.
+// and records a `flow.requested_release_not_served` event. A preview URL always serves its newest
+// deployment. The `X-Zitadel-Release` response header names the release that serves the flow.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
 // console previews a project's login. Both are served the project's newest primary deployment unless

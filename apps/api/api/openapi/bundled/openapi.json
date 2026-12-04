@@ -2579,7 +2579,7 @@
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- When the newest deployment's release is revoked, the request answers\n  `409` with `rel.revoked`.\n\nEvery `409` comes from the target and its newest deployment, never from\na requested release.\n\nAn app may request the release it was built against with the\n`X-Zitadel-Release` header. A requested release that is not served gets\nthe deployment the flow would get without it, with the same `201`, and\nrecords a `flow.requested_release_not_served` event. The\n`X-Zitadel-Release` response header names the release that serves the\nflow.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- When the newest deployment's release is revoked, the request answers\n  `409` with `rel.revoked`.\n\nEvery `409` comes from the target and its newest deployment, never from\na requested release.\n\nAn app may request the release it was built against with the\n`X-Zitadel-Release` header. A requested release that is not served gets\nthe deployment the flow would get without it, with the same `201`, and\nrecords a `flow.requested_release_not_served` event. A preview URL always\nserves its newest deployment. The `X-Zitadel-Release` response header\nnames the release that serves the flow.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
         "tags": [
           "Flows"
         ],
@@ -11983,7 +11983,7 @@
                 "examples": {
                   "history": {
                     "summary": "The history, newest first",
-                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n\nThe release the rollback made live retains no earlier\ndeployments (`keep: 0`), so its `retained_deployments` is empty.\nThe release of `dep_01KX5N7C9D2E7F0N9WD3P2E4YM6` and of the\npreview keeps one.\n",
+                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n\nThe release the rollback made live retains no earlier\ndeployments (`keep: 0`), so its `retained_deployments` is empty.\nThe release of `dep_01KX5N7C9D2E7F0N9WD3P2E4YM6` keeps one. A\npreview URL never retains earlier deployments.\n",
                     "value": {
                       "deployments": [
                         {
@@ -12029,17 +12029,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "retained_deployments": [
-                            {
-                              "origin": "https://acme-git-sso-acmeinc.vercel.app",
-                              "deployments": [
-                                {
-                                  "deployment_id": "dep_01KX5M2A0C4D7F0N9WD3P2E4YM8",
-                                  "release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
-                                }
-                              ]
-                            }
-                          ]
+                          "retained_deployments": []
                         },
                         {
                           "id": "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6",
@@ -12159,17 +12149,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "retained_deployments": [
-                            {
-                              "origin": "https://acme-git-sso-acmeinc.vercel.app",
-                              "deployments": [
-                                {
-                                  "deployment_id": "dep_01KX5M2A0C4D7F0N9WD3P2E4YM8",
-                                  "release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
-                                }
-                              ]
-                            }
-                          ]
+                          "retained_deployments": []
                         }
                       ],
                       "next_page_token": null
@@ -24410,7 +24390,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10,
-            "description": "How many earlier deployments each target retains once this release is\ndeployed there: the deployment's `retained_deployments`. `0` cuts\nevery earlier deployment off for good; a later release with a higher\n`keep` does not bring them back. Absent means `0`.\n",
+            "description": "How many earlier deployments each primary origin retains once this\nrelease is deployed there (a preview URL retains none): the deployment's `retained_deployments`. `0` cuts\nevery earlier deployment off for good; a later release with a higher\n`keep` does not bring them back. Absent means `0`.\n",
             "example": 2
           }
         }
@@ -26943,7 +26923,7 @@
       "retained-deployments-target": {
         "title": "RetainedDeploymentsTarget",
         "type": "object",
-        "description": "The earlier deployments one target retains for flow starts that request their release.",
+        "description": "The earlier deployments one primary origin retains for flow starts that request their release.",
         "required": [
           "origin",
           "deployments"
@@ -26966,7 +26946,7 @@
       "retained-deployments": {
         "title": "RetainedDeployments",
         "type": "array",
-        "description": "The earlier deployments whose release a flow start may still request with\nthe `X-Zitadel-Release` header on `createFlow` (`POST /flows`) while this\ndeployment is the newest on its target. One entry per target that retains\nany, in the order of `targets`; empty when the release retains none.\n\nEach target retains up to `keep` of the release's release retention\nsettings, taken newest first from the deployment it replaced there and\nthat deployment's own retained deployments. A release that keeps `0`\ntherefore cuts every earlier deployment off for good.\n",
+        "description": "The earlier deployments whose release a flow start may still request with\nthe `X-Zitadel-Release` header on `createFlow` (`POST /flows`) while this\ndeployment is the newest on its target. One entry per primary origin that\nretains any, in the order of `targets`; empty when the release retains\nnone. A preview URL never retains earlier deployments, so it has no\nentry.\n\nEach primary origin retains up to `keep` of the release's release retention\nsettings, taken newest first from the deployment it replaced there and\nthat deployment's own retained deployments. A release that keeps `0`\ntherefore cuts every earlier deployment off for good.\n",
         "maxItems": 50,
         "items": {
           "$ref": "#/components/schemas/retained-deployments-target"
@@ -43048,7 +43028,7 @@
         "name": "X-Zitadel-Release",
         "in": "header",
         "required": false,
-        "description": "The release the app requests: the one it was built against. Send the\nrelease id that `zitadel deploy` or `zitadel preview` printed, unchanged,\nand treat it as opaque. Only a release id, `rel_` followed by letters,\ndigits, `_` or `-`, can be served.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a requested release. The requested release serves when it\nis that deployment's release or the release of one of that deployment's\nretained deployments, and it is not revoked. Any other requested release,\na revoked one included, is served the newest deployment, as if the\nrequest named none, and never fails the request. A flow that answers an\nauthorization request (`auth_request_id`) ignores the header: it stays on\nthe deployment the authorization request started on.\n",
+        "description": "The release the app requests: the one it was built against. Send the\nrelease id that `zitadel deploy` printed, unchanged, and treat it as\nopaque. Only a release id, `rel_` followed by letters, digits, `_` or `-`,\ncan be served.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a requested release. The requested release serves when it\nis that deployment's release or the release of one of that deployment's\nretained deployments, and it is not revoked. Only primary origins retain\ndeployments: a preview URL always serves its newest deployment. Any other\nrequested release, a revoked one included, is served the newest\ndeployment, as if the request named none, and never fails the request. A\nflow that answers an authorization request (`auth_request_id`) ignores the\nheader: it stays on the deployment the authorization request started on.\n",
         "schema": {
           "type": "string",
           "example": "rel_01KB3F7Y4Q2M8XVN"

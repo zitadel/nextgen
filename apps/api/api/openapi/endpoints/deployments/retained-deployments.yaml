@@ -3,10 +3,12 @@ type: array
 description: |
   The earlier deployments whose release a flow start may still request with
   the `X-Zitadel-Release` header on `createFlow` (`POST /flows`) while this
-  deployment is the newest on its target. One entry per target that retains
-  any, in the order of `targets`; empty when the release retains none.
+  deployment is the newest on its target. One entry per primary origin that
+  retains any, in the order of `targets`; empty when the release retains
+  none. A preview URL never retains earlier deployments, so it has no
+  entry.
 
-  Each target retains up to `keep` of the release's release retention
+  Each primary origin retains up to `keep` of the release's release retention
   settings, taken newest first from the deployment it replaced there and
   that deployment's own retained deployments. A release that keeps `0`
   therefore cuts every earlier deployment off for good.
