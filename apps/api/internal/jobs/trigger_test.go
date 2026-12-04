@@ -93,6 +93,33 @@ func TestTrigger_DrainsDueWork(t *testing.T) {
 	assert.Len(t, store.snapshotCompletes(), 1)
 }
 
+func TestTrigger_OutcomeWriteErrorWhileDrainLiveIsHard(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID:     "job_hard",
+		Name:   "probe.hard",
+		RunAt:  time.Now().UTC().Add(-time.Second),
+		Status: domain.JobStatusPending,
+	})
+	store.completeErr = context.DeadlineExceeded
+
+	cfg := jobs.DefaultConfig()
+	cfg.TriggerSecret = testTriggerSecret
+	eng := jobs.New(store, cfg)
+	require.NoError(t, eng.RegisterWorker("w", "probe.hard", func(context.Context, jobs.Work) error {
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	h := eng.Trigger()
+	require.NotNil(t, h)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, jobs.TriggerPath, nil)
+	req.Header.Set("Authorization", "Bearer "+testTriggerSecret)
+	h.ServeHTTP(rec, req)
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
 func TestTrigger_StopsAtDeadline(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()

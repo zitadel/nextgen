@@ -69,10 +69,16 @@ func (e *Engine) Trigger() http.Handler {
 		defer cancel()
 
 		ran, err := e.drain(ctx)
-		if err != nil && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
-			errlog.LogFault(r.Context(), err)
-			http.Error(w, "jobs: drain failed", http.StatusInternalServerError)
-			return
+		// Soft-succeed only when the drain deadline/cancel ended the wake.
+		// An outcome-write timeout while drain ctx is still live is a hard error.
+		if err != nil {
+			drainDone := ctx.Err() != nil
+			soft := drainDone && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled))
+			if !soft {
+				errlog.LogFault(r.Context(), err)
+				http.Error(w, "jobs: drain failed", http.StatusInternalServerError)
+				return
+			}
 		}
 		zlog.Info(ctx, "jobs: drained due work", slog.Int("ran", ran))
 		w.Header().Set("Content-Type", "application/json")

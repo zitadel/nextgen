@@ -224,7 +224,7 @@ func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
 		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
 	require.NoError(t, err)
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, handlers)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil, handlers)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
