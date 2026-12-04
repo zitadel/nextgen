@@ -148,5 +148,5 @@ properties:
   pinning:
     $ref: ../../../components/pinning/pinning-settings.yaml
     description: |
-      The release's pinning settings, from `.zitadel/pinning/pinning.json`.
+      The release's pinning settings, from `.zitadel/releases/pinning.json`.
       Omit it to keep none.

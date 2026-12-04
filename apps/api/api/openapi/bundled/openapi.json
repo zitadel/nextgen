@@ -24399,7 +24399,7 @@
       "pinning-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/pinning.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {
@@ -24485,7 +24485,7 @@
           },
           "pinning": {
             "$ref": "#/components/schemas/pinning-settings",
-            "description": "The release's pinning settings, from `.zitadel/pinning/pinning.json`.\nOmit it to keep none.\n"
+            "description": "The release's pinning settings, from `.zitadel/releases/pinning.json`.\nOmit it to keep none.\n"
           }
         }
       },
