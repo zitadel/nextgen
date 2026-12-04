@@ -63,7 +63,7 @@ type crdbProbeResult struct {
 	// FollowerReads shows, per home region, whether a token read there
 	// takes the follower read path and the regions EXPLAIN ANALYZE names.
 	FollowerReads map[string]crdbProbeFollowerRead `json:"follower_reads,omitempty"`
-	Errors         []string                          `json:"errors,omitempty"`
+	Errors        []string                         `json:"errors,omitempty"`
 }
 
 type crdbProbeFollowerRead struct {
