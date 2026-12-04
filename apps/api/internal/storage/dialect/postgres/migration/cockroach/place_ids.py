@@ -4,10 +4,10 @@ Writes one SQL script that creates the whole schema in a single transaction:
 
   - Per-user tables are REGIONAL BY ROW AS home_region. home_region is a
     computed column: the region code that idgen puts into every generated ID
-    (idgen.ULID.SetRegion), read from the column that names the row's owner.
-    Because that column is in the primary key, or is what the row is looked
-    up by, CockroachDB knows the region from the key: a lookup goes to one
-    region, and an insert checks the primary key in that region alone.
+    (idgen.ULID.SetRegion), read from the row's project_id. project_id leads
+    every primary key and every lookup, so CockroachDB knows the region from
+    the key: a lookup goes to one region, and an insert checks its primary
+    key, unique indexes and foreign keys in that region alone.
   - Configuration tables are GLOBAL: read locally everywhere, slow to write.
   - unique_attribute_claims is GLOBAL and holds every unique attribute value,
     hashed, with its user. Its primary key enforces uniqueness, so the
@@ -31,24 +31,23 @@ with placeholders for the region names that the migration fills in:
 import re
 import sys
 
-# The column each per-user table takes its region from.
-SOURCE = {
-    'auth_attempts': 'id', 'auth_requests': 'id',
-    # A check starts under its auth attempt and moves to the session it
-    # proves; both are joined and looked up by that parent.
-    'checks': 'COALESCE(session_id, auth_attempt_id, id)',
-    'claim_challenges': 'id', 'consents': 'user_id', 'events': 'id',
-    'idp_identity_links': 'user_id', 'invitations': 'id',
-    'refresh_grants': 'id', 'search_entries': 'resource_key',
-    'sessions': 'id', 'signup_challenges': 'flow_id',
-    'signup_limits': 'flow_id', 'team_memberships': 'user_id',
-    'tokens': 'token_id', 'user_agents': 'id', 'user_attributes': 'user_id',
-    'user_passkeys': 'user_id', 'user_passwords': 'user_id',
-    'user_recovery_codes': 'user_id', 'user_totp': 'user_id', 'users': 'id',
-    # An assignment is read by its principal on every authorization check.
-    'authz_assignments': 'principal_id', 'authz_membership_edges': 'member_id',
-    'resource_scope_index': 'resource_id',
-}
+# The column each regional table takes its region from. A row lives in its
+# project's region (region.Place mints every id there), and project_id leads
+# every primary key and every lookup, so CockroachDB derives the region from
+# the project alone: unique checks, foreign key checks and cascades, and
+# lookups by any secondary column stay in one region.
+SOURCE = {t: 'project_id' for t in (
+    'auth_attempts', 'auth_requests', 'checks', 'claim_challenges',
+    'consents', 'events',
+    'idp_identity_links', 'invitations', 'refresh_grants', 'search_entries',
+    'sessions', 'signup_challenges', 'signup_limits', 'team_memberships',
+    'tokens', 'user_agents', 'user_attributes', 'user_passkeys',
+    'user_passwords', 'user_recovery_codes', 'user_totp', 'users',
+    'authz_assignments', 'authz_membership_edges',
+)}
+# A resource scope entry is what finds a resource's project, so it is found
+# by the resource's id alone.
+SOURCE['resource_scope_index'] = 'resource_id'
 
 CLAIMS = '''CREATE TABLE zitadel_nextgen.unique_attribute_claims (
     project_id text NOT NULL,

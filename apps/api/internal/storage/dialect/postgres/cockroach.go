@@ -126,15 +126,6 @@ func pick(postgres, cockroachStmt string) string {
 	return postgres
 }
 
-// pickRegional returns the variant of a statement for the regional
-// CockroachDB schema (place_ids.py), which [uniqueClaimsTable] marks.
-func pickRegional(postgres, regionalStmt string) string {
-	if uniqueClaims.Load() {
-		return regionalStmt
-	}
-	return postgres
-}
-
 // cockroachMaxAttempts bounds how often a transaction is re-run after a
 // serialization failure.
 const cockroachMaxAttempts = 10
@@ -297,13 +288,12 @@ func CockroachPlacement(ctx context.Context, p database.Pool) []string {
 }
 
 // projectHomeConjunct returns, on the regional schema, the predicate that
-// keeps a read of a project's rows to the project's region, for a table whose
-// rows are homed with their project (their ids are minted by
-// [ensureProjectID] or region.Place: events, sessions, tokens, users). Every
-// such table is REGIONAL BY ROW on a home_region computed from the row's id,
-// which a filter on project_id says nothing about, so without it a list
-// searches every region, the farthest included. qualifier names the table's alias, "" for none. It
-// returns nothing when filter does not name one project.
+// keeps a read of a project's rows to the project's region. Every regional
+// table computes home_region from project_id, so CockroachDB derives the
+// region from a project_id equality by itself; naming it as well keeps the
+// plan to one region when the filter's shape hides that equality.
+// qualifier names the table's alias, "" for none. It returns nothing when
+// filter does not name one project.
 func projectHomeConjunct[F ~uint8](filter database.Filter[F], projectField F, qualifier string) []string {
 	if !uniqueClaims.Load() || filter == nil {
 		return nil

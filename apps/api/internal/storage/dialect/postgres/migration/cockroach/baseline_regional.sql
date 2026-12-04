@@ -111,7 +111,7 @@ CREATE TABLE zitadel_nextgen.auth_attempts (
     correlation_id text,
     CONSTRAINT auth_attempts_id_check CHECK ((id <> ''::text)),
     CONSTRAINT auth_attempts_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.auth_requests (
     project_id text NOT NULL,
@@ -138,7 +138,7 @@ CREATE TABLE zitadel_nextgen.auth_requests (
     login_hint text,
     CONSTRAINT auth_requests_id_check CHECK ((id <> ''::text)),
     CONSTRAINT auth_requests_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.authz_assignments (
     id text NOT NULL,
@@ -167,7 +167,7 @@ CREATE TABLE zitadel_nextgen.authz_assignments (
     CONSTRAINT authz_assignments_relation_check CHECK ((relation <> ''::text)),
     CONSTRAINT authz_assignments_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['project'::text, 'team'::text, 'resource'::text]))),
     CONSTRAINT authz_assignments_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(principal_id, length(principal_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.authz_bundle_members (
     catalog_id text NOT NULL,
@@ -218,7 +218,7 @@ CREATE TABLE zitadel_nextgen.authz_membership_edges (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT authz_membership_edges_check CHECK (((member_type = 'user'::text) AND (set_type = 'team'::text))),
     CONSTRAINT authz_membership_edges_pkey PRIMARY KEY (project_id, set_type, set_id, member_type, member_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(member_id, length(member_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.authz_relation_closure (
     catalog_id text NOT NULL,
@@ -278,7 +278,7 @@ CREATE TABLE zitadel_nextgen.checks (
     CONSTRAINT checks_id_check CHECK ((id <> ''::text)),
     CONSTRAINT checks_type_check CHECK ((type > 0)),
     CONSTRAINT checks_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(COALESCE(session_id, auth_attempt_id, id), length(COALESCE(session_id, auth_attempt_id, id)) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.claim_challenges (
     id text NOT NULL,
@@ -291,7 +291,7 @@ CREATE TABLE zitadel_nextgen.claim_challenges (
     CONSTRAINT claim_challenges_id_check CHECK ((id <> ''::text)),
     CONSTRAINT claim_challenges_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'completed'::text]))),
     CONSTRAINT claim_challenges_pkey PRIMARY KEY (id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.consents (
     project_id text NOT NULL,
@@ -309,7 +309,7 @@ CREATE TABLE zitadel_nextgen.consents (
     CONSTRAINT consents_client_id_check CHECK ((client_id <> ''::text)),
     CONSTRAINT consents_id_check CHECK ((id <> ''::text)),
     CONSTRAINT consents_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.deployment_origins (
     project_id text NOT NULL,
@@ -405,7 +405,7 @@ CREATE TABLE zitadel_nextgen.events (
     correlation_id text,
     CONSTRAINT events_id_check CHECK ((id <> ''::text)),
     CONSTRAINT events_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.flow_definitions (
     project_id text NOT NULL,
@@ -457,7 +457,7 @@ CREATE TABLE zitadel_nextgen.idp_identity_links (
     CONSTRAINT idp_identity_links_id_check CHECK ((id <> ''::text)),
     CONSTRAINT idp_identity_links_subject_check CHECK ((subject <> ''::text)),
     CONSTRAINT idp_identity_links_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.invitations (
     project_id text NOT NULL,
@@ -482,7 +482,7 @@ CREATE TABLE zitadel_nextgen.invitations (
     CONSTRAINT invitations_token_hash_check CHECK ((length(token_hash) = 64)),
     CONSTRAINT invitations_type_check CHECK ((type = 'project_member'::text)),
     CONSTRAINT invitations_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.json_schemas (
     project_id text NOT NULL,
@@ -561,7 +561,7 @@ CREATE TABLE zitadel_nextgen.refresh_grants (
     CONSTRAINT refresh_grants_id_check CHECK ((id <> ''::text)),
     CONSTRAINT refresh_grants_token_id_check CHECK ((token_id <> ''::text)),
     CONSTRAINT refresh_grants_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.releases (
     project_id text NOT NULL,
@@ -603,7 +603,7 @@ CREATE TABLE zitadel_nextgen.search_entries (
     CONSTRAINT search_entries_resource_kind_check CHECK ((resource_kind <> ''::text)),
     CONSTRAINT search_entries_search_text_check CHECK ((search_text <> ''::text)),
     CONSTRAINT search_entries_pkey PRIMARY KEY (project_id, resource_kind, search_text, resource_key),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(resource_key, length(resource_key) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.sessions (
     project_id text NOT NULL,
@@ -617,7 +617,7 @@ CREATE TABLE zitadel_nextgen.sessions (
     user_agent_id text,
     CONSTRAINT sessions_id_check CHECK ((id <> ''::text)),
     CONSTRAINT sessions_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.signing_keys (
     project_id text NOT NULL,
@@ -644,7 +644,7 @@ CREATE TABLE zitadel_nextgen.signup_challenges (
     payload text NOT NULL,
     public text NOT NULL,
     CONSTRAINT signup_challenges_pkey PRIMARY KEY (project_id, flow_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(flow_id, length(flow_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.signup_limits (
     project_id text NOT NULL,
@@ -653,7 +653,7 @@ CREATE TABLE zitadel_nextgen.signup_limits (
     issued bigint NOT NULL,
     verified bigint NOT NULL,
     CONSTRAINT signup_limits_pkey PRIMARY KEY (project_id, flow_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(flow_id, length(flow_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.team_memberships (
     project_id text NOT NULL,
@@ -664,7 +664,7 @@ CREATE TABLE zitadel_nextgen.team_memberships (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT team_memberships_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'inactive'::text, 'removed'::text]))),
     CONSTRAINT team_memberships_pkey PRIMARY KEY (project_id, team_id, user_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.teams (
     project_id text NOT NULL,
@@ -695,7 +695,7 @@ CREATE TABLE zitadel_nextgen.tokens (
     CONSTRAINT chk_tokens_type_identifiers CHECK ((((token_type = 'session_token'::zitadel_nextgen.token_types) AND (session_id IS NOT NULL) AND (oidc_session_id IS NULL) AND (saml_session_id IS NULL)) OR ((token_type = 'oidc_access_token'::zitadel_nextgen.token_types) AND (oidc_session_id IS NOT NULL) AND (session_id IS NULL) AND (saml_session_id IS NULL)) OR ((token_type = 'saml_assertion'::zitadel_nextgen.token_types) AND (saml_session_id IS NOT NULL) AND (session_id IS NULL) AND (oidc_session_id IS NULL)) OR ((token_type = 'personal_access_token'::zitadel_nextgen.token_types) AND (session_id IS NULL) AND (oidc_session_id IS NULL) AND (saml_session_id IS NULL)) OR ((token_type = ANY (ARRAY['project_token'::zitadel_nextgen.token_types, 'project_preview'::zitadel_nextgen.token_types])) AND (user_id IS NULL) AND (session_id IS NULL) AND (oidc_session_id IS NULL) AND (saml_session_id IS NULL)))),
     CONSTRAINT tokens_token_id_check CHECK ((token_id <> ''::text)),
     CONSTRAINT tokens_pkey PRIMARY KEY (project_id, token_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(token_id, length(token_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_agents (
     project_id text NOT NULL,
@@ -705,7 +705,7 @@ CREATE TABLE zitadel_nextgen.user_agents (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT user_agents_id_check CHECK ((id <> ''::text)),
     CONSTRAINT user_agents_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_attributes (
     project_id text CONSTRAINT user_attributes_project_id_not_null1 NOT NULL,
@@ -719,7 +719,7 @@ CREATE TABLE zitadel_nextgen.user_attributes (
     CONSTRAINT user_attributes_unique_team_id_check CHECK (((value_hash IS NULL) OR (unique_team_id IS NOT NULL))),
     CONSTRAINT user_attributes_value_check1 CHECK ((jsonb_typeof(value) <> 'null'::text)),
     CONSTRAINT user_attributes_pkey PRIMARY KEY (project_id, user_id, key),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_passkeys (
     project_id text NOT NULL,
@@ -742,7 +742,7 @@ CREATE TABLE zitadel_nextgen.user_passkeys (
     CONSTRAINT user_passkeys_id_check CHECK ((id <> ''::text)),
     CONSTRAINT user_passkeys_sign_count_check CHECK ((sign_count >= 0)),
     CONSTRAINT user_passkeys_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_passwords (
     project_id text NOT NULL,
@@ -753,7 +753,7 @@ CREATE TABLE zitadel_nextgen.user_passwords (
     CONSTRAINT user_passwords_encoded_hash_check CHECK ((encoded_hash <> ''::text)),
     CONSTRAINT user_passwords_id_check CHECK ((id <> ''::text)),
     CONSTRAINT user_passwords_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_recovery_codes (
     project_id text NOT NULL,
@@ -768,7 +768,7 @@ CREATE TABLE zitadel_nextgen.user_recovery_codes (
     CONSTRAINT user_recovery_codes_id_check CHECK ((id <> ''::text)),
     CONSTRAINT user_recovery_codes_recovery_codes_check CHECK ((cardinality(recovery_codes) > 0)),
     CONSTRAINT user_recovery_codes_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.user_totp (
     project_id text NOT NULL,
@@ -783,7 +783,7 @@ CREATE TABLE zitadel_nextgen.user_totp (
     CONSTRAINT user_totp_failed_attempts_check CHECK ((failed_attempts >= 0)),
     CONSTRAINT user_totp_id_check CHECK ((id <> ''::text)),
     CONSTRAINT user_totp_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(user_id, length(user_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.users (
     project_id text CONSTRAINT users_project_id_not_null1 NOT NULL,
@@ -796,7 +796,7 @@ CREATE TABLE zitadel_nextgen.users (
     CONSTRAINT users_id_check1 CHECK ((id <> ''::text)),
     CONSTRAINT users_status_check1 CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'deactivated'::text, 'pending_purge'::text]))),
     CONSTRAINT users_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(id, length(id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'N' THEN '@N@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.variable_sets (
     project_id text NOT NULL,
