@@ -17,8 +17,10 @@ type Handler interface {
 	// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 	// their own invitation. Every unknown or finished token answers the same opaque `404`.
 	//
-	// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-	// that scheme's CSRF rules.
+	// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+	// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+	// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+	// person and is never taken.
 	//
 	// POST /invitations/accept
 	AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (AcceptInvitationRes, error)
@@ -382,12 +384,21 @@ type Handler interface {
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
 	// returns.
 	//
-	// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-	// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
-	// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-	// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-	// to `false` and uploads its own from `.zitadel/`.
+	// With a person's token, an access token issued for them or one of their personal access tokens, the
+	// project is owned from the start by the person's personal team in the platform project, as a claim
+	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+	// without an active personal team is refused, with `claim.no_personal_team` or
+	// `claim.personal_team_not_active`.
+	//
+	// Without a credential, the project has no owning team until someone claims it; see
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+	// credential here: a secret names no person whose team could own the project.
+	//
+	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+	// from `.zitadel/`.
 	//
 	// POST /projects
 	CreateProject(ctx context.Context, req *CreateProjectRequest) (CreateProjectRes, error)
@@ -1539,9 +1550,10 @@ type Handler interface {
 	// with access can neither accept nor decline the invitation.
 	//
 	// Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-	// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-	// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-	// still do).
+	// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+	// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+	// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+	// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 	//
 	// POST /invitations/lookup
 	LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (LookupInvitationRes, error)
@@ -1780,8 +1792,10 @@ type Handler interface {
 	// Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 	// administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 	// invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-	// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
+	// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+	// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+	// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+	// way. A project secret names no person and is never taken.
 	//
 	// POST /invitations/reject
 	RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (RejectInvitationRes, error)
@@ -1815,9 +1829,11 @@ type Handler interface {
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 	//
-	// The client is asked for consent again at its next sign-in. An access token it already holds stays
-	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-	// personal access token the user created through the client.
+	// The client is asked for consent again at its next sign-in. An access token the client was issued
+	// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+	// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+	// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+	// once.
 	//
 	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -1825,6 +1841,24 @@ type Handler interface {
 	//
 	// DELETE /users/me/consents/{consent_id}
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
+	// RevokeMyConsents implements revokeMyConsents operation.
+	//
+	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+	// token any client holds for the user, including the project's own clients that never asked for
+	// consent, and every authorization code not redeemed yet.
+	//
+	// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+	// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+	// An access token issued with a refresh token is refused from its next call; one issued without stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+	// personal access tokens.
+	//
+	// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+	// a token issued to a client does not.
+	//
+	// DELETE /users/me/consents
+	RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error)
 	// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
 	//
 	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
@@ -1890,6 +1924,34 @@ type Handler interface {
 	//
 	// DELETE /sessions/{session_id}
 	RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error)
+	// RevokeUserConsents implements revokeUserConsents operation.
+	//
+	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
+	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
+	// holds for them, including the project's own clients that never asked for consent, and every
+	// authorization code not redeemed yet.
+	//
+	// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
+	// all, so this is how an administrator stops an agent or app connected to an account they fear is
+	// compromised, without deactivating the user or setting their password. An access token issued with a
+	// refresh token is refused from its next call; one issued without stays valid until it expires, within
+	// minutes. The user's sessions and personal access tokens are not touched.
+	//
+	// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+	// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+	// deleted).
+	//
+	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
+	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
+	// every other project, at least each role the user holds there, and be a platform operator when the
+	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
+	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
+	// (reason `operators_only`).
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /users/{user_id}/consents
+	RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error)
 	// RollbackDeployment implements rollbackDeployment operation.
 	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
@@ -2064,6 +2126,9 @@ type Handler interface {
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
 	//
+	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+	// scope, which no other operation takes.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /users/{user_id}/password
@@ -2160,6 +2225,9 @@ type Handler interface {
 	// the user's schema before commit. Concurrent writes are last-write-wins.
 	//
 	// With `project_id`, the user is updated only when the session belongs to that project.
+	//
+	// A token issued for the person, or one of their personal access tokens, updates them as their session
+	// does, with the `user.write` scope.
 	//
 	// PATCH /users/me
 	UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)

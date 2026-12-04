@@ -23,10 +23,12 @@ const maxClientIDLength = 255
 // UUID, 40 characters.
 const maxDeploymentIDLength = 64
 
-// RefreshStore reads and renews the refresh tokens of a project's grants.
+// RefreshStore reads, renews and revokes the refresh tokens of a project's
+// grants.
 type RefreshStore interface {
 	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
 	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
+	Revoke(ctx context.Context, token *domain.RefreshToken) error
 }
 
 // VerifyClient finds the client of a token request and authenticates it: a
@@ -38,7 +40,8 @@ type RefreshStore interface {
 func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCredentials]) (_ op.Client, err error) {
 	// The library authenticates the client of every endpoint it serves with
 	// one; the others are not served yet and answer as before.
-	if !strings.HasSuffix(r.URL.Path, TokenPath) {
+	revoking := strings.HasSuffix(r.URL.Path, RevokePath)
+	if !revoking && !strings.HasSuffix(r.URL.Path, TokenPath) {
 		return s.UnimplementedServer.VerifyClient(ctx, r)
 	}
 	defer func() { keepError(ctx, err) }()
@@ -81,7 +84,21 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		deploymentID string
 		refreshing   *domain.RefreshToken
 	)
-	switch oidc.GrantType(r.Form.Get("grant_type")) {
+	grantType := oidc.GrantType(r.Form.Get("grant_type"))
+	if revoking {
+		// A revocation names no grant type. Its token names the deployment
+		// as a refresh's does. A token that is no refresh token of the
+		// project revokes nothing, and the client still authenticates for
+		// it (RFC 7009 §2.1), through the deployment that serves the
+		// request's issuer now: otherwise the answer would tell anyone
+		// without credentials whether a token is live.
+		refreshing, deploymentID, err = s.revokedDeployment(ctx, projectID, platform, r.Form.Get("token"))
+		if err != nil {
+			return nil, err
+		}
+		grantType = ""
+	}
+	switch grantType {
 	case oidc.GrantTypeCode:
 		// The code names the deployment that served its authorization
 		// request (domain.NewAuthCode). Text no dialect stores, or longer
@@ -212,6 +229,73 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 			WithParent(errors.New("the authorization server is off at the grant's issuer"))
 	}
 	return token, settings.DeploymentID, nil
+}
+
+// revokedDeployment opens the token of a revocation and finds the deployment
+// that serves its client, as refreshDeployment does for a refresh. Text that
+// is no refresh token of the project is no token and no error: RFC 7009
+// §2.2 answers it as revoked, and the client authenticates through the
+// deployment requestDeployment finds. An issuer whose
+// authorization server is off by now still lets the client revoke: the
+// client is then looked up with no deployment, which finds a registered
+// client or one with a document, and refuses a declared one.
+func (s opServer) revokedDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
+	if sealed == "" || s.refreshTokens == nil {
+		deploymentID, err := s.requestDeployment(ctx, projectID)
+		return nil, deploymentID, err
+	}
+	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
+	if errors.Is(err, domain.ErrRefreshTokenInvalid()) {
+		deploymentID, err := s.requestDeployment(ctx, projectID)
+		return nil, deploymentID, err
+	}
+	if err != nil {
+		return nil, "", refreshError(err)
+	}
+	issuerURL, err := url.Parse(token.Issuer)
+	if err != nil {
+		return nil, "", oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
+	}
+	deploymentID, err := s.issuerDeployment(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	return token, deploymentID, err
+}
+
+// requestDeployment is the deployment a client authenticates through when
+// its revocation names none: the one that serves the request's own issuer,
+// as a request through an app's SDK proxy has. A request to the back channel
+// itself, under the server's own base, has no issuer of a customer project,
+// and its client authenticates through the project's newest primary
+// deployment, where a declared client's secret is a variable. None when its
+// authorization server is off.
+func (s opServer) requestDeployment(ctx context.Context, projectID string) (string, error) {
+	if issuer, ok := IssuerFromContext(ctx); ok {
+		return s.issuerDeployment(ctx, issuer)
+	}
+	primary, ok := s.settings.(PrimarySettings)
+	if !ok {
+		return "", nil
+	}
+	return deploymentOf(primary.Primary(ctx, projectID))
+}
+
+// issuerDeployment is the deployment that serves issuer's OAuth settings,
+// none when its authorization server is off.
+func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, error) {
+	return deploymentOf(s.settings.Get(ctx, issuer))
+}
+
+// deploymentOf is the deployment settings name, none when their
+// authorization server is off, or the answer to the error reading them.
+func deploymentOf(settings Settings, err error) (string, error) {
+	switch {
+	case errors.Is(err, domain.ErrUnavailable()):
+		return "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	case err != nil:
+		return "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	case !settings.Enabled:
+		return "", nil
+	}
+	return settings.DeploymentID, nil
 }
 
 // resourceFor is the resource a token request names as the issuer reads it:

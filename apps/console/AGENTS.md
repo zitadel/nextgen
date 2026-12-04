@@ -19,9 +19,9 @@ one, update the ADR in the same change.
   guard and the shell. The session cookie is the operator's credential for the
   management calls too: what a person can do is what their grants allow.
 - [0004 Deployment modes](docs/adrs/0004-console-deployment-modes.md):
-  - Keep the fallback to the pinned or first-created project
-    (`platform.project_id`) until the seed transport ships, or self-hosters
-    are stranded.
+  - Keep the fallback to the first-created project until the seed transport
+    ships, or self-hosters are stranded. `platform.project_id` names only the
+    reserved platform project.
   - Render portal surfaces from effective permissions, never from
     membership, build-time flags or a console-only feature list.
   - An unreadable runtime document is an error, not a mode: keep it apart

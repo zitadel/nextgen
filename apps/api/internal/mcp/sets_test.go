@@ -74,8 +74,8 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		t.Parallel()
 		assert.ElementsMatch(t, []string{
 			"createUser", "queryUsers", "getUser", "updateUser", "deleteUser", "listUserIdentityLinks",
-			"listUserPasskeys", "getUserPasswordState", "setUserPassword", "listUserTeams", "search",
-			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
+			"listUserPasskeys", "getUserPasswordState", "setUserPassword", "revokeUserConsents", "listUserTeams", "search",
+			"getMyUser", "updateMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
 			"createMyPersonalAccessToken", "listMyPersonalAccessTokens", "revokeMyPersonalAccessToken",
 			"listMySessions", "listMyConsents",
 		}, names(t, "/x/users,search"))
