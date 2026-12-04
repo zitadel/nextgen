@@ -111,15 +111,11 @@ Generate 32 random bytes as a symmetric JSON Web Key with your own tooling and h
 secrets:
 
 ```sh
-# umask 077 in a subshell: the file is created owner-only (0600), never
-# readable by other local users, not even for a moment; set -C refuses to
-# overwrite an existing file, which would keep that file's permissions.
-(umask 077 && set -C && node -e 'console.log(JSON.stringify({kty: "oct", alg: "A256KW", use: "enc",
-  k: require("node:crypto").randomBytes(32).toString("base64url")}))' > master-key-2026-12.jwk)
-
-# or, without Node:
-(umask 077 && set -C && printf '{"kty":"oct","alg":"A256KW","use":"enc","k":"%s"}\n' \
-  "$(openssl rand 32 | basenc --base64url | tr -d '=\n')" > master-key-2026-12.jwk)
+# Creates the file owner-only (0600) in the same call, also where the directory
+# carries a default ACL, and refuses to overwrite an existing file ("wx").
+node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({kty: "oct", alg: "A256KW",
+  use: "enc", k: require("node:crypto").randomBytes(32).toString("base64url")}) + "\n",
+  {flag: "wx", mode: 0o600})' master-key-2026-12.jwk
 ```
 
 Accepted input formats (`internal/crypto.ParseMasterKey`):
@@ -324,7 +320,9 @@ rotation the server does not do yet.
 
 On a local data directory that the generator filled before this change, `master-keys/master-key.pem` keeps working as
 it is: the server adopts every file in the directory and only generates a key when it is empty. Configure an AES key as
-above to rotate it, or start the local database over.
+above to rotate it, or start the local database over. Because the server adopts every file there, step 4 means moving
+`master-key.pem` out of `master-keys/` (to the offline storage of step 5) and restarting, not just editing the
+configuration.
 
 For the hosted cloud, `apps/cloud/setup-secrets.sh --force <environment>` mints an AES key and sets the RSA key as the
 previous one (runbook, "Rotating the master key").
