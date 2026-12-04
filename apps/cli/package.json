@@ -128,7 +128,7 @@
         "description": "View and test policies."
       },
       "application": {
-        "description": "View applications."
+        "description": "Create and view applications."
       },
       "env": {
         "description": "Show and bind environments."

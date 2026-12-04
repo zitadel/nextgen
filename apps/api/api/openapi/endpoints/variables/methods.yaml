@@ -31,6 +31,7 @@ get:
 patch:
   operationId: setVariables
   x-zitadel-cli: variable set
+  x-zitadel-takes-secret: true
   summary: Set a project's variables
   description: |
     Sets, replaces and removes the project's variables for the requested

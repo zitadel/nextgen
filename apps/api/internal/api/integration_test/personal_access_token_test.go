@@ -248,10 +248,10 @@ func TestPersonalAccessTokenCreation(t *testing.T) {
 
 	t.Run("a scope no person's token can use is refused", func(t *testing.T) {
 		t.Parallel()
-		status, body := consoleCall(t, cookie, http.MethodPost, personalAccessTokens, patBody("secrets", "user.read", "variable.write"))
+		status, body := consoleCall(t, cookie, http.MethodPost, personalAccessTokens, patBody("unusable", "user.read", "flow_definition.delete"))
 		require.Equal(t, http.StatusBadRequest, status, body)
 		assert.Equal(t, "tkn.pat_invalid", errorCode([]byte(body)))
-		assert.Contains(t, body, "variable.write")
+		assert.Contains(t, body, "flow_definition.delete")
 	})
 
 	t.Run("an expiry more than 90 days away is refused", func(t *testing.T) {

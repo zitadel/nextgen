@@ -3,6 +3,7 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -519,12 +520,58 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)
 		}
 	}
+}
+
+// A tool's arguments are its operation's, read from the spec: a field the
+// spec adds to createProject's body, as CockroachDB deployments add
+// home_region, is an argument of its tool with no change here. The tool's
+// body lists exactly the properties the document's request schema declares.
+func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
+	t.Parallel()
+	var doc struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]any `json:"properties"`
+				Required   []string       `json:"required"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	var declared struct {
+		RequestBody struct {
+			Content map[string]struct {
+				Schema struct {
+					Ref string `json:"$ref"`
+				} `json:"schema"`
+			} `json:"content"`
+		} `json:"requestBody"`
+	}
+	require.NoError(t, json.Unmarshal(doc.Paths["/projects"]["post"], &declared))
+	name := strings.TrimPrefix(declared.RequestBody.Content["application/json"].Schema.Ref, schemaRefPrefix)
+	spec, ok := doc.Components.Schemas[name]
+	require.True(t, ok, "createProject's body is the component %q", name)
+	require.NotEmpty(t, spec.Properties)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "createProject")
+	require.True(t, op.offered(), "createProject is a tool: a person's token may call it")
+	require.Equal(t, []string{"project.write"}, op.scopes)
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	body := schema["properties"].(map[string]any)[bodyArgument].(map[string]any)
+	defs := schema["$defs"].(map[string]any)
+	resolved := defs[strings.TrimPrefix(body["$ref"].(string), defsRefPrefix)].(map[string]any)
+	properties := resolved["properties"].(map[string]any)
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(spec.Properties)), slices.Collect(maps.Keys(properties)))
+	assert.ElementsMatch(t, spec.Required, resolved["required"])
+	assert.Contains(t, schema["required"], bodyArgument)
 }
 
 // noteBudget is the most one agent note may weigh: a sentence or two, since

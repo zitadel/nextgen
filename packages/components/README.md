@@ -80,8 +80,9 @@ What `<zitadel-login>` handles for you:
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
 - Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
-- Stateless server: the `_zflow` HttpOnly cookie is the source of truth
-  between requests; every call runs with `credentials: "include"`.
+- Stateless server: each flow's HttpOnly `_zflow_{flow_id}` cookie is the
+  source of truth between requests; every call runs with
+  `credentials: "include"`.
 
 ### React / Astro / Next
 

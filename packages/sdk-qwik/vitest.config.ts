@@ -39,7 +39,7 @@ export default defineConfig({
           rolldownOptions: { transform: { jsx: { importSource: "@qwik.dev/core" } } },
         },
         // Serves api-mock's `mockServiceWorker.js` from the test origin, where the
-        // MSW worker started in `src/test-setup.ts` registers it.
+        // MSW worker started by the `@zitadel/api-mock/vitest-browser` fixture registers it.
         publicDir: apiMockPublicDir,
         plugins: [qwikVite()],
         resolve: {

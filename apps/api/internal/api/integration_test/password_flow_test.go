@@ -92,14 +92,13 @@ func TestPasswordLoginFlow(t *testing.T) {
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
 	// Step 1: submit identifier → password step.
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -108,14 +107,13 @@ func TestPasswordLoginFlow(t *testing.T) {
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
 	// Step 2: submit password → done + handoff token.
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
@@ -216,14 +214,13 @@ func TestPasswordLoginFlow_UnknownEmail(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"ghost-pwlogin@example.com"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -274,7 +271,7 @@ func TestPasswordRegisterFlow(t *testing.T) {
 		newPass  = "super-secret-password-1"
 	)
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -283,7 +280,6 @@ func TestPasswordRegisterFlow(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -344,7 +340,7 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
 	flowID := flowHeaders.Response.ID
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -353,7 +349,6 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, flowHeaders.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -366,7 +361,7 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 	_, hasToken := badStep.HandoffToken.Get()
 	require.False(t, hasToken, "no handoff token on a refused password")
 
-	retryResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	retryResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -375,7 +370,6 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, badResp.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))
@@ -430,7 +424,7 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -439,7 +433,6 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	// Without a user_already_exists transition the engine surfaces the error
@@ -456,7 +449,7 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 	require.False(t, hasToken, "no handoff token on rejected registration")
 
 	// A corrected email continues the sign-up on the new attempt.
-	retryResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	retryResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -465,7 +458,6 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, badResp.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))

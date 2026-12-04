@@ -28,6 +28,11 @@ type authorizationServerMetadata struct {
 	GrantTypesSupported               []oidc.GrantType           `json:"grant_types_supported,omitempty"`
 	TokenEndpointAuthMethodsSupported []oidc.AuthMethod          `json:"token_endpoint_auth_methods_supported,omitempty"`
 	CodeChallengeMethodsSupported     []oidc.CodeChallengeMethod `json:"code_challenge_methods_supported,omitempty"`
+	// RevocationEndpoint and its auth methods are RFC 8414 §2's for RFC
+	// 7009: a client revokes a refresh token there, authenticated as at the
+	// token endpoint.
+	RevocationEndpoint                     string            `json:"revocation_endpoint,omitempty"`
+	RevocationEndpointAuthMethodsSupported []oidc.AuthMethod `json:"revocation_endpoint_auth_methods_supported,omitempty"`
 	// AuthorizationResponseIssParameterSupported is RFC 9207 §3's: every
 	// answer of the authorization endpoint names the issuer.
 	AuthorizationResponseIssParameterSupported bool `json:"authorization_response_iss_parameter_supported,omitempty"`
@@ -103,6 +108,8 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		// A public client authenticates with nothing (`none`).
 		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
+		RevocationEndpoint:                         urls.Revocation,
+		RevocationEndpointAuthMethodsSupported:     []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
 	}), nil

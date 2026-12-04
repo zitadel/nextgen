@@ -111,7 +111,7 @@ func (c documentClient) step(t *testing.T, path string, body map[string]any, coo
 	if answer.Step.Complete != "" {
 		return answer, nil
 	}
-	return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+	return answer, flowCookieFrom(t, resp)
 }
 
 // TestOAuthClientWithADocument is the sign-in of a client that presents the

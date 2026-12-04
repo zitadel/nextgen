@@ -33,10 +33,11 @@ import "@zitadel/components";
  * output.
  *
  * The callbacks are inputs, not outputs, because an output drops whatever its subscribers return.
- * A callback's return value is registered on the event detail's `waitUntil` instead: an `async`
- * handler finishes before the widget navigates, for at most two seconds, and no handler has to
- * call `waitUntil` by hand. Only the `onFlowComplete` and `onFlowRedirect` details carry
- * `waitUntil`, so a promise returned from the other three is ignored, as it is in every other SDK.
+ *
+ * A callback may return a promise. The component registers it on the `waitUntil` of the event
+ * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
+ * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
+ * events carry no `waitUntil`, so nothing waits for them.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-login` host element, not to the widget inside it, so a host `id` or `class` lands on the host and

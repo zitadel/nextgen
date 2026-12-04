@@ -8,8 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
@@ -72,12 +76,21 @@ func echo(mount string) http.HandlerFunc {
 	}
 }
 
-// requireEmbeddedUI fails rather than skips: the server's test tasks depend on
-// @zitadel/console#build, so a missing dist means the tree was built wrong,
-// not that this case is inapplicable.
-func requireEmbeddedUI(t *testing.T) {
+// serveTheSourceConsole has the mux serve the console's source page in place
+// of its build: Vite copies the page's inline script into the build as it is,
+// so the policies match, and the cases test routing and headers, not the
+// build. The server's tests compile without the console (-tags noconsole), so
+// they wait for no console build. The swap is the package's, so a case that
+// makes it does not run in parallel.
+func serveTheSourceConsole(t *testing.T) {
 	t.Helper()
-	require.NoError(t, console.ValidateDist(), "run `turbo run build --filter=@zitadel/console`")
+	index, err := os.ReadFile(filepath.Join("..", "..", "..", "console", "index.html"))
+	require.NoError(t, err)
+	embedded := embeddedConsole
+	embeddedConsole = func(prefix string) (http.Handler, error) {
+		return console.HandlerFor(prefix, fstest.MapFS{"index.html": {Data: index}})
+	}
+	t.Cleanup(func() { embeddedConsole = embedded })
 }
 
 func idpCallbackEcho() http.Handler {
@@ -116,7 +129,7 @@ func serve(t *testing.T, mux http.Handler, method, path string) *httptest.Respon
 }
 
 func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	rec := get(t, mux, "/ui/console/")
@@ -139,7 +152,7 @@ func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
 // called: under no prefix the API serves, it is no operation of the root
 // alias either, and stays a 404.
 func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, tt := range []struct {
@@ -489,11 +502,45 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	}
 }
 
+// The flow handlers read the browser's cookies only through
+// api.WithFlowCookies and api.WithBrowserSessionCookie: a chain without the
+// first refuses every flow but a new one, and without the second a signed-in
+// browser always gets the login page. The session cookie is read after
+// api.WithLoopbackSessionCookie gave a loopback cookie its canonical name.
+// Pinned so neither can drop out of the chain or move above it unnoticed.
+func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
+	t.Parallel()
+	var flow, session string
+	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
+		doubleServers(t, func(string) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				w.WriteHeader(http.StatusTeapot)
+			}
+		}),
+		idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
+		nil, nil, nil)
+	require.NoError(t, err)
+
+	// Under the prefix and at the root alias (ADR 077).
+	for _, path := range []string{"/api/v1/flows", "/flows"} {
+		flow, session = "", ""
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
+		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
+		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
+		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)
+	}
+}
+
 // Every response carries the security headers, and each surface its own
 // policy: the console the pair its page needs, everything else the policy of
 // a response that is no page.
 func TestBuildHTTPMuxSendsTheSecurityHeaders(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, path := range []string{"/ui/console/", "/ui/console/assets/missing.js", "/api/v1/users", "/users", consoleRuntimePath} {
@@ -542,12 +589,11 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	var record map[string]any
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &record), "one line: %q", logs.String())
-	assert.Equal(t, "request served", record["msg"])
+	assert.Regexp(t, "^GET "+regexp.QuoteMeta(consoleRuntimePath)+" 200 ", record["msg"])
 	assert.NotEmpty(t, record["request_id"])
-	request, ok := record["request"].(map[string]any)
-	require.True(t, ok, "the request fields are grouped: %v", record)
-	assert.Equal(t, consoleRuntimePath, request["path"])
-	assert.EqualValues(t, http.StatusOK, request["status"])
+	assert.Equal(t, consoleRuntimePath, record["url.path"])
+	assert.Equal(t, consoleRuntimePath, record["http.route"], "the route the mux matched")
+	assert.EqualValues(t, http.StatusOK, record["http.response.status_code"])
 }
 
 // The platform issuer's login is the Console's sign-in page on the public

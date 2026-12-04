@@ -368,6 +368,204 @@ func TestAuthRequestFlow_WithoutTheRequestService(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrFlowIntegrity())
 }
 
+// A request the browser's live session may answer, or one that says
+// prompt=none, ends the flow as it starts (ADR 081 §8): the entry step turned
+// into the redirect to the client, with no attempt, no handoff, no step to
+// render and no session but the live one. A live session whose client needs
+// the person's consent signs them in again, unless the request forbids a page.
+func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
+	t.Parallel()
+	live := &flowengine.LiveSession{ID: "sess-live", UserID: authRequestUser}
+	asLive := gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+		return assert.Equal(t, flowengine.AuthRequestInput{ProjectID: testProjectID, RequestID: authRequestID, UserID: authRequestUser, SessionID: "sess-live"}, in)
+	})
+	anonymous := flowengine.AuthRequestInput{ProjectID: testProjectID, RequestID: authRequestID}
+	tests := []struct {
+		name string
+		ref  flowengine.AuthRequestRef
+		// expect sets what the request's service is asked.
+		expect func(requests *flowenginemock.MockAuthRequestService)
+		// wantURI is the redirect, or empty when the person signs in.
+		wantURI     string
+		wantSession string
+	}{
+		{
+			name: "a live session answers",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(nil, nil)
+				requests.EXPECT().Answer(gomock.Any(), asLive).Return(authRequestAnswer, nil)
+			},
+			wantURI:     authRequestAnswer,
+			wantSession: "sess-live",
+		},
+		{
+			name: "prompt=none with a live session answers",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, None: true, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(nil, nil)
+				requests.EXPECT().Answer(gomock.Any(), asLive).Return(authRequestAnswer, nil)
+			},
+			wantURI:     authRequestAnswer,
+			wantSession: "sess-live",
+		},
+		{
+			name: "prompt=none without a live session is login_required",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, None: true},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				requests.EXPECT().Refuse(gomock.Any(), anonymous, flowengine.RefusalLoginRequired).Return(authRequestRefusal, nil)
+			},
+			wantURI: authRequestRefusal,
+		},
+		{
+			name: "prompt=none for a client that needs consent is consent_required",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, None: true, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(thirdPartyConsent(), nil)
+				requests.EXPECT().Refuse(gomock.Any(), asLive, flowengine.RefusalConsentRequired).Return(authRequestRefusal, nil)
+			},
+			wantURI: authRequestRefusal,
+		},
+		{
+			name:   "a request that neither forbids a page nor has a live session signs in",
+			ref:    flowengine.AuthRequestRef{ID: authRequestID},
+			expect: func(*flowenginemock.MockAuthRequestService) {},
+		},
+		{
+			name: "a live session answers with the consent the person gave before",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				remembered := thirdPartyConsent()
+				remembered.Remembered, remembered.Granted = true, []string{"user.read"}
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(remembered, nil)
+				requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+					return assert.Equal(t, []string{"user.read"}, in.Scopes, "the scopes the person granted")
+				})).Return(authRequestAnswer, nil)
+			},
+			wantURI:     authRequestAnswer,
+			wantSession: "sess-live",
+		},
+		{
+			name: "a live session for a client that needs consent signs in",
+			ref:  flowengine.AuthRequestRef{ID: authRequestID, LiveSession: live},
+			expect: func(requests *flowenginemock.MockAuthRequestService) {
+				requests.EXPECT().Consent(gomock.Any(), asLive).Return(thirdPartyConsent(), nil)
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowTestWorld(t)
+			requests := flowenginemock.NewMockAuthRequestService(w.mock)
+			deps := w.deps
+			deps.AuthRequests = requests
+			tt.expect(requests)
+			ref := tt.ref
+
+			// The service asks before it creates any session for the flow.
+			result, answered, err := flowengine.New(deps).AnswerWithoutSignIn(t.Context(), flowengine.StartInput{
+				Definition:    loginDefinition(),
+				Purpose:       domain.FlowDefinitionPurposeLogin,
+				AuthRequest:   &ref,
+				UserSchemaURL: defaultSchemaURL,
+			})
+
+			require.NoError(t, err)
+			if tt.wantURI == "" {
+				assert.False(t, answered, "the person signs in")
+				return
+			}
+			require.True(t, answered)
+			require.NotNil(t, result.Step)
+			assert.Equal(t, "credentials", result.Step.Name, "the entry step")
+			require.NotNil(t, result.Step.Complete)
+			assert.Equal(t, domain.FlowStepCompleteRedirect, *result.Step.Complete)
+			require.NotNil(t, result.Step.RedirectURL)
+			assert.Equal(t, tt.wantURI, *result.Step.RedirectURL)
+			require.NotNil(t, result.State.RedirectURI)
+			assert.Equal(t, tt.wantURI, *result.State.RedirectURI)
+			assert.Empty(t, result.HandoffToken, "the browser already holds the session")
+			assert.Empty(t, result.State.AuthAttemptID, "nobody signs in")
+			assert.Equal(t, tt.wantSession, result.State.SessionID)
+		})
+	}
+}
+
+// A request no definition serves can only be refused: one that forbids a page
+// gets login_required at its client, with the client named and no step to
+// render; any other is the caller's mistake.
+func TestFlowStateMachine_RefusesARequestNoDefinitionServes(t *testing.T) {
+	t.Parallel()
+	client := flowengine.RequestingClient{ID: "client_1", Name: "Acme Reports"}
+	start := func(ref flowengine.AuthRequestRef) flowengine.StartInput {
+		return flowengine.StartInput{Purpose: domain.FlowDefinitionPurposeLogin, AuthRequest: &ref}
+	}
+
+	t.Run("prompt=none", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		requests := flowenginemock.NewMockAuthRequestService(w.mock)
+		deps := w.deps
+		deps.AuthRequests = requests
+		requests.EXPECT().Refuse(gomock.Any(), flowengine.AuthRequestInput{ProjectID: testProjectID, RequestID: authRequestID}, flowengine.RefusalLoginRequired).Return(authRequestRefusal, nil)
+
+		result, answered, err := flowengine.New(deps).AnswerWithoutSignIn(t.Context(),
+			start(flowengine.AuthRequestRef{ID: authRequestID, ProjectID: testProjectID, Client: client, None: true}))
+
+		require.NoError(t, err)
+		require.True(t, answered)
+		assert.Empty(t, result.Step.Name, "no step was entered")
+		assert.Equal(t, domain.FlowDefinitionPurposeLogin, result.Step.Purpose)
+		require.NotNil(t, result.Step.Complete)
+		assert.Equal(t, domain.FlowStepCompleteRedirect, *result.Step.Complete)
+		assert.Equal(t, authRequestRefusal, *result.Step.RedirectURL)
+		assert.Equal(t, testProjectID, result.State.ProjectID)
+		assert.Equal(t, &client, result.State.RequestingClient)
+		assert.Empty(t, result.State.SessionID)
+	})
+	for name, ref := range map[string]flowengine.AuthRequestRef{
+		"a request that allows a page": {ID: authRequestID, ProjectID: testProjectID},
+		"a live session":               {ID: authRequestID, ProjectID: testProjectID, None: true, LiveSession: &flowengine.LiveSession{ID: "sess-live", UserID: authRequestUser}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowTestWorld(t)
+			deps := w.deps
+			deps.AuthRequests = flowenginemock.NewMockAuthRequestService(w.mock)
+
+			_, _, err := flowengine.New(deps).AnswerWithoutSignIn(t.Context(), start(ref))
+
+			require.ErrorIs(t, err, domain.ErrFlowIntegrity())
+		})
+	}
+}
+
+// The state keeps the client the flow answers, so every response of the flow
+// can name it (ADR 081 §8.6).
+func TestFlowStateMachine_KeepsTheRequestingClient(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	client := flowengine.RequestingClient{ID: "client_1", ApplicationID: "app_1", Name: "Acme Reports", RedirectHost: "client.example.test", FirstParty: true}
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    w.def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: authRequestSession, Version: 1},
+		AuthRequest:   &flowengine.AuthRequestRef{ID: authRequestID, Client: client},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &client, start.State.RequestingClient)
+
+	next, err := w.sm.Process(t.Context(), served(w.def), start.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "alice@example.com"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &client, next.State.RequestingClient)
+}
+
 // A consent the person already gave for every scope asked skips the step:
 // the code is issued for the scopes it granted, and nothing new is
 // remembered, since the person answered nothing (ADR 082, amendment of

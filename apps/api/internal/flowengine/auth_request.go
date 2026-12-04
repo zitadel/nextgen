@@ -26,7 +26,22 @@ type AuthRequestService interface {
 	// registered redirect URI with the refusal (`error=access_denied`), the
 	// request's state and the issuer.
 	Deny(ctx context.Context, in AuthRequestInput) (redirectURI string, err error)
+	// Refuse returns the client's registered redirect URI with the refusal, the
+	// request's state and the issuer, for a request that cannot be answered
+	// without a page. The request stays open.
+	Refuse(ctx context.Context, in AuthRequestInput, refusal string) (redirectURI string, err error)
 }
+
+// The errors a request that says `prompt=none` is refused with (OpenID
+// Connect Core §3.1.2.6).
+const (
+	// RefusalLoginRequired: the browser holds no session that may answer the
+	// request.
+	RefusalLoginRequired = "login_required"
+	// RefusalConsentRequired: the session may answer it, but the client needs
+	// the person's consent first.
+	RefusalConsentRequired = "consent_required"
+)
 
 // AuthRequestInput names the request, the person the flow signed in and the
 // session the flow runs in.
@@ -70,6 +85,24 @@ type Consent struct {
 	// document, hashed. The flow keeps it, and the answer is remembered
 	// only for the client the person saw.
 	Digest string
+}
+
+// RequestingClient is the OAuth client whose authorization request a flow
+// answers, as a page shows who the person signs in to.
+type RequestingClient struct {
+	ID string
+	// ApplicationID is the project's application the client belongs to.
+	// Empty for a client that identifies itself by its metadata document.
+	ApplicationID string `json:",omitempty"`
+	// Name is the client's name, or its application's.
+	Name string
+	// RedirectHost is the host the answer goes to.
+	RedirectHost string
+	// DocumentHost is the host that serves the client's metadata document.
+	// Empty for a client of an application.
+	DocumentHost string `json:",omitempty"`
+	// FirstParty is whether the client is the project's own (ADR 082 §3).
+	FirstParty bool `json:",omitempty"`
 }
 
 // ConsentClient is the client that asks.
@@ -136,6 +169,75 @@ type ConsentScope struct {
 // ConsentFieldScopes is the field of an accept that names the scopes the
 // person grants, as a list of scope names.
 const ConsentFieldScopes = "scopes"
+
+// AnswerWithoutSignIn implements [StateMachine]. It answers from the live
+// session the request carries, or refuses a request that says `prompt=none`
+// and cannot be answered so. Its step is the entry step turned into the
+// redirect to the client, with no handoff, since the browser already holds
+// the session, or the client gets no code. A live session whose client needs
+// the person's consent is no answer unless the request forbids a page; one
+// they already gave for every scope asked is.
+func (r *Runtime) AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ StepResult, answered bool, err error) {
+	ref := in.AuthRequest
+	// No flow can start, so no session may answer: a request that forbids a
+	// page still gets its refusal at the client, which waits for one, often
+	// in a frame nobody sees.
+	if ref != nil && in.Definition == nil && (ref.LiveSession != nil || !ref.None) {
+		return StepResult{}, false, fmt.Errorf("%w: an authorization request without a definition can only be refused", domain.ErrFlowIntegrity())
+	}
+	if ref == nil || (ref.LiveSession == nil && !ref.None) {
+		return StepResult{}, false, nil
+	}
+	if r.authRequests == nil {
+		return StepResult{}, false, fmt.Errorf("%w: an authorization request cannot be answered here", domain.ErrFlowIntegrity())
+	}
+	var state *State
+	if in.Definition == nil {
+		client := ref.Client
+		state = &State{
+			ProjectID:        ref.ProjectID,
+			AuthRequestID:    &ref.ID,
+			RequestingClient: &client,
+			Progress:         Progress{Purpose: in.Purpose, CurrentPurpose: in.Purpose},
+		}
+	} else if state, err = newState(in, r.now()); err != nil {
+		return StepResult{}, false, err
+	}
+	request := AuthRequestInput{ProjectID: state.ProjectID, RequestID: ref.ID}
+	var uri string
+	if ref.LiveSession != nil {
+		request.UserID, request.SessionID = ref.LiveSession.UserID, ref.LiveSession.ID
+		consent, err := r.authRequests.Consent(ctx, request)
+		if err != nil {
+			return StepResult{}, false, fmt.Errorf("flow state machine: consent: %w", err)
+		}
+		switch {
+		// A consent the person already gave for every scope asked answers
+		// like none, for the scopes they granted.
+		case consent == nil || consent.Remembered:
+			if consent != nil {
+				// Not nil, even when empty: nil grants the request's scopes.
+				request.Scopes = append(make([]string, 0, len(consent.Granted)), consent.Granted...)
+			}
+			if uri, err = r.authRequests.Answer(ctx, request); err != nil {
+				return StepResult{}, false, fmt.Errorf("flow state machine: answer authorization request: %w", err)
+			}
+			state.SessionID = request.SessionID
+			state.CollectedData.UserID = request.UserID
+		case !ref.None:
+			return StepResult{}, false, nil
+		default:
+			if uri, err = r.authRequests.Refuse(ctx, request, RefusalConsentRequired); err != nil {
+				return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
+			}
+		}
+	} else if uri, err = r.authRequests.Refuse(ctx, request, RefusalLoginRequired); err != nil {
+		return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
+	}
+	step := &Step{Name: state.CurrentStep, Purpose: state.CurrentPurpose}
+	redirectTo(state, step, uri)
+	return StepResult{State: state, Step: step}, true, nil
+}
 
 func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 	return AuthRequestInput{

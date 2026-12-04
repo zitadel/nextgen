@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,11 +176,10 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
 	// --- Issue phase: action=passkey ------------------------------------------
-	issueResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 		Origin: api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
@@ -204,7 +204,7 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(assertionJSON), &proof))
 
 	// --- Verify phase: submit challenge response ------------------------------
-	verifyResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	verifyResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(
 			api.FlowSubmitRequestChallengeResponse{
@@ -215,7 +215,6 @@ func TestPasskeyFlowLogin(t *testing.T) {
 		),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, verifyResp, helpers.MustMarshal(t, verifyResp))
@@ -227,17 +226,17 @@ func TestPasskeyFlowLogin(t *testing.T) {
 }
 
 // mustExtractZflow parses the response's Set-Cookie lines and returns the
-// _zflow cookie value to pass as SubmitFlowStepParams.Zflow on the next
-// request.
+// sealed state of the flow cookie, the first one, to send with
+// helpers.WithFlowCookie on the flow's next request.
 func mustExtractZflow(t *testing.T, setCookie []string) string {
 	t.Helper()
 	h := http.Header{"Set-Cookie": setCookie}
 	for _, c := range (&http.Response{Header: h}).Cookies() {
-		if c.Name == "_zflow" {
+		if strings.HasPrefix(c.Name, "_zflow_") {
 			return c.Value
 		}
 	}
-	t.Fatalf("_zflow cookie not found in Set-Cookie header: %q", setCookie)
+	t.Fatalf("flow cookie not found in Set-Cookie header: %q", setCookie)
 	return ""
 }
 

@@ -495,17 +495,21 @@ const EARLY_EVENT_SPECS = [
   "sdk-angular/src/__tests__/lib/components.test.ts",
   "sdk-svelte/src/__tests__/index.test.ts",
   "sdk-solid/src/__tests__/index.hydrate.test.tsx",
-  "sdk-qwik/src/__tests__/index.test.tsx",
 ] as const;
+
+/**
+ * The SDK whose callbacks are loaded lazily, so an event that fires before they load can run late
+ * or not at all. It has no early-event case: the limit is documented in its TSDoc instead.
+ */
+const LAZY_CALLBACK_SDKS = ["sdk-qwik"] as const;
 
 /**
  * The early-event guard.
  *
- * A widget that resumes a finished flow emits its terminal event as soon as it upgrades, which is
- * before a framework whose listeners attach lazily has any. `sdk-qwik` buffers those events for
- * that reason (`early-events.ts`), and it is the only SDK that needs to: the others bind their
- * callbacks in the hydration pass that upgrades the element. That is a claim about every SDK, so
- * every SDK carries the case, and a second buffer appearing means a second SDK found the race.
+ * A widget that resumes a finished flow emits its terminal event as soon as it upgrades. Every SDK
+ * in `EARLY_EVENT_SPECS` binds its callbacks in the hydration pass that upgrades the element, so
+ * each carries the case that proves it. `LAZY_CALLBACK_SDKS` is the one exception, and a new SDK
+ * that implements the widgets itself must be added to one of the two lists.
  */
 describe("a flow that finishes before the callbacks attach", () => {
   const packagesDir = `${PACKAGES_ROOT}/`;
@@ -537,15 +541,13 @@ describe("a flow that finishes before the callbacks attach", () => {
       );
     });
     expect(implementors.sort()).toEqual(
-      [...new Set(EARLY_EVENT_SPECS.map((path) => path.slice(0, path.indexOf("/"))))].sort(),
+      [
+        ...new Set([
+          ...EARLY_EVENT_SPECS.map((path) => path.slice(0, path.indexOf("/"))),
+          ...LAZY_CALLBACK_SDKS,
+        ]),
+      ].sort(),
     );
-  });
-
-  it("buffers the early events in sdk-qwik alone", () => {
-    const buffering = readdirSync(packagesDir).filter(
-      (dir) => dir.startsWith("sdk-") && existsSync(`${packagesDir}${dir}/src/early-events.ts`),
-    );
-    expect(buffering).toEqual(["sdk-qwik"]);
   });
 });
 

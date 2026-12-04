@@ -480,7 +480,7 @@ describe("Operation.uncallable", () => {
   });
 
   it("refuses what reads a cookie only a browser carries", () => {
-    expect(operationById("getFlowStep").uncallable).toMatch(/_zflow cookie/);
+    expect(operationById("getFlowStep").uncallable).toMatch(/_zflow_\{flow_id\} cookie/);
   });
 });
 

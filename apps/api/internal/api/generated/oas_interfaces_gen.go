@@ -597,6 +597,10 @@ type RevokeMyConsentRes interface {
 	revokeMyConsentRes()
 }
 
+type RevokeMyConsentsRes interface {
+	revokeMyConsentsRes()
+}
+
 type RevokeMyPersonalAccessTokenRes interface {
 	revokeMyPersonalAccessTokenRes()
 }
@@ -611,6 +615,10 @@ type RevokeReleaseRes interface {
 
 type RevokeSessionRes interface {
 	revokeSessionRes()
+}
+
+type RevokeUserConsentsRes interface {
+	revokeUserConsentsRes()
 }
 
 type RollbackDeploymentRes interface {

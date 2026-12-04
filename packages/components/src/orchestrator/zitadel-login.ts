@@ -88,8 +88,8 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * also delegates focus, and after each step swap focus moves to the first
  * field so screen-reader and keyboard users land in a sensible spot.
  *
- * Session/state: the server is stateless between requests — a `_zflow`
- * HttpOnly cookie carries orchestration state. We always run with
+ * Session/state: the server is stateless between requests — each flow's
+ * HttpOnly `_zflow_{flow_id}` cookie carries orchestration state. We always run with
  * `credentials: "include"` (set in `api-client.ts`). The flow handle (`id`)
  * may rotate on pivots/pops; we re-read it from every response.
  *
@@ -1087,15 +1087,12 @@ export class ZitadelLogin extends ZitadelSurface {
           wire = await getCurrentStep(client, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the
-          // required cookie (400), the cookie names another flow (404), or
-          // the flow finished in another tab (410). This is still the
-          // sign-in page, and a startup error would leave it with no way
-          // forward, so start over. Logged so a host passing a wrong handle
-          // does not get a silent restart.
-          const gone =
-            error instanceof ApiError &&
-            (error.status === 400 || error.status === 404 || error.status === 410);
+          // the external sign-in, so the browser no longer sends the flow's
+          // cookie (404), or the flow finished in another tab (410). This is
+          // still the sign-in page, and a startup error would leave it with
+          // no way forward, so start over. Logged so a host passing a wrong
+          // handle does not get a silent restart.
+          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
           if (!gone) throw error;
           console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
         }

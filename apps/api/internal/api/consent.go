@@ -55,6 +55,41 @@ func (h *Handler) RevokeMyConsent(ctx context.Context, params api.RevokeMyConsen
 	return &api.RevokeMyConsentNoContent{}, nil
 }
 
+// RevokeMyConsents disconnects every app of the signed-in person at once:
+// every consent, refresh grant and unredeemed code of theirs ends, a
+// first-party client's included (ADR 082, amendment of 2026-12-03).
+func (h *Handler) RevokeMyConsents(ctx context.Context, params api.RevokeMyConsentsParams) (api.RevokeMyConsentsRes, error) {
+	self, err := requireSelf(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.consentService.RevokeAllMine(ctx, service.RevokeAllMyConsentsInput{
+		ProjectID: self.ProjectID(),
+		UserID:    self.UserID(),
+	}); err != nil {
+		return nil, err
+	}
+	return &api.RevokeMyConsentsNoContent{}, nil
+}
+
+// RevokeUserConsents disconnects every app of another person at once, as
+// RevokeMyConsents does for the signed-in one. It asks what setting their
+// password asks: admin on the user's project and the cover check (ADR 094
+// §4), since it ends what the person connected.
+func (h *Handler) RevokeUserConsents(ctx context.Context, params api.RevokeUserConsentsParams) (api.RevokeUserConsentsRes, error) {
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.consentService.RevokeAllOfUser(ctx, service.RevokeAllUserConsentsInput{
+		ProjectID: projectID,
+		UserID:    string(params.UserID),
+	}); err != nil {
+		return nil, err
+	}
+	return &api.RevokeUserConsentsNoContent{}, nil
+}
+
 func consentResponse(consent *domain.Consent) api.Consent {
 	out := api.Consent{
 		ID:             api.ConsentID(consent.ID),
