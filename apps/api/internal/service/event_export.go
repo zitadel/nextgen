@@ -103,6 +103,13 @@ func (a EventExportAdapter) InsertEvents(ctx context.Context, events []*domain.E
 	if len(events) == 0 {
 		return nil
 	}
+	// One event is one statement, which commits on its own: on CockroachDB
+	// that is one round trip to the region the event lives in, where an
+	// explicit transaction needs a second one to commit. The request that
+	// waits for its event (events.request.flush_wait) waits that much less.
+	if len(events) == 1 {
+		return a.Pool.Statements().InsertEvent(ctx, events[0])
+	}
 	return a.Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
 		for _, ev := range events {
