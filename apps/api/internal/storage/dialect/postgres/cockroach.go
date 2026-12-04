@@ -612,5 +612,56 @@ func CockroachGlobalReadPlan(ctx context.Context, p database.Pool, projectID str
 	run("origins", "EXPLAIN ANALYZE "+originQuery+" WHERE project_id = '"+projectID+"'")
 	run("project range", "SELECT lease_holder_locality, replica_localities, voting_replicas, non_voting_replicas FROM [SHOW RANGE FROM TABLE zitadel_nextgen.projects FOR ROW ('"+projectID+"')]")
 	run("origins ranges", "SELECT range_id, lease_holder, replicas, voting_replicas, non_voting_replicas FROM [SHOW RANGES FROM TABLE zitadel_nextgen.project_origins WITH DETAILS]")
+	run("gateway", "SELECT gateway_region(), crdb_internal.node_id()")
+	run("zone", "SHOW ZONE CONFIGURATION FOR TABLE zitadel_nextgen.projects")
+	// A slightly stale read: if a local non-voter serves this in ~1 ms,
+	// only present-time GLOBAL reads skip it; if it still goes abroad, it
+	// is replica routing.
+	run("project stale", "EXPLAIN ANALYZE "+strings.Replace(projectQuery, "zitadel_nextgen.projects", "zitadel_nextgen.projects AS OF SYSTEM TIME follower_read_timestamp()", 1)+" WHERE id = '"+projectID+"'")
+	out["project trace"] = cockroachTraceProjectRead(ctx, pp, projectID)
 	return out
+}
+
+// cockroachTraceProjectRead traces one present-time projects read in a
+// single session and keeps the lines that say which replicas the
+// DistSender tried and why (CockroachDB POC probe).
+func cockroachTraceProjectRead(ctx context.Context, pp *Pool, projectID string) []string {
+	pc, err := pp.pool.Acquire(ctx)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	// The session had tracing on; take it out of the pool and close it.
+	conn := pc.Hijack()
+	defer conn.Close(context.Background()) //nolint:errcheck
+	if _, err := conn.Exec(ctx, "SET tracing = on"); err != nil {
+		return []string{"tracing: " + err.Error()}
+	}
+	rows, err := conn.Query(ctx, projectQuery+" WHERE id = '"+projectID+"'")
+	if err == nil {
+		for rows.Next() {
+		}
+		rows.Close()
+	}
+	if _, err := conn.Exec(ctx, "SET tracing = off"); err != nil {
+		return []string{"tracing off: " + err.Error()}
+	}
+	var lines []string
+	tr, err := conn.Query(ctx, `SELECT age::STRING, message FROM [SHOW TRACE FOR SESSION]
+WHERE message ~* '(replica|r[0-9]+:|sending|follower|leaseholder|lease holder|NotLeaseHolder|closed|routing|retry|error|node n?[0-9]+|batch)'
+LIMIT 80`)
+	if err != nil {
+		return []string{"show trace: " + err.Error()}
+	}
+	defer tr.Close()
+	for tr.Next() {
+		var age, msg string
+		if err := tr.Scan(&age, &msg); err != nil {
+			return append(lines, err.Error())
+		}
+		if len(msg) > 400 {
+			msg = msg[:400]
+		}
+		lines = append(lines, age+" "+msg)
+	}
+	return lines
 }
