@@ -229,10 +229,15 @@ func TestTraceComment_skipsWhenThereIsNothingToCorrelate(t *testing.T) {
 		assert.Equal(t, []any{"user-1"}, ex.calls[1].args)
 
 		ex = &rejectDescribe{}
-		require.NoError(t, traced(ex).QueryRow(sampledContext(t), sql, "user-1").Scan())
+		row := traced(ex).QueryRow(sampledContext(t), sql, "user-1")
+		require.NoError(t, row.Scan())
 		require.Len(t, ex.calls, 2)
 		assert.Equal(t, sql, ex.calls[1].sql)
 		assert.Equal(t, []any{"user-1"}, ex.calls[1].args)
+		// pgx retains the first attempt's error. A second Scan must not send
+		// the statement again.
+		require.NoError(t, row.Scan())
+		require.Len(t, ex.calls, 2)
 	})
 
 	t.Run("no span", func(t *testing.T) {

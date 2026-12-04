@@ -74,7 +74,7 @@ func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx
 func (t tracedExecutor) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	ctx, end := database.StartStatement(ctx, dbSystem)
 	commented, commentedArgs := withTraceComment(ctx, sql, args)
-	return tracedRow{
+	return &tracedRow{
 		row:   t.next.QueryRow(ctx, commented, commentedArgs...),
 		end:   end,
 		retry: commented != sql,
@@ -96,11 +96,16 @@ type tracedRow struct {
 }
 
 // Scan implements [pgx.Row]. A disabled description cache fails before pgx
-// writes dest, so the retry scans into the same destinations.
-func (r tracedRow) Scan(dest ...any) error {
+// writes dest, so the retry scans into the same destinations. The retry flag
+// is consumed first: pgx keeps the first attempt's error, and a second Scan
+// would otherwise send the original SQL again.
+func (r *tracedRow) Scan(dest ...any) error {
 	err := r.row.Scan(dest...)
 	if r.retry && disabledDescriptionCache(err) {
-		err = r.next.QueryRow(r.ctx, r.sql, r.args...).Scan(dest...)
+		r.retry = false
+		fallback := r.next.QueryRow(r.ctx, r.sql, r.args...)
+		r.row = fallback
+		err = fallback.Scan(dest...)
 	}
 	r.end(err)
 	return err
