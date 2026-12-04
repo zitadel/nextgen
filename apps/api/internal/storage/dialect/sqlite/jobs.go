@@ -64,6 +64,15 @@ RETURNING ` + jobColumns
 		` WHERE id = ? AND lease_token = ?` +
 		` AND lease_until IS NOT NULL AND lease_until > ?`
 
+	// Fenced dispatch expiry: live lease + matching token + past not_after.
+	expireLeasedNotAfterStmt = `UPDATE jobs SET` +
+		` status = 'dead', completed_at = ?,` +
+		` lease_until = NULL, lease_by = NULL, lease_token = NULL,` +
+		` last_error = COALESCE(last_error, 'not_after')` +
+		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?` +
+		` AND not_after IS NOT NULL AND not_after <= ?`
+
 	completeJobStmt = `UPDATE jobs SET` +
 		` status = 'done', completed_at = ?, attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
@@ -421,15 +430,39 @@ func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, le
 }
 
 // Heartbeat implements [service.JobStatements].
-func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
+func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
 	now := nowUnixNano()
 	leaseUntil := now + leaseFor.Nanoseconds()
 	stmt := heartbeatJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = heartbeatScheduleStmt
 	}
-	_, err := s.client.Exec(ctx, stmt, leaseUntil, id, leaseToken, now)
-	return wrapError(err)
+	res, err := s.client.Exec(ctx, stmt, leaseUntil, id, leaseToken, now)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return n > 0, nil
+}
+
+// ExpireNotAfter implements [service.JobStatements].
+func (s jobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+	if domain.PrefixJobSchedule.Matches(id) {
+		return false, nil
+	}
+	now := nowUnixNano()
+	res, err := s.client.Exec(ctx, expireLeasedNotAfterStmt, now, id, leaseToken, now, now)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return n > 0, nil
 }
 
 // Complete implements [service.JobStatements].

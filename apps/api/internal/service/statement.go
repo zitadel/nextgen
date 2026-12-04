@@ -1217,9 +1217,13 @@ type JobStatements interface {
 	// nothing for Perform; past-not_after expiry is name-agnostic and may
 	// still return DeadOnTake results.
 	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error)
-	// Heartbeat extends lease_until when id and lease_token match. A mismatch
-	// is a no-op.
-	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error
+	// Heartbeat extends lease_until when id and lease_token match a live lease.
+	// A mismatch or expired lease is a no-op and returns applied=false.
+	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
+	// ExpireNotAfter marks a leased queued job dead when not_after has passed
+	// on the database clock and lease_token still matches. Periodic ids are a
+	// no-op (applied=false). Used by the Engine at dispatch before Perform.
+	ExpireNotAfter(ctx context.Context, id, leaseToken string) (applied bool, err error)
 	// Complete applies success for the matching lease_token. Queued → done;
 	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op
 	// and returns applied=false.

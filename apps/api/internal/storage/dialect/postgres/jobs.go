@@ -134,6 +134,16 @@ RETURNING ` + jobScheduleColumnsS
 		` WHERE id = $1 AND lease_token = $2` +
 		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
+	// Fenced dispatch expiry: live lease + matching token + past not_after.
+	// Distinct from Take's expireJobs (which skips live leases).
+	expireLeasedNotAfterStmt = `UPDATE zitadel_nextgen.jobs SET` +
+		` status = 'dead', completed_at = NOW(),` +
+		` lease_until = NULL, lease_by = NULL, lease_token = NULL,` +
+		` last_error = COALESCE(last_error, 'not_after')` +
+		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
+		` AND not_after IS NOT NULL AND not_after <= NOW()`
+
 	completeJobStmt = `UPDATE zitadel_nextgen.jobs SET` +
 		` status = 'done', completed_at = NOW(), attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
@@ -414,13 +424,28 @@ func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, le
 }
 
 // Heartbeat implements [service.JobStatements].
-func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
+func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
 	stmt := heartbeatJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = heartbeatScheduleStmt
 	}
-	_, err := s.client.Exec(ctx, stmt, id, leaseToken, leaseFor)
-	return wrapError(err)
+	tag, err := s.client.Exec(ctx, stmt, id, leaseToken, leaseFor)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// ExpireNotAfter implements [service.JobStatements].
+func (s jobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+	if domain.PrefixJobSchedule.Matches(id) {
+		return false, nil
+	}
+	tag, err := s.client.Exec(ctx, expireLeasedNotAfterStmt, id, leaseToken)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // Complete implements [service.JobStatements].

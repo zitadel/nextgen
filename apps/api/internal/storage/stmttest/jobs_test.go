@@ -302,6 +302,45 @@ func TestJobStatements_Take_NotAfterDead(t *testing.T) {
 	})
 }
 
+func TestJobStatements_ExpireNotAfter_LeasedPastDeadline(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "work")
+		// Claim while still runnable; then wait past not_after with a live lease.
+		deadline := time.Now().UTC().Add(80 * time.Millisecond)
+		_, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        name,
+			RunAt:       time.Now().UTC().Add(-time.Second),
+			NotAfter:    &deadline,
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+
+		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		require.NoError(t, err)
+		require.Len(t, taken, 1)
+		require.False(t, taken[0].DeadOnTake)
+		id, token := taken[0].Job.ID, taken[0].LeaseToken
+
+		applied, err := d.stmts.ExpireNotAfter(t.Context(), id, token)
+		require.NoError(t, err)
+		assert.False(t, applied, "must not expire while not_after is still future")
+
+		time.Sleep(120 * time.Millisecond)
+
+		applied, err = d.stmts.ExpireNotAfter(t.Context(), id, "wrong-token")
+		require.NoError(t, err)
+		assert.False(t, applied, "wrong token must not expire")
+
+		applied, err = d.stmts.ExpireNotAfter(t.Context(), id, token)
+		require.NoError(t, err)
+		assert.True(t, applied, "live lease past not_after must fence to dead")
+
+		applied, err = d.stmts.Complete(t.Context(), id, token)
+		require.NoError(t, err)
+		assert.False(t, applied, "expired job must not Complete")
+	})
+}
+
 func TestJobStatements_Take_IgnoresTerminalAndRespectsLimit(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "work")
@@ -356,9 +395,13 @@ func TestJobStatements_HeartbeatCompleteFail(t *testing.T) {
 		job := taken[0].Job
 		token := taken[0].LeaseToken
 
-		require.NoError(t, d.stmts.Heartbeat(t.Context(), job.ID, "OLD", 30*time.Second))
-		require.NoError(t, d.stmts.Heartbeat(t.Context(), job.ID, token, 30*time.Second))
-		applied, err := d.stmts.Complete(t.Context(), job.ID, token)
+		applied, err := d.stmts.Heartbeat(t.Context(), job.ID, "OLD", 30*time.Second)
+		require.NoError(t, err)
+		assert.False(t, applied, "wrong token must not renew")
+		applied, err = d.stmts.Heartbeat(t.Context(), job.ID, token, 30*time.Second)
+		require.NoError(t, err)
+		assert.True(t, applied)
+		applied, err = d.stmts.Complete(t.Context(), job.ID, token)
 		require.NoError(t, err)
 		assert.True(t, applied)
 
@@ -386,8 +429,10 @@ func TestJobStatements_ExpiredLease_TokenNoOp(t *testing.T) {
 		time.Sleep(40 * time.Millisecond)
 
 		// Matching token after lease_until must not revive or settle (ADR 065).
-		require.NoError(t, d.stmts.Heartbeat(t.Context(), id, token, 30*time.Second))
-		applied, err := d.stmts.Complete(t.Context(), id, token)
+		applied, err := d.stmts.Heartbeat(t.Context(), id, token, 30*time.Second)
+		require.NoError(t, err)
+		assert.False(t, applied, "Heartbeat after lease expiry must be a no-op")
+		applied, err = d.stmts.Complete(t.Context(), id, token)
 		require.NoError(t, err)
 		assert.False(t, applied, "Complete after lease expiry must be a no-op")
 		applied, err = d.stmts.Fail(t.Context(), id, token, errors.New("late"), time.Second)

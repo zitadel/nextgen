@@ -3313,6 +3313,45 @@ func (c *MockAllStatementsExpireAuthRequestCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
+// ExpireNotAfter mocks base method.
+func (m *MockAllStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExpireNotAfter", ctx, id, leaseToken)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExpireNotAfter indicates an expected call of ExpireNotAfter.
+func (mr *MockAllStatementsMockRecorder) ExpireNotAfter(ctx, id, leaseToken any) *MockAllStatementsExpireNotAfterCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireNotAfter", reflect.TypeOf((*MockAllStatements)(nil).ExpireNotAfter), ctx, id, leaseToken)
+	return &MockAllStatementsExpireNotAfterCall{Call: call}
+}
+
+// MockAllStatementsExpireNotAfterCall wrap *gomock.Call
+type MockAllStatementsExpireNotAfterCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsExpireNotAfterCall) Return(applied bool, err error) *MockAllStatementsExpireNotAfterCall {
+	c.Call = c.Call.Return(applied, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsExpireNotAfterCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsExpireNotAfterCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsExpireNotAfterCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsExpireNotAfterCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Fail mocks base method.
 func (m *MockAllStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
@@ -5931,11 +5970,12 @@ func (c *MockAllStatementsHasAuthzProjectFootholdCall) DoAndReturn(f func(contex
 }
 
 // Heartbeat mocks base method.
-func (m *MockAllStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
+func (m *MockAllStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Heartbeat", ctx, id, leaseToken, leaseFor)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Heartbeat indicates an expected call of Heartbeat.
@@ -5951,19 +5991,19 @@ type MockAllStatementsHeartbeatCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsHeartbeatCall) Return(arg0 error) *MockAllStatementsHeartbeatCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsHeartbeatCall) Return(applied bool, err error) *MockAllStatementsHeartbeatCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsHeartbeatCall) Do(f func(context.Context, string, string, time.Duration) error) *MockAllStatementsHeartbeatCall {
+func (c *MockAllStatementsHeartbeatCall) Do(f func(context.Context, string, string, time.Duration) (bool, error)) *MockAllStatementsHeartbeatCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsHeartbeatCall) DoAndReturn(f func(context.Context, string, string, time.Duration) error) *MockAllStatementsHeartbeatCall {
+func (c *MockAllStatementsHeartbeatCall) DoAndReturn(f func(context.Context, string, string, time.Duration) (bool, error)) *MockAllStatementsHeartbeatCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17412,6 +17452,45 @@ func (c *MockJobStatementsEnqueueCall) DoAndReturn(f func(context.Context, *doma
 	return c
 }
 
+// ExpireNotAfter mocks base method.
+func (m *MockJobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExpireNotAfter", ctx, id, leaseToken)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExpireNotAfter indicates an expected call of ExpireNotAfter.
+func (mr *MockJobStatementsMockRecorder) ExpireNotAfter(ctx, id, leaseToken any) *MockJobStatementsExpireNotAfterCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireNotAfter", reflect.TypeOf((*MockJobStatements)(nil).ExpireNotAfter), ctx, id, leaseToken)
+	return &MockJobStatementsExpireNotAfterCall{Call: call}
+}
+
+// MockJobStatementsExpireNotAfterCall wrap *gomock.Call
+type MockJobStatementsExpireNotAfterCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockJobStatementsExpireNotAfterCall) Return(applied bool, err error) *MockJobStatementsExpireNotAfterCall {
+	c.Call = c.Call.Return(applied, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockJobStatementsExpireNotAfterCall) Do(f func(context.Context, string, string) (bool, error)) *MockJobStatementsExpireNotAfterCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockJobStatementsExpireNotAfterCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockJobStatementsExpireNotAfterCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Fail mocks base method.
 func (m *MockJobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
@@ -17452,11 +17531,12 @@ func (c *MockJobStatementsFailCall) DoAndReturn(f func(context.Context, string, 
 }
 
 // Heartbeat mocks base method.
-func (m *MockJobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
+func (m *MockJobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Heartbeat", ctx, id, leaseToken, leaseFor)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Heartbeat indicates an expected call of Heartbeat.
@@ -17472,19 +17552,19 @@ type MockJobStatementsHeartbeatCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsHeartbeatCall) Return(arg0 error) *MockJobStatementsHeartbeatCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockJobStatementsHeartbeatCall) Return(applied bool, err error) *MockJobStatementsHeartbeatCall {
+	c.Call = c.Call.Return(applied, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsHeartbeatCall) Do(f func(context.Context, string, string, time.Duration) error) *MockJobStatementsHeartbeatCall {
+func (c *MockJobStatementsHeartbeatCall) Do(f func(context.Context, string, string, time.Duration) (bool, error)) *MockJobStatementsHeartbeatCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsHeartbeatCall) DoAndReturn(f func(context.Context, string, string, time.Duration) error) *MockJobStatementsHeartbeatCall {
+func (c *MockJobStatementsHeartbeatCall) DoAndReturn(f func(context.Context, string, string, time.Duration) (bool, error)) *MockJobStatementsHeartbeatCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

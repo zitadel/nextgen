@@ -97,7 +97,7 @@ The dialect adapter is [`service.AllStatements`](../../apps/api/internal/service
 Who opens the transaction:
 
 - `Enqueue` and `SetPeriodic` use the caller’s transaction (the product write, or boot).
-- `Take`, `Heartbeat`, `Complete`, `Fail`, and `DeleteCompleted`: the **Engine** opens the read/write transaction.
+- `Take`, `Heartbeat`, `ExpireNotAfter`, `Complete`, `Fail`, and `DeleteCompleted`: the **Engine** opens the read/write transaction.
 
 Surface (names stable; schedule vs job return types as implemented):
 
@@ -106,7 +106,8 @@ Surface (names stable; schedule vs job return types as implemented):
 - `Take(limit, leaseBy, leaseFor, names)` — lease due work whose `name` is in **`names`** (the Engine passes registered handler names). Empty `names` leases nothing for Perform. May mark past-`not_after` queued rows `dead` without Perform (name-agnostic expiry path is allowed and must be documented in implementation). Returns `lease_token`.
 - `Complete` / `Fail` — §3. Must send `id` + `lease_token`.
 - `DeleteCompleted` — delete `done`/`dead` queued rows whose `completed_at` is older than the retain window.
-- `Heartbeat` — extend `lease_until` where `id` and `lease_token` match this Take.
+- `Heartbeat` — extend `lease_until` where `id` and `lease_token` match a live lease; returns `applied=false` on miss so the Engine can cancel Perform.
+- `ExpireNotAfter` — fenced mark-dead for a leased queued job when `not_after <= now()` (database clock) and `lease_token` still matches. No-op for schedules.
 
 No `Backend` interface, memory backend, River dependency, Pub/Sub, or Cloud Tasks as source of truth. Spanner queues are not behind Take in v1.
 
@@ -141,9 +142,9 @@ sequenceDiagram
 
    **Process** means one `zitadel start` replica. **Registered `name`** is the in-memory handler map from `RegisterWorker`. It is not a version→kinds table.
 
-   If `not_after` passes **while this replica still holds a live lease**, it finishes Perform. After the lease expires, Take may mark `dead` without a second Perform. Late Heartbeat / Complete / Fail with the old token are no-ops.
+   Before Perform, the Engine calls `ExpireNotAfter` for queued jobs that carry `not_after`. If the boundary has already passed on the database clock, the row becomes `dead` under the live lease token and Perform is skipped. If `not_after` passes **while Perform is already running** and the lease is still live, this replica finishes. After the lease expires, Take may mark `dead` without a second Perform. Late Heartbeat / Complete / Fail with the old token are no-ops; a Heartbeat that is not applied cancels the Perform context (cooperative stop).
 
-2. **Perform** — handler work in its own transactions or I/O. Keep Heartbeat going.
+2. **Perform** — handler work in its own transactions or I/O. Keep Heartbeat going. On Heartbeat miss (`applied=false`), cancel the handler context; Complete / Fail remain token-fenced.
 3. **Complete** or **Fail** — must match `lease_token` and only apply while still leased.
 
 Complete:
