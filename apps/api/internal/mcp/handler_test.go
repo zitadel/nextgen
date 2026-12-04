@@ -19,6 +19,10 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 )
@@ -99,6 +103,13 @@ func byScope(allows func(scope string) bool) func(string, []string) bool {
 // scopes allows says; userReader carries user.read and nothing else.
 func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) endpoint {
 	t.Helper()
+	return newEndpointBehind(t, allows, api, func(next http.Handler) http.Handler { return next })
+}
+
+// newEndpointBehind serves the endpoint behind a middleware of the server's,
+// such as the one that starts a request's server span.
+func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAPI, middleware func(http.Handler) http.Handler) endpoint {
+	t.Helper()
 	handler, err := New(Config{
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
@@ -122,7 +133,7 @@ func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) end
 		},
 	})
 	require.NoError(t, err)
-	server := httptest.NewServer(handler)
+	server := httptest.NewServer(middleware(handler))
 	t.Cleanup(server.Close)
 	return endpoint{url: server.URL, api: api}
 }
@@ -229,6 +240,44 @@ func (e endpoint) post(t *testing.T, token, version, body string) *http.Response
 }
 
 const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+// The request's server span says which JSON-RPC method it carried, so a
+// long-lived subscriptions/listen stream can be told apart from a tool call
+// that shares its route.
+func TestEndpointNamesTheMethodOnTheServerSpan(t *testing.T) {
+	t.Parallel()
+	recorder := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).Tracer("test")
+	serverSpan := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, span := tracer.Start(r.Context(), "POST "+Path, trace.WithSpanKind(trace.SpanKindServer))
+			defer span.End()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+	e := newEndpointBehind(t, readScopes, &fakeAPI{status: http.StatusOK}, serverSpan)
+
+	res := e.post(t, testSecret, "2025-06-18", listTools)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+
+	spans := recorder.Ended()
+	require.Len(t, spans, 1)
+	assert.Contains(t, spans[0].Attributes(), attribute.String(methodNameKey, "tools/list"))
+}
+
+func TestTagMethodBoundsAMethodTheClientMadeUp(t *testing.T) {
+	t.Parallel()
+	recorder := tracetest.NewSpanRecorder()
+	ctx, span := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).Tracer("test").Start(t.Context(), "request")
+
+	tagMethod(ctx, sdk.StreamableHTTPRequestSummary{Method: strings.Repeat("x", maxMethodName+1)})
+	tagMethod(ctx, sdk.StreamableHTTPRequestSummary{IsResponse: true})
+	span.End()
+
+	assert.Equal(t, []attribute.KeyValue{attribute.String(methodNameKey, "_OTHER")}, recorder.Ended()[0].Attributes())
+}
 
 func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 	t.Parallel()

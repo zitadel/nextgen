@@ -339,6 +339,10 @@ instrumentation:
   the operation (`GetMyUser`) and carries `http.route`. The span of any other
   request, such as a `404`, a `405`, the OpenAPI document or a console file,
   is named after its method and has no `http.route`.
+- A request to the MCP endpoint also carries its JSON-RPC method as
+  `mcp.method.name` (`tools/call`, `subscriptions/listen`). A
+  `subscriptions/listen` stream stays open until the server's 30-second write
+  timeout ends it, so leave it out of latency measurements.
 
 With `trust_remote_spans` off (the default), an incoming `traceparent`,
 `tracestate` or `baggage` header is ignored and every request starts a new

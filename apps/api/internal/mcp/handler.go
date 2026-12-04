@@ -36,6 +36,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/api/client"
 )
@@ -356,8 +358,32 @@ func (s *server) buildTools() (http.Handler, error) {
 			// rebinding gains nothing here: the endpoint takes no ambient
 			// credential, only a bearer a page in a browser does not hold.
 			DisableLocalhostProtection: true,
+			OnRequestSummary:           tagMethod,
 		},
 	), nil
+}
+
+// methodNameKey is the attribute the OpenTelemetry conventions for MCP name
+// a request's JSON-RPC method with.
+const methodNameKey = "mcp.method.name"
+
+// maxMethodName bounds the method a span records: the method is the client's
+// text, read before the library checks that the server knows it.
+const maxMethodName = 64
+
+// tagMethod puts the JSON-RPC method of a request on the request's server
+// span, so that what the endpoint was asked can be told apart where the route
+// cannot: a subscriptions/listen stream stays open until the server's write
+// timeout ends it, a tool call answers when its operation does.
+func tagMethod(ctx context.Context, summary sdk.StreamableHTTPRequestSummary) {
+	method := summary.Method
+	if method == "" {
+		return
+	}
+	if len(method) > maxMethodName {
+		method = "_OTHER"
+	}
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String(methodNameKey, method))
 }
 
 // challenging answers a request that carries no bearer with the challenge
