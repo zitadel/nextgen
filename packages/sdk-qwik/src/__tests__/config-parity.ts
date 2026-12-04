@@ -9,7 +9,7 @@ import type {
  * `projectId` and `proxyPath` the configs also pass, so a wrapper that writes one to the element's
  * attribute and the other to its property leaves the element holding whichever write came last.
  */
-export const parityProject = { projectId: "proj-handle", proxyPath: "/__handle" };
+const parityProject = { projectId: "proj-handle", proxyPath: "/__handle" };
 
 /**
  * Every `<zitadel-login>` config key, each set to a distinct value. `Required<…>` makes `tsc` fail

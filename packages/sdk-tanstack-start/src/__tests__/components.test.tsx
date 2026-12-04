@@ -8,11 +8,13 @@ import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import * as tanstackReact from "../components";
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
-import type {
-  ZitadelLoginConfig,
-  ZitadelLogoutConfig,
-  ZitadelSessionConfig,
-} from "@zitadel/sdk-core/types";
+import {
+  elementValues,
+  handleWins,
+  loginConfig,
+  logoutConfig,
+  sessionConfig,
+} from "./config-parity";
 import { widgetTags } from "@zitadel/sdk-core/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,46 +151,6 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
   });
 });
 
-const loginConfig: Required<ZitadelLoginConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-  suppressPasswordToggle: true,
-  purpose: "register",
-  flowName: "parity-flow",
-  postSignInUrl: "/parity-after-login",
-  forcePostSignInUrl: true,
-  resumeFlowId: "flow_parity",
-  locales: { en: { "identifier.title": "Parity" } },
-  lang: "de",
-};
-
-const sessionConfig: Required<ZitadelSessionConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  heading: "Parity heading",
-  logoutLabel: "Parity sign out",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-};
-
-const logoutConfig: Required<ZitadelLogoutConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  theme: "dark",
-};
-
-const elementValues = (el: object, config: object): Record<string, unknown> =>
-  Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
-
 describe("wrapper config parity", () => {
   it.each([
     ["ZitadelLoginConfig", widgetTags.login, ZitadelLogin, loginConfig],
@@ -200,6 +162,9 @@ describe("wrapper config parity", () => {
       root.render(createElement(Widget as ElementType, config));
     });
 
-    expect(elementValues(container.querySelector(tag) as Element, config)).toEqual(config);
+    expect(elementValues(container.querySelector(tag) as Element, config)).toEqual({
+      ...config,
+      ...handleWins,
+    });
   });
 });
