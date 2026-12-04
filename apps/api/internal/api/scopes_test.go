@@ -172,3 +172,60 @@ func TestSecretScopes(t *testing.T) {
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
 	assert.NotContains(t, scopes, "user.read")
 }
+
+// Every operation that takes a person's token lists auth.scope_insufficient
+// among its errors: the security handler answers it when the token lacks a
+// scope the operation names. gen_openapi_errors cannot see which operations
+// take one, so this ties its output to the server's list.
+func TestPersonOperationsListScopeInsufficient(t *testing.T) {
+	t.Parallel()
+	var document struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema struct {
+						OneOf []struct {
+							Ref string `json:"$ref"`
+						} `json:"oneOf"`
+					} `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
+	checked := 0
+	for _, item := range document.Paths {
+		for _, raw := range item {
+			var operation struct {
+				OperationID string                `json:"operationId"`
+				Security    []map[string][]string `json:"security"`
+				Responses   map[string]struct {
+					Ref string `json:"$ref"`
+				} `json:"responses"`
+			}
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+				continue
+			}
+			if _, admitted := personOperation(operation.OperationID); !admitted {
+				continue
+			}
+			if !slices.ContainsFunc(operation.Security, func(requirement map[string][]string) bool {
+				_, ok := requirement["oauth2"]
+				return ok
+			}) {
+				continue
+			}
+			checked++
+			name := strings.TrimPrefix(operation.Responses["default"].Ref, "#/components/responses/")
+			listed := slices.ContainsFunc(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
+				func(entry struct {
+					Ref string `json:"$ref"`
+				}) bool {
+					return entry.Ref == "#/components/schemas/auth-scope_insufficient"
+				})
+			assert.True(t, listed, "%s takes a person's token and does not list auth.scope_insufficient", operation.OperationID)
+		}
+	}
+	assert.NotZero(t, checked, "the check reached no operation")
+}

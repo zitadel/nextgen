@@ -28543,22 +28543,6 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
-	case AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -28814,9 +28798,6 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
@@ -28896,10 +28877,6 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		}
 	case AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse:
@@ -30606,22 +30583,6 @@ func (s CreateAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -30740,9 +30701,6 @@ func (s *CreateAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateAuthAttemptChallengeErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse
 					found = true
@@ -30786,10 +30744,6 @@ func (s *CreateAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AttNotFoundCreateAuthAttemptChallengeErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse:
@@ -30845,22 +30799,6 @@ func (s CreateAuthAttemptErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("att.invalid_request")
 		{
 			s := s.AttInvalidRequest
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthScopeInsufficientCreateAuthAttemptErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -31157,9 +31095,6 @@ func (s *CreateAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.invalid_request":
 					s.Type = AttInvalidRequestCreateAuthAttemptErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateAuthAttemptErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateAuthAttemptErrorResponse
 					found = true
@@ -31224,10 +31159,6 @@ func (s *CreateAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttInvalidRequestCreateAuthAttemptErrorResponse:
 		if err := s.AttInvalidRequest.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientCreateAuthAttemptErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateAuthAttemptErrorResponse:
@@ -31386,22 +31317,6 @@ func (s CreateAuthAttemptHandoffErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -31536,9 +31451,6 @@ func (s *CreateAuthAttemptHandoffErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateAuthAttemptHandoffErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse
 					found = true
@@ -31585,10 +31497,6 @@ func (s *CreateAuthAttemptHandoffErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AttNotFoundCreateAuthAttemptHandoffErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse:
@@ -40090,22 +39998,6 @@ func (s CreateSessionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateSessionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthScopeInsufficientCreateSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCreateSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -40340,9 +40232,6 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateSessionErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateSessionErrorResponse
 					found = true
@@ -40396,10 +40285,6 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthScopeInsufficientCreateSessionErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
 	case AuthUnauthorizedCreateSessionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -42665,22 +42550,6 @@ func (s CreateUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder) 
 				}
 			}
 		}
-	case AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -42863,9 +42732,6 @@ func (s *CreateUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) error
 				case "att.not_found":
 					s.Type = AttNotFoundCreateUserPasskeyRegistrationErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse
 					found = true
@@ -42921,10 +42787,6 @@ func (s *CreateUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) error
 		}
 	case AttNotFoundCreateUserPasskeyRegistrationErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse:
@@ -60335,22 +60197,6 @@ func (s ExchangeHandoffErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthScopeInsufficientExchangeHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedExchangeHandoffErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -60668,9 +60514,6 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundExchangeHandoffErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientExchangeHandoffErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedExchangeHandoffErrorResponse
 					found = true
@@ -60741,10 +60584,6 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundExchangeHandoffErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientExchangeHandoffErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedExchangeHandoffErrorResponse:
@@ -74270,22 +74109,6 @@ func (s GetAuthAttemptErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthScopeInsufficientGetAuthAttemptErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedGetAuthAttemptErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -74395,9 +74218,6 @@ func (s *GetAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundGetAuthAttemptErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientGetAuthAttemptErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetAuthAttemptErrorResponse
 					found = true
@@ -74429,10 +74249,6 @@ func (s *GetAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundGetAuthAttemptErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientGetAuthAttemptErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedGetAuthAttemptErrorResponse:
@@ -195536,22 +195352,6 @@ func (s VerifyAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -195807,9 +195607,6 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeVerifyAuthAttemptChallengeErrorResponse
 					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse
-					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse
 					found = true
@@ -195889,10 +195686,6 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeVerifyAuthAttemptChallengeErrorResponse:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse:

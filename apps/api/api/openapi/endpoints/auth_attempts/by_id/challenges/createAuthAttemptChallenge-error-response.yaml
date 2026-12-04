@@ -8,7 +8,6 @@ content:
         - $ref: '../../../../components/schemas/errors/att-invalid_request.yaml'
         - $ref: '../../../../components/schemas/errors/att-invalid_state.yaml'
         - $ref: '../../../../components/schemas/errors/att-not_found.yaml'
-        - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
@@ -21,7 +20,6 @@ content:
           att.invalid_request: '../../../../components/schemas/errors/att-invalid_request.yaml'
           att.invalid_state: '../../../../components/schemas/errors/att-invalid_state.yaml'
           att.not_found: '../../../../components/schemas/errors/att-not_found.yaml'
-          auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
           internal: '../../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
@@ -36,8 +34,6 @@ content:
         $ref: '../../../../components/examples/errors/att-invalid_state.yaml'
       att.not_found:
         $ref: '../../../../components/examples/errors/att-not_found.yaml'
-      auth.scope_insufficient:
-        $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
       internal:

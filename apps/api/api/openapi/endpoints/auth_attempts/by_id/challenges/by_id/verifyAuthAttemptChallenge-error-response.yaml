@@ -11,7 +11,6 @@ content:
         - $ref: '../../../../../components/schemas/errors/att-not_found.yaml'
         - $ref: '../../../../../components/schemas/errors/att-proof_rejected.yaml'
         - $ref: '../../../../../components/schemas/errors/att-stale_challenge.yaml'
-        - $ref: '../../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../../../components/schemas/errors/internal.yaml'
@@ -35,7 +34,6 @@ content:
           att.not_found: '../../../../../components/schemas/errors/att-not_found.yaml'
           att.proof_rejected: '../../../../../components/schemas/errors/att-proof_rejected.yaml'
           att.stale_challenge: '../../../../../components/schemas/errors/att-stale_challenge.yaml'
-          auth.scope_insufficient: '../../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../../../components/schemas/errors/internal.yaml'
@@ -64,8 +62,6 @@ content:
         $ref: '../../../../../components/examples/errors/att-proof_rejected.yaml'
       att.stale_challenge:
         $ref: '../../../../../components/examples/errors/att-stale_challenge.yaml'
-      auth.scope_insufficient:
-        $ref: '../../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

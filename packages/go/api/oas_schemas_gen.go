@@ -17372,7 +17372,6 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
-	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
@@ -17400,7 +17399,6 @@ const (
 	AttNotFoundCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "att.not_found"
 	AttProofRejectedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse           CompleteUserPasskeyRegistrationErrorResponseType = "att.stale_challenge"
-	AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse       CompleteUserPasskeyRegistrationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
@@ -17449,11 +17447,6 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsAttProofRejected() bool 
 // IsAttStaleChallenge reports whether CompleteUserPasskeyRegistrationErrorResponse is AttStaleChallenge.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CompleteUserPasskeyRegistrationErrorResponse is AuthScopeInsufficient.
-func (s CompleteUserPasskeyRegistrationErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CompleteUserPasskeyRegistrationErrorResponse is AuthUnauthorized.
@@ -17665,27 +17658,6 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetAttStaleChallenge() (v 
 func NewAttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse(v AttStaleChallenge) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetAttStaleChallenge(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CompleteUserPasskeyRegistrationErrorResponse to AuthScopeInsufficient.
-func (s *CompleteUserPasskeyRegistrationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CompleteUserPasskeyRegistrationErrorResponse is AuthScopeInsufficient.
-func (s CompleteUserPasskeyRegistrationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCompleteUserPasskeyRegistrationErrorResponse(v AuthScopeInsufficient) CompleteUserPasskeyRegistrationErrorResponse {
-	var s CompleteUserPasskeyRegistrationErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -18674,17 +18646,16 @@ func (s *CreateApplicationResponse) SetClientSecrets(val []ApplicationClientSecr
 // CreateAuthAttemptChallengeErrorResponse represents sum type.
 type CreateAuthAttemptChallengeErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateAuthAttemptChallengeErrorResponseType
-	AttAlreadyHandedOff   AttAlreadyHandedOff
-	AttInvalidRequest     AttInvalidRequest
-	AttInvalidState       AttInvalidState
-	AttNotFound           AttNotFound
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                CreateAuthAttemptChallengeErrorResponseType
+	AttAlreadyHandedOff AttAlreadyHandedOff
+	AttInvalidRequest   AttInvalidRequest
+	AttInvalidState     AttInvalidState
+	AttNotFound         AttNotFound
+	AuthUnauthorized    AuthUnauthorized
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	Unavailable         Unavailable
 }
 
 // CreateAuthAttemptChallengeErrorResponseType is oneOf type of CreateAuthAttemptChallengeErrorResponse.
@@ -18692,16 +18663,15 @@ type CreateAuthAttemptChallengeErrorResponseType string
 
 // Possible values for CreateAuthAttemptChallengeErrorResponseType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptChallengeErrorResponse   CreateAuthAttemptChallengeErrorResponseType = "att.already_handed_off"
-	AttInvalidRequestCreateAuthAttemptChallengeErrorResponse     CreateAuthAttemptChallengeErrorResponseType = "att.invalid_request"
-	AttInvalidStateCreateAuthAttemptChallengeErrorResponse       CreateAuthAttemptChallengeErrorResponseType = "att.invalid_state"
-	AttNotFoundCreateAuthAttemptChallengeErrorResponse           CreateAuthAttemptChallengeErrorResponseType = "att.not_found"
-	AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse CreateAuthAttemptChallengeErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse      CreateAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
-	InternalCreateAuthAttemptChallengeErrorResponse              CreateAuthAttemptChallengeErrorResponseType = "internal"
-	NotImplementedCreateAuthAttemptChallengeErrorResponse        CreateAuthAttemptChallengeErrorResponseType = "not_implemented"
-	ReqInvalidCreateAuthAttemptChallengeErrorResponse            CreateAuthAttemptChallengeErrorResponseType = "req.invalid"
-	UnavailableCreateAuthAttemptChallengeErrorResponse           CreateAuthAttemptChallengeErrorResponseType = "unavailable"
+	AttAlreadyHandedOffCreateAuthAttemptChallengeErrorResponse CreateAuthAttemptChallengeErrorResponseType = "att.already_handed_off"
+	AttInvalidRequestCreateAuthAttemptChallengeErrorResponse   CreateAuthAttemptChallengeErrorResponseType = "att.invalid_request"
+	AttInvalidStateCreateAuthAttemptChallengeErrorResponse     CreateAuthAttemptChallengeErrorResponseType = "att.invalid_state"
+	AttNotFoundCreateAuthAttemptChallengeErrorResponse         CreateAuthAttemptChallengeErrorResponseType = "att.not_found"
+	AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse    CreateAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
+	InternalCreateAuthAttemptChallengeErrorResponse            CreateAuthAttemptChallengeErrorResponseType = "internal"
+	NotImplementedCreateAuthAttemptChallengeErrorResponse      CreateAuthAttemptChallengeErrorResponseType = "not_implemented"
+	ReqInvalidCreateAuthAttemptChallengeErrorResponse          CreateAuthAttemptChallengeErrorResponseType = "req.invalid"
+	UnavailableCreateAuthAttemptChallengeErrorResponse         CreateAuthAttemptChallengeErrorResponseType = "unavailable"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptChallengeErrorResponse is AttAlreadyHandedOff.
@@ -18722,11 +18692,6 @@ func (s CreateAuthAttemptChallengeErrorResponse) IsAttInvalidState() bool {
 // IsAttNotFound reports whether CreateAuthAttemptChallengeErrorResponse is AttNotFound.
 func (s CreateAuthAttemptChallengeErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCreateAuthAttemptChallengeErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CreateAuthAttemptChallengeErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptChallengeErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateAuthAttemptChallengeErrorResponse is AuthUnauthorized.
@@ -18835,27 +18800,6 @@ func (s CreateAuthAttemptChallengeErrorResponse) GetAttNotFound() (v AttNotFound
 func NewAttNotFoundCreateAuthAttemptChallengeErrorResponse(v AttNotFound) CreateAuthAttemptChallengeErrorResponse {
 	var s CreateAuthAttemptChallengeErrorResponse
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateAuthAttemptChallengeErrorResponse to AuthScopeInsufficient.
-func (s *CreateAuthAttemptChallengeErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateAuthAttemptChallengeErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptChallengeErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse returns new CreateAuthAttemptChallengeErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateAuthAttemptChallengeErrorResponse(v AuthScopeInsufficient) CreateAuthAttemptChallengeErrorResponse {
-	var s CreateAuthAttemptChallengeErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -18995,25 +18939,24 @@ func (*CreateAuthAttemptChallengeErrorResponseStatusCode) createAuthAttemptChall
 // CreateAuthAttemptErrorResponse represents sum type.
 type CreateAuthAttemptErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateAuthAttemptErrorResponseType
-	AttInvalidRequest     AttInvalidRequest
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EncKeyDecryptFailed   EncKeyDecryptFailed
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ProjMismatch          ProjMismatch
-	ProjNotFound          ProjNotFound
-	ProjOriginNotAllowed  ProjOriginNotAllowed
-	ProjPreviewNotLive    ProjPreviewNotLive
-	RelNoDefault          RelNoDefault
-	RelNotDeployed        RelNotDeployed
-	RelNotFound           RelNotFound
-	RelRevoked            RelRevoked
-	ReqInvalid            ReqInvalid
-	EncKeyUnknownAlg      EncKeyUnknownAlg
-	Unavailable           Unavailable
+	Type                 CreateAuthAttemptErrorResponseType
+	AttInvalidRequest    AttInvalidRequest
+	AuthUnauthorized     AuthUnauthorized
+	EncKeyDecryptFailed  EncKeyDecryptFailed
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ProjMismatch         ProjMismatch
+	ProjNotFound         ProjNotFound
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+	RelNoDefault         RelNoDefault
+	RelNotDeployed       RelNotDeployed
+	RelNotFound          RelNotFound
+	RelRevoked           RelRevoked
+	ReqInvalid           ReqInvalid
+	EncKeyUnknownAlg     EncKeyUnknownAlg
+	Unavailable          Unavailable
 }
 
 // CreateAuthAttemptErrorResponseType is oneOf type of CreateAuthAttemptErrorResponse.
@@ -19021,34 +18964,28 @@ type CreateAuthAttemptErrorResponseType string
 
 // Possible values for CreateAuthAttemptErrorResponseType.
 const (
-	AttInvalidRequestCreateAuthAttemptErrorResponse     CreateAuthAttemptErrorResponseType = "att.invalid_request"
-	AuthScopeInsufficientCreateAuthAttemptErrorResponse CreateAuthAttemptErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedCreateAuthAttemptErrorResponse      CreateAuthAttemptErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedCreateAuthAttemptErrorResponse   CreateAuthAttemptErrorResponseType = "enc_key.decrypt_failed"
-	EvtInvalidCreateAuthAttemptErrorResponse            CreateAuthAttemptErrorResponseType = "evt.invalid"
-	InternalCreateAuthAttemptErrorResponse              CreateAuthAttemptErrorResponseType = "internal"
-	NotImplementedCreateAuthAttemptErrorResponse        CreateAuthAttemptErrorResponseType = "not_implemented"
-	ProjMismatchCreateAuthAttemptErrorResponse          CreateAuthAttemptErrorResponseType = "proj.mismatch"
-	ProjNotFoundCreateAuthAttemptErrorResponse          CreateAuthAttemptErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedCreateAuthAttemptErrorResponse  CreateAuthAttemptErrorResponseType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateAuthAttemptErrorResponse    CreateAuthAttemptErrorResponseType = "proj.preview_not_live"
-	RelNoDefaultCreateAuthAttemptErrorResponse          CreateAuthAttemptErrorResponseType = "rel.no_default"
-	RelNotDeployedCreateAuthAttemptErrorResponse        CreateAuthAttemptErrorResponseType = "rel.not_deployed"
-	RelNotFoundCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "rel.not_found"
-	RelRevokedCreateAuthAttemptErrorResponse            CreateAuthAttemptErrorResponseType = "rel.revoked"
-	ReqInvalidCreateAuthAttemptErrorResponse            CreateAuthAttemptErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgCreateAuthAttemptErrorResponse      CreateAuthAttemptErrorResponseType = "enc_key.unknown_alg"
-	UnavailableCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "unavailable"
+	AttInvalidRequestCreateAuthAttemptErrorResponse    CreateAuthAttemptErrorResponseType = "att.invalid_request"
+	AuthUnauthorizedCreateAuthAttemptErrorResponse     CreateAuthAttemptErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedCreateAuthAttemptErrorResponse  CreateAuthAttemptErrorResponseType = "enc_key.decrypt_failed"
+	EvtInvalidCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "evt.invalid"
+	InternalCreateAuthAttemptErrorResponse             CreateAuthAttemptErrorResponseType = "internal"
+	NotImplementedCreateAuthAttemptErrorResponse       CreateAuthAttemptErrorResponseType = "not_implemented"
+	ProjMismatchCreateAuthAttemptErrorResponse         CreateAuthAttemptErrorResponseType = "proj.mismatch"
+	ProjNotFoundCreateAuthAttemptErrorResponse         CreateAuthAttemptErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedCreateAuthAttemptErrorResponse CreateAuthAttemptErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateAuthAttemptErrorResponse   CreateAuthAttemptErrorResponseType = "proj.preview_not_live"
+	RelNoDefaultCreateAuthAttemptErrorResponse         CreateAuthAttemptErrorResponseType = "rel.no_default"
+	RelNotDeployedCreateAuthAttemptErrorResponse       CreateAuthAttemptErrorResponseType = "rel.not_deployed"
+	RelNotFoundCreateAuthAttemptErrorResponse          CreateAuthAttemptErrorResponseType = "rel.not_found"
+	RelRevokedCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "rel.revoked"
+	ReqInvalidCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgCreateAuthAttemptErrorResponse     CreateAuthAttemptErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateAuthAttemptErrorResponse          CreateAuthAttemptErrorResponseType = "unavailable"
 )
 
 // IsAttInvalidRequest reports whether CreateAuthAttemptErrorResponse is AttInvalidRequest.
 func (s CreateAuthAttemptErrorResponse) IsAttInvalidRequest() bool {
 	return s.Type == AttInvalidRequestCreateAuthAttemptErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CreateAuthAttemptErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateAuthAttemptErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateAuthAttemptErrorResponse is AuthUnauthorized.
@@ -19149,27 +19086,6 @@ func (s CreateAuthAttemptErrorResponse) GetAttInvalidRequest() (v AttInvalidRequ
 func NewAttInvalidRequestCreateAuthAttemptErrorResponse(v AttInvalidRequest) CreateAuthAttemptErrorResponse {
 	var s CreateAuthAttemptErrorResponse
 	s.SetAttInvalidRequest(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateAuthAttemptErrorResponse to AuthScopeInsufficient.
-func (s *CreateAuthAttemptErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateAuthAttemptErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateAuthAttemptErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateAuthAttemptErrorResponse returns new CreateAuthAttemptErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateAuthAttemptErrorResponse(v AuthScopeInsufficient) CreateAuthAttemptErrorResponse {
-	var s CreateAuthAttemptErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -19540,18 +19456,17 @@ func (*CreateAuthAttemptErrorResponseStatusCode) createAuthAttemptRes() {}
 // CreateAuthAttemptHandoffErrorResponse represents sum type.
 type CreateAuthAttemptHandoffErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateAuthAttemptHandoffErrorResponseType
-	AttAlreadyHandedOff   AttAlreadyHandedOff
-	AttInvalidState       AttInvalidState
-	AttNotCompleted       AttNotCompleted
-	AttNotFound           AttNotFound
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                CreateAuthAttemptHandoffErrorResponseType
+	AttAlreadyHandedOff AttAlreadyHandedOff
+	AttInvalidState     AttInvalidState
+	AttNotCompleted     AttNotCompleted
+	AttNotFound         AttNotFound
+	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	Unavailable         Unavailable
 }
 
 // CreateAuthAttemptHandoffErrorResponseType is oneOf type of CreateAuthAttemptHandoffErrorResponse.
@@ -19559,17 +19474,16 @@ type CreateAuthAttemptHandoffErrorResponseType string
 
 // Possible values for CreateAuthAttemptHandoffErrorResponseType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptHandoffErrorResponse   CreateAuthAttemptHandoffErrorResponseType = "att.already_handed_off"
-	AttInvalidStateCreateAuthAttemptHandoffErrorResponse       CreateAuthAttemptHandoffErrorResponseType = "att.invalid_state"
-	AttNotCompletedCreateAuthAttemptHandoffErrorResponse       CreateAuthAttemptHandoffErrorResponseType = "att.not_completed"
-	AttNotFoundCreateAuthAttemptHandoffErrorResponse           CreateAuthAttemptHandoffErrorResponseType = "att.not_found"
-	AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse CreateAuthAttemptHandoffErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse      CreateAuthAttemptHandoffErrorResponseType = "auth.unauthorized"
-	EvtInvalidCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
-	InternalCreateAuthAttemptHandoffErrorResponse              CreateAuthAttemptHandoffErrorResponseType = "internal"
-	NotImplementedCreateAuthAttemptHandoffErrorResponse        CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
-	ReqInvalidCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
-	UnavailableCreateAuthAttemptHandoffErrorResponse           CreateAuthAttemptHandoffErrorResponseType = "unavailable"
+	AttAlreadyHandedOffCreateAuthAttemptHandoffErrorResponse CreateAuthAttemptHandoffErrorResponseType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptHandoffErrorResponse     CreateAuthAttemptHandoffErrorResponseType = "att.invalid_state"
+	AttNotCompletedCreateAuthAttemptHandoffErrorResponse     CreateAuthAttemptHandoffErrorResponseType = "att.not_completed"
+	AttNotFoundCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "att.not_found"
+	AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse    CreateAuthAttemptHandoffErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
+	InternalCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "internal"
+	NotImplementedCreateAuthAttemptHandoffErrorResponse      CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
+	ReqInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
+	UnavailableCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "unavailable"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptHandoffErrorResponse is AttAlreadyHandedOff.
@@ -19590,11 +19504,6 @@ func (s CreateAuthAttemptHandoffErrorResponse) IsAttNotCompleted() bool {
 // IsAttNotFound reports whether CreateAuthAttemptHandoffErrorResponse is AttNotFound.
 func (s CreateAuthAttemptHandoffErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCreateAuthAttemptHandoffErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CreateAuthAttemptHandoffErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptHandoffErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateAuthAttemptHandoffErrorResponse is AuthUnauthorized.
@@ -19708,27 +19617,6 @@ func (s CreateAuthAttemptHandoffErrorResponse) GetAttNotFound() (v AttNotFound, 
 func NewAttNotFoundCreateAuthAttemptHandoffErrorResponse(v AttNotFound) CreateAuthAttemptHandoffErrorResponse {
 	var s CreateAuthAttemptHandoffErrorResponse
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateAuthAttemptHandoffErrorResponse to AuthScopeInsufficient.
-func (s *CreateAuthAttemptHandoffErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateAuthAttemptHandoffErrorResponse is AuthScopeInsufficient.
-func (s CreateAuthAttemptHandoffErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse returns new CreateAuthAttemptHandoffErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateAuthAttemptHandoffErrorResponse(v AuthScopeInsufficient) CreateAuthAttemptHandoffErrorResponse {
-	var s CreateAuthAttemptHandoffErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -26302,7 +26190,6 @@ func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
 type CreateSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSessionErrorResponseType
-	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyNotFound          EncKeyNotFound
@@ -26323,7 +26210,6 @@ type CreateSessionErrorResponseType string
 
 // Possible values for CreateSessionErrorResponseType.
 const (
-	AuthScopeInsufficientCreateSessionErrorResponse   CreateSessionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateSessionErrorResponse        CreateSessionErrorResponseType = "auth.unauthorized"
 	EncKeyDecryptFailedCreateSessionErrorResponse     CreateSessionErrorResponseType = "enc_key.decrypt_failed"
 	EncKeyNotFoundCreateSessionErrorResponse          CreateSessionErrorResponseType = "enc_key.not_found"
@@ -26338,11 +26224,6 @@ const (
 	EncKeyUnknownAlgCreateSessionErrorResponse        CreateSessionErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateSessionErrorResponse             CreateSessionErrorResponseType = "unavailable"
 )
-
-// IsAuthScopeInsufficient reports whether CreateSessionErrorResponse is AuthScopeInsufficient.
-func (s CreateSessionErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateSessionErrorResponse
-}
 
 // IsAuthUnauthorized reports whether CreateSessionErrorResponse is AuthUnauthorized.
 func (s CreateSessionErrorResponse) IsAuthUnauthorized() bool {
@@ -26407,27 +26288,6 @@ func (s CreateSessionErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateSessionErrorResponse is Unavailable.
 func (s CreateSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateSessionErrorResponse
-}
-
-// SetAuthScopeInsufficient sets CreateSessionErrorResponse to AuthScopeInsufficient.
-func (s *CreateSessionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateSessionErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateSessionErrorResponse is AuthScopeInsufficient.
-func (s CreateSessionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateSessionErrorResponse returns new CreateSessionErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateSessionErrorResponse(v AuthScopeInsufficient) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
 }
 
 // SetAuthUnauthorized sets CreateSessionErrorResponse to AuthUnauthorized.
@@ -28066,21 +27926,20 @@ func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes
 // CreateUserPasskeyRegistrationErrorResponse represents sum type.
 type CreateUserPasskeyRegistrationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateUserPasskeyRegistrationErrorResponseType
-	AttAlreadyHandedOff   AttAlreadyHandedOff
-	AttInvalidRequest     AttInvalidRequest
-	AttInvalidState       AttInvalidState
-	AttNotFound           AttNotFound
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-	UserInvalid           UserInvalid
-	UserNotFound          UserNotFound
-	UserPermissionDenied  UserPermissionDenied
+	Type                 CreateUserPasskeyRegistrationErrorResponseType
+	AttAlreadyHandedOff  AttAlreadyHandedOff
+	AttInvalidRequest    AttInvalidRequest
+	AttInvalidState      AttInvalidState
+	AttNotFound          AttNotFound
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	Unavailable          Unavailable
+	UserInvalid          UserInvalid
+	UserNotFound         UserNotFound
+	UserPermissionDenied UserPermissionDenied
 }
 
 // CreateUserPasskeyRegistrationErrorResponseType is oneOf type of CreateUserPasskeyRegistrationErrorResponse.
@@ -28088,20 +27947,19 @@ type CreateUserPasskeyRegistrationErrorResponseType string
 
 // Possible values for CreateUserPasskeyRegistrationErrorResponseType.
 const (
-	AttAlreadyHandedOffCreateUserPasskeyRegistrationErrorResponse   CreateUserPasskeyRegistrationErrorResponseType = "att.already_handed_off"
-	AttInvalidRequestCreateUserPasskeyRegistrationErrorResponse     CreateUserPasskeyRegistrationErrorResponseType = "att.invalid_request"
-	AttInvalidStateCreateUserPasskeyRegistrationErrorResponse       CreateUserPasskeyRegistrationErrorResponseType = "att.invalid_state"
-	AttNotFoundCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "att.not_found"
-	AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse CreateUserPasskeyRegistrationErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse      CreateUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
-	EvtInvalidCreateUserPasskeyRegistrationErrorResponse            CreateUserPasskeyRegistrationErrorResponseType = "evt.invalid"
-	InternalCreateUserPasskeyRegistrationErrorResponse              CreateUserPasskeyRegistrationErrorResponseType = "internal"
-	NotImplementedCreateUserPasskeyRegistrationErrorResponse        CreateUserPasskeyRegistrationErrorResponseType = "not_implemented"
-	ReqInvalidCreateUserPasskeyRegistrationErrorResponse            CreateUserPasskeyRegistrationErrorResponseType = "req.invalid"
-	UnavailableCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "unavailable"
-	UserInvalidCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "user.invalid"
-	UserNotFoundCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "user.not_found"
-	UserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse  CreateUserPasskeyRegistrationErrorResponseType = "user.permission_denied"
+	AttAlreadyHandedOffCreateUserPasskeyRegistrationErrorResponse  CreateUserPasskeyRegistrationErrorResponseType = "att.already_handed_off"
+	AttInvalidRequestCreateUserPasskeyRegistrationErrorResponse    CreateUserPasskeyRegistrationErrorResponseType = "att.invalid_request"
+	AttInvalidStateCreateUserPasskeyRegistrationErrorResponse      CreateUserPasskeyRegistrationErrorResponseType = "att.invalid_state"
+	AttNotFoundCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "att.not_found"
+	AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse     CreateUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "evt.invalid"
+	InternalCreateUserPasskeyRegistrationErrorResponse             CreateUserPasskeyRegistrationErrorResponseType = "internal"
+	NotImplementedCreateUserPasskeyRegistrationErrorResponse       CreateUserPasskeyRegistrationErrorResponseType = "not_implemented"
+	ReqInvalidCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "req.invalid"
+	UnavailableCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "unavailable"
+	UserInvalidCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "user.invalid"
+	UserNotFoundCreateUserPasskeyRegistrationErrorResponse         CreateUserPasskeyRegistrationErrorResponseType = "user.not_found"
+	UserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse CreateUserPasskeyRegistrationErrorResponseType = "user.permission_denied"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateUserPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
@@ -28122,11 +27980,6 @@ func (s CreateUserPasskeyRegistrationErrorResponse) IsAttInvalidState() bool {
 // IsAttNotFound reports whether CreateUserPasskeyRegistrationErrorResponse is AttNotFound.
 func (s CreateUserPasskeyRegistrationErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCreateUserPasskeyRegistrationErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CreateUserPasskeyRegistrationErrorResponse is AuthScopeInsufficient.
-func (s CreateUserPasskeyRegistrationErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateUserPasskeyRegistrationErrorResponse is AuthUnauthorized.
@@ -28255,27 +28108,6 @@ func (s CreateUserPasskeyRegistrationErrorResponse) GetAttNotFound() (v AttNotFo
 func NewAttNotFoundCreateUserPasskeyRegistrationErrorResponse(v AttNotFound) CreateUserPasskeyRegistrationErrorResponse {
 	var s CreateUserPasskeyRegistrationErrorResponse
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateUserPasskeyRegistrationErrorResponse to AuthScopeInsufficient.
-func (s *CreateUserPasskeyRegistrationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateUserPasskeyRegistrationErrorResponse is AuthScopeInsufficient.
-func (s CreateUserPasskeyRegistrationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse returns new CreateUserPasskeyRegistrationErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateUserPasskeyRegistrationErrorResponse(v AuthScopeInsufficient) CreateUserPasskeyRegistrationErrorResponse {
-	var s CreateUserPasskeyRegistrationErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -34944,7 +34776,6 @@ type ExchangeHandoffErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    ExchangeHandoffErrorResponseType
 	AttNotFound             AttNotFound
-	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyNotFound          EncKeyNotFound
@@ -34971,7 +34802,6 @@ type ExchangeHandoffErrorResponseType string
 // Possible values for ExchangeHandoffErrorResponseType.
 const (
 	AttNotFoundExchangeHandoffErrorResponse             ExchangeHandoffErrorResponseType = "att.not_found"
-	AuthScopeInsufficientExchangeHandoffErrorResponse   ExchangeHandoffErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedExchangeHandoffErrorResponse        ExchangeHandoffErrorResponseType = "auth.unauthorized"
 	EncKeyDecryptFailedExchangeHandoffErrorResponse     ExchangeHandoffErrorResponseType = "enc_key.decrypt_failed"
 	EncKeyNotFoundExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "enc_key.not_found"
@@ -34995,11 +34825,6 @@ const (
 // IsAttNotFound reports whether ExchangeHandoffErrorResponse is AttNotFound.
 func (s ExchangeHandoffErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundExchangeHandoffErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether ExchangeHandoffErrorResponse is AuthScopeInsufficient.
-func (s ExchangeHandoffErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientExchangeHandoffErrorResponse
 }
 
 // IsAuthUnauthorized reports whether ExchangeHandoffErrorResponse is AuthUnauthorized.
@@ -35110,27 +34935,6 @@ func (s ExchangeHandoffErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) 
 func NewAttNotFoundExchangeHandoffErrorResponse(v AttNotFound) ExchangeHandoffErrorResponse {
 	var s ExchangeHandoffErrorResponse
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ExchangeHandoffErrorResponse to AuthScopeInsufficient.
-func (s *ExchangeHandoffErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientExchangeHandoffErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ExchangeHandoffErrorResponse is AuthScopeInsufficient.
-func (s ExchangeHandoffErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientExchangeHandoffErrorResponse(v AuthScopeInsufficient) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -42867,14 +42671,13 @@ func (*GetApplicationUnauthorized) getApplicationRes() {}
 // GetAuthAttemptErrorResponse represents sum type.
 type GetAuthAttemptErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  GetAuthAttemptErrorResponseType
-	AttNotFound           AttNotFound
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type             GetAuthAttemptErrorResponseType
+	AttNotFound      AttNotFound
+	AuthUnauthorized AuthUnauthorized
+	Internal         Internal
+	NotImplemented   NotImplemented
+	ReqInvalid       ReqInvalid
+	Unavailable      Unavailable
 }
 
 // GetAuthAttemptErrorResponseType is oneOf type of GetAuthAttemptErrorResponse.
@@ -42882,23 +42685,17 @@ type GetAuthAttemptErrorResponseType string
 
 // Possible values for GetAuthAttemptErrorResponseType.
 const (
-	AttNotFoundGetAuthAttemptErrorResponse           GetAuthAttemptErrorResponseType = "att.not_found"
-	AuthScopeInsufficientGetAuthAttemptErrorResponse GetAuthAttemptErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedGetAuthAttemptErrorResponse      GetAuthAttemptErrorResponseType = "auth.unauthorized"
-	InternalGetAuthAttemptErrorResponse              GetAuthAttemptErrorResponseType = "internal"
-	NotImplementedGetAuthAttemptErrorResponse        GetAuthAttemptErrorResponseType = "not_implemented"
-	ReqInvalidGetAuthAttemptErrorResponse            GetAuthAttemptErrorResponseType = "req.invalid"
-	UnavailableGetAuthAttemptErrorResponse           GetAuthAttemptErrorResponseType = "unavailable"
+	AttNotFoundGetAuthAttemptErrorResponse      GetAuthAttemptErrorResponseType = "att.not_found"
+	AuthUnauthorizedGetAuthAttemptErrorResponse GetAuthAttemptErrorResponseType = "auth.unauthorized"
+	InternalGetAuthAttemptErrorResponse         GetAuthAttemptErrorResponseType = "internal"
+	NotImplementedGetAuthAttemptErrorResponse   GetAuthAttemptErrorResponseType = "not_implemented"
+	ReqInvalidGetAuthAttemptErrorResponse       GetAuthAttemptErrorResponseType = "req.invalid"
+	UnavailableGetAuthAttemptErrorResponse      GetAuthAttemptErrorResponseType = "unavailable"
 )
 
 // IsAttNotFound reports whether GetAuthAttemptErrorResponse is AttNotFound.
 func (s GetAuthAttemptErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundGetAuthAttemptErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether GetAuthAttemptErrorResponse is AuthScopeInsufficient.
-func (s GetAuthAttemptErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetAuthAttemptErrorResponse
 }
 
 // IsAuthUnauthorized reports whether GetAuthAttemptErrorResponse is AuthUnauthorized.
@@ -42944,27 +42741,6 @@ func (s GetAuthAttemptErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundGetAuthAttemptErrorResponse(v AttNotFound) GetAuthAttemptErrorResponse {
 	var s GetAuthAttemptErrorResponse
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetAuthAttemptErrorResponse to AuthScopeInsufficient.
-func (s *GetAuthAttemptErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetAuthAttemptErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetAuthAttemptErrorResponse is AuthScopeInsufficient.
-func (s GetAuthAttemptErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetAuthAttemptErrorResponse returns new GetAuthAttemptErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetAuthAttemptErrorResponse(v AuthScopeInsufficient) GetAuthAttemptErrorResponse {
-	var s GetAuthAttemptErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -132029,7 +131805,6 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
-	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
@@ -132057,7 +131832,6 @@ const (
 	AttNotFoundVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "att.not_found"
 	AttProofRejectedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeVerifyAuthAttemptChallengeErrorResponse           VerifyAuthAttemptChallengeErrorResponseType = "att.stale_challenge"
-	AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse       VerifyAuthAttemptChallengeErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
@@ -132106,11 +131880,6 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsAttProofRejected() bool {
 // IsAttStaleChallenge reports whether VerifyAuthAttemptChallengeErrorResponse is AttStaleChallenge.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeVerifyAuthAttemptChallengeErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether VerifyAuthAttemptChallengeErrorResponse is AuthScopeInsufficient.
-func (s VerifyAuthAttemptChallengeErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsAuthUnauthorized reports whether VerifyAuthAttemptChallengeErrorResponse is AuthUnauthorized.
@@ -132322,27 +132091,6 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetAttStaleChallenge() (v AttSt
 func NewAttStaleChallengeVerifyAuthAttemptChallengeErrorResponse(v AttStaleChallenge) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetAttStaleChallenge(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets VerifyAuthAttemptChallengeErrorResponse to AuthScopeInsufficient.
-func (s *VerifyAuthAttemptChallengeErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if VerifyAuthAttemptChallengeErrorResponse is AuthScopeInsufficient.
-func (s VerifyAuthAttemptChallengeErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientVerifyAuthAttemptChallengeErrorResponse(v AuthScopeInsufficient) VerifyAuthAttemptChallengeErrorResponse {
-	var s VerifyAuthAttemptChallengeErrorResponse
-	s.SetAuthScopeInsufficient(v)
 	return s
 }
 

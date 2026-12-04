@@ -101,11 +101,14 @@ type endpointOperation struct {
 	// csrfChecked: the session cookie may authenticate the operation and it
 	// changes state, so the CSRF checks can refuse it (ADR 053 §5).
 	csrfChecked bool
-	// personToken: the operation takes a bearer, so it takes a token issued
-	// for a person, which the security handler refuses when it lacks a scope
-	// the operation names (ADR 094 §5 opens nearly every bearer operation to
-	// one; the few a project secret alone calls list the code too, as the
-	// generator cannot tell them apart).
+	// personToken: the operation takes a bearer and is not a runtime
+	// (`x-zitadel-plane: app`) operation, so it can take a token issued for a
+	// person, which the security handler refuses when it lacks a scope the
+	// operation names (ADR 094 §5 opens nearly every such operation to one).
+	// The generator cannot see which operations the server admits a person's
+	// token on, so the four outside that list that a project secret alone
+	// calls (revokeUserConsents, createProjectClaim, getProjectClaimStatus,
+	// queryProjects) list the code too, though they never answer it.
 	personToken bool
 }
 
@@ -648,6 +651,9 @@ type methodsFileOperation struct {
 	// `security: []`: absent inherits the root spec's requirement, empty
 	// overrides it to none.
 	Security *[]map[string][]string `yaml:"security"`
+	// Plane is `x-zitadel-plane`: "app" marks a runtime operation an
+	// application calls with its project secret, never a person's token.
+	Plane string `yaml:"x-zitadel-plane"`
 }
 
 type methodsFileResponse struct {
@@ -715,7 +721,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				yamlPath:     path,
 				requiresAuth: requiresAuth,
 				csrfChecked:  acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
-				personToken:  acceptsBearer(op),
+				personToken:  acceptsBearer(op) && op.Plane != "app",
 			})
 		}
 

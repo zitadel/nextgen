@@ -5,7 +5,6 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/att-not_found.yaml'
-        - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-not_found.yaml'
@@ -28,7 +27,6 @@ content:
         propertyName: code
         mapping:
           att.not_found: '../../../components/schemas/errors/att-not_found.yaml'
-          auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           enc_key.not_found: '../../../components/schemas/errors/enc_key-not_found.yaml'
@@ -50,8 +48,6 @@ content:
     examples:
       att.not_found:
         $ref: '../../../components/examples/errors/att-not_found.yaml'
-      auth.scope_insufficient:
-        $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
       enc_key.decrypt_failed:
