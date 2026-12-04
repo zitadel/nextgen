@@ -77,8 +77,16 @@ export const CONFIG_DIRECTORIES = {
   branding: ".zitadel/branding",
   applications: ".zitadel/applications",
   oauth: ".zitadel/oauth",
-  pinning: ".zitadel/pinning",
+  pinning: ".zitadel/releases",
 } as const satisfies Record<ConfigKind, `.zitadel/${string}`>;
+
+/**
+ * The one file a kind is read from, for a kind whose directory other files may
+ * share: any other file there is not of the kind.
+ */
+export const CONFIG_FILES = {
+  pinning: "pinning.json",
+} as const satisfies Partial<Record<ConfigKind, `${string}.json`>>;
 
 /**
  * The directory one kind of file lives in.

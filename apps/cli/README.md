@@ -3571,7 +3571,7 @@ DESCRIPTION
 
 ## `zitadel settings pinning`
 
-Set how many earlier deployments a release pin may still reach: write keep into .zitadel/pinning/.
+Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.
 
 ```
 USAGE
@@ -3595,7 +3595,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Set how many earlier deployments a release pin may still reach: write keep into .zitadel/pinning/.
+  Set how many earlier deployments a release pin may still reach: write keep into .zitadel/releases/pinning.json.
 
 EXAMPLES
   $ zitadel settings pinning --keep 2

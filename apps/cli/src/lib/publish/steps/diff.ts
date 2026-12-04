@@ -7,7 +7,7 @@ import type {
   StepContext,
   StepResult,
 } from "@/lib/publish/pipeline";
-import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
+import { CONFIG_DIRECTORIES, CONFIG_FILES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
 
 /**
  * The directories whose changes can lock existing users out, which decide
@@ -20,17 +20,19 @@ import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
 const LOCKOUT_DIRECTORIES = [CONFIG_DIRECTORIES.schemas, CONFIG_DIRECTORIES.flows] as const;
 
 /**
- * The kind of configuration each directory holds, as the event catalog names it.
+ * The kind of configuration under each path prefix, as the event catalog names
+ * it: a directory, or the pinning settings file, whose directory other files
+ * may share.
  */
 const CONFIGURATION_TYPES: readonly (readonly [string, ConfigurationType])[] = [
-  [CONFIG_DIRECTORIES.schemas, "user_schema"],
-  [CONFIG_DIRECTORIES.flows, "login_flow"],
-  [CONFIG_DIRECTORIES.connections, "identity_provider"],
-  [CONFIG_DIRECTORIES.policies, "policy"],
-  [CONFIG_DIRECTORIES.branding, "branding"],
-  [CONFIG_DIRECTORIES.applications, "application"],
-  [CONFIG_DIRECTORIES.oauth, "oauth"],
-  [CONFIG_DIRECTORIES.pinning, "pinning"],
+  [`${CONFIG_DIRECTORIES.schemas}/`, "user_schema"],
+  [`${CONFIG_DIRECTORIES.flows}/`, "login_flow"],
+  [`${CONFIG_DIRECTORIES.connections}/`, "identity_provider"],
+  [`${CONFIG_DIRECTORIES.policies}/`, "policy"],
+  [`${CONFIG_DIRECTORIES.branding}/`, "branding"],
+  [`${CONFIG_DIRECTORIES.applications}/`, "application"],
+  [`${CONFIG_DIRECTORIES.oauth}/`, "oauth"],
+  [`${CONFIG_DIRECTORIES.pinning}/${CONFIG_FILES.pinning}`, "pinning"],
 ];
 
 /**
@@ -181,9 +183,9 @@ function learnedFrom(
       return path !== "" && !path.endsWith("README.md") && !path.endsWith(POLICY_TEST_SUFFIX);
     });
   });
-  const changedConfiguration = CONFIGURATION_TYPES.filter(([directory, type]) => {
+  const changedConfiguration = CONFIGURATION_TYPES.filter(([prefix, type]) => {
     return carried.some((path) => {
-      return path.startsWith(`${directory}/`) || (type === "branding" && referenced.includes(path));
+      return path.startsWith(prefix) || (type === "branding" && referenced.includes(path));
     });
   }).map(([, type]) => {
     return type;

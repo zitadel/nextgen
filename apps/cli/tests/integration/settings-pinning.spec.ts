@@ -9,7 +9,7 @@ const platform = usePlatformMock();
 /**
  * The settings file the command writes.
  */
-const PINNING_FILE = ".zitadel/pinning/pinning.json";
+const PINNING_FILE = ".zitadel/releases/pinning.json";
 
 /**
  * The editor schema the settings file's `$schema` points at.
@@ -136,19 +136,22 @@ describe("settings pinning", () => {
         });
       });
 
-      it("sets the settings the project already has in place, whatever their name", async () => {
+      it("leaves another file under .zitadel/releases/ alone, and writes pinning.json", async () => {
         const app = await aSetUpApp();
-        const file = await app.writePinningSettings("settings.json", { keep: 1 });
+        const other = await app.writeReleasesFile("settings.json", { keep: 1 });
+        const before = await app.snapshot();
 
         const result = await app.setPinning(2);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
           data: {
-            title: `Set pinning to keep 2 earlier deployments in ${file}`,
-            files_written: [file],
+            title: KEEPING_TWO,
+            files_written: [PINNING_FILE],
           },
         });
+        expect(await before.changes()).toMatchObject({ added: [PINNING_FILE], modified: [] });
+        expect(await app.readProjectFile(other)).toBe(`${JSON.stringify({ keep: 1 }, null, 2)}\n`);
       });
 
       it("refuses a keep the pinning settings do not take", async () => {
@@ -212,24 +215,10 @@ describe("settings pinning", () => {
       });
     });
 
-    describe("with two settings files under .zitadel/pinning/", () => {
-      it("is refused and writes nothing, as deploy would refuse them", async () => {
-        const app = await aSetUpApp();
-        await app.writePinningSettings("a.json", { keep: 1 });
-        await app.writePinningSettings("b.json", { keep: 2 });
-        const before = await app.snapshot();
-
-        const result = await app.setPinning(3);
-
-        expect(app.envelopeOf(result)).toMatchObject({ status: "error", code: "E_VALIDATION" });
-        expect(await before.changes()).toMatchObject({ added: [], modified: [], removed: [] });
-      });
-    });
-
     describe("with a settings file the pinning contract refuses", () => {
       it("is refused and writes nothing, as deploy would refuse it", async () => {
         const app = await aSetUpApp();
-        await app.writePinningSettings("pinning.json", { keep: 99 });
+        await app.writeReleasesFile("pinning.json", { keep: 99 });
         const before = await app.snapshot();
 
         const result = await app.setPinning(2);

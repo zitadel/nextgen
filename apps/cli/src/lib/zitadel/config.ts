@@ -182,8 +182,7 @@ export class ZitadelConfig {
   readonly oauth: OAuthSettingsCollection;
 
   /**
-   * The pinning settings under `.zitadel/pinning/`; a deploy refuses more
-   * than one file.
+   * The pinning settings in `.zitadel/releases/pinning.json`, when it is there.
    */
   readonly pinning: PinningSettingsCollection;
 
@@ -483,7 +482,6 @@ export class ZitadelConfig {
     // inlined or sent.
     this.refuseSecond("branding", this.branding.all.length, "branding");
     this.refuseSecondOAuth();
-    this.refuseSecondPinning();
     const branding = this.branding.all[0]?.toWireBody(store);
     const oauth = this.oauth.all[0]?.toWireBody(store);
     const pinning = this.pinning.all[0]?.toWireBody(store);
@@ -554,19 +552,6 @@ export class ZitadelConfig {
    */
   refuseSecondOAuth(): ZitadelConfig {
     this.refuseSecond("oauth", this.oauth.all.length, "OAuth settings file");
-    return this;
-  }
-
-  /**
-   * Refuses a second pinning settings file, as building the bundle does, so a
-   * command that edits the one a release carries finds the problem before
-   * `deploy` does.
-   *
-   * @returns This configuration.
-   * @throws {@link ConfigError} When `.zitadel/pinning/` holds more than one file.
-   */
-  refuseSecondPinning(): ZitadelConfig {
-    this.refuseSecond("pinning", this.pinning.all.length, "pinning settings file");
     return this;
   }
 

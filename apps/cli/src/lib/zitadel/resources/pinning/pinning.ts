@@ -12,7 +12,7 @@ import {
   type ReadableFile,
 } from "@/lib/zitadel/resources/document";
 import type { ConfigStore } from "@/lib/zitadel/storage/types";
-import { CONFIG_DIRECTORIES, type JsonObject } from "@/lib/zitadel/types";
+import { CONFIG_DIRECTORIES, CONFIG_FILES, type JsonObject } from "@/lib/zitadel/types";
 
 /**
  * What the pinning settings hold once their contract took the body.
@@ -20,7 +20,7 @@ import { CONFIG_DIRECTORIES, type JsonObject } from "@/lib/zitadel/types";
 export type PinningSettingsValue = ContractValue<typeof pinningConfigSchema>;
 
 /**
- * The pinning settings under `.zitadel/pinning/`: how many earlier
+ * The pinning settings in `.zitadel/releases/pinning.json`: how many earlier
  * deployments an `X-Zitadel-Release` pin may still reach once the release is
  * deployed, sent as the bundle's `pinning`.
  */
@@ -35,9 +35,9 @@ export class PinningSettings extends ConfigDocument<PinningSettingsValue> {
   };
 
   /**
-   * Where the settings live: the one file under `.zitadel/pinning/`.
+   * Where the settings live: `.zitadel/releases/pinning.json`.
    */
-  static readonly PATH = `${CONFIG_DIRECTORIES.pinning}/pinning.json` as const;
+  static readonly PATH = `${CONFIG_DIRECTORIES.pinning}/${CONFIG_FILES.pinning}` as const;
 
   /**
    * What kind of document this is: the pinning settings.

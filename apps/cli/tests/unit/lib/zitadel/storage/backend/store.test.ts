@@ -106,6 +106,21 @@ describe("Store.read", () => {
       expect(files).toEqual([]);
     });
 
+    it("reads only the pinning settings file of the directory it shares", async ({
+      dir,
+      other,
+    }) => {
+      const { store, project } = open(dir, other);
+      await project.write({
+        [`${CONFIG_DIRECTORIES.pinning}/other.json`]: jsonOf({ keep: 1 }),
+        [`${CONFIG_DIRECTORIES.pinning}/pinning.json`]: jsonOf({ keep: 2 }),
+      });
+
+      const files = await store.read("pinning");
+
+      expect(files).toEqual([{ path: ".zitadel/releases/pinning.json", body: { keep: 2 } }]);
+    });
+
     it("finds nothing when it holds nothing", async ({ dir, other }) => {
       const { store } = open(dir, other);
 
