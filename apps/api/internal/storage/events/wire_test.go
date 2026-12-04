@@ -41,3 +41,21 @@ func TestMarshalWire_SnakeCaseOmitsInsertHint(t *testing.T) {
 	assert.NotContains(t, got, "EventType")
 	assert.NotContains(t, got, "OccurredAtWait")
 }
+
+func TestMarshalWire_DeploymentCreatedPinList(t *testing.T) {
+	t.Parallel()
+	payloadOf := func(eventType domain.EventType, payload string) string {
+		raw, err := events.MarshalWire(&domain.Event{EventType: eventType, Payload: json.RawMessage(payload)})
+		require.NoError(t, err)
+		var got struct {
+			Payload json.RawMessage `json:"payload"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &got))
+		return string(got.Payload)
+	}
+
+	stored := `{"release_id":"rel_2","pin_list":[{"origin":"https://app.test","deployments":[{"deployment_id":"dep_1","release_id":"rel_1"}]}]}`
+	assert.Equal(t, stored, payloadOf(domain.EventTypeDeploymentCreated, stored), "a stored list is passed through")
+	assert.JSONEq(t, `{"release_id":"rel_1","pin_list":[]}`, payloadOf(domain.EventTypeDeploymentCreated, `{"release_id":"rel_1"}`))
+	assert.Equal(t, `{"release_id":"rel_1"}`, payloadOf(domain.EventTypeReleaseCreated, `{"release_id":"rel_1"}`), "other types are untouched")
+}
