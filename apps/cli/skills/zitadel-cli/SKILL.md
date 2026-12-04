@@ -494,7 +494,8 @@ Each invocation prints one JSON object:
   variable to pin this release; the human output prints it in a line that says
   so, but a script reads the field), `data.content_hash` (the release digest),
   `data.origins` (the origins it went live on) and `data.resources` (how many it
-  pinned). A re-run on unchanged config returns the same release. Use it to
+  pinned, at most 50; the pinning settings are stored on the release, not
+  counted). A re-run on unchanged config returns the same release. Use it to
   confirm what went live.
 - A pinned build sends that release id, unchanged, as `X-Zitadel-Release` when
   a flow starts; no other call sends it. The release variable is the

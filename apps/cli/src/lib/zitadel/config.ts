@@ -521,18 +521,19 @@ export class ZitadelConfig {
       this.policies.all.length +
       this.branding.all.length +
       this.applications.all.length +
-      this.oauth.all.length +
-      this.pinning.all.length;
+      this.oauth.all.length;
     // A broken file is left out of the bundle, which a deploy never sends
-    // while one is there, but it still counts: its validation names it.
+    // while one is there, but it still counts: its validation names it. The
+    // pinning settings are stored on the release, not pinned, so they never
+    // count.
     const fileCount =
       resourceCount +
       this.broken.filter((file) => {
-        return file.kind !== "policy-test";
+        return file.kind !== "policy-test" && file.kind !== "pinning";
       }).length;
     if (fileCount === 0) {
       throw new ConfigError("There is nothing in .zitadel/ to deploy", {
-        hint: "Add a schema, flow, policy, branding, application, OAuth settings or pinning settings under .zitadel/, or run `zitadel setup` to scaffold one.",
+        hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel setup` to scaffold one.",
       });
     }
     if (fileCount > ZitadelConfig.MAX_BUNDLE_RESOURCES) {
