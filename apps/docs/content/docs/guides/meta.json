@@ -4,6 +4,7 @@
     "---Develop and ship---",
     "local-runtime",
     "deploy",
+    "request-a-release",
     "investigate-with-events",
     "connect-an-agent",
     "troubleshooting",

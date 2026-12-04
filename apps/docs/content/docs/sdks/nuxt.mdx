@@ -122,6 +122,10 @@ The components are plain custom elements, so each event is a DOM `CustomEvent` t
 4. Confirm `/profile` shows the signed-in state.
 5. Sign out and confirm protected pages redirect to `/login`.
 
+## Requesting a release
+
+Set `NUXT_PUBLIC_ZITADEL_RELEASE`, or `zitadel.release` in `nuxt.config.ts`, to the release ID that `zitadel deploy` printed. The login component uses `NUXT_PUBLIC_ZITADEL_RELEASE`, else `zitadel.release`. The proxy requests a release for a flow start that the browser sent without one: `zitadel.release`, else `ZITADEL_RELEASE`, else `NUXT_PUBLIC_ZITADEL_RELEASE`. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
+
 ## See also
 
 - [SDK proxy](/docs/sdks/proxy): why `/__nextgen/*` must be same-origin and which call carries the project secret.

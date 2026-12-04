@@ -150,6 +150,10 @@ Setup installs the SDK. To add it yourself, run:
 4. Confirm `/profile` shows the signed-in state.
 5. Sign out and confirm `/profile` redirects to `/login`, both on a direct visit and from the landing page's link.
 
+## Requesting a release
+
+Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The middleware also requests a release for a flow start that the browser sent without one: its `release` option, and `ZITADEL_RELEASE` only when the option is unset or empty. [Keep your app on the release it was built with](/docs/guides/request-a-release) has the steps.
+
 ## See also
 
 - [SDK proxy](/docs/sdks/proxy): why `/__nextgen/*` must be same-origin and which call carries the project secret.

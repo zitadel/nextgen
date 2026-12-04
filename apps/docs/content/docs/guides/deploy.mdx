@@ -42,7 +42,7 @@ Release sha256:<first 12 digits> is now live on <origin>.
 To keep a build on this release, set its release variable to rel_<id>
 ```
 
-The full digest is `content_hash` in the `--json` envelope. The release id is `release_id`: a build that sets it as its release variable (`NEXT_PUBLIC_ZITADEL_RELEASE` in Next.js, or the `release` option of `configureZitadel()`) requests it in `X-Zitadel-Release` when a sign-in starts, and is served that release while the newest deployment on the primary origins retains it.
+The full digest is `content_hash` in the `--json` envelope. The last line names the release ID, `release_id` in the envelope, which a build can request ([Keep your app on the release it was built with](/docs/guides/request-a-release)).
 
 Under `--json` the result is one envelope on stdout. `data` carries `release_id`, `content_hash`, `deployment_id`, `resources`, `origins` and `diff`, and `data.next_commands` suggests `deployment list`. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
 
@@ -64,7 +64,7 @@ A test file beside a policy, `<operation>.test.json`, is never part of a release
 npx @zitadel/cli@latest deployment list --live
 ```
 
-Your origin appears in the `origins` column. The terminal output of `deploy` shows only the digest, so to match a row's `release_id`, run `deploy --json` and compare it with `data.release_id`. Reload your app to see the change on the sign-in itself.
+Your origin appears in the `origins` column. Its `release_id` matches the release ID on the last line of `deploy`, `data.release_id` under `--json`. Reload your app to see the change on the sign-in itself.
 
 ### Recover from a refusal
 
