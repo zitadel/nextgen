@@ -12,9 +12,9 @@ import {
   DEFAULT_USER_CREATE_POLICY,
   flowConfigSchema,
   oauthConfigSchema,
-  pinningConfigSchema,
   policyConfigSchema,
   policyTestFileSchema,
+  releaseRetentionConfigSchema,
   schemaConfigSchema,
 } from "./schemas.js";
 
@@ -398,11 +398,11 @@ describe("oauthConfigSchema", () => {
   });
 });
 
-describe("pinningConfigSchema", () => {
-  const parses = (value: object): boolean => pinningConfigSchema.safeParse(value).success;
+describe("releaseRetentionConfigSchema", () => {
+  const parses = (value: object): boolean => releaseRetentionConfigSchema.safeParse(value).success;
 
   it("takes keep with the editor's $schema pointer, and an empty file", () => {
-    expect(parses({ $schema: "../meta/pinning-settings.json", keep: 2 })).toBe(true);
+    expect(parses({ $schema: "../meta/release-retention-settings.json", keep: 2 })).toBe(true);
     expect(parses({})).toBe(true);
   });
 

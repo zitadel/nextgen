@@ -47,7 +47,7 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: ["publishable-key", "release"],
   },
   {
-    title: "puts the release a project handle pins into the login markup",
+    title: "puts the release a project handle requests into the login markup",
     widget: "login",
     props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
     present: { "project-id": "proj-handle", release: "rel_build" },
@@ -254,14 +254,14 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: [],
   },
   {
-    title: "keeps the release a project handle pins out of the session markup",
+    title: "keeps the release a project handle requests out of the session markup",
     widget: "session",
     props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
     present: { "project-id": "proj-handle" },
     absent: ["release"],
   },
   {
-    title: "keeps the release a project handle pins out of the logout markup",
+    title: "keeps the release a project handle requests out of the logout markup",
     widget: "logout",
     props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
     present: { "project-id": "proj-handle" },

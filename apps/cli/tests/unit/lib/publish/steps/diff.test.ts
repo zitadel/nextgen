@@ -284,19 +284,19 @@ describe("diffStep", () => {
       expect(result?.learned?.changedConfiguration).toEqual(["oauth"]);
     });
 
-    it("counts the pinning settings as their own kind of configuration", async ({
+    it("counts the release retention settings as their own kind of configuration", async ({
       dir,
       server,
     }) => {
       const sha = await aLiveCommit(dir);
-      await write(dir, { ".zitadel/releases/pinning.json": '{ "keep": 2 }\n' });
+      await write(dir, { ".zitadel/releases/retention.json": '{ "keep": 2 }\n' });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
-      expect(result?.learned?.changedConfiguration).toEqual(["pinning"]);
+      expect(result?.learned?.changedConfiguration).toEqual(["release_retention"]);
     });
 
-    it("does not count another file beside the pinning settings as pinning", async ({
+    it("does not count another file beside the release retention settings as release retention", async ({
       dir,
       server,
     }) => {
@@ -305,7 +305,7 @@ describe("diffStep", () => {
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
-      expect(result?.learned?.changedConfiguration ?? []).not.toContain("pinning");
+      expect(result?.learned?.changedConfiguration ?? []).not.toContain("release_retention");
     });
 
     it("records application and OAuth changes together without triggering lockout checks", async ({

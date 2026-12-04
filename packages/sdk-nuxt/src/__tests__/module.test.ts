@@ -236,7 +236,7 @@ describe("@zitadel/sdk-nuxt module", () => {
     expect(named.zitadel.projectId).toBe("proj_config");
   });
 
-  it("reads the release a build pins from NUXT_PUBLIC_ZITADEL_RELEASE", async () => {
+  it("reads the release a build requests from NUXT_PUBLIC_ZITADEL_RELEASE", async () => {
     vi.stubEnv("NUXT_PUBLIC_ZITADEL_RELEASE", "rel_env");
 
     const runtime = await install();

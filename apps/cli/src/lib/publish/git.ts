@@ -10,7 +10,7 @@ import {
 } from "@/lib/zitadel";
 
 /**
- * The directories a release is built from, and the pinning settings file,
+ * The directories a release is built from, and the release retention settings file,
  * whose directory other files may share: the only paths a deploy diffs.
  *
  * @remarks
@@ -26,7 +26,7 @@ const CONFIG_PATHS = [
   `${CONFIG_DIRECTORIES.connections}/`,
   `${CONFIG_DIRECTORIES.applications}/`,
   `${CONFIG_DIRECTORIES.oauth}/`,
-  `${CONFIG_DIRECTORIES.pinning}/${CONFIG_FILES.pinning}`,
+  `${CONFIG_DIRECTORIES.releaseRetention}/${CONFIG_FILES.releaseRetention}`,
 ] as const;
 
 /**

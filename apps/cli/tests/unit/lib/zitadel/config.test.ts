@@ -30,7 +30,7 @@ import {
   aGoogleConnection,
   aLoginFlow,
   anOAuthSettings,
-  aPinningSettings,
+  aReleaseRetentionSettings,
   anOidcConnection,
   aPasswordPolicy,
   aStore,
@@ -915,8 +915,8 @@ describe("ZitadelConfig.bundle", () => {
     ["a schema and the branding", SCHEMA_AND_BRANDING, 2],
     ["the OAuth settings", { oauth: { "oauth.json": anOAuthSettings() } }, 1],
     [
-      "a schema but not the pinning settings",
-      { schemas: schemas(1), pinning: { "pinning.json": aPinningSettings() } },
+      "a schema but not the release retention settings",
+      { schemas: schemas(1), releaseRetention: { "retention.json": aReleaseRetentionSettings() } },
       1,
     ],
     ["a policy file", POLICY_WITH_POINTER, 1],
@@ -963,25 +963,28 @@ describe("ZitadelConfig.bundle", () => {
     });
   });
 
-  it("sends the pinning settings as one object under `pinning`, without their $schema pointer", () => {
+  it("sends the release retention settings as one object under `release_retention`, without their $schema pointer", () => {
     const config = aConfig({
       schemas: schemas(1),
-      pinning: {
-        "pinning.json": { $schema: "../meta/pinning-settings.json", ...aPinningSettings() },
+      releaseRetention: {
+        "retention.json": {
+          $schema: "../meta/release-retention-settings.json",
+          ...aReleaseRetentionSettings(),
+        },
       },
     });
 
     const { bundle } = config.bundle(new MemoryStore());
 
-    expect(bundle.pinning).toEqual(aPinningSettings());
+    expect(bundle.release_retention).toEqual(aReleaseRetentionSettings());
   });
 
-  it("leaves `pinning` out of a bundle without the settings", () => {
+  it("leaves `release_retention` out of a bundle without the settings", () => {
     const config = aConfig(SCHEMA_AND_BRANDING);
 
     const { bundle } = config.bundle(new MemoryStore());
 
-    expect(bundle).not.toHaveProperty("pinning");
+    expect(bundle).not.toHaveProperty("release_retention");
   });
 
   it("sends the branding as one object under `branding`, never a `brandings` list", () => {
@@ -1121,10 +1124,10 @@ describe("ZitadelConfig.bundle", () => {
     });
   });
 
-  it("takes fifty resources and the pinning settings, which pin no revision", () => {
+  it("takes fifty resources and the release retention settings, which are no revision", () => {
     const config = aConfig({
       schemas: schemas(50),
-      pinning: { "pinning.json": aPinningSettings() },
+      releaseRetention: { "retention.json": aReleaseRetentionSettings() },
     });
 
     const { resourceCount } = config.bundle(new MemoryStore());
@@ -1135,8 +1138,8 @@ describe("ZitadelConfig.bundle", () => {
   it.each([
     ["fifty-one resources", { schemas: schemas(51) }],
     [
-      "fifty-one resources and the pinning settings",
-      { schemas: schemas(51), pinning: { "pinning.json": aPinningSettings() } },
+      "fifty-one resources and the release retention settings",
+      { schemas: schemas(51), releaseRetention: { "retention.json": aReleaseRetentionSettings() } },
     ],
   ])("refuses %s, over the fifty-resource cap", (_holding, documents) => {
     const config = aConfig(documents);

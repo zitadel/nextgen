@@ -97,7 +97,7 @@ var payloadByEventType = map[string]string{
 
 	"deployment.created": "deployment-created-payload.yaml",
 
-	"flow.pin_not_served": "flow-pin-not-served-payload.yaml",
+	"flow.requested_release_not_served": "flow-requested-release-not-served-payload.yaml",
 
 	"origin.added":   "origin-payload.yaml",
 	"origin.removed": "origin-payload.yaml",
@@ -252,9 +252,9 @@ var webhookByEventType = map[string]webhookDoc{
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
 		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
 
-	"flow.pin_not_served": {description: "A flow started with an `X-Zitadel-Release` pin that its target does " +
-		"not serve, and was served another release instead. The payload names the release the pin asked for " +
-		"and the one that served."},
+	"flow.requested_release_not_served": {description: "A flow started with an `X-Zitadel-Release` header " +
+		"requesting a release its target does not serve, and was served another release instead. The payload " +
+		"names the requested release and the one that served."},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},

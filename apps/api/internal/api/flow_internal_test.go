@@ -369,18 +369,18 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 	require.NoError(t, (&apigen.FlowDefinitionStepTransitionsItem{Purpose: purpose}).Validate())
 }
 
-// A flow answering an authorization request keeps its pin for the event but
+// A flow answering an authorization request keeps its requested release for the event but
 // serves none of it.
-func TestFlowPin(t *testing.T) {
+func TestRequestedRelease(t *testing.T) {
 	t.Parallel()
 
 	params := apigen.CreateFlowParams{XZitadelRelease: apigen.NewOptString("rel_1")}
-	pin, servable := flowPin(&apigen.CreateFlowRequest{}, params)
-	require.Equal(t, "rel_1", pin)
+	requested, servable := requestedRelease(&apigen.CreateFlowRequest{}, params)
+	require.Equal(t, "rel_1", requested)
 	require.Equal(t, "rel_1", servable)
 
-	pin, servable = flowPin(&apigen.CreateFlowRequest{AuthRequestID: apigen.NewOptString("authreq_1")}, params)
-	require.Equal(t, "rel_1", pin)
+	requested, servable = requestedRelease(&apigen.CreateFlowRequest{AuthRequestID: apigen.NewOptString("authreq_1")}, params)
+	require.Equal(t, "rel_1", requested)
 	require.Empty(t, servable)
 }
 
@@ -396,10 +396,11 @@ func TestServingReleaseID_FallsBackToTheResolvedRelease(t *testing.T) {
 	require.Equal(t, "rel_resolved", servingReleaseID(ctx, &flowengine.State{}))
 	require.Equal(t, "rel_resolved", servingReleaseID(ctx, nil))
 
-	// A served pin resolves an earlier deployment; its release is the one named.
-	pinned := service.WithRuntimeResolution(context.Background(), &service.RuntimeResolution{
-		Source: "pin", Pin: "rel_pinned",
-		Deployment: &domain.Deployment{ID: "dep_pinned"}, Release: &domain.Release{ID: "rel_pinned"},
+	// A served requested release resolves an earlier deployment; its release is
+	// the one named.
+	retained := service.WithRuntimeResolution(context.Background(), &service.RuntimeResolution{
+		Source: "requested_release", RequestedRelease: "rel_requested",
+		Deployment: &domain.Deployment{ID: "dep_retained"}, Release: &domain.Release{ID: "rel_requested"},
 	})
-	require.Equal(t, "rel_pinned", servingReleaseID(pinned, &flowengine.State{}))
+	require.Equal(t, "rel_requested", servingReleaseID(retained, &flowengine.State{}))
 }

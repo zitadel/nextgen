@@ -444,12 +444,12 @@ describe("a flow start", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is pinned to the ZITADEL_RELEASE Qwik Router's env carries", async () => {
-    const pins: (string | null)[] = [];
+  it("requests the ZITADEL_RELEASE Qwik Router's env carries", async () => {
+    const requested: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
-        pins.push(new Headers(init.headers).get("x-zitadel-release"));
+        requested.push(new Headers(init.headers).get("x-zitadel-release"));
         return new Response("{}", { status: 200 });
       }),
     );
@@ -473,7 +473,7 @@ describe("a flow start", () => {
 
     await createZitadelOnRequest({ url: "http://localhost:4000" })(ev);
 
-    expect(pins).toEqual(["rel_env_local"]);
+    expect(requested).toEqual(["rel_env_local"]);
   });
 });
 

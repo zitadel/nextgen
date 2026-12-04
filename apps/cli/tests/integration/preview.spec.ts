@@ -863,13 +863,13 @@ describe("preview", () => {
     });
 
     describe("rendered for a terminal", () => {
-      it("prints the release id to pin as the last line", async () => {
+      it("prints the release id to request as the last line", async () => {
         const app = await anAppAdmittingPreviews();
 
         const result = await app.run(["preview", "--origin", PREVIEW_URL]);
 
         expect(result.stdout.trimEnd().split("\n").at(-1)).toMatch(
-          /^To pin a build to this release, set its release variable to rel_[A-Za-z0-9_-]+$/,
+          /^To keep a build on this release, set its release variable to rel_[A-Za-z0-9_-]+$/,
         );
       });
 

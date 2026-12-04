@@ -23,19 +23,21 @@ type RuntimeResolution struct {
 	// request is served the newest primary deployment.
 	Target string
 	// Source is "origin" when the newest deployment to the exact origin
-	// answered, "pin" when a deployment on its pin list did, or "default"
+	// answered, "requested_release" when one of its retained deployments did,
+	// or "default"
 	// when the newest primary deployment did.
 	Source     string
 	Deployment *domain.Deployment
 	Release    *domain.Release
-	// Pin is the X-Zitadel-Release value the request sent, "" for none.
-	Pin string
+	// RequestedRelease is the X-Zitadel-Release value the request sent, ""
+	// for none.
+	RequestedRelease string
 }
 
-// PinNotServed reports whether the request pinned a release other than the
-// one that serves it.
-func (res *RuntimeResolution) PinNotServed() bool {
-	return res != nil && res.Pin != "" && (res.Release == nil || res.Release.ID != res.Pin)
+// RequestedReleaseNotServed reports whether the request requested a release
+// other than the one that serves it.
+func (res *RuntimeResolution) RequestedReleaseNotServed() bool {
+	return res != nil && res.RequestedRelease != "" && (res.Release == nil || res.Release.ID != res.RequestedRelease)
 }
 
 func (res *RuntimeResolution) logAttrs() []any {
@@ -44,12 +46,12 @@ func (res *RuntimeResolution) logAttrs() []any {
 		slog.String("target", res.Target),
 		slog.String("source", res.Source),
 	}
-	if res.Pin != "" {
-		attrs = append(attrs, slog.String("requested_release", domain.BoundRequestedRelease(res.Pin)))
+	if res.RequestedRelease != "" {
+		attrs = append(attrs, slog.String("requested_release", domain.BoundRequestedRelease(res.RequestedRelease)))
 	}
 	if res.Deployment != nil {
 		attrs = append(attrs, slog.String("deployment_id", res.Deployment.ID))
-		// A pinned deployment is not read, so its stamp is unknown.
+		// A retained deployment is not read, so its stamp is unknown.
 		if !res.Deployment.DeployedAt.IsZero() {
 			attrs = append(attrs, slog.Time("deployed_at", res.Deployment.DeployedAt))
 		}
@@ -94,17 +96,18 @@ func NewRuntimeResolver(v2Pool *DB, releases ReleaseService, ownOrigins ...strin
 // with no origin, and one from a console host the project does not list, is
 // served the newest primary deployment.
 func (r *RuntimeResolver) Resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
-	return r.ResolvePinned(ctx, projectID, origin, "")
+	return r.ResolveRequested(ctx, projectID, origin, "")
 }
 
-// ResolvePinned is Resolve serving pin ("" for none) when the target's newest
-// deployment lists it; a pin never admits an origin nor causes an error.
-func (r *RuntimeResolver) ResolvePinned(ctx context.Context, projectID, origin, pin string) (*RuntimeResolution, error) {
+// ResolveRequested is Resolve serving requested ("" for none) when the target's
+// newest deployment retains it; a requested release never admits an origin nor
+// causes an error.
+func (r *RuntimeResolver) ResolveRequested(ctx context.Context, projectID, origin, requested string) (*RuntimeResolution, error) {
 	logger := getLoggingContext(ctx, "runtime").With(
 		slog.String("project_id", projectID),
 		slog.String("origin", strings.TrimSpace(origin)),
 	)
-	resolution, err := r.resolve(ctx, projectID, origin, pin)
+	resolution, err := r.resolve(ctx, projectID, origin, requested)
 	if err != nil {
 		// The parent carries project and origin to the boundary line, which logs
 		// the refusal once. The Origin captured where the error was made stays.
@@ -130,26 +133,27 @@ func (r *RuntimeResolver) ResolvePrimary(ctx context.Context, projectID string) 
 	return r.Resolve(ctx, projectID, "")
 }
 
-func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin, pin string) (*RuntimeResolution, error) {
+func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin, requested string) (*RuntimeResolution, error) {
 	resolution, err := r.resolveNewest(ctx, projectID, origin)
 	if err != nil {
 		return nil, err
 	}
-	resolution.Pin = pin
-	if pin == "" || resolution.Source != "origin" {
+	resolution.RequestedRelease = requested
+	if requested == "" || resolution.Source != "origin" {
 		return resolution, nil
 	}
-	return r.servePin(ctx, resolution)
+	return r.serveRequestedRelease(ctx, resolution)
 }
 
-// servePin swaps in the deployment the newest one lists for the pin, unless
-// its release is revoked; otherwise the newest deployment serves.
-func (r *RuntimeResolver) servePin(ctx context.Context, newest *RuntimeResolution) (*RuntimeResolution, error) {
-	pin, ok := newest.Deployment.ServingPin(newest.Origin, newest.Pin)
-	if !ok || pin.DeploymentID == newest.Deployment.ID {
+// serveRequestedRelease swaps in the deployment the newest one retains for the
+// requested release, unless its release is revoked; otherwise the newest
+// deployment serves.
+func (r *RuntimeResolver) serveRequestedRelease(ctx context.Context, newest *RuntimeResolution) (*RuntimeResolution, error) {
+	retained, ok := newest.Deployment.ServingRequestedRelease(newest.Origin, newest.RequestedRelease)
+	if !ok || retained.DeploymentID == newest.Deployment.ID {
 		return newest, nil
 	}
-	release, err := r.releases.Get(ctx, newest.Project.ID, pin.ReleaseID)
+	release, err := r.releases.Get(ctx, newest.Project.ID, retained.ReleaseID)
 	if err != nil {
 		if errors.Is(err, domain.ErrReleaseNotFound()) {
 			return newest, nil
@@ -159,21 +163,22 @@ func (r *RuntimeResolver) servePin(ctx context.Context, newest *RuntimeResolutio
 	if release.Revoked() {
 		return newest, nil
 	}
-	pinned := *newest
-	pinned.Source = "pin"
-	// What a request reads of its deployment is its id; the pin list names it
-	// and the target fixes its kind, so the row is not read.
-	pinned.Deployment = &domain.Deployment{
+	served := *newest
+	served.Source = "requested_release"
+	// What a request reads of its deployment is its id; the retained deployments
+	// name it and the target fixes its kind, so the row is not read.
+	served.Deployment = &domain.Deployment{
 		ProjectID:  newest.Deployment.ProjectID,
-		ID:         pin.DeploymentID,
-		ReleaseID:  pin.ReleaseID,
+		ID:         retained.DeploymentID,
+		ReleaseID:  retained.ReleaseID,
 		OriginKind: newest.Deployment.OriginKind,
 	}
-	pinned.Release = release
-	return &pinned, nil
+	served.Release = release
+	return &served, nil
 }
 
-// resolveNewest is which deployment serves the request without a pin.
+// resolveNewest is which deployment serves the request without a requested
+// release.
 func (r *RuntimeResolver) resolveNewest(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
 	stmts := r.v2Pool.Statements()
 	project, err := stmts.GetProjectByID(ctx, projectID)

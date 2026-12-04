@@ -258,15 +258,15 @@ describe("deploy", () => {
         });
       });
 
-      it("builds another release once pinning keeps earlier deployments", async () => {
+      it("builds another release once release retention keeps earlier deployments", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
-        const unpinned = await app.deployData();
-        expect(await app.setPinning(2)).toSucceed();
+        const unretained = await app.deployData();
+        expect(await app.setReleaseRetention(2)).toSucceed();
 
-        const pinned = await app.deployData();
+        const retained = await app.deployData();
 
-        expect(pinned.content_hash).not.toBe(unpinned.content_hash);
+        expect(retained.content_hash).not.toBe(unretained.content_hash);
       });
 
       it("pins the OAuth settings once they are enabled", async () => {
@@ -1516,7 +1516,7 @@ describe("deploy", () => {
                 deployed_by: null,
                 deployed_by_type: "service",
               },
-              pin_list: [],
+              retained_deployments: [],
             },
           },
         });
@@ -2099,7 +2099,7 @@ describe("deploy", () => {
         expect(result).toPrint(`is now live on http://localhost:3000 and ${PRIMARY_ORIGIN}.`);
       });
 
-      it("names the release id a build sets to pin it", async () => {
+      it("names the release id a build sets to request it", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
         const { release_id } = await app.deployData();
@@ -2107,7 +2107,7 @@ describe("deploy", () => {
         const result = await app.deployRendered();
 
         expect(result).toPrint(
-          `To pin a build to this release, set its release variable to ${release_id}`,
+          `To keep a build on this release, set its release variable to ${release_id}`,
         );
       });
 

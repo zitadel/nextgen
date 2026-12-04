@@ -90,7 +90,7 @@ declare module "solid-js" {
          */
         "publishable-key"?: string;
         /**
-         * The release attribute a flow start pins, which is not a secret.
+         * The release attribute a flow start requests, which is not a secret.
          */
         release?: string;
         /**

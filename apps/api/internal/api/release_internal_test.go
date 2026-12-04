@@ -255,27 +255,27 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "oauth_settings.write")
 	})
 
-	t.Run("missing pinning_settings.write is named", func(t *testing.T) {
+	t.Run("missing release_retention_settings.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
 			Scope:     []string{"release.write"},
 		})
 		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
-			Pinning: api.NewOptPinningSettings(api.PinningSettings{}),
+			ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{}),
 		})
 		require.Error(t, err)
 		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
-		assert.Contains(t, err.Error(), "pinning_settings.write")
+		assert.Contains(t, err.Error(), "release_retention_settings.write")
 	})
 
-	t.Run("the project secret builds with pinning", func(t *testing.T) {
+	t.Run("the project secret builds with release retention", func(t *testing.T) {
 		project := &domain.Project{ID: "proj_a"}
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: project.ID,
 			Scope:     project.Token().Scope,
 		})
 		require.NoError(t, requireBuildKindScopes(ctx, api.ConfigurationBundle{
-			Pinning: api.NewOptPinningSettings(api.PinningSettings{Keep: api.NewOptInt(2)}),
+			ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{Keep: api.NewOptInt(2)}),
 		}))
 	})
 
@@ -306,19 +306,19 @@ func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
 	assert.Nil(t, without.OAuth)
 }
 
-// Pinning settings without keep keep none; a bundle without them sets none.
-func TestMapBuildReleaseRequestMapsPinning(t *testing.T) {
+// Release retention settings without keep keep none; a bundle without them sets none.
+func TestMapBuildReleaseRequestMapsReleaseRetention(t *testing.T) {
 	t.Parallel()
 
 	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{Pinning: api.NewOptPinningSettings(api.PinningSettings{})},
+		Bundle: api.ConfigurationBundle{ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{})},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, new(0), input.PinningKeep)
+	assert.Equal(t, new(0), input.RetentionKeep)
 
 	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
 	require.NoError(t, err)
-	assert.Nil(t, without.PinningKeep)
+	assert.Nil(t, without.RetentionKeep)
 }
 
 // An OAuth settings revision is read back under its own envelope, and its

@@ -295,22 +295,22 @@ func TestDeploymentStatements_LiveView(t *testing.T) {
 	})
 }
 
-// Each target's pin list round-trips through every read, and what a deploy
-// reads per origin carries it. The live view keeps only the lists of the
+// Each target's retained deployments round-trip through every read, and what a deploy
+// reads per origin carries them. The live view keeps only those of the
 // targets a deployment still serves.
-func TestDeploymentStatements_PinLists(t *testing.T) {
+func TestDeploymentStatements_RetainedDeployments(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureReleaseProject(t, d.stmts)
 		addPrimaryOrigins(t, d.stmts, projectID, appOrigin, wwwOrigin)
 		relA := createRelease(t, d.stmts, projectID, "0001", domain.ReleaseMetadata{})
 		relB := createRelease(t, d.stmts, projectID, "0002", domain.ReleaseMetadata{})
 		earlier := deploy(t, d.stmts, projectID, relA.ID, []string{appOrigin, wwwOrigin}, deployArgs{})
-		assert.Empty(t, earlier.Targets[0].PinList)
+		assert.Empty(t, earlier.Targets[0].RetainedDeployments)
 
-		pins := []domain.DeploymentPin{{DeploymentID: earlier.ID, ReleaseID: relA.ID}, {DeploymentID: "dep_older", ReleaseID: "rel_older"}}
+		retained := []domain.RetainedDeployment{{DeploymentID: earlier.ID, ReleaseID: relA.ID}, {DeploymentID: "dep_older", ReleaseID: "rel_older"}}
 		entity, err := domain.NewDeployment(projectID, relB.ID, domain.DeploymentOriginKindPrimary, []string{appOrigin, wwwOrigin}, domain.DeploymentMetadata{})
 		require.NoError(t, err)
-		entity.Targets[0].PinList = pins // appOrigin; wwwOrigin keeps none
+		entity.Targets[0].RetainedDeployments = retained // appOrigin; wwwOrigin keeps none
 		read, err := d.stmts.GetNewestPerOrigin(t.Context(), projectID, entity.Origins())
 		require.NoError(t, err)
 		require.NoError(t, d.stmts.CreateDeployment(t.Context(), entity, read))
@@ -318,44 +318,44 @@ func TestDeploymentStatements_PinLists(t *testing.T) {
 		got, err := d.stmts.GetDeploymentByID(t.Context(), projectID, entity.ID)
 		require.NoError(t, err)
 		require.Equal(t, []string{appOrigin, wwwOrigin}, got.Origins())
-		assert.Equal(t, pins, got.Targets[0].PinList)
-		assert.Empty(t, got.Targets[1].PinList)
+		assert.Equal(t, retained, got.Targets[0].RetainedDeployments)
+		assert.Empty(t, got.Targets[1].RetainedDeployments)
 
 		byIDs, err := d.stmts.GetDeploymentsByIDs(t.Context(), projectID, []string{entity.ID})
 		require.NoError(t, err)
 		require.Len(t, byIDs, 1)
-		assert.Equal(t, pins, byIDs[0].Targets[0].PinList)
-		assert.Equal(t, pins, history(t, d.stmts, projectID, appOrigin)[0].Targets[0].PinList)
+		assert.Equal(t, retained, byIDs[0].Targets[0].RetainedDeployments)
+		assert.Equal(t, retained, history(t, d.stmts, projectID, appOrigin)[0].Targets[0].RetainedDeployments)
 
 		serving, err := d.stmts.GetLiveDeployment(t.Context(), projectID, appOrigin, time.Now())
 		require.NoError(t, err)
-		assert.Equal(t, pins, serving.Targets[0].PinList)
+		assert.Equal(t, retained, serving.Targets[0].RetainedDeployments)
 
 		newest, err := d.stmts.GetNewestPerOrigin(t.Context(), projectID, []string{appOrigin, wwwOrigin})
 		require.NoError(t, err)
 		require.Len(t, newest, 2)
 		for _, row := range newest {
 			if row.Origin == appOrigin {
-				assert.Equal(t, pins, row.PinList)
+				assert.Equal(t, retained, row.RetainedDeployments)
 			} else {
-				assert.Empty(t, row.PinList)
+				assert.Empty(t, row.RetainedDeployments)
 			}
 		}
 
 		// A preview URL the project then lists as primary leaves the live
 		// view, and its list with it.
-		previewPins := []domain.DeploymentPin{{DeploymentID: "dep_git", ReleaseID: relA.ID}}
+		previewRetained := []domain.RetainedDeployment{{DeploymentID: "dep_git", ReleaseID: relA.ID}}
 		preview, err := domain.NewDeployment(projectID, relB.ID, domain.DeploymentOriginKindPreview, []string{gitOrigin, shaOrigin}, domain.DeploymentMetadata{})
 		require.NoError(t, err)
-		preview.Targets[0].PinList = previewPins // gitOrigin
-		preview.Targets[1].PinList = previewPins // shaOrigin
+		preview.Targets[0].RetainedDeployments = previewRetained // gitOrigin
+		preview.Targets[1].RetainedDeployments = previewRetained // shaOrigin
 		require.NoError(t, d.stmts.CreateDeployment(t.Context(), preview, nil))
 		require.NoError(t, d.stmts.UpsertPreviews(t.Context(), projectID, preview.Origins(), preview.DeployedAt.Add(time.Hour), preview.DeployedAt))
 		addPrimaryOrigins(t, d.stmts, projectID, gitOrigin)
 		liveNow := live(t, d.stmts, projectID, time.Now(), nil)
 		require.Equal(t, []string{preview.ID, entity.ID}, deployment.DeploymentIDs(liveNow))
 		require.Equal(t, []string{shaOrigin}, liveNow[0].Origins())
-		assert.Equal(t, previewPins, liveNow[0].Targets[0].PinList)
+		assert.Equal(t, previewRetained, liveNow[0].Targets[0].RetainedDeployments)
 	})
 }
 

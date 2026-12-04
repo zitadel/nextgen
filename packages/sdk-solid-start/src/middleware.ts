@@ -17,7 +17,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
-  pinFlowStart,
+  requestReleaseOnFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -224,7 +224,7 @@ function buildUpstreamHeaders(event: ZitadelSolidFetchEvent, url: URL): Headers 
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id, or `undefined` when none is configured.
  * @param projectSecret - The project secret, or `undefined` when none is configured.
- * @param release - The release a flow start is pinned to, or `undefined` when none is configured.
+ * @param release - The release a flow start requests, or `undefined` when none is configured.
  * @param proxyTimeoutMs - The time in milliseconds after which the upstream call is aborted.
  * @returns The response to send to the browser.
  * @throws Error when the upstream call fails or times out.
@@ -280,7 +280,7 @@ async function proxyRequest(
   ) {
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
-  pinFlowStart(method, suffix, upstreamHeaders, release);
+  requestReleaseOnFlowStart(method, suffix, upstreamHeaders, release);
 
   const upstream = await fetch(target, {
     method,

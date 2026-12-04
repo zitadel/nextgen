@@ -97,7 +97,7 @@ func TestReleaseStatements_CreateAndGetByID(t *testing.T) {
 		// representations — JSONB, Spanner JSON and a TEXT column — in the
 		// canonical order it was hashed in.
 		assert.Equal(t, entity.Pointers, got.Pointers)
-		assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Pinning),
+		assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Retention),
 			"the stored set must still hash to the stored hash")
 
 		assert.Equal(t, "initial import", *got.Metadata.Message)
@@ -138,39 +138,39 @@ func TestReleaseStatements_EmptyMetadataRoundTrips(t *testing.T) {
 	})
 }
 
-// Pinning settings round-trip through every read, absent ones as nil, and a
+// Release retention settings round-trip through every read, absent ones as nil, and a
 // keep of 0 stays apart from none: both still hash to the stored hash.
-func TestReleaseStatements_PinningRoundTrips(t *testing.T) {
+func TestReleaseStatements_RetentionRoundTrips(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureReleaseProject(t, d.stmts)
 		none := createRelease(t, d.stmts, projectID, "0001", domain.ReleaseMetadata{})
-		withPinning := func(revision string, keep int) *domain.Release {
+		withRetention := func(revision string, keep int) *domain.Release {
 			content := releaseContent(revision)
-			content.Pinning = &domain.ReleasePinning{Keep: keep}
+			content.Retention = &domain.ReleaseRetention{Keep: keep}
 			entity, err := domain.NewRelease(projectID, content, domain.ReleaseMetadata{})
 			require.NoError(t, err)
 			require.NoError(t, d.stmts.CreateRelease(t.Context(), entity))
 			return entity
 		}
-		keep0 := withPinning("0002", 0)
-		keep2 := withPinning("0003", 2)
+		keep0 := withRetention("0002", 0)
+		keep2 := withRetention("0003", 2)
 
 		for _, entity := range []*domain.Release{none, keep0, keep2} {
 			got, err := d.stmts.GetReleaseByID(t.Context(), projectID, entity.ID)
 			require.NoError(t, err)
-			assert.Equal(t, entity.Pinning, got.Pinning)
-			assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Pinning))
+			assert.Equal(t, entity.Retention, got.Retention)
+			assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Retention))
 		}
 		byIDs, err := d.stmts.GetReleasesByIDs(t.Context(), projectID, []string{keep2.ID})
 		require.NoError(t, err)
 		require.Len(t, byIDs, 1)
-		assert.Equal(t, 2, byIDs[0].PinningKeep())
+		assert.Equal(t, 2, byIDs[0].RetentionKeep())
 		listed, err := d.stmts.ListReleases(unfilteredListCtx(t), release.ListOptions(projectID, 50))
 		require.NoError(t, err)
 		require.Len(t, listed.Items, 3)
 		revoked, err := d.stmts.RevokeRelease(t.Context(), projectID, keep2.ID)
 		require.NoError(t, err)
-		assert.Equal(t, 2, revoked.PinningKeep())
+		assert.Equal(t, 2, revoked.RetentionKeep())
 	})
 }
 

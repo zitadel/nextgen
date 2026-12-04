@@ -11,7 +11,7 @@ import type { ZitadelClientAuthResult } from "./types";
  * state behind `useAuth()` with the raw token removed, so the signed-in state hydrates in the
  * browser without the bearer token entering the server-rendered payload, where scripts on the page
  * could read it. It then calls `configureZitadel` with the proxy path, project id, backend URL and
- * the release a build pins (`runtimeConfig.public.zitadelRelease`),
+ * the release a build requests (`runtimeConfig.public.zitadelRelease`),
  * so the widgets and `useZitadelApi()` find the proxy and the project without per-element
  * attributes. Configuration is skipped when either the proxy path or the project id is empty.
  *

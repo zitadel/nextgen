@@ -16,7 +16,7 @@ import {
   MESSAGE_MAX_LENGTH,
   type Lockout,
   messageTooLong,
-  pinLine,
+  releaseVariableLine,
   Publisher,
 } from "@/lib/publish";
 import {
@@ -425,7 +425,7 @@ export default class Deploy extends Telemetered(
           ...diff,
           ...(diff.length === 0 ? [] : [""]),
           live,
-          pinLine(escapeControlCharacters(release.id)),
+          releaseVariableLine(escapeControlCharacters(release.id)),
         ],
       },
       next: {

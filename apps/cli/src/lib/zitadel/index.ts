@@ -58,7 +58,7 @@ export {
   stepName,
 } from "@/lib/zitadel/names";
 export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
-export { PinningSettings } from "@/lib/zitadel/resources/pinning";
+export { ReleaseRetentionSettings } from "@/lib/zitadel/resources/release-retention";
 export {
   CLIENT_ADMIT_POLICY_OPERATION,
   PASSWORD_POLICY_OPERATION,

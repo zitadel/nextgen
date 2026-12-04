@@ -30,7 +30,7 @@ import {
   filterResponseHeaders,
   loginRedirectUrl,
   matchesRoutes,
-  pinFlowStart,
+  requestReleaseOnFlowStart,
   proxyRoute,
   proxySessionCookies,
   refusedProxyResponse,
@@ -336,7 +336,12 @@ async function proxyRequest(
     }
   }
 
-  pinFlowStart(req.method, suffix, upstreamHeaders, releaseOption || process.env.ZITADEL_RELEASE);
+  requestReleaseOnFlowStart(
+    req.method,
+    suffix,
+    upstreamHeaders,
+    releaseOption || process.env.ZITADEL_RELEASE,
+  );
 
   // Read body eagerly so undici receives a concrete buffer rather than a
   // WinterCG ReadableStream, which is incompatible with Node.js fetch body
@@ -483,8 +488,8 @@ export type ZitadelProxyHandler = (req: NextRequest) => Promise<NextResponse | R
  *
  * Use it when the app already calls `configureZitadel()`, and use {@link zitadelMiddleware}
  * to configure the middleware inline. The handle supplies `url` and `proxyPath`, its project id
- * holds sessions to that project unless `options.projectId` names another, and its `release` pins
- * a flow start the browser left unpinned when neither `options.release` nor `ZITADEL_RELEASE`
+ * holds sessions to that project unless `options.projectId` names another, and its `release` is
+ * requested for a flow start the browser sent without one when neither `options.release` nor `ZITADEL_RELEASE`
  * names one. The handler behaves
  * exactly as {@link zitadelMiddleware} does.
  *

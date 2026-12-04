@@ -14,14 +14,14 @@ import { CONFIG_DIRECTORIES, CONFIG_FILES, POLICY_TEST_SUFFIX } from "@/lib/zita
  * whether the lockout step reads them.
  *
  * @remarks
- * Branding, policies, connections, applications, OAuth settings and pinning
+ * Branding, policies, connections, applications, OAuth settings and release retention
  * settings cannot lock anyone out.
  */
 const LOCKOUT_DIRECTORIES = [CONFIG_DIRECTORIES.schemas, CONFIG_DIRECTORIES.flows] as const;
 
 /**
  * The kind of configuration under each path prefix, as the event catalog names
- * it: a directory, or the pinning settings file, whose directory other files
+ * it: a directory, or the release retention settings file, whose directory other files
  * may share.
  */
 const CONFIGURATION_TYPES: readonly (readonly [string, ConfigurationType])[] = [
@@ -32,7 +32,7 @@ const CONFIGURATION_TYPES: readonly (readonly [string, ConfigurationType])[] = [
   [`${CONFIG_DIRECTORIES.branding}/`, "branding"],
   [`${CONFIG_DIRECTORIES.applications}/`, "application"],
   [`${CONFIG_DIRECTORIES.oauth}/`, "oauth"],
-  [`${CONFIG_DIRECTORIES.pinning}/${CONFIG_FILES.pinning}`, "pinning"],
+  [`${CONFIG_DIRECTORIES.releaseRetention}/${CONFIG_FILES.releaseRetention}`, "release_retention"],
 ];
 
 /**

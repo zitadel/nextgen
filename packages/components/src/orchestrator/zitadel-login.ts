@@ -338,15 +338,16 @@ export class ZitadelLogin extends ZitadelSurface {
   @property({ type: String, attribute: "flow-name" }) accessor flowName = "";
 
   /**
-   * The release this bundle was built against, as `zitadel deploy` or
-   * `zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when
-   * the flow starts and on no other call. A project handle (the `project`
-   * property or `configureZitadel()`) that carries a `release` wins, as a
-   * handle wins over every attribute; this applies when none does. The server
-   * serves the pinned release while the newest deployment on this page's
-   * origin lets a pin reach it, and the newest release otherwise, never an
-   * error; `zitadel-flow-step` names the release that served as
-   * `servedRelease`. A blank value pins nothing, and one no header can carry
+   * The release this bundle was built against, as `zitadel deploy` printed
+   * it, sent unchanged as `X-Zitadel-Release` when the flow starts and on no
+   * other call. A project handle (the `project` property or
+   * `configureZitadel()`) that carries a `release` wins, as a handle wins over
+   * every attribute; this applies when none does. The server serves the
+   * requested release while the newest deployment on this page's origin
+   * retains it, and the newest release otherwise, never an error; a preview
+   * URL always serves its newest deployment. `zitadel-flow-step` names the
+   * release that served as
+   * `servedRelease`. A blank value requests nothing, and one no header can carry
    * is dropped with a warning.
    */
   @property({ type: String }) accessor release = "";
@@ -1144,7 +1145,7 @@ export class ZitadelLogin extends ZitadelSurface {
         ({ wire, servedRelease: this.servedRelease } = await apiStartFlow(
           client,
           request,
-          // The handle's client pins its own release; the attribute pins only without one.
+          // The handle's client requests its own release; the attribute only without one.
           cfg.release?.trim() ? undefined : this.release,
         ).catch((error: unknown) => {
           throw describeStartError(error, request);

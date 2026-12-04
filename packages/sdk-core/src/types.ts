@@ -151,8 +151,8 @@ export interface ZitadelFlowStepDetail {
    * header of the response that started or resumed the flow.
    *
    * Every step of a flow is served by the release that started it, so the value is the same on
-   * every step. Compare it with the `release` of the project handle to tell whether the pin was
-   * served: the server never refuses a pin, and another release serving the flow means it was not.
+   * every step. Compare it with the `release` of the project handle to tell whether the requested
+   * release was served: the server never refuses a requested release, and another release serving the flow means it was not.
    * It is unset when the server named no release.
    *
    * @defaultValue unset

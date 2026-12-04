@@ -87,19 +87,19 @@ describeServerMiddleware({
   checksSessionsOnPublicRoutes: false,
 });
 
-describe("the release createProxy pins a flow start to", () => {
+describe("the release createProxy requests on a flow start", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  /** Starts a flow through a proxy made from a handle, and returns the pin it sent upstream. */
-  async function pinFrom(handleRelease: string | undefined, option?: string) {
-    const pins: (string | null)[] = [];
+  /** Starts a flow through a proxy made from a handle, and returns the release it requested upstream. */
+  async function requestedFrom(handleRelease: string | undefined, option?: string) {
+    const requested: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
-        pins.push(new Headers(init.headers).get("x-zitadel-release"));
+        requested.push(new Headers(init.headers).get("x-zitadel-release"));
         return new Response("{}", { status: 200 });
       }),
     );
@@ -111,7 +111,7 @@ describe("the release createProxy pins a flow start to", () => {
     };
     const proxy = createProxy(handle, option === undefined ? {} : { release: option });
     await proxy(new NextRequest("http://localhost:3000/__nextgen/flows", { method: "POST" }));
-    return pins[0];
+    return requested[0];
   }
 
   it.each([
@@ -121,7 +121,7 @@ describe("the release createProxy pins a flow start to", () => {
   ])("is %s first", async (_label, option, environment, expected) => {
     vi.stubEnv("ZITADEL_RELEASE", environment);
 
-    expect(await pinFrom("rel_handle", option)).toBe(expected);
+    expect(await requestedFrom("rel_handle", option)).toBe(expected);
   });
 });
 

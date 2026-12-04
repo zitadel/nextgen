@@ -13,7 +13,7 @@ import {
   deployMessage,
   MESSAGE_MAX_LENGTH,
   messageTooLong,
-  pinLine,
+  releaseVariableLine,
   Publisher,
 } from "@/lib/publish";
 import { runsInCi } from "@/lib/telemetry/dimensions/ci-provider";
@@ -224,7 +224,7 @@ export async function refusePrimaryOrigins(
  * into a failure for a trusted build that expects the token. Outside a preview
  * or development environment there is nothing to preview — even with an explicit
  * `--origin` — so it says so and exits cleanly without writing. The last line it
- * prints names the release id, for the build to pin.
+ * prints names the release id, for the build to request.
  */
 export default class Preview extends Telemetered(Previewable(ServerCommand(PreviewCommand))) {
   static override description =
@@ -403,7 +403,7 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${preview.url}`
               : `  - ${preview.url} (until ${preview.expires_at})`;
           }),
-          pinLine(release.id),
+          releaseVariableLine(release.id),
         ].join("\n"),
       ),
       summary: {
@@ -415,7 +415,7 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${escapeControlCharacters(preview.url)}`
               : `  - ${escapeControlCharacters(preview.url)} (until ${escapeControlCharacters(preview.expires_at)})`;
           }),
-          pinLine(escapeControlCharacters(release.id)),
+          releaseVariableLine(escapeControlCharacters(release.id)),
         ],
       },
     };

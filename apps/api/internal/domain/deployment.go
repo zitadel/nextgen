@@ -127,10 +127,11 @@ type DeploymentMetadata struct {
 }
 
 // DeploymentTarget is one origin a deployment covered, with the earlier
-// deployments there a pin may still reach, newest first.
+// deployments there it retains for flow starts that request their release,
+// newest first.
 type DeploymentTarget struct {
-	Origin  string          `json:"origin"`
-	PinList []DeploymentPin `json:"-"`
+	Origin              string               `json:"origin"`
+	RetainedDeployments []RetainedDeployment `json:"-"`
 }
 
 // Deployment is an append-only record of a release going live on a set of
@@ -159,13 +160,13 @@ func (d *Deployment) Origins() []string {
 // OriginDeployment is one deployment to one origin. Seq counts the
 // deployments to the origin; the newest has the highest.
 type OriginDeployment struct {
-	Origin       string
-	DeploymentID string
-	ReleaseID    string
-	Kind         DeploymentOriginKind
-	DeployedAt   time.Time
-	Seq          int64
-	PinList      []DeploymentPin
+	Origin              string
+	DeploymentID        string
+	ReleaseID           string
+	Kind                DeploymentOriginKind
+	DeployedAt          time.Time
+	Seq                 int64
+	RetainedDeployments []RetainedDeployment
 }
 
 // NewestOriginDeployment returns the newest of deployments, ordered by
