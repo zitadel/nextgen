@@ -409,8 +409,15 @@ func CockroachRemoteReadProbe(ctx context.Context, p database.Pool, projectID, s
 }
 
 // crdbClusterRegions are the cluster's regions as they appear in a regional
-// connection host (CockroachDB POC probe).
-var crdbClusterRegions = []string{"aws-eu-central-1", "aws-us-east-1", "aws-ap-southeast-1"}
+// connection host, such as aws-eu-central-1 or gcp-europe-west3
+// (CockroachDB POC probe).
+func crdbClusterRegions() []string {
+	var names []string
+	for _, r := range region.List() {
+		names = append(names, r.Name)
+	}
+	return names
+}
 
 // CockroachGatewayProbe measures what a transaction on a remote-homed
 // project pays per statement through the gateway this function connects to,
@@ -433,7 +440,7 @@ func CockroachGatewayProbe(ctx context.Context, p database.Pool, home, projectID
 	// whose gateway reports the home region.
 	labels := strings.Split(host, ".")
 	var candidates []string
-	for _, r := range crdbClusterRegions {
+	for _, r := range crdbClusterRegions() {
 		if strings.Contains(host, r) {
 			candidates = append(candidates, strings.Replace(host, r, home, 1))
 		}

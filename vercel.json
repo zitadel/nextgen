@@ -8,7 +8,7 @@
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
-          "regions": ["fra1", "iad1", "sin1"]
+          "regions": ["fra1", "iad1", "sfo1", "sin1"]
         }
       }
     },
@@ -31,6 +31,17 @@
       "functions": {
         "cmd/cloud-launcher/main.go": {
           "regions": ["iad1"]
+        }
+      }
+    },
+    "server-usw": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["sfo1"]
         }
       }
     },
@@ -237,6 +248,19 @@
       ],
       "destination": {
         "service": "server-us"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "W"
+        }
+      ],
+      "destination": {
+        "service": "server-usw"
       }
     },
     {
