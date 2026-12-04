@@ -759,3 +759,45 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-02): no `require` decision
+
+[Decisions](#decisions) kept a third decision, `require`, for an operation
+that cannot go ahead yet, but can after the user does more, such as a sign-in
+that needs a second factor. It is not added. A decision is `allow` or `deny`,
+and a rule has no field that says what happens when it fails.
+
+Saying what happens after a failed rule is not the policy's job:
+
+- A rule is a yes/no check. What the user has to do next is another kind of
+  answer: a list of methods, "enroll one" or "ask an administrator".
+- Callers act differently on the same failed rule. A sign-in keeps the
+  attempt open, and a token refresh refuses.
+- A rule says what a request must show, not how to get there. That is why a
+  new sign-in method needs no change to a policy.
+
+So the two have separate jobs:
+
+| | The policy | The operation |
+|---|---|---|
+| Answers | Does the request meet the rules? | What happens now? |
+| Returns | `allow`, or `deny` with the failed rules in `violations` | Its own response, with what the caller can do next |
+| On a failed rule | Reports it | Rejects the request, or keeps it open and asks the user for more |
+
+The policy never names a method, adds a step to a flow or says what the user
+should do next. The operation does not go ahead on a `deny`. The audit mode
+of [Enforcement modes](#enforcement-modes), which records a `deny` and does
+not block, would be the one exception.
+
+A caller gets two answers from the operation:
+
+- Why: the failed rules. An error that reports them carries
+  `{ "operation": "auth.factor.password.set", "violations": { "min_length": 12 } }`
+  in its details. `operation` says which policy the rule names belong to.
+- What to do next: the operation's own response, such as the methods a user
+  can complete next in a sign-in.
+
+This replaces the third outcome in [Decisions](#decisions) and "`require` is
+a field on a rule" in [The rule language: CEL](#the-rule-language-cel).
+Events ([ADR 093](093-policy-decision-events.md)), `evaluatePolicy` and
+`zitadel policy test` do not change.
