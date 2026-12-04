@@ -7,6 +7,8 @@ export type AnalyticsProperties = Readonly<Record<string, string | number | bool
 
 /**
  * What every event of this page starts with (docs/product-analytics-events.yaml),
+ * without the header's `console_version`: the server's version stays out of
+ * the document anyone can read (Console ADR 0008),
  * or `undefined` when the page sends nothing: the server's operator turned
  * analytics off (`console.analytics.enabled`) or the server predates the
  * switch, a test runs, or a script drives the browser. `environment` is
@@ -24,11 +26,10 @@ export function analyticsHeader(page: {
   automated: boolean;
 }) {
   if (!page.analytics || page.mode === "test" || page.automated) return undefined;
-  const { server_kind, server_version, environment } = page.analytics;
+  const { server_kind, environment } = page.analytics;
   const released = page.production && environment === "production";
   return {
     surface: "console",
-    ...(server_version ? { console_version: server_version } : {}),
     server_kind,
     environment: released ? "production" : "development",
   } as const;

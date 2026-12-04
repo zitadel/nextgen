@@ -70,13 +70,12 @@ type consoleRuntime struct {
 }
 
 // consoleAnalytics is what the console needs for the header every analytics
-// event carries (docs/product-analytics-events.yaml): enums and a version,
-// never a host or an id.
+// event carries (docs/product-analytics-events.yaml): enums, never a host,
+// an id or the server's version. Anyone can read the document, and a version
+// tells them which known vulnerabilities to try.
 type consoleAnalytics struct {
 	// ServerKind is "cloud", "local" or "self_hosted".
 	ServerKind string `json:"server_kind"`
-	// ServerVersion is the release version; in the cloud, the commit.
-	ServerVersion string `json:"server_version,omitempty"`
 	// Environment is "production" for a deployment whose traffic is
 	// customers', else "development": the console cannot tell a release from
 	// the version, which in the cloud is a commit on every deployment.
@@ -100,17 +99,16 @@ func withConsoleAnalytics(resolve runtimeResolver, analytics *consoleAnalytics) 
 }
 
 // consoleAnalyticsFor returns what the runtime document says about analytics:
-// nil while the operator has it off, otherwise the deployment's kind and
-// version as the service ping reports them, and its environment. vercelEnv is
+// nil while the operator has it off, otherwise the deployment's kind as the
+// service ping reports it, and its environment. vercelEnv is
 // Vercel's VERCEL_ENV, empty outside the cloud.
 func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts, vercelEnv string) *consoleAnalytics {
 	if !cfg.Enabled {
 		return nil
 	}
 	return &consoleAnalytics{
-		ServerKind:    facts.Kind(),
-		ServerVersion: facts.ReportedVersion(),
-		Environment:   consoleAnalyticsEnvironment(facts, vercelEnv),
+		ServerKind:  facts.Kind(),
+		Environment: consoleAnalyticsEnvironment(facts, vercelEnv),
 	}
 }
 

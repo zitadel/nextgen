@@ -279,13 +279,12 @@ describe("isOAuthServerEnabled", () => {
 
 /** Console ADR 0008: the console sends analytics only when the document carries the field. */
 describe("analytics", () => {
-  it("reads the deployment's kind and version when the server sends them", async () => {
+  it("reads the deployment's kind and environment when the server sends them", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({
         mode: "standalone",
         analytics: {
           server_kind: "self_hosted",
-          server_version: "1.2.3",
           environment: "production",
         },
       }),
@@ -294,7 +293,6 @@ describe("analytics", () => {
 
     expect(getRuntime().analytics).toEqual({
       server_kind: "self_hosted",
-      server_version: "1.2.3",
       environment: "production",
     });
   });

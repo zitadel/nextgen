@@ -74,16 +74,13 @@ export interface ConsoleRuntime {
   analytics?: ConsoleAnalyticsRuntime;
 }
 
-/** The deployment, as analytics events name it: enums and a version, never a host. */
+/** The deployment, as analytics events name it: enums, never a host or a version. */
 export interface ConsoleAnalyticsRuntime {
   /** `cloud`, `local` or `self_hosted`. */
   server_kind: string;
-  /** The server's release version; in the cloud, the commit it was deployed from. */
-  server_version?: string;
   /**
    * Whether the deployment's traffic is customers': the cloud's production
-   * deployment or a released server. The server says so because the version
-   * cannot: in the cloud it is a commit on every deployment.
+   * deployment or a released server.
    */
   environment: "production" | "development";
 }
@@ -292,16 +289,11 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
  */
 function parseAnalytics(value: unknown): Pick<ConsoleRuntime, "analytics"> {
   if (typeof value !== "object" || value === null) return {};
-  const {
-    server_kind: kind,
-    server_version: version,
-    environment,
-  } = value as Record<string, unknown>;
+  const { server_kind: kind, environment } = value as Record<string, unknown>;
   if (typeof kind !== "string" || kind === "") return {};
   return {
     analytics: {
       server_kind: kind,
-      ...(typeof version === "string" && version !== "" ? { server_version: version } : {}),
       // Anything but a plain `production` stays out of customer data.
       environment: environment === "production" ? "production" : "development",
     },

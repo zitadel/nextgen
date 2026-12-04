@@ -47,19 +47,21 @@ sent from a shared component, not from a screen.
 
 `console.analytics.enabled` (`NEXTGEN_CONSOLE_ANALYTICS_ENABLED`) is on by
 default. While it is on, `/console/runtime.json` carries `analytics` with the
-deployment's kind and version, which the header of every event needs, and
-its environment:
+deployment's kind, which the header of every event needs, and its
+environment:
 
 ```json
 { "mode": "standalone", "oauth_enabled": false,
-  "analytics": { "server_kind": "self_hosted", "server_version": "1.2.3",
-                 "environment": "production" } }
+  "analytics": { "server_kind": "self_hosted", "environment": "production" } }
 ```
 
 `environment` is `production` for a released server and for the cloud's
-production deployment, else `development`. The server says it because the
-version cannot: the cloud reports a commit from every deployment, a pull
-request's preview included.
+production deployment, else `development`.
+
+The document does not carry the server's version, so the events carry no
+`console_version`. Anyone can read the document without signing in, and an
+exact version tells them which known vulnerabilities to try. Which versions
+run is the service ping's to report, from the server itself.
 
 Off, the field is absent, as it is from a server that predates it. The
 console sends only when it reads the field: without it, it builds no event,
@@ -122,5 +124,5 @@ id can compute it.
 - Custom events still leave through the add-on's `track`
   (`src/addon/analytics.ts`) to Vercel, in the cloud build only. Sending
   one to Mixpanel as well means handing it to `sendEvent` there.
-- The runtime document names the server's version to anyone while analytics
-  is on, and not otherwise.
+- Page views cannot be broken down by release. Sending the version would
+  take a response that needs a session to carry it.

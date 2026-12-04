@@ -355,7 +355,7 @@ func TestConsoleAnalyticsForFollowsTheSwitch(t *testing.T) {
 
 	assert.Nil(t, consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: false}, facts, ""))
 	assert.Equal(t,
-		&consoleAnalytics{ServerKind: "local", ServerVersion: "1.2.3", Environment: "production"},
+		&consoleAnalytics{ServerKind: "local", Environment: "production"},
 		consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, facts, ""),
 	)
 }
@@ -387,9 +387,8 @@ func TestConsoleAnalyticsEnvironment(t *testing.T) {
 func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
 	base := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil)
 	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, &consoleAnalytics{
-		ServerKind:    "self_hosted",
-		ServerVersion: "1.2.3",
-		Environment:   "production",
+		ServerKind:  "self_hosted",
+		Environment: "production",
 	}))
 
 	rec := httptest.NewRecorder()
@@ -397,7 +396,7 @@ func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t,
-		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","server_version":"1.2.3","environment":"production"}}`,
+		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","environment":"production"}}`,
 		rec.Body.String(),
 	)
 }

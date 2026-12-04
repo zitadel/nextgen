@@ -28,7 +28,7 @@ const TRANSPORT = ["token", "time"];
 const IDENTITY = ["$user_id", "$device_id"];
 
 const released = {
-  analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
+  analytics: { server_kind: "self_hosted", environment: "production" },
   mode: "production",
   production: true,
   automated: false,
@@ -48,7 +48,6 @@ describe("analyticsHeader", () => {
   it("names the surface, the server and production for a released build", () => {
     expect(analyticsHeader(released)).toEqual({
       surface: "console",
-      console_version: "1.2.3",
       server_kind: "self_hosted",
       environment: "production",
     });
@@ -56,12 +55,8 @@ describe("analyticsHeader", () => {
   });
 
   it("keeps a deployment the server calls development out of production", () => {
-    // A preview deployment of the cloud reports a commit like production does.
-    const analytics = {
-      server_kind: "cloud",
-      server_version: "76055f332a66a4bbc19f4705eb74703cb7803859",
-      environment: "development",
-    } as const;
+    // A preview deployment of the cloud is a production build like any other.
+    const analytics = { server_kind: "cloud", environment: "development" } as const;
 
     expect(analyticsHeader({ ...released, analytics })?.environment).toBe("development");
   });
@@ -95,7 +90,7 @@ describe("sendEvent", () => {
   it("sends the event with the header, keyed by a hash of who is signed in", async () => {
     _setRuntimeForTesting({
       mode: "standalone",
-      analytics: { server_kind: "local", server_version: "1.2.3", environment: "development" },
+      analytics: { server_kind: "local", environment: "development" },
     });
     vi.mocked(signedInUserId).mockReturnValue("usr_1");
 
@@ -107,7 +102,6 @@ describe("sendEvent", () => {
     expect(event).toBe("viewed_page");
     expect(properties).toMatchObject({
       surface: "console",
-      console_version: "1.2.3",
       server_kind: "local",
       environment: "development",
       page: "/users",
@@ -141,7 +135,7 @@ describe("sendEvent", () => {
     const listed = catalog.components.console.events.viewed_page;
     _setRuntimeForTesting({
       mode: "standalone",
-      analytics: { server_kind: "self_hosted", server_version: "1.2.3", environment: "production" },
+      analytics: { server_kind: "self_hosted", environment: "production" },
     });
     vi.mocked(signedInUserId).mockReturnValue("usr_1");
 
@@ -150,8 +144,9 @@ describe("sendEvent", () => {
 
     const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
     const sent = JSON.parse(body.get("data") ?? "")[0].properties;
-    const header = (catalog.header.properties as string[]).map((name) =>
-      name.replace("<surface>", "console"),
+    // The console does not learn the server's version, so it sends none.
+    const header = (catalog.header.properties as string[]).filter(
+      (name) => name !== "<surface>_version",
     );
 
     expect(listed.status).toBe("emitted");

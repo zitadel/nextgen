@@ -45,8 +45,9 @@ properties:
   console_version:
     type: string
     description: >-
-      The release version of the server that embeds the Console; in the cloud,
-      the git commit it was deployed from.
+      The git commit the cloud's Console was deployed from, on the events its
+      add-on sends. `viewed_page` carries none: the Console is not told the
+      server's version (Console ADR 0008).
   website_version:
     type: string
     description: The git commit the website was deployed from.
