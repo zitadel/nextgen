@@ -142,8 +142,17 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 			if projectReads[apigen.OperationName(name)] {
 				usable["project.read"] = true
 			}
+			// A release is built with the scope of each kind its bundle holds.
+			if apigen.OperationName(name) == apigen.BuildReleaseOperation {
+				for _, scope := range buildKindScopes {
+					usable[scope] = true
+				}
+			}
 		}
 	}
+	// oauth_settings.write is named by no operation's document: the
+	// buildRelease handler asks for it when a bundle holds OAuth settings.
+	assert.Contains(t, person, "oauth_settings.write", "a person's token can build a release with OAuth settings")
 	for _, scope := range person {
 		assert.Contains(t, declared, scope)
 		assert.True(t, usable[scope], "%s is named by no operation that takes a person's token", scope)
@@ -162,4 +171,61 @@ func TestSecretScopes(t *testing.T) {
 	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
 	assert.NotContains(t, scopes, "user.read")
+}
+
+// An operation that takes a person's token lists auth.scope_insufficient
+// among its errors: the security handler answers it when the token lacks a
+// scope the operation names. gen_openapi_errors cannot see which operations
+// take one, so every other bearer operation is marked, `x-zitadel-plane: app`
+// or `x-zitadel-secret-only`, and lists none; this ties both to the server's
+// list.
+func TestPersonOperationsListScopeInsufficient(t *testing.T) {
+	t.Parallel()
+	type reference struct {
+		Ref string `json:"$ref"`
+	}
+	var document struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema struct {
+						OneOf []reference `json:"oneOf"`
+					} `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
+	checked := 0
+	for _, item := range document.Paths {
+		for _, raw := range item {
+			var operation struct {
+				OperationID string                `json:"operationId"`
+				Plane       string                `json:"x-zitadel-plane"`
+				SecretOnly  bool                  `json:"x-zitadel-secret-only"`
+				Security    []map[string][]string `json:"security"`
+				Responses   map[string]reference  `json:"responses"`
+			}
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+				continue
+			}
+			if !slices.ContainsFunc(operation.Security, func(requirement map[string][]string) bool {
+				_, ok := requirement["oauth2"]
+				return ok
+			}) {
+				continue
+			}
+			checked++
+			_, admitted := personOperation(operation.OperationID)
+			marked := operation.Plane == "app" || operation.SecretOnly
+			assert.NotEqual(t, admitted, marked,
+				"%s: takes a person's token %v, marked app or secret-only %v; exactly one holds", operation.OperationID, admitted, marked)
+			name := strings.TrimPrefix(operation.Responses["default"].Ref, "#/components/responses/")
+			listed := slices.Contains(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
+				reference{Ref: "#/components/schemas/auth-scope_insufficient"})
+			assert.Equal(t, admitted, listed, "%s: takes a person's token %v, lists auth.scope_insufficient %v", operation.OperationID, admitted, listed)
+		}
+	}
+	assert.NotZero(t, checked, "the check reached no operation")
 }
