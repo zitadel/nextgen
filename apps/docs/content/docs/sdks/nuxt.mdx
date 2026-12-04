@@ -124,7 +124,7 @@ The components are plain custom elements, so each event is a DOM `CustomEvent` t
 
 ## Pin a release
 
-Set `NUXT_PUBLIC_ZITADEL_RELEASE`, or `zitadel.release` in `nuxt.config.ts`, to the release ID that `zitadel deploy` printed. The proxy also pins a flow start that the browser sent without a pin, to `ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Set `NUXT_PUBLIC_ZITADEL_RELEASE`, or `zitadel.release` in `nuxt.config.ts`, to the release ID that `zitadel deploy` printed. The login component uses `NUXT_PUBLIC_ZITADEL_RELEASE`, else `zitadel.release`. The proxy pins a flow start that the browser sent without a pin to `zitadel.release`, else `ZITADEL_RELEASE`, else `NUXT_PUBLIC_ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 

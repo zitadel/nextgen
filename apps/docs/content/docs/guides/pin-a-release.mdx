@@ -3,7 +3,7 @@ title: Pin your app to a release
 description: Make each build of your app keep the sign-in setup it was built against, so a host rollback or a stale tab does not meet a newer release.
 ---
 
-A release pin keeps a build of your app on the [release](/docs/concepts/releases-and-deployments#pinning-a-release) it was built against. The login component sends the release ID in the `X-Zitadel-Release` header when it starts a flow. Zitadel serves that release while the newest deployment lets a pin reach it, and the newest release otherwise, never an error.
+A release pin keeps a build of your app on the [release](/docs/concepts/releases-and-deployments#pinning-a-release) it was built against. The login component sends the release ID in the `X-Zitadel-Release` header when it starts a flow. Zitadel serves that release while the newest deployment lets a pin reach it, and the newest release otherwise, never an error. A flow that answers an authorization request ignores the pin and stays on that request's deployment.
 
 ## Before you start
 
@@ -60,9 +60,13 @@ Set the release ID as the build's release variable. An empty value pins nothing,
 With Next.js, `configureZitadel()` reads `NEXT_PUBLIC_ZITADEL_RELEASE`, so the page that `zitadel setup` writes needs no change. To deploy and build in one CI step:
 
 ```sh
-export NEXT_PUBLIC_ZITADEL_RELEASE="$(npx @zitadel/cli@latest deploy --non-interactive --json -m "<why this release changes>" | jq -r '.data.release_id')"
-next build
+set -e
+deploy="$(npx @zitadel/cli@latest deploy --non-interactive --json -m "<why this release changes>")"
+release="$(printf '%s' "$deploy" | jq -er '.data.release_id | select(. != null and . != "")')"
+NEXT_PUBLIC_ZITADEL_RELEASE="$release" next build
 ```
+
+A failed deploy exits non-zero with an error envelope that has no `data`, so `set -e` stops the script before the build. `jq -e` stops it too if the envelope holds no release ID.
 
 A Vite app passes its public build variable to `configureZitadel()`. With React:
 
@@ -74,7 +78,7 @@ const project = configureZitadel({
 });
 ```
 
-The server SDKs' proxies also pin a flow start that the browser sent without a pin, to `ZITADEL_RELEASE` from the server's environment. That covers a bundle without a pin, not a stale tab: only a pin in the browser bundle does that.
+The server SDKs' proxies also pin a flow start that the browser sent without a pin, to their `release` option, else `ZITADEL_RELEASE` from the server's environment. That covers a bundle without a pin, not a stale tab: only a pin in the browser bundle keeps a stale tab on its release, and only while the newest deployment's pin list still reaches it.
 
 Each [SDK page](/docs/sdks) names its variable under "Pin a release". Without an SDK, set the `release` attribute on `<zitadel-login>` ([Components](/docs/sdks/components#pin-a-release)).
 

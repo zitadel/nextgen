@@ -132,7 +132,7 @@ Install `@zitadel/sdk-sveltekit`. It re-exports the Svelte widgets, so the app n
 
 ## Pin a release
 
-Pass `release: PUBLIC_ZITADEL_RELEASE` to `configureZitadel()` (from `$env/static/public`), set to the release ID that `zitadel deploy` printed. The hook also pins a flow start that the browser sent without a pin, to `ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Pass `release: PUBLIC_ZITADEL_RELEASE` to `configureZitadel()` (from `$env/static/public`), set to the release ID that `zitadel deploy` printed. The hook also pins a flow start that the browser sent without a pin, to its `release` option, and to `ZITADEL_RELEASE` only when the option is not set. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 

@@ -25,7 +25,7 @@ Each origin is served the release of the newest deployment to it. A request with
 
 Your app and its sign-in setup ship separately, so they can fall out of step: a host rollback or a stale browser tab runs code built for an older release. A build can pin the release it was built against: the login component sends its release ID in the `X-Zitadel-Release` header when it starts a flow.
 
-The release decides what a pin can reach, never the request. Its `keep` setting, in `.zitadel/pinning/pinning.json`, says how many earlier deployments a pin may still reach. It defaults to 0, so nothing earlier is reachable unless a release sets it. A release that tightens security should ship with `keep: 0`. A pin that cannot be served gets the newest release, never an error. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+The release decides what a pin can reach, never the request. Its `keep` setting, in `.zitadel/pinning/pinning.json`, says how many earlier deployments a pin may still reach. It defaults to 0, so nothing earlier is reachable unless a release sets it. A release that tightens security should ship with `keep: 0`. A pin that cannot be served gets the newest release, never an error; a flow that answers an authorization request stays on that request's deployment. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## Rollback
 

@@ -110,7 +110,7 @@ Install `@zitadel/sdk-qwik-router`. It re-exports the Qwik widgets, so the app n
 
 ## Pin a release
 
-Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The plugin also pins a flow start that the browser sent without a pin, to `ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The plugin also pins a flow start that the browser sent without a pin, to its `release` option, and to `ZITADEL_RELEASE` (from `ev.env`, then the process environment) only when the option is not set. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 
