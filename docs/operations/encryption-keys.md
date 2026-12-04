@@ -279,7 +279,7 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
 
    ```
    INFO  migrate keys to latest master key
-   DEBUG master key migration done
+   INFO  master key migration done rewrapped=<n>
    ```
 
    Failures are logged as `error during master key migration` with per-key details and are **not fatal** — the server
@@ -294,16 +294,23 @@ to be re-encrypted. Only the small wrapped-key column is rewritten, which is why
 Deployments set up before master keys became AES-256 have an RSA master key. Moving to AES is an ordinary rotation with
 an AES key as the new one; nothing else changes, and no data is re-encrypted.
 
+Before you start: a server version older than AES master keys cannot load an AES key or unwrap a project KEK wrapped
+with `A256KW`. Once the first KEK is re-wrapped, rolling back to such a version loses access to the database, even with
+both keys configured. Rotate only when every version you might roll back to, and every server still serving the same
+database, reads AES master keys.
+
 1. Generate an AES-256 JWK ([Manual](#manual-any-shared-or-production-deployment)) under a new ID, e.g.
    `master-key-2026-12`.
 2. Add it with `use_for_encryption: true`, keep the RSA key as decrypt-only, and restart. The startup warning about an
    RSA encryption key goes away.
-3. The background re-wrap moves every project KEK from `RSA-OAEP-256` to `A256KW` (step 3 above). Confirm
-   `master key migration done` in the logs.
-4. Remove the RSA key from configuration, then destroy it and every copy (backups, password manager, CI secrets). Until
-   it is destroyed, a stored database backup from before the rotation can still be unwrapped by whoever holds the RSA
-   key — and, one day, by whoever has a quantum computer and the public half. Old database backups wrapped with RSA stay
-   exposed to "harvest now, decrypt later" regardless; expire them on your normal retention schedule.
+3. The background re-wrap moves every project KEK from `RSA-OAEP-256` to `A256KW` (step 3 above). It runs after the
+   server starts and does not stop the server when it fails, so wait for `master key migration done` in the logs, with no
+   `error during master key migration` after it, before going on.
+4. Remove the RSA key from the server's configuration.
+5. Keep the RSA key itself, offline, until every database backup taken before step 3 has expired: restoring such a backup
+   needs it, and without it the backup cannot be decrypted. Then destroy it and every copy (password manager, CI secrets,
+   files). Those older backups stay exposed to "harvest now, decrypt later" until they expire; nothing written after
+   the rotation is.
 
 On a local data directory that the generator filled before this change, `master-keys/master-key.pem` keeps working as
 it is: the server adopts every file in the directory and only generates a key when it is empty. Configure an AES key as

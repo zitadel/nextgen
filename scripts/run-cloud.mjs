@@ -29,7 +29,7 @@
  */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -175,11 +175,18 @@ function readOrMintMasterKey(legacyPath, jwkPath) {
     use: "enc",
     k: randomBytes(32).toString("base64url"),
   };
+  // Written in full under a private name, then linked into place: a launch
+  // running at the same time never reads a key that is half written, and the
+  // link fails rather than replace a key another launch published first.
+  const tmpPath = `${jwkPath}.${process.pid}.tmp`;
+  writeFileSync(tmpPath, JSON.stringify(jwk), { mode: 0o600, flag: "wx" });
   try {
-    writeFileSync(jwkPath, JSON.stringify(jwk), { mode: 0o600, flag: "wx" });
+    linkSync(tmpPath, jwkPath);
     console.log(`[cloud] minted a local master key: ${jwkPath}`);
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
+  } finally {
+    unlinkSync(tmpPath);
   }
   return readFileSync(jwkPath);
 }

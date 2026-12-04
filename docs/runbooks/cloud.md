@@ -655,12 +655,22 @@ only the old key. The launcher renders both: the current key from
    `vercel env rm MASTER_KEY_PREVIOUS_PEM_B64 <environment> --yes`, the same
    for `MASTER_KEY_PREVIOUS_ID`. The next deployment runs on the new key only.
 
+Before step 3, confirm the re-wrap finished: the deployment's runtime logs
+show `master key migration done` and no `error during master key migration`.
+The re-wrap runs after the server starts and keeps serving when it fails, so
+the launcher's line alone does not prove it. Redeploying without the previous
+key before then leaves the keys it did not re-wrap unreadable.
+
 The variables keep their `PEM_B64` names; they carry either key format. An
 environment minted before master keys became AES-256 holds an RSA
 `master-key.pem`, and its server logs a warning that a quantum computer
 could break it. The rotation above moves it to AES: `--force` mints an AES
-key and makes the RSA key the previous one. After step 3, delete the RSA key
-from 1Password and from the `replaced-<time>/` directory
+key and makes the RSA key the previous one. Rotate to AES only once no
+deployment of a version from before AES master keys will be promoted or
+rolled back to: such a version cannot read AES-wrapped keys. Keep the RSA key
+in 1Password until every database backup taken before the rotation has
+expired, since restoring one needs it; then delete it there and in
+`replaced-<time>/`
 ([encryption keys](../operations/encryption-keys.md#rotating-from-an-rsa-master-key)).
 
 ## Starting an environment over
