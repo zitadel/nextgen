@@ -126,7 +126,9 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 		runAt.UnixNano(), nullUnixNano(job.NotAfter),
 		job.Attempt, job.MaxAttempts, string(domain.JobStatusPending),
 	}
-	if job.UniqueKey != nil && *job.UniqueKey != "" {
+	// Every non-nil unique_key (including "") uses the live-key conflict path;
+	// nil means independent inserts.
+	if job.UniqueKey != nil {
 		key := *job.UniqueKey
 		for range 3 {
 			inserted, err := s.queryJob(ctx, insertJobUniqueStmt, args...)
@@ -182,26 +184,100 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 			return nil
 		}
 		leaseUntil := now + leaseFor.Nanoseconds()
-		jobs, err := js.claimJobs(ctx, names, remaining, leaseBy, now, leaseUntil)
-		if err != nil {
-			return err
+		// Fill by shared run_at order across jobs + schedules (ADR 065).
+		for remaining > 0 {
+			cands, err := js.takeCandidates(ctx, names, remaining, now)
+			if err != nil {
+				return err
+			}
+			if len(cands) == 0 {
+				return nil
+			}
+			before := len(out)
+			for _, c := range cands {
+				var claimed []domain.TakeResult
+				switch c.kind {
+				case "job":
+					claimed, err = js.claimJobsByIDs(ctx, []string{c.id}, leaseBy, now, leaseUntil)
+				case "sched":
+					claimed, err = js.claimSchedulesByIDs(ctx, []string{c.id}, leaseBy, now, leaseUntil)
+				default:
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				out = append(out, claimed...)
+				if len(out) >= limit {
+					return nil
+				}
+			}
+			if len(out) == before {
+				return nil
+			}
+			remaining = limit - len(out)
 		}
-		out = append(out, jobs...)
-		remaining = limit - len(out)
-		if remaining <= 0 {
-			return nil
-		}
-		schedules, err := js.claimSchedules(ctx, names, remaining, leaseBy, now, leaseUntil)
-		if err != nil {
-			return err
-		}
-		out = append(out, schedules...)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+type takeCandidate struct {
+	id   string
+	kind string
+}
+
+func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int, now int64) ([]takeCandidate, error) {
+	var c statementCompiler
+	c.WriteString(`SELECT id, run_at, kind FROM (`)
+	c.WriteString(`SELECT id, run_at, 'job' AS kind FROM jobs WHERE status IN ('pending', 'leased') AND run_at <= `)
+	c.WriteArg(now)
+	c.WriteString(` AND (not_after IS NULL OR not_after > `)
+	c.WriteArg(now)
+	c.WriteString(`) AND (status = 'pending' OR lease_until IS NULL OR lease_until <= `)
+	c.WriteArg(now)
+	c.WriteString(`) AND name IN (`)
+	for i, name := range names {
+		if i > 0 {
+			c.WriteString(`, `)
+		}
+		c.WriteArg(name)
+	}
+	c.WriteString(`) UNION ALL SELECT id, run_at, 'sched' AS kind FROM job_schedules WHERE run_at <= `)
+	c.WriteArg(now)
+	c.WriteString(` AND (lease_until IS NULL OR lease_until <= `)
+	c.WriteArg(now)
+	c.WriteString(`) AND name IN (`)
+	for i, name := range names {
+		if i > 0 {
+			c.WriteString(`, `)
+		}
+		c.WriteArg(name)
+	}
+	c.WriteString(`)) AS due ORDER BY run_at, kind, id LIMIT `)
+	c.WriteArg(limit)
+
+	rows, err := s.client.Query(ctx, c.String(), c.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var ordered []takeCandidate
+	for rows.Next() {
+		var id, kind string
+		var runAt int64
+		if err := rows.Scan(&id, &runAt, &kind); err != nil {
+			return nil, wrapError(err)
+		}
+		ordered = append(ordered, takeCandidate{id: id, kind: kind})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return ordered, nil
 }
 
 func (s jobStatements) expireJobs(ctx context.Context, now int64, limit int) ([]domain.TakeResult, error) {
@@ -220,28 +296,28 @@ func (s jobStatements) expireJobs(ctx context.Context, now int64, limit int) ([]
 	return out, nil
 }
 
-func (s jobStatements) claimJobs(ctx context.Context, names []string, limit int, leaseBy string, now, leaseUntil int64) ([]domain.TakeResult, error) {
+func (s jobStatements) claimJobsByIDs(ctx context.Context, ids []string, leaseBy string, now, leaseUntil int64) ([]domain.TakeResult, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	var c statementCompiler
 	c.WriteString(`UPDATE jobs SET status = 'leased', lease_until = `)
 	c.WriteArg(leaseUntil)
 	c.WriteString(`, lease_by = `)
 	c.WriteArg(leaseBy)
 	c.WriteString(`, lease_token = lower(hex(randomblob(16))) WHERE id IN (`)
-	c.WriteString(`SELECT id FROM jobs WHERE status IN ('pending', 'leased') AND run_at <= `)
+	for i, id := range ids {
+		if i > 0 {
+			c.WriteString(`, `)
+		}
+		c.WriteArg(id)
+	}
+	c.WriteString(`) AND status IN ('pending', 'leased') AND run_at <= `)
 	c.WriteArg(now)
 	c.WriteString(` AND (not_after IS NULL OR not_after > `)
 	c.WriteArg(now)
 	c.WriteString(`) AND (status = 'pending' OR lease_until IS NULL OR lease_until <= `)
 	c.WriteArg(now)
-	c.WriteString(`) AND name IN (`)
-	for i, name := range names {
-		if i > 0 {
-			c.WriteString(`, `)
-		}
-		c.WriteArg(name)
-	}
-	c.WriteString(`) ORDER BY run_at, id LIMIT `)
-	c.WriteArg(limit)
 	c.WriteString(`) RETURNING `)
 	c.WriteString(jobColumns)
 
@@ -264,26 +340,26 @@ func (s jobStatements) claimJobs(ctx context.Context, names []string, limit int,
 	return out, nil
 }
 
-func (s jobStatements) claimSchedules(ctx context.Context, names []string, limit int, leaseBy string, now, leaseUntil int64) ([]domain.TakeResult, error) {
+func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, leaseBy string, now, leaseUntil int64) ([]domain.TakeResult, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	var c statementCompiler
 	c.WriteString(`UPDATE job_schedules SET lease_until = `)
 	c.WriteArg(leaseUntil)
 	c.WriteString(`, lease_by = `)
 	c.WriteArg(leaseBy)
 	c.WriteString(`, lease_token = lower(hex(randomblob(16))) WHERE id IN (`)
-	c.WriteString(`SELECT id FROM job_schedules WHERE run_at <= `)
-	c.WriteArg(now)
-	c.WriteString(` AND (lease_until IS NULL OR lease_until <= `)
-	c.WriteArg(now)
-	c.WriteString(`) AND name IN (`)
-	for i, name := range names {
+	for i, id := range ids {
 		if i > 0 {
 			c.WriteString(`, `)
 		}
-		c.WriteArg(name)
+		c.WriteArg(id)
 	}
-	c.WriteString(`) ORDER BY run_at, id LIMIT `)
-	c.WriteArg(limit)
+	c.WriteString(`) AND run_at <= `)
+	c.WriteArg(now)
+	c.WriteString(` AND (lease_until IS NULL OR lease_until <= `)
+	c.WriteArg(now)
 	c.WriteString(`) RETURNING `)
 	c.WriteString(jobScheduleColumns)
 

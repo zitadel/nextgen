@@ -88,6 +88,31 @@ func TestJobStatements_Enqueue_UniqueKeyKeepWinner(t *testing.T) {
 	})
 }
 
+func TestJobStatements_Enqueue_EmptyUniqueKeyKeepWinner(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "email.send")
+		empty := ""
+		first, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        name,
+			UniqueKey:   &empty,
+			RunAt:       time.Now().UTC().Add(-time.Second),
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+
+		second, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        name,
+			UniqueKey:   &empty,
+			Payload:     []byte("other"),
+			RunAt:       time.Now().UTC().Add(-time.Second),
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, second)
+		assert.Equal(t, first.ID, second.ID, "non-nil empty unique_key must keep the live winner")
+	})
+}
+
 func TestJobStatements_Enqueue_UniqueKeyAfterDone(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "email.send")
@@ -159,6 +184,31 @@ func TestJobStatements_SetPeriodic_NoClobberLiveLease(t *testing.T) {
 		require.NotNil(t, updated.LeaseToken)
 		assert.Equal(t, leasedToken, *updated.LeaseToken)
 		assert.WithinDuration(t, leasedRunAt, updated.RunAt, time.Second)
+	})
+}
+
+func TestJobStatements_Take_SharedRunAtPrefersOlderSchedule(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		schedName := uniqueJobName(t, "sessions.gc")
+		jobName := uniqueJobName(t, "email.send")
+		older := time.Now().UTC().Add(-2 * time.Minute)
+		newer := time.Now().UTC().Add(-time.Minute)
+
+		sch, err := d.stmts.SetPeriodic(t.Context(), schedName, time.Minute, domain.PeriodicOpts{RunAt: &older})
+		require.NoError(t, err)
+		_, err = d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        jobName,
+			RunAt:       newer,
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+
+		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{schedName, jobName})
+		require.NoError(t, err)
+		require.Len(t, taken, 1)
+		require.NotNil(t, taken[0].Schedule, "older schedule must win over newer queued job")
+		assert.Equal(t, sch.ID, taken[0].Schedule.ID)
+		assert.Nil(t, taken[0].Job)
 	})
 }
 

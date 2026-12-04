@@ -64,40 +64,56 @@ FROM picked
 WHERE j.id = picked.id
 RETURNING ` + jobColumnsJ
 
-	claimJobsStmt = `
-WITH picked AS (
-    SELECT id FROM zitadel_nextgen.jobs
+	// Merged due candidates across jobs + schedules (ADR shared run_at order).
+	takeCandidatesStmt = `
+(
+    SELECT id, run_at, 'job'::text AS kind FROM zitadel_nextgen.jobs
     WHERE name = ANY($1)
       AND status IN ('pending', 'leased')
       AND run_at <= NOW()
       AND (not_after IS NULL OR not_after > NOW())
       AND (status = 'pending' OR lease_until IS NULL OR lease_until <= NOW())
-    ORDER BY run_at, id
+)
+UNION ALL
+(
+    SELECT id, run_at, 'sched'::text AS kind FROM zitadel_nextgen.job_schedules
+    WHERE name = ANY($1)
+      AND run_at <= NOW()
+      AND (lease_until IS NULL OR lease_until <= NOW())
+)
+ORDER BY run_at, kind, id
+LIMIT $2`
+
+	claimJobsByIDsStmt = `
+WITH picked AS (
+    SELECT id FROM zitadel_nextgen.jobs
+    WHERE id = ANY($1)
+      AND status IN ('pending', 'leased')
+      AND run_at <= NOW()
+      AND (not_after IS NULL OR not_after > NOW())
+      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= NOW())
     FOR UPDATE SKIP LOCKED
-    LIMIT $2
 )
 UPDATE zitadel_nextgen.jobs j SET
     status = 'leased',
-    lease_until = NOW() + $3::INTERVAL,
-    lease_by = $4,
+    lease_until = NOW() + $2::INTERVAL,
+    lease_by = $3,
     lease_token = encode(gen_random_bytes(16), 'hex')
 FROM picked
 WHERE j.id = picked.id
 RETURNING ` + jobColumnsJ
 
-	claimSchedulesStmt = `
+	claimSchedulesByIDsStmt = `
 WITH picked AS (
     SELECT id FROM zitadel_nextgen.job_schedules
-    WHERE name = ANY($1)
+    WHERE id = ANY($1)
       AND run_at <= NOW()
       AND (lease_until IS NULL OR lease_until <= NOW())
-    ORDER BY run_at, id
     FOR UPDATE SKIP LOCKED
-    LIMIT $2
 )
 UPDATE zitadel_nextgen.job_schedules s SET
-    lease_until = NOW() + $3::INTERVAL,
-    lease_by = $4,
+    lease_until = NOW() + $2::INTERVAL,
+    lease_by = $3,
     lease_token = encode(gen_random_bytes(16), 'hex')
 FROM picked
 WHERE s.id = picked.id
@@ -181,7 +197,9 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 
 	var inserted *domain.Job
 	var err error
-	if job.UniqueKey != nil && *job.UniqueKey != "" {
+	// Every non-nil unique_key (including "") uses the live-key conflict path;
+	// nil means independent inserts.
+	if job.UniqueKey != nil {
 		key := *job.UniqueKey
 		for range 3 {
 			inserted, err = s.queryJob(ctx, insertJobUniqueStmt, args...)
@@ -239,26 +257,73 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 		if remaining <= 0 || len(names) == 0 {
 			return nil
 		}
-		jobs, err := js.claimJobs(ctx, names, remaining, leaseBy, leaseFor)
-		if err != nil {
-			return err
+		// Fill by shared run_at order across jobs + schedules. A race may drop a
+		// candidate between select and claim; retry until full or no candidates.
+		for remaining > 0 {
+			cands, err := js.takeCandidates(ctx, names, remaining)
+			if err != nil {
+				return err
+			}
+			if len(cands) == 0 {
+				return nil
+			}
+			before := len(out)
+			for _, c := range cands {
+				var claimed []domain.TakeResult
+				switch c.kind {
+				case "job":
+					claimed, err = js.claimJobsByIDs(ctx, []string{c.id}, leaseBy, leaseFor)
+				case "sched":
+					claimed, err = js.claimSchedulesByIDs(ctx, []string{c.id}, leaseBy, leaseFor)
+				default:
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				out = append(out, claimed...)
+				if len(out) >= limit {
+					return nil
+				}
+			}
+			if len(out) == before {
+				// All candidates raced away; avoid spinning.
+				return nil
+			}
+			remaining = limit - len(out)
 		}
-		out = append(out, jobs...)
-		remaining = limit - len(out)
-		if remaining <= 0 {
-			return nil
-		}
-		schedules, err := js.claimSchedules(ctx, names, remaining, leaseBy, leaseFor)
-		if err != nil {
-			return err
-		}
-		out = append(out, schedules...)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+type takeCandidate struct {
+	id   string
+	kind string
+}
+
+func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int) ([]takeCandidate, error) {
+	rows, err := s.client.Query(ctx, takeCandidatesStmt, names, limit)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var ordered []takeCandidate
+	for rows.Next() {
+		var id, kind string
+		var runAt time.Time
+		if err := rows.Scan(&id, &runAt, &kind); err != nil {
+			return nil, wrapError(err)
+		}
+		ordered = append(ordered, takeCandidate{id: id, kind: kind})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return ordered, nil
 }
 
 func (s jobStatements) expireJobs(ctx context.Context, limit int) ([]domain.TakeResult, error) {
@@ -277,8 +342,11 @@ func (s jobStatements) expireJobs(ctx context.Context, limit int) ([]domain.Take
 	return out, nil
 }
 
-func (s jobStatements) claimJobs(ctx context.Context, names []string, limit int, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
-	rows, err := s.client.Query(ctx, claimJobsStmt, names, limit, leaseFor, leaseBy)
+func (s jobStatements) claimJobsByIDs(ctx context.Context, ids []string, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.client.Query(ctx, claimJobsByIDsStmt, ids, leaseFor, leaseBy)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -297,8 +365,11 @@ func (s jobStatements) claimJobs(ctx context.Context, names []string, limit int,
 	return out, nil
 }
 
-func (s jobStatements) claimSchedules(ctx context.Context, names []string, limit int, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
-	rows, err := s.client.Query(ctx, claimSchedulesStmt, names, limit, leaseFor, leaseBy)
+func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.client.Query(ctx, claimSchedulesByIDsStmt, ids, leaseFor, leaseBy)
 	if err != nil {
 		return nil, wrapError(err)
 	}
