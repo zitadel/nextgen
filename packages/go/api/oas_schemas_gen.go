@@ -18216,7 +18216,7 @@ type ConfigurationBundle struct {
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
 	// OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
-	// The release's pinning settings, from `.zitadel/pinning/pinning.json`. Omit it to keep none.
+	// The release's pinning settings, from `.zitadel/releases/pinning.json`. Omit it to keep none.
 	Pinning OptPinningSettings `json:"pinning"`
 }
 
@@ -95251,7 +95251,7 @@ type PersonalAccessTokenID string
 
 // The pinning settings of a release: how many earlier deployments a pin may still reach once the
 // release is deployed. It is the `pinning` resource of the bundle `buildRelease`
-// (`POST /releases/build`) takes, and locally the `.zitadel/pinning/pinning.json` file, which
+// (`POST /releases/build`) takes, and locally the `.zitadel/releases/pinning.json` file, which
 // `zitadel settings pinning` writes and `zitadel deploy` publishes.
 //
 // A release is the only writer: there is no operation that publishes pinning settings on their own. A
