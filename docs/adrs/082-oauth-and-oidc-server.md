@@ -1342,7 +1342,10 @@ issuing one.
   setting with the policy work.
 - **Trusted issuers as a team resource.** A customer adds their own issuer
   through the API, and Claude's express setup (`ema_setup_endpoint`, with
-  the `ema_issuer:manage` scope) creates it for them.
+  the `ema_issuer:manage` scope) creates it for them. The identity model
+  proposes the shape: an assertion config on a connection, with a mapping
+  that lands its people in a team
+  ([Where a connection's people land](../design/api/identity-model.md#where-a-connections-people-land)).
 - **Assertions an identity provider issues.** An assertion from a
   customer's own identity provider would find the person through their
   identity link, by `iss` and `sub`, rather than by email.
