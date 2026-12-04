@@ -45,7 +45,7 @@ async function mount(): Promise<View> {
   };
 }
 
-describe("useBindResource()", () => {
+describe("bindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -98,6 +98,40 @@ describe("useBindResource()", () => {
     expect(() => {
       bindResource("useThing", sessionStore());
     }).toThrow(/useThing\(\)/);
+  });
+
+  it("shares a refresh with a component that mounts after another left", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = await mount();
+    holder.unmount();
+
+    const after = await mount();
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    await vi.waitFor(() => {
+      expect(after.status()).toBe("authenticated");
+    });
+    after.unmount();
+  });
+
+  it("shares a refresh with a component that stays after another leaves", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = await mount();
+    const late = await mount();
+    holder.unmount();
+    await vi.waitFor(() => {
+      expect(late.status()).toBe("unauthenticated");
+    });
+
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    await vi.waitFor(() => {
+      expect(late.status()).toBe("authenticated");
+    });
+    late.unmount();
   });
 
   it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {

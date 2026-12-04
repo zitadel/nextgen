@@ -44,7 +44,7 @@ describe("bindResource()", () => {
     host.remove();
   });
 
-  it("hydrates from the server's loading even when the store already holds an answer", async () => {
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);
     const warm = sessionStore();
     const unwarm = warm.subscribe(() => {});

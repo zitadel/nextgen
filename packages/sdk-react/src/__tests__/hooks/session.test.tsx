@@ -61,7 +61,7 @@ describe("useSession()", () => {
     unmount();
   });
 
-  it("shows the same status in every component of the page", async () => {
+  it("shows the same status in every component", async () => {
     applySession(null);
     await sessionStore().refresh();
 
@@ -112,7 +112,7 @@ describe("useSession()", () => {
     unmount();
   });
 
-  it("shows the signed-in user in every component of the page", async () => {
+  it("shows the signed-in user in every component", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 

@@ -2,7 +2,6 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { render, waitFor } from "@solidjs/testing-library";
 import { createRoot } from "solid-js";
 import { describe, expect, vi } from "vitest";
 
@@ -42,7 +41,7 @@ async function mount(): Promise<View> {
   };
 }
 
-describe("useBindResource()", () => {
+describe("bindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -121,27 +120,29 @@ describe("useBindResource()", () => {
     after.dispose();
   });
 
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // No server render in this suite yet: the server markup is checked by the warm-cache case.
-  });
+  it("shares a refresh with a component that stays after another leaves", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = createRoot((dispose) => {
+      bindResource("useThing", sessionStore());
+      return dispose;
+    });
+    const late = createRoot((dispose) => {
+      return {
+        dispose,
+        bound: bindResource("useThing", sessionStore()),
+      };
+    });
+    holder();
+    await vi.waitFor(() => {
+      expect(late.bound.status).toBe("unauthenticated");
+    });
 
-  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);
-    const warm = sessionStore();
-    const unwarm = warm.subscribe(() => {});
-    await warm.refresh();
-    const rendered: string[] = [];
-    const screen = render(() => {
-      const bound = bindResource("useThing", sessionStore());
-      rendered.push(bound.status);
-      return <span>{bound.status}</span>;
+    await sessionStore().refresh();
+    await vi.waitFor(() => {
+      expect(late.bound.status).toBe("authenticated");
     });
-
-    expect(rendered[0]).toBe("loading");
-    await waitFor(() => {
-      expect(screen.container.textContent).toBe("authenticated");
-    });
-    screen.unmount();
-    unwarm();
+    late.dispose();
   });
 });

@@ -1,7 +1,6 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
 import {
   ApplicationRef,
-  Component,
   createEnvironmentInjector,
   EnvironmentInjector,
   runInInjectionContext,
@@ -55,7 +54,7 @@ async function mount(): Promise<View> {
   };
 }
 
-describe("useBindResource()", () => {
+describe("bindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -110,6 +109,30 @@ describe("useBindResource()", () => {
     }).toThrow(/useThing\(\)/);
   });
 
+  it("shares a refresh with a component that mounts after another left", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const appRef = TestBed.inject(ApplicationRef);
+    const holder = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    runInInjectionContext(holder, () => {
+      return bindResource("useThing", sessionStore());
+    });
+    holder.destroy();
+
+    const after = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const afterResult = runInInjectionContext(after, () => {
+      return bindResource("useThing", sessionStore());
+    });
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    await vi.waitFor(() => {
+      appRef.tick();
+      expect(afterResult.status()).toBe("authenticated");
+    });
+    after.destroy();
+  });
+
   it("shares a refresh with a component that stays after another leaves", async () => {
     applySession(null);
     await sessionStore().refresh();
@@ -135,35 +158,5 @@ describe("useBindResource()", () => {
       expect(lateResult.status()).toBe("authenticated");
     });
     late.destroy();
-  });
-
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // No server render in this suite yet: the server markup is checked by the warm-cache case.
-  });
-
-  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
-    applySession(SIGNED_IN);
-    const warm = sessionStore();
-    const unwarm = warm.subscribe(() => {});
-    await warm.refresh();
-    const rendered: string[] = [];
-    @Component({ template: "{{ show() }}" })
-    class Probe {
-      readonly bound = bindResource("useThing", sessionStore());
-      show(): string {
-        rendered.push(this.bound.status());
-        return this.bound.status();
-      }
-    }
-    const fixture = TestBed.createComponent(Probe);
-    fixture.detectChanges();
-
-    expect(rendered[0]).toBe("loading");
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(fixture.nativeElement.textContent).toContain("authenticated");
-    });
-    fixture.destroy();
-    unwarm();
   });
 });

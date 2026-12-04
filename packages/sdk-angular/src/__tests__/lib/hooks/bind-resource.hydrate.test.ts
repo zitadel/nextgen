@@ -2,12 +2,14 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
+import { TestBed } from "@angular/core/testing";
 import { waitFor } from "@testing-library/angular";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
 
+import { bindResource } from "../../../lib/hooks/bind-resource";
 import { BindHarness } from "./bind-harness.component";
 
 const PROJECT_ID = "angular-bind-hydrate";
@@ -57,5 +59,31 @@ describe("bindResource()", () => {
       expect(document.body.querySelector("bind-harness span")?.textContent).toBe("unauthenticated"),
     );
     appRef.destroy();
+  });
+
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession(SIGNED_IN);
+    const warm = sessionStore();
+    const unwarm = warm.subscribe(() => {});
+    await warm.refresh();
+    const rendered: string[] = [];
+    @Component({ template: "{{ show() }}" })
+    class Probe {
+      readonly bound = bindResource("useThing", sessionStore());
+      show(): string {
+        rendered.push(this.bound.status());
+        return this.bound.status();
+      }
+    }
+    const fixture = TestBed.createComponent(Probe);
+    fixture.detectChanges();
+
+    expect(rendered[0]).toBe("loading");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain("authenticated");
+    });
+    fixture.destroy();
+    unwarm();
   });
 });

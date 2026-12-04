@@ -20,7 +20,7 @@ import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
-import { businessLocales } from "../lib/index";
+import { businessLocales, configureZitadel } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
 import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
@@ -55,6 +55,19 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
     throw new Error(`no <${tag}> was rendered`);
   }
   return element;
+}
+
+/**
+ * Reads the title of the step a rendered login widget shows.
+ *
+ * @param root - The node the login widget was rendered into.
+ * @returns The text of the step's card title, or an empty string while no step shows.
+ */
+function titleOf(root: ParentNode): string {
+  return (
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
 }
 
 describeSharedConfigHelpers(sdk);
@@ -92,6 +105,15 @@ describe("ZitadelLogin", () => {
     expect(el!.project).toBe(project);
   });
 
+  it("shows the sign-in step after mounting with a project", async () => {
+    const globalProject = configureZitadel(project);
+    const { container } = render(ZitadelLogin, {
+      props: { project: globalProject, purpose: "login" },
+    });
+
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+  });
+
   it("binds discrete projectId/proxyPath", () => {
     const { container } = render(ZitadelLogin, {
       props: { projectId: "t4-0", proxyPath: "/__nextgen" },
@@ -99,6 +121,20 @@ describe("ZitadelLogin", () => {
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.projectId).toBe("t4-0");
     expect(el!.proxyPath).toBe("/__nextgen");
+  });
+
+  it("forwards locales and lang to the widget", () => {
+    const locales = { en: { "identifier.title": "Welcome back" } };
+    const { container } = render(ZitadelLogin, {
+      props: {
+        project,
+        locales,
+        lang: "de",
+      },
+    });
+    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    expect(el!.locales).toBe(locales);
+    expect(el!.lang).toBe("de");
   });
 
   it("forwards resumeFlowId to the widget", () => {
@@ -115,20 +151,6 @@ describe("ZitadelLogin", () => {
     });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.resumeFlowId).toBe("");
-  });
-
-  it("forwards locales and lang to the widget", () => {
-    const locales = { en: { "identifier.title": "Welcome back" } };
-    const { container } = render(ZitadelLogin, {
-      props: {
-        project,
-        locales,
-        lang: "de",
-      },
-    });
-    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.locales).toBe(locales);
-    expect(el!.lang).toBe("de");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
@@ -300,6 +322,93 @@ describe("ZitadelSession", () => {
   });
 });
 
+describe("hydrating a server-rendered login", () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
+    const globalProject = { projectId: "t28-0", proxyPath: "https://flow.test.invalid" };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      resumeFlowId: "flow_123",
+    });
+    const rendered = widgetIn(host, widgetTags.login);
+    expect(rendered.getAttribute("resume-flow-id")).toBe("flow_123");
+
+    const app = hydrate(ZitadelLogin, {
+      target: host,
+      props: { project: globalProject, resumeFlowId: "flow_123" },
+    });
+
+    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
+    expect(widgetIn(host, widgetTags.login)).toBe(rendered);
+    await unmount(app);
+    host.remove();
+  });
+
+  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+    applyTerminalResume();
+    const globalProject = { projectId: "t29-0", proxyPath: "https://flow.test.invalid" };
+    const completed: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      resumeFlowId: "flow_123",
+    });
+
+    const app = hydrate(ZitadelLogin, {
+      target: host,
+      props: {
+        project: globalProject,
+        resumeFlowId: "flow_123",
+        onFlowComplete: (detail: unknown) => {
+          completed.push(detail);
+        },
+      },
+    });
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    expect(completed[0]).toBeTruthy();
+    await unmount(app);
+    host.remove();
+  });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = { projectId: "t27-0", proxyPath: "https://flow.test.invalid" };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const markup = await commands.renderServerLogin({
+      project: globalProject,
+      purpose: "register",
+    });
+    expect(markup).not.toContain("[object Object]");
+    host.innerHTML = markup;
+
+    const app = hydrate(ZitadelLogin, {
+      target: host,
+      props: { project: globalProject, purpose: "register" },
+    });
+
+    const widget = widgetIn(host, widgetTags.login);
+    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
+    await unmount(app);
+    host.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const globalProject = { projectId: "t30-0", proxyPath: "https://flow.test.invalid" };
+    const { container } = render(ZitadelLogin, {
+      props: { project: globalProject, purpose: "register" },
+    });
+
+    await waitFor(() =>
+      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
+        "Create your account",
+      ),
+    );
+  });
+});
+
 describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
     const keyedProject = {
@@ -318,27 +427,6 @@ describe("a login with a keyed project handle", () => {
 describe("businessLocales", () => {
   it("re-exports the business copy overlay from @zitadel/components", () => {
     expect(businessLocales).toBe(componentsBusinessLocales);
-  });
-});
-
-describe("wrapper config parity", () => {
-  it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
-    const { container } = render(ZitadelLogin, { props: { ...loginConfig } });
-    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    await firstStepShown(el!);
-    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
-  });
-
-  it("forwards every ZitadelSessionConfig key to <zitadel-session>", () => {
-    const { container } = render(ZitadelSession, { props: { ...sessionConfig } });
-    const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
-  });
-
-  it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", () => {
-    const { container } = render(ZitadelLogout, { props: { ...logoutConfig } });
-    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });
 
@@ -418,90 +506,24 @@ describe("props that become unset restore the element's defaults", () => {
   });
 });
 
-describe("hydrating a server-rendered login", () => {
-  it("shows the register step once hydrated", async () => {
-    const globalProject = { projectId: "t27-0", proxyPath: "https://flow.test.invalid" };
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const markup = await commands.renderServerLogin({
-      project: globalProject,
-      purpose: "register",
-    });
-    expect(markup).not.toContain("[object Object]");
-    host.innerHTML = markup;
-
-    const app = hydrate(ZitadelLogin, {
-      target: host,
-      props: { project: globalProject, purpose: "register" },
-    });
-
-    const widget = widgetIn(host, widgetTags.login);
-    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
-    await unmount(app);
-    host.remove();
+describe("wrapper config parity", () => {
+  it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
+    const { container } = render(ZitadelLogin, { props: { ...loginConfig } });
+    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await firstStepShown(el!);
+    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
-  it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = { projectId: "t28-0", proxyPath: "https://flow.test.invalid" };
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await commands.renderServerLogin({
-      project: globalProject,
-      resumeFlowId: "flow_123",
-    });
-    const rendered = widgetIn(host, widgetTags.login);
-    expect(rendered.getAttribute("resume-flow-id")).toBe("flow_123");
-
-    const app = hydrate(ZitadelLogin, {
-      target: host,
-      props: { project: globalProject, resumeFlowId: "flow_123" },
-    });
-
-    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
-    expect(widgetIn(host, widgetTags.login)).toBe(rendered);
-    await unmount(app);
-    host.remove();
+  it("forwards every ZitadelSessionConfig key to <zitadel-session>", () => {
+    const { container } = render(ZitadelSession, { props: { ...sessionConfig } });
+    const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
+    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
   });
 
-  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
-    applyTerminalResume();
-    const globalProject = { projectId: "t29-0", proxyPath: "https://flow.test.invalid" };
-    const completed: unknown[] = [];
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await commands.renderServerLogin({
-      project: globalProject,
-      resumeFlowId: "flow_123",
-    });
-
-    const app = hydrate(ZitadelLogin, {
-      target: host,
-      props: {
-        project: globalProject,
-        resumeFlowId: "flow_123",
-        onFlowComplete: (detail: unknown) => {
-          completed.push(detail);
-        },
-      },
-    });
-
-    await waitFor(() => expect(completed).toHaveLength(1));
-    expect(completed[0]).toBeTruthy();
-    await unmount(app);
-    host.remove();
-  });
-
-  it("shows the register step on a client-only render", async () => {
-    const globalProject = { projectId: "t30-0", proxyPath: "https://flow.test.invalid" };
-    const { container } = render(ZitadelLogin, {
-      props: { project: globalProject, purpose: "register" },
-    });
-
-    await waitFor(() =>
-      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
-        "Create your account",
-      ),
-    );
+  it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", () => {
+    const { container } = render(ZitadelLogout, { props: { ...logoutConfig } });
+    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
+    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });
 

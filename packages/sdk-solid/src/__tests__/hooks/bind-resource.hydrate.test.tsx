@@ -2,11 +2,12 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { waitFor } from "@solidjs/testing-library";
+import { render, waitFor } from "@solidjs/testing-library";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
 import { describe, expect } from "vitest";
 
+import { bindResource } from "../../hooks/bind-resource";
 import { BindHarness } from "./bind-harness";
 
 const PROJECT_ID = "solid-bind-hydrate";
@@ -46,5 +47,25 @@ describe("bindResource()", () => {
     await waitFor(() => expect(host.textContent).toBe("unauthenticated"));
     dispose();
     host.remove();
+  });
+
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession(SIGNED_IN);
+    const warm = sessionStore();
+    const unwarm = warm.subscribe(() => {});
+    await warm.refresh();
+    const rendered: string[] = [];
+    const screen = render(() => {
+      const bound = bindResource("useThing", sessionStore());
+      rendered.push(bound.status);
+      return <span>{bound.status}</span>;
+    });
+
+    expect(rendered[0]).toBe("loading");
+    await waitFor(() => {
+      expect(screen.container.textContent).toBe("authenticated");
+    });
+    screen.unmount();
+    unwarm();
   });
 });

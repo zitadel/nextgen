@@ -136,15 +136,6 @@ describe("ZitadelLogin", () => {
     expect(el!.resumeFlowId).toBe("");
   });
 
-  it("forwards the preview props to the widget", () => {
-    const { container } = render(
-      <ZitadelLogin project={project} previewState="success" previewSuccessStep="done" />,
-    );
-    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.previewState).toBe("success");
-    expect(el!.previewSuccessStep).toBe("done");
-  });
-
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
     "runs its callback when %s fires",
     (eventName, handlerProp) => {
@@ -165,6 +156,15 @@ describe("ZitadelLogin", () => {
     const { container } = render(<ZitadelLogin ref={ref} project={project} />);
     expect(ref.current).toBe(container.querySelector(widgetTags.login));
     expect(ref.current?.tagName.toLowerCase()).toBe(widgetTags.login);
+  });
+
+  it("forwards the preview props to the widget", () => {
+    const { container } = render(
+      <ZitadelLogin project={project} previewState="success" previewSuccessStep="done" />,
+    );
+    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    expect(el!.previewState).toBe("success");
+    expect(el!.previewSuccessStep).toBe("done");
   });
 });
 

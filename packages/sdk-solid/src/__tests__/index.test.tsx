@@ -20,6 +20,7 @@ import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
+  configureZitadel,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -58,6 +59,19 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
   return element;
 }
 
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
+  return (
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
+}
+
 describeSharedConfigHelpers(sdk);
 
 describe("the exported props types describe what the components accept", () => {
@@ -91,11 +105,28 @@ describe("ZitadelLogin", () => {
     expect(el!.project).toBe(project);
   });
 
+  it("shows the sign-in step after mounting with a project", async () => {
+    const globalProject = configureZitadel(project);
+    const { container } = render(() => <ZitadelLogin project={globalProject} purpose="login" />);
+
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+  });
+
   it("binds discrete projectId/proxyPath", () => {
     const { container } = render(() => <ZitadelLogin projectId="t4-0" proxyPath="/__nextgen" />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.projectId).toBe("t4-0");
     expect(el!.proxyPath).toBe("/__nextgen");
+  });
+
+  it("forwards locales and lang to the widget", () => {
+    const locales = { en: { "identifier.title": "Welcome back" } };
+    const { container } = render(() => (
+      <ZitadelLogin project={project} locales={locales} lang="de" />
+    ));
+    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    expect(el!.locales).toBe(locales);
+    expect(el!.lang).toBe("de");
   });
 
   it("forwards resumeFlowId to the widget", () => {
@@ -108,16 +139,6 @@ describe("ZitadelLogin", () => {
     const { container } = render(() => <ZitadelLogin project={project} resumeFlowId={null} />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.resumeFlowId).toBe("");
-  });
-
-  it("forwards locales and lang to the widget", () => {
-    const locales = { en: { "identifier.title": "Welcome back" } };
-    const { container } = render(() => (
-      <ZitadelLogin project={project} locales={locales} lang="de" />
-    ));
-    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.locales).toBe(locales);
-    expect(el!.lang).toBe("de");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(

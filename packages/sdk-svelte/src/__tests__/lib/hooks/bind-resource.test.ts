@@ -55,7 +55,7 @@ async function mount(): Promise<View> {
   };
 }
 
-describe("useBindResource()", () => {
+describe("bindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
     const view = await mount();
 
@@ -106,11 +106,6 @@ describe("useBindResource()", () => {
     second.unmount();
   });
 
-  it.skip("throws outside a component", () => {
-    // Verified: calling bindResource outside a component does not throw, because a Svelte store
-    // has no component scope to clean up after. The other five suites assert the throw.
-  });
-
   it("shares a refresh with a component that mounts after another left", async () => {
     applySession(null);
     await sessionStore().refresh();
@@ -129,6 +124,24 @@ describe("useBindResource()", () => {
       expect(after).toContain("authenticated");
     });
     second();
+  });
+
+  it("shares a refresh with a component that stays after another leaves", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = watch(bindResource("useThing", sessionStore()));
+    const late = watch(bindResource("useThing", sessionStore()));
+    holder.unsubscribe();
+    await vi.waitFor(() => {
+      expect(late.latest()?.status).toBe("unauthenticated");
+    });
+
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    await vi.waitFor(() => {
+      expect(late.latest()?.status).toBe("authenticated");
+    });
+    late.unsubscribe();
   });
 
   it("answers a one-shot get() outside a component with the store's current answer", async () => {

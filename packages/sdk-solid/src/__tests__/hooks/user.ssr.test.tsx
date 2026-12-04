@@ -11,7 +11,7 @@ function Status() {
   return <span>{user.status}</span>;
 }
 
-describe("useUser()", () => {
+describe("createUser()", () => {
   it("renders the loading status on the server", () => {
     expect(renderToString(() => <Status />)).toContain("loading");
   });
