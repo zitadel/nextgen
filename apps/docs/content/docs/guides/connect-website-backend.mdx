@@ -42,12 +42,17 @@ Or pass every flag:
 npx @zitadel/cli@latest application create \
   --name "Acme Dashboard" \
   --preset web \
-  --redirect-uri http://localhost:3000/auth/callback
+  --redirect-uri http://localhost:4000/auth/callback
 ```
 
 Repeat `--redirect-uri` for more callbacks. `--preset web` is Website with a backend (confidential client).
 
-Create writes `.zitadel/applications/<slug>.json` only. It does **not** call `POST /applications`. Commit the file and any oauth meta create wrote. Flag tables: [application create](/docs/reference/cli/application/create).
+The login app that serves the issuer usually already uses port 3000. Pick another port for this website's callback (for example `4000`), or choose Custom… if create suggests `http://localhost:3000/…`.
+
+Create always writes `.zitadel/applications/<slug>.json`. It does **not** call `POST /applications`.
+It may also write `.zitadel/oauth/oauth.json` when OAuth was off locally, plus `.zitadel/meta/application.json` and `.zitadel/meta/oauth-settings.json` when those schemas are missing.
+Commit every path create wrote. With `--json`, read them from `data.files_written`.
+Flag tables: [application create](/docs/reference/cli/application/create).
 
 A successful run prints a shape like this (`<client-id>` and `<project-id>` are yours):
 
@@ -59,7 +64,7 @@ Client             <client-id>  (confidential)
 
 OAuth issuer       http://localhost:3000/__nextgen/oauth/<project-id>
 Client ID          <client-id>
-Sign-in callback   http://localhost:3000/auth/callback
+Sign-in callback   http://localhost:4000/auth/callback
 
 Enabled the OAuth authorization server in local project config (takes effect on deploy).
 
@@ -93,6 +98,15 @@ npx @zitadel/cli@latest variable set ACME_DASHBOARD_WEB_CLIENT_SECRET --secret
 
 Choose a secret value. Store the **same** value in the website backend. Never put the plaintext secret in the Application file.
 
+For scripts and agents, pipe the secret on stdin (`--secret` refuses a value on the command line):
+
+```sh
+SECRET=$(openssl rand -base64 32)
+printf %s "$SECRET" | npx @zitadel/cli@latest variable set ACME_DASHBOARD_WEB_CLIENT_SECRET --secret
+```
+
+Use the same `$SECRET` in the website backend config. Interactive runs still prompt when stdin is a TTY.
+
 ## Preview and deploy
 
 Preview, then deploy ([Deploy](/docs/guides/deploy)):
@@ -113,6 +127,33 @@ From the create print, put these in the website backend's config:
 - **Client secret** — the same value you set with `variable set … --secret`
 - **Redirect URI(s)** — the sign-in callback(s) you declared
 
+Discover the authorize, token, and JWKS URLs from OAuth authorization server metadata ([Turn on the OAuth authorization server](/docs/guides/enable-oauth)). RFC 8414 puts it under `/.well-known/oauth-authorization-server`, followed by the issuer's path:
+
+```sh
+curl http://localhost:3000/.well-known/oauth-authorization-server/__nextgen/oauth/<project-id>
+```
+
+Use the login/issuer origin in place of `http://localhost:3000`. A compact answer looks like:
+
+```json
+{
+  "issuer": "http://localhost:3000/__nextgen/oauth/<project-id>",
+  "authorization_endpoint": "http://localhost:3000/__nextgen/oauth/<project-id>/authorize",
+  "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
+  "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
+  "scopes_supported": ["offline_access"],
+  "response_types_supported": ["code"],
+  "response_modes_supported": ["query"],
+  "grant_types_supported": ["authorization_code", "refresh_token"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
+  "code_challenge_methods_supported": ["S256"]
+}
+```
+
+There is **no** `/.well-known/openid-configuration`. Point libraries at OAuth authorization server metadata, or set `authorization_endpoint`, `token_endpoint`, and `jwks_uri` by hand from the response.
+
+Token and JWKS live under `<zitadel-url>/oauth/<project-id>/…`, not under the issuer path on the app origin. The `<token-endpoint>` placeholder in the curl below is that response's `token_endpoint`.
+
 Start the authorization code flow toward the issuer:
 
 1. Generate a session-bound `state`, store it server-side, and send it on authorize.
@@ -129,7 +170,7 @@ Sketch of the token exchange (replace placeholders; keep the secret out of logs 
 curl -sS -X POST "<token-endpoint>" \
   --data-urlencode "grant_type=authorization_code" \
   --data-urlencode "code=<authorization-code>" \
-  --data-urlencode "redirect_uri=http://localhost:3000/auth/callback" \
+  --data-urlencode "redirect_uri=http://localhost:4000/auth/callback" \
   --data-urlencode "client_id=<client-id>" \
   --data-urlencode "client_secret=<client-secret>" \
   --data-urlencode "code_verifier=<pkce-verifier>"
@@ -143,8 +184,8 @@ Registered Applications via the API are a separate path ([Applications API](/doc
 
 1. From the website, start sign-in (authorize with `state` and PKCE).
 2. Complete login on the hosted login app.
-3. Return to the callback; refuse a mismatched `state`.
-4. The backend exchanges the code, verifies the access token (`aud` = Client ID, not expired), and logs or returns `sub`.
+3. Return to the website callback; refuse a mismatched `state`.
+4. The backend exchanges the code at the metadata `token_endpoint`, verifies the access token (`aud` = Client ID, not expired), and logs or returns `sub`.
 
 Until that check succeeds after deploy, treat sign-in as unverified.
 
