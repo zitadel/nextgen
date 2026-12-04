@@ -31,6 +31,7 @@ import * as sdk from "../../public-api";
 
 import {
   elementValues,
+  firstStepShown,
   handleWins,
   loginConfig,
   logoutConfig,
@@ -552,6 +553,7 @@ describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const { container } = await render(ZitadelLogin, { inputs: { ...loginConfig } });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await firstStepShown(el!);
     expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 

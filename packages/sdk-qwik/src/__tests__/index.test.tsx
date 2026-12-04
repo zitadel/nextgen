@@ -19,6 +19,7 @@ import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   elementValues,
+  firstStepShown,
   handleWins,
   loginConfig,
   logoutConfig,
@@ -614,6 +615,7 @@ describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const host = await renderWidget(<LoginConfigHarness />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await firstStepShown(el!);
     expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 

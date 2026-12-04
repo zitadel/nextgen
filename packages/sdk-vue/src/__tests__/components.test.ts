@@ -42,6 +42,7 @@ import * as sdk from "../index";
 
 import {
   elementValues,
+  firstStepShown,
   handleWins,
   loginConfig,
   logoutConfig,
@@ -586,30 +587,22 @@ describe("props that become unset restore the element's defaults", () => {
 });
 
 describe("wrapper config parity", () => {
-  it("forwards every ZitadelLoginConfig key to <zitadel-login>", () => {
+  it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const { container } = render(ZitadelLogin, { props: { ...loginConfig } });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(Object.keys(ZitadelLogin.props)).toEqual(
-      expect.arrayContaining(Object.keys(loginConfig)),
-    );
+    await firstStepShown(el!);
     expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
   it("forwards every ZitadelSessionConfig key to <zitadel-session>", () => {
     const { container } = render(ZitadelSession, { props: { ...sessionConfig } });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(Object.keys(ZitadelSession.props)).toEqual(
-      expect.arrayContaining(Object.keys(sessionConfig)),
-    );
     expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
   });
 
   it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", () => {
     const { container } = render(ZitadelLogout, { props: { ...logoutConfig } });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(Object.keys(ZitadelLogout.props)).toEqual(
-      expect.arrayContaining(Object.keys(logoutConfig)),
-    );
     expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });

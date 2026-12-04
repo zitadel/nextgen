@@ -4,6 +4,8 @@ import type {
   ZitadelSessionConfig,
 } from "@zitadel/sdk-core/types";
 
+import { expect } from "vitest";
+
 /**
  * The project handle every parity config passes. Its coordinates differ from the discrete
  * `projectId` and `proxyPath` the configs also pass, so a wrapper that writes one to the element's
@@ -79,4 +81,24 @@ export function elementValues(el: object, config: object): Record<string, unknow
       return [key, Reflect.get(el, key)];
     }),
   );
+}
+
+/**
+ * Waits until a login widget shows its first step, so no request it started is still in flight
+ * when the test ends.
+ *
+ * A widget removed from the page still acts on a late answer, and a later test that finishes every
+ * flow (`applyTerminalResume()`) turns that answer into a navigation away from the test page. Remove
+ * this once a removed widget stops acting on its requests (#3648).
+ *
+ * @param el - The `<zitadel-login>` element.
+ * @returns Once the step, or the error that stopped it starting, is shown: the widget renders
+ * only its loader until then.
+ */
+export async function firstStepShown(el: Element): Promise<void> {
+  await expect
+    .poll(() => {
+      return el.shadowRoot?.querySelector("form") ?? null;
+    })
+    .not.toBeNull();
 }

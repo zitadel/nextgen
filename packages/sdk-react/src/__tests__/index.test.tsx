@@ -42,6 +42,7 @@ import * as sdk from "../index";
 
 import {
   elementValues,
+  firstStepShown,
   handleWins,
   loginConfig,
   logoutConfig,
@@ -446,9 +447,10 @@ describe("props that become unset restore the element's defaults", () => {
 });
 
 describe("wrapper config parity", () => {
-  it("forwards every ZitadelLoginConfig key to <zitadel-login>", () => {
+  it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const { container } = render(<ZitadelLogin {...loginConfig} />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await firstStepShown(el!);
     expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
