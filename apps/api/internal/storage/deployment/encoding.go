@@ -92,11 +92,48 @@ func ToDomain(row Row) (*domain.Deployment, error) {
 	}, nil
 }
 
-// AttachTargets sets each deployment's targets from rows, sorted by origin.
+// retainedDeployment is one entry of the structure stored inside the
+// retained_deployments column.
+type retainedDeployment struct {
+	DeploymentID string `json:"deployment_id"`
+	ReleaseID    string `json:"release_id"`
+}
+
+// MarshalRetainedDeployments converts a target's retained deployments into JSON for the retained_deployments
+// column, nil for an empty one, which the column stores as NULL.
+func MarshalRetainedDeployments(retained []domain.RetainedDeployment) ([]byte, error) {
+	if len(retained) == 0 {
+		return nil, nil
+	}
+	encoded := make([]retainedDeployment, len(retained))
+	for i, p := range retained {
+		encoded[i] = retainedDeployment{DeploymentID: p.DeploymentID, ReleaseID: p.ReleaseID}
+	}
+	return json.Marshal(encoded)
+}
+
+// WithRetainedDeployments sets the retained deployments of a scanned origin row from its retained_deployments
+// column, empty for NULL.
+func WithRetainedDeployments(target domain.OriginDeployment, raw []byte) (domain.OriginDeployment, error) {
+	if len(raw) == 0 {
+		return target, nil
+	}
+	var encoded []retainedDeployment
+	if err := json.Unmarshal(raw, &encoded); err != nil {
+		return target, fmt.Errorf("deployment %q carries unreadable retained deployments for %q: %w", target.DeploymentID, target.Origin, err)
+	}
+	for _, p := range encoded {
+		target.RetainedDeployments = append(target.RetainedDeployments, domain.RetainedDeployment{DeploymentID: p.DeploymentID, ReleaseID: p.ReleaseID})
+	}
+	return target, nil
+}
+
+// AttachTargets sets each deployment's targets, with their retained deployments, from
+// rows, sorted by origin.
 func AttachTargets(items []*domain.Deployment, rows []domain.OriginDeployment) {
 	byID := make(map[string][]domain.DeploymentTarget, len(items))
 	for _, row := range rows {
-		byID[row.DeploymentID] = append(byID[row.DeploymentID], domain.DeploymentTarget{Origin: row.Origin})
+		byID[row.DeploymentID] = append(byID[row.DeploymentID], domain.DeploymentTarget{Origin: row.Origin, RetainedDeployments: row.RetainedDeployments})
 	}
 	for _, item := range items {
 		targets := byID[item.ID]

@@ -405,11 +405,20 @@ func DeploymentPayloadSnapshot(dep *Deployment) DeploymentPayload {
 		return DeploymentPayload{}
 	}
 	payload := DeploymentPayload{
-		ReleaseID: dep.ReleaseID,
-		Targets:   dep.Origins(),
-		Reason:    dep.Metadata.Reason.String(),
-		// No deployment retains earlier ones yet.
+		ReleaseID:           dep.ReleaseID,
+		Targets:             dep.Origins(),
+		Reason:              dep.Metadata.Reason.String(),
 		RetainedDeployments: []RetainedDeploymentsTargetPayload{},
+	}
+	for _, target := range dep.Targets {
+		if len(target.RetainedDeployments) == 0 {
+			continue
+		}
+		entry := RetainedDeploymentsTargetPayload{Origin: target.Origin}
+		for _, retained := range target.RetainedDeployments {
+			entry.Deployments = append(entry.Deployments, RetainedDeploymentPayload(retained))
+		}
+		payload.RetainedDeployments = append(payload.RetainedDeployments, entry)
 	}
 	if dep.Metadata.Message != nil {
 		payload.Message = *dep.Metadata.Message

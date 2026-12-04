@@ -108825,8 +108825,7 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 // The release retention settings of a release: how many earlier deployments a flow start may still
 // request the release of once the release is deployed. It is the `release_retention` resource of the
 // bundle `buildRelease` (`POST /releases/build`) takes, and locally the
-// `.zitadel/releases/retention.json` file. The server does not apply these settings yet, and
-// `zitadel deploy` does not publish the file yet: until then every release keeps none.
+// `.zitadel/releases/retention.json` file, which `zitadel deploy` does not publish yet.
 //
 // A release is the only writer: there is no operation that publishes release retention settings on
 // their own. A release without `release_retention` keeps none, as `keep: 0` does.

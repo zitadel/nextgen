@@ -254,7 +254,7 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"flow.requested_release_not_served": {description: "A flow started with an `X-Zitadel-Release` header " +
 		"requesting a release its target does not serve, and was served another release instead. The payload " +
-		"names the requested release and the one that served.", status: statusContracted},
+		"names the requested release and the one that served."},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},

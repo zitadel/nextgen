@@ -268,6 +268,17 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "release_retention_settings.write")
 	})
 
+	t.Run("the project secret builds with release retention", func(t *testing.T) {
+		project := &domain.Project{ID: "proj_a"}
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID: project.ID,
+			Scope:     project.Token().Scope,
+		})
+		require.NoError(t, requireBuildKindScopes(ctx, api.ConfigurationBundle{
+			ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{Keep: api.NewOptInt(2)}),
+		}))
+	})
+
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
@@ -293,6 +304,21 @@ func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
 	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
 	require.NoError(t, err)
 	assert.Nil(t, without.OAuth)
+}
+
+// Release retention settings without keep keep none; a bundle without them sets none.
+func TestMapBuildReleaseRequestMapsReleaseRetention(t *testing.T) {
+	t.Parallel()
+
+	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
+		Bundle: api.ConfigurationBundle{ReleaseRetention: api.NewOptReleaseRetentionSettings(api.ReleaseRetentionSettings{})},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, new(0), input.RetentionKeep)
+
+	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
+	require.NoError(t, err)
+	assert.Nil(t, without.RetentionKeep)
 }
 
 // An OAuth settings revision is read back under its own envelope, and its

@@ -12556,7 +12556,7 @@
       "post": {
         "operationId": "flowRequestedReleaseNotServed",
         "summary": "flow.requested_release_not_served",
-        "description": "A flow started with an `X-Zitadel-Release` header requesting a release\nits target does not serve, and was served another release instead. The\npayload names the requested release and the one that served.\n\nNot sent yet: the contract is published ahead of the code that sends it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A flow started with an `X-Zitadel-Release` header requesting a release\nits target does not serve, and was served another release instead. The\npayload names the requested release and the one that served.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -24379,7 +24379,7 @@
       "release-retention-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The release retention settings of a release: how many earlier deployments\na flow start may still request the release of once the release is\ndeployed. It is the `release_retention` resource of the bundle\n`buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/retention.json` file. The server does not apply these\nsettings yet, and `zitadel deploy` does not publish the file yet: until\nthen every release keeps none.\n\nA release is the only writer: there is no operation that publishes release\nretention settings on their own. A release without `release_retention`\nkeeps none, as `keep: 0` does.\n",
+        "description": "The release retention settings of a release: how many earlier deployments\na flow start may still request the release of once the release is\ndeployed. It is the `release_retention` resource of the bundle\n`buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/retention.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes release\nretention settings on their own. A release without `release_retention`\nkeeps none, as `keep: 0` does.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {

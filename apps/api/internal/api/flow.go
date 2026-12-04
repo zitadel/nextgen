@@ -35,9 +35,13 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin)
+	requested, servable := requestedRelease(req, params)
+	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin, servable)
 	if err != nil {
 		return nil, err
+	}
+	if resolution := service.RuntimeResolutionFromContext(ctx); resolution != nil {
+		resolution.RequestedRelease = requested
 	}
 
 	// An authorization request already carries the client's registered
@@ -209,6 +213,17 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		XZitadelRelease: releaseID,
 		Response:        resp,
 	}, nil
+}
+
+// requestedRelease is the X-Zitadel-Release value a flow opening sent and the
+// part of it that may be served: none for a flow answering an authorization
+// request, which stays on that request's deployment.
+func requestedRelease(req *api.CreateFlowRequest, params api.CreateFlowParams) (requested, servable string) {
+	requested = params.XZitadelRelease.Or("")
+	if req.AuthRequestID.IsSet() {
+		return requested, ""
+	}
+	return requested, requested
 }
 
 // servingReleaseID is the release that serves the flow: the one its state

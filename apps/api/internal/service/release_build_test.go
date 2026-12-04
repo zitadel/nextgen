@@ -174,6 +174,40 @@ func TestBuildRelease_AllocatesBrandingAndCreatesRelease(t *testing.T) {
 	assert.Equal(t, "brnd_new", result.Release.Pointers[0].RevisionID)
 }
 
+// The bundle's release retention settings are stored on the release and hashed with it,
+// so the same revisions with another keep are another release.
+func TestBuildRelease_StoresReleaseRetention(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		keep *int
+		want *domain.ReleaseRetention
+	}{
+		"absent": {nil, nil},
+		"keep 2": {new(2), &domain.ReleaseRetention{Keep: 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			svc, statements := newMockedReleaseServiceWithBranding(t)
+			statements.EXPECT().
+				ListBrandings(gomock.Any(), gomock.Any()).
+				Return(&database.ListResult[*domain.Branding]{Items: []*domain.Branding{{ProjectID: "proj_1", ID: "brnd_1", Layout: domain.BrandingLayoutCentered}}}, nil)
+			pointers := []domain.ReleasePointer{{Kind: domain.ReleasePointerKindBranding, Handle: domain.ReleaseBrandingHandle, RevisionID: "brnd_1"}}
+			statements.EXPECT().
+				GetReleaseByContentHash(gomock.Any(), "proj_1", domain.ReleaseContentHash(pointers, tc.want)).
+				Return(nil, new(database.NoRowFoundError))
+			statements.EXPECT().CreateRelease(gomock.Any(), gomock.Any()).Return(nil)
+
+			result, err := svc.Build(t.Context(), service.BuildReleaseInput{
+				ProjectID:     "proj_1",
+				Branding:      &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
+				RetentionKeep: tc.keep,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, result.Release.Retention)
+		})
+	}
+}
+
 func TestBuildRelease_ReusesUnchangedBranding(t *testing.T) {
 	t.Parallel()
 	svc, statements := newMockedReleaseServiceWithBranding(t)

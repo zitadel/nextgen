@@ -234,6 +234,10 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 			Enabled:   settings.Enabled,
 		}
 	}
+
+	if settings, ok := req.Bundle.ReleaseRetention.Get(); ok {
+		input.RetentionKeep = new(settings.Keep.Or(0))
+	}
 	return input, nil
 }
 

@@ -97,7 +97,7 @@ func TestReleaseStatements_CreateAndGetByID(t *testing.T) {
 		// representations — JSONB, Spanner JSON and a TEXT column — in the
 		// canonical order it was hashed in.
 		assert.Equal(t, entity.Pointers, got.Pointers)
-		assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers),
+		assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Retention),
 			"the stored set must still hash to the stored hash")
 
 		assert.Equal(t, "initial import", *got.Metadata.Message)
@@ -138,6 +138,42 @@ func TestReleaseStatements_EmptyMetadataRoundTrips(t *testing.T) {
 	})
 }
 
+// Release retention settings round-trip through every read, absent ones as nil, and a
+// keep of 0 stays apart from none: both still hash to the stored hash.
+func TestReleaseStatements_RetentionRoundTrips(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureReleaseProject(t, d.stmts)
+		none := createRelease(t, d.stmts, projectID, "0001", domain.ReleaseMetadata{})
+		withRetention := func(revision string, keep int) *domain.Release {
+			content := releaseContent(revision)
+			content.Retention = &domain.ReleaseRetention{Keep: keep}
+			entity, err := domain.NewRelease(projectID, content, domain.ReleaseMetadata{})
+			require.NoError(t, err)
+			require.NoError(t, d.stmts.CreateRelease(t.Context(), entity))
+			return entity
+		}
+		keep0 := withRetention("0002", 0)
+		keep2 := withRetention("0003", 2)
+
+		for _, entity := range []*domain.Release{none, keep0, keep2} {
+			got, err := d.stmts.GetReleaseByID(t.Context(), projectID, entity.ID)
+			require.NoError(t, err)
+			assert.Equal(t, entity.Retention, got.Retention)
+			assert.Equal(t, entity.ContentHash, domain.ReleaseContentHash(got.Pointers, got.Retention))
+		}
+		byIDs, err := d.stmts.GetReleasesByIDs(t.Context(), projectID, []string{keep2.ID})
+		require.NoError(t, err)
+		require.Len(t, byIDs, 1)
+		assert.Equal(t, 2, byIDs[0].RetentionKeep())
+		listed, err := d.stmts.ListReleases(unfilteredListCtx(t), release.ListOptions(projectID, 50))
+		require.NoError(t, err)
+		require.Len(t, listed.Items, 3)
+		revoked, err := d.stmts.RevokeRelease(t.Context(), projectID, keep2.ID)
+		require.NoError(t, err)
+		assert.Equal(t, 2, revoked.RetentionKeep())
+	})
+}
+
 func TestReleaseStatements_GetByContentHash(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureReleaseProject(t, d.stmts)
@@ -147,7 +183,7 @@ func TestReleaseStatements_GetByContentHash(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, entity.ID, got.ID)
 
-		_, err = d.stmts.GetReleaseByContentHash(t.Context(), projectID, domain.ReleaseContentHash(releasePointers("0002")))
+		_, err = d.stmts.GetReleaseByContentHash(t.Context(), projectID, domain.ReleaseContentHash(releasePointers("0002"), nil))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }

@@ -56,9 +56,11 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
-	Message         *string
-	GitSHA          *string
-	GitDirty        bool
+	// RetentionKeep is nil when the bundle carries no release retention settings.
+	RetentionKeep *int
+	Message       *string
+	GitSHA        *string
+	GitDirty      bool
 }
 
 type preparedIDP struct {
@@ -95,6 +97,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 	shapeInput := bundleShapeInput(input)
 	if domain.BundleEmpty(shapeInput) {
 		return nil, domain.ErrReleaseInvalid("the bundle is empty", nil)
+	}
+
+	// Release retention settings are no revision: the release stores them.
+	var retention *domain.ReleaseRetention
+	if input.RetentionKeep != nil {
+		if retention, err = domain.NewReleaseRetention(*input.RetentionKeep); err != nil {
+			return nil, err
+		}
 	}
 
 	failures := &BundleValidationError{}
@@ -168,7 +178,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return failures
 		}
 
-		content := domain.ReleaseContent{}
+		content := domain.ReleaseContent{Retention: retention}
 		for i, prepared := range preparedSchemas {
 			var schema *domain.JSONSchema
 			var err error

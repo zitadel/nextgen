@@ -240,6 +240,7 @@ tracked below.
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
+| `CreateAuthAttempt` of a flow whose `X-Zitadel-Release` requested release was not served (same TX) | `flow.requested_release_not_served` | `auth` | `auth_attempt` | `requested_release` (cut to 128 bytes), `served_release_id`; `flow_id` column set |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
 | `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
@@ -309,10 +310,7 @@ a `domain.EventType` constant and an events API schema, so clients can be
 built against it, but nothing emits it yet. A type moves to Path B with its
 producer.
 
-| `event_type` | `category` | `entity_type` | Payload properties | Producer |
-|--------------|------------|---------------|--------------------|----------|
-| `flow.requested_release_not_served` | `auth` | `auth_attempt` | `requested_release`, `served_release_id`; `flow_id` column set | [#1310](https://github.com/zitadel/nextgen/issues/1310) |
-
+None today.
 
 ## Deferred
 

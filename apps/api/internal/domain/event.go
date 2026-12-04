@@ -164,8 +164,7 @@ const (
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
-	// Contracted, no producer yet: a flow start's requested release that its
-	// target did not serve.
+	// A flow start's requested release that its target did not serve.
 	EventTypeFlowRequestedReleaseNotServed EventType = "flow.requested_release_not_served"
 
 	EventTypeOriginAdded   EventType = "origin.added"

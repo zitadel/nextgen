@@ -22,11 +22,22 @@ type RuntimeResolution struct {
 	// Target is the project origin pattern that admitted Origin, "" when the
 	// request is served the newest primary deployment.
 	Target string
-	// Source is "origin" when a deployment to the exact origin answered, or
-	// "default" when the newest primary deployment did.
+	// Source is "origin" when the newest deployment to the exact origin
+	// answered, "requested_release" when one of its retained deployments did,
+	// or "default"
+	// when the newest primary deployment did.
 	Source     string
 	Deployment *domain.Deployment
 	Release    *domain.Release
+	// RequestedRelease is the X-Zitadel-Release value the request sent, ""
+	// for none.
+	RequestedRelease string
+}
+
+// RequestedReleaseNotServed reports whether the request requested a release
+// other than the one that serves it.
+func (res *RuntimeResolution) RequestedReleaseNotServed() bool {
+	return res != nil && res.RequestedRelease != "" && (res.Release == nil || res.Release.ID != res.RequestedRelease)
 }
 
 func (res *RuntimeResolution) logAttrs() []any {
@@ -35,11 +46,15 @@ func (res *RuntimeResolution) logAttrs() []any {
 		slog.String("target", res.Target),
 		slog.String("source", res.Source),
 	}
+	if res.RequestedRelease != "" {
+		attrs = append(attrs, slog.String("requested_release", domain.BoundRequestedRelease(res.RequestedRelease)))
+	}
 	if res.Deployment != nil {
-		attrs = append(attrs,
-			slog.String("deployment_id", res.Deployment.ID),
-			slog.Time("deployed_at", res.Deployment.DeployedAt),
-		)
+		attrs = append(attrs, slog.String("deployment_id", res.Deployment.ID))
+		// A retained deployment is not read, so its stamp is unknown.
+		if !res.Deployment.DeployedAt.IsZero() {
+			attrs = append(attrs, slog.Time("deployed_at", res.Deployment.DeployedAt))
+		}
 	}
 	if res.Release != nil {
 		attrs = append(attrs,
@@ -81,11 +96,18 @@ func NewRuntimeResolver(v2Pool *DB, releases ReleaseService, ownOrigins ...strin
 // with no origin, and one from a console host the project does not list, is
 // served the newest primary deployment.
 func (r *RuntimeResolver) Resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
+	return r.ResolveRequested(ctx, projectID, origin, "")
+}
+
+// ResolveRequested is Resolve serving requested ("" for none) when the target's
+// newest deployment retains it; a requested release never admits an origin nor
+// causes an error.
+func (r *RuntimeResolver) ResolveRequested(ctx context.Context, projectID, origin, requested string) (*RuntimeResolution, error) {
 	logger := getLoggingContext(ctx, "runtime").With(
 		slog.String("project_id", projectID),
 		slog.String("origin", strings.TrimSpace(origin)),
 	)
-	resolution, err := r.resolve(ctx, projectID, origin)
+	resolution, err := r.resolve(ctx, projectID, origin, requested)
 	if err != nil {
 		// The parent carries project and origin to the boundary line, which logs
 		// the refusal once. The Origin captured where the error was made stays.
@@ -111,7 +133,53 @@ func (r *RuntimeResolver) ResolvePrimary(ctx context.Context, projectID string) 
 	return r.Resolve(ctx, projectID, "")
 }
 
-func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
+func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin, requested string) (*RuntimeResolution, error) {
+	resolution, err := r.resolveNewest(ctx, projectID, origin)
+	if err != nil {
+		return nil, err
+	}
+	resolution.RequestedRelease = requested
+	if requested == "" || resolution.Source != "origin" {
+		return resolution, nil
+	}
+	return r.serveRequestedRelease(ctx, resolution)
+}
+
+// serveRequestedRelease swaps in the deployment the newest one retains for the
+// requested release, unless its release is revoked; otherwise the newest
+// deployment serves.
+func (r *RuntimeResolver) serveRequestedRelease(ctx context.Context, newest *RuntimeResolution) (*RuntimeResolution, error) {
+	retained, ok := newest.Deployment.ServingRequestedRelease(newest.Origin, newest.RequestedRelease)
+	if !ok || retained.DeploymentID == newest.Deployment.ID {
+		return newest, nil
+	}
+	release, err := r.releases.Get(ctx, newest.Project.ID, retained.ReleaseID)
+	if err != nil {
+		if errors.Is(err, domain.ErrReleaseNotFound()) {
+			return newest, nil
+		}
+		return nil, err
+	}
+	if release.Revoked() {
+		return newest, nil
+	}
+	served := *newest
+	served.Source = "requested_release"
+	// What a request reads of its deployment is its id; the retained deployments
+	// name it and the target fixes its kind, so the row is not read.
+	served.Deployment = &domain.Deployment{
+		ProjectID:  newest.Deployment.ProjectID,
+		ID:         retained.DeploymentID,
+		ReleaseID:  retained.ReleaseID,
+		OriginKind: newest.Deployment.OriginKind,
+	}
+	served.Release = release
+	return &served, nil
+}
+
+// resolveNewest is which deployment serves the request without a requested
+// release.
+func (r *RuntimeResolver) resolveNewest(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
 	stmts := r.v2Pool.Statements()
 	project, err := stmts.GetProjectByID(ctx, projectID)
 	if err != nil {

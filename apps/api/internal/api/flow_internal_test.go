@@ -369,6 +369,21 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 	require.NoError(t, (&apigen.FlowDefinitionStepTransitionsItem{Purpose: purpose}).Validate())
 }
 
+// A flow answering an authorization request keeps its requested release for the event but
+// serves none of it.
+func TestRequestedRelease(t *testing.T) {
+	t.Parallel()
+
+	params := apigen.CreateFlowParams{XZitadelRelease: apigen.NewOptString("rel_1")}
+	requested, servable := requestedRelease(&apigen.CreateFlowRequest{}, params)
+	require.Equal(t, "rel_1", requested)
+	require.Equal(t, "rel_1", servable)
+
+	requested, servable = requestedRelease(&apigen.CreateFlowRequest{AuthRequestID: apigen.NewOptString("authreq_1")}, params)
+	require.Equal(t, "rel_1", requested)
+	require.Empty(t, servable)
+}
+
 // A flow answered without a sign-in records no release in its state; its
 // response still names the release the request resolved.
 func TestServingReleaseID_FallsBackToTheResolvedRelease(t *testing.T) {
@@ -380,4 +395,12 @@ func TestServingReleaseID_FallsBackToTheResolvedRelease(t *testing.T) {
 	require.Equal(t, "rel_sealed", servingReleaseID(ctx, &flowengine.State{ReleaseID: "rel_sealed"}))
 	require.Equal(t, "rel_resolved", servingReleaseID(ctx, &flowengine.State{}))
 	require.Equal(t, "rel_resolved", servingReleaseID(ctx, nil))
+
+	// A served requested release resolves an earlier deployment; its release is
+	// the one named.
+	retained := service.WithRuntimeResolution(context.Background(), &service.RuntimeResolution{
+		Source: "requested_release", RequestedRelease: "rel_requested",
+		Deployment: &domain.Deployment{ID: "dep_retained"}, Release: &domain.Release{ID: "rel_requested"},
+	})
+	require.Equal(t, "rel_requested", servingReleaseID(retained, &flowengine.State{}))
 }

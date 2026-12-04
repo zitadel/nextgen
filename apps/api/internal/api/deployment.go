@@ -333,11 +333,21 @@ func toAPIDeployment(entity *domain.Deployment, status api.DeploymentStatus) api
 		Metadata: api.DeploymentMetadata{
 			Reason: api.DeploymentReason(entity.Metadata.Reason.String()),
 		},
-		// No deployment retains earlier ones yet.
 		RetainedDeployments: api.RetainedDeployments{},
 	}
 	for i, target := range entity.Targets {
 		resp.Targets[i] = api.DeploymentTarget{Origin: api.Origin(target.Origin)}
+		if len(target.RetainedDeployments) == 0 {
+			continue
+		}
+		entry := api.RetainedDeploymentsTarget{Origin: api.Origin(target.Origin)}
+		for _, retained := range target.RetainedDeployments {
+			entry.Deployments = append(entry.Deployments, api.RetainedDeployment{
+				DeploymentID: api.DeploymentID(retained.DeploymentID),
+				ReleaseID:    api.ReleaseID(retained.ReleaseID),
+			})
+		}
+		resp.RetainedDeployments = append(resp.RetainedDeployments, entry)
 	}
 	m := entity.Metadata
 	if m.Message != nil {

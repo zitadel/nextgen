@@ -34,7 +34,7 @@ func TestRoundTrip(t *testing.T) {
 	got, err := release.ToDomain(release.Row{
 		ProjectID:   "proj_1",
 		ID:          "rel_1",
-		ContentHash: domain.ReleaseContentHash(pointers),
+		ContentHash: domain.ReleaseContentHash(pointers, nil),
 		Pointers:    rawPointers,
 		Metadata:    rawMetadata,
 		CreatedAt:   time.Date(2026, 7, 14, 9, 11, 0, 0, time.UTC),
@@ -44,7 +44,7 @@ func TestRoundTrip(t *testing.T) {
 	// Order survives, which is what lets the stored set re-hash to the stored
 	// hash without re-sorting on read.
 	assert.Equal(t, pointers, got.Pointers)
-	assert.Equal(t, domain.ReleaseContentHash(pointers), got.ContentHash)
+	assert.Equal(t, domain.ReleaseContentHash(pointers, nil), got.ContentHash)
 
 	assert.Equal(t, "initial import", *got.Metadata.Message)
 	assert.Nil(t, got.Metadata.GitSHA)

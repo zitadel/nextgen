@@ -311,6 +311,9 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 			output = &CreateDeploymentOutput{Deployment: current}
 			return nil
 		}
+		// The release being deployed, a rollback's too, decides how many
+		// earlier deployments each target retains.
+		entity.AssignRetainedDeployments(read, current, release.RetentionKeep())
 
 		// A copy per attempt: each one mints its own id and stamp.
 		written := *entity
