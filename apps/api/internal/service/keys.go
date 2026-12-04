@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -398,6 +399,7 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 	}
 
 	var errs []error
+	rewrapped := 0
 
 	for key, err := range keys.Iterate(func(cursor []byte) (*database.ListResult[*domain.EncryptionKey], error) {
 		opts.Pagination.Cursor = cursor
@@ -439,11 +441,14 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 			errs = append(errs, domain.ErrInternal(err).WithMessage("failed to save migrated key to the database"))
 			continue
 		}
+		rewrapped++
 	}
 
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	logger.Debug("master key migration done")
+	// Info, not Debug: an operator waits for this line before removing the
+	// master key being rotated out.
+	logger.Info("master key migration done", slog.Int("rewrapped", rewrapped))
 	return nil
 }

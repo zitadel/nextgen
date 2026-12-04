@@ -15,13 +15,11 @@ server:
   # master_keys:
   #   master-key:
   #     use_for_encryption: true
-  #     # Provide the RSA private key as a file (PEM incl. OpenSSH, or JWK) ...
-  #     file: ./nextgen-data/master-keys/master-key.pem
+  #     # Provide an AES-256 key as a JWK file ({"kty":"oct","k":...}); a
+  #     # legacy RSA key (PEM incl. OpenSSH, or JWK) still decrypts ...
+  #     file: ./nextgen-data/master-keys/master-key.jwk
   #     # ... or inline it instead:
-  #     # private_key: |
-  #     #   -----BEGIN PRIVATE KEY-----
-  #     #   ...
-  #     #   -----END PRIVATE KEY-----
+  #     # private_key: '{"kty":"oct","alg":"A256KW","use":"enc","k":"..."}'
   console_enabled: true
   console_path: /ui/console
   # Public origin browsers reach this deployment at; feeds the claim and

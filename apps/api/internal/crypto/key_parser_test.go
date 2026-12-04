@@ -198,3 +198,64 @@ func TestParsePrivateJWK(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestParseMasterKey(t *testing.T) {
+	t.Run("a generated AES JWK", func(t *testing.T) {
+		jwk, err := NewAESMasterKeyJWK()
+		require.NoError(t, err)
+		assert.Contains(t, string(jwk), `"kty":"oct"`)
+		assert.Contains(t, string(jwk), `"alg":"A256KW"`)
+
+		material, err := ParseMasterKey(string(jwk))
+		require.NoError(t, err)
+		assert.Len(t, material.AES, AESMasterKeySize)
+		assert.Nil(t, material.RSA)
+
+		other, err := NewAESMasterKeyJWK()
+		require.NoError(t, err)
+		assert.NotEqual(t, jwk, other, "every generated key is fresh")
+	})
+
+	t.Run("surrounding whitespace", func(t *testing.T) {
+		jwk, err := NewAESMasterKeyJWK()
+		require.NoError(t, err)
+		_, err = ParseMasterKey("\n  " + string(jwk) + "\n")
+		require.NoError(t, err)
+	})
+
+	t.Run("a legacy RSA PEM", func(t *testing.T) {
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		material, err := ParseMasterKey(pkcs1PEM(t, rsaKey))
+		require.NoError(t, err)
+		require.NotNil(t, material.RSA)
+		assert.Nil(t, material.AES)
+	})
+
+	t.Run("a legacy RSA JWK", func(t *testing.T) {
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		material, err := ParseMasterKey(marshalJWK(t, rsaKey))
+		require.NoError(t, err)
+		require.NotNil(t, material.RSA)
+	})
+
+	t.Run("an AES key of the wrong size", func(t *testing.T) {
+		_, err := ParseMasterKey(marshalJWK(t, make([]byte, 16)))
+		assert.Error(t, err)
+	})
+
+	t.Run("an EC key", func(t *testing.T) {
+		ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		require.NoError(t, err)
+		_, err = ParseMasterKey(marshalJWK(t, ecKey))
+		assert.Error(t, err)
+	})
+
+	t.Run("garbage", func(t *testing.T) {
+		_, err := ParseMasterKey("not a key")
+		assert.Error(t, err)
+		_, err = ParseMasterKey("{not json")
+		assert.Error(t, err)
+	})
+}
