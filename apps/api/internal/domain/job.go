@@ -20,6 +20,10 @@ const (
 	JobStatusDead    JobStatus = "dead"
 )
 
+// JobDefaultMaxAttempts is the ADR 065 default Fail ceiling when Enqueue
+// omits max_attempts (matches jobs.max_attempts default).
+const JobDefaultMaxAttempts = 5
+
 // Job is a queued unit of work in the jobs table (ADR 065).
 type Job struct {
 	ID          string

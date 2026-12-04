@@ -54,27 +54,34 @@ WHERE id IN (
 )
 RETURNING ` + jobColumns
 
+	// Live lease required (lease_until > now) so late Heartbeat/Complete/Fail
+	// after expiry are no-ops until Take rotates the token (ADR 065).
 	heartbeatJobStmt = `UPDATE jobs SET lease_until = ?` +
-		` WHERE id = ? AND lease_token = ? AND status = 'leased'`
+		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	heartbeatScheduleStmt = `UPDATE job_schedules SET lease_until = ?` +
-		` WHERE id = ? AND lease_token = ? AND lease_until IS NOT NULL`
+		` WHERE id = ? AND lease_token = ?` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	completeJobStmt = `UPDATE jobs SET` +
 		` status = 'done', completed_at = ?, attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
-		` WHERE id = ? AND lease_token = ? AND status = 'leased'`
+		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	completeScheduleStmt = `UPDATE job_schedules SET` +
 		` run_at = ? + period, attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
-		` WHERE id = ? AND lease_token = ? AND lease_until IS NOT NULL`
+		` WHERE id = ? AND lease_token = ?` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	failJobRetryStmt = `UPDATE jobs SET` +
 		` status = 'pending', attempt = attempt + 1,` +
 		` run_at = ?, last_error = ?,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
 		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?` +
 		` AND (max_attempts <= 0 OR attempt + 1 < max_attempts)` +
 		` AND (not_after IS NULL OR ? < not_after)`
 
@@ -83,6 +90,7 @@ RETURNING ` + jobColumns
 		` last_error = ?,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
 		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?` +
 		` AND (` +
 		`   (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
 		`   OR (not_after IS NOT NULL AND ? >= not_after)` +
@@ -91,7 +99,8 @@ RETURNING ` + jobColumns
 	failScheduleStmt = `UPDATE job_schedules SET` +
 		` run_at = ? + period, attempt = attempt + 1, last_error = ?,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
-		` WHERE id = ? AND lease_token = ? AND lease_until IS NOT NULL`
+		` WHERE id = ? AND lease_token = ?` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	deleteCompletedJobsStmt = `DELETE FROM jobs` +
 		` WHERE status IN ('done', 'dead') AND completed_at IS NOT NULL AND completed_at < ?`
@@ -120,6 +129,11 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 	runAt := job.RunAt
 	if runAt.IsZero() {
 		runAt = time.Now().UTC()
+	}
+	// ADR 065: when Enqueue omits max_attempts, persist the default ceiling
+	// so Fail does not treat 0 as unlimited.
+	if job.MaxAttempts <= 0 {
+		job.MaxAttempts = domain.JobDefaultMaxAttempts
 	}
 	args := []any{
 		job.ID, job.Name, job.Payload, nullString(job.UniqueKey),
@@ -408,12 +422,13 @@ func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, le
 
 // Heartbeat implements [service.JobStatements].
 func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) error {
-	leaseUntil := nowUnixNano() + leaseFor.Nanoseconds()
+	now := nowUnixNano()
+	leaseUntil := now + leaseFor.Nanoseconds()
 	stmt := heartbeatJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = heartbeatScheduleStmt
 	}
-	_, err := s.client.Exec(ctx, stmt, leaseUntil, id, leaseToken)
+	_, err := s.client.Exec(ctx, stmt, leaseUntil, id, leaseToken, now)
 	return wrapError(err)
 }
 
@@ -421,7 +436,7 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	now := nowUnixNano()
 	stmt := completeJobStmt
-	args := []any{now, id, leaseToken}
+	args := []any{now, id, leaseToken, now}
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = completeScheduleStmt
 	}
@@ -444,7 +459,7 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 	}
 	now := nowUnixNano()
 	if domain.PrefixJobSchedule.Matches(id) {
-		res, err := s.client.Exec(ctx, failScheduleStmt, now, msg, id, leaseToken)
+		res, err := s.client.Exec(ctx, failScheduleStmt, now, msg, id, leaseToken, now)
 		if err != nil {
 			return false, wrapError(err)
 		}
@@ -457,7 +472,7 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 	nextRun := now + backoff.Nanoseconds()
 	var applied bool
 	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		res, err := tx.Exec(ctx, failJobRetryStmt, nextRun, msg, id, leaseToken, nextRun)
+		res, err := tx.Exec(ctx, failJobRetryStmt, nextRun, msg, id, leaseToken, now, nextRun)
 		if err != nil {
 			return wrapError(err)
 		}
@@ -469,7 +484,7 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 			applied = true
 			return nil
 		}
-		res, err = tx.Exec(ctx, failJobDeadStmt, now, msg, id, leaseToken, nextRun)
+		res, err = tx.Exec(ctx, failJobDeadStmt, now, msg, id, leaseToken, now, nextRun)
 		if err != nil {
 			return wrapError(err)
 		}

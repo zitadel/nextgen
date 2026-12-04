@@ -122,30 +122,36 @@ FROM picked
 WHERE s.id = picked.id
 RETURNING ` + jobScheduleColumnsS
 
+	// Live lease required (lease_until > now) so late Heartbeat/Complete/Fail
+	// after expiry are no-ops until Take rotates the token (ADR 065).
 	heartbeatJobStmt = `UPDATE zitadel_nextgen.jobs` +
 		` SET lease_until = NOW() + $3::INTERVAL` +
-		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'`
+		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	heartbeatScheduleStmt = `UPDATE zitadel_nextgen.job_schedules` +
 		` SET lease_until = NOW() + $3::INTERVAL` +
 		` WHERE id = $1 AND lease_token = $2` +
-		` AND lease_until IS NOT NULL`
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	completeJobStmt = `UPDATE zitadel_nextgen.jobs SET` +
 		` status = 'done', completed_at = NOW(), attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
-		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'`
+		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	completeScheduleStmt = `UPDATE zitadel_nextgen.job_schedules SET` +
 		` run_at = NOW() + period, attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
-		` WHERE id = $1 AND lease_token = $2 AND lease_until IS NOT NULL`
+		` WHERE id = $1 AND lease_token = $2` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	failJobRetryStmt = `UPDATE zitadel_nextgen.jobs SET` +
 		` status = 'pending', attempt = attempt + 1,` +
 		` run_at = NOW() + $3::INTERVAL, last_error = $4,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
 		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
 		` AND (max_attempts <= 0 OR attempt + 1 < max_attempts)` +
 		` AND (not_after IS NULL OR NOW() + $3::INTERVAL < not_after)`
 
@@ -154,6 +160,7 @@ RETURNING ` + jobScheduleColumnsS
 		` last_error = $3,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
 		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
 		` AND (` +
 		`   (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
 		`   OR (not_after IS NOT NULL AND NOW() + $4::INTERVAL >= not_after)` +
@@ -162,7 +169,8 @@ RETURNING ` + jobScheduleColumnsS
 	failScheduleStmt = `UPDATE zitadel_nextgen.job_schedules SET` +
 		` run_at = NOW() + period, attempt = attempt + 1, last_error = $3,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
-		` WHERE id = $1 AND lease_token = $2 AND lease_until IS NOT NULL`
+		` WHERE id = $1 AND lease_token = $2` +
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	deleteCompletedJobsStmt = `DELETE FROM zitadel_nextgen.jobs` +
 		` WHERE status IN ('done', 'dead') AND completed_at IS NOT NULL AND completed_at < $1`
@@ -190,6 +198,11 @@ func (s jobStatements) Enqueue(ctx context.Context, job *domain.Job) (*domain.Jo
 	}
 	if job.RunAt.IsZero() {
 		job.RunAt = time.Now().UTC()
+	}
+	// ADR 065: when Enqueue omits max_attempts, persist the default ceiling
+	// (same as jobs.max_attempts) so Fail does not treat 0 as unlimited.
+	if job.MaxAttempts <= 0 {
+		job.MaxAttempts = domain.JobDefaultMaxAttempts
 	}
 	status := domain.JobStatusPending
 	args := []any{

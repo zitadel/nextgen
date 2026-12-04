@@ -326,6 +326,20 @@ func TestJobStatements_Take_IgnoresTerminalAndRespectsLimit(t *testing.T) {
 	})
 }
 
+func TestJobStatements_Enqueue_DefaultMaxAttempts(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "email.send")
+		job, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:  name,
+			RunAt: time.Now().UTC().Add(-time.Second),
+			// MaxAttempts omitted (0) — must persist ADR default, not unlimited.
+		})
+		require.NoError(t, err)
+		require.NotNil(t, job)
+		assert.Equal(t, domain.JobDefaultMaxAttempts, job.MaxAttempts)
+	})
+}
+
 func TestJobStatements_HeartbeatCompleteFail(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "work")
@@ -351,6 +365,41 @@ func TestJobStatements_HeartbeatCompleteFail(t *testing.T) {
 		n, err := d.stmts.DeleteCompleted(t.Context(), time.Now().UTC().Add(time.Hour))
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, n, int64(1))
+	})
+}
+
+func TestJobStatements_ExpiredLease_TokenNoOp(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "work")
+		_, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        name,
+			RunAt:       time.Now().UTC().Add(-time.Second),
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+
+		taken, err := d.stmts.Take(t.Context(), 1, "worker", 20*time.Millisecond, []string{name})
+		require.NoError(t, err)
+		require.Len(t, taken, 1)
+		id, token := taken[0].Job.ID, taken[0].LeaseToken
+
+		time.Sleep(40 * time.Millisecond)
+
+		// Matching token after lease_until must not revive or settle (ADR 065).
+		require.NoError(t, d.stmts.Heartbeat(t.Context(), id, token, 30*time.Second))
+		applied, err := d.stmts.Complete(t.Context(), id, token)
+		require.NoError(t, err)
+		assert.False(t, applied, "Complete after lease expiry must be a no-op")
+		applied, err = d.stmts.Fail(t.Context(), id, token, errors.New("late"), time.Second)
+		require.NoError(t, err)
+		assert.False(t, applied, "Fail after lease expiry must be a no-op")
+
+		// Take can reclaim with a new token.
+		again, err := d.stmts.Take(t.Context(), 1, "worker-2", 30*time.Second, []string{name})
+		require.NoError(t, err)
+		require.Len(t, again, 1)
+		assert.Equal(t, id, again[0].Job.ID)
+		assert.NotEqual(t, token, again[0].LeaseToken)
 	})
 }
 
