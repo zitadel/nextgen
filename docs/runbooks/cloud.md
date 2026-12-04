@@ -741,9 +741,16 @@ the root admin.
   the service name `nextgen-cloud`, exports spans and logs every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
-  server samples every request (`instrumentation.trace.fraction` 1) and
-  does not trust a client's `traceparent`, so its traces stand apart from
-  the Vercel spans a Trace Drain forwards.
+  server samples every request (`instrumentation.trace.fraction` 1). On
+  Vercel (production and preview) the launcher also turns on
+  `instrumentation.trace.trust_remote_spans`, so the server span continues
+  the trace Vercel's edge started and nests under the Vercel spans a Trace
+  Drain forwards ([ADR 080](../adrs/080-incoming-trace-context.md)). A local
+  run trusts no `traceparent`. Setting
+  `NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS=false` on the project
+  turns it off. The sampled flag a caller could force costs nothing extra
+  while every request is sampled; lowering `fraction` needs the edge to
+  replace a client's `traceparent`, or the trust turned off.
   - Vercel pauses an instance between requests, so what an exporter holds
     then leaves with the instance's next request, or on SIGTERM when Vercel
     shuts the instance down. The server flushes its exporters last, after
