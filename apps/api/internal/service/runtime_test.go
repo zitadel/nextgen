@@ -479,17 +479,17 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 	assert.True(t, errors.Is(err, domain.ErrProjectOriginNotAllowed(nil)))
 }
 
-// A pin chooses only among the newest deployment on the target the origin
-// found and that deployment's pin list there. Whatever it cannot serve is
+// A requested release chooses only among the newest deployment on the target
+// the origin found and that deployment's retained deployments there. Whatever it cannot serve is
 // served the newest deployment, never an error.
-func TestRuntimeResolver_ResolvePinned(t *testing.T) {
+func TestRuntimeResolver_ResolveRequested(t *testing.T) {
 	const projectID = "proj_1"
 	const origin = "https://app.acme.com"
 	primary := &domain.Project{ID: projectID, Origins: []domain.Origin{{Pattern: origin, Kind: domain.OriginKindPrimary}}}
 	newest := func() *domain.Deployment {
 		return &domain.Deployment{ID: "dep_4", ProjectID: projectID, ReleaseID: "rel_4", Targets: []domain.DeploymentTarget{{
-			Origin:  origin,
-			PinList: []domain.DeploymentPin{{DeploymentID: "dep_3", ReleaseID: "rel_3"}},
+			Origin:              origin,
+			RetainedDeployments: []domain.RetainedDeployment{{DeploymentID: "dep_3", ReleaseID: "rel_3"}},
 		}}}
 	}
 	// expectNewest sets up the reads Resolve makes for origin.
@@ -504,24 +504,24 @@ func TestRuntimeResolver_ResolvePinned(t *testing.T) {
 		expectNewest(statements, releases)
 		releases.EXPECT().Get(gomock.Any(), projectID, "rel_3").Return(&domain.Release{ID: "rel_3", ProjectID: projectID}, nil)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "rel_3")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "rel_3")
 		require.NoError(t, err)
-		assert.Equal(t, "pin", got.Source)
+		assert.Equal(t, "requested_release", got.Source)
 		assert.Equal(t, "dep_3", got.Deployment.ID)
 		assert.Equal(t, "rel_3", got.Release.ID)
 		assert.Equal(t, origin, got.Target)
-		assert.False(t, got.PinNotServed())
+		assert.False(t, got.RequestedReleaseNotServed())
 	})
 
 	t.Run("the newest deployment's own release serves it", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
 		expectNewest(statements, releases)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "rel_4")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "rel_4")
 		require.NoError(t, err)
 		assert.Equal(t, "origin", got.Source)
 		assert.Equal(t, "dep_4", got.Deployment.ID)
-		assert.False(t, got.PinNotServed())
+		assert.False(t, got.RequestedReleaseNotServed())
 	})
 
 	t.Run("a revoked listed release is served the newest deployment", func(t *testing.T) {
@@ -530,51 +530,51 @@ func TestRuntimeResolver_ResolvePinned(t *testing.T) {
 		releases.EXPECT().Get(gomock.Any(), projectID, "rel_3").
 			Return(&domain.Release{ID: "rel_3", ProjectID: projectID, RevokedAt: new(time.Now())}, nil)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "rel_3")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "rel_3")
 		require.NoError(t, err)
 		assert.Equal(t, "dep_4", got.Deployment.ID)
-		assert.Equal(t, "rel_3", got.Pin)
-		assert.True(t, got.PinNotServed())
+		assert.Equal(t, "rel_3", got.RequestedRelease)
+		assert.True(t, got.RequestedReleaseNotServed())
 	})
 
 	t.Run("a release not on the list is served the newest deployment", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
 		expectNewest(statements, releases)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "rel_1")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "rel_1")
 		require.NoError(t, err)
 		assert.Equal(t, "dep_4", got.Deployment.ID)
 		assert.Equal(t, "rel_4", got.Release.ID)
-		assert.True(t, got.PinNotServed())
+		assert.True(t, got.RequestedReleaseNotServed())
 	})
 
-	t.Run("no pin is no pin", func(t *testing.T) {
+	t.Run("no requested release is none", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
 		expectNewest(statements, releases)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, origin, "")
 		require.NoError(t, err)
-		assert.False(t, got.PinNotServed())
+		assert.False(t, got.RequestedReleaseNotServed())
 	})
 
-	t.Run("a pin without an origin is served the newest primary deployment", func(t *testing.T) {
+	t.Run("a requested release without an origin is served the newest primary deployment", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(primary, nil)
 		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
 			Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{newest()}}, nil)
 		releases.EXPECT().Get(gomock.Any(), projectID, "rel_4").Return(&domain.Release{ID: "rel_4", ProjectID: projectID}, nil)
 
-		got, err := resolver.ResolvePinned(t.Context(), projectID, "", "rel_3")
+		got, err := resolver.ResolveRequested(t.Context(), projectID, "", "rel_3")
 		require.NoError(t, err)
 		assert.Equal(t, "default", got.Source)
 		assert.Equal(t, "dep_4", got.Deployment.ID)
-		assert.True(t, got.PinNotServed())
+		assert.True(t, got.RequestedReleaseNotServed())
 	})
 
-	t.Run("a pin admits no origin and causes no 409", func(t *testing.T) {
+	t.Run("a requested release admits no origin and causes no 409", func(t *testing.T) {
 		resolver, statements, _ := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(primary, nil)
-		_, err := resolver.ResolvePinned(t.Context(), projectID, "https://evil.example", "rel_3")
+		_, err := resolver.ResolveRequested(t.Context(), projectID, "https://evil.example", "rel_3")
 		require.ErrorIs(t, err, domain.ErrProjectOriginNotAllowed(nil))
 
 		resolver, statements, releases := newMockedRuntimeResolver(t)
@@ -582,7 +582,7 @@ func TestRuntimeResolver_ResolvePinned(t *testing.T) {
 		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, origin, gomock.Any()).Return(newest(), nil)
 		releases.EXPECT().Get(gomock.Any(), projectID, "rel_4").
 			Return(&domain.Release{ID: "rel_4", ProjectID: projectID, RevokedAt: new(time.Now())}, nil)
-		_, err = resolver.ResolvePinned(t.Context(), projectID, origin, "rel_3")
+		_, err = resolver.ResolveRequested(t.Context(), projectID, origin, "rel_3")
 		require.ErrorIs(t, err, domain.ErrReleaseRevoked(), "the newest deployment's revoked release still refuses")
 	})
 }

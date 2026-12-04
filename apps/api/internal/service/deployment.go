@@ -312,8 +312,8 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 			return nil
 		}
 		// The release being deployed, a rollback's too, decides how many
-		// earlier deployments each target keeps for pins.
-		entity.AssignPinLists(read, current, release.PinningKeep())
+		// earlier deployments each target retains.
+		entity.AssignRetainedDeployments(read, current, release.RetentionKeep())
 
 		// A copy per attempt: each one mints its own id and stamp.
 		written := *entity

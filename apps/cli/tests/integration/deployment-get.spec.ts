@@ -166,7 +166,7 @@ describe("deployment get", () => {
               deployed_by: null,
               deployed_by_type: "service",
             },
-            pin_list: [],
+            retained_deployments: [],
           },
           warnings: [],
         });
@@ -202,7 +202,7 @@ describe("deployment get", () => {
               deployed_by: null,
               deployed_by_type: "service",
             },
-            pin_list: [],
+            retained_deployments: [],
           },
           warnings: [],
         });
@@ -231,7 +231,7 @@ describe("deployment get", () => {
             status: "live",
             deployed_at: "2026-01-01T00:00:00Z",
             metadata: { reason: "deploy" },
-            pin_list: [],
+            retained_deployments: [],
           },
           warnings: [],
         });

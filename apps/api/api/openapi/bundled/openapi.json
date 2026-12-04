@@ -2579,7 +2579,7 @@
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- When the newest deployment's release is revoked, the request answers\n  `409` with `rel.revoked`.\n\nEvery `409` comes from the target and its newest deployment, never from\na pin.\n\nAn app may pin the release it was built against with the\n`X-Zitadel-Release` header. A pin that is not served gets the\ndeployment the flow would get without it, with the same `201`, and records a\n`flow.pin_not_served` event. The `X-Zitadel-Release` response header\nnames the release that serves the flow.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- When the newest deployment's release is revoked, the request answers\n  `409` with `rel.revoked`.\n\nEvery `409` comes from the target and its newest deployment, never from\na requested release.\n\nAn app may request the release it was built against with the\n`X-Zitadel-Release` header. A requested release that is not served gets\nthe deployment the flow would get without it, with the same `201`, and\nrecords a `flow.requested_release_not_served` event. The\n`X-Zitadel-Release` response header names the release that serves the\nflow.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
         "tags": [
           "Flows"
         ],
@@ -2597,7 +2597,7 @@
             }
           },
           {
-            "$ref": "#/components/parameters/release-pin"
+            "$ref": "#/components/parameters/requested-release"
           }
         ],
         "requestBody": {
@@ -2669,7 +2669,7 @@
             }
           },
           "409": {
-            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of the newest deployment is revoked\n(`rel.revoked`). A pin never causes one.\n",
+            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of the newest deployment is revoked\n(`rel.revoked`). A requested release never causes one.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -9435,7 +9435,7 @@
         "operationId": "buildRelease",
         "x-zitadel-cli": "deploy",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. A handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write`, `oauth_settings.write` and\n`pinning_settings.write`, as the per-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. A handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write`, `oauth_settings.write` and\n`release_retention_settings.write`, as the per-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -11670,7 +11670,7 @@
                         "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                         "deployed_by_type": "human"
                       },
-                      "pin_list": []
+                      "retained_deployments": []
                     }
                   }
                 }
@@ -11710,7 +11710,7 @@
                         "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                         "deployed_by_type": "human"
                       },
-                      "pin_list": [
+                      "retained_deployments": [
                         {
                           "origin": "https://app.acme.com",
                           "deployments": [
@@ -11757,7 +11757,7 @@
                         "deployed_by": null,
                         "deployed_by_type": "service"
                       },
-                      "pin_list": []
+                      "retained_deployments": []
                     }
                   }
                 }
@@ -11891,7 +11891,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "retained_deployments": []
                         }
                       }
                     }
@@ -11983,7 +11983,7 @@
                 "examples": {
                   "history": {
                     "summary": "The history, newest first",
-                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n\nThe release the rollback made live keeps no earlier\ndeployments for pins (`keep: 0`), so its `pin_list` is empty.\nThe release of `dep_01KX5N7C9D2E7F0N9WD3P2E4YM6` and of the\npreview keeps one.\n",
+                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n\nThe release the rollback made live retains no earlier\ndeployments (`keep: 0`), so its `retained_deployments` is empty.\nThe release of `dep_01KX5N7C9D2E7F0N9WD3P2E4YM6` and of the\npreview keeps one.\n",
                     "value": {
                       "deployments": [
                         {
@@ -12008,7 +12008,7 @@
                             "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                             "deployed_by_type": "human"
                           },
-                          "pin_list": []
+                          "retained_deployments": []
                         },
                         {
                           "id": "dep_01KX5Q2R8D2E7F0N9WD3P2E4YM8",
@@ -12029,7 +12029,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": [
+                          "retained_deployments": [
                             {
                               "origin": "https://acme-git-sso-acmeinc.vercel.app",
                               "deployments": [
@@ -12063,7 +12063,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": [
+                          "retained_deployments": [
                             {
                               "origin": "https://app.acme.com",
                               "deployments": [
@@ -12106,7 +12106,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "retained_deployments": []
                         }
                       ],
                       "next_page_token": null
@@ -12138,7 +12138,7 @@
                             "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                             "deployed_by_type": "human"
                           },
-                          "pin_list": []
+                          "retained_deployments": []
                         },
                         {
                           "id": "dep_01KX5Q2R8D2E7F0N9WD3P2E4YM8",
@@ -12159,7 +12159,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": [
+                          "retained_deployments": [
                             {
                               "origin": "https://acme-git-sso-acmeinc.vercel.app",
                               "deployments": [
@@ -12201,7 +12201,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": [
+                          "retained_deployments": [
                             {
                               "origin": "https://app.acme.com",
                               "deployments": [
@@ -12323,7 +12323,7 @@
                         "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                         "deployed_by_type": "human"
                       },
-                      "pin_list": [
+                      "retained_deployments": [
                         {
                           "origin": "https://app.acme.com",
                           "deployments": [
@@ -12444,7 +12444,7 @@
                         "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                         "deployed_by_type": "human"
                       },
-                      "pin_list": []
+                      "retained_deployments": []
                     }
                   }
                 }
@@ -12506,7 +12506,7 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "retained_deployments": []
                         }
                       }
                     }
@@ -12572,11 +12572,11 @@
     }
   },
   "webhooks": {
-    "flow.pin_not_served": {
+    "flow.requested_release_not_served": {
       "post": {
-        "operationId": "flowPinNotServed",
-        "summary": "flow.pin_not_served",
-        "description": "A flow started with an `X-Zitadel-Release` pin that its target does not\nserve, and was served another release instead. The payload names the\nrelease the pin asked for and the one that served.\n\nThe body is the event as `GET /events` returns it.\n",
+        "operationId": "flowRequestedReleaseNotServed",
+        "summary": "flow.requested_release_not_served",
+        "description": "A flow started with an `X-Zitadel-Release` header requesting a release\nits target does not serve, and was served another release instead. The\npayload names the requested release and the one that served.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -12586,7 +12586,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/flow-pin_not_served-event"
+                "$ref": "#/components/schemas/flow-requested_release_not_served-event"
               }
             }
           }
@@ -14351,7 +14351,7 @@
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
               "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
-              "pinning_settings.write": "Permission to publish pinning settings through a release",
+              "release_retention_settings.write": "Permission to publish release retention settings through a release",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
@@ -14417,7 +14417,7 @@
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
               "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
-              "pinning_settings.write": "Permission to publish pinning settings through a release",
+              "release_retention_settings.write": "Permission to publish release retention settings through a release",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
@@ -23935,7 +23935,7 @@
       "release-content-hash": {
         "title": "ReleaseContentHash",
         "type": "string",
-        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the release as the `bundle` of\n   `POST /releases/build` carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `pinning`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding, oauth and pinning, the identity\n   provider's `slug`, the policy's `operation` or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
+        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the release as the `bundle` of\n   `POST /releases/build` carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `release_retention`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding, oauth and release_retention, the identity\n   provider's `slug`, the policy's `operation` or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
         "pattern": "^sha256:[0-9a-f]{64}$",
         "x-zitadel-pattern-message": "must be sha256: followed by 64 lowercase hex digits",
         "minLength": 71,
@@ -24396,10 +24396,10 @@
           }
         }
       },
-      "pinning-settings": {
+      "release-retention-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/pinning.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+        "description": "The release retention settings of a release: how many earlier deployments\na flow start may still request the release of once the release is\ndeployed. It is the `release_retention` resource of the bundle\n`buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/releases/retention.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes release\nretention settings on their own. A release without `release_retention`\nkeeps none, as `keep: 0` does.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {
@@ -24410,7 +24410,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10,
-            "description": "How many earlier deployments on each target a pin may still reach once\nthis release is deployed there: the deployment's `pin_list`. `0` cuts\nevery earlier deployment off for good; a later release with a higher\n`keep` does not bring them back. Absent means `0`.\n",
+            "description": "How many earlier deployments each target retains once this release is\ndeployed there: the deployment's `retained_deployments`. `0` cuts\nevery earlier deployment off for good; a later release with a higher\n`keep` does not bring them back. Absent means `0`.\n",
             "example": 2
           }
         }
@@ -24418,7 +24418,7 @@
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
-        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies for the same `operation`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, one that never turned on its\nOAuth authorization server omits `oauth`, and one that keeps no earlier\ndeployments for pins omits `pinning`. `branding`, `oauth` and `pinning`\nare single objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. `pinning` is a setting of the release, not a resource: it does not\ncount toward that limit, and a bundle needs at least one resource besides\nit. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies for the same `operation`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, one that never turned on its\nOAuth authorization server omits `oauth`, and one that retains no earlier\ndeployments omits `release_retention`. `branding`, `oauth` and\n`release_retention` are single objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. `release_retention` is a setting of the release, not a resource: it does not\ncount toward that limit, and a bundle needs at least one resource besides\nit. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
         "additionalProperties": false,
         "properties": {
           "schemas": {
@@ -24483,9 +24483,9 @@
             "$ref": "#/components/schemas/oauth-settings",
             "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the release is its only writer: there is no\nper-kind create endpoint. Omit it to leave the project's OAuth\nauthorization server off.\n"
           },
-          "pinning": {
-            "$ref": "#/components/schemas/pinning-settings",
-            "description": "The release's pinning settings, from `.zitadel/releases/pinning.json`.\nOmit it to keep none.\n"
+          "release_retention": {
+            "$ref": "#/components/schemas/release-retention-settings",
+            "description": "The release's release retention settings, from `.zitadel/releases/retention.json`.\nOmit it to keep none.\n"
           }
         }
       },
@@ -26923,10 +26923,10 @@
           }
         ]
       },
-      "deployment-pin-list-entry": {
-        "title": "DeploymentPinListEntry",
+      "retained-deployment": {
+        "title": "RetainedDeployment",
         "type": "object",
-        "description": "A deployment a pin may reach, with the release it made live. A pin names\nthe release; the deployment says which variable values serve it.\n",
+        "description": "An earlier deployment a flow start may still request the release of, with\nthe release it made live. The request names the release; the deployment\nsays which variable values serve it.\n",
         "required": [
           "deployment_id",
           "release_id"
@@ -26940,10 +26940,10 @@
           }
         }
       },
-      "deployment-pin-list-target": {
-        "title": "DeploymentPinListTarget",
+      "retained-deployments-target": {
+        "title": "RetainedDeploymentsTarget",
         "type": "object",
-        "description": "The earlier deployments on one target that a pin may still reach.",
+        "description": "The earlier deployments one target retains for flow starts that request their release.",
         "required": [
           "origin",
           "deployments"
@@ -26956,20 +26956,20 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 10,
-            "description": "The deployments a pin may reach on this target, newest first.",
+            "description": "The retained deployments on this target, newest first.",
             "items": {
-              "$ref": "#/components/schemas/deployment-pin-list-entry"
+              "$ref": "#/components/schemas/retained-deployment"
             }
           }
         }
       },
-      "deployment-pin-list": {
-        "title": "DeploymentPinList",
+      "retained-deployments": {
+        "title": "RetainedDeployments",
         "type": "array",
-        "description": "The earlier deployments an `X-Zitadel-Release` pin on `createFlow`\n(`POST /flows`) may still reach while this deployment is the newest on\nits target. One entry per target that keeps any, in the order of\n`targets`; empty when the release keeps none.\n\nEach target keeps up to `keep` of the release's pinning settings, taken\nnewest first from the deployment it replaced there and that deployment's\nown list. A release that keeps `0` therefore cuts every earlier\ndeployment off for good.\n",
+        "description": "The earlier deployments whose release a flow start may still request with\nthe `X-Zitadel-Release` header on `createFlow` (`POST /flows`) while this\ndeployment is the newest on its target. One entry per target that retains\nany, in the order of `targets`; empty when the release retains none.\n\nEach target retains up to `keep` of the release's release retention\nsettings, taken newest first from the deployment it replaced there and\nthat deployment's own retained deployments. A release that keeps `0`\ntherefore cuts every earlier deployment off for good.\n",
         "maxItems": 50,
         "items": {
-          "$ref": "#/components/schemas/deployment-pin-list-target"
+          "$ref": "#/components/schemas/retained-deployments-target"
         }
       },
       "deployment-created-payload": {
@@ -26977,7 +26977,7 @@
         "type": "object",
         "description": "Payload for `deployment.created`. The deployment ID is the event's\n`entity_id`; the fields here say which release went live on which origins.\n",
         "required": [
-          "pin_list"
+          "retained_deployments"
         ],
         "properties": {
           "release_id": {
@@ -26999,8 +26999,8 @@
           "rollback_to": {
             "type": "string"
           },
-          "pin_list": {
-            "$ref": "#/components/schemas/deployment-pin-list"
+          "retained_deployments": {
+            "$ref": "#/components/schemas/retained-deployments"
           }
         }
       },
@@ -27029,10 +27029,10 @@
           }
         ]
       },
-      "flow-pin-not-served-payload": {
-        "title": "FlowPinNotServedPayload",
+      "flow-requested-release-not-served-payload": {
+        "title": "FlowRequestedReleaseNotServedPayload",
         "type": "object",
-        "description": "Payload for `flow.pin_not_served`. The event's `entity_id` is the\nauthentication attempt the flow started, and its `flow_id` is the flow.\nThe flow was served another release than the one its `X-Zitadel-Release`\nheader named.\n",
+        "description": "Payload for `flow.requested_release_not_served`. The event's `entity_id`\nis the authentication attempt the flow started, and its `flow_id` is the\nflow. The flow was served another release than the one its\n`X-Zitadel-Release` header requested.\n",
         "required": [
           "requested_release",
           "served_release_id"
@@ -27048,9 +27048,9 @@
           }
         }
       },
-      "flow-pin_not_served-event": {
-        "title": "FlowPinNotServedEvent",
-        "description": "An event of type flow.pin_not_served, with the shared event fields and its own payload.\n",
+      "flow-requested_release_not_served-event": {
+        "title": "FlowRequestedReleaseNotServedEvent",
+        "description": "An event of type flow.requested_release_not_served, with the shared event fields and its own payload.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/event-base"
@@ -27064,10 +27064,10 @@
             "properties": {
               "event_type": {
                 "type": "string",
-                "const": "flow.pin_not_served"
+                "const": "flow.requested_release_not_served"
               },
               "payload": {
-                "$ref": "#/components/schemas/flow-pin-not-served-payload"
+                "$ref": "#/components/schemas/flow-requested-release-not-served-payload"
               }
             }
           }
@@ -28812,7 +28812,7 @@
             "$ref": "#/components/schemas/deployment-created-event"
           },
           {
-            "$ref": "#/components/schemas/flow-pin_not_served-event"
+            "$ref": "#/components/schemas/flow-requested_release_not_served-event"
           },
           {
             "$ref": "#/components/schemas/flow-signup_challenge-consumed-event"
@@ -28955,7 +28955,7 @@
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
-            "flow.pin_not_served": "#/components/schemas/flow-pin_not_served-event",
+            "flow.requested_release_not_served": "#/components/schemas/flow-requested_release_not_served-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
             "flowdef.created": "#/components/schemas/flowdef-created-event",
@@ -29422,7 +29422,7 @@
           "status",
           "deployed_at",
           "metadata",
-          "pin_list"
+          "retained_deployments"
         ],
         "properties": {
           "id": {
@@ -29468,10 +29468,10 @@
             "readOnly": true,
             "$ref": "#/components/schemas/deployment-metadata"
           },
-          "pin_list": {
+          "retained_deployments": {
             "readOnly": true,
-            "description": "Fixed at creation. The live view narrows it as it narrows `targets`,\nso a target a later deployment took over shows no list.\n",
-            "$ref": "#/components/schemas/deployment-pin-list"
+            "description": "Fixed at creation. The live view narrows it as it narrows `targets`,\nso a target a later deployment took over shows none.\n",
+            "$ref": "#/components/schemas/retained-deployments"
           },
           "release": {
             "readOnly": true,
@@ -43044,11 +43044,11 @@
         },
         "example": "tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
-      "release-pin": {
+      "requested-release": {
         "name": "X-Zitadel-Release",
         "in": "header",
         "required": false,
-        "description": "Pins the flow to the release the app was built against. Send the release\nid that `zitadel deploy` or `zitadel preview` printed, unchanged, and\ntreat it as opaque. The release id, `rel_` followed by letters, digits,\n`_` or `-`, is the one form a pin can be served by.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a pin. The pinned release serves when it is that\ndeployment's release or the release of a deployment on that deployment's\npin list, and it is not revoked. Any other pin, a revoked release\nincluded, is served the newest deployment, as if the request carried\nnone, and never fails the request. A flow that answers an authorization\nrequest (`auth_request_id`) serves no pin: it stays on the deployment\nthe authorization request started on.\n",
+        "description": "The release the app requests: the one it was built against. Send the\nrelease id that `zitadel deploy` or `zitadel preview` printed, unchanged,\nand treat it as opaque. Only a release id, `rel_` followed by letters,\ndigits, `_` or `-`, can be served.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a requested release. The requested release serves when it\nis that deployment's release or the release of one of that deployment's\nretained deployments, and it is not revoked. Any other requested release,\na revoked one included, is served the newest deployment, as if the\nrequest named none, and never fails the request. A flow that answers an\nauthorization request (`auth_request_id`) ignores the header: it stays on\nthe deployment the authorization request started on.\n",
         "schema": {
           "type": "string",
           "example": "rel_01KB3F7Y4Q2M8XVN"
@@ -43380,7 +43380,7 @@
         }
       },
       "release": {
-        "description": "The id of the release that serves the flow. Every step of a flow is\nserved by the release that started it. On `createFlow` it differs from\nthe request's `X-Zitadel-Release` when that pin was not served.\n",
+        "description": "The id of the release that serves the flow. Every step of a flow is\nserved by the release that started it. On `createFlow` it differs from\nthe request's `X-Zitadel-Release` when the requested release was not served.\n",
         "required": true,
         "schema": {
           "type": "string"

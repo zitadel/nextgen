@@ -1,8 +1,9 @@
-title: DeploymentPinListEntry
+title: RetainedDeployment
 type: object
 description: |
-  A deployment a pin may reach, with the release it made live. A pin names
-  the release; the deployment says which variable values serve it.
+  An earlier deployment a flow start may still request the release of, with
+  the release it made live. The request names the release; the deployment
+  says which variable values serve it.
 required:
   - deployment_id
   - release_id

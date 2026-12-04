@@ -174,16 +174,16 @@ func TestBuildRelease_AllocatesBrandingAndCreatesRelease(t *testing.T) {
 	assert.Equal(t, "brnd_new", result.Release.Pointers[0].RevisionID)
 }
 
-// The bundle's pinning settings are stored on the release and hashed with it,
+// The bundle's release retention settings are stored on the release and hashed with it,
 // so the same revisions with another keep are another release.
-func TestBuildRelease_StoresPinning(t *testing.T) {
+func TestBuildRelease_StoresReleaseRetention(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		keep *int
-		want *domain.ReleasePinning
+		want *domain.ReleaseRetention
 	}{
 		"absent": {nil, nil},
-		"keep 2": {new(2), &domain.ReleasePinning{Keep: 2}},
+		"keep 2": {new(2), &domain.ReleaseRetention{Keep: 2}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -198,12 +198,12 @@ func TestBuildRelease_StoresPinning(t *testing.T) {
 			statements.EXPECT().CreateRelease(gomock.Any(), gomock.Any()).Return(nil)
 
 			result, err := svc.Build(t.Context(), service.BuildReleaseInput{
-				ProjectID:   "proj_1",
-				Branding:    &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
-				PinningKeep: tc.keep,
+				ProjectID:     "proj_1",
+				Branding:      &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
+				RetentionKeep: tc.keep,
 			})
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, result.Release.Pinning)
+			assert.Equal(t, tc.want, result.Release.Retention)
 		})
 	}
 }

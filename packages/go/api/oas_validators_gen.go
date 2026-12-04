@@ -5393,7 +5393,7 @@ func (s *ConfigurationBundle) Validate() error {
 		})
 	}
 	if err := func() error {
-		if value, ok := s.Pinning.Get(); ok {
+		if value, ok := s.ReleaseRetention.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
 					return err
@@ -5406,7 +5406,7 @@ func (s *ConfigurationBundle) Validate() error {
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "pinning",
+			Name:  "release_retention",
 			Error: err,
 		})
 	}
@@ -7195,13 +7195,13 @@ func (s *Deployment) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.PinList.Validate(); err != nil {
+		if err := s.RetainedDeployments.Validate(); err != nil {
 			return err
 		}
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "pin_list",
+			Name:  "retained_deployments",
 			Error: err,
 		})
 	}
@@ -7400,13 +7400,13 @@ func (s *DeploymentCreatedPayload) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.PinList.Validate(); err != nil {
+		if err := s.RetainedDeployments.Validate(); err != nil {
 			return err
 		}
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "pin_list",
+			Name:  "retained_deployments",
 			Error: err,
 		})
 	}
@@ -7611,132 +7611,6 @@ func (s DeploymentMetadataDeployedByType) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
-}
-
-func (s DeploymentPinList) Validate() error {
-	alias := ([]DeploymentPinListTarget)(s)
-	if alias == nil {
-		return errors.New("nil is invalid value")
-	}
-	if err := (validate.Array{
-		MinLength:    0,
-		MinLengthSet: false,
-		MaxLength:    50,
-		MaxLengthSet: true,
-	}).ValidateLength(len(alias)); err != nil {
-		return errors.Wrap(err, "array")
-	}
-	var failures []validate.FieldError
-	for i, elem := range alias {
-		if err := func() error {
-			if err := elem.Validate(); err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			failures = append(failures, validate.FieldError{
-				Name:  fmt.Sprintf("[%d]", i),
-				Error: err,
-			})
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *DeploymentPinListEntry) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.DeploymentID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "deployment_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if err := s.ReleaseID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "release_id",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *DeploymentPinListTarget) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Origin.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "origin",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if s.Deployments == nil {
-			return errors.New("nil is invalid value")
-		}
-		if err := (validate.Array{
-			MinLength:    1,
-			MinLengthSet: true,
-			MaxLength:    10,
-			MaxLengthSet: true,
-		}).ValidateLength(len(s.Deployments)); err != nil {
-			return errors.Wrap(err, "array")
-		}
-		var failures []validate.FieldError
-		for i, elem := range s.Deployments {
-			if err := func() error {
-				if err := elem.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				failures = append(failures, validate.FieldError{
-					Name:  fmt.Sprintf("[%d]", i),
-					Error: err,
-				})
-			}
-		}
-		if len(failures) > 0 {
-			return &validate.Error{Fields: failures}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "deployments",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
 }
 
 func (s DeploymentPreviewUrls) Validate() error {
@@ -8112,8 +7986,8 @@ func (s Event) Validate() error {
 			return err
 		}
 		return nil
-	case FlowPinNotServedEventEvent:
-		if err := s.FlowPinNotServedEvent.Validate(); err != nil {
+	case FlowRequestedReleaseNotServedEventEvent:
+		if err := s.FlowRequestedReleaseNotServedEvent.Validate(); err != nil {
 			return err
 		}
 		return nil
@@ -9295,7 +9169,7 @@ func (s *FlowHint) Validate() error {
 	return nil
 }
 
-func (s *FlowPinNotServedEvent) Validate() error {
+func (s *FlowRequestedReleaseNotServedEvent) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}
@@ -9383,7 +9257,7 @@ func (s *FlowPinNotServedEvent) Validate() error {
 	return nil
 }
 
-func (s FlowPinNotServedEventActorType) Validate() error {
+func (s FlowRequestedReleaseNotServedEventActorType) Validate() error {
 	switch s {
 	case "human":
 		return nil
@@ -9398,7 +9272,7 @@ func (s FlowPinNotServedEventActorType) Validate() error {
 	}
 }
 
-func (s FlowPinNotServedEventCategory) Validate() error {
+func (s FlowRequestedReleaseNotServedEventCategory) Validate() error {
 	switch s {
 	case "request":
 		return nil
@@ -9419,7 +9293,7 @@ func (s FlowPinNotServedEventCategory) Validate() error {
 	}
 }
 
-func (s FlowPinNotServedEventDelegationType) Validate() error {
+func (s FlowRequestedReleaseNotServedEventDelegationType) Validate() error {
 	switch s {
 	case "direct":
 		return nil
@@ -15983,46 +15857,6 @@ func (s PersonalAccessTokenID) Validate() error {
 	return nil
 }
 
-func (s *PinningSettings) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if value, ok := s.Keep.Get(); ok {
-			if err := func() error {
-				if err := (validate.Int{
-					MinSet:        true,
-					Min:           0,
-					MaxSet:        true,
-					Max:           10,
-					MinExclusive:  false,
-					MaxExclusive:  false,
-					MultipleOfSet: false,
-					MultipleOf:    0,
-					Pattern:       nil,
-				}).Validate(int64(value)); err != nil {
-					return errors.Wrap(err, "int")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "keep",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
 func (s Policy) Validate() error {
 	switch s.Type {
 	case ClientAdmitPolicyPolicy:
@@ -19753,6 +19587,46 @@ func (s ReleasePointerKind) Validate() error {
 	}
 }
 
+func (s *ReleaseRetentionSettings) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Keep.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           0,
+					MaxSet:        true,
+					Max:           10,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "keep",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *ReleaseRevokedEvent) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -20239,6 +20113,132 @@ func (s RequestAPIPayloadMethod) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *RetainedDeployment) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.DeploymentID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "deployment_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.ReleaseID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "release_id",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s RetainedDeployments) Validate() error {
+	alias := ([]RetainedDeploymentsTarget)(s)
+	if alias == nil {
+		return errors.New("nil is invalid value")
+	}
+	if err := (validate.Array{
+		MinLength:    0,
+		MinLengthSet: false,
+		MaxLength:    50,
+		MaxLengthSet: true,
+	}).ValidateLength(len(alias)); err != nil {
+		return errors.Wrap(err, "array")
+	}
+	var failures []validate.FieldError
+	for i, elem := range alias {
+		if err := func() error {
+			if err := elem.Validate(); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			failures = append(failures, validate.FieldError{
+				Name:  fmt.Sprintf("[%d]", i),
+				Error: err,
+			})
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *RetainedDeploymentsTarget) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Origin.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "origin",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Deployments == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    1,
+			MinLengthSet: true,
+			MaxLength:    10,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Deployments)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Deployments {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "deployments",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *RevokeReleaseConflict) Validate() error {

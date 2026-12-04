@@ -22,8 +22,8 @@ const (
 		` (project_id, id, release_id, origin_kind, metadata, deployed_at) VALUES (?, ?, ?, ?, ?, ?)`
 	// Sets bind as one JSON array, read back by json_each.
 	createDeploymentOriginsStmt = `INSERT INTO deployment_origins` +
-		` (project_id, deployment_id, origin, release_id, origin_kind, deployed_at, seq, pin_list)` +
-		` SELECT ?, ?, json_extract(value, '$.origin'), ?, ?, ?, json_extract(value, '$.seq'), json_extract(value, '$.pin_list')` +
+		` (project_id, deployment_id, origin, release_id, origin_kind, deployed_at, seq, retained_deployments)` +
+		` SELECT ?, ?, json_extract(value, '$.origin'), ?, ?, ?, json_extract(value, '$.seq'), json_extract(value, '$.retained_deployments')` +
 		` FROM json_each(?)`
 	deploymentQuery = `SELECT project_id, id, release_id, origin_kind, metadata, deployed_at FROM deployments`
 )
@@ -65,18 +65,18 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 		return err
 	}
 	type target struct {
-		Origin  string          `json:"origin"`
-		Seq     int64           `json:"seq"`
-		PinList json.RawMessage `json:"pin_list,omitempty"`
+		Origin              string          `json:"origin"`
+		Seq                 int64           `json:"seq"`
+		RetainedDeployments json.RawMessage `json:"retained_deployments,omitempty"`
 	}
 	origins, seqs := entity.Origins(), deployment.NextSeqs(entity.Origins(), read)
 	rows := make([]target, len(origins))
 	for i, origin := range origins {
-		pinList, err := deployment.MarshalPinList(entity.Targets[i].PinList)
+		retained, err := deployment.MarshalRetainedDeployments(entity.Targets[i].RetainedDeployments)
 		if err != nil {
 			return err
 		}
-		rows[i] = target{Origin: origin, Seq: seqs[i], PinList: pinList}
+		rows[i] = target{Origin: origin, Seq: seqs[i], RetainedDeployments: retained}
 	}
 	targets, err := encodeJSON(rows)
 	if err != nil {
@@ -231,13 +231,13 @@ func (ds deploymentStatements) collectOrigins(ctx context.Context, query string,
 			scanned      domain.OriginDeployment
 			kind         string
 			deployedNano int64
-			pinList      sql.NullString
+			retained     sql.NullString
 		)
-		if err := rows.Scan(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &deployedNano, &scanned.Seq, &pinList); err != nil {
+		if err := rows.Scan(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &deployedNano, &scanned.Seq, &retained); err != nil {
 			return scanned, err
 		}
 		scanned.DeployedAt = timeFromUnixNano(deployedNano)
-		scanned, err := deployment.WithPinList(scanned, []byte(pinList.String))
+		scanned, err := deployment.WithRetainedDeployments(scanned, []byte(retained.String))
 		if err != nil {
 			return scanned, err
 		}

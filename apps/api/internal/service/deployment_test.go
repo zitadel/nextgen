@@ -184,14 +184,14 @@ func TestDeploymentServiceCreateInsertsAgainstWhatItRead(t *testing.T) {
 	assert.True(t, result.Created)
 }
 
-// The deployed release's keep takes each target's pin list from the
+// The deployed release's keep takes each target's retained deployments from the
 // deployment it replaces there, which the insert stores and the event records.
-func TestDeploymentServiceCreateTakesThePinList(t *testing.T) {
+func TestDeploymentServiceCreateTakesTheRetainedDeployments(t *testing.T) {
 	for name, tc := range map[string]struct {
 		keep int
-		want []domain.DeploymentPin
+		want []domain.RetainedDeployment
 	}{
-		"keep 2 lists the replaced deployment and its own list": {2, []domain.DeploymentPin{
+		"keep 2 lists the replaced deployment and its own list": {2, []domain.RetainedDeployment{
 			{DeploymentID: "dep_serving", ReleaseID: "rel_0"}, {DeploymentID: "dep_older", ReleaseID: "rel_older"},
 		}},
 		"keep 0 cuts every earlier deployment off": {0, nil},
@@ -200,24 +200,24 @@ func TestDeploymentServiceCreateTakesThePinList(t *testing.T) {
 			svc, statements := newStrictDeploymentService(t)
 			expectPrimaryLock(statements)
 			statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").
-				Return(&domain.Release{ID: "rel_1", Pinning: &domain.ReleasePinning{Keep: tc.keep}}, nil)
+				Return(&domain.Release{ID: "rel_1", Retention: &domain.ReleaseRetention{Keep: tc.keep}}, nil)
 			expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
 			serving := servingDeployment("rel_0")
-			serving.Targets[0].PinList = []domain.DeploymentPin{
+			serving.Targets[0].RetainedDeployments = []domain.RetainedDeployment{
 				{DeploymentID: "dep_older", ReleaseID: "rel_older"}, {DeploymentID: "dep_oldest", ReleaseID: "rel_oldest"},
 			}
 			read := []domain.OriginDeployment{{
 				Origin: appOrigin, DeploymentID: serving.ID, ReleaseID: serving.ReleaseID, Kind: serving.OriginKind,
-				DeployedAt: serving.DeployedAt, Seq: 7, PinList: serving.Targets[0].PinList,
+				DeployedAt: serving.DeployedAt, Seq: 7, RetainedDeployments: serving.Targets[0].RetainedDeployments,
 			}}
 			statements.EXPECT().GetNewestPerOrigin(gomock.Any(), "proj_1", []string{appOrigin}).Return(read, nil)
 			statements.EXPECT().ListDeployments(unrestricted, gomock.Any()).
 				Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{serving}}, nil)
-			var stored []domain.DeploymentPin
+			var stored []domain.RetainedDeployment
 			statements.EXPECT().CreateDeployment(gomock.Any(), gomock.Any(), read).
 				DoAndReturn(func(_ context.Context, entity *domain.Deployment, _ []domain.OriginDeployment) error {
 					entity.ID = "dep_new"
-					stored = entity.Targets[0].PinList
+					stored = entity.Targets[0].RetainedDeployments
 					return nil
 				})
 			statements.EXPECT().EnsureVariableSet(gomock.Any(), gomock.Any()).Return(nil)
@@ -230,15 +230,15 @@ func TestDeploymentServiceCreateTakesThePinList(t *testing.T) {
 			result, err := svc.Create(t.Context(), deploymentInput())
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, stored)
-			assert.Equal(t, tc.want, result.Deployment.Targets[0].PinList)
+			assert.Equal(t, tc.want, result.Deployment.Targets[0].RetainedDeployments)
 			if tc.want == nil {
-				assert.Empty(t, payload.PinList)
+				assert.Empty(t, payload.RetainedDeployments)
 				return
 			}
-			require.Len(t, payload.PinList, 1)
-			assert.Equal(t, appOrigin, payload.PinList[0].Origin)
-			assert.Len(t, payload.PinList[0].Deployments, len(tc.want))
-			assert.Equal(t, "dep_serving", payload.PinList[0].Deployments[0].DeploymentID)
+			require.Len(t, payload.RetainedDeployments, 1)
+			assert.Equal(t, appOrigin, payload.RetainedDeployments[0].Origin)
+			assert.Len(t, payload.RetainedDeployments[0].Deployments, len(tc.want))
+			assert.Equal(t, "dep_serving", payload.RetainedDeployments[0].Deployments[0].DeploymentID)
 		})
 	}
 }

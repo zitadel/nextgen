@@ -433,19 +433,20 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 		}); err != nil {
 			return err
 		}
-		// Only the opening of a flow reads a pin, and it starts one attempt.
-		if attempt.FlowID == "" || !resolution.PinNotServed() {
+		// Only the opening of a flow reads a requested release, and it starts one
+		// attempt.
+		if attempt.FlowID == "" || !resolution.RequestedReleaseNotServed() {
 			return nil
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeFlowPinNotServed,
+			Type:       domain.EventTypeFlowRequestedReleaseNotServed,
 			Category:   domain.EventCategoryAuth,
 			ProjectID:  attempt.ProjectID,
 			EntityType: "auth_attempt",
 			EntityID:   attempt.ID,
 			SessionID:  attempt.SessionID,
-			Payload: domain.FlowPinNotServedPayload{
-				RequestedRelease: domain.BoundRequestedRelease(resolution.Pin),
+			Payload: domain.FlowRequestedReleaseNotServedPayload{
+				RequestedRelease: domain.BoundRequestedRelease(resolution.RequestedRelease),
 				ServedReleaseID:  attempt.ReleaseID,
 			},
 		})

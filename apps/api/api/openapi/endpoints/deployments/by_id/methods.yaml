@@ -52,7 +52,7 @@ get:
                   rollback_to: null
                   deployed_by: user_01KWH3B72K7M7F0N9WD3P2E4YM
                   deployed_by_type: human
-                pin_list:
+                retained_deployments:
                   - origin: https://app.acme.com
                     deployments:
                       - deployment_id: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
