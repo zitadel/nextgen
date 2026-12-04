@@ -199,7 +199,9 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	if err := locker.SessionLock(ctx, conn); err != nil {
 		return err
 	}
+	stopRenewing := renewCockroachLock(ctx, db)
 	baselineErr := applyCockroachBaseline(ctx, db, conn)
+	stopRenewing()
 	unlockErr := locker.SessionUnlock(context.WithoutCancel(ctx), conn)
 	if err := errors.Join(baselineErr, unlockErr); err != nil {
 		return err
@@ -476,6 +478,35 @@ func (cockroachSessionLocker) SessionLock(ctx context.Context, conn *sql.Conn) e
 			return fmt.Errorf("acquire cockroach migration lock: %w", ctx.Err())
 		case <-retry.C:
 		}
+	}
+}
+
+// renewCockroachLock keeps the lease row fresh until the returned func is
+// called. A schema change on a multi-region cluster can run longer than the
+// lease, and a second migrator would then take the lock and change the same
+// tables. It writes on another connection: the locked one is busy with the
+// schema change.
+func renewCockroachLock(ctx context.Context, db *sql.DB) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(cockroachLockLease / 4)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if _, err := db.ExecContext(ctx, "UPDATE "+cockroachLockTable+" SET locked_at = now() WHERE id = $1", migrationLockID); err != nil && ctx.Err() == nil {
+					slog.WarnContext(ctx, "renew cockroach migration lock", "error", err)
+				}
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
 	}
 }
 
