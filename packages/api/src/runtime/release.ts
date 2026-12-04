@@ -16,23 +16,35 @@ export function startsFlow(method: string, path: string): boolean {
 }
 
 /**
- * Requests `release` on a flow start, sent as given, unless `headers` already
- * request one, which wins. A blank release requests nothing, and one no header can
- * carry, such as one with a line break, is dropped with a warning so it never
- * fails the flow start.
+ * Requests `release` on a flow start, unless `headers` already request one,
+ * which wins. Surrounding whitespace is trimmed, as a header value is anyway. A
+ * blank release requests nothing, and one with a character outside visible
+ * ASCII and the space (`\x20`-`\x7e`), which a runtime may refuse only once
+ * the request is sent, is dropped with a warning so it never fails the flow
+ * start.
  *
  * @param headers - The request's headers, changed in place.
  * @param release - The release id the app was built against, or `undefined`.
  */
 export function requestRelease(headers: Headers, release: string | undefined): void {
-  if (release === undefined || release.trim() === "" || headers.has(RELEASE_HEADER)) {
+  const value = release?.trim();
+  if (value === undefined || value === "" || headers.has(RELEASE_HEADER)) {
+    return;
+  }
+  if (!/^[\x20-\x7e]+$/.test(value)) {
+    warnUnsendable();
     return;
   }
   try {
-    headers.set(RELEASE_HEADER, release);
+    headers.set(RELEASE_HEADER, value);
   } catch {
-    console.warn(
-      "[zitadel] The release is not a valid header value, so this flow start requests no release.",
-    );
+    warnUnsendable();
   }
+}
+
+/** Says, without echoing the value, that a release was dropped. */
+function warnUnsendable(): void {
+  console.warn(
+    "[zitadel] The release is not a valid header value, so this flow start requests no release.",
+  );
 }

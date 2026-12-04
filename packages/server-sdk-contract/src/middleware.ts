@@ -1601,20 +1601,28 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
       });
 
-      it("proxies the flow start without a requested release, with a warning, for a release no header can carry", async () => {
-        const calls = captureFetch();
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      it.each([
+        ["a line break", "rel_1\nInjected: yes"],
+        ["a control byte", "rel_\x01"],
+        ["DEL", "rel_\x7f"],
+        ["a character outside ASCII", "rel_é"],
+      ])(
+        "proxies the flow start without a requested release, with a warning, for a release with %s",
+        async (_case, release) => {
+          const calls = captureFetch();
+          const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-        const served = await serve(
-          `${ORIGIN}/__nextgen/api/v1/flows`,
-          { method: "POST" },
-          { ...PROXY, release: "rel_1\nInjected: yes" },
-        );
+          const served = await serve(
+            `${ORIGIN}/__nextgen/api/v1/flows`,
+            { method: "POST" },
+            { ...PROXY, release },
+          );
 
-        expect(served.status).toBe(200);
-        expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
-        expect(warn).toHaveBeenCalledOnce();
-      });
+          expect(served.status).toBe(200);
+          expect(calls[0]?.headers.has("x-zitadel-release")).toBe(false);
+          expect(warn).toHaveBeenCalledOnce();
+        },
+      );
 
       it("requests nothing without a release", async () => {
         const calls = captureFetch();
