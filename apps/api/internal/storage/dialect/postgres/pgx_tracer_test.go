@@ -115,6 +115,8 @@ func TestOperationName(t *testing.T) {
 		"\n\t\tINSERT INTO users (id) VALUES ($1)": "INSERT",
 		"(SELECT 1) UNION (SELECT 2)":              "SELECT",
 		"WITH moved AS (DELETE FROM a RETURNING id) INSERT INTO b SELECT id FROM moved": "WITH",
+		// A SQLCommenter traceparent is a trailing comment. The verb stays.
+		"SELECT id FROM users /*traceparent='00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'*/": "SELECT",
 		// What pgx sends for a transaction and a savepoint.
 		"begin":                              "BEGIN",
 		"begin isolation level serializable": "BEGIN",
