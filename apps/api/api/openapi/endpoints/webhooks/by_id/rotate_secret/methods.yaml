@@ -1,5 +1,6 @@
 post:
   operationId: rotateWebhookSecret
+  x-zitadel-destructive: true
   x-zitadel-returns-secret: true
   summary: Rotate a webhook's secret
   description: |
