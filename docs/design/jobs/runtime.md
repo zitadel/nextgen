@@ -44,13 +44,23 @@ sequenceDiagram
   Wake->>Engine: Start poll or RunDueOnce
   Engine->>Stmts: Take with registered names
   Stmts->>DB: claim and lease_token
-  DB-->>Stmts: TakeResult
+  DB-->>Stmts: TakeResult and DB now
   Stmts-->>Engine: commit
-  Engine->>Handler: Perform
-  Engine->>Stmts: Heartbeat while running
-  Handler-->>Engine: ok or error
-  Engine->>Stmts: Complete or Fail
-  Stmts->>DB: reschedule or terminal
+  alt queued not_after <= DB now + host elapsed
+    Note over Engine: skip Perform; leave lease
+  else
+    Engine->>Handler: Perform
+    Engine->>Stmts: Heartbeat while running
+    alt Heartbeat applied=false
+      Note over Engine,Handler: cancel Perform ctx; skip Complete/Fail
+    else wake interrupt
+      Note over Engine,Handler: skip Complete/Fail; leave lease
+    else handler returns
+      Handler-->>Engine: ok or error
+      Engine->>Stmts: Complete or Fail
+      Stmts->>DB: reschedule or terminal
+    end
+  end
 ```
 
 ### Wake modes
@@ -65,9 +75,10 @@ Same `JobStatements` either way. Take always receives the registered-handler
 
 ## Ownership protocol
 
-- Take writes `lease_until` + fencing `lease_token`.
+- Take writes `lease_until` + fencing `lease_token` and returns the DB clock from the same tx.
 - Heartbeat / Complete / Fail must send the token; mismatch is a no-op.
-- Queued past `not_after`: mark `dead` without Perform.
+- Queued past `not_after`: Take marks `dead` without Perform. After Take, Engine skips Perform when `not_after <= Take.now + host elapsed` (leave lease; a later Take may expire).
+- Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
 - Dialect claim SQL: Postgres `SKIP LOCKED`, Spanner jitter + lease tx, SQLite single-writer.
 
@@ -82,7 +93,8 @@ Same `JobStatements` either way. Take always receives the registered-handler
 
 ### Enqueue deferred work with a product write
 
-In the same product transaction that mutates the entity, call `Enqueue` with
+In the same product transaction that mutates the entity, call
+`ApplyEnqueueDefaults(cfg, job)` (or set `MaxAttempts`) then `Enqueue` with
 optional `unique_key`, `not_after`, and `max_attempts`. If the tx rolls back,
 the job is gone.
 
@@ -90,12 +102,12 @@ the job is gone.
 
 | Knob | Default | Role |
 |------|---------|------|
-| `jobs.concurrency` | `1` | Parallel loops (SQLite max 1) |
+| `jobs.concurrency` | `1` | Simultaneous Takes/Performs per process (poll + drain; SQLite max 1) |
 | `jobs.poll_interval` | `1s` | `Start()` idle wait |
-| `jobs.take_batch_size` | `1` | Rows per Take |
-| `jobs.lease_duration` | `30s` | Initial lease |
-| `jobs.heartbeat_interval` | `10s` | Heartbeat while Perform |
-| `jobs.max_attempts` | `5` | Default queued Fail ceiling |
+| `jobs.take_batch_size` | `1` | Poll-loop `RunDueOnce` budget only (direct drains pass their own budget; each Take still claims 1) |
+| `jobs.lease_duration` | `30s` | Initial lease (must be ≥ `heartbeat_interval` + 1s) |
+| `jobs.heartbeat_interval` | `10s` | Heartbeat while Perform (~lease/3 preferred) |
+| `jobs.max_attempts` | `5` | Default queued Fail ceiling via `ApplyEnqueueDefaults` when Enqueue omits |
 | `jobs.backoff_cap` | `1h` | Backoff cap |
 | `jobs.retain` | `7d` | `DeleteCompleted` window |
 | `jobs.trigger_secret` | unset | Set ⇒ Cron drain, no poll |
