@@ -692,6 +692,14 @@ func (f *regionForwarder) prepareLate(w http.ResponseWriter, r *http.Request, d 
 	return local, r
 }
 
+// RegionForwarded reports whether the request of ctx was sent on to its
+// home region, which then ran it and records it: its audit event, for one,
+// is written there, not here as well.
+func RegionForwarded(ctx context.Context) bool {
+	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
+	return ok && (d.decision == decisionForward || d.decision == decisionFailed)
+}
+
 // ErrRegionForwarded ends the local handling of a request that
 // [ForwardByCredential] sent on to its home region: the response has been
 // written. An error handler answers it with [RegionForwardedError.Status]

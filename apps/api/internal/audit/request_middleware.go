@@ -66,7 +66,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		sw := &statusCapturingWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 
-		if buf == nil {
+		// A request sent on to its home region after authentication is
+		// recorded there, where it ran.
+		if buf == nil || middleware.RegionForwarded(r.Context()) {
 			return
 		}
 		ac, ok := ActorSlotFromContext(r.Context())
