@@ -107,6 +107,10 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // Both columns require the principal to be active (writePrincipalActiveAnd),
 // so an inactive user answers like an unknown one.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
+	if env.Catalog.applies(params) {
+		writeIndexedCheckAuthz(w, env, params)
+		return
+	}
 	w.WriteString("SELECT (")
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeCheckAllowed(w, env, params)
@@ -572,40 +576,6 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
 
-	if env.Catalog.applies(params) {
-		granting := env.Catalog.grantingRelations(params.ObjectType, params.Relation)
-		if len(granting) == 0 {
-			w.WriteString("FALSE")
-			return
-		}
-		w.WriteString(`EXISTS (
-        SELECT 1
-        FROM `)
-		writeTable(w, env, "authz_assignments")
-		w.WriteString(` a
-        WHERE a.project_id = `)
-		w.WriteArg(params.ProjectID)
-		w.WriteString(`
-          AND a.catalog_id = `)
-		w.WriteArg(params.CatalogID)
-		w.WriteString(`
-          AND (`)
-		writeRelationIn(w, "a", granting)
-		w.WriteString(`)
-          AND a.revoked_at IS NULL
-          AND `)
-		writeExpiresActive(w, env, "a")
-		w.WriteString(`
-          AND `)
-		writeScopeMatch(w, params, scopeKind, scopeIDExpr)
-		w.WriteString(`
-          AND `)
-		writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
-		w.WriteString(`
-    )`)
-		return
-	}
-
 	w.WriteString(`EXISTS (
         SELECT 1
         FROM `)
@@ -676,10 +646,6 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
 
-	if env.Catalog.applies(params) {
-		writeIndexedTTUExists(w, env, params, env.Catalog.ttuEdges(params.ObjectType, params.Relation))
-		return
-	}
 
 	w.WriteString(`EXISTS (
         SELECT 1
@@ -763,92 +729,6 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
                 )
           )
     )`)
-}
-
-// writeIndexedTTUExists is writeFullTTUExists with the catalog's edges and
-// closure known (CatalogIndex): one arm per edge, its relations as values,
-// so the statement joins no catalog table.
-func writeIndexedTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams, edges []ttuEdge) {
-	if len(edges) == 0 {
-		w.WriteString("FALSE")
-		return
-	}
-	home := params.HomeProjectID()
-	ptype := params.PrincipalType.String()
-	w.WriteString("(")
-	for i, edge := range edges {
-		if i > 0 {
-			w.WriteString(" OR ")
-		}
-		w.WriteString(`EXISTS (
-        SELECT 1
-        FROM `)
-		writeTable(w, env, "authz_assignments")
-		w.WriteString(` ts
-        WHERE ts.project_id = `)
-		w.WriteArg(params.ProjectID)
-		w.WriteString(`
-          AND ts.catalog_id = `)
-		w.WriteArg(params.CatalogID)
-		w.WriteString(`
-          AND ts.object_type = `)
-		w.WriteArg(edge.tupleset.objectType)
-		w.WriteString(`
-          AND ts.relation = `)
-		w.WriteArg(edge.tupleset.relation)
-		w.WriteString(`
-          AND ts.principal_type = `)
-		w.WriteArg(edge.source.objectType)
-		w.WriteString(`
-          AND ts.revoked_at IS NULL
-          AND `)
-		writeExpiresActive(w, env, "ts")
-		w.WriteString(`
-          AND (`)
-		if edge.source == (relationKey{"team", "member"}) && ptype == "user" {
-			writeUserMembershipInTeam(w, env, home, "ts.principal_id", "", "", params.PrincipalID)
-			w.WriteString(`
-             OR `)
-		}
-		granting := env.Catalog.grantingRelations(edge.source.objectType, edge.source.relation)
-		if len(granting) == 0 {
-			w.WriteString("FALSE")
-		} else {
-			w.WriteString(`EXISTS (
-                    SELECT 1
-                    FROM `)
-			writeTable(w, env, "authz_assignments")
-			w.WriteString(` a
-                    WHERE a.project_id = `)
-			w.WriteArg(params.ProjectID)
-			w.WriteString(`
-                      AND a.catalog_id = `)
-			w.WriteArg(params.CatalogID)
-			w.WriteString(`
-                      AND (`)
-			writeRelationIn(w, "a", granting)
-			w.WriteString(`)
-                      AND a.revoked_at IS NULL
-                      AND `)
-			writeExpiresActive(w, env, "a")
-			w.WriteString(`
-                      AND `)
-			writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
-			w.WriteString(`
-                      AND (
-                            (a.scope_kind = 'team' AND a.scope_team_id = ts.principal_id)
-                         OR (a.scope_kind = 'resource' AND a.scope_resource_id = ts.principal_id)
-                         OR (a.scope_kind = 'project' AND a.object_type = `)
-			w.WriteArg(edge.source.objectType)
-			w.WriteString(`)
-                      )
-                )`)
-		}
-		w.WriteString(`
-          )
-    )`)
-	}
-	w.WriteString(")")
 }
 
 // writeRelationIn emits "(alias.object_type, alias.relation) is one of

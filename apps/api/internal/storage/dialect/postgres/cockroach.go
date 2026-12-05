@@ -740,15 +740,12 @@ func CockroachAuthzCheckProbe(ctx context.Context, p database.Pool, params domai
 	joined := postgresAuthzEnv()
 	indexed := postgresAuthzEnv()
 	indexed.Catalog = newAuthzResolverStatements(pp.pool).catalogIndex(ctx, params.CatalogID)
+	probeAuthzCheckForm(ctx, conn, "joined", joined, params, rounds, out)
 	if indexed.Catalog == nil {
-		out["error"] = []string{"catalog " + params.CatalogID + " not readable"}
+		out["indexed_error"] = []string{"catalog " + params.CatalogID + " not readable"}
+		return out
 	}
-	for _, form := range []struct {
-		label string
-		env   authz.Env
-	}{{"joined", joined}, {"indexed", indexed}} {
-		probeAuthzCheckForm(ctx, conn, form.label, form.env, params, rounds, out)
-	}
+	probeAuthzCheckForm(ctx, conn, "indexed", indexed, params, rounds, out)
 	return out
 }
 

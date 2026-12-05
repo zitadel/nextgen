@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -53,27 +55,48 @@ func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, pr
 	return s.checkFollowerRead(ctx, &c, principalID, projectID)
 }
 
-// catalogIndexes holds the catalogs checks have asked for, by id. A catalog
-// version is written once; the system catalog changes only by migration,
-// which runs before a process that serves with the new rules starts. So an
-// entry is kept for the life of the process.
-var catalogIndexes sync.Map // catalog id -> *authz.CatalogIndex
+// catalogIndexes holds the catalogs checks have asked for, by id, each for
+// catalogIndexTTL. Migrations change the system catalog in place without a
+// new id or version, so an entry is read again after the TTL: a process that
+// outlives a migration (an older deployment still serving) picks up the new
+// rules within that time, and a read torn by a migration running alongside
+// it is dropped as well.
+var (
+	catalogIndexes    sync.Map // catalog id -> catalogIndexEntry
+	catalogIndexLoads singleflight.Group
+	catalogIndexTTL   = time.Minute
+	catalogIndexNow   = time.Now
+)
 
-// catalogIndex returns the index of catalogID, reading the catalog on first
-// use. It returns nil when the read fails; the check then joins the catalog
-// tables itself, as before.
+type catalogIndexEntry struct {
+	idx    *authz.CatalogIndex
+	loaded time.Time
+}
+
+// catalogIndex returns the index of catalogID, reading the catalog when it
+// has none younger than catalogIndexTTL. It returns nil when it cannot; the
+// check then joins the catalog tables itself, as before. Inside a
+// transaction it only uses a cached index: what the transaction sees of the
+// catalog may never commit.
 func (s authzResolverStatements) catalogIndex(ctx context.Context, catalogID string) *authz.CatalogIndex {
 	if catalogID == "" {
 		return nil
 	}
-	if idx, ok := catalogIndexes.Load(catalogID); ok {
-		return idx.(*authz.CatalogIndex)
+	if e, ok := catalogIndexes.Load(catalogID); ok && catalogIndexNow().Sub(e.(catalogIndexEntry).loaded) < catalogIndexTTL {
+		return e.(catalogIndexEntry).idx
 	}
-	catalog, err := newAuthzCatalogStatements(s.client).GetAuthzCatalog(ctx, catalogID)
-	if err != nil {
+	if _, inTx := untraced(s.client).(pgx.Tx); inTx {
 		return nil
 	}
-	idx, _ := catalogIndexes.LoadOrStore(catalogID, authz.NewCatalogIndex(catalog))
+	idx, _, _ := catalogIndexLoads.Do(catalogID, func() (any, error) {
+		catalog, err := newAuthzCatalogStatements(s.client).GetAuthzCatalog(ctx, catalogID)
+		if err != nil {
+			return (*authz.CatalogIndex)(nil), nil
+		}
+		idx := authz.NewCatalogIndex(catalog)
+		catalogIndexes.Store(catalogID, catalogIndexEntry{idx: idx, loaded: catalogIndexNow()})
+		return idx, nil
+	})
 	return idx.(*authz.CatalogIndex)
 }
 
