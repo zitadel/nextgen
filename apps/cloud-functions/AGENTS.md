@@ -7,6 +7,12 @@ console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
 It also carries the server's webhook wake-ups over a Vercel queue
 ([root ADR 097](../../docs/adrs/097-project-webhooks.md) §4, `src/webhook-wake.ts`).
+One route sits outside `/cloud/`: `/telemetry/mixpanel/*`, the product
+analytics relay (`src/telemetry.ts`), at the path released CLIs and
+self-hosted consoles already post to. It forwards to Mixpanel unchanged and,
+while `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` and
+`DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` are set, copies the tracked events
+of those projects to Datadog Product Analytics.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.
