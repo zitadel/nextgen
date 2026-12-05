@@ -98,6 +98,50 @@ describe("rumConfiguration", () => {
   });
 });
 
+describe("withoutIds", () => {
+  it("replaces generated ids, keeps their prefix, and leaves named ids and words", async () => {
+    const { withoutIds } = await load();
+    expect(withoutIds(`${ORIGIN}/console/users/user_01JDZ8K3Q7M2X9V4T6B1N5R8PW`)).toBe(
+      `${ORIGIN}/console/users/user_*`,
+    );
+    expect(withoutIds("/api/v1/auth_attempts/att_0f9c2b6e-1d3a-4b5c-8e7f-0a1b2c3d4e5f")).toBe(
+      "/api/v1/auth_attempts/att_*",
+    );
+    expect(withoutIds("session 0f9c2b6e-1d3a-4b5c-8e7f-0a1b2c3d4e5f expired")).toBe(
+      "session * expired",
+    );
+    expect(withoutIds("/console/projects/proj_platform/flow_definitions")).toBe(
+      "/console/projects/proj_platform/flow_definitions",
+    );
+  });
+
+  it("reaches view and resource URLs and error text", async () => {
+    const { withoutQueries } = await load();
+    const id = "user_01JDZ8K3Q7M2X9V4T6B1N5R8PW";
+    const error = {
+      type: "error",
+      view: {
+        url: `${ORIGIN}/console/users/${id}?tab=1`,
+        referrer: `${ORIGIN}/console/users/${id}`,
+      },
+      error: {
+        message: `GET /api/v1/users/${id} failed`,
+        resource: { url: `${ORIGIN}/api/v1/users/${id}` },
+      },
+    } as unknown as RumEvent;
+
+    withoutQueries(error);
+
+    expect(error).toMatchObject({
+      view: { url: `${ORIGIN}/console/users/user_*`, referrer: `${ORIGIN}/console/users/user_*` },
+      error: {
+        message: "GET /api/v1/users/user_* failed",
+        resource: { url: `${ORIGIN}/api/v1/users/user_*` },
+      },
+    });
+  });
+});
+
 describe("withoutQueries", () => {
   it("drops query strings and fragments from every URL an event carries", async () => {
     const { withoutQueries } = await load();

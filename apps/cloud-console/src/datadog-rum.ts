@@ -19,6 +19,8 @@ import { INVITATION_PAGE } from "./invitation-page";
  *   event of its view is dropped (root ADR 086 §10);
  * - no query string or fragment of any URL, where a search, a filter or the
  *   invitation's token could sit ({@link withoutQueries});
+ * - no generated resource id in any URL or error text, so a page is
+ *   `/console/users/user_*`, not one end user's ({@link withoutIds});
  * - no text of what someone clicked: action names are masked;
  * - no id across sign-outs (`trackAnonymousUser: false`) and no user id.
  *
@@ -149,7 +151,8 @@ export function withoutQueries(event: RumEvent): void {
 }
 
 /**
- * Whether an error's causes quote a URL with a query or a fragment: the SDK
+ * Whether an error's causes quote a URL with a query or a fragment, or a
+ * generated id: the SDK
  * sends causes as it collected them, whatever `beforeSend` changes.
  */
 export function causesQuoteQueries(event: RumEvent): boolean {
@@ -161,7 +164,19 @@ export function causesQuoteQueries(event: RumEvent): boolean {
 
 function stripped(url: string): string {
   const end = url.search(/[?#]/);
-  return end === -1 ? url : url.slice(0, end);
+  return withoutIds(end === -1 ? url : url.slice(0, end));
+}
+
+/**
+ * A generated resource id, `user_01JD…` (ULID) or `proj_0f9c…` (UUID), or a
+ * bare UUID. Named ids such as `proj_platform` name no end user and stay.
+ */
+const RESOURCE_ID =
+  /\b([a-z][a-z_]*_)?(?:[0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/g;
+
+/** `text` with every generated resource id replaced by its prefix and `*`. */
+export function withoutIds(text: string): string {
+  return text.replace(RESOURCE_ID, (_match, prefix?: string) => `${prefix ?? ""}*`);
 }
 
 /**
@@ -177,7 +192,7 @@ const QUOTED_QUERY = /(\/[^\s"'`?#<>]*)([?#][^\s"'`<>]*)/g;
  * as in a stack frame `at f (https://host/app.js?v=1:2:3)`, and are kept.
  */
 export function withoutQueriesIn(text: string): string {
-  return text.replace(QUOTED_QUERY, (_match, path: string, query: string) => {
+  return withoutIds(text).replace(QUOTED_QUERY, (_match, path: string, query: string) => {
     let unmatched = 0;
     for (const char of query) {
       if (char === "(") unmatched--;
