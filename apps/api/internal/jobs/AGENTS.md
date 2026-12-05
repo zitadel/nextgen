@@ -10,5 +10,8 @@ Shared `jobs.Engine` above `service.JobStatements` (ADR 065).
   Cron wiring live outside this package.
 - Before `JobStatements.Enqueue`, call `ApplyEnqueueDefaults(cfg, job)` (or set
   `MaxAttempts` yourself) so `jobs.max_attempts` is honored.
+- Cron drain: `Engine.Trigger()` at `/cron/jobs` when `jobs.trigger_secret`
+  is set (same bearer rules as retention). Self-hosted without the secret
+  uses `Start()` poll.
 - Guide: [`docs/design/jobs/`](../../../../docs/design/jobs/README.md).
   Contract tests: `engine_test.go` and `stmttest` JobStatements.
