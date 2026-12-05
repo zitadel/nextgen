@@ -83,15 +83,29 @@ describe("relayRum", () => {
 });
 
 describe("rumIntakeFromEnv", () => {
+  const ON = { CONSOLE_DATADOG_RUM_APPLICATION_ID: "app" };
+
+  it("is undefined while the console's RUM is off, whatever DD_API_KEY holds", () => {
+    expect(rumIntakeFromEnv({ DD_API_KEY: "server-key" })).toBeUndefined();
+    expect(
+      rumIntakeFromEnv({ CONSOLE_DATADOG_RUM_APPLICATION_ID: " ", DD_API_KEY: "server-key" }),
+    ).toBeUndefined();
+  });
+
   it("names the browser intake of DD_SITE and the key DD_API_KEY holds", () => {
-    expect(rumIntakeFromEnv({ DD_SITE: "datadoghq.eu", DD_API_KEY: "server-key" })).toEqual(INTAKE);
+    expect(rumIntakeFromEnv({ ...ON, DD_SITE: "datadoghq.eu", DD_API_KEY: "server-key" })).toEqual(
+      INTAKE,
+    );
   });
 
   it("falls back to datadoghq.eu without DD_SITE, as the console does", () => {
-    expect(rumIntakeFromEnv({ DD_API_KEY: "server-key" })).toEqual(INTAKE);
+    expect(rumIntakeFromEnv({ ...ON, DD_API_KEY: "server-key" })).toEqual(INTAKE);
   });
 
-  it.each([[{ DD_SITE: "datadoghq.eu" }], [{}]])("is undefined without DD_API_KEY: %o", (env) => {
-    expect(rumIntakeFromEnv(env)).toBeUndefined();
-  });
+  it.each([[{ ...ON, DD_SITE: "datadoghq.eu" }], [ON]])(
+    "is undefined without DD_API_KEY: %o",
+    (env) => {
+      expect(rumIntakeFromEnv(env)).toBeUndefined();
+    },
+  );
 });

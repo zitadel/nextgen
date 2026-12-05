@@ -112,7 +112,7 @@ export function rumConfiguration(settings: RumSettings, origin: string): RumInit
     // The SDK sends only the fields it lets `beforeSend` change; an error
     // whose causes quote a query, which it would send unchanged, is dropped.
     beforeSend: (event) => {
-      if (INVITATION_PAGE.test(event.view.url) || causesQuoteQueries(event)) return false;
+      if (INVITATION_PAGE.test(stripped(event.view.url)) || causesQuoteQueries(event)) return false;
       withoutQueries(event);
       return true;
     },

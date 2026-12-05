@@ -172,6 +172,7 @@ describe("withoutQueries", () => {
     expect(beforeSend(on(`${ORIGIN}/console/invitations/accept#token=t`, "error"))).toBe(false);
     expect(beforeSend(on(`${ORIGIN}/console/invitations/accept/`, "resource"))).toBe(false);
     expect(beforeSend(on(`${ORIGIN}/console/invitations`))).toBe(true);
+    expect(beforeSend(on(`${ORIGIN}/login?next=/console/invitations/accept`))).toBe(true);
   });
 
   it("drops an error whose causes quote a query, which the SDK would send unchanged", async () => {

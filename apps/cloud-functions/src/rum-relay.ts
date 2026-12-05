@@ -44,6 +44,9 @@ const DEFAULT_SITE = "datadoghq.eu";
 export function rumIntakeFromEnv(env: Record<string, string | undefined>): RumIntake | undefined {
   const site = env.DD_SITE?.trim() || DEFAULT_SITE;
   const apiKey = env.DD_API_KEY?.trim();
+  // The console's switch is the relay's too: unset, neither runs, and
+  // DD_API_KEY stays for the server's OTLP export and Product Analytics.
+  if (!env.CONSOLE_DATADOG_RUM_APPLICATION_ID?.trim()) return undefined;
   return apiKey ? { origin: `https://${intakeHost(site)}`, apiKey } : undefined;
 }
 
