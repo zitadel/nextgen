@@ -74,6 +74,7 @@ type crdbProbeResult struct {
 	DBGateway      string                            `json:"db_gateway_region"`
 	IDRegionCode   string                            `json:"id_region_code"`
 	Rounds         int                               `json:"rounds"`
+	Untraced       bool                              `json:"untraced,omitempty"`
 	Local          map[string]crdbProbeOp            `json:"local"`
 	HomeUsers      map[string]map[string]crdbProbeOp `json:"home_users_by_region"`
 	// FollowerReads shows, per home region, whether a token read there
@@ -174,15 +175,32 @@ func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMo
 			if rounds <= 0 || rounds > 50 {
 				rounds = 10
 			}
-			ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+			ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 			defer cancel()
+			if r.URL.Query().Get("untraced") == "1" {
+				ctx = untracedCRDBProbe(ctx)
+			}
 			res := runCRDBProbe(ctx, pool, db.Statements(), rounds)
+			res.Untraced = r.URL.Query().Get("untraced") == "1"
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
 			_ = json.NewEncoder(w).Encode(res)
 		})))
 		return nil
 	}
+}
+
+// untracedCRDBProbe parents the probe's statements on a span that is not
+// sampled, so no statement span records and no statement carries a
+// SQLCommenter traceparent (withTraceComment). Every traced statement has
+// different text, so pgx's describe cache misses and each statement with
+// arguments costs a second round trip; untraced, the cache hits.
+func untracedCRDBProbe(ctx context.Context) context.Context {
+	var tid trace.TraceID
+	var sid trace.SpanID
+	_, _ = rand.Read(tid[:])
+	_, _ = rand.Read(sid[:])
+	return trace.ContextWithSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: sid}))
 }
 
 func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStatements, rounds int) crdbProbeResult {
@@ -259,7 +277,12 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	}
 	res.Local = summarizeCRDBProbe(timings)
 
+	all := ctx
 	for _, code := range crdbProbeCodes() {
+		// Each region gets its own share of the time, so a slow region
+		// before it cannot leave the last one (W) without any.
+		ctx, cancel := context.WithTimeout(all, 6*time.Second)
+		defer cancel()
 		home := crdbProbeProject(code)
 		user, err := findCRDBProbeUser(ctx, stmts, home, crdbProbeHomeEmail)
 		if err != nil {
