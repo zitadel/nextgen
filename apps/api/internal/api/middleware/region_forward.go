@@ -176,12 +176,13 @@ func WithRegionForward(cfg RegionForwardConfig) func(http.Handler) http.Handler 
 		route:      cfg.Route,
 		propagator: cfg.Propagator,
 		tracer:     cfg.Provider.Tracer("github.com/zitadel/nextgen/internal/api/middleware/region_forward"),
+		//egress:allow region hops go only to this deployment's own servers (regionServerCodes), never to user-supplied hosts
 		transport: &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
 			ForceAttemptHTTP2:     true,
 			MaxIdleConnsPerHost:   16,
 			IdleConnTimeout:       90 * time.Second,
-			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext, //egress:allow same fixed region-hop targets as the transport
 			TLSHandshakeTimeout:   5 * time.Second,
 			ResponseHeaderTimeout: hopHeaderTimeout,
 		},
