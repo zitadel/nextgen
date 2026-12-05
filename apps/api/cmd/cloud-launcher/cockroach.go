@@ -21,7 +21,10 @@ const cockroachGCPDatabaseURLVar = "CLOUD_CRDB_GCP_DATABASE_URL"
 
 // cockroachSuperDatabaseURLVar names the AWS cluster that groups its regions
 // into super regions: six regions, US and EU (earlier nine, with Asia
-// Pacific). It is used while [cockroachClusterVar] is "super".
+// Pacific). It is used while [cockroachClusterVar] is "super". Vercel's US
+// functions run in AWS, so a GCP cluster adds about 20 ms to every SQL round
+// trip from iad1 and cle1 (measured with the probe's ping), and the preview
+// stays on this cluster.
 const cockroachSuperDatabaseURLVar = "CLOUD_CRDB_SUPER_DATABASE_URL"
 
 // cockroachClusterVar picks the POC cluster: "gcp" for
