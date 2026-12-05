@@ -9,6 +9,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
  * sidebar and switcher following the project it names.
  */
 export const Route = createFileRoute("/_authed/projects/$projectId")({
+  staticData: { view: "none" },
   beforeLoad: ({ params }) => {
     throw redirect({ to: "/project", search: { project: params.projectId }, replace: true });
   },

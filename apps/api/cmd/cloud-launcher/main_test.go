@@ -119,6 +119,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_FRACTION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS",
+		"NEXTGEN_INSTRUMENTATION_IDLE_FLUSH",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
@@ -1039,6 +1040,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
 	})
 	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "")
@@ -1061,6 +1063,11 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	t.Run("a local run trusts no traceparent", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "no edge stands in front of it")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses a local run")
+	})
+	t.Run("an idle flush of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
+		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
 	})
 }
 

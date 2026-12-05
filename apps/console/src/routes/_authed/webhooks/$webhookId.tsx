@@ -33,7 +33,7 @@ import { formatDate, formatDateTime } from "@/lib/date";
  * data, which a reload reads again, never holds it.
  */
 export const Route = createFileRoute("/_authed/webhooks/$webhookId")({
-  staticData: { scope: "project", resource: "webhook" },
+  staticData: { view: "details", scope: "project", resource: "webhook" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);

@@ -15,6 +15,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import "./zitadel-login.js";
 import type { ZlConsent } from "../atoms/zl-consent.js";
 import type { ZlField } from "../atoms/zl-field.js";
+import { stepTexts } from "./liquid.js";
+import { Translations } from "./locales/index.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 /**
@@ -167,6 +169,70 @@ describe("the request's handle", () => {
       kind: "createFlow",
       body: { project_id: "demo-project", purpose: "login" },
     });
+  });
+});
+
+describe("the application that asks", () => {
+  function subtitle(): string | undefined {
+    return root().querySelector(".zl-card-subtitle")?.textContent?.trim();
+  }
+
+  it("is named on the step that asks who signs in", async () => {
+    await open("/login?auth_request=authreq_1");
+
+    expect(root().querySelector(".zl-card-title")?.textContent).toBe("Sign in");
+    expect(subtitle()).toBe("to continue to Acme Reports");
+  });
+
+  it("leaves a later step its own description", async () => {
+    await open("/login?auth_request=authreq_1");
+    await answerField("email", "alice@example.com");
+    await vi.waitFor(() =>
+      expect(root().querySelector('zl-field[type="password"]')).not.toBeNull(),
+    );
+
+    expect(subtitle()).not.toContain("Acme Reports");
+  });
+
+  it("is not named when the page was not opened for a request", async () => {
+    await open("/login");
+
+    expect(subtitle()).toBe("Enter your email to continue");
+  });
+
+  it("is not named in a description the host wrote itself", async () => {
+    element.locales = { en: { "identifier.description": "Use your work email" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Use your work email");
+  });
+
+  it("is not named in English over a host's own language", async () => {
+    element.lang = "fr";
+    element.locales = { fr: { "identifier.description": "Saisissez votre e-mail" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Saisissez votre e-mail");
+  });
+
+  it("is hidden in every language by an empty English text", async () => {
+    element.lang = "de";
+    element.locales = { en: { "identifier.description.client": "" } };
+    await open("/login?auth_request=authreq_1");
+
+    expect(subtitle()).toBe("Gib deine E-Mail-Adresse ein, um fortzufahren");
+  });
+
+  it("is not named on the step a provider's sign-up lands on", async () => {
+    const texts = await Translations.load("en");
+    const description_key = "register-sso.description";
+    const fields = [
+      { name: "email", type: "email", text_key: "register.field.email", autocomplete: "username" },
+    ] as const;
+
+    expect(stepTexts({ description_key }, fields, texts, true).description_key).toBe(
+      description_key,
+    );
   });
 });
 

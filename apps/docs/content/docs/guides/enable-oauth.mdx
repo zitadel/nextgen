@@ -88,6 +88,8 @@ Use your app's origin in place of `http://localhost:3000`. It answers with the m
 
 `<zitadel-url>` is your Zitadel server's public URL: a client calls the token endpoint there directly, not through your app.
 
+Next, declare a confidential website Application and put issuer, client ID and secret in its backend: [Connect a website with a backend](/docs/guides/connect-website-backend).
+
 ## What your users are asked
 
 A client that is not your project's own shows your users a consent step after they sign in: which client asks, where the answer goes, and each scope it wants. Reading and staying connected start ticked; every change and delete takes a deliberate tick.
