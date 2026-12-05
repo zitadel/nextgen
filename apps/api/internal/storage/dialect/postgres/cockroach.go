@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -63,6 +64,9 @@ func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.C
 				return err
 			}
 			conn.PgConn().CustomData()[gatewayRegionKey] = gateway
+			if cluster := cockroachClusterName(conn.Config().Host); cluster != "" {
+				conn.PgConn().CustomData()[dbClusterKey] = cluster
+			}
 			if !uniqueClaims.Load() {
 				var exists bool
 				if err := conn.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", uniqueClaimsTable).Scan(&exists); err != nil {
@@ -672,4 +676,39 @@ LIMIT 80`)
 		lines = append(lines, age+" "+msg)
 	}
 	return lines
+}
+
+// dbClusterEnv names the CockroachDB cluster on query spans, as the
+// cluster tag of the cluster's own metrics does (crdb_cloud.*), so traces
+// and cluster metrics share one key. Unset, the name is read off a
+// CockroachDB Cloud host ("cloud-preview-37356.j77.cockroachlabs.cloud"
+// is cluster "cloud-preview").
+const dbClusterEnv = "ZITADEL_DB_CLUSTER"
+
+// cockroachClusterName is the cluster a connection to host talks to, or "".
+func cockroachClusterName(host string) string {
+	if name := strings.TrimSpace(os.Getenv(dbClusterEnv)); name != "" {
+		return name
+	}
+	if !strings.HasSuffix(host, ".cockroachlabs.cloud") {
+		return ""
+	}
+	label, _, _ := strings.Cut(host, ".")
+	// The first label is the cluster name, a dash and the tenant number.
+	if i := strings.LastIndexByte(label, '-'); i > 0 && isDigits(label[i+1:]) {
+		return label[:i]
+	}
+	return label
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }

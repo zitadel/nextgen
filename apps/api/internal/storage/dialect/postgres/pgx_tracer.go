@@ -37,8 +37,16 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
-	attrs := make([]attribute.KeyValue, 0, 6)
-	attrs = append(attrs, dbSystemAttr)
+	attrs := make([]attribute.KeyValue, 0, 8)
+	attrs = append(attrs, attrPeerService)
+	system := dbSystemAttr
+	if conn != nil {
+		// A connection that read its gateway region is a CockroachDB one.
+		if _, ok := conn.PgConn().CustomData()[gatewayRegionKey].(string); ok {
+			system = cockroachSystemAttr
+		}
+	}
+	attrs = append(attrs, system)
 	name := "pgx.query"
 	operation := operationName(data.SQL)
 	if operation != "" {
@@ -56,6 +64,9 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 		attrs = append(attrs, semconv.ServerAddress(config.Host), semconv.DBNamespace(config.Database))
 		if gateway, _ := conn.PgConn().CustomData()[gatewayRegionKey].(string); gateway != "" {
 			attrs = append(attrs, attrGatewayRegion.String(gateway))
+		}
+		if cluster, _ := conn.PgConn().CustomData()[dbClusterKey].(string); cluster != "" {
+			attrs = append(attrs, attrDBCluster.String(cluster))
 		}
 	}
 	ctx, _ = tracer.Start(ctx, name, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
@@ -126,6 +137,24 @@ var attrGatewayRegion = attribute.Key("zitadel.db.gateway_region")
 const gatewayRegionKey = "zitadel.gateway_region"
 
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))
+
+// cockroachSystemAttr is db.system.name on the query spans of a CockroachDB
+// connection, the semantic conventions' value for it: Datadog names the
+// span operation after it (cockroachdb.query), apart from PostgreSQL's.
+var cockroachSystemAttr = semconv.DBSystemNameCockroachDB
+
+// attrDBCluster is the CockroachDB cluster a connection talks to, the value
+// of the cluster tag on the cluster's metrics (see [cockroachClusterName]).
+var attrDBCluster = attribute.Key("zitadel.db.cluster")
+
+// attrPeerService names the database on every query span. Datadog takes
+// an inferred service's name from peer.service, which otherwise falls back
+// to db.namespace (defaultdb on CockroachDB Cloud). The cluster stays in
+// zitadel.db.cluster, so one service holds every cluster and environment.
+var attrPeerService = attribute.String("peer.service", "zitadel.db")
+
+// dbClusterKey holds a connection's cluster name in its CustomData.
+const dbClusterKey = "zitadel.db_cluster"
 
 func setPGXError(span trace.Span, err error) {
 	if err != nil {

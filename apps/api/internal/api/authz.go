@@ -611,6 +611,9 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 	if path == resolver.PathPlatformOperator {
 		markPlatformOperator(ctx, scope)
 	}
+	if dec == resolver.DecisionAllow {
+		audit.MarkAllowedProject(ctx, projectID)
+	}
 	return dec, nil
 }
 

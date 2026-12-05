@@ -385,3 +385,54 @@ func TestRequestEventMiddleware_IndexesTheOperationAndStatusClass(t *testing.T) 
 		})
 	}
 }
+
+// A request is recorded in the one project its access checks allowed it on,
+// as its Path B events are; one allowed on several, or on none, in the
+// actor's own project.
+func TestRequestEventMiddleware_RecordsTheAllowedProject(t *testing.T) {
+	cases := []struct {
+		name    string
+		allowed []string
+		want    string
+	}{
+		{name: "none", want: "proj_platform"},
+		{name: "one", allowed: []string{"proj_customer"}, want: "proj_customer"},
+		{name: "one twice", allowed: []string{"proj_customer", "proj_customer"}, want: "proj_customer"},
+		{name: "several", allowed: []string{"proj_customer", "proj_other"}, want: "proj_platform"},
+		{name: "own", allowed: []string{"proj_platform"}, want: "proj_platform"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ins, buf := startPathA(t)
+			h := middleware.WithUserAgentMiddleware(WithRequestEventMiddleware(buf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ctx := WithActorContext(r.Context(), ActorContext{ProjectID: "proj_platform"})
+				for _, p := range tc.allowed {
+					MarkAllowedProject(ctx, p)
+				}
+				w.WriteHeader(http.StatusOK)
+			})))
+			req := httptest.NewRequest(http.MethodGet, "/events?project_id=proj_customer", nil)
+			req.Header.Set("User-Agent", "Mozilla/5.0 (test)")
+			req.Header.Set("X-Forwarded-For", "203.0.113.9")
+			req.Header.Set("Origin", "https://app.example.com")
+			h.ServeHTTP(httptest.NewRecorder(), req)
+
+			require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+			ins.mu.Lock()
+			defer ins.mu.Unlock()
+			require.Len(t, ins.events, 1)
+			assert.Equal(t, tc.want, ins.events[0].ProjectID)
+			var meta domain.EventMetadata
+			if len(ins.events[0].Metadata) > 0 {
+				require.NoError(t, json.Unmarshal(ins.events[0].Metadata, &meta))
+			}
+			// The caller's network details stay in the caller's own project.
+			if tc.want == "proj_platform" {
+				require.NotNil(t, meta.Client)
+				assert.Equal(t, "203.0.113.9", meta.Client.IP)
+			} else {
+				assert.Nil(t, meta.Client)
+			}
+		})
+	}
+}

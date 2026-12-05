@@ -147,9 +147,15 @@ Every event emitted for a request the operator path authorized carries this in
 
 Mutations land in the protected project's own event stream, as they do for
 any actor, so a customer can tell an operator's change from their own team's.
-The request's `request.api` event lands in the operator's home project and
-carries the same block. Operator reads are not yet recorded in the customer's
-stream.
+The request's `request.api` event lands in the project the request's access
+checks allowed it on, and carries the same block, so operator reads are in
+the customer's stream too. A request allowed on no project, or on more than
+one, is recorded in the operator's home project. (Amended 2026-12-05: the
+event used to land in the actor's home project, which under regional data is
+a write across residencies on every Console request.) An event recorded in a
+project other than the caller's own carries no client block (IP, user agent,
+origin): those stay in the caller's residency and out of customer streams,
+and the trace id still leads to the request.
 
 ### 6. Discovery is access-based enumeration
 

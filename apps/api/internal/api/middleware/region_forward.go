@@ -548,6 +548,12 @@ func (f *regionForwarder) send(w http.ResponseWriter, r *http.Request, d *region
 			attribute.String("zitadel.region.reason", d.source),
 		))
 		defer span.End()
+		// The hop goes to the deployment's public host, through Vercel's
+		// edge. Named so, the service map shows one edge node instead of
+		// one inferred service per preview host.
+		if os.Getenv("VERCEL_REGION") != "" {
+			span.SetAttributes(attribute.String("peer.service", "vercel.edge-network"))
+		}
 
 		var sent atomic.Bool
 		ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
