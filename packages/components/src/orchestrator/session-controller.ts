@@ -83,7 +83,8 @@ export class SessionController implements ReactiveController {
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
-   * @param onIdentitySettled Runs after the identity fetch resolves or fails.
+   * @param onIdentitySettled Runs after the identity fetch resolves or fails,
+   *   and after a sign-out on a removed host forgets the identity.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
@@ -171,6 +172,7 @@ export class SessionController implements ReactiveController {
     );
     if (!attached) {
       this.clearIdentity();
+      this.onIdentitySettled?.();
     }
     return attached;
   }

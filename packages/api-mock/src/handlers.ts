@@ -1017,17 +1017,18 @@ export function setupMockHandlers(
     }),
     http.delete("*/sessions/me", async ({ request }) => {
       const delayed = signOutDelay;
+      const refusal = signOutRefusal;
+      const networkError = signOutNetworkError;
       signOutDelay = undefined;
+      signOutRefusal = undefined;
+      signOutNetworkError = false;
       if (delayed) {
         await delayed;
       }
-      if (signOutNetworkError) {
-        signOutNetworkError = false;
+      if (networkError) {
         return HttpResponse.error();
       }
-      if (signOutRefusal) {
-        const refusal = signOutRefusal;
-        signOutRefusal = undefined;
+      if (refusal) {
         return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status });
       }
       const session = currentSession();

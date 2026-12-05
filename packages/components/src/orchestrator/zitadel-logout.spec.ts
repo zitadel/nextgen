@@ -603,6 +603,44 @@ describe("<zitadel-logout>", () => {
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });
 
+  it("removes the projected template when a zitadel-signout listener attaches the element again", async () => {
+    signIn({ display: "Bob Builder" });
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    const release = new AbortController();
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) =>
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        }),
+      ),
+    );
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener(
+        "zitadel-signout",
+        (event) => {
+          host.append(element);
+          resolve(event);
+        },
+        { once: true },
+      );
+    });
+
+    (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
+    element.remove();
+    release.abort();
+    await signedOut;
+    await flush(element);
+
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     // Drop the global so only the declarative attributes can configure the
     // element; restore it afterwards so later tests keep their global config.

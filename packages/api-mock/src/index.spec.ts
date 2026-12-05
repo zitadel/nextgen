@@ -1589,23 +1589,25 @@ describe("a seeded session", () => {
     expect(resumed.status).toBe(200);
   });
 
-  test("holds one read until released, then answers the session", async () => {
+  test("holds one read until released, then answers the session as it is then", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
-    const releases: Array<() => void> = [];
+    const token = await csrfToken();
+    let release!: () => void;
     mock.delayNextSessionReadUntil(
       new Promise<void>((resolve) => {
-        releases.push(resolve);
+        release = resolve;
       }),
     );
 
     const held = fetch("http://localhost/api/v1/sessions/me");
-    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => {
-      release();
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
     });
+    release();
 
-    expect(settled).toBe("waiting");
-    expect((await held).status).toBe(200);
+    expect(signedOut.status).toBe(204);
+    expect((await held).status).toBe(401);
   });
 
   test("fails one read as a network error, then answers the session again", async () => {
@@ -1743,13 +1745,13 @@ describe("a seeded session", () => {
     expect(signedOut.status).toBe(204);
   });
 
-  test("holds one sign-out until released, then signs out", async () => {
+  test("holds one sign-out until released, then answers the session as it is then", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     const token = await csrfToken();
-    const releases: Array<() => void> = [];
+    let release!: () => void;
     mock.delayNextSignOutUntil(
       new Promise<void>((resolve) => {
-        releases.push(resolve);
+        release = resolve;
       }),
     );
 
@@ -1757,13 +1759,45 @@ describe("a seeded session", () => {
       method: "DELETE",
       headers: { "x-zitadel-csrf": token },
     });
-    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => {
-      release();
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    release();
+
+    expect(signedOut.status).toBe(204);
+    expect((await held).status).toBe(401);
+  });
+
+  test("answers a fault set while a sign-out is held on the next sign-out, not the held one", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    let release!: () => void;
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+
+    const held = fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
+    release();
+    const answered = await held;
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
     });
 
-    expect(settled).toBe("waiting");
-    expect((await held).status).toBe(204);
+    expect(signedOut.status).toBe(204);
+    expect(answered.status).toBe(401);
+    expect(refused.status).toBe(500);
   });
 
   test("reset clears a pending sign-out refusal, a pending delay and a pending network error", async () => {

@@ -9333,7 +9333,7 @@
                   "name": "resolve"
                 },
                 {
-                  "description": "Runs after the identity fetch resolves or fails.",
+                  "description": "Runs after the identity fetch resolves or fails,\nand after a sign-out on a removed host forgets the identity.",
                   "name": "onIdentitySettled"
                 }
               ],
