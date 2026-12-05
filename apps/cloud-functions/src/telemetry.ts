@@ -10,8 +10,14 @@
  * application, the relay also copies each tracked event to Datadog Product
  * Analytics as a server-side event, after the answer, with the Datadog API
  * key the Vercel integration sets. No sender holds that key, and no sender
- * changes. The copy is a trial of Product Analytics beside Mixpanel; a copy
- * that fails is dropped and never changes what the sender sees.
+ * changes. Only events for the Mixpanel projects that
+ * `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` lists are copied, at most
+ * {@link MAX_COPIES_PER_REQUEST} a request, so an event for anyone else's
+ * project, or one without a token, never reaches Datadog. The service ping is
+ * not copied: it names no person or install, and Product Analytics takes no
+ * event without one. The copy is a trial of Product Analytics beside
+ * Mixpanel; a copy that fails is dropped and never changes what the sender
+ * sees.
  */
 
 /** Mixpanel's API for EU projects, where the CLI's and the console's projects live. */
@@ -23,6 +29,8 @@ export interface ProductAnalyticsMirror {
   endpoint: string;
   apiKey: string;
   applicationId: string;
+  /** The Mixpanel project tokens whose events are copied; any other event is not. */
+  tokens: ReadonlySet<string>;
 }
 
 /** What the relay needs besides the request: where to forward, where to copy, and how to send. */
@@ -50,10 +58,14 @@ export interface ServerSideEvent {
   [attribute: string]: unknown;
 }
 
+/** The most events one request may have copied: Mixpanel's own batch limit. */
+export const MAX_COPIES_PER_REQUEST = 50;
+
 /**
  * The mirror the environment names, or `undefined` when it names none: the
- * application id is the switch, and the Datadog integration's `DD_API_KEY` and
- * `DD_SITE` say how to reach it.
+ * application id is the switch, `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS`
+ * (comma-separated) the projects whose events are copied, and the Datadog
+ * integration's `DD_API_KEY` and `DD_SITE` say how to reach it.
  */
 export function mirrorFromEnv(
   env: Record<string, string | undefined>,
@@ -61,8 +73,19 @@ export function mirrorFromEnv(
   const applicationId = env.DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID?.trim();
   const apiKey = env.DD_API_KEY?.trim();
   const site = env.DD_SITE?.trim();
-  if (!applicationId || !apiKey || !site) return undefined;
-  return { endpoint: `https://${intakeHost(site)}/api/v2/prodlytics`, apiKey, applicationId };
+  const tokens = new Set(
+    (env.DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS ?? "")
+      .split(",")
+      .map((token) => token.trim())
+      .filter(Boolean),
+  );
+  if (!applicationId || !apiKey || !site || tokens.size === 0) return undefined;
+  return {
+    endpoint: `https://${intakeHost(site)}/api/v2/prodlytics`,
+    apiKey,
+    applicationId,
+    tokens,
+  };
 }
 
 /**
@@ -94,6 +117,10 @@ export async function relayMixpanel(
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  // Mixpanel stores the sender's User-Agent with each event, as it did behind
+  // the plain rewrite. Nothing that carries the client's address is passed on.
+  const userAgent = request.headers.get("user-agent");
+  if (userAgent) headers.set("user-agent", userAgent);
 
   const response = await relay
     .fetch(`${relay.mixpanelOrigin}/${path}${url.search}`, {
@@ -162,7 +189,7 @@ const DROPPED = new Set(["token", "distinct_id", "$user_id", "time"]);
 
 /**
  * One Mixpanel event as a Product Analytics server-side event, or `undefined`
- * when it names no one. The person is the user hash where the sender had a
+ * when it names no one, as the service ping never does. The person is the user hash where the sender had a
  * sign-in (`$user_id`, ADR 096), else the install's or the browser's random id
  * (`$device_id`), else `distinct_id`. Every other property is kept, its `$`
  * dropped (`$insert_id` becomes `insert_id`), so reports split by the same
@@ -197,8 +224,13 @@ async function copyToProductAnalytics(
   send: typeof fetch,
 ): Promise<void> {
   const copies = events
+    .filter((event) => {
+      const token = event.properties?.token;
+      return typeof token === "string" && mirror.tokens.has(token);
+    })
     .map((event) => toServerSideEvent(event, mirror.applicationId))
-    .filter((event): event is ServerSideEvent => event !== undefined);
+    .filter((event): event is ServerSideEvent => event !== undefined)
+    .slice(0, MAX_COPIES_PER_REQUEST);
   const results = await Promise.allSettled(
     copies.map((copy) =>
       send(mirror.endpoint, {

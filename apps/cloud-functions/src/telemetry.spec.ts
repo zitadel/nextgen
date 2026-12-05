@@ -14,6 +14,7 @@ const MIRROR: ProductAnalyticsMirror = {
   endpoint: "https://browser-intake-datadoghq.eu/api/v2/prodlytics",
   apiKey: "key",
   applicationId: "app",
+  tokens: new Set(["tok"]),
 };
 
 /** A CLI event as Mixpanel's Node library sends it: base64 JSON in a form body. */
@@ -28,6 +29,12 @@ const CLI_EVENT = {
     $insert_id: "i1",
     command: "deploy",
   },
+};
+
+/** A service ping as the server sends it (internal/serviceping): no person and no install. */
+const SERVICE_PING = {
+  event: "service_ping",
+  properties: { token: "tok", time: 1, $insert_id: "p1", ip: 0, version: "v1.2.3" },
 };
 
 function relay(mirror?: ProductAnalyticsMirror) {
@@ -93,6 +100,29 @@ describe("relayMixpanel", () => {
     ]);
   });
 
+  it("passes the sender's User-Agent on to Mixpanel, and no address", async () => {
+    const { runtime, fetch } = relay();
+    const request = trackRequest([CLI_EVENT]);
+    request.headers.set("user-agent", "zitadel-cli/1.0.0");
+    request.headers.set("x-forwarded-for", "203.0.113.7");
+    await relayMixpanel(request, "track", runtime);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(headers.get("user-agent")).toBe("zitadel-cli/1.0.0");
+    expect(headers.get("x-forwarded-for")).toBeNull();
+  });
+
+  it("copies only events of the listed projects, at most a batch's worth", async () => {
+    const { runtime, fetch, tasks } = relay(MIRROR);
+    const other = { ...CLI_EVENT, properties: { ...CLI_EVENT.properties, token: "someone-else" } };
+    const tokenless = { event: "e", properties: { $device_id: "d" } };
+    const many = Array.from({ length: 60 }, () => CLI_EVENT);
+    await relayMixpanel(trackRequest([other, tokenless, SERVICE_PING, ...many]), "track", runtime);
+    await tasks[0]?.();
+    // One forward to Mixpanel, then 50 copies: the service ping names no one.
+    expect(fetch).toHaveBeenCalledTimes(1 + 50);
+  });
+
   it("copies nothing but tracked events", async () => {
     const { runtime, tasks } = relay(MIRROR);
     const engage = new Request("https://cloud.example/telemetry/mixpanel/engage", {
@@ -138,7 +168,7 @@ describe("mixpanelEvents", () => {
   });
 
   it("reads the service ping's JSON body", () => {
-    const body = JSON.stringify([{ event: "service_ping", properties: { distinct_id: "x" } }]);
+    const body = JSON.stringify([SERVICE_PING]);
     expect(mixpanelEvents(new URLSearchParams("ip=0"), body, "application/json")).toHaveLength(1);
   });
 
@@ -178,6 +208,7 @@ describe("toServerSideEvent", () => {
       "x",
     );
     expect(toServerSideEvent({ event: "e", properties: {} }, "app")).toBeUndefined();
+    expect(toServerSideEvent(SERVICE_PING, "app")).toBeUndefined();
   });
 
   it("never lets a property overwrite the event's own fields", () => {
@@ -191,21 +222,25 @@ describe("toServerSideEvent", () => {
 });
 
 describe("mirrorFromEnv", () => {
-  it("is off until an application id is set, and needs the integration's key and site", () => {
-    expect(mirrorFromEnv({ DD_API_KEY: "k", DD_SITE: "datadoghq.eu" })).toBeUndefined();
-    expect(
-      mirrorFromEnv({ DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID: "a", DD_SITE: "datadoghq.eu" }),
-    ).toBeUndefined();
-    expect(
-      mirrorFromEnv({
-        DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID: " a ",
-        DD_API_KEY: "k",
-        DD_SITE: "datadoghq.eu",
-      }),
-    ).toEqual({
+  it("is off until an application and its projects are named, and needs the key and site", () => {
+    const all = {
+      DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID: " a ",
+      DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS: "p, d ,",
+      DD_API_KEY: "k",
+      DD_SITE: "datadoghq.eu",
+    };
+    expect(mirrorFromEnv({ ...all, DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID: undefined })).toBe(
+      undefined,
+    );
+    expect(mirrorFromEnv({ ...all, DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS: " , " })).toBe(
+      undefined,
+    );
+    expect(mirrorFromEnv({ ...all, DD_API_KEY: undefined })).toBeUndefined();
+    expect(mirrorFromEnv(all)).toEqual({
       endpoint: "https://browser-intake-datadoghq.eu/api/v2/prodlytics",
       apiKey: "k",
       applicationId: "a",
+      tokens: new Set(["p", "d"]),
     });
   });
 
