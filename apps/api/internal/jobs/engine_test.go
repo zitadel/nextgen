@@ -33,6 +33,7 @@ type fakeStore struct {
 	heartbeatHook    func(ctx context.Context) error // optional; runs before recording Heartbeat
 	heartbeatApplied bool                            // when false after hook, Heartbeat returns applied=false
 	completeHook     func()                          // optional; runs under lock before Complete body
+	completeErr      error                           // optional; returned from Complete when set
 }
 
 type takeCall struct {
@@ -176,6 +177,9 @@ func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) (bool, 
 		f.completeHook()
 	}
 	f.completes = append(f.completes, tokenCall{ID: id, Token: leaseToken})
+	if f.completeErr != nil {
+		return false, f.completeErr
+	}
 	job, ok := f.jobs[id]
 	if !ok || job.LeaseToken == nil || *job.LeaseToken != leaseToken {
 		return false, nil
@@ -304,6 +308,69 @@ func TestRegisterWorker_NoStorage(t *testing.T) {
 	assert.Empty(t, store.snapshotTakes())
 	assert.Empty(t, store.snapshotCompletes())
 	assert.Empty(t, store.snapshotFails())
+}
+
+func TestRunDueOnce_CompleteWriteErrorStillCounts(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_complete_err", Name: "probe.ok",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	store.completeErr = errors.New("complete write failed")
+	var calls atomic.Int32
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
+		calls.Add(1)
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	assert.Equal(t, 1, ran, "finished Perform must count even when Complete write fails")
+	assert.Equal(t, int32(1), calls.Load())
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "complete write failed")
+}
+
+func TestWakeInterrupted_JoinWithFailureStillFails(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_join_wake", Name: "probe.join",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	writeErr := errors.New("handler write failed")
+	started := make(chan struct{})
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.join", func(ctx context.Context, _ jobs.Work) error {
+		close(started)
+		<-ctx.Done()
+		return errors.Join(writeErr, ctx.Err())
+	}, jobs.WorkerOpts{}))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	var ran int
+	var runErr error
+	go func() {
+		defer close(done)
+		ran, runErr = eng.RunDueOnce(ctx, 1)
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler did not start")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("RunDueOnce hung after cancel")
+	}
+	require.NoError(t, runErr)
+	assert.Equal(t, 1, ran)
+	require.Len(t, store.snapshotFails(), 1, "Join(writeErr, wakeErr) must Fail")
+	assert.ErrorIs(t, store.snapshotFails()[0].Cause, writeErr)
 }
 
 func TestRunDueOnce_CompleteSuccess(t *testing.T) {
@@ -508,14 +575,20 @@ func TestRunDueOnce_UnknownNameNotInAllowlist(t *testing.T) {
 func TestRunDueOnce_PostTakeNotAfterSkipsPerform(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	// Take leases while host clock is before NotAfter; returned DB now is past it.
+	// DB clock at Take is still before NotAfter; elapsed since Take crosses it.
+	// Without the elapsed term, performOne would start the handler.
 	soon := time.Now().UTC().Add(time.Hour)
 	store.enqueue(&domain.Job{
 		ID: "job_dispatch_expire", Name: "probe.ok",
 		RunAt: time.Now().UTC().Add(-time.Second), NotAfter: &soon, MaxAttempts: 5,
 	})
-	pastNotAfter := soon.Add(time.Minute)
-	store.takeDBNow = &pastNotAfter
+	beforeNotAfter := soon.Add(-time.Minute)
+	store.takeDBNow = &beforeNotAfter
+	restore := jobs.SwapSinceForTest(func(time.Time) time.Duration {
+		return 2 * time.Hour
+	})
+	t.Cleanup(restore)
+
 	var calls atomic.Int32
 	eng := jobs.New(store, testConfig())
 	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
@@ -575,10 +648,21 @@ func TestRunDueOnce_LeaseLostWinsOverStickyTimeoutCause(t *testing.T) {
 		ID: "job_hb_after_timeout", Name: "probe.timeout_hb",
 		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
 	})
-	// Delay Heartbeat until after WorkerOpts.Timeout so WithTimeoutCause sticks;
-	// then return applied=false. leaseLost flag must still skip Fail.
+	// Keep Perform alive until Heartbeat enters; then wait until the handler
+	// observes WorkerOpts.Timeout so WithTimeoutCause sticks before applied=false.
+	hbEntered := make(chan struct{})
+	timeoutSeen := make(chan struct{})
 	store.heartbeatHook = func(context.Context) error {
-		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-hbEntered:
+		default:
+			close(hbEntered)
+		}
+		select {
+		case <-timeoutSeen:
+		case <-time.After(2 * time.Second):
+			return errors.New("handler did not observe timeout before heartbeat miss")
+		}
 		return nil
 	}
 	store.heartbeatApplied = false
@@ -587,7 +671,17 @@ func TestRunDueOnce_LeaseLostWinsOverStickyTimeoutCause(t *testing.T) {
 		c.HeartbeatInterval = 5 * time.Millisecond
 	}))
 	require.NoError(t, eng.RegisterWorker("w", "probe.timeout_hb", func(ctx context.Context, _ jobs.Work) error {
+		select {
+		case <-hbEntered:
+		case <-time.After(2 * time.Second):
+			return errors.New("heartbeat hook did not enter before handler waited")
+		}
 		<-ctx.Done()
+		select {
+		case <-timeoutSeen:
+		default:
+			close(timeoutSeen)
+		}
 		return ctx.Err()
 	}, jobs.WorkerOpts{Timeout: 15 * time.Millisecond}))
 

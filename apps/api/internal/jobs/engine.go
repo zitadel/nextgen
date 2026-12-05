@@ -267,13 +267,13 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 		}
 		n, takeErr := e.takeAndPerformOne(ctx, budget-ran)
 		e.releaseSlot()
+		ran += n
 		if takeErr != nil {
 			return ran, takeErr
 		}
 		if n == 0 {
 			return ran, nil
 		}
-		ran += n
 	}
 	return ran, nil
 }
@@ -401,14 +401,15 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 	// Ownership is Take + Heartbeat + fencing only. Skip Perform when the
 	// Take-tx DB clock plus host elapsed since Take returned is at/past
 	// not_after; leave the lease for reclaim / Take expiry (do not fence here).
+	// Do not RecordJobExpired: the row is still leased; DeadOnTake meters the
+	// durable expiry when a later Take marks it dead.
 	if result.Job != nil && result.Job.NotAfter != nil {
-		clock := dbNow.Add(time.Since(hostAfterTake))
+		clock := dbNow.Add(since(hostAfterTake))
 		if !result.Job.NotAfter.After(clock) {
 			zlog.Debug(ctx, "jobs: skip perform; not_after passed since take",
 				slog.String("name", work.Name),
 				slog.String("id", work.ID),
 				slog.String("lease_token", token))
-			metrics.RecordJobExpired(ctx, work.Name)
 			return false, nil
 		}
 	}
@@ -467,6 +468,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 	// burn queued attempts or reschedule periodic as if the handler failed).
 	// Leave the lease; reclaim after lease_until. WorkerOpts.Timeout still Fails
 	// via errWorkerTimeout cause even if the parent cancels afterward.
+	// performed=false so the interrupted work does not count toward RunDueOnce budget.
 	if wakeInterrupted(wakeErr, performCtx, herr) {
 		failJobSpan(performCtx, herr)
 		zlog.Debug(ctx, "jobs: perform interrupted by wake",
@@ -474,7 +476,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 			slog.String("id", work.ID),
 			slog.String("lease_token", token),
 			slog.Any("error", herr))
-		return true, herr
+		return false, herr
 	}
 
 	// Outcome writes use a context that outlives a cancelled drain so we do
@@ -539,12 +541,18 @@ func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts
 	return e.db.Transaction(ctx, fn)
 }
 
+// since is time.Since; tests may override to exercise the post-Take not_after
+// elapsed term without injecting a full Engine clock.
+var since = time.Since
+
 // wakeInterrupted is true when the handler returned the same cancel/deadline
 // the RunDueOnce/drain parent had when Perform returned — not a WorkerOpts.Timeout
 // and not a handler-local deadline while the wake was still live. wakeErr must be
 // captured before hbStop so a wake deadline during join cannot reclassify a
 // handler-local DeadlineExceeded. Timeout is identified by performCtx's cause so
 // a late parent cancel after the timeout fired does not skip Fail.
+// A Join that bundles a separate failure with the wake error is not a wake
+// interrupt: Fail so the non-wake cause keeps retry backoff.
 func wakeInterrupted(wakeErr error, performCtx context.Context, herr error) bool {
 	if herr == nil {
 		return false
@@ -555,7 +563,18 @@ func wakeInterrupted(wakeErr error, performCtx context.Context, herr error) bool
 	if wakeErr == nil {
 		return false
 	}
-	return errors.Is(herr, wakeErr)
+	if !errors.Is(herr, wakeErr) {
+		return false
+	}
+	type multiUnwrapper interface{ Unwrap() []error }
+	if u, ok := herr.(multiUnwrapper); ok {
+		for _, e := range u.Unwrap() {
+			if e != nil && !errors.Is(e, wakeErr) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (e *Engine) startHeartbeat(ctx context.Context, cancelPerform context.CancelCauseFunc, leaseLost *atomic.Bool, id, token string) (stop func()) {
