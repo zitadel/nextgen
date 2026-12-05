@@ -287,6 +287,8 @@ Environment variables (add secrets with
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (Datadog EU: `https://vercel.integrations.otlp.datadoghq.eu`; Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric (delta) and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Datadog: `dd-api-key=<API key>`; Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
 | `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | a deployment that names no OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`, a signal's own, or a `NEXTGEN_INSTRUMENTATION_*_EXPORTER_ENDPOINT`) exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`, replacing any `OTEL_EXPORTER_OTLP_HEADERS`; the key never goes to another endpoint. Without `DD_SITE` the server serves and exports nothing. A local run ignores both |
+| `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` | Production or Preview; optional | the id of a Datadog Product Analytics application. Set together with `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS`, the product analytics relay (`/telemetry/mixpanel/*`, `apps/cloud-functions/src/telemetry.ts`) also copies each tracked event of those projects there as a server-side event (at most 50 a request; the service ping, which names no one, is not copied), with `DD_API_KEY` to `DD_SITE`'s browser intake; unset, it forwards to Mixpanel only. Name Datadog in the CLI and console telemetry notices before setting it in Production |
+| `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` | Production or Preview; with the application id | the Mixpanel project tokens, comma-separated, whose events the relay copies: the CLI's and the console's production token in Production, their development token in Preview. Events for any other project are forwarded to Mixpanel and never copied |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -722,7 +724,10 @@ the root admin.
   export on there. A drained line carries Vercel's request context,
   the client's IP address, location and user agent included, and Vercel's
   trace ID, which is the server's own since the server continues Vercel's
-  trace.
+  trace. On Vercel the launcher turns on
+  `instrumentation.log.errors.stack_trace`, so an `ERROR` line carries
+  `error.stackTrace`, the stack where its error was raised; Datadog's Error
+  Tracking groups by it and links its frames to the commit on GitHub.
 - **Errors:** Vercel tags every line of the Go function `info`, whatever
   stream it is written to and whatever its `level` field says, Vercel's own
   crash messages included, so the dashboard's level filter finds no error.
@@ -752,7 +757,7 @@ the root admin.
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
   Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
   with neither it exports nothing. The launcher sets
-  the service name `zitadel`, exports spans every second and
+  the service name `zitadel.server`, exports spans every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
@@ -770,12 +775,20 @@ the root admin.
     server's. Its sampled flag costs nothing extra while every request is
     sampled. Lowering `fraction` needs the trust turned off first, or the
     client's sampled flag decides.
-  - Vercel pauses an instance between requests, so what an exporter holds
-    then leaves with the instance's next request, or on SIGTERM when Vercel
-    shuts the instance down. The server flushes its exporters last, after
-    the HTTP server and the database pool have shut down, so a short grace
-    period can cut the flush off: an instance's last interval (a second of
-    spans, up to 10 seconds of metrics) can be lost.
+  - Vercel pauses an instance once no request is in flight, and an export
+    it pauses in resumes with the next request, its deadline past, and is
+    lost: a `WARN` line `telemetry error` with a timeout, about 4% of the
+    server spans in December 2026. So the launcher sets
+    `instrumentation.idle_flush` to `1s`: the request that leaves the
+    server idle exports what the server holds before its response ends,
+    which adds one round trip to Datadog's intake to that request. A
+    `WARN` line `telemetry flush did not finish before the response` is a
+    flush that took longer and went on in the background, and
+    `telemetry flush failed` one that failed;
+    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project turns the wait
+    off. On SIGTERM the server flushes its
+    exporters last, after the HTTP server and the database pool have shut
+    down.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
     Datadog shows as `env`.

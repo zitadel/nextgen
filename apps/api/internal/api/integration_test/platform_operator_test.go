@@ -1,15 +1,13 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -272,29 +270,4 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 			assert.Equal(t, tc.status, status, body)
 		})
 	}
-}
-
-// TestPinnedPlatformProjectKeepsItsRelations pins the other side of Console
-// ADR 0004 §1: writing configuration asks for the admin role on the reserved
-// platform project only, the row bootstrap provisions. The harness's platform
-// project is an ordinary project the deployment pins, as a self-hoster's only
-// project is, so an editor of it still adds an origin from the Console.
-func TestPinnedPlatformProjectKeepsItsRelations(t *testing.T) {
-	t.Parallel()
-
-	platform := harness.EnsurePlatformProject(t)
-	require.NotEqual(t, domain.PlatformProjectID, platform.ID, "the harness pins an ordinary project")
-	path := "/projects/" + platform.ID + "/origins"
-
-	editorID := platformUser(t)
-	editor := harness.SeedProjectEditor(t, platform.ID, editorID)
-	pattern := fmt.Sprintf("https://pinned-%d.example.com", time.Now().UnixNano())
-	t.Cleanup(func() {
-		_ = harness.EnsureProjectService(t).RemoveOrigin(context.Background(), platform.ID, pattern)
-		_ = harness.EnsureServiceDB(t).Statements().RevokeAuthzAssignment(context.Background(), platform.ID, editor.ID)
-	})
-
-	status, body := consoleCall(t, platformSessionCookie(t, editorID), http.MethodPost, path,
-		fmt.Sprintf(`{"pattern":%q,"kind":"preview"}`, pattern))
-	assert.Less(t, status, http.StatusBadRequest, body)
 }

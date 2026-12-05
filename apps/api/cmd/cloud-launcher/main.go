@@ -859,7 +859,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
@@ -900,6 +900,13 @@ func prepareServer(extra []string) ([]string, error) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
 				return nil, err
 			}
+			// Vercel pauses an instance once no request is in flight, and
+			// an export it pauses in is lost: the request that leaves the
+			// server idle waits for the export, up to a second, before its
+			// response ends. Telemetry is not worth more than that.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
+				return nil, err
+			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
@@ -914,6 +921,18 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+		}
+	}
+	// An error line carries the stack where its error was raised, so the
+	// backend groups errors by code location and links each frame to the
+	// commit on GitHub (Datadog's Error Tracking and source code
+	// integration). On Vercel the log drain carries the lines whatever the
+	// server exports, so this holds without an exporter too. Only Error lines
+	// print it, a 5xx or a panic; the capture is one debug.Stack() per
+	// constructed error (ADR 030).
+	if deployed(r.env) {
+		if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
+			return nil, err
 		}
 	}
 	return append(args, extra...), nil

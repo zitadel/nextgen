@@ -63,6 +63,7 @@ type operation struct {
 	// purpose (ADR 094 §5, ADR 095 §5).
 	asksWhereItCan bool
 	returnsSecret  bool
+	takesSecret    bool
 	appPlane       bool
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
@@ -163,6 +164,7 @@ type documentOperation struct {
 	Unasked       bool                        `json:"x-zitadel-unasked"`
 	Asks          bool                        `json:"x-zitadel-asks"`
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
+	TakesSecret   bool                        `json:"x-zitadel-takes-secret"`
 	Self          bool                        `json:"x-zitadel-self"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
@@ -251,6 +253,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		unasked:        declared.Unasked,
 		asksWhereItCan: declared.Asks,
 		returnsSecret:  declared.ReturnsSecret,
+		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
 		self:           declared.Self,
 		tags:           declared.Tags,

@@ -18391,6 +18391,84 @@ func (c *MockProjectServiceCreateInRegionCall) DoAndReturn(f func(context.Contex
 	return c
 }
 
+// CreateOwned mocks base method.
+func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID)
+	ret0, _ := ret[0].(*domain.Project)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateOwned indicates an expected call of CreateOwned.
+func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID any) *MockProjectServiceCreateOwnedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID)
+	return &MockProjectServiceCreateOwnedCall{Call: call}
+}
+
+// MockProjectServiceCreateOwnedCall wrap *gomock.Call
+type MockProjectServiceCreateOwnedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceCreateOwnedCall) Return(arg0 *domain.Project, arg1 error) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CreateOwnedInRegion mocks base method.
+func (m *MockProjectService) CreateOwnedInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (*domain.Project, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateOwnedInRegion", ctx, name, origins, seedDefaults, homeRegion, platformProjectID, userID)
+	ret0, _ := ret[0].(*domain.Project)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateOwnedInRegion indicates an expected call of CreateOwnedInRegion.
+func (mr *MockProjectServiceMockRecorder) CreateOwnedInRegion(ctx, name, origins, seedDefaults, homeRegion, platformProjectID, userID any) *MockProjectServiceCreateOwnedInRegionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwnedInRegion", reflect.TypeOf((*MockProjectService)(nil).CreateOwnedInRegion), ctx, name, origins, seedDefaults, homeRegion, platformProjectID, userID)
+	return &MockProjectServiceCreateOwnedInRegionCall{Call: call}
+}
+
+// MockProjectServiceCreateOwnedInRegionCall wrap *gomock.Call
+type MockProjectServiceCreateOwnedInRegionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceCreateOwnedInRegionCall) Return(arg0 *domain.Project, arg1 error) *MockProjectServiceCreateOwnedInRegionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceCreateOwnedInRegionCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedInRegionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceCreateOwnedInRegionCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedInRegionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateWithID mocks base method.
 func (m *MockProjectService) CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
 	m.ctrl.T.Helper()

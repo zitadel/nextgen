@@ -47,3 +47,9 @@ properties:
       such as `EU` or `United States`: the group of regions that holds every
       copy of it. Absent on a database without such groups.
     example: EU
+  team_id:
+    $ref: ../../components/schemas/team-id.yaml
+    description: |
+      The team that owns the project: the personal team of the person whose
+      token created it. Absent when the request carried no credential, since
+      such a project has no owning team until it is claimed.

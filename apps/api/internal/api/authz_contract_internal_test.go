@@ -382,6 +382,8 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
+	// operator answers CheckPlatformOperator.
+	operator bool
 
 	mu           sync.Mutex
 	checks       []domain.AuthzCheckParams
@@ -412,7 +414,7 @@ func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params do
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)
-	return false, nil
+	return s.operator, nil
 }
 
 func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
@@ -981,6 +983,9 @@ type specOperation struct {
 	schemes map[string]bool
 	// scopes are the scopes its oauth2 requirement names.
 	scopes []string
+	// anonymous says one of its requirements is empty: it also takes a
+	// request that carries no credential.
+	anonymous bool
 	// readOnly says the operation changes nothing: a GET, or a POST the spec
 	// marks x-zitadel-read-only.
 	readOnly bool
@@ -1023,7 +1028,9 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			}
 			schemes := map[string]bool{}
 			var scopes []string
+			anonymous := false
 			for _, requirement := range op.Security {
+				anonymous = anonymous || len(requirement) == 0
 				for scheme, named := range requirement {
 					schemes[scheme] = true
 					if scheme == "oauth2" {
@@ -1032,7 +1039,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				}
 			}
 			ops[name] = specOperation{
-				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes, anonymous: anonymous,
 				readOnly: method == "get" || op.ReadOnly,
 				self:     op.Self,
 			}

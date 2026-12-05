@@ -82,9 +82,7 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  */
 export const Route = createFileRoute("/_authed/projects/")({
   // First in the account sidebar; no `scope`, since it is above every project.
-  staticData: {
-    nav: { label: "Projects", view: "account", order: 1, icon: Boxes },
-  },
+  staticData: { view: "list", nav: { label: "Projects", view: "account", order: 1, icon: Boxes } },
   // `next` is sanitized like the login screen's: only a router-relative path
   // is followed. The search lives in the URL like a filter tab, so a searched
   // list survives a reload.

@@ -15,18 +15,18 @@ const (
 // PlatformProjectID is the well-known id of the deployment's platform project.
 // The server owns it: bootstrap (platform.bootstrap_project) creates this row
 // and pins default-project resolution to it while the flag is set. Without
-// that pin (or an explicit platform.project_id) the resolution heuristic
+// the flag (or platform.project_id naming it) the resolution heuristic
 // skips this row — it is infrastructure, never the deployment's own product
 // project. Readable body per ADR 047 §3.3; operators never author it.
 var PlatformProjectID = PrefixProject.IDPrefix("platform") // "proj_platform"
 
 // ReservedPlatformProjectID is the deployment's reserved platform project
-// (Console ADR 0004 §2, D42), given the project the deployment treats as its
-// platform project: that project when it is the built-in row, else "". Only
-// the bootstrap provisioner writes that row (POST /projects never mints its
-// id), so its id is the persisted marker. A platform.project_id pin naming an
-// ordinary project is not reserved: it is a self-hoster's own project, which
-// the console keeps showing as one.
+// (Console ADR 0004 §2, D42), given a project the Console signs in to: that
+// project when it is the built-in row, else "", as for the first-created
+// project a deployment without a platform project signs in to. Only the
+// bootstrap provisioner writes that row (POST /projects never mints its id),
+// so its id is the persisted marker. platform.project_id names no other
+// project.
 func ReservedPlatformProjectID(platformProjectID string) string {
 	if platformProjectID == PlatformProjectID {
 		return platformProjectID

@@ -70,12 +70,13 @@ func TestTheCloudSendsTheConsolesPolicies(t *testing.T) {
 // (https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy),
 // so reviewers can comment on the console's pages. A directive the policy
 // lacks starts from the console's own origin, as default-src would.
+// connect-src adds to the policy's own, which already names that origin.
 var vercelToolbar = []struct{ directive, sources string }{
 	{"script-src", "https://vercel.live"},
 	{"style-src", "https://vercel.live"},
 	{"img-src", "blob:"},
 	{"font-src", "'self' https://vercel.live https://assets.vercel.com"},
-	{"connect-src", "'self' https://vercel.live wss://ws-us3.pusher.com"},
+	{"connect-src", "https://vercel.live wss://ws-us3.pusher.com"},
 	{"frame-src", "https://vercel.live"},
 }
 

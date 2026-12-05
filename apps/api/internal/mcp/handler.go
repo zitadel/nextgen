@@ -659,6 +659,7 @@ const (
 	// where the client can ask, and sent where it cannot.
 	confirmationWhereItCanNote = "Where this client can ask its user, the user is asked to confirm before it is sent."
 	secretNote                 = "The answer holds a credential, a secret or a link that gives access: pass it to the user, or store it where they keep secrets, and write it nowhere else."
+	takesSecretNote            = "The request body holds a secret, such as a password or a secret variable's value: take it from the user or from where they keep secrets, and write it nowhere else. A question before the call does not show it."
 )
 
 // tool is an operation as a client lists it: named by its operationId, with
@@ -690,6 +691,9 @@ func tool(op operation, schema map[string]any) *sdk.Tool {
 	}
 	if op.returnsSecret {
 		description += " " + secretNote
+	}
+	if op.takesSecret {
+		description += " " + takesSecretNote
 	}
 	annotations := &sdk.ToolAnnotations{Title: op.summary, ReadOnlyHint: op.readOnly}
 	if op.readOnly {
@@ -1110,6 +1114,10 @@ func cannotAskNote(version string) string {
 		spokenRevision(version), multiRoundTripVersion)
 }
 
+// hiddenSecretBody stands in a question for the body of an operation that
+// takes a secret.
+const hiddenSecretBody = "(not shown: it holds a secret)"
+
 // maxShownArguments bounds the arguments a question shows, in bytes.
 const maxShownArguments = 600
 
@@ -1120,7 +1128,7 @@ const maxShownArguments = 600
 // (a control or bidirectional character cannot rearrange the question) and
 // cut at [maxShownArguments].
 func question(op operation, inner *http.Request, arguments json.RawMessage) string {
-	shown := shownArguments(arguments)
+	shown := shownArguments(arguments, op.takesSecret)
 	if shown == "" {
 		return fmt.Sprintf("Call %s (%s %s) on %s? %s", op.id, op.method, inner.URL.EscapedPath(), inner.Host, op.does())
 	}
@@ -1128,11 +1136,16 @@ func question(op operation, inner *http.Request, arguments json.RawMessage) stri
 }
 
 // shownArguments is arguments as a question shows them, empty when the call
-// has none.
-func shownArguments(arguments json.RawMessage) string {
+// has none. The body of an operation that takes a secret is not shown: the
+// question passes through the client, and the secret would sit in its
+// transcript.
+func shownArguments(arguments json.RawMessage, takesSecret bool) string {
 	var canonical map[string]any
 	if decodeArguments(arguments, &canonical) != nil {
 		return ""
+	}
+	if _, ok := canonical[bodyArgument]; ok && takesSecret {
+		canonical[bodyArgument] = hiddenSecretBody
 	}
 	// fields only cuts the answer, and says nothing of what the call does:
 	// shown, a long one would push the arguments that do out of the cut.

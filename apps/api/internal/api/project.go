@@ -13,14 +13,29 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
+// CreateProject creates a project for whoever asks. A person's token, the one
+// credential the security handler lets through here, makes it theirs: their
+// personal team owns it from the start (ADR 094 §5). With no credential it is
+// the cloud sign-up's project, unowned until it is claimed.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
-	project, err := h.projectService.CreateInRegion(ctx, req.Name, apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true), req.HomeRegion.Or(""))
+	origins, seedDefaults, home := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true), req.HomeRegion.Or("")
+	var (
+		project *domain.Project
+		err     error
+	)
+	if person, ok := projectCreator(ctx); ok {
+		project, err = h.projectService.CreateOwnedInRegion(ctx, req.Name, origins, seedDefaults, home, h.platformProjectID, person)
+	} else {
+		project, err = h.projectService.CreateInRegion(ctx, req.Name, origins, seedDefaults, home)
+	}
 	if err != nil {
 		return nil, err
 	}
-	// POST /projects is unauthenticated; Path A needs the new project_id on
-	// the actor slot so request.api is tenant-scoped after create.
-	audit.BindPublicRequest(ctx, project.ID, "", "")
+	if project.OwningTeamID == "" {
+		// The anonymous create; Path A needs the new project_id on the actor
+		// slot so request.api is tenant-scoped after create.
+		audit.BindPublicRequest(ctx, project.ID, "", "")
+	}
 
 	projectSecret, err := h.tokenService.GenerateJWE(ctx, project.Token())
 	if err != nil {
@@ -40,7 +55,26 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		CreatedAt:     project.CreatedAt,
 		HomeRegion:    homeRegion(project.ID),
 		Residency:     residency(project.ID),
+		TeamID:        optTeamID(project.OwningTeamID),
 	}, nil
+}
+
+// projectCreator is the person a request to create a project is made for: the
+// principal of a person's token. It is false for a request that carried no
+// credential, which is the only other kind createProject takes.
+func projectCreator(ctx context.Context) (string, bool) {
+	scope, ok := GetScopeContext(ctx)
+	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser || scope.PrincipalID == "" {
+		return "", false
+	}
+	return scope.PrincipalID, true
+}
+
+func optTeamID(teamID string) api.OptTeamID {
+	if teamID == "" {
+		return api.OptTeamID{}
+	}
+	return api.NewOptTeamID(api.TeamID(teamID))
 }
 
 func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (api.GetProjectRes, error) {

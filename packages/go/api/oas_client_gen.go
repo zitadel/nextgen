@@ -38,8 +38,10 @@ type Invoker interface {
 	// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 	// their own invitation. Every unknown or finished token answers the same opaque `404`.
 	//
-	// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-	// that scheme's CSRF rules.
+	// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+	// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+	// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+	// person and is never taken.
 	//
 	// POST /invitations/accept
 	AcceptInvitation(ctx context.Context, request *InvitationTokenRequest) (AcceptInvitationRes, error)
@@ -403,12 +405,21 @@ type Invoker interface {
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
 	// returns.
 	//
-	// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-	// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
-	// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-	// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-	// to `false` and uploads its own from `.zitadel/`.
+	// With a person's token, an access token issued for them or one of their personal access tokens, the
+	// project is owned from the start by the person's personal team in the platform project, as a claim
+	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+	// without an active personal team is refused, with `claim.no_personal_team` or
+	// `claim.personal_team_not_active`.
+	//
+	// Without a credential, the project has no owning team until someone claims it; see
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+	// credential here: a secret names no person whose team could own the project.
+	//
+	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+	// from `.zitadel/`.
 	//
 	// POST /projects
 	CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error)
@@ -1502,9 +1513,10 @@ type Invoker interface {
 	// with access can neither accept nor decline the invitation.
 	//
 	// Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-	// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-	// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-	// still do).
+	// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+	// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+	// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+	// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 	//
 	// POST /invitations/lookup
 	LookupInvitation(ctx context.Context, request *InvitationTokenRequest) (LookupInvitationRes, error)
@@ -1743,8 +1755,10 @@ type Invoker interface {
 	// Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 	// administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 	// invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-	// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
+	// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+	// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+	// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+	// way. A project secret names no person and is never taken.
 	//
 	// POST /invitations/reject
 	RejectInvitation(ctx context.Context, request *InvitationTokenRequest) (RejectInvitationRes, error)
@@ -2056,6 +2070,9 @@ type Invoker interface {
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
 	//
+	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+	// scope, which no other operation takes.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /users/{user_id}/password
@@ -2152,6 +2169,9 @@ type Invoker interface {
 	// the user's schema before commit. Concurrent writes are last-write-wins.
 	//
 	// With `project_id`, the user is updated only when the session belongs to that project.
+	//
+	// A token issued for the person, or one of their personal access tokens, updates them as their session
+	// does, with the `user.write` scope.
 	//
 	// PATCH /users/me
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
@@ -2281,8 +2301,10 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 // claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 // their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
-// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-// that scheme's CSRF rules.
+// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+// person and is never taken.
 //
 // POST /invitations/accept
 func (c *Client) AcceptInvitation(ctx context.Context, request *InvitationTokenRequest) (AcceptInvitationRes, error) {
@@ -2353,10 +2375,21 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, AcceptInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, AcceptInvitationOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -2368,6 +2401,7 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -4606,12 +4640,21 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 // Creates a project and returns its project secret and preview secret, which no other endpoint
 // returns.
 //
-// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+// A project is the top-level boundary that holds users, sessions and configuration.
 //
-// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-// to `false` and uploads its own from `.zitadel/`.
+// With a person's token, an access token issued for them or one of their personal access tokens, the
+// project is owned from the start by the person's personal team in the platform project, as a claim
+// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+// without an active personal team is refused, with `claim.no_personal_team` or
+// `claim.personal_team_not_active`.
+//
+// Without a credential, the project has no owning team until someone claims it; see
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
+//
+// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+// from `.zitadel/`.
 //
 // POST /projects
 func (c *Client) CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error) {
@@ -4676,6 +4719,40 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 	}
 	if err := encodeCreateProjectRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateProjectOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{},
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -17579,9 +17656,10 @@ func (c *Client) sendListVariables(ctx context.Context, params ListVariablesPara
 // with access can neither accept nor decline the invitation.
 //
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-// still do).
+// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
 func (c *Client) LookupInvitation(ctx context.Context, request *InvitationTokenRequest) (LookupInvitationRes, error) {
@@ -17652,10 +17730,21 @@ func (c *Client) sendLookupInvitation(ctx context.Context, request *InvitationTo
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, LookupInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, LookupInvitationOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -17667,6 +17756,7 @@ func (c *Client) sendLookupInvitation(ctx context.Context, request *InvitationTo
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -19820,8 +19910,10 @@ func (c *Client) sendQueryUsers(ctx context.Context, request *QueryUsersRequest,
 // Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 // administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
+// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+// way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (c *Client) RejectInvitation(ctx context.Context, request *InvitationTokenRequest) (RejectInvitationRes, error) {
@@ -19892,10 +19984,21 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RejectInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, RejectInvitationOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -19907,6 +20010,7 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -22005,6 +22109,9 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
+// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+// scope, which no other operation takes.
+//
 // PUT /users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -22530,6 +22637,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 //
 // With `project_id`, the user is updated only when the session belongs to that project.
 //
+// A token issued for the person, or one of their personal access tokens, updates them as their session
+// does, with the `user.write` scope.
+//
 // PATCH /users/me
 func (c *Client) UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error) {
 	res, err := c.sendUpdateMyUser(ctx, request, params)
@@ -22623,10 +22733,21 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UpdateMyUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, UpdateMyUserOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -22638,6 +22759,7 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {

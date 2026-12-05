@@ -918,6 +918,21 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
 }
 
+// The body of an operation that takes a secret is not shown: the question
+// passes through the client, and a password would sit in its transcript.
+func TestQuestionHidesASecretBody(t *testing.T) {
+	t.Parallel()
+	op := operation{id: "setUserPassword", method: http.MethodPut, takesSecret: true}
+	inner := httptest.NewRequest(http.MethodPut, apiPrefix+"/users/user_1/password", nil)
+	asked := question(op, inner, json.RawMessage(`{"user_id":"user_1","body":{"password":"correct horse"}}`))
+	assert.NotContains(t, asked, "correct horse")
+	assert.Contains(t, asked, `"user_id":"user_1"`)
+	assert.Contains(t, asked, hiddenSecretBody)
+
+	op.takesSecret = false
+	assert.Contains(t, question(op, inner, json.RawMessage(`{"body":{"note":"shown"}}`)), "shown")
+}
+
 // A number is shown, and bound to its question, as it was written: read as a
 // float, an integer past 2^53 would be another number than the API receives.
 func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {

@@ -110,13 +110,13 @@ var (
 		"POST": "Authorization,Content-Type",
 	}
 	rn1AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
+		"POST": "Authorization,Content-Type",
 	}
 	rn118AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
+		"POST": "Authorization,Content-Type",
 	}
 	rn128AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
+		"POST": "Authorization,Content-Type",
 	}
 	rn8AllowedHeaders = map[string]string{
 		"DELETE": "Authorization",
@@ -142,7 +142,7 @@ var (
 		"GET": "Authorization",
 	}
 	rn26AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
+		"POST": "Authorization,Content-Type",
 	}
 	rn124AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
@@ -233,7 +233,7 @@ var (
 	}
 	rn73AllowedHeaders = map[string]string{
 		"GET":   "Authorization",
-		"PATCH": "Content-Type",
+		"PATCH": "Authorization,Content-Type",
 	}
 	rn99AllowedHeaders = map[string]string{
 		"GET": "Authorization",
@@ -4850,7 +4850,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "POST":
 									r.name = RejectInvitationOperation
-									r.summary = "Decline an invitation"
+									r.summary = "Reject an invitation"
 									r.operationID = "rejectInvitation"
 									r.operationGroup = ""
 									r.pathPattern = "/invitations/reject"

@@ -662,6 +662,7 @@
       "delete": {
         "operationId": "revokeUserConsents",
         "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
         "summary": "Revoke all of a user's consents",
         "description": "Disconnects every app of a user at once, as `revokeMyConsents`\n(`DELETE /users/me/consents`) does for the signed-in user: revokes all of\nthe user's consents and ends every refresh token any client holds for\nthem, including the project's own clients that never asked for consent,\nand every authorization code not redeemed yet.\n\nA refresh token outlives the session it was issued in, for up to 30 days\nwithout use and 90 days in all, so this is how an administrator stops an\nagent or app connected to an account they fear is compromised, without\ndeactivating the user or setting their password. An access token issued\nwith a refresh token is refused from its next call; one issued without\nstays valid until it expires, within minutes. The user's sessions and\npersonal access tokens are not touched.\n\nOne `auth.token.revoked` event records every call, with `reason`\n`admin_revoked` and the `count` of refresh tokens that ended, absent\nwhen none did (consents and unredeemed codes may still have been\ndeleted).\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nwhoever may set the user's password (`setUserPassword`). An admin of the\nuser's project; for a user of the deployment's platform project the\ncaller must also hold, on every other project, at least each role the\nuser holds there, and be a platform operator when the user is one, or\nanswers `403 user.permission_denied` with `details.details.reason`\n`target_holds_more`. On the reserved platform project only an operator\nmay call it for another user (reason `operators_only`).\n",
         "tags": [
@@ -1217,8 +1218,9 @@
       "put": {
         "operationId": "setUserPassword",
         "x-zitadel-destructive": true,
+        "x-zitadel-takes-secret": true,
         "summary": "Set a user's password",
-        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
+        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n",
         "tags": [
           "Users"
         ],
@@ -1241,7 +1243,7 @@
         "security": [
           {
             "oauth2": [
-              "user.write"
+              "user.set_password"
             ]
           }
         ],
@@ -1481,7 +1483,7 @@
         "operationId": "updateMyUser",
         "x-zitadel-self": true,
         "summary": "Update my user information",
-        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n",
+        "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n\nA token issued for the person, or one of their personal access tokens,\nupdates them as their session does, with the `user.write` scope.\n",
         "tags": [
           "Users"
         ],
@@ -1491,6 +1493,11 @@
           }
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -3247,11 +3254,18 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration. It has no owning team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).\n\nThe request needs no credential and is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
-        "security": [],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3294,6 +3308,7 @@
         "operationId": "queryProjects",
         "x-zitadel-cli": "project list",
         "x-zitadel-read-only": true,
+        "x-zitadel-secret-only": true,
         "summary": "Query projects",
         "description": "Returns the project the project secret belongs to, as a page of at most one\nproject.\n\nA credential is scoped to one project today, so the filters and sorting\napply to that project alone. A signed-in person lists the projects they can\nact on with `GET /users/me/projects`.\n",
         "tags": [
@@ -3625,6 +3640,7 @@
       "post": {
         "operationId": "createProjectClaim",
         "x-zitadel-returns-secret": true,
+        "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
         "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
         "tags": [
@@ -3702,6 +3718,7 @@
     "/projects/{project_id}/claim/status": {
       "get": {
         "operationId": "getProjectClaimStatus",
+        "x-zitadel-secret-only": true,
         "summary": "Get the status of a project claim",
         "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\n`zitadel claim` polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
         "tags": [
@@ -10647,13 +10664,19 @@
     "/invitations/lookup": {
       "post": {
         "operationId": "lookupInvitation",
+        "x-zitadel-self": true,
         "x-zitadel-read-only": true,
         "summary": "Look up an invitation by token",
-        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate with a\nplatform-project user session cookie (`sessionCookie`). Lookup is a read:\nsame-origin cookie requests need no `X-Zitadel-CSRF` token (accept and\nreject still do).\n",
+        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate as a\nplatform-project user: with their session cookie (`sessionCookie`), or\nwith a token issued for them or one of their personal access tokens, with\nthe `grant.read` scope. A project secret names no person and is never\ntaken. Lookup is a read: same-origin cookie requests need no\n`X-Zitadel-CSRF` token (accept and reject still do).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10718,12 +10741,18 @@
     "/invitations/accept": {
       "post": {
         "operationId": "acceptInvitation",
+        "x-zitadel-self": true,
         "summary": "Accept an invitation",
-        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, since acceptance ends in a grant. A project secret\nnames no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -10808,12 +10837,18 @@
     "/invitations/reject": {
       "post": {
         "operationId": "rejectInvitation",
-        "summary": "Decline an invitation",
-        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate with a platform-project user session cookie (`sessionCookie`).\nCookie requests follow that scheme's CSRF rules.\n",
+        "x-zitadel-self": true,
+        "summary": "Reject an invitation",
+        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, the scope of answering an invitation either way. A\nproject secret names no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
+          {
+            "oauth2": [
+              "grant.create"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -11421,6 +11456,7 @@
       "patch": {
         "operationId": "setVariables",
         "x-zitadel-cli": "variable set",
+        "x-zitadel-takes-secret": true,
         "summary": "Set a project's variables",
         "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. Existing\ndeployments keep the values they froze.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
         "tags": [
@@ -14178,6 +14214,7 @@
               "user.write": "Permission to create and manage users",
               "user.read": "Permission to read users",
               "user.delete": "Permission to delete users",
+              "user.set_password": "Permission to set users' passwords",
               "team.read": "Permission to read teams",
               "team.write": "Permission to create and manage teams",
               "team.delete": "Permission to delete teams",
@@ -14242,6 +14279,7 @@
               "user.read": "Permission to read users",
               "user.write": "Permission to create and manage users",
               "user.delete": "Permission to delete users",
+              "user.set_password": "Permission to set users' passwords",
               "team.read": "Permission to read teams",
               "team.write": "Permission to create and manage teams",
               "team.delete": "Permission to delete teams",
@@ -19141,6 +19179,26 @@
           }
         }
       },
+      "claim-no_personal_team": {
+        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.no_personal_team"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sch-invalid_request": {
         "description": "Invalid request\n\nError code: sch.invalid_request\n",
         "allOf": [
@@ -19213,6 +19271,26 @@
               "code": {
                 "type": "string",
                 "const": "origin.primary_not_exact"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "claim-personal_team_not_active": {
+        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.personal_team_not_active"
               }
             },
             "required": [
@@ -19309,6 +19387,10 @@
             "type": "string",
             "description": "The residency the project's data stays in, as a customer picks it,\nsuch as `EU` or `United States`: the group of regions that holds every\ncopy of it. Absent on a database without such groups.\n",
             "example": "EU"
+          },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
           }
         }
       },
@@ -19876,46 +19958,6 @@
             "$ref": "#/components/schemas/challenge-id"
           }
         }
-      },
-      "claim-no_personal_team": {
-        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.no_personal_team"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "claim-personal_team_not_active": {
-        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.personal_team_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "complete-claim-response": {
         "type": "object",
@@ -30251,6 +30293,13 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "claim-no_personal_team": {
+        "summary": "claim.no_personal_team",
+        "value": {
+          "code": "claim.no_personal_team",
+          "message": "The user has no active personal team in the platform project."
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
@@ -30277,6 +30326,13 @@
         "value": {
           "code": "origin.primary_not_exact",
           "message": "a primary origin is an exact URL, no wildcard"
+        }
+      },
+      "claim-personal_team_not_active": {
+        "summary": "claim.personal_team_not_active",
+        "value": {
+          "code": "claim.personal_team_not_active",
+          "message": "The user's personal team in the platform project is not active."
         }
       },
       "proj-name_invalid": {
@@ -30340,20 +30396,6 @@
         "value": {
           "code": "proj.claim_expired",
           "message": "the claim challenge has expired"
-        }
-      },
-      "claim-no_personal_team": {
-        "summary": "claim.no_personal_team",
-        "value": {
-          "code": "claim.no_personal_team",
-          "message": "The user has no active personal team in the platform project."
-        }
-      },
-      "claim-personal_team_not_active": {
-        "summary": "claim.personal_team_not_active",
-        "value": {
-          "code": "claim.personal_team_not_active",
-          "message": "The user's personal team in the platform project is not active."
         }
       },
       "origin-not_found": {
@@ -32097,6 +32139,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32163,6 +32208,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32188,6 +32234,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -32413,6 +32462,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32450,6 +32502,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32467,6 +32520,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35039,6 +35095,15 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-no_personal_team"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -35072,6 +35137,9 @@
                   "$ref": "#/components/schemas/origin-primary_not_exact"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-personal_team_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
@@ -35090,6 +35158,9 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -35101,6 +35172,7 @@
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.kind_conflict": "#/components/schemas/origin-kind_conflict",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
+                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.region_unknown": "#/components/schemas/proj-region_unknown",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -35110,6 +35182,15 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.no_personal_team": {
+                "$ref": "#/components/examples/claim-no_personal_team"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -35142,6 +35223,9 @@
               },
               "origin.primary_not_exact": {
                 "$ref": "#/components/examples/origin-primary_not_exact"
+              },
+              "claim.personal_team_not_active": {
+                "$ref": "#/components/examples/claim-personal_team_not_active"
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
@@ -36070,6 +36154,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36094,6 +36181,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.permission_denied": "#/components/schemas/dep-permission_denied",
@@ -36105,6 +36193,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36137,6 +36228,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36167,6 +36261,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.permission_denied": "#/components/schemas/dep-permission_denied",
@@ -36180,6 +36275,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36327,6 +36425,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36354,6 +36455,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -36366,6 +36468,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36552,6 +36657,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36576,6 +36684,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -36587,6 +36696,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36619,6 +36731,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36646,6 +36761,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -36658,6 +36774,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36982,6 +37101,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37033,6 +37155,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -37053,6 +37176,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37288,6 +37414,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37327,6 +37456,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
@@ -37343,6 +37473,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37749,6 +37882,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37782,6 +37918,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -37796,6 +37933,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38340,6 +38480,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -38373,6 +38516,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "brnd.invalid": "#/components/schemas/brnd-invalid",
                   "brnd.missing_project_id": "#/components/schemas/brnd-missing_project_id",
@@ -38387,6 +38531,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38576,6 +38723,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -38612,6 +38762,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "idp.field_immutable": "#/components/schemas/idp-field_immutable",
@@ -38627,6 +38778,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38826,6 +38980,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -38850,6 +39007,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
@@ -38861,6 +39019,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38991,6 +39152,9 @@
                   "$ref": "#/components/schemas/app-revision_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39020,6 +39184,7 @@
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -39053,6 +39218,9 @@
               },
               "app.revision_conflict": {
                 "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -39253,6 +39421,9 @@
                   "$ref": "#/components/schemas/app-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39279,6 +39450,7 @@
                   "app.invalid": "#/components/schemas/app-invalid",
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -39303,6 +39475,9 @@
               },
               "app.permission_denied": {
                 "$ref": "#/components/examples/app-permission_denied"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -39481,6 +39656,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39514,6 +39692,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -39528,6 +39707,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -39956,6 +40138,9 @@
                   "$ref": "#/components/schemas/app-registered"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39999,6 +40184,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "app.registered": "#/components/schemas/app-registered",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -40018,6 +40204,9 @@
             "examples": {
               "app.registered": {
                 "$ref": "#/components/examples/app-registered"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -40079,6 +40268,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -40160,6 +40352,7 @@
                   "app.invalid": "#/components/schemas/app-invalid",
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
@@ -40199,6 +40392,9 @@
               },
               "app.revision_conflict": {
                 "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41067,6 +41263,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41089,6 +41288,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -41101,6 +41301,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41132,6 +41335,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -41174,6 +41380,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41192,6 +41399,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41243,6 +41453,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41274,6 +41487,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41289,6 +41503,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -41726,6 +41943,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41780,6 +42000,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -41801,6 +42022,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -41937,6 +42161,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -41964,6 +42191,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -41976,6 +42204,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -42482,6 +42713,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -42512,6 +42746,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.permission_denied": "#/components/schemas/dep-permission_denied",
@@ -42525,6 +42760,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },

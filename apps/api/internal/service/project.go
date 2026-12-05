@@ -44,6 +44,18 @@ type ProjectService interface {
 	// Create when the id is taken.
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
+	// CreateOwned is Create for a person (ADR 094 §5, ADR 054 §7): the
+	// project is owned from the start by the personal team userID has in
+	// platformProjectID, attached as a claim attaches it and in the same
+	// transaction, so no project of theirs is ever unowned. The returned
+	// project's OwningTeamID names that team.
+	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
+	// when the person has no active personal team there, and creates nothing.
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+	// CreateOwnedInRegion is CreateOwned with the project's home region, as
+	// CreateInRegion takes it.
+	CreateOwnedInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (*domain.Project, error)
+
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
 	Get(ctx context.Context, id string, opts ProjectQueryOptions) (*domain.Project, error)
@@ -141,6 +153,16 @@ func (s *projectService) CreateInRegion(ctx context.Context, name string, origin
 }
 
 func (s *projectService) createInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error) {
+	project, err := s.newProject(name, origins, homeRegion)
+	if err != nil {
+		return nil, err
+	}
+	return s.create(ctx, project, seedDefaults, nil)
+}
+
+// newProject builds a project to create, its origins and home region
+// checked; an empty homeRegion is the database's primary region.
+func (s *projectService) newProject(name string, origins []domain.Origin, homeRegion string) (*domain.Project, error) {
 	project, err := domain.NewProject(name, origins)
 	if err != nil {
 		return nil, err
@@ -154,7 +176,50 @@ func (s *projectService) createInRegion(ctx context.Context, name string, origin
 		}
 	}
 	project.HomeRegion = homeRegion
-	return s.create(ctx, project, seedDefaults)
+	return project, nil
+}
+
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
+	defer end(&err)
+
+	return s.createOwned(ctx, name, origins, seedDefaults, "", platformProjectID, userID)
+}
+
+func (s *projectService) CreateOwnedInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateOwnedInRegion")
+	defer end(&err)
+
+	return s.createOwned(ctx, name, origins, seedDefaults, homeRegion, platformProjectID, userID)
+}
+
+func (s *projectService) createOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (*domain.Project, error) {
+	project, err := s.newProject(name, origins, homeRegion)
+	if err != nil {
+		return nil, err
+	}
+	// Without a platform project nobody has a personal team to own it.
+	if platformProjectID == "" || userID == "" {
+		return nil, domain.ErrClaimNoPersonalTeam()
+	}
+	return s.create(ctx, project, seedDefaults, func(ctx context.Context, stmts AllStatements, project *domain.Project) error {
+		team, err := stmts.GetPersonalTeamForUser(ctx, platformProjectID, userID)
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return personalTeamRefusal(ctx, stmts, platformProjectID, userID)
+			}
+			return err
+		}
+		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
+		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
+		}
+		if err := emitAuthzGranted(ctx, stmts, asgn); err != nil {
+			return err
+		}
+		project.OwningTeamID = team.ID
+		return nil
+	})
 }
 
 // CreateWithID creates a project under a caller-supplied id rather than a
@@ -174,10 +239,14 @@ func (s *projectService) CreateWithID(ctx context.Context, id, name string, orig
 		return nil, err
 	}
 	project.ID = id
-	return s.create(ctx, project, seedDefaults)
+	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool) (_ *domain.Project, err error) {
+// create stores a new project with its keys, the project secret's assignment
+// and, unless seedDefaults is false, the default schema and flows, in one
+// transaction. own, when set, runs in that transaction after the project
+// exists and attaches it to its owner; its error rolls the project back.
+func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool, own func(context.Context, AllStatements, *domain.Project) error) (_ *domain.Project, err error) {
 	masterKey, err := s.keyService.GetMasterKeyCrypter(ctx)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to get master key")
@@ -219,6 +288,11 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		}
 		if err := emitAuthzGranted(ctx, tx.Statements(), asgn); err != nil {
 			return err
+		}
+		if own != nil {
+			if err := own(ctx, tx.Statements(), project); err != nil {
+				return err
+			}
 		}
 
 		if !seedDefaults {
@@ -362,7 +436,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return nil, domain.ErrProjectNotFound().
-					WithMessage("configured platform.project_id does not exist").
+					WithMessage("the platform project platform.project_id names does not exist").
 					WithDetails(cfgProjectID)
 			}
 			return nil, err

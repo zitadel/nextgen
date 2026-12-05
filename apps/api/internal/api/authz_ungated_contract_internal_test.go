@@ -99,7 +99,10 @@ var selfServiceOperations = []string{
 
 // The classes that keep a reason only.
 const (
-	classPublic          = "public"
+	classPublic = "public"
+	// classPublicOrPerson takes no credential or a person's token, which
+	// decides what the operation does for them (personOrNobodyOperations).
+	classPublicOrPerson  = "public or a person's"
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
 	classOwnCredentials  = "own credentials"
@@ -114,7 +117,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"CreateFlow":            {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"GetFlowStep":           {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"CreateProject":         {classPublic, "anonymous bootstrap; the claim flow attaches an owner"},
+	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person's token makes their personal team the owner at once (ADR 094 §5)"},
 	"GetProjectClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
 
 	"AcceptInvitation":     {classTokenCredential, "the invitation token is the credential"},
@@ -300,13 +303,50 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 	// A person's own personal access tokens are marked too. They are a class
 	// of their own (classOwnCredentials): they name no project, since only the
 	// platform project's people hold one (ADR 095 §5).
+	// So are the answers to an invitation, which name no project either: the
+	// link's token names the invitation (invitationRedeemer).
 	own, takeABearer := slices.Clone(selfServiceOperations), maps.Clone(personOwnOperations)
-	for operation := range personalAccessTokenOperations {
-		own = append(own, string(operation))
-		takeABearer[operation] = true
+	for _, class := range []map[api.OperationName]bool{personalAccessTokenOperations, invitationAnswerOperations} {
+		for operation := range class {
+			own = append(own, string(operation))
+			takeABearer[operation] = true
+		}
 	}
-	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class and a person's own personal access tokens")
+	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class, a person's own personal access tokens and the answers to an invitation")
 	assert.Equal(t, bearer, takeABearer, "a bearer reaches a marked operation only as a person's token")
+}
+
+// An operation classed public or a person's takes a request without a
+// credential and a person's token, and nothing else: a secret is taken as no
+// credential (takesNoSecret), and a person's token reaches it. Every
+// operation the spec lets through without a credential beside a scheme is
+// classed so.
+func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
+	t.Parallel()
+	ops := bundledOperations(t)
+	classed := map[string]bool{}
+	for op, entry := range reasonOnlyOperations {
+		if entry.class != classPublicOrPerson {
+			continue
+		}
+		classed[op] = true
+		spec, ok := ops[op]
+		if !assert.True(t, ok, "%s is not in the spec", op) {
+			continue
+		}
+		assert.True(t, spec.anonymous, "%s %s takes no request without a credential", spec.method, spec.path)
+		assert.Equal(t, map[string]bool{"oauth2": true}, spec.schemes, "%s %s takes a scheme other than a bearer", spec.method, spec.path)
+		assert.True(t, personOrNobodyOperations[api.OperationName(op)], "%s takes a secret as a credential", op)
+		assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s takes no person's token", op)
+	}
+	for op, spec := range ops {
+		if spec.anonymous && len(spec.schemes) > 0 {
+			assert.True(t, classed[op], "%s %s takes no credential or a credential, and is not classed %q", spec.method, spec.path, classPublicOrPerson)
+		}
+	}
+	for op := range personOrNobodyOperations {
+		assert.True(t, classed[string(op)], "%s is a person's or nobody's, and is not classed so", op)
+	}
 }
 
 // TestPublicOperationsAskForNoCredential: an operation classed public has no
