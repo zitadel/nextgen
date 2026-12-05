@@ -1,7 +1,7 @@
 import type { RumEvent } from "@datadog/browser-rum-slim";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const sdk = vi.hoisted(() => ({ init: vi.fn(), startView: vi.fn() }));
+const sdk = vi.hoisted(() => ({ init: vi.fn(), startView: vi.fn(), addError: vi.fn() }));
 vi.mock("@datadog/browser-rum-slim", () => ({ datadogRum: sdk }));
 
 const ORIGIN = "https://preview.zitadel.com";
@@ -23,6 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   sdk.init.mockReset();
   sdk.startView.mockReset();
+  sdk.addError.mockReset();
 });
 
 describe("startDatadogRum", () => {
@@ -109,6 +110,12 @@ describe("withoutIds", () => {
     );
     expect(withoutIds("session 0f9c2b6e-1d3a-4b5c-8e7f-0a1b2c3d4e5f expired")).toBe(
       "session * expired",
+    );
+    expect(withoutIds(`${ORIGIN}/api/v1/variables/SMTP_PASSWORD`)).toBe(
+      `${ORIGIN}/api/v1/variables/*`,
+    );
+    expect(withoutIds("DELETE /api/v1/variables/stripe-key failed")).toBe(
+      "DELETE /api/v1/variables/* failed",
     );
     expect(withoutIds("/console/projects/proj_platform/flow_definitions")).toBe(
       "/console/projects/proj_platform/flow_definitions",
@@ -234,5 +241,56 @@ describe("withoutQueries", () => {
     expect(causesQuoteQueries(quoting)).toBe(true);
     expect(beforeSend(quoting)).toBe(false);
     expect(beforeSend(plain)).toBe(true);
+  });
+
+  it("reports a dropped error again, without its causes, its queries or its ids", async () => {
+    const { rumConfiguration } = await load();
+    const beforeSend = rumConfiguration(SETTINGS, ORIGIN).beforeSend as (e: RumEvent) => boolean;
+    const chained = {
+      type: "error",
+      view: { url: `${ORIGIN}/console` },
+      error: {
+        message: "GET /api/v1/users/user_01JDZ8K3Q7M2X9V4T6B1N5R8PW?x=1 failed",
+        stack: "Error: failed\n    at f (https://x.example/a.js?v=1:1:2)",
+        causes: [{ message: "user_01JDZ8K3Q7M2X9V4T6B1N5R8PW not found" }],
+      },
+    } as unknown as RumEvent;
+
+    expect(beforeSend(chained)).toBe(false);
+    await Promise.resolve();
+
+    expect(sdk.addError).toHaveBeenCalledOnce();
+    const [again, context] = sdk.addError.mock.calls[0] as [Error, object];
+    expect(again.message).toBe("GET /api/v1/users/user_* failed");
+    expect(again.stack).toBe("Error: failed\n    at f (https://x.example/a.js)");
+    expect(context).toEqual({ causes_dropped: true });
+  });
+
+  it("drops the queries of a long task's scripts", async () => {
+    const { withoutQueries } = await load();
+    const task = {
+      type: "long_task",
+      view: { url: `${ORIGIN}/console` },
+      long_task: {
+        scripts: [
+          {
+            source_url: `${ORIGIN}/console/assets/a.js?v=1`,
+            invoker: "https://x.example/b.js?t=2",
+          },
+          {},
+        ],
+      },
+    } as unknown as RumEvent;
+
+    withoutQueries(task);
+
+    expect(task).toMatchObject({
+      long_task: {
+        scripts: [
+          { source_url: `${ORIGIN}/console/assets/a.js`, invoker: "https://x.example/b.js" },
+          {},
+        ],
+      },
+    });
   });
 });
