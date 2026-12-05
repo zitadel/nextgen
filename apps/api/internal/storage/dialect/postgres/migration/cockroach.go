@@ -486,11 +486,7 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 		return
 	}
 	if supers, _ := region.ParseSuper(os.Getenv(region.SuperEnv)); len(supers) > 0 {
-		// With super regions every region of a row's super region holds a
-		// replica it can read, and none outside may: a copy there would
-		// leave the residency, and changing a super region drops such
-		// overrides anyway. Reads from outside are forwarded instead.
-		slog.InfoContext(ctx, "cockroach replica placement: super regions place the replicas")
+		runPlacement(ctx, conn, superFollowerPlacement(regions, supers))
 		return
 	}
 	var each []string
@@ -522,6 +518,10 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 				n, SchemaName, table, replicas, constraints))
 		}
 	}
+	runPlacement(ctx, conn, stmts)
+}
+
+func runPlacement(ctx context.Context, conn *sql.Conn, stmts []string) {
 	for _, stmt := range stmts {
 		start := time.Now()
 		if _, err := conn.ExecContext(ctx, stmt); err != nil {
@@ -530,6 +530,74 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 		}
 		slog.InfoContext(ctx, "cockroach replica placement", "statement", stmt, "duration", time.Since(start))
 	}
+}
+
+// superFollowerPlacement gives each partition of cockroachFollowerReadTables
+// a non-voting replica in every region outside its super region (a decision
+// of 2026-12-05 for the POC): a credential check served in the other
+// residency then reads the token, session and user row from a local copy,
+// about 4 s stale, instead of crossing the ocean. The voters stay where the
+// super region puts them, pinned by voter_constraints, so a write still
+// commits inside the residency; a non-voter never votes and never slows
+// one. The copies are of ids, hashes and status, not of a user's attributes.
+// ALTER SUPER REGION drops these overrides, so they are set on every deploy.
+func superFollowerPlacement(regions []cockroachRegion, supers map[string]string) []string {
+	var names []string
+	superOf := map[string]string{}
+	for _, r := range regions {
+		if _, seen := superOf[r.name]; seen {
+			continue
+		}
+		names = append(names, r.name)
+		superOf[r.name] = supers[r.code]
+	}
+	var stmts []string
+	for _, home := range names {
+		if superOf[home] == "" {
+			continue
+		}
+		var siblings, others []string
+		for _, n := range names {
+			switch {
+			case n == home:
+			case superOf[n] == superOf[home]:
+				siblings = append(siblings, n)
+			default:
+				others = append(others, n)
+			}
+		}
+		if len(others) == 0 {
+			continue
+		}
+		// REGION survival (three or more regions in the super region): five
+		// voters, two at home and the rest spread over the siblings; with
+		// fewer regions, zone survival: three voters at home.
+		voters := map[string]int{home: 3}
+		numVoters := 3
+		if len(siblings) >= 2 {
+			voters, numVoters = map[string]int{home: 2}, 5
+			for i := 0; i < 3; i++ {
+				voters[siblings[i%len(siblings)]]++
+			}
+		}
+		var voterSpec, allSpec []string
+		for _, n := range append([]string{home}, siblings...) {
+			if voters[n] > 0 {
+				voterSpec = append(voterSpec, fmt.Sprintf("+region=%s: %d", n, voters[n]))
+			}
+		}
+		allSpec = append(allSpec, voterSpec...)
+		for _, n := range others {
+			allSpec = append(allSpec, "+region="+n+": 1")
+		}
+		for _, table := range cockroachFollowerReadTables {
+			stmts = append(stmts, fmt.Sprintf(
+				`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, num_voters = %d, voter_constraints = '{%s}', constraints = '{%s}', lease_preferences = '[[+region=%s]]'`,
+				home, SchemaName, table, numVoters+len(others), numVoters,
+				strings.Join(voterSpec, ", "), strings.Join(allSpec, ", "), home))
+		}
+	}
+	return stmts
 }
 
 // globalVotersSpread says whether the GLOBAL tables already have their

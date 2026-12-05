@@ -161,9 +161,9 @@ func (s authzResolverStatements) checkFollowerRead(ctx context.Context, c *state
 // projectID. When the principal is a user homed in another region
 // (CockroachDB POC) and ctx carries a request's memo
 // (domain.PrincipalStatusMemo), the user's status is read once, current, and
-// the checks of the request skip that read: with super regions the row has
-// no replica outside its residency, so every statement would otherwise wait
-// for its home region, once or twice each. Inside a transaction, in the home
+// the checks of the request skip that read: every statement would otherwise
+// read the row in its home region, or its stale copy and then the home
+// region on a deny, once or twice each. Inside a transaction, in the home
 // region, or without a memo, each statement reads the status itself, as
 // before. A failed status read leaves that to the statement too.
 func (s authzResolverStatements) envFor(ctx context.Context, principalType domain.AuthzPrincipalType, projectID, userID string) authz.Env {
@@ -179,8 +179,15 @@ func (s authzResolverStatements) envFor(ctx context.Context, principalType domai
 	if !known {
 		var c statementCompiler
 		authz.WriteUserActive(&c, env, projectID, userID)
-		if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&active); err != nil {
-			return env
+		// The users row has a non-voting copy in every region (zone
+		// override, cockroachFollowerReadTables): an active status from the
+		// copy, at most about 4 s old, is taken; anything else is asked
+		// again current, as the checks do with a deny.
+		err := s.client.QueryRow(ctx, asOfFollowerRead(c.String()), c.args...).Scan(&active)
+		if err != nil || !active {
+			if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&active); err != nil {
+				return env
+			}
 		}
 		memo.Store(projectID, userID, active)
 	}
