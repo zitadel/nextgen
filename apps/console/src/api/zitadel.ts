@@ -3,6 +3,7 @@ import { configureZitadel, getClient } from "@zitadel/api/config";
 
 import { withRegionHeader } from "@/api/region";
 import { SessionCsrf } from "@/auth/csrf";
+import { getConsoleProjectId } from "@/runtime/runtime";
 
 /**
  * Console SDK configuration (Console ADR 0002).
@@ -76,5 +77,5 @@ export const csrf = new SessionCsrf(apiOrigin);
  * request names on a multi-region deployment (`src/api/region.ts`).
  */
 export const api = createZitadelApi(
-  getClient(project).with({ fetch: withRegionHeader(csrf.fetch, apiOrigin) }),
+  getClient(project).with({ fetch: withRegionHeader(csrf.fetch, apiOrigin, getConsoleProjectId) }),
 );

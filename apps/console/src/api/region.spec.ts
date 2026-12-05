@@ -21,9 +21,9 @@ describe("regionOfId", () => {
     expect(regionOfId(`user_${body("J")}`)).toBe("J");
   });
 
-  it("names no region for a character that is not a code, or a short id", () => {
-    expect(regionOfId(`proj_${body("Z")}`)).toBeUndefined();
-    expect(regionOfId("proj_1")).toBeUndefined();
+  it("reads E for a character that is not a code, or an id too short for one, as the schema does", () => {
+    expect(regionOfId(`proj_${body("Z")}`)).toBe("E");
+    expect(regionOfId("proj_platform")).toBe("E");
   });
 });
 
@@ -35,6 +35,10 @@ describe("homeRegionOf", () => {
 
   it("takes the first routed id in the path", () => {
     expect(homeRegionOf(new URL(`/api/v1/projects/proj_${body("K")}/events`, origin))).toBe("K");
+  });
+
+  it("routes the platform project, whose id is too short for a code, to E", () => {
+    expect(homeRegionOf(new URL("/api/v1/sessions/me?project_id=proj_platform", origin))).toBe("E");
   });
 
   it("names none for a request that names no project", () => {
@@ -72,6 +76,18 @@ describe("withRegionHeader", () => {
     expect(sentRegion(next, 0)).toBeNull();
     expect(sentRegion(next, 1)).toBe("N");
     expect(sentHeaders(next, 1).get("Content-Type")).toBe("application/json");
+  });
+
+  it("sends a request that names no project to the region of the session's project", async () => {
+    const next = vi.fn().mockResolvedValue(served("H"));
+    const send = withRegionHeader(next, origin, () => `proj_${body("W")}`);
+    await send(`${origin}/api/v1/users/me`);
+
+    await send(`${origin}/api/v1/users/me`);
+    await send(projectURL);
+
+    expect(sentRegion(next, 1)).toBe("W");
+    expect(sentRegion(next, 2)).toBe("N");
   });
 
   it("names none on a server without regions", async () => {

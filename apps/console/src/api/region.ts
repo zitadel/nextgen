@@ -32,16 +32,19 @@ const CODE_INDEX_FROM_END = 16;
 const ROUTED_ID_PREFIXES = ["proj_", "user_", "sess_", "att_", "flow_", "inv_", "authreq_"];
 const ID_BODY_LENGTH = 26;
 
+/** The code of an id that carries none, as the regional schema reads it (its ELSE). */
+const DEFAULT_REGION = "E";
+
 /**
- * The region code an id carries, or `undefined` when the character where it
- * sits names no region.
+ * The region code an id carries, as the server's `region.OfID` reads it: the
+ * code where it sits, or {@link DEFAULT_REGION} for an id too short to carry
+ * one (`proj_platform`) or a character that names no region.
  *
  * @param id - A project's id, or the id of a row placed in a project.
  */
-export function regionOfId(id: string): string | undefined {
-  if (id.length < CODE_INDEX_FROM_END) return undefined;
-  const code = id.charAt(id.length - CODE_INDEX_FROM_END);
-  return REGION_CODES.has(code) ? code : undefined;
+export function regionOfId(id: string): string {
+  const code = id.length >= CODE_INDEX_FROM_END ? id.charAt(id.length - CODE_INDEX_FROM_END) : "";
+  return REGION_CODES.has(code) ? code : DEFAULT_REGION;
 }
 
 /**
@@ -65,24 +68,34 @@ export function homeRegionOf(url: URL): string | undefined {
 }
 
 /**
- * Wraps `fetch` so requests to `origin` that name a project carry its home
- * region in {@link REGION_HEADER}, once a response from `origin` has shown
- * the server is regional. Requests to other origins, and requests that set
- * the header themselves, pass through unchanged.
+ * Wraps `fetch` so requests to `origin` carry the home region of the project
+ * they name in {@link REGION_HEADER}, once a response from `origin` has shown
+ * the server is regional. A request that names no project (`/users/me`) is
+ * sent to the region of `ownProject`, the project the signed-in person lives
+ * in: the server forwards such a request there by its credential anyway.
+ * Requests to other origins, and requests that set the header themselves,
+ * pass through unchanged.
  *
  * @param next - The `fetch` to send through.
  * @param origin - The API's origin.
+ * @param ownProject - The id of the project the session lives in, "" before
+ *   it is known.
  * @returns The wrapped `fetch`.
  */
 export function withRegionHeader(
   next: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
   origin: string,
+  ownProject: () => string = () => "",
 ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
   let regional = false;
   return async (input, init = {}) => {
     const request = input instanceof Request ? input : undefined;
     const url = new URL(request?.url ?? String(input), window.location.href);
-    const home = regional && url.origin === origin ? homeRegionOf(url) : undefined;
+    const own = ownProject();
+    const home =
+      regional && url.origin === origin
+        ? (homeRegionOf(url) ?? (own ? regionOfId(own) : undefined))
+        : undefined;
     let res: Response;
     if (home) {
       const headers = new Headers(init.headers ?? request?.headers);
