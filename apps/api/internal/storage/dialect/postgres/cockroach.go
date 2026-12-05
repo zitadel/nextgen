@@ -807,11 +807,11 @@ func probeAuthzCheckForm(ctx context.Context, conn *pgxpool.Conn, label string, 
 			out[key] = append(out[key], fmt.Sprintf("%.1f ms allowed=%v foothold=%v", ms, allowed, foothold))
 		}
 	}
-	collect(label+"_explain_analyze", "EXPLAIN ANALYZE "+inline.String())
 	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_custom_plan"); err != nil {
 		out[label+"_custom_plan"] = []string{err.Error()}
 		return
 	}
+	collect(label+"_explain_analyze", "EXPLAIN ANALYZE "+inline.String())
 	timeRuns(label + "_custom_plan")
 	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_generic_plan"); err != nil {
 		out[label+"_generic_plan"] = []string{err.Error()}
