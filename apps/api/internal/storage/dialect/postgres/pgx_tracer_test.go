@@ -54,6 +54,7 @@ func TestPGXTracer_query(t *testing.T) {
 			sql:  query,
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.operation.name", "SELECT"),
 			},
 		},
@@ -64,6 +65,7 @@ func TestPGXTracer_query(t *testing.T) {
 			wantStatus: sdktrace.Status{Code: codes.Error},
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.operation.name", "SELECT"),
 				attribute.String("error.type", "*pgconn.PgError"),
 			},
@@ -74,13 +76,14 @@ func TestPGXTracer_query(t *testing.T) {
 			sql:  "begin",
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.operation.name", "BEGIN"),
 			},
 		},
 		{
 			name:      "no command",
 			sql:       "x@y",
-			wantAttrs: []attribute.KeyValue{attribute.String("db.system.name", "postgresql")},
+			wantAttrs: []attribute.KeyValue{attribute.String("db.system.name", "postgresql"), attribute.String("peer.service", "zitadel.db")},
 		},
 	}
 	for _, tt := range tests {
