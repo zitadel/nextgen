@@ -140,7 +140,7 @@ describe("release detail", () => {
     // One h2 per card, in visual order, and the pinned groups as h3s inside
     // the release content card. Each pointer is named by its document.
     const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(cards).toEqual(["Release content", "Deployment of this release", "Metadata"]);
+    expect(cards).toEqual(["Release content", "Deployments of this release", "Metadata"]);
     const groups = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(groups).toEqual(["User schemas", "Login flows", "Branding"]);
     expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(3);
@@ -324,7 +324,7 @@ describe("release detail", () => {
     serveDeployments([preview, deployment("dep_1", { status: "inactive" })]);
     await renderAt("/releases/rel_1");
 
-    const card = (await screen.findByText("Deployment of this release")).closest(
+    const card = (await screen.findByText("Deployments of this release")).closest(
       "[data-slot=card]",
     ) as HTMLElement;
     const rows = within(card).getAllByRole("list");
@@ -376,7 +376,7 @@ describe("release detail", () => {
     );
     await renderAt("/releases/rel_1");
 
-    const card = (await screen.findByText("Deployment of this release")).closest(
+    const card = (await screen.findByText("Deployments of this release")).closest(
       "[data-slot=card]",
     ) as HTMLElement;
     expect(within(card).getAllByRole("list")).toHaveLength(2);
@@ -453,7 +453,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
     expect(
       within(dialog).getByText(
         "This release will no longer be available for use after revocation.",
@@ -513,7 +513,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Revoke release" }));
     expect(
       await screen.findByRole("alertdialog", { name: "Release cannot be revoked" }),
@@ -567,7 +567,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     // What the origins serve now, and this release's own deployment chosen.
     expect(await inDrawer.findByText("rel_2")).toBeInTheDocument();
@@ -577,7 +577,7 @@ describe("release actions", () => {
     expect(choice).toBeChecked();
     expect(inDrawer.getByText(formatDateTime("2026-10-01T09:00:00Z"))).toBeInTheDocument();
     await userEvent.type(inDrawer.getByLabelText("Message"), "phone_number broke sign-up");
-    await userEvent.click(inDrawer.getByRole("button", { name: "Rollback deployment" }));
+    await userEvent.click(inDrawer.getByRole("button", { name: "Roll back deployment" }));
 
     expect(await screen.findByText("Deployment rolled back")).toBeInTheDocument();
     expect(posted).toEqual({
@@ -585,7 +585,7 @@ describe("release actions", () => {
       projectId: "proj_test",
       body: { message: "phone_number broke sign-up", expected_deployment_id: "dep_live" },
     });
-    expect(screen.queryByRole("dialog", { name: "Rollback deployment" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Roll back deployment" })).not.toBeInTheDocument();
   });
 
   it("offers no actions on a revoked release", async () => {
@@ -651,12 +651,12 @@ describe("release OAuth", () => {
     return (await screen.findByText("OAuth authorization server")).parentElement;
   }
 
-  it("says Off for a release that pins no OAuth settings", async () => {
+  it("says Disabled for a release that pins no OAuth settings", async () => {
     server.use(http.get(`${RELEASES_URL}/rel_1`, () => HttpResponse.json(release())));
     servePointers();
     await renderAt("/releases/rel_1");
 
-    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverOff");
+    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverDisabled");
   });
 
   it("reads the pinned switch without opening its document", async () => {
@@ -675,7 +675,7 @@ describe("release OAuth", () => {
     serveDeployments();
     await renderAt("/releases/rel_1");
 
-    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverOn");
+    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverEnabled");
     expect(document.querySelector("pre")).toBeNull();
   });
 });
