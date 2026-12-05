@@ -33,7 +33,8 @@ type fakeStore struct {
 	heartbeatHook func(ctx context.Context) error // optional; runs before recording Heartbeat
 	heartbeatApplied bool                         // when false after hook, Heartbeat returns applied=false
 	completeHook     func()                       // optional; runs under lock before Complete body
-	expireHook       func()                       // optional; under lock before ExpireNotAfter
+	prepareHook      func()                       // optional; under lock before PrepareDispatch
+	prepareGate      *domain.DispatchGate         // optional override for PrepareDispatch result
 }
 
 type takeCall struct {
@@ -165,34 +166,51 @@ func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseF
 	return true, nil
 }
 
-func (f *fakeStore) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+func (f *fakeStore) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.expireHook != nil {
-		f.expireHook()
+	if f.prepareHook != nil {
+		f.prepareHook()
 	}
 	f.expires = append(f.expires, tokenCall{ID: id, Token: leaseToken})
-	job, ok := f.jobs[id]
-	if !ok || job.LeaseToken == nil || *job.LeaseToken != leaseToken {
-		return false, nil
+	if f.prepareGate != nil {
+		return *f.prepareGate, nil
 	}
-	if job.NotAfter == nil || job.NotAfter.After(time.Now().UTC()) {
-		return false, nil
-	}
-	if job.Status != domain.JobStatusLeased {
-		return false, nil
-	}
-	job.Status = domain.JobStatusDead
 	now := time.Now().UTC()
-	job.CompletedAt = &now
-	job.LeaseToken = nil
-	job.LeaseUntil = nil
-	job.LeaseBy = nil
-	msg := "not_after"
-	if job.LastError == nil {
-		job.LastError = &msg
+	if job, ok := f.jobs[id]; ok {
+		if job.LeaseToken == nil || *job.LeaseToken != leaseToken {
+			return domain.DispatchLost, nil
+		}
+		if job.Status != domain.JobStatusLeased {
+			return domain.DispatchLost, nil
+		}
+		if job.LeaseUntil == nil || !job.LeaseUntil.After(now) {
+			return domain.DispatchLost, nil
+		}
+		if job.NotAfter != nil && !job.NotAfter.After(now) {
+			job.Status = domain.JobStatusDead
+			job.CompletedAt = &now
+			job.LeaseToken = nil
+			job.LeaseUntil = nil
+			job.LeaseBy = nil
+			msg := "not_after"
+			if job.LastError == nil {
+				job.LastError = &msg
+			}
+			return domain.DispatchExpired, nil
+		}
+		return domain.DispatchRunnable, nil
 	}
-	return true, nil
+	if sch, ok := f.schedules[id]; ok {
+		if sch.LeaseToken == nil || *sch.LeaseToken != leaseToken {
+			return domain.DispatchLost, nil
+		}
+		if sch.LeaseUntil == nil || !sch.LeaseUntil.After(now) {
+			return domain.DispatchLost, nil
+		}
+		return domain.DispatchRunnable, nil
+	}
+	return domain.DispatchLost, nil
 }
 
 func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
@@ -393,15 +411,26 @@ func TestRunDueOnce_HeartbeatDuringSlowPerform(t *testing.T) {
 		ID: "job_slow", Name: "probe.slow",
 		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
 	})
+	entered := make(chan struct{})
+	store.heartbeatHook = func(ctx context.Context) error {
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		return nil
+	}
 	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
 		c.HeartbeatInterval = 10 * time.Millisecond
 	}))
 	require.NoError(t, eng.RegisterWorker("w", "probe.slow", func(ctx context.Context, _ jobs.Work) error {
 		select {
+		case <-entered:
+			return nil
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(45 * time.Millisecond):
-			return nil
+		case <-time.After(time.Second):
+			return errors.New("heartbeat never entered")
 		}
 	}, jobs.WorkerOpts{}))
 
@@ -523,15 +552,13 @@ func TestRunDueOnce_UnknownNameNotInAllowlist(t *testing.T) {
 func TestRunDueOnce_DispatchNotAfterSkipsPerform(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	// Take succeeds (NotAfter still future in Take's view via enqueue without
-	// past deadline); force ExpireNotAfter by setting NotAfter in the past
-	// after enqueue while still leasing — Take clones the job at claim time.
+	// Take succeeds while NotAfter is still future; PrepareDispatch sees past.
 	soon := time.Now().UTC().Add(time.Hour)
 	store.enqueue(&domain.Job{
 		ID: "job_dispatch_expire", Name: "probe.ok",
 		RunAt: time.Now().UTC().Add(-time.Second), NotAfter: &soon, MaxAttempts: 5,
 	})
-	store.expireHook = func() {
+	store.prepareHook = func() {
 		past := time.Now().UTC().Add(-time.Second)
 		store.jobs["job_dispatch_expire"].NotAfter = &past
 	}
@@ -550,6 +577,31 @@ func TestRunDueOnce_DispatchNotAfterSkipsPerform(t *testing.T) {
 	assert.Empty(t, store.snapshotCompletes())
 	assert.Empty(t, store.snapshotFails())
 	require.Len(t, store.expires, 1)
+}
+
+func TestRunDueOnce_DispatchLostSkipsPerform(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_dispatch_lost", Name: "probe.ok",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	lost := domain.DispatchLost
+	store.prepareGate = &lost
+	var calls atomic.Int32
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
+		calls.Add(1)
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, ran)
+	assert.Equal(t, int32(0), calls.Load())
+	assert.Empty(t, store.snapshotCompletes())
+	assert.Empty(t, store.snapshotFails())
+	assert.Equal(t, domain.JobStatusLeased, store.jobStatus("job_dispatch_lost"), "lost lease: leave for reclaim")
 }
 
 func TestRunDueOnce_HeartbeatMissCancelsPerform(t *testing.T) {
@@ -956,6 +1008,19 @@ func TestStart_RejectsLeaseWithoutOneSecondMargin(t *testing.T) {
 	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
 		c.HeartbeatInterval = 500 * time.Millisecond
 		c.LeaseDuration = time.Second
+	}))
+	err := eng.Start(t.Context())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "lease_duration")
+}
+
+func TestStart_RejectsHeartbeatOverflowMargin(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	// Addition of margin would wrap; subtraction form must still reject.
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.LeaseDuration = 30 * time.Second
+		c.HeartbeatInterval = time.Duration(1<<63 - 1)
 	}))
 	err := eng.Start(t.Context())
 	require.Error(t, err)

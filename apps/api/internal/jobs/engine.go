@@ -21,7 +21,7 @@ import (
 type JobExec interface {
 	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error)
 	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
-	ExpireNotAfter(ctx context.Context, id, leaseToken string) (applied bool, err error)
+	PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error)
 	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
 	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
 	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)
@@ -318,12 +318,15 @@ func (e *Engine) takeAndPerformOne(ctx context.Context, budgetRemaining int) (in
 			recordTakeLag(ctx, result, takenAt)
 			performed, err := e.performOne(ctx, result)
 			if err != nil {
+				if performed {
+					return 1, err
+				}
 				return 0, err
 			}
 			if performed {
 				return 1, nil
 			}
-			// Dispatch not_after expiry (or unregistered name) — like DeadOnTake.
+			// Dispatch expired/lost (or unregistered name) — like DeadOnTake.
 			continue
 		}
 		// Only DeadOnTake — claim the next due row without releasing the slot.
@@ -392,25 +395,33 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) (perf
 		return false, nil
 	}
 
-	// Dispatch-time not_after recheck (DB clock): Take may have claimed with
-	// milliseconds left; if the boundary has passed before Perform, fence dead.
-	if result.Job != nil && result.Job.NotAfter != nil {
-		var expired bool
-		if err := e.withJob(ctx, func(ctx context.Context, stmts JobExec) error {
-			var err error
-			expired, err = stmts.ExpireNotAfter(ctx, work.ID, token)
-			return err
-		}); err != nil {
-			return false, err
-		}
-		if expired {
-			zlog.Debug(ctx, "jobs: dead on dispatch not_after",
-				slog.String("name", work.Name),
-				slog.String("id", work.ID),
-				slog.String("lease_token", token))
-			metrics.RecordJobExpired(ctx, work.Name)
-			return false, nil
-		}
+	// Dispatch gate (DB clock): confirm live lease; fence past-not_after to dead.
+	var gate domain.DispatchGate
+	if err := e.withJob(ctx, func(ctx context.Context, stmts JobExec) error {
+		var err error
+		gate, err = stmts.PrepareDispatch(ctx, work.ID, token)
+		return err
+	}); err != nil {
+		return false, err
+	}
+	switch gate {
+	case domain.DispatchExpired:
+		zlog.Debug(ctx, "jobs: dead on dispatch not_after",
+			slog.String("name", work.Name),
+			slog.String("id", work.ID),
+			slog.String("lease_token", token))
+		metrics.RecordJobExpired(ctx, work.Name)
+		return false, nil
+	case domain.DispatchLost:
+		zlog.Debug(ctx, "jobs: lease lost before dispatch",
+			slog.String("name", work.Name),
+			slog.String("id", work.ID),
+			slog.String("lease_token", token))
+		return false, nil
+	case domain.DispatchRunnable:
+		// continue
+	default:
+		return false, fmt.Errorf("jobs: unexpected PrepareDispatch gate %q", gate)
 	}
 
 	metrics.RecordJobTaken(ctx, work.Name)
@@ -443,6 +454,9 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) (perf
 	start := time.Now()
 	herr := reg.fn(performCtx, work)
 	metrics.RecordJobPerformDuration(performCtx, work.Name, time.Since(start))
+	// Snapshot wake state before joining heartbeat so a wake deadline that
+	// fires during hbStop cannot reclassify a handler-local DeadlineExceeded.
+	wakeErr := ctx.Err()
 	hbStop()
 
 	// Lease lost mid-Perform (Heartbeat applied=false): do not Fail; leave the
@@ -461,7 +475,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult) (perf
 	// burn queued attempts or reschedule periodic as if the handler failed).
 	// Leave the lease; reclaim after lease_until. WorkerOpts.Timeout still Fails
 	// via errWorkerTimeout cause even if the parent cancels afterward.
-	if wakeInterrupted(ctx, performCtx, herr) {
+	if wakeInterrupted(wakeErr, performCtx, herr) {
 		failJobSpan(performCtx, herr)
 		zlog.Debug(ctx, "jobs: perform interrupted by wake",
 			slog.String("name", work.Name),
@@ -534,22 +548,22 @@ func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts
 }
 
 // wakeInterrupted is true when the handler returned the same cancel/deadline
-// the RunDueOnce/drain parent ended with — not a WorkerOpts.Timeout and not a
-// handler-local deadline while the wake is still live. Timeout is identified by
-// performCtx's cause so a late parent cancel after the timeout fired does not
-// skip Fail.
-func wakeInterrupted(parent, performCtx context.Context, herr error) bool {
+// the RunDueOnce/drain parent had when Perform returned — not a WorkerOpts.Timeout
+// and not a handler-local deadline while the wake was still live. wakeErr must be
+// captured before hbStop so a wake deadline during join cannot reclassify a
+// handler-local DeadlineExceeded. Timeout is identified by performCtx's cause so
+// a late parent cancel after the timeout fired does not skip Fail.
+func wakeInterrupted(wakeErr error, performCtx context.Context, herr error) bool {
 	if herr == nil {
 		return false
 	}
 	if errors.Is(context.Cause(performCtx), errWorkerTimeout) {
 		return false
 	}
-	parentErr := parent.Err()
-	if parentErr == nil {
+	if wakeErr == nil {
 		return false
 	}
-	return errors.Is(herr, parentErr)
+	return errors.Is(herr, wakeErr)
 }
 
 func (e *Engine) startHeartbeat(ctx context.Context, cancelPerform context.CancelCauseFunc, id, token string) (stop func()) {

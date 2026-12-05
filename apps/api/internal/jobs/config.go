@@ -84,12 +84,13 @@ func applyDefaults(cfg Config) Config {
 	return cfg
 }
 
-// validateLeaseHeartbeat requires lease_duration >= heartbeat_interval + 1s so
+// validateLeaseHeartbeat requires lease_duration - heartbeat_interval >= 1s so
 // the first renewal (after NewTicker) still lands before lease_until under
 // claim/dispatch latency. Prefer ~3× heartbeat (ADR); this is the Engine floor.
+// Subtraction form rejects HeartbeatInterval values that would overflow when
+// added to the margin.
 func validateLeaseHeartbeat(cfg Config) error {
-	minLease := cfg.HeartbeatInterval + leaseHeartbeatMargin
-	if cfg.LeaseDuration < minLease {
+	if cfg.LeaseDuration-cfg.HeartbeatInterval < leaseHeartbeatMargin {
 		return fmt.Errorf("jobs: lease_duration (%s) must be at least heartbeat_interval (%s) + %s",
 			cfg.LeaseDuration, cfg.HeartbeatInterval, leaseHeartbeatMargin)
 	}

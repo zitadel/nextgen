@@ -8,14 +8,14 @@ this note is the how-to for contributors and operators.
 ```
 jobs.Engine                    # RegisterWorker, Start/Close, RunDueOnce / drain
         │
-service.JobStatements          # Enqueue / SetPeriodic / Take / Heartbeat / ExpireNotAfter / Complete / Fail / DeleteCompleted
+service.JobStatements          # Enqueue / SetPeriodic / Take / Heartbeat / PrepareDispatch / Complete / Fail / DeleteCompleted
         │
 dialect/{postgres,spanner,sqlite}/  # migrations + claim SQL
 ```
 
 - River is the **blueprint**, not a dependency.
 - Statements are **tx-passive**: never `pool.Transaction`, never goroutines.
-- Engine opens txs for Take / Heartbeat / ExpireNotAfter / Complete / Fail / DeleteCompleted.
+- Engine opens txs for Take / Heartbeat / PrepareDispatch / Complete / Fail / DeleteCompleted.
 - Callers open txs for Enqueue (product write) and SetPeriodic (boot / later ops).
 - Dialects **do not** `RegisterWorker`.
 - Mint IDs with `NewManagedID("job")` / `NewManagedID("sched")` inside dialect only.
@@ -46,13 +46,22 @@ sequenceDiagram
   Stmts->>DB: claim and lease_token
   DB-->>Stmts: TakeResult
   Stmts-->>Engine: commit
-  Engine->>Stmts: ExpireNotAfter when job has not_after
-  Engine->>Handler: Perform
-  Engine->>Stmts: Heartbeat while running
-  Note over Engine,Handler: Heartbeat applied=false cancels Perform ctx
-  Handler-->>Engine: ok or error
-  Engine->>Stmts: Complete or Fail
-  Stmts->>DB: reschedule or terminal
+  Engine->>Stmts: PrepareDispatch
+  alt gate expired
+    Note over Engine: fence dead; skip Perform
+  else gate lost
+    Note over Engine: skip Perform; no outcome write
+  else gate runnable
+    Engine->>Handler: Perform
+    Engine->>Stmts: Heartbeat while running
+    alt Heartbeat applied=false
+      Note over Engine,Handler: cancel Perform ctx; skip Complete/Fail
+    else handler returns
+      Handler-->>Engine: ok or error
+      Engine->>Stmts: Complete or Fail
+      Stmts->>DB: reschedule or terminal
+    end
+  end
 ```
 
 ### Wake modes
@@ -68,8 +77,8 @@ Same `JobStatements` either way. Take always receives the registered-handler
 ## Ownership protocol
 
 - Take writes `lease_until` + fencing `lease_token`.
-- Heartbeat / ExpireNotAfter / Complete / Fail must send the token; mismatch is a no-op (`applied=false`).
-- Queued past `not_after`: Take marks `dead` without Perform; Engine also calls `ExpireNotAfter` before Perform for the Take→dispatch gap.
+- Heartbeat / PrepareDispatch / Complete / Fail must send the token; mismatch is a no-op.
+- Queued past `not_after`: Take marks `dead` without Perform; Engine calls `PrepareDispatch` before Perform (`runnable` / `expired` / `lost`).
 - Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
 - Dialect claim SQL: Postgres `SKIP LOCKED`, Spanner jitter + lease tx, SQLite single-writer.
@@ -85,7 +94,8 @@ Same `JobStatements` either way. Take always receives the registered-handler
 
 ### Enqueue deferred work with a product write
 
-In the same product transaction that mutates the entity, call `Enqueue` with
+In the same product transaction that mutates the entity, call
+`ApplyEnqueueDefaults(cfg, job)` (or set `MaxAttempts`) then `Enqueue` with
 optional `unique_key`, `not_after`, and `max_attempts`. If the tx rolls back,
 the job is gone.
 
