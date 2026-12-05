@@ -134,15 +134,43 @@ RETURNING ` + jobScheduleColumnsS
 		` WHERE id = $1 AND lease_token = $2` +
 		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
-	// Fenced dispatch expiry: live lease + matching token + past not_after.
+	// PrepareDispatch for queued jobs: lost / expired (fence dead) / runnable.
 	// Distinct from Take's expireJobs (which skips live leases).
-	expireLeasedNotAfterStmt = `UPDATE zitadel_nextgen.jobs SET` +
-		` status = 'dead', completed_at = NOW(),` +
-		` lease_until = NULL, lease_by = NULL, lease_token = NULL,` +
-		` last_error = COALESCE(last_error, 'not_after')` +
-		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
-		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
-		` AND not_after IS NOT NULL AND not_after <= NOW()`
+	prepareDispatchJobStmt = `
+WITH live AS (
+    SELECT id, not_after FROM zitadel_nextgen.jobs
+    WHERE id = $1 AND lease_token = $2 AND status = 'leased'
+      AND lease_until IS NOT NULL AND lease_until > NOW()
+    FOR UPDATE
+),
+expired AS (
+    UPDATE zitadel_nextgen.jobs j SET
+        status = 'dead',
+        completed_at = NOW(),
+        lease_until = NULL,
+        lease_by = NULL,
+        lease_token = NULL,
+        last_error = COALESCE(j.last_error, 'not_after')
+    FROM live
+    WHERE j.id = live.id
+      AND live.not_after IS NOT NULL AND live.not_after <= NOW()
+    RETURNING j.id
+)
+SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM expired) THEN 'expired'
+    WHEN EXISTS (SELECT 1 FROM live) THEN 'runnable'
+    ELSE 'lost'
+END`
+
+	prepareDispatchScheduleStmt = `
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1 FROM zitadel_nextgen.job_schedules
+        WHERE id = $1 AND lease_token = $2
+          AND lease_until IS NOT NULL AND lease_until > NOW()
+    ) THEN 'runnable'
+    ELSE 'lost'
+END`
 
 	completeJobStmt = `UPDATE zitadel_nextgen.jobs SET` +
 		` status = 'done', completed_at = NOW(), attempt = 0,` +
@@ -436,16 +464,23 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 	return tag.RowsAffected() > 0, nil
 }
 
-// ExpireNotAfter implements [service.JobStatements].
-func (s jobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
+// PrepareDispatch implements [service.JobStatements].
+func (s jobStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
+	stmt := prepareDispatchJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
-		return false, nil
+		stmt = prepareDispatchScheduleStmt
 	}
-	tag, err := s.client.Exec(ctx, expireLeasedNotAfterStmt, id, leaseToken)
+	var gate string
+	err := s.client.QueryRow(ctx, stmt, id, leaseToken).Scan(&gate)
 	if err != nil {
-		return false, wrapError(err)
+		return "", wrapError(err)
 	}
-	return tag.RowsAffected() > 0, nil
+	switch domain.DispatchGate(gate) {
+	case domain.DispatchRunnable, domain.DispatchExpired, domain.DispatchLost:
+		return domain.DispatchGate(gate), nil
+	default:
+		return "", fmt.Errorf("jobs: unexpected PrepareDispatch gate %q", gate)
+	}
 }
 
 // Complete implements [service.JobStatements].

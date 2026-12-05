@@ -1220,10 +1220,11 @@ type JobStatements interface {
 	// Heartbeat extends lease_until when id and lease_token match a live lease.
 	// A mismatch or expired lease is a no-op and returns applied=false.
 	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
-	// ExpireNotAfter marks a leased queued job dead when not_after has passed
-	// on the database clock and lease_token still matches. Periodic ids are a
-	// no-op (applied=false). Used by the Engine at dispatch before Perform.
-	ExpireNotAfter(ctx context.Context, id, leaseToken string) (applied bool, err error)
+	// PrepareDispatch checks the live lease before Perform. Queued: fences to
+	// dead when not_after has passed (DispatchExpired); returns DispatchLost
+	// when the token/lease no longer matches; otherwise DispatchRunnable.
+	// Schedules never expire for not_after (runnable or lost only).
+	PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error)
 	// Complete applies success for the matching lease_token. Queued → done;
 	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op
 	// and returns applied=false.

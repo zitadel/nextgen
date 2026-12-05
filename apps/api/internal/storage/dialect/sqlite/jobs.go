@@ -64,14 +64,21 @@ RETURNING ` + jobColumns
 		` WHERE id = ? AND lease_token = ?` +
 		` AND lease_until IS NOT NULL AND lease_until > ?`
 
-	// Fenced dispatch expiry: live lease + matching token + past not_after.
-	expireLeasedNotAfterStmt = `UPDATE jobs SET` +
+	prepareDispatchLiveJobStmt = `SELECT not_after FROM jobs` +
+		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
+
+	prepareDispatchExpireJobStmt = `UPDATE jobs SET` +
 		` status = 'dead', completed_at = ?,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL,` +
 		` last_error = COALESCE(last_error, 'not_after')` +
 		` WHERE id = ? AND lease_token = ? AND status = 'leased'` +
 		` AND lease_until IS NOT NULL AND lease_until > ?` +
 		` AND not_after IS NOT NULL AND not_after <= ?`
+
+	prepareDispatchLiveScheduleStmt = `SELECT 1 FROM job_schedules` +
+		` WHERE id = ? AND lease_token = ?` +
+		` AND lease_until IS NOT NULL AND lease_until > ?`
 
 	completeJobStmt = `UPDATE jobs SET` +
 		` status = 'done', completed_at = ?, attempt = 0,` +
@@ -448,21 +455,54 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 	return n > 0, nil
 }
 
-// ExpireNotAfter implements [service.JobStatements].
-func (s jobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
-	if domain.PrefixJobSchedule.Matches(id) {
-		return false, nil
-	}
+// PrepareDispatch implements [service.JobStatements].
+func (s jobStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
 	now := nowUnixNano()
-	res, err := s.client.Exec(ctx, expireLeasedNotAfterStmt, now, id, leaseToken, now, now)
-	if err != nil {
-		return false, wrapError(err)
+	if domain.PrefixJobSchedule.Matches(id) {
+		var one int
+		err := s.client.QueryRow(ctx, prepareDispatchLiveScheduleStmt, id, leaseToken, now).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.DispatchLost, nil
+		}
+		if err != nil {
+			return "", wrapError(err)
+		}
+		return domain.DispatchRunnable, nil
 	}
-	n, err := res.RowsAffected()
+	var gate domain.DispatchGate
+	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		var notAfter sql.NullInt64
+		err := tx.QueryRow(ctx, prepareDispatchLiveJobStmt, id, leaseToken, now).Scan(&notAfter)
+		if errors.Is(err, sql.ErrNoRows) {
+			gate = domain.DispatchLost
+			return nil
+		}
+		if err != nil {
+			return wrapError(err)
+		}
+		if notAfter.Valid && notAfter.Int64 <= now {
+			res, err := tx.Exec(ctx, prepareDispatchExpireJobStmt, now, id, leaseToken, now, now)
+			if err != nil {
+				return wrapError(err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return wrapError(err)
+			}
+			if n == 0 {
+				gate = domain.DispatchLost
+				return nil
+			}
+			gate = domain.DispatchExpired
+			return nil
+		}
+		gate = domain.DispatchRunnable
+		return nil
+	})
 	if err != nil {
-		return false, wrapError(err)
+		return "", err
 	}
-	return n > 0, nil
+	return gate, nil
 }
 
 // Complete implements [service.JobStatements].

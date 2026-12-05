@@ -302,7 +302,7 @@ func TestJobStatements_Take_NotAfterDead(t *testing.T) {
 	})
 }
 
-func TestJobStatements_ExpireNotAfter_LeasedPastDeadline(t *testing.T) {
+func TestJobStatements_PrepareDispatch_RunnableExpiredLost(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "work")
 		// Claim while still runnable; then wait past not_after with a live lease.
@@ -321,23 +321,48 @@ func TestJobStatements_ExpireNotAfter_LeasedPastDeadline(t *testing.T) {
 		require.False(t, taken[0].DeadOnTake)
 		id, token := taken[0].Job.ID, taken[0].LeaseToken
 
-		applied, err := d.stmts.ExpireNotAfter(t.Context(), id, token)
+		gate, err := d.stmts.PrepareDispatch(t.Context(), id, token)
 		require.NoError(t, err)
-		assert.False(t, applied, "must not expire while not_after is still future")
+		assert.Equal(t, domain.DispatchRunnable, gate)
+
+		gate, err = d.stmts.PrepareDispatch(t.Context(), id, "wrong-token")
+		require.NoError(t, err)
+		assert.Equal(t, domain.DispatchLost, gate, "wrong token must be lost")
 
 		time.Sleep(120 * time.Millisecond)
 
-		applied, err = d.stmts.ExpireNotAfter(t.Context(), id, "wrong-token")
+		gate, err = d.stmts.PrepareDispatch(t.Context(), id, token)
 		require.NoError(t, err)
-		assert.False(t, applied, "wrong token must not expire")
+		assert.Equal(t, domain.DispatchExpired, gate, "live lease past not_after must fence to dead")
 
-		applied, err = d.stmts.ExpireNotAfter(t.Context(), id, token)
-		require.NoError(t, err)
-		assert.True(t, applied, "live lease past not_after must fence to dead")
-
-		applied, err = d.stmts.Complete(t.Context(), id, token)
+		applied, err := d.stmts.Complete(t.Context(), id, token)
 		require.NoError(t, err)
 		assert.False(t, applied, "expired job must not Complete")
+	})
+}
+
+func TestJobStatements_PrepareDispatch_LostAfterLeaseExpiry(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "work")
+		future := time.Now().UTC().Add(time.Hour)
+		_, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+			Name:        name,
+			RunAt:       time.Now().UTC().Add(-time.Second),
+			NotAfter:    &future,
+			MaxAttempts: 5,
+		})
+		require.NoError(t, err)
+
+		taken, err := d.stmts.Take(t.Context(), 1, "worker", 20*time.Millisecond, []string{name})
+		require.NoError(t, err)
+		require.Len(t, taken, 1)
+		id, token := taken[0].Job.ID, taken[0].LeaseToken
+
+		time.Sleep(40 * time.Millisecond)
+
+		gate, err := d.stmts.PrepareDispatch(t.Context(), id, token)
+		require.NoError(t, err)
+		assert.Equal(t, domain.DispatchLost, gate, "expired lease must be lost even if not_after future")
 	})
 }
 

@@ -70,3 +70,16 @@ type TakeResult struct {
 	LeaseToken string
 	DeadOnTake bool
 }
+
+// DispatchGate is the Engine dispatch check before Perform (ADR 065).
+// PrepareDispatch returns one value under the caller's lease_token.
+type DispatchGate string
+
+const (
+	// DispatchRunnable: live lease; not_after still OK (or unset / schedule).
+	DispatchRunnable DispatchGate = "runnable"
+	// DispatchExpired: queued job fenced to dead (not_after passed on DB clock).
+	DispatchExpired DispatchGate = "expired"
+	// DispatchLost: lease/token miss — do not Perform; no outcome write.
+	DispatchLost DispatchGate = "lost"
+)

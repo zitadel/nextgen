@@ -3313,45 +3313,6 @@ func (c *MockAllStatementsExpireAuthRequestCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
-// ExpireNotAfter mocks base method.
-func (m *MockAllStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ExpireNotAfter", ctx, id, leaseToken)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ExpireNotAfter indicates an expected call of ExpireNotAfter.
-func (mr *MockAllStatementsMockRecorder) ExpireNotAfter(ctx, id, leaseToken any) *MockAllStatementsExpireNotAfterCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireNotAfter", reflect.TypeOf((*MockAllStatements)(nil).ExpireNotAfter), ctx, id, leaseToken)
-	return &MockAllStatementsExpireNotAfterCall{Call: call}
-}
-
-// MockAllStatementsExpireNotAfterCall wrap *gomock.Call
-type MockAllStatementsExpireNotAfterCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsExpireNotAfterCall) Return(applied bool, err error) *MockAllStatementsExpireNotAfterCall {
-	c.Call = c.Call.Return(applied, err)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsExpireNotAfterCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsExpireNotAfterCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsExpireNotAfterCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsExpireNotAfterCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // Fail mocks base method.
 func (m *MockAllStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
@@ -8407,6 +8368,45 @@ func (c *MockAllStatementsPersistCatalogVersionCall) Do(f func(context.Context, 
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsPersistCatalogVersionCall) DoAndReturn(f func(context.Context, domain.AuthzCatalogVersion, compiler.CatalogMutations) error) *MockAllStatementsPersistCatalogVersionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// PrepareDispatch mocks base method.
+func (m *MockAllStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PrepareDispatch", ctx, id, leaseToken)
+	ret0, _ := ret[0].(domain.DispatchGate)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PrepareDispatch indicates an expected call of PrepareDispatch.
+func (mr *MockAllStatementsMockRecorder) PrepareDispatch(ctx, id, leaseToken any) *MockAllStatementsPrepareDispatchCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PrepareDispatch", reflect.TypeOf((*MockAllStatements)(nil).PrepareDispatch), ctx, id, leaseToken)
+	return &MockAllStatementsPrepareDispatchCall{Call: call}
+}
+
+// MockAllStatementsPrepareDispatchCall wrap *gomock.Call
+type MockAllStatementsPrepareDispatchCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsPrepareDispatchCall) Return(arg0 domain.DispatchGate, arg1 error) *MockAllStatementsPrepareDispatchCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsPrepareDispatchCall) Do(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockAllStatementsPrepareDispatchCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsPrepareDispatchCall) DoAndReturn(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockAllStatementsPrepareDispatchCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17452,45 +17452,6 @@ func (c *MockJobStatementsEnqueueCall) DoAndReturn(f func(context.Context, *doma
 	return c
 }
 
-// ExpireNotAfter mocks base method.
-func (m *MockJobStatements) ExpireNotAfter(ctx context.Context, id, leaseToken string) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ExpireNotAfter", ctx, id, leaseToken)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ExpireNotAfter indicates an expected call of ExpireNotAfter.
-func (mr *MockJobStatementsMockRecorder) ExpireNotAfter(ctx, id, leaseToken any) *MockJobStatementsExpireNotAfterCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireNotAfter", reflect.TypeOf((*MockJobStatements)(nil).ExpireNotAfter), ctx, id, leaseToken)
-	return &MockJobStatementsExpireNotAfterCall{Call: call}
-}
-
-// MockJobStatementsExpireNotAfterCall wrap *gomock.Call
-type MockJobStatementsExpireNotAfterCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsExpireNotAfterCall) Return(applied bool, err error) *MockJobStatementsExpireNotAfterCall {
-	c.Call = c.Call.Return(applied, err)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsExpireNotAfterCall) Do(f func(context.Context, string, string) (bool, error)) *MockJobStatementsExpireNotAfterCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsExpireNotAfterCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockJobStatementsExpireNotAfterCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // Fail mocks base method.
 func (m *MockJobStatements) Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (bool, error) {
 	m.ctrl.T.Helper()
@@ -17601,6 +17562,45 @@ func (c *MockJobStatementsIsStatementsCall) Do(f func()) *MockJobStatementsIsSta
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockJobStatementsIsStatementsCall) DoAndReturn(f func()) *MockJobStatementsIsStatementsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// PrepareDispatch mocks base method.
+func (m *MockJobStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PrepareDispatch", ctx, id, leaseToken)
+	ret0, _ := ret[0].(domain.DispatchGate)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PrepareDispatch indicates an expected call of PrepareDispatch.
+func (mr *MockJobStatementsMockRecorder) PrepareDispatch(ctx, id, leaseToken any) *MockJobStatementsPrepareDispatchCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PrepareDispatch", reflect.TypeOf((*MockJobStatements)(nil).PrepareDispatch), ctx, id, leaseToken)
+	return &MockJobStatementsPrepareDispatchCall{Call: call}
+}
+
+// MockJobStatementsPrepareDispatchCall wrap *gomock.Call
+type MockJobStatementsPrepareDispatchCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockJobStatementsPrepareDispatchCall) Return(arg0 domain.DispatchGate, arg1 error) *MockJobStatementsPrepareDispatchCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockJobStatementsPrepareDispatchCall) Do(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockJobStatementsPrepareDispatchCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockJobStatementsPrepareDispatchCall) DoAndReturn(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockJobStatementsPrepareDispatchCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
