@@ -915,7 +915,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
-		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		assert.Equal(t, "1m", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "error lines link to their code")
 	})
 	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {

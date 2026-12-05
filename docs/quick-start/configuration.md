@@ -260,25 +260,27 @@ The hosted cloud calls it from a Vercel Cron Job
 
 ## Telemetry on a paused host
 
-| YAML key                     | Environment                          | Default | Description                                                          |
-| ---------------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------- |
-| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | How long the request that leaves the server idle waits for an export |
+| YAML key                     | Environment                          | Default | Description                                                           |
+| ---------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | Bound of the export started by the request after the server went idle |
 
 - A host that pauses an instance once no request is in flight, such as a
   Vercel function, pauses it in the middle of an export, and what that
-  export carried is lost. With `idle_flush` set, to `1s` for example, the
-  request that leaves the server idle exports the spans and metric points
-  the server holds before its response ends. A request that ends while
-  another is in flight does not wait.
-- The wait is one round trip to the telemetry backend, and `idle_flush` at
-  most. An export that takes longer goes on in the background, for up to
-  10 seconds, with a `WARN` line
-  `telemetry flush did not finish before the response`; one that fails
-  logs `telemetry flush failed`.
-- A response with a declared `Content-Length` could otherwise reach the
-  client whole before the server is done with the request, so its last
-  byte waits for the flush too. Headers and the rest of the body stream as
-  usual.
+  export carried is lost. With `idle_flush` set, to `1m` for example, the
+  request that follows one that left the server idle starts an export of
+  the spans and metric points the server holds, in the background, so it
+  runs while that request holds the instance. No response waits for
+  telemetry.
+- `idle_flush` bounds that export. One that fails, or outlasts the
+  bound because the host paused it, logs `telemetry flush failed`, and
+  what it carried is lost. The spans of the request that left the server
+  idle wait for the next request, or for the flush on SIGTERM when the
+  host shuts the instance down.
+- Work a handler hands over that the response must not end before (the
+  request's audit write, `events.request.flush_wait`) still runs before
+  the response ends. A response with a declared `Content-Length` could
+  otherwise reach the client whole before that, so its last byte waits for
+  it too. Headers and the rest of the body stream as usual.
 
 ## Logging
 

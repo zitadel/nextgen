@@ -489,19 +489,15 @@ func TestRequestBuffer_FlushWaitWritesEachRequestAtOnce(t *testing.T) {
 }
 
 // Behind the idle telemetry flush, the handler returns at once and the
-// response waits for the write alongside the flush: it still ends only once
-// the event is written.
-func TestRequestBuffer_FlushWaitRunsAlongsideTheIdleFlush(t *testing.T) {
+// response waits for the write, which the flush never holds up: it still ends
+// only once the event is written.
+func TestRequestBuffer_FlushWaitRunsBehindTheIdleFlush(t *testing.T) {
 	ins := newGatedInserter()
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 100, Capacity: 100, MaxAge: time.Hour, FlushWait: 10 * time.Second})
 	defer buf.Close()
 
-	flushed := make(chan struct{})
 	handlerReturned := make(chan struct{})
 	handler := middleware.WithIdleFlush(10*time.Second, func(context.Context) error {
-		// The flush starts while the write is still held.
-		<-handlerReturned
-		close(flushed)
 		return nil
 	})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		buf.EnqueueSince(r.Context(), requestEvent(), time.Now())
@@ -516,9 +512,9 @@ func TestRequestBuffer_FlushWaitRunsAlongsideTheIdleFlush(t *testing.T) {
 
 	<-ins.entered
 	select {
-	case <-flushed:
+	case <-handlerReturned:
 	case <-time.After(5 * time.Second):
-		t.Fatal("the telemetry flush waited for the audit write")
+		t.Fatal("the handler waited for the audit write itself")
 	}
 	select {
 	case <-served:

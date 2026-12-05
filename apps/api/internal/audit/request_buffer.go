@@ -144,8 +144,8 @@ func (b *RequestBuffer) EnqueueSince(ctx context.Context, ev *domain.Event, star
 		case <-ctx.Done():
 		}
 	}
-	// Where the server flushes its telemetry before a response ends, the
-	// wait runs alongside that flush instead of ahead of it.
+	// Behind [middleware.WithIdleFlush] the wait runs once the handler has
+	// returned, and still before the response ends.
 	if middleware.DeferResponseWait(ctx, wait) {
 		return
 	}
