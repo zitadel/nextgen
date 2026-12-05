@@ -846,7 +846,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
@@ -892,6 +892,15 @@ func prepareServer(extra []string) ([]string, error) {
 			// server idle waits for the export, up to a second, before its
 			// response ends. Telemetry is not worth more than that.
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
+				return nil, err
+			}
+			// An error line carries the stack where its error was raised,
+			// so the backend groups errors by code location and links each
+			// frame to the commit on GitHub (Datadog's Error Tracking and
+			// source code integration). Only Error lines print it: a 5xx or
+			// a panic, about 15 a day; the capture is one debug.Stack() per
+			// error (ADR 030), which a deployment's error rate affords.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
 				return nil, err
 			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")

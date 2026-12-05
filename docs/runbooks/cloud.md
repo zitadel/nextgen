@@ -722,7 +722,10 @@ the root admin.
   export on there. A drained line carries Vercel's request context,
   the client's IP address, location and user agent included, and Vercel's
   trace ID, which is the server's own since the server continues Vercel's
-  trace.
+  trace. On Vercel the launcher turns on
+  `instrumentation.log.errors.stack_trace`, so an `ERROR` line carries
+  `error.stackTrace`, the stack where its error was raised; Datadog's Error
+  Tracking groups by it and links its frames to the commit on GitHub.
 - **Errors:** Vercel tags every line of the Go function `info`, whatever
   stream it is written to and whatever its `level` field says, Vercel's own
   crash messages included, so the dashboard's level filter finds no error.
@@ -752,7 +755,7 @@ the root admin.
   to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
   Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
   with neither it exports nothing. The launcher sets
-  the service name `zitadel`, exports spans every second and
+  the service name `zitadel.server`, exports spans every second and
   metrics every 10 seconds as deltas, which Datadog's intake requires
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
