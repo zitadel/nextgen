@@ -86,6 +86,25 @@ function nextEvent(element: ZitadelLogout, name: string): Promise<CustomEvent> {
   });
 }
 
+/**
+ * Holds a request's answer until the test releases it.
+ *
+ * @returns `released`, which resolves once `release` is called.
+ */
+function hold(): { released: Promise<void>; release: () => void } {
+  const controller = new AbortController();
+  return {
+    released: new Promise((resolve) => {
+      controller.signal.addEventListener("abort", () => {
+        resolve();
+      });
+    }),
+    release: () => {
+      controller.abort();
+    },
+  };
+}
+
 /** Waits for the async identity fetch + re-render to settle. */
 async function flush(element: ZitadelLogout): Promise<void> {
   await element.updateComplete;
@@ -165,19 +184,13 @@ describe("<zitadel-logout>", () => {
 
   it("renders nothing until the session read answers", async () => {
     signIn({ display: "Alice Liddell" });
-    const release = new AbortController();
-    mock.delayNextSessionReadUntil(
-      new Promise<void>((resolve) =>
-        release.signal.addEventListener("abort", () => {
-          resolve();
-        }),
-      ),
-    );
+    const answer = hold();
+    mock.delayNextSessionReadUntil(answer.released);
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
 
-    release.abort();
+    answer.release();
     await vi.waitFor(() => {
       expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
     });
@@ -467,14 +480,12 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const finish = new AbortController();
+    const work = hold();
     const signedOut = vi.fn();
     element.addEventListener("zitadel-signout", (event) => {
       signedOut();
       if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
+        event.detail.waitUntil(work.released);
       }
     });
 
@@ -485,7 +496,7 @@ describe("<zitadel-logout>", () => {
     await element.updateComplete;
     expect(window.location.href).toBe("");
 
-    finish.abort();
+    work.release();
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });
 
@@ -498,23 +509,15 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const release = new AbortController();
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) =>
-        release.signal.addEventListener("abort", () => {
-          resolve();
-        }),
-      ),
-    );
-    const signedOut = new Promise((resolve) => {
-      element.addEventListener("zitadel-signout", resolve, { once: true });
-    });
+    const answer = hold();
+    mock.delayNextSignOutUntil(answer.released);
+    const signedOut = nextEvent(element, "zitadel-signout");
 
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
     element.remove();
-    release.abort();
+    answer.release();
     await signedOut;
     await flush(element);
 
@@ -530,23 +533,15 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const release = new AbortController();
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) =>
-        release.signal.addEventListener("abort", () => {
-          resolve();
-        }),
-      ),
-    );
-    const signedOut = new Promise((resolve) => {
-      element.addEventListener("zitadel-signout", resolve, { once: true });
-    });
+    const answer = hold();
+    mock.delayNextSignOutUntil(answer.released);
+    const signedOut = nextEvent(element, "zitadel-signout");
 
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
     element.remove();
-    release.abort();
+    answer.release();
     await signedOut;
     host.append(element);
     await flush(element);
@@ -563,20 +558,14 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const release = new AbortController();
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) =>
-        release.signal.addEventListener("abort", () => {
-          resolve();
-        }),
-      ),
-    );
+    const answer = hold();
+    mock.delayNextSignOutUntil(answer.released);
 
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
     host.append(element);
-    release.abort();
+    answer.release();
 
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });
@@ -613,14 +602,8 @@ describe("<zitadel-logout>", () => {
       </zitadel-logout>
     `);
     await flush(element);
-    const release = new AbortController();
-    mock.delayNextSignOutUntil(
-      new Promise<void>((resolve) =>
-        release.signal.addEventListener("abort", () => {
-          resolve();
-        }),
-      ),
-    );
+    const answer = hold();
+    mock.delayNextSignOutUntil(answer.released);
     const signedOut = new Promise((resolve) => {
       element.addEventListener(
         "zitadel-signout",
@@ -634,7 +617,7 @@ describe("<zitadel-logout>", () => {
 
     (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
     element.remove();
-    release.abort();
+    answer.release();
     await signedOut;
     await flush(element);
 
@@ -735,17 +718,13 @@ describe("<zitadel-logout>", () => {
 
   it("does not report the backend's no-session answer as an error", async () => {
     clearSession();
-    let release = () => {};
-    mock.delayNextSessionReadUntil(
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    );
+    const answer = hold();
+    mock.delayNextSessionReadUntil(answer.released);
     const element = mount();
     const heard: Event[] = [];
     element.addEventListener("zitadel-session-error", (event) => heard.push(event));
     await flush(element);
-    release();
+    answer.release();
     await flush(element);
 
     expect(heard).toStrictEqual([]);

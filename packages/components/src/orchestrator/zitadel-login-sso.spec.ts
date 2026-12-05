@@ -260,10 +260,12 @@ describe("<zitadel-login> with identity providers", () => {
     const element = await mountLogin();
     const atom = providerAtom(element);
     await atom.updateComplete;
-    let release!: () => void;
+    const release = new AbortController();
     mock.delayNextSubmitUntil(
       new Promise<void>((resolve) => {
-        release = resolve;
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        });
       }),
     );
     const answered = new Promise((resolve) => {
@@ -275,7 +277,7 @@ describe("<zitadel-login> with identity providers", () => {
         ?.querySelectorAll("zl-button")[0]
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       element.remove();
-      release();
+      release.abort();
       await answered;
       host.appendChild(element);
       await element.updateComplete;

@@ -132,9 +132,46 @@ async function advanceMockLoginFlow(
 }
 
 /**
- * Walks to the password step and sends the password, removing the element
- * while the answer is held, then lets that answer finish the sign-in on the
- * removed element.
+ * Holds a request's answer until the test releases it.
+ *
+ * @returns `released`, which resolves once `release` is called.
+ */
+function hold(): { released: Promise<void>; release: () => void } {
+  const controller = new AbortController();
+  return {
+    released: new Promise((resolve) => {
+      controller.signal.addEventListener("abort", () => {
+        resolve();
+      });
+    }),
+    release: () => {
+      controller.abort();
+    },
+  };
+}
+
+/**
+ * Submits the shown step and removes the element while its answer is held,
+ * then lets that answer arrive at the removed element.
+ *
+ * @param element - An attached login element showing a step to submit.
+ * @returns Once the removed element has received the answer.
+ */
+async function submitWhileRemoved(element: ZitadelLogin): Promise<void> {
+  const answer = hold();
+  mock.delayNextSubmitUntil(answer.released);
+  const stepped = new Promise((resolve) => {
+    element.addEventListener("zitadel-flow-step", resolve, { once: true });
+  });
+  submit(element);
+  element.remove();
+  answer.release();
+  await stepped;
+}
+
+/**
+ * Walks to the password step and sends the password while the element is
+ * removed, so the finished sign-in arrives at the removed element.
  *
  * @param element - An attached login element showing the identifier step.
  * @returns Once the removed element has received the finished sign-in.
@@ -143,20 +180,8 @@ async function finishSignInWhileRemoved(element: ZitadelLogin): Promise<void> {
   type(element, "email", "alice@acme.com");
   submit(element);
   await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
-  let release!: () => void;
-  mock.delayNextSubmitUntil(
-    new Promise<void>((resolve) => {
-      release = resolve;
-    }),
-  );
-  const answered = new Promise((resolve) => {
-    element.addEventListener("zitadel-flow-step", resolve, { once: true });
-  });
   type(element, PASSWORD_FIELD, "hunter2");
-  submit(element);
-  element.remove();
-  release();
-  await answered;
+  await submitWhileRemoved(element);
 }
 
 /** Create and attach a login element without waiting for a render. */
@@ -836,13 +861,12 @@ describe("<zitadel-login> against the typed Flow API", () => {
     element.project = testProject;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
+    const start = hold();
     server.use(
       http.post(
         "*/flows",
         async () => {
-          await held;
+          await start.released;
         },
         { once: true },
       ),
@@ -855,7 +879,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
       expect(element.shadowRoot?.querySelector('slot[name="loader"]')).not.toBeNull();
     } finally {
-      release();
+      start.release();
     }
   });
 
@@ -941,17 +965,13 @@ describe("<zitadel-login> against the typed Flow API", () => {
       type(element, "email", "alice@acme.com");
       submit(element);
       await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
-      let release!: () => void;
-      mock.delayNextSubmitUntil(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
+      const answer = hold();
+      mock.delayNextSubmitUntil(answer.released);
 
       type(element, PASSWORD_FIELD, "hunter2");
       submit(element);
       host.append(element);
-      release();
+      answer.release();
 
       await waitFor(() => (assign.mock.calls.length > 0 ? assign : null));
       expect(assign).toHaveBeenCalledWith("/admin");
@@ -2581,21 +2601,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
       history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
-      let release!: () => void;
-      mock.delayNextSubmitUntil(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
-      const stepped = new Promise((resolve) => {
-        element.addEventListener("zitadel-flow-step", resolve, { once: true });
-      });
 
       type(element, "email", "alice@acme.com");
-      submit(element);
-      element.remove();
-      release();
-      await stepped;
+      await submitWhileRemoved(element);
 
       expect(history.length).toBe(entries);
     });
@@ -2605,21 +2613,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
       history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
-      let release!: () => void;
-      mock.delayNextSubmitUntil(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
-      const stepped = new Promise((resolve) => {
-        element.addEventListener("zitadel-flow-step", resolve, { once: true });
-      });
 
       type(element, "email", "alice@acme.com");
-      submit(element);
-      element.remove();
-      release();
-      await stepped;
+      await submitWhileRemoved(element);
 
       host.appendChild(element);
 
