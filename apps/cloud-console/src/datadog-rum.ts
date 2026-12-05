@@ -71,8 +71,8 @@ let viewKey: string | undefined;
 /**
  * Starts a view, named after the route the console shows, whenever the route
  * or the path changes: `/console/users/u1` to `/console/users/u2` is a new
- * view of the same route. The router updates the path before the route while
- * a screen loads; the route that follows starts the view with its own name.
+ * view of the same route. The console takes both from the router's committed
+ * matches, so a route never pairs with another navigation's path.
  */
 export function trackRoute(route: string | undefined, path: string): void {
   const key = `${route} ${path}`;

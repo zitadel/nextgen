@@ -52,8 +52,12 @@ function RootComponent() {
  * the signed-in layout's guard let the page through.
  */
 function AddonRoot({ Root }: { Root: NonNullable<ConsoleAddon["Root"]> }) {
+  // Both from the committed matches: a loader-backed navigation moves
+  // `location` first, so a path from it could pair with the previous route.
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath });
-  const path = useRouterState({ select: (state) => state.location.pathname });
+  const path = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
   const signedIn = useRouterState({
     select: (state) =>
       state.matches.some((match) => match.routeId === "/_authed" && match.status === "success"),

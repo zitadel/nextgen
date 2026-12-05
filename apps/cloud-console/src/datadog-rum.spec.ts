@@ -34,12 +34,10 @@ describe("startDatadogRum", () => {
     rum.trackRoute("/console/users/$userId", "/console/users/u1");
     rum.trackRoute("/console/users/$userId", "/console/users/u1");
     rum.trackRoute("/console/users/$userId", "/console/users/u2");
-    // The path moves first while a screen loads; its route follows.
-    rum.trackRoute("/console/users/$userId", "/console/projects");
     rum.trackRoute("/console/projects", "/console/projects");
 
     expect(sdk.init).toHaveBeenCalledOnce();
-    expect(sdk.startView).toHaveBeenCalledTimes(4);
+    expect(sdk.startView).toHaveBeenCalledTimes(3);
     expect(sdk.startView).toHaveBeenLastCalledWith({ name: "/console/projects" });
     rum.trackRoute("/console/users/$userId", "/console/users/u2");
     expect(sdk.startView).toHaveBeenLastCalledWith({ name: "/console/users/$userId" });
