@@ -34,9 +34,14 @@ describe("startDatadogRum", () => {
     rum.trackRoute("/console/users/$userId", "/console/users/u1");
     rum.trackRoute("/console/users/$userId", "/console/users/u1");
     rum.trackRoute("/console/users/$userId", "/console/users/u2");
+    // The path moves first while a screen loads; its route follows.
+    rum.trackRoute("/console/users/$userId", "/console/projects");
+    rum.trackRoute("/console/projects", "/console/projects");
 
     expect(sdk.init).toHaveBeenCalledOnce();
-    expect(sdk.startView).toHaveBeenCalledTimes(2);
+    expect(sdk.startView).toHaveBeenCalledTimes(4);
+    expect(sdk.startView).toHaveBeenLastCalledWith({ name: "/console/projects" });
+    rum.trackRoute("/console/users/$userId", "/console/users/u2");
     expect(sdk.startView).toHaveBeenLastCalledWith({ name: "/console/users/$userId" });
   });
 
@@ -133,7 +138,6 @@ describe("withoutQueries", () => {
       error: {
         message: `GET ${ORIGIN}/api/v1/users?filter=email:jane@example.com failed: 500. Retry?`,
         stack: "Error: GET /api/v1/users?q=jane failed\n    at f (https://x.example/a.js?v=1:1:2)",
-        causes: [{ message: "fetch '/oauth/token?code=abc' failed", stack: undefined }],
       },
     } as unknown as RumEvent;
 
@@ -143,8 +147,38 @@ describe("withoutQueries", () => {
       error: {
         message: `GET ${ORIGIN}/api/v1/users failed: 500. Retry?`,
         stack: "Error: GET /api/v1/users failed\n    at f (https://x.example/a.js)",
-        causes: [{ message: "fetch '/oauth/token' failed" }],
       },
     });
+  });
+
+  it("drops a query whose value holds a parenthesis, and keeps a stack frame's", async () => {
+    const { withoutQueriesIn } = await load();
+
+    expect(withoutQueriesIn("GET /api/v1/users?q=(active)jane@example.com failed")).toBe(
+      "GET /api/v1/users failed",
+    );
+    expect(withoutQueriesIn("at f (https://host/app.js?v=1:2:3)")).toBe(
+      "at f (https://host/app.js)",
+    );
+    expect(withoutQueriesIn("GET /api/x?q=(a) at end")).toBe("GET /api/x at end");
+  });
+
+  it("drops an error whose causes quote a query, which the SDK would send unchanged", async () => {
+    const { causesQuoteQueries, rumConfiguration } = await load();
+    const quoting = {
+      type: "error",
+      view: { url: `${ORIGIN}/console` },
+      error: { message: "failed", causes: [{ message: "fetch '/oauth/token?code=abc' failed" }] },
+    } as unknown as RumEvent;
+    const plain = {
+      type: "error",
+      view: { url: `${ORIGIN}/console` },
+      error: { message: "failed", causes: [{ message: "fetch '/oauth/token' failed" }] },
+    } as unknown as RumEvent;
+    const beforeSend = rumConfiguration(SETTINGS, ORIGIN).beforeSend as (e: RumEvent) => boolean;
+
+    expect(causesQuoteQueries(quoting)).toBe(true);
+    expect(beforeSend(quoting)).toBe(false);
+    expect(beforeSend(plain)).toBe(true);
   });
 });

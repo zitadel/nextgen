@@ -61,17 +61,19 @@ export function startDatadogRum(settings: RumSettings): boolean {
   return true;
 }
 
-/** The address the current view started at, so a re-render starts none. */
-let viewPath: string | undefined;
+/** The route and address the current view started at, so a re-render starts none. */
+let viewKey: string | undefined;
 
 /**
- * Starts a view, named after the route the console shows, whenever the path
- * changes: `/console/users/u1` to `/console/users/u2` is a new view of the same
- * route.
+ * Starts a view, named after the route the console shows, whenever the route
+ * or the path changes: `/console/users/u1` to `/console/users/u2` is a new
+ * view of the same route. The router updates the path before the route while
+ * a screen loads; the route that follows starts the view with its own name.
  */
 export function trackRoute(route: string | undefined, path: string): void {
-  if (!started || !route || path === viewPath) return;
-  viewPath = path;
+  const key = `${route} ${path}`;
+  if (!started || !route || key === viewKey) return;
+  viewKey = key;
   datadogRum.startView({ name: route });
 }
 
@@ -103,7 +105,10 @@ export function rumConfiguration(settings: RumSettings, origin: string): RumInit
       { match: (url: string) => isServerCall(url, origin), propagatorTypes: ["tracecontext"] },
     ],
     traceSampleRate: 100,
+    // The SDK sends only the fields it lets `beforeSend` change; an error
+    // whose causes quote a query, which it would send unchanged, is dropped.
     beforeSend: (event) => {
+      if (causesQuoteQueries(event)) return false;
       withoutQueries(event);
       return true;
     },
@@ -127,17 +132,27 @@ export function withoutQueries(event: RumEvent): void {
   const { view } = event;
   view.url = stripped(view.url);
   if (view.referrer) view.referrer = stripped(view.referrer);
+  const lcp = event.type === "view" ? event.view.performance?.lcp : undefined;
+  if (lcp?.resource_url) lcp.resource_url = stripped(lcp.resource_url);
   if (event.type === "resource") event.resource.url = stripped(event.resource.url);
   if (event.type === "error") {
     const { error } = event;
     if (error.resource) error.resource.url = stripped(error.resource.url);
     if (error.message) error.message = withoutQueriesIn(error.message);
     if (error.stack) error.stack = withoutQueriesIn(error.stack);
-    for (const cause of error.causes ?? []) {
-      if (cause.message) cause.message = withoutQueriesIn(cause.message);
-      if (cause.stack) cause.stack = withoutQueriesIn(cause.stack);
-    }
+    if (error.handling_stack) error.handling_stack = withoutQueriesIn(error.handling_stack);
   }
+}
+
+/**
+ * Whether an error's causes quote a URL with a query or a fragment: the SDK
+ * sends causes as it collected them, whatever `beforeSend` changes.
+ */
+export function causesQuoteQueries(event: RumEvent): boolean {
+  if (event.type !== "error") return false;
+  return (event.error.causes ?? []).some((cause) =>
+    [cause.message, cause.stack].some((text) => text && withoutQueriesIn(text) !== text),
+  );
 }
 
 function stripped(url: string): string {
@@ -146,13 +161,29 @@ function stripped(url: string): string {
 }
 
 /**
- * A path, absolute or relative, followed by a query string or a fragment, in
- * free text: what follows the `?` or `#` up to the next space or quote goes.
- * Only text after a path is touched, so a sentence's own `?` stays.
+ * A path followed by a query string or a fragment, in free text. Only text
+ * after a path is touched, so a sentence's own `?` stays.
  */
-const QUOTED_QUERY = /(\/[^\s"'`?#<>]*)[?#][^\s"'`<>)]*/g;
+const QUOTED_QUERY = /(\/[^\s"'`?#<>]*)([?#][^\s"'`<>]*)/g;
 
-/** `text` with the query string and fragment of every URL it quotes dropped. */
+/**
+ * `text` with the query string and fragment of every URL it quotes dropped.
+ * A query runs to the next space or quote. Closing parentheses at its end
+ * that its own opening ones don't match belong to the text around the URL,
+ * as in a stack frame `at f (https://host/app.js?v=1:2:3)`, and are kept.
+ */
 export function withoutQueriesIn(text: string): string {
-  return text.replace(QUOTED_QUERY, "$1");
+  return text.replace(QUOTED_QUERY, (_match, path: string, query: string) => {
+    let unmatched = 0;
+    for (const char of query) {
+      if (char === "(") unmatched--;
+      else if (char === ")") unmatched++;
+    }
+    let kept = "";
+    for (let i = query.length - 1; unmatched > 0 && query[i] === ")"; i--) {
+      kept += ")";
+      unmatched--;
+    }
+    return path + kept;
+  });
 }
