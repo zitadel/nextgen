@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"encoding/json"
+	"net/url"
 	"time"
 )
 
@@ -550,6 +551,62 @@ func IDPConnectionPayloadDelta(previous, next *IDPConnection) (IDPConnectionPayl
 
 // SignupChallengePayload is empty: challenge and flow IDs live on event columns.
 type SignupChallengePayload struct{}
+
+// WebhookPayload is shared by webhook.created (snapshot) and webhook.updated
+// (delta: only the fields the update named, with their new values). The
+// signing secret is never part of it, plain or encrypted, and of the url
+// only the scheme and host are recorded: its path, like its query, may be the
+// receiver's credential (ADR 097 §5).
+//
+// Description and Enabled are pointers so the delta can tell "not named"
+// (absent) from the empty string and false.
+type WebhookPayload struct {
+	URL         string   `json:"url,omitempty"`
+	Description *string  `json:"description,omitempty"`
+	EventTypes  []string `json:"event_types,omitempty"`
+	Enabled     *bool    `json:"enabled,omitempty"`
+}
+
+// webhookEventURL is a webhook's url as an event records it: scheme and host,
+// port included. A url that does not parse is recorded as nothing rather
+// than whole.
+func webhookEventURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// WebhookPayloadSnapshot is the allowlisted create snapshot for
+// webhook.created.
+func WebhookPayloadSnapshot(webhook *Webhook) WebhookPayload {
+	return WebhookPayload{
+		URL:         webhookEventURL(webhook.URL),
+		Description: &webhook.Description,
+		EventTypes:  webhook.EventTypes,
+		Enabled:     &webhook.Enabled,
+	}
+}
+
+// WebhookPayloadDelta is the webhook.updated payload: the fields update
+// named, each with the value stored afterwards.
+func WebhookPayloadDelta(update WebhookUpdate, stored *Webhook) WebhookPayload {
+	var payload WebhookPayload
+	if update.URL != nil {
+		payload.URL = webhookEventURL(stored.URL)
+	}
+	if update.Description != nil {
+		payload.Description = &stored.Description
+	}
+	if update.EventTypes != nil {
+		payload.EventTypes = stored.EventTypes
+	}
+	if update.Enabled != nil {
+		payload.Enabled = &stored.Enabled
+	}
+	return payload
+}
 
 // ApplicationPayload is shared by application.created (snapshot),
 // application.updated (delta) and application.client_secret.rotated.

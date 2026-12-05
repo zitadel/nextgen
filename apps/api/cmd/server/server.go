@@ -285,6 +285,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
 	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
+	// The same lists as a policy of its own, for refusing a webhook's url when
+	// it is written instead of at its first delivery.
+	egressPolicy, err := httputil.NewPolicy(cfg.HTTPClient.DenyList, cfg.HTTPClient.AllowList)
+	if err != nil {
+		return fmt.Errorf("failed to build egress policy: %w", err)
+	}
 	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
@@ -644,6 +650,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithInvitationService(invitationService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
+			WithWebhookService(service.NewWebhookService(serviceDBPool, keyService, egressPolicy)).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
