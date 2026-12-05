@@ -34,11 +34,17 @@ export interface RumIntake {
   apiKey: string;
 }
 
-/** The intake `DD_SITE` and `DD_API_KEY` name, or `undefined` when either is unset. */
+/** The site the console's build falls back to as well (`apps/cloud-console/vite.ts`). */
+const DEFAULT_SITE = "datadoghq.eu";
+
+/**
+ * The intake `DD_SITE` names (`datadoghq.eu` when unset, as the console
+ * assumes) and the key `DD_API_KEY` holds, or `undefined` without a key.
+ */
 export function rumIntakeFromEnv(env: Record<string, string | undefined>): RumIntake | undefined {
-  const site = env.DD_SITE?.trim();
+  const site = env.DD_SITE?.trim() || DEFAULT_SITE;
   const apiKey = env.DD_API_KEY?.trim();
-  return site && apiKey ? { origin: `https://${intakeHost(site)}`, apiKey } : undefined;
+  return apiKey ? { origin: `https://${intakeHost(site)}`, apiKey } : undefined;
 }
 
 /**

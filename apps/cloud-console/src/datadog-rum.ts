@@ -61,9 +61,17 @@ export function startDatadogRum(settings: RumSettings): boolean {
   return true;
 }
 
-/** Names the view after the route the console shows, once per route change. */
-export function trackRoute(route: string | undefined): void {
-  if (!started || !route) return;
+/** The address the current view started at, so a re-render starts none. */
+let viewPath: string | undefined;
+
+/**
+ * Starts a view, named after the route the console shows, whenever the path
+ * changes: `/console/users/u1` to `/console/users/u2` is a new view of the same
+ * route.
+ */
+export function trackRoute(route: string | undefined, path: string): void {
+  if (!started || !route || path === viewPath) return;
+  viewPath = path;
   datadogRum.startView({ name: route });
 }
 
@@ -111,20 +119,40 @@ function isServerCall(url: string, origin: string): boolean {
 
 /**
  * Drops the query string and the fragment from every URL an event carries:
- * the view's, its referrer, a resource's, an error's resource. The path stays,
- * which holds ids, never values.
+ * the view's, its referrer, a resource's, an error's resource, and any URL an
+ * error's message, stack or causes quote (the API client names the request
+ * URL in its errors). The path stays, which holds ids, never values.
  */
 export function withoutQueries(event: RumEvent): void {
   const { view } = event;
   view.url = stripped(view.url);
   if (view.referrer) view.referrer = stripped(view.referrer);
   if (event.type === "resource") event.resource.url = stripped(event.resource.url);
-  if (event.type === "error" && event.error.resource) {
-    event.error.resource.url = stripped(event.error.resource.url);
+  if (event.type === "error") {
+    const { error } = event;
+    if (error.resource) error.resource.url = stripped(error.resource.url);
+    if (error.message) error.message = withoutQueriesIn(error.message);
+    if (error.stack) error.stack = withoutQueriesIn(error.stack);
+    for (const cause of error.causes ?? []) {
+      if (cause.message) cause.message = withoutQueriesIn(cause.message);
+      if (cause.stack) cause.stack = withoutQueriesIn(cause.stack);
+    }
   }
 }
 
 function stripped(url: string): string {
   const end = url.search(/[?#]/);
   return end === -1 ? url : url.slice(0, end);
+}
+
+/**
+ * A path, absolute or relative, followed by a query string or a fragment, in
+ * free text: what follows the `?` or `#` up to the next space or quote goes.
+ * Only text after a path is touched, so a sentence's own `?` stays.
+ */
+const QUOTED_QUERY = /(\/[^\s"'`?#<>]*)[?#][^\s"'`<>)]*/g;
+
+/** `text` with the query string and fragment of every URL it quotes dropped. */
+export function withoutQueriesIn(text: string): string {
+  return text.replace(QUOTED_QUERY, "$1");
 }

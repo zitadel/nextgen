@@ -44,7 +44,7 @@ export function CloudRoot(page: AddonPage) {
   }, [page.signedIn, claim]);
 
   // Datadog RUM's view, named by the route (src/datadog-rum.ts).
-  useEffect(() => trackRoute(page.route), [page.route]);
+  useEffect(() => trackRoute(page.route, page.path), [page.route, page.path]);
 
   useEffect(
     () =>

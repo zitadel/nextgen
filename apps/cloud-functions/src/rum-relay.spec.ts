@@ -62,7 +62,7 @@ describe("relayRum", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("answers 404 while no Datadog site or key is set", async () => {
+  it("answers 404 while no Datadog key is set", async () => {
     const fetch = vi.fn();
 
     const response = await relayRum(rumRequest(), "api/v2/rum", { intake: undefined, fetch });
@@ -87,10 +87,11 @@ describe("rumIntakeFromEnv", () => {
     expect(rumIntakeFromEnv({ DD_SITE: "datadoghq.eu", DD_API_KEY: "server-key" })).toEqual(INTAKE);
   });
 
-  it.each([[{ DD_SITE: "datadoghq.eu" }], [{ DD_API_KEY: "server-key" }], [{}]])(
-    "is undefined without both: %o",
-    (env) => {
-      expect(rumIntakeFromEnv(env)).toBeUndefined();
-    },
-  );
+  it("falls back to datadoghq.eu without DD_SITE, as the console does", () => {
+    expect(rumIntakeFromEnv({ DD_API_KEY: "server-key" })).toEqual(INTAKE);
+  });
+
+  it.each([[{ DD_SITE: "datadoghq.eu" }], [{}]])("is undefined without DD_API_KEY: %o", (env) => {
+    expect(rumIntakeFromEnv(env)).toBeUndefined();
+  });
 });

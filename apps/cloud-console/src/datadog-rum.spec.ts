@@ -31,10 +31,13 @@ describe("startDatadogRum", () => {
 
     expect(rum.startDatadogRum(SETTINGS)).toBe(true);
     expect(rum.startDatadogRum(SETTINGS)).toBe(true);
-    rum.trackRoute("/console/users/$userId");
+    rum.trackRoute("/console/users/$userId", "/console/users/u1");
+    rum.trackRoute("/console/users/$userId", "/console/users/u1");
+    rum.trackRoute("/console/users/$userId", "/console/users/u2");
 
     expect(sdk.init).toHaveBeenCalledOnce();
-    expect(sdk.startView).toHaveBeenCalledWith({ name: "/console/users/$userId" });
+    expect(sdk.startView).toHaveBeenCalledTimes(2);
+    expect(sdk.startView).toHaveBeenLastCalledWith({ name: "/console/users/$userId" });
   });
 
   it.each([
@@ -44,7 +47,7 @@ describe("startDatadogRum", () => {
     const rum = await load(webdriver);
 
     expect(rum.startDatadogRum(settings)).toBe(false);
-    rum.trackRoute("/console/users");
+    rum.trackRoute("/console/users", "/console/users");
 
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.startView).not.toHaveBeenCalled();
@@ -119,6 +122,29 @@ describe("withoutQueries", () => {
     expect(error).toMatchObject({
       view: { url: `${ORIGIN}/console/users/u1` },
       error: { resource: { url: `${ORIGIN}/api/v1/users/u1` } },
+    });
+  });
+
+  it("drops the queries URLs in an error's message, stack and causes carry", async () => {
+    const { withoutQueries } = await load();
+    const error = {
+      type: "error",
+      view: { url: `${ORIGIN}/console/users` },
+      error: {
+        message: `GET ${ORIGIN}/api/v1/users?filter=email:jane@example.com failed: 500. Retry?`,
+        stack: "Error: GET /api/v1/users?q=jane failed\n    at f (https://x.example/a.js?v=1:1:2)",
+        causes: [{ message: "fetch '/oauth/token?code=abc' failed", stack: undefined }],
+      },
+    } as unknown as RumEvent;
+
+    withoutQueries(error);
+
+    expect(error).toMatchObject({
+      error: {
+        message: `GET ${ORIGIN}/api/v1/users failed: 500. Retry?`,
+        stack: "Error: GET /api/v1/users failed\n    at f (https://x.example/a.js)",
+        causes: [{ message: "fetch '/oauth/token' failed" }],
+      },
     });
   });
 });
