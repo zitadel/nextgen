@@ -31,6 +31,7 @@ export const consentTexts = {
     "consent.group.team_membership": "Team members",
     "consent.group.user": "Users",
     "consent.group.variable": "Variables and secrets",
+    "consent.group.webhook": "Webhooks",
     "consent.scope.application.read": "View applications",
     "consent.scope.application.write": "Register applications and rotate their client secrets",
     "consent.scope.branding.read": "View branding",
@@ -74,6 +75,9 @@ export const consentTexts = {
     "consent.scope.user.write": "Create and change users",
     "consent.scope.variable.read": "View variables, never a secret's value",
     "consent.scope.variable.write": "Set and remove variables and secrets",
+    "consent.scope.webhook.delete": "Delete webhooks",
+    "consent.scope.webhook.read": "View webhooks, never a signing secret",
+    "consent.scope.webhook.write": "Create and change webhooks and rotate their signing secrets",
   },
   de: {
     "consent.group.application": "Anwendungen",
@@ -95,6 +99,7 @@ export const consentTexts = {
     "consent.group.team_membership": "Teammitglieder",
     "consent.group.user": "Benutzer",
     "consent.group.variable": "Variablen und Secrets",
+    "consent.group.webhook": "Webhooks",
     "consent.scope.application.read": "Anwendungen ansehen",
     "consent.scope.application.write": "Anwendungen registrieren und ihre Client-Secrets erneuern",
     "consent.scope.branding.read": "Branding ansehen",
@@ -138,6 +143,10 @@ export const consentTexts = {
     "consent.scope.user.write": "Benutzer erstellen und ändern",
     "consent.scope.variable.read": "Variablen ansehen, nie den Wert eines Secrets",
     "consent.scope.variable.write": "Variablen und Secrets setzen und entfernen",
+    "consent.scope.webhook.delete": "Webhooks löschen",
+    "consent.scope.webhook.read": "Webhooks ansehen, nie ein Signatur-Secret",
+    "consent.scope.webhook.write":
+      "Webhooks erstellen und ändern und ihre Signatur-Secrets erneuern",
   },
   it: {
     "consent.group.application": "Applicazioni",
@@ -159,6 +168,7 @@ export const consentTexts = {
     "consent.group.team_membership": "Membri del team",
     "consent.group.user": "Utenti",
     "consent.group.variable": "Variabili e segreti",
+    "consent.group.webhook": "Webhook",
     "consent.scope.application.read": "Vedere le applicazioni",
     "consent.scope.application.write": "Registrare applicazioni e rinnovarne i client secret",
     "consent.scope.branding.read": "Vedere il branding",
@@ -202,5 +212,9 @@ export const consentTexts = {
     "consent.scope.user.write": "Creare e modificare utenti",
     "consent.scope.variable.read": "Vedere le variabili, mai il valore di un segreto",
     "consent.scope.variable.write": "Impostare e rimuovere variabili e segreti",
+    "consent.scope.webhook.delete": "Eliminare webhook",
+    "consent.scope.webhook.read": "Vedere i webhook, mai un segreto di firma",
+    "consent.scope.webhook.write":
+      "Creare e modificare webhook e rinnovare i loro segreti di firma",
   },
 } satisfies Record<string, Record<string, string>>;

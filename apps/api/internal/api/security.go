@@ -640,6 +640,13 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.CreateMyPersonalAccessTokenOperation: true,
 	api.ListMyPersonalAccessTokensOperation:  true,
 	api.RevokeMyPersonalAccessTokenOperation: true,
+	// The Webhooks page lists a project's webhooks and manages them.
+	api.ListWebhooksOperation:        true,
+	api.GetWebhookOperation:          true,
+	api.CreateWebhookOperation:       true,
+	api.UpdateWebhookOperation:       true,
+	api.DeleteWebhookOperation:       true,
+	api.RotateWebhookSecretOperation: true,
 	// A person creates a project their personal team owns (ADR 094 §5). No
 	// session cookie is taken on it yet: the Console does not create one.
 	api.CreateProjectOperation: true,

@@ -309,6 +309,12 @@ its tools may change, and on by default.
     list a credential with every scope is.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
+
+  The `webhooks` set (ADR 097) adds six tools to these counts: a credential
+  with every scope is then listed 104, four over the ceiling, and one with
+  every `.read` scope 56, 72,143 bytes. It is the addition this ceiling
+  binds at, and the choice between a smaller plain list and narrowing is
+  open: `TestToolListStaysUnderItsCeiling` fails until it is made.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
