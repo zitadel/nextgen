@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 
+import { unauthorized } from "./__tests__/session-answers.js";
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 
@@ -107,6 +108,7 @@ afterEach(() => {
   revokeStatus = 204;
   csrfStatus = 200;
   server.resetHandlers(getHandler, csrfHandler, deleteHandler);
+  Reflect.deleteProperty(document, "referrer");
 });
 
 afterAll(() => {
@@ -126,15 +128,32 @@ function activate(button: Element): void {
   button.dispatchEvent(new CustomEvent("zl-submit", { bubbles: true, composed: true }));
 }
 
-/** Replaces `window.location` with a stub recording `assign()` calls. */
-function stubLocation(): { current: string } {
+/**
+ * Replaces `window.location` with a stub recording `assign()` calls, on
+ * `href` when given.
+ *
+ * @param href - The address of the page the card is on.
+ * @param base - The document base that relative URLs resolve against.
+ * @returns The record whose `current` holds the last URL passed to `assign()`.
+ */
+function stubLocation(href = window.location.href, base = href): { current: string } {
   const record = { current: "" };
+  Object.defineProperty(document, "baseURI", { configurable: true, value: base });
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...window.location, assign: (url: string) => (record.current = url) },
+    value: { ...window.location, href, assign: (url: string) => (record.current = url) },
     writable: true,
   });
   return record;
+}
+
+/**
+ * Answers the next session reads with `answer` in place of the signed-in session.
+ *
+ * @param answer - Builds the response to `GET /sessions/me`.
+ */
+function answerSessionRead(answer: () => Response): void {
+  server.use(http.get(`${API_BASE}/api/v1/sessions/me`, answer));
 }
 
 async function flush(element: ZitadelSession): Promise<void> {
@@ -192,6 +211,103 @@ describe("<zitadel-session>", () => {
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
       "Could not load the session. Please try again.",
     );
+  });
+
+  it.each([
+    "/account?tab=me",
+    "https://app.test/account?tab=me",
+    "account?tab=me",
+    "/account?tab=me#top",
+  ])("renders nothing and stays when post-sign-out-url %j is the page it is on", async (url) => {
+    answerSessionRead(unauthorized);
+    const loc = stubLocation("https://app.test/account?tab=me");
+    const element = mount(`<zitadel-session post-sign-out-url="${url}"></zitadel-session>`);
+    await flush(element);
+    expect(loc.current).toBe("");
+    expect(element.shadowRoot?.querySelector(".title")).toBeNull();
+  });
+
+  it.each([
+    ["https://app.test/account/", "/account"],
+    ["https://app.test/account", "/account/"],
+    ["https://app.test/", ""],
+    ["https://app.test/account?b=2&a=1", "/account?a=1&b=2"],
+  ])("renders nothing and stays on %s when post-sign-out-url is %j", async (href, url) => {
+    answerSessionRead(unauthorized);
+    const loc = stubLocation(href);
+    const element = mount(`<zitadel-session post-sign-out-url="${url || "/"}"></zitadel-session>`);
+    await flush(element);
+    expect(loc.current).toBe("");
+  });
+
+  /**
+   * Mounts the card on `href`, arriving from `referrer`, and returns where it went.
+   *
+   * @param href - The address of the page the card is on.
+   * @param url - The `post-sign-out-url` of the card.
+   * @param referrer - The page the visitor came from, empty when there is none.
+   * @returns The URL the card navigated to, empty when it stayed.
+   */
+  async function loadPage(href: string, url: string, referrer: string): Promise<string> {
+    host.innerHTML = "";
+    Object.defineProperty(document, "referrer", { configurable: true, value: referrer });
+    const loc = stubLocation(href);
+    const element = mount(`<zitadel-session post-sign-out-url="${url}"></zitadel-session>`);
+    await flush(element);
+    return loc.current;
+  }
+
+  it("does not navigate when the visitor was sent here from the target", async () => {
+    answerSessionRead(unauthorized);
+    expect(await loadPage("https://app.test/account", "/", "https://app.test/")).toBe("");
+    expect(host.querySelector("zitadel-session")?.shadowRoot?.querySelector(".title")).toBeNull();
+  });
+
+  it("does not navigate when the visitor was sent here from this page", async () => {
+    answerSessionRead(unauthorized);
+    expect(await loadPage("https://app.test/account", "/", "https://app.test/account/")).toBe("");
+  });
+
+  it("navigates when the visitor arrives from another page", async () => {
+    answerSessionRead(unauthorized);
+    expect(await loadPage("https://app.test/account", "/", "https://app.test/settings")).toBe("/");
+  });
+
+  it("navigates when there is no referrer", async () => {
+    answerSessionRead(unauthorized);
+    expect(await loadPage("https://app.test/account", "/", "")).toBe("/");
+  });
+
+  it("navigates when the referrer cannot be read", async () => {
+    answerSessionRead(unauthorized);
+    expect(await loadPage("https://app.test/account", "/", "not a url")).toBe("/");
+  });
+
+  it("resolves a relative post-sign-out-url against the document base, as navigation does", async () => {
+    answerSessionRead(unauthorized);
+    const loc = stubLocation("https://app.test/app/account", "https://app.test/");
+    const element = mount(`<zitadel-session post-sign-out-url="account"></zitadel-session>`);
+    await flush(element);
+    expect(loc.current).toBe("account");
+  });
+
+  it("stays when a relative post-sign-out-url resolves to the page itself through the document base", async () => {
+    answerSessionRead(unauthorized);
+    const loc = stubLocation("https://app.test/x/account", "https://app.test/");
+    const element = mount(`<zitadel-session post-sign-out-url="x/account"></zitadel-session>`);
+    await flush(element);
+    expect(loc.current).toBe("");
+  });
+
+  it.each([
+    ["/account", "/account"],
+    ["https://other.test/account?tab=me", "https://other.test/account?tab=me"],
+  ])("navigates when post-sign-out-url %j is another page", async (url, expected) => {
+    answerSessionRead(unauthorized);
+    const loc = stubLocation("https://app.test/account?tab=me");
+    const element = mount(`<zitadel-session post-sign-out-url="${url}"></zitadel-session>`);
+    await flush(element);
+    expect(loc.current).toBe(expected);
   });
 
   it("asks for the session in its own project", async () => {
