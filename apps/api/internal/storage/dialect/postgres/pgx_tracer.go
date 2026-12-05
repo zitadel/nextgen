@@ -25,7 +25,21 @@ var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/po
 // tokenStatements.GetTokenByID", "COMMIT tx TokenService.Create"). They
 // carry the database host and name, and on CockroachDB the SQL gateway's
 // region, which tell clusters and gateways apart in a latency query.
-type pgxTracer struct{}
+type pgxTracer struct {
+	// namespace is db.namespace, the database the pool connects to. Datadog
+	// infers the database a service calls from it, as the datastore
+	// peer.db.name:<database>; the Software Catalog's datastore entry has
+	// that name. Empty when the connection string names no database.
+	namespace attribute.KeyValue
+}
+
+// newPGXTracer returns the tracer for a pool connected to database.
+func newPGXTracer(database string) pgxTracer {
+	if database == "" {
+		return pgxTracer{}
+	}
+	return pgxTracer{namespace: semconv.DBNamespace(database)}
+}
 
 var (
 	_ pgx.QueryTracer       = pgxTracer{}
@@ -33,7 +47,7 @@ var (
 )
 
 // TraceQueryStart implements [pgx.QueryTracer].
-func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+func (t pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
@@ -48,6 +62,9 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 		}
 	}
 	attrs = append(attrs, system)
+	if t.namespace.Valid() {
+		attrs = append(attrs, t.namespace)
+	}
 	name := "pgx.query"
 	operation := operationName(data.SQL)
 	if operation != "" {
@@ -62,7 +79,7 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 	}
 	if conn != nil {
 		config := conn.Config()
-		attrs = append(attrs, semconv.ServerAddress(config.Host), semconv.DBNamespace(config.Database))
+		attrs = append(attrs, semconv.ServerAddress(config.Host))
 		if gateway, _ := conn.PgConn().CustomData()[gatewayRegionKey].(string); gateway != "" {
 			attrs = append(attrs, attrGatewayRegion.String(gateway))
 		}
