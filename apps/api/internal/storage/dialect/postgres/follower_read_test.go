@@ -84,3 +84,22 @@ func TestProjectHomeConjunct(t *testing.T) {
 	uniqueClaims.Store(false)
 	assert.Nil(t, projectHomeConjunct[domain.EventField](byProject, domain.EventFieldProjectID, ""), "not the regional schema")
 }
+
+func TestScopeRegionOf(t *testing.T) {
+	t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1,A=aws-ap-southeast-1")
+	region.Reload()
+	t.Cleanup(region.Reload)
+	wasRegional := uniqueClaims.Load()
+	uniqueClaims.Store(true)
+	t.Cleanup(func() { uniqueClaims.Store(wasRegional) })
+
+	apUser, err := managedIDs.NewIn("user", "A")
+	require.NoError(t, err)
+	assert.Equal(t, "aws-ap-southeast-1", scopeRegionOf(apUser), "a generated id names its project's region")
+	for _, id := range []string{"user_platformadmin", "https://example.com/person.json", "person", ""} {
+		assert.Empty(t, scopeRegionOf(id), "%q: an id the server did not mint is looked up everywhere", id)
+	}
+
+	uniqueClaims.Store(false)
+	assert.Empty(t, scopeRegionOf(apUser), "not the regional schema")
+}

@@ -588,7 +588,7 @@ CREATE TABLE zitadel_nextgen.resource_scope_index (
     CONSTRAINT resource_scope_index_resource_id_check CHECK ((resource_id <> ''::text)),
     CONSTRAINT resource_scope_index_resource_kind_check CHECK ((resource_kind <> ''::text)),
     CONSTRAINT resource_scope_index_pkey PRIMARY KEY (resource_kind, project_id, resource_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(resource_id, length(resource_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.search_entries (
     project_id text NOT NULL,

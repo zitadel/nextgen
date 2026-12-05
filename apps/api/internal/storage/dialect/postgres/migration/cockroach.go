@@ -585,10 +585,10 @@ var cockroachRegionalSteps = []struct {
 	{"global authz_membership_edges", "authz_membership_edges", "GLOBAL"},
 	// resource_scope_index first went GLOBAL with them, but every new
 	// session and user writes a row there, and a GLOBAL write waits out the
-	// commit (create session went from 0.2 s to 0.6 s). Its reads name the
-	// resource, whose id holds the region, so it stays regional; this step
-	// takes back the GLOBAL step a preview already ran, and changes nothing
-	// on a fresh baseline.
+	// commit (create session went from 0.2 s to 0.6 s). Its rows live in
+	// their project's region, and a read by a generated id alone names the
+	// region its id holds; this step takes back the GLOBAL step a preview
+	// already ran, and changes nothing on a fresh baseline.
 	{"regional resource_scope_index", "resource_scope_index", "REGIONAL BY ROW AS home_region"},
 }
 

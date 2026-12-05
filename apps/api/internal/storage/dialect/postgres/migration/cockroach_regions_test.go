@@ -36,23 +36,6 @@ func regionsSpec(regions []cockroachRegion) string {
 	return strings.Join(pairs, ",")
 }
 
-// regionColumnDefinitions returns the definition of the region column of
-// each table of a regional baseline.
-func regionColumnDefinitions(baseline string) map[string]string {
-	defs := map[string]string{}
-	for _, stmt := range splitSQL(baseline) {
-		name, ok := strings.CutPrefix(stmt, "CREATE TABLE "+SchemaName+".")
-		if !ok {
-			continue
-		}
-		name, _, _ = strings.Cut(name, " ")
-		if def, ok := parseRegionTable(name, stmt).columns[regionColumn]; ok {
-			defs[name] = def
-		}
-	}
-	return defs
-}
-
 func TestExistingCockroachSchema(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, schemaAbsent, existingCockroachSchema(false, 0))
@@ -79,7 +62,8 @@ func TestRegionMappingDefinitionIsTheBaselines(t *testing.T) {
 			assert.Equal(t, def, want.definition(), table)
 		}
 	}
-	assert.Equal(t, "resource_id", must(parseRegionMapping(regionColumnDefinitions(regionalBaseline(sixRegions))["resource_scope_index"])).source)
+	assert.Equal(t, "project_id", regionSources(regionalBaseline(sixRegions))["resource_scope_index"],
+		"a schema's id carries no region code: the scope entry lives with its project")
 }
 
 func must[T any](v T, err error) T {
@@ -186,7 +170,7 @@ func TestRegionTableStep(t *testing.T) {
 		{name: "placed by the replaced column", table: regionTable{rowBy: "home_region_prev", columns: map[string]string{"home_region": nine, "home_region_prev": six}}, wantErr: true},
 	} {
 		tc.table.name = "tokens"
-		stmt, err := tc.table.step(nineRegions)
+		stmt, err := tc.table.step(nineRegions, "")
 		if tc.wantErr {
 			assert.Error(t, err, tc.name)
 			continue
@@ -259,6 +243,37 @@ func TestChangedBaselineKeepsTheSchema(t *testing.T) {
 	_, err = applyCockroachBaseline(t.Context(), db, conn)
 	require.NoError(t, err)
 	fake.assertNothingDropped(t)
+}
+
+// A table the baseline now reads its region from another column for, as
+// resource_scope_index went from resource_id to project_id, is re-homed in
+// place by that column; the regions stay as they were.
+func TestChangedRegionSourceRehomesInPlace(t *testing.T) {
+	fake := newFakeCockroach(nineRegions)
+	fake.hash = "the hash of the baseline before the change"
+	before := wantedRegionMapping("resource_id", nineRegions).definition()
+	fake.tables["resource_scope_index"].columns = map[string]string{regionColumn: before}
+	db := fake.open(t)
+	conn := fake.conn(t, db)
+	t.Setenv(region.SuperEnv, "")
+	t.Setenv(cockroachRegionsEnv, regionsSpec(nineRegions))
+
+	rehomed, err := applyCockroachBaseline(t.Context(), db, conn)
+	require.NoError(t, err)
+	assert.True(t, rehomed)
+	fake.assertNothingDropped(t)
+	after := wantedRegionMapping("project_id", nineRegions).definition()
+	assert.Equal(t, map[string]string{regionColumn: after}, fake.tables["resource_scope_index"].columns)
+	assert.Equal(t, regionColumn, fake.tables["resource_scope_index"].rowBy)
+	assert.Equal(t, []string{
+		"ALTER TABLE zitadel_nextgen.resource_scope_index SET (schema_locked = false)",
+		"ALTER TABLE zitadel_nextgen.resource_scope_index ADD COLUMN home_region_next " + after,
+		"ALTER TABLE zitadel_nextgen.resource_scope_index SET LOCALITY REGIONAL BY ROW AS home_region_next",
+		"ALTER TABLE zitadel_nextgen.resource_scope_index RENAME COLUMN home_region TO home_region_prev, RENAME COLUMN home_region_next TO home_region",
+		"ALTER TABLE zitadel_nextgen.resource_scope_index DROP COLUMN home_region_prev",
+	}, fake.statements("ALTER TABLE zitadel_nextgen.resource_scope_index "))
+	assert.Empty(t, fake.statements("ALTER TABLE zitadel_nextgen.tokens "), "every other table is where it was")
+	assert.Equal(t, baselineHash(regionalBaseline(nineRegions)), fake.hash)
 }
 
 func TestRefusedRegionChangeFailsAndGoesOn(t *testing.T) {

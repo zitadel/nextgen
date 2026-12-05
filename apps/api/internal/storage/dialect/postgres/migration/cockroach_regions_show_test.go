@@ -15,12 +15,12 @@ func TestRegionTableReadsShowCreateTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stmt, err := tbl.step(nine)
+	stmt, err := tbl.step(nine, "")
 	if err != nil || stmt != "" {
 		t.Fatalf("nine regions: stmt %q err %v", stmt, err)
 	}
 	six, _ := parseCockroachRegions("E=aws-eu-central-1,K=aws-eu-west-2,D=aws-eu-west-1,N=aws-us-east-1,H=aws-us-east-2,W=aws-us-west-2")
-	stmt, err = tbl.step(six)
+	stmt, err = tbl.step(six, "")
 	t.Logf("six regions step: %q err %v", stmt, err)
 	if err != nil || stmt == "" {
 		t.Fatal("expected a step")

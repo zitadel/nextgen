@@ -47,9 +47,12 @@ SOURCE = {t: 'project_id' for t in (
     'authz_assignments', 'authz_membership_edges',
     'application_idempotency_keys',
 )}
-# A resource scope entry is what finds a resource's project, so it is found
-# by the resource's id alone.
-SOURCE['resource_scope_index'] = 'resource_id'
+# A resource scope entry is what finds a resource's project, often by the
+# resource's id alone, but it lives with the project too: a schema's id is
+# its `$id`, which carries no region code, and placed by it every project's
+# schemas landed in the ELSE region. The server names the region of an id
+# that carries one in its lookups by id alone (resource_scope_index.go).
+SOURCE['resource_scope_index'] = 'project_id'
 
 CLAIMS = '''CREATE TABLE zitadel_nextgen.unique_attribute_claims (
     project_id text NOT NULL,

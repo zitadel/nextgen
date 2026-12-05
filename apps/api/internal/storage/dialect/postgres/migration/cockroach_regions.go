@@ -115,6 +115,36 @@ func parseRegionMapping(definition string) (regionMapping, error) {
 	return m, nil
 }
 
+// regionColumnDefinitions returns the definition of the region column of
+// each table of a regional baseline.
+func regionColumnDefinitions(baseline string) map[string]string {
+	defs := map[string]string{}
+	for _, stmt := range splitSQL(baseline) {
+		name, ok := strings.CutPrefix(stmt, "CREATE TABLE "+SchemaName+".")
+		if !ok {
+			continue
+		}
+		name, _, _ = strings.Cut(name, " ")
+		if def, ok := parseRegionTable(name, stmt).columns[regionColumn]; ok {
+			defs[name] = def
+		}
+	}
+	return defs
+}
+
+// regionSources returns the column each table of a regional baseline reads
+// its region from: a table the baseline reads from another column than the
+// schema does is re-homed by it ([alignCockroachRegionColumns]).
+func regionSources(baseline string) map[string]string {
+	sources := map[string]string{}
+	for table, def := range regionColumnDefinitions(baseline) {
+		if m, err := parseRegionMapping(def); err == nil {
+			sources[table] = m.source
+		}
+	}
+	return sources
+}
+
 // regionTable is what SHOW CREATE TABLE says of a table's region columns.
 type regionTable struct {
 	name   string
@@ -145,10 +175,11 @@ func parseRegionTable(name, create string) regionTable {
 }
 
 // step returns the next statement that brings the table's region column to
-// the mapping of regions, or "" when it is there. One statement at a time,
+// the mapping of regions, reading the region from source ("" keeps the
+// column it reads now), or "" when it is there. One statement at a time,
 // each decided from the table as it is: a migration that stopped half way
 // goes on from where the table was left, whatever regions it now asks for.
-func (t regionTable) step(regions []cockroachRegion) (string, error) {
+func (t regionTable) step(regions []cockroachRegion, source string) (string, error) {
 	home, hasHome := t.columns[regionColumn]
 	next, hasNext := t.columns[regionColumnNext]
 	_, hasPrev := t.columns[regionColumnPrev]
@@ -159,7 +190,10 @@ func (t regionTable) step(regions []cockroachRegion) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	want := wantedRegionMapping(have.source, regions)
+	if source == "" {
+		source = have.source
+	}
+	want := wantedRegionMapping(source, regions)
 	nextWanted := false
 	if hasNext {
 		m, err := parseRegionMapping(next)
@@ -213,8 +247,9 @@ var errNotRegional = errors.New("the schema was made without regions, and it is 
 
 // alignCockroachRegionColumns brings the region column of every table that
 // has one to the mapping of regions, in place, and says whether it changed
-// any. Every table is read before the first is changed, so a schema it
-// cannot read is left as it was. It drops no table and no row; a statement
+// any. A table the baseline reads its region from another column for is
+// re-homed by that column too. Every table is read before the first is
+// changed, so a schema it cannot read is left as it was. It drops no table and no row; a statement
 // CockroachDB refuses fails the migration with the tables done so far in
 // place, and the next migration goes on from there.
 func alignCockroachRegionColumns(ctx context.Context, db *sql.DB, conn *sql.Conn, regions []cockroachRegion) (changed bool, err error) {
@@ -246,13 +281,14 @@ func alignCockroachRegionColumns(ctx context.Context, db *sql.DB, conn *sql.Conn
 		}
 		return parseRegionTable(name, create), nil
 	}
+	sources := regionSources(regionalBaseline(regions))
 	var pending []string
 	for _, name := range tables {
 		t, err := read(name)
 		if err != nil {
 			return false, err
 		}
-		stmt, err := t.step(regions)
+		stmt, err := t.step(regions, sources[name])
 		if err != nil {
 			return false, fmt.Errorf("region column of %s.%s: %w", SchemaName, name, err)
 		}
@@ -266,7 +302,7 @@ func alignCockroachRegionColumns(ctx context.Context, db *sql.DB, conn *sql.Conn
 			if err != nil {
 				return changed, err
 			}
-			stmt, err := t.step(regions)
+			stmt, err := t.step(regions, sources[name])
 			if err != nil {
 				return changed, fmt.Errorf("region column of %s.%s: %w", SchemaName, name, err)
 			}
