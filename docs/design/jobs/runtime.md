@@ -8,14 +8,14 @@ this note is the how-to for contributors and operators.
 ```
 jobs.Engine                    # RegisterWorker, Start/Close, RunDueOnce / drain
         │
-service.JobStatements          # Enqueue / SetPeriodic / Take / Heartbeat / PrepareDispatch / Complete / Fail / DeleteCompleted
+service.JobStatements          # Enqueue / SetPeriodic / Take / Heartbeat / Complete / Fail / DeleteCompleted
         │
 dialect/{postgres,spanner,sqlite}/  # migrations + claim SQL
 ```
 
 - River is the **blueprint**, not a dependency.
 - Statements are **tx-passive**: never `pool.Transaction`, never goroutines.
-- Engine opens txs for Take / Heartbeat / PrepareDispatch / Complete / Fail / DeleteCompleted.
+- Engine opens txs for Take / Heartbeat / Complete / Fail / DeleteCompleted.
 - Callers open txs for Enqueue (product write) and SetPeriodic (boot / later ops).
 - Dialects **do not** `RegisterWorker`.
 - Mint IDs with `NewManagedID("job")` / `NewManagedID("sched")` inside dialect only.
@@ -44,18 +44,17 @@ sequenceDiagram
   Wake->>Engine: Start poll or RunDueOnce
   Engine->>Stmts: Take with registered names
   Stmts->>DB: claim and lease_token
-  DB-->>Stmts: TakeResult
+  DB-->>Stmts: TakeResult and DB now
   Stmts-->>Engine: commit
-  Engine->>Stmts: PrepareDispatch
-  alt gate expired
-    Note over Engine: fence dead; skip Perform
-  else gate lost
-    Note over Engine: skip Perform; no outcome write
-  else gate runnable
+  alt queued not_after <= DB now + host elapsed
+    Note over Engine: skip Perform; leave lease
+  else
     Engine->>Handler: Perform
     Engine->>Stmts: Heartbeat while running
     alt Heartbeat applied=false
       Note over Engine,Handler: cancel Perform ctx; skip Complete/Fail
+    else wake interrupt
+      Note over Engine,Handler: skip Complete/Fail; leave lease
     else handler returns
       Handler-->>Engine: ok or error
       Engine->>Stmts: Complete or Fail
@@ -76,9 +75,9 @@ Same `JobStatements` either way. Take always receives the registered-handler
 
 ## Ownership protocol
 
-- Take writes `lease_until` + fencing `lease_token`.
-- Heartbeat / PrepareDispatch / Complete / Fail must send the token; mismatch is a no-op.
-- Queued past `not_after`: Take marks `dead` without Perform; Engine calls `PrepareDispatch` before Perform (`runnable` / `expired` / `lost`).
+- Take writes `lease_until` + fencing `lease_token` and returns the DB clock from the same tx.
+- Heartbeat / Complete / Fail must send the token; mismatch is a no-op.
+- Queued past `not_after`: Take marks `dead` without Perform. After Take, Engine skips Perform when `not_after <= Take.now + host elapsed` (leave lease; a later Take may expire).
 - Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
 - Dialect claim SQL: Postgres `SKIP LOCKED`, Spanner jitter + lease tx, SQLite single-writer.

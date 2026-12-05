@@ -25,16 +25,14 @@ type fakeStore struct {
 
 	takes      []takeCall
 	heartbeats []hbCall
-	expires    []tokenCall
 	completes  []tokenCall
 	fails      []failCall
 
-	takeHook      func(names []string)            // optional; called under lock before claiming
-	heartbeatHook func(ctx context.Context) error // optional; runs before recording Heartbeat
-	heartbeatApplied bool                         // when false after hook, Heartbeat returns applied=false
-	completeHook     func()                       // optional; runs under lock before Complete body
-	prepareHook      func()                       // optional; under lock before PrepareDispatch
-	prepareGate      *domain.DispatchGate         // optional override for PrepareDispatch result
+	takeHook         func(names []string)            // optional; called under lock before claiming
+	takeDBNow        *time.Time                      // optional override for Take's returned DB clock
+	heartbeatHook    func(ctx context.Context) error // optional; runs before recording Heartbeat
+	heartbeatApplied bool                            // when false after hook, Heartbeat returns applied=false
+	completeHook     func()                          // optional; runs under lock before Complete body
 }
 
 type takeCall struct {
@@ -82,7 +80,7 @@ func (f *fakeStore) enqueue(job *domain.Job) {
 	f.jobs[cp.ID] = &cp
 }
 
-func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error) {
+func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.takes = append(f.takes, takeCall{Limit: limit, LeaseBy: leaseBy, Names: append([]string(nil), names...)})
@@ -100,6 +98,10 @@ func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFo
 			break
 		}
 		if job.Status == domain.JobStatusDone || job.Status == domain.JobStatusDead {
+			continue
+		}
+		// Match production: skip live leases before past-not_after expiry.
+		if job.Status == domain.JobStatusLeased && job.LeaseUntil != nil && job.LeaseUntil.After(now) {
 			continue
 		}
 		if job.NotAfter != nil && !job.NotAfter.After(now) {
@@ -121,9 +123,6 @@ func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFo
 		if _, ok := allow[job.Name]; !ok {
 			continue
 		}
-		if job.Status == domain.JobStatusLeased && job.LeaseUntil != nil && job.LeaseUntil.After(now) {
-			continue
-		}
 		if job.RunAt.After(now) {
 			continue
 		}
@@ -139,7 +138,11 @@ func (f *fakeStore) Take(ctx context.Context, limit int, leaseBy string, leaseFo
 			LeaseToken: token,
 		})
 	}
-	return out, nil
+	dbNow := now
+	if f.takeDBNow != nil {
+		dbNow = *f.takeDBNow
+	}
+	return out, dbNow, nil
 }
 
 func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
@@ -164,53 +167,6 @@ func (f *fakeStore) Heartbeat(ctx context.Context, id, leaseToken string, leaseF
 	until := time.Now().UTC().Add(leaseFor)
 	job.LeaseUntil = &until
 	return true, nil
-}
-
-func (f *fakeStore) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.prepareHook != nil {
-		f.prepareHook()
-	}
-	f.expires = append(f.expires, tokenCall{ID: id, Token: leaseToken})
-	if f.prepareGate != nil {
-		return *f.prepareGate, nil
-	}
-	now := time.Now().UTC()
-	if job, ok := f.jobs[id]; ok {
-		if job.LeaseToken == nil || *job.LeaseToken != leaseToken {
-			return domain.DispatchLost, nil
-		}
-		if job.Status != domain.JobStatusLeased {
-			return domain.DispatchLost, nil
-		}
-		if job.LeaseUntil == nil || !job.LeaseUntil.After(now) {
-			return domain.DispatchLost, nil
-		}
-		if job.NotAfter != nil && !job.NotAfter.After(now) {
-			job.Status = domain.JobStatusDead
-			job.CompletedAt = &now
-			job.LeaseToken = nil
-			job.LeaseUntil = nil
-			job.LeaseBy = nil
-			msg := "not_after"
-			if job.LastError == nil {
-				job.LastError = &msg
-			}
-			return domain.DispatchExpired, nil
-		}
-		return domain.DispatchRunnable, nil
-	}
-	if sch, ok := f.schedules[id]; ok {
-		if sch.LeaseToken == nil || *sch.LeaseToken != leaseToken {
-			return domain.DispatchLost, nil
-		}
-		if sch.LeaseUntil == nil || !sch.LeaseUntil.After(now) {
-			return domain.DispatchLost, nil
-		}
-		return domain.DispatchRunnable, nil
-	}
-	return domain.DispatchLost, nil
 }
 
 func (f *fakeStore) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
@@ -549,19 +505,17 @@ func TestRunDueOnce_UnknownNameNotInAllowlist(t *testing.T) {
 	assert.Equal(t, domain.JobStatusDone, store.jobStatus("job_ok"))
 }
 
-func TestRunDueOnce_DispatchNotAfterSkipsPerform(t *testing.T) {
+func TestRunDueOnce_PostTakeNotAfterSkipsPerform(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	// Take succeeds while NotAfter is still future; PrepareDispatch sees past.
+	// Take leases while host clock is before NotAfter; returned DB now is past it.
 	soon := time.Now().UTC().Add(time.Hour)
 	store.enqueue(&domain.Job{
 		ID: "job_dispatch_expire", Name: "probe.ok",
 		RunAt: time.Now().UTC().Add(-time.Second), NotAfter: &soon, MaxAttempts: 5,
 	})
-	store.prepareHook = func() {
-		past := time.Now().UTC().Add(-time.Second)
-		store.jobs["job_dispatch_expire"].NotAfter = &past
-	}
+	pastNotAfter := soon.Add(time.Minute)
+	store.takeDBNow = &pastNotAfter
 	var calls atomic.Int32
 	eng := jobs.New(store, testConfig())
 	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
@@ -571,37 +525,11 @@ func TestRunDueOnce_DispatchNotAfterSkipsPerform(t *testing.T) {
 
 	ran, err := eng.RunDueOnce(t.Context(), 1)
 	require.NoError(t, err)
-	assert.Equal(t, 0, ran, "dispatch not_after must not count as Perform")
+	assert.Equal(t, 0, ran, "post-take not_after must not count as Perform")
 	assert.Equal(t, int32(0), calls.Load())
-	assert.Equal(t, domain.JobStatusDead, store.jobStatus("job_dispatch_expire"))
+	assert.Equal(t, domain.JobStatusLeased, store.jobStatus("job_dispatch_expire"), "skip leaves lease for reclaim/Take expire")
 	assert.Empty(t, store.snapshotCompletes())
 	assert.Empty(t, store.snapshotFails())
-	require.Len(t, store.expires, 1)
-}
-
-func TestRunDueOnce_DispatchLostSkipsPerform(t *testing.T) {
-	t.Parallel()
-	store := newFakeStore()
-	store.enqueue(&domain.Job{
-		ID: "job_dispatch_lost", Name: "probe.ok",
-		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
-	})
-	lost := domain.DispatchLost
-	store.prepareGate = &lost
-	var calls atomic.Int32
-	eng := jobs.New(store, testConfig())
-	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
-		calls.Add(1)
-		return nil
-	}, jobs.WorkerOpts{}))
-
-	ran, err := eng.RunDueOnce(t.Context(), 1)
-	require.NoError(t, err)
-	assert.Equal(t, 0, ran)
-	assert.Equal(t, int32(0), calls.Load())
-	assert.Empty(t, store.snapshotCompletes())
-	assert.Empty(t, store.snapshotFails())
-	assert.Equal(t, domain.JobStatusLeased, store.jobStatus("job_dispatch_lost"), "lost lease: leave for reclaim")
 }
 
 func TestRunDueOnce_HeartbeatMissCancelsPerform(t *testing.T) {
@@ -638,6 +566,37 @@ func TestRunDueOnce_HeartbeatMissCancelsPerform(t *testing.T) {
 	assert.Empty(t, store.snapshotFails(), "lease loss must not Fail")
 	assert.Empty(t, store.snapshotCompletes())
 	assert.Equal(t, domain.JobStatusLeased, store.jobStatus("job_hb_miss"), "leave lease for reclaim")
+}
+
+func TestRunDueOnce_LeaseLostWinsOverStickyTimeoutCause(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	store.enqueue(&domain.Job{
+		ID: "job_hb_after_timeout", Name: "probe.timeout_hb",
+		RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+	})
+	// Delay Heartbeat until after WorkerOpts.Timeout so WithTimeoutCause sticks;
+	// then return applied=false. leaseLost flag must still skip Fail.
+	store.heartbeatHook = func(context.Context) error {
+		time.Sleep(50 * time.Millisecond)
+		return nil
+	}
+	store.heartbeatApplied = false
+
+	eng := jobs.New(store, testConfig(func(c *jobs.Config) {
+		c.HeartbeatInterval = 5 * time.Millisecond
+	}))
+	require.NoError(t, eng.RegisterWorker("w", "probe.timeout_hb", func(ctx context.Context, _ jobs.Work) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}, jobs.WorkerOpts{Timeout: 15 * time.Millisecond}))
+
+	ran, err := eng.RunDueOnce(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ran)
+	assert.Empty(t, store.snapshotFails(), "lease-lost after sticky timeout must not Fail")
+	assert.Empty(t, store.snapshotCompletes())
+	assert.Equal(t, domain.JobStatusLeased, store.jobStatus("job_hb_after_timeout"))
 }
 
 func TestRunDueOnce_DeadOnTakeSkipsPerform(t *testing.T) {
