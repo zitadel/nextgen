@@ -18,8 +18,23 @@ var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/po
 
 // pgxTracer adds a span for every pgx query and for a pool acquire that had
 // to wait. The spans carry no SQL, arguments, connection info or error
-// message: they can hold user values. Of a query they name the verb alone.
-type pgxTracer struct{}
+// message: they can hold user values. Of a query they name the verb alone,
+// and the database it ran in.
+type pgxTracer struct {
+	// namespace is db.namespace, the database the pool connects to. Datadog
+	// infers the database a service calls from it, as the datastore
+	// peer.db.name:<database>; the Software Catalog's datastore entry has
+	// that name. Empty when the connection string names no database.
+	namespace attribute.KeyValue
+}
+
+// newPGXTracer returns the tracer for a pool connected to database.
+func newPGXTracer(database string) pgxTracer {
+	if database == "" {
+		return pgxTracer{}
+	}
+	return pgxTracer{namespace: semconv.DBNamespace(database)}
+}
 
 var (
 	_ pgx.QueryTracer       = pgxTracer{}
@@ -27,11 +42,14 @@ var (
 )
 
 // TraceQueryStart implements [pgx.QueryTracer].
-func (pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
-	attrs := []attribute.KeyValue{dbSystemAttr, peerServiceAttr}
+	attrs := []attribute.KeyValue{dbSystemAttr}
+	if t.namespace.Valid() {
+		attrs = append(attrs, t.namespace)
+	}
 	if operation := operationName(data.SQL); operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
@@ -95,12 +113,6 @@ func recordAcquire(ctx context.Context, start, end time.Time, err error) {
 }
 
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))
-
-// peerServiceAttr names the database on every query span. Datadog draws a
-// calling service's edge to a database from peer.service, and without it
-// from db.namespace, which these spans don't carry: no edge was drawn. It
-// is the name the Software Catalog's datastore entry uses.
-var peerServiceAttr = attribute.String("peer.service", "zitadel.db")
 
 func setPGXError(span trace.Span, err error) {
 	if err != nil {
