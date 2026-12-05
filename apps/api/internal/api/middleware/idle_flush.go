@@ -11,52 +11,62 @@ import (
 	slogctx "github.com/veqryn/slog-context"
 )
 
-// idleFlushExportLimit bounds a flush that outlasts the response's wait: the
-// export keeps its own deadline, longer than the wait, so a slow backend
-// finishes the export in the background instead of losing it to the wait's
-// deadline. The exporters drop a batch whose export fails, so cancelling it
-// at the end of the wait would lose what the wait was for.
-const idleFlushExportLimit = 10 * time.Second
-
-// WithIdleFlush flushes the telemetry the server holds when the last request
-// in flight ends, before its response does, waiting at most timeout. It goes
-// in front of [WithServerSpan], so the request's own spans have ended and are
-// among what it flushes.
+// WithIdleFlush exports the telemetry the server holds once an instance
+// that went idle is busy again: the first request after one that left the
+// server idle starts a flush in the background, bounded by limit, and no
+// response ever waits for it. It goes in front of [WithServerSpan], so a
+// request's own spans have ended when the next request flushes them.
 //
 // A host that pauses an instance once no request is in flight, as Vercel
-// does, otherwise pauses it in the middle of an export: the export resumes
-// with the next request, its deadline long past, and what it carried is lost.
-// Flushing while the request still holds the instance finishes the export
-// first. The exporters serialise their exports, so a flush also waits for one
-// a timer started. While another request is in flight the instance runs on,
-// and the exporters' own cadence suffices: only the request that leaves the
-// server idle waits, and under load few do.
+// does, pauses it in the middle of an export that runs then: the export
+// resumes with the next request, its deadline long past, and what it carried
+// is lost. Vercel's way to finish work after a response (waitUntil) exists
+// for Node.js and Edge functions only. Started when a request begins, the
+// export runs while that request holds the instance instead, and finishes
+// with it unless it outlasts the request. While requests keep coming the
+// exporters' own cadence suffices; only the spans of the request that left
+// the server idle wait for the next one. They are lost if the host shuts the
+// idle instance down first, which is the price of never holding a response
+// for telemetry.
 //
-// A response whose handler declared its Content-Length could reach the
-// client whole before the handler returns, and the host then counts the
-// request done. Its last byte is therefore held back until the flush has
-// finished or the wait has ended; every other response ends only once the
-// handler has returned.
+// What a handler still waits for after writing its response (the audit
+// write) still runs before the response ends: it is data, not telemetry. A
+// response whose handler declared its Content-Length could reach the client
+// whole before the handler returns, and the host then counts the request
+// done, so its last byte is held back until the handler has returned; every
+// other response ends only then anyway.
 //
-// The wait adds to that request's response time: one round trip to the
-// telemetry backend, and timeout at most when it is slow. A flush that does
-// not finish in time goes on in the background, up to its own deadline, and
-// is logged. A timeout of zero or less returns next unchanged.
-func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) func(http.Handler) http.Handler {
+// A limit of zero or less returns next unchanged.
+func WithIdleFlush(limit time.Duration, flush func(context.Context) error) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		if timeout <= 0 || flush == nil {
+		if limit <= 0 || flush == nil {
 			return next
 		}
-		var inFlight atomic.Int64
+		var (
+			inFlight atomic.Int64
+			// unflushed is set when a request leaves the server idle,
+			// holding telemetry no export has taken yet.
+			unflushed atomic.Bool
+			// flushing keeps to one flush at a time.
+			flushing atomic.Bool
+		)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			inFlight.Add(1)
+			if unflushed.Load() && flushing.CompareAndSwap(false, true) {
+				unflushed.Store(false)
+				ctx := r.Context()
+				go func() {
+					defer flushing.Store(false)
+					flushInBackground(ctx, limit, flush)
+				}()
+			}
 			hw := &lastByteWriter{ResponseWriter: w, remaining: -1}
 			returned := false
 			// Deferred, so a handler that panics still leaves the count
-			// right and its spans flushed.
+			// right and its spans to the next flush.
 			defer func() {
 				if inFlight.Add(-1) == 0 {
-					waitForFlush(r.Context(), timeout, flush)
+					unflushed.Store(true)
 				}
 				// After a panic the server drops the connection; the held
 				// byte stays unsent.
@@ -70,32 +80,19 @@ func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) fun
 	}
 }
 
-// waitForFlush starts flush and waits for it at most timeout. The flush runs
-// on without the request's cancellation, which a client that left would
-// otherwise bring, up to [idleFlushExportLimit].
-func waitForFlush(parent context.Context, timeout time.Duration, flush func(context.Context) error) {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), idleFlushExportLimit)
-		defer cancel()
-		if err := flush(ctx); err != nil {
-			slog.WarnContext(ctx, "telemetry flush failed", slogctx.Err(err))
-		}
-	}()
-	wait := time.NewTimer(timeout)
-	defer wait.Stop()
-	select {
-	case <-done:
-	case <-wait.C:
-		slog.WarnContext(parent, "telemetry flush did not finish before the response; it goes on in the background",
-			slog.Duration("timeout", timeout))
+// flushInBackground runs flush, bounded by limit and without the request's
+// cancellation, which a client that left would otherwise bring.
+func flushInBackground(parent context.Context, limit time.Duration, flush func(context.Context) error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), limit)
+	defer cancel()
+	if err := flush(ctx); err != nil {
+		slog.WarnContext(ctx, "telemetry flush failed", slogctx.Err(err))
 	}
 }
 
 // lastByteWriter holds back the last byte of a body whose Content-Length the
-// handler declared, so the response cannot end before [WithIdleFlush] lets
-// it. A body without a declared length, or one written past it, passes
+// handler declared, so the response cannot end before the handler has
+// returned. A body without a declared length, or one written past it, passes
 // through unchanged.
 type lastByteWriter struct {
 	http.ResponseWriter
