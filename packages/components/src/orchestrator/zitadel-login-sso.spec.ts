@@ -256,7 +256,7 @@ describe("<zitadel-login> with identity providers", () => {
     expect(completes).toHaveLength(0);
   });
 
-  it("offers the providers again when attached after a provider answer that arrived while removed", async () => {
+  it("offers the providers when attached again after a provider answer that arrived while removed", async () => {
     const element = await mountLogin();
     const atom = providerAtom(element);
     await atom.updateComplete;
