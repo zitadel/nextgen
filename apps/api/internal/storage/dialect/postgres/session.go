@@ -205,16 +205,43 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 		}
 		userAgentID = &uaID
 	}
-	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil).
+	// The first token's id is minted here, so the session row is inserted
+	// with it. Linking the token afterwards took an UPDATE of the row just
+	// inserted: one more round trip, and on CockroachDB the slowest statement
+	// of the transaction (about 29 of 67 ms from iad1).
+	tok := newSessionToken(session)
+	if err := ensureProjectID(&tok.TokenID, domain.TokenPrefix, session.ProjectID); err != nil {
+		return err
+	}
+	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, tok.TokenID).
 		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
 	}
-	if err := ss.CreateSessionToken(ctx, session, ""); err != nil {
-		return err
+	// The token expires with the session, whose expiry the insert computed.
+	expiresAt := session.ExpiresAt
+	tok.ExpiresAt = &expiresAt
+	if err := newTokenStatements(ss.client).CreateToken(ctx, tok); err != nil {
+		return fmt.Errorf("failed to create session token: %w", err)
 	}
+	session.TokenID = tok.TokenID
 	rsi := newResourceScopeStatements(ss.client)
 	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
+}
+
+// newSessionToken returns the session token of session, without an id or an
+// expiry yet.
+func newSessionToken(session *domain.Session) *domain.Token {
+	tok := &domain.Token{
+		ProjectID: session.ProjectID,
+		Type:      domain.TokenTypeSessionToken,
+		SessionID: &session.ID,
+		Scope:     []string{},
+	}
+	if session.UserID != nil {
+		tok.UserID = *session.UserID
+	}
+	return tok
 }
 
 func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) error {
@@ -222,16 +249,8 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 		return fmt.Errorf("session id is required")
 	}
 	expiresAt := session.ExpiresAt
-	tok := &domain.Token{
-		ProjectID: session.ProjectID,
-		Type:      domain.TokenTypeSessionToken,
-		SessionID: &session.ID,
-		ExpiresAt: &expiresAt,
-		Scope:     []string{},
-	}
-	if session.UserID != nil {
-		tok.UserID = *session.UserID
-	}
+	tok := newSessionToken(session)
+	tok.ExpiresAt = &expiresAt
 	tokens := newTokenStatements(ss.client)
 	if err := tokens.CreateToken(ctx, tok); err != nil {
 		return fmt.Errorf("failed to create session token: %w", err)
