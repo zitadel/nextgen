@@ -1,18 +1,26 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
+import type {
+  ZitadelLogin as ZitadelLoginElement,
+  ZitadelLogout as ZitadelLogoutElement,
+  ZitadelSession as ZitadelSessionElement,
+} from "@zitadel/components";
 import { configureZitadel } from "@zitadel/api/config";
 import * as sdkReact from "@zitadel/sdk-react";
 import { act, createElement, createRef, type ElementType } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import * as tanstackReact from "../components";
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
-import type {
-  ZitadelLoginConfig,
-  ZitadelLogoutConfig,
-  ZitadelSessionConfig,
-} from "@zitadel/sdk-core/types";
+import {
+  elementValues,
+  firstStepShown,
+  handleWins,
+  loginConfig,
+  logoutConfig,
+  sessionConfig,
+} from "./config-parity";
 import { widgetTags } from "@zitadel/sdk-core/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,7 +88,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     });
     await settle();
 
-    await vi.waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await expect.poll(() => titleOf(container)).toContain("Create your account");
   });
 
   it("shows the register step on a client-only render", async () => {
@@ -89,7 +97,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       root.render(register());
     });
 
-    await vi.waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await expect.poll(() => titleOf(container)).toContain("Create your account");
   });
 
   it.each([
@@ -134,61 +142,47 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelLogout",
       "ZitadelSession",
       "businessLocales",
+      "sessionStore",
+      "useSession",
+      "useUser",
+      "userStore",
     ]);
+  });
+
+  it("re-exports the session helpers @zitadel/sdk-react ships", () => {
+    expect(tanstackReact.useSession).toBe(sdkReact.useSession);
+    expect(tanstackReact.sessionStore).toBe(sdkReact.sessionStore);
+    expect(tanstackReact.useUser).toBe(sdkReact.useUser);
+    expect(tanstackReact.userStore).toBe(sdkReact.userStore);
   });
 });
 
-const loginConfig: Required<ZitadelLoginConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-  suppressPasswordToggle: true,
-  purpose: "register",
-  flowName: "parity-flow",
-  postSignInUrl: "/parity-after-login",
-  forcePostSignInUrl: true,
-  resumeFlowId: "flow_parity",
-  locales: { en: { "identifier.title": "Parity" } },
-  lang: "de",
-};
-
-const sessionConfig: Required<ZitadelSessionConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  heading: "Parity heading",
-  logoutLabel: "Parity sign out",
-  variant: "page",
-  theme: "dark",
-  suppressHeader: true,
-};
-
-const logoutConfig: Required<ZitadelLogoutConfig> = {
-  project,
-  projectId: "proj-parity",
-  proxyPath: "/__parity",
-  postSignOutUrl: "/parity-after-sign-out",
-  theme: "dark",
-};
-
-const elementValues = (el: object, config: object): Record<string, unknown> =>
-  Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
-
 describe("wrapper config parity", () => {
-  it.each([
-    ["ZitadelLoginConfig", widgetTags.login, ZitadelLogin, loginConfig],
-    ["ZitadelSessionConfig", widgetTags.session, ZitadelSession, sessionConfig],
-    ["ZitadelLogoutConfig", widgetTags.logout, ZitadelLogout, logoutConfig],
-  ])("forwards every %s key to <%s>", async (_name, tag, Widget, config) => {
+  it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     await act(async () => {
       root = createRoot(container);
-      root.render(createElement(Widget as ElementType, config));
+      root.render(createElement(ZitadelLogin, loginConfig));
     });
+    const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await firstStepShown(el!);
+    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
+  });
 
-    expect(elementValues(container.querySelector(tag) as Element, config)).toEqual(config);
+  it("forwards every ZitadelSessionConfig key to <zitadel-session>", async () => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(createElement(ZitadelSession, sessionConfig));
+    });
+    const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
+    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
+  });
+
+  it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", async () => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(createElement(ZitadelLogout, logoutConfig));
+    });
+    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
+    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });

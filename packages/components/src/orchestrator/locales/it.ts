@@ -20,6 +20,9 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Accedi",
   "identifier.description": "Inserisci la tua e-mail per continuare",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Continua su {client}",
   "identifier.description.custom_identifier": "Inserisci i tuoi dati per continuare",
   "identifier.field.email": "E-mail",
   "identifier.field.email.placeholder": "tu@esempio.com",
@@ -43,6 +46,7 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Crea il tuo account",
   "choose-register.description": "Scegli come registrarti",
+  "choose-register.description.client": "Continua su {client}",
   "choose-register.action.register-with-password": "Registrati con password",
   "choose-register.action.register-with-passkey": "Registrati con passkey",
 
@@ -153,6 +157,7 @@ export const it: Locale = {
   "register.title": "Crea il tuo account",
   // Vuoto per design — la scheda di registrazione non ha sottotitolo.
   "register.description": "Inserisci i tuoi dati per iniziare",
+  "register.description.client": "Continua su {client}",
   "register.field.email": "E-mail",
   "register.field.email.placeholder": "tu@esempio.com",
   "register.field.password": "Password",
