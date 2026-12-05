@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -16,8 +17,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 )
 
 // cockroach is set when the connected database is CockroachDB (POC). The
@@ -711,4 +714,88 @@ func isDigits(s string) bool {
 		}
 	}
 	return true
+}
+
+// CockroachAuthzCheckProbe runs the access check of params on one
+// connection (CockroachDB POC probe): EXPLAIN ANALYZE of it, which reports
+// planning and execution time apart, and the time of each of rounds runs,
+// first with a custom plan per run as the pool sets it, then with a generic
+// plan. It shows where the check's time goes in a region where every row it
+// reads is local.
+func CockroachAuthzCheckProbe(ctx context.Context, p database.Pool, params domain.AuthzCheckParams, rounds int) map[string][]string {
+	out := map[string][]string{}
+	pp, ok := p.(*Pool)
+	if !ok || !cockroach.Load() {
+		out["error"] = []string{"not CockroachDB"}
+		return out
+	}
+	var c statementCompiler
+	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
+	// EXPLAIN takes no placeholders here, so the values are written in;
+	// only plain values are, anything else is refused.
+	var inline strings.Builder
+	stmt := c.String()
+	for i := 0; i < len(stmt); i++ {
+		if stmt[i] != '$' {
+			inline.WriteByte(stmt[i])
+			continue
+		}
+		j := i + 1
+		for j < len(stmt) && stmt[j] >= '0' && stmt[j] <= '9' {
+			j++
+		}
+		n, err := strconv.Atoi(stmt[i+1 : j])
+		if err != nil || n < 1 || n > len(c.args) {
+			out["error"] = []string{"bad placeholder"}
+			return out
+		}
+		v := fmt.Sprint(c.args[n-1])
+		if strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:") != "" {
+			out["error"] = []string{fmt.Sprintf("value %q is not plain", v)}
+			return out
+		}
+		inline.WriteString("'" + v + "'")
+		i = j - 1
+	}
+	conn, err := pp.pool.Acquire(ctx)
+	if err != nil {
+		out["error"] = []string{err.Error()}
+		return out
+	}
+	defer conn.Release()
+	collect := func(label, q string, args ...any) {
+		rows, err := conn.Query(ctx, q, args...)
+		if err != nil {
+			out[label] = append(out[label], err.Error())
+			return
+		}
+		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			out[label] = append(out[label], err.Error())
+			return
+		}
+		out[label] = append(out[label], lines...)
+	}
+	timeRuns := func(label string) {
+		for range rounds {
+			start := time.Now()
+			var allowed, foothold bool
+			err := conn.QueryRow(ctx, stmt, c.args...).Scan(&allowed, &foothold)
+			ms := float64(time.Since(start).Microseconds()) / 1000
+			if err != nil {
+				out[label] = append(out[label], err.Error())
+				return
+			}
+			out[label] = append(out[label], fmt.Sprintf("%.1f ms allowed=%v foothold=%v", ms, allowed, foothold))
+		}
+	}
+	collect("explain_analyze", "EXPLAIN ANALYZE "+inline.String())
+	timeRuns("custom_plan")
+	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_generic_plan"); err != nil {
+		out["generic_plan"] = []string{err.Error()}
+		return out
+	}
+	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), "SET plan_cache_mode = force_custom_plan") }()
+	timeRuns("generic_plan")
+	return out
 }

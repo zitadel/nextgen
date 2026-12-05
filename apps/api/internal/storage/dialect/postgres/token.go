@@ -155,7 +155,14 @@ func (ts tokenStatements) ListTokens(ctx context.Context, filter *database.ListO
 			return nil, err
 		}
 
-		rows, err := ts.client.Query(ctx, compiler.String(), compiler.args...)
+		stmt := compiler.String()
+		// A caller that reads again on a miss may take the nearest
+		// replica's answer (CockroachDB POC).
+		if fr := database.FollowerReadFrom(ctx); fr != nil && followerRead(ts.client, fr.IDs...) {
+			stmt = asOfFollowerRead(stmt)
+			fr.Used = true
+		}
+		rows, err := ts.client.Query(ctx, stmt, compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)
 		}

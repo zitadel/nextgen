@@ -143,6 +143,30 @@ func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMo
 				_ = json.NewEncoder(w).Encode(res)
 				return
 			}
+			if project := r.URL.Query().Get("authz_check"); project != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+				defer cancel()
+				q := r.URL.Query()
+				or := func(key, fallback string) string {
+					if v := q.Get(key); v != "" {
+						return v
+					}
+					return fallback
+				}
+				res := v2postgres.CockroachAuthzCheckProbe(ctx, pool, domain.AuthzCheckParams{
+					CatalogID:              or("catalog", "cat_sys_1"),
+					ProjectID:              project,
+					PrincipalHomeProjectID: or("home", "proj_platform"),
+					PrincipalType:          domain.AuthzPrincipalTypeUser,
+					PrincipalID:            or("user", "user_platformadmin"),
+					ObjectType:             or("object", "project"),
+					Relation:               or("relation", "viewer"),
+				}, 5)
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
 			if code := r.URL.Query().Get("global_plan"); code != "" {
 				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 				defer cancel()
