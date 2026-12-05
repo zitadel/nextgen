@@ -5,6 +5,8 @@ a Next.js app of route handlers, no pages, served under `/cloud/` on the
 cloud's origin (repo-root [`vercel.json`](../../vercel.json)). It answers the
 console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
+It also carries the server's webhook wake-ups over a Vercel queue
+([root ADR 097](../../docs/adrs/097-project-webhooks.md) §4, `src/webhook-wake.ts`).
 One route sits outside `/cloud/`: `/telemetry/mixpanel/*`, the product
 analytics relay (`src/telemetry.ts`), at the path released CLIs and
 self-hosted consoles already post to. It forwards to Mixpanel unchanged and,
@@ -39,6 +41,10 @@ of those projects to Datadog Product Analytics.
   (`CLOUD_ZITADEL_URL`) at the console's `dev:real` instance unless the shell
   sets it; bare `next dev` sends them back to itself.
 
-- Secrets (Stripe, HubSpot, `CRON_SECRET`, the bypass secret) live in the
-  `cloud` project's environment; the [runbook](../../docs/runbooks/cloud.md)
-  lists them.
+- Keep a queue message a hint that names a project, never an event: the
+  server's tables decide what is sent, so a lost or doubled message is safe.
+- Declare a queue's consumer in the repo-root `vercel.json` and keep its
+  route outside `/cloud/`, where no rewrite leads to it.
+- Secrets (Stripe, HubSpot, `CRON_SECRET`, `WEBHOOK_WAKE_SECRET`, the bypass
+  secret) live in the `cloud` project's environment; the
+  [runbook](../../docs/runbooks/cloud.md) lists them.
