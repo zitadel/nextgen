@@ -9321,6 +9321,15 @@
             },
             {
               "kind": "field",
+              "name": "signOuts",
+              "type": {
+                "text": "number"
+              },
+              "privacy": "private",
+              "default": "0"
+            },
+            {
+              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"

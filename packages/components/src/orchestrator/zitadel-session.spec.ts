@@ -42,11 +42,15 @@ let currentProjectId = "test";
 let sessionStatus = 200;
 let revokeStatus = 204;
 let revokeHold: Promise<void> | undefined;
+let sessionHold: Promise<void> | undefined;
 let csrfStatus = 200;
 const getLog: string[] = [];
 
-const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
+const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, async ({ request }) => {
   getLog.push(request.url);
+  if (sessionHold) {
+    await sessionHold;
+  }
   if (sessionStatus === 403) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
@@ -110,6 +114,7 @@ afterEach(() => {
   sessionStatus = 200;
   revokeStatus = 204;
   revokeHold = undefined;
+  sessionHold = undefined;
   csrfStatus = 200;
   server.resetHandlers(getHandler, csrfHandler, deleteHandler);
 });
@@ -479,6 +484,53 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("shows nobody signed in when attached again after a sign-out that overtook the session read", async () => {
+    stubLocation();
+    const release = new AbortController();
+    sessionHold = new Promise<void>((resolve) =>
+      release.signal.addEventListener("abort", () => {
+        resolve();
+      }),
+    );
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/login";
+    await flush(element);
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    element.remove();
+    await signedOut;
+    release.abort();
+    host.append(element);
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("shows no load error for a session read that a sign-out overtook", async () => {
+    sessionStatus = 500;
+    const release = new AbortController();
+    sessionHold = new Promise<void>((resolve) =>
+      release.signal.addEventListener("abort", () => {
+        resolve();
+      }),
+    );
+    const element = mount();
+    await flush(element);
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await signedOut;
+    release.abort();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
   });
 
   it("navigates to post-sign-out-url when moved before the sign-out answers", async () => {

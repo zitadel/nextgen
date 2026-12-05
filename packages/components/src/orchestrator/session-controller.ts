@@ -80,6 +80,10 @@ export class SessionController implements ReactiveController {
   // or after a framework assigns `project` post-mount.
   private identityRequested = false;
 
+  // Counts the sign-outs the server confirmed, so an identity read sent before
+  // one does not restore the identity it revoked.
+  private signOuts = 0;
+
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
@@ -160,6 +164,7 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
+    this.signOuts += 1;
     this.loading = false;
     this.host.requestUpdate();
     const attached = this.host.isConnected;
@@ -190,8 +195,10 @@ export class SessionController implements ReactiveController {
   }
 
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
+    const signOuts = this.signOuts;
     try {
       const session = await getSession(client, project.projectId);
+      if (this.signOuts !== signOuts) return;
       // A live session of another project: nobody to show here.
       if (session === null) return;
       this.display = session.user?.display ?? "";
@@ -199,7 +206,7 @@ export class SessionController implements ReactiveController {
       this.userId = session.user_id ?? "";
       this.host.requestUpdate();
     } catch (error) {
-      if (!isNoSession(error)) {
+      if (this.signOuts === signOuts && !isNoSession(error)) {
         const detail = sessionErrorDetail(error, "load");
         this.errorMessage = detail.message;
         this.host.requestUpdate();
