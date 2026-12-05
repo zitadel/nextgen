@@ -47,14 +47,15 @@ func (s authzResolverStatements) ActiveSystemCatalogID(ctx context.Context) (str
 // HasAuthzProjectFoothold implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error) {
 	var c statementCompiler
-	authz.WriteHasAuthzProjectFoothold(&c, postgresAuthzEnv(), projectID, homeProjectID, principalType, principalID)
+	env := s.envFor(ctx, principalType, domain.AuthzHomeProjectID(homeProjectID, projectID), principalID)
+	authz.WriteHasAuthzProjectFoothold(&c, env, projectID, homeProjectID, principalType, principalID)
 	return s.checkFollowerRead(ctx, &c, principalID, projectID)
 }
 
 // CheckAuthz implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
 	var c statementCompiler
-	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
+	authz.WriteCheckAuthz(&c, s.envFor(ctx, params.PrincipalType, params.HomeProjectID(), params.PrincipalID), params)
 	var allowed, foothold bool
 	// A grant from the last seconds may be missing from a follower read:
 	// only an allow it finds is taken, a deny is asked again current, or,
@@ -87,7 +88,7 @@ func (s authzResolverStatements) CheckAuthzProjects(ctx context.Context, params 
 		return results, nil
 	}
 	var c statementCompiler
-	authz.WriteCheckAuthzProjects(&c, postgresAuthzEnv(), params, projectIDs)
+	authz.WriteCheckAuthzProjects(&c, s.envFor(ctx, params.PrincipalType, params.HomeProjectID(), params.PrincipalID), params, projectIDs)
 	rows, err := s.client.Query(ctx, c.String(), c.args...)
 	if err != nil {
 		return nil, wrapError(err)
@@ -107,21 +108,21 @@ func (s authzResolverStatements) CheckAuthzProjects(ctx context.Context, params 
 // CheckPlatformOperator implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	var c statementCompiler
-	authz.WriteCheckPlatformOperator(&c, postgresAuthzEnv(), params)
+	authz.WriteCheckPlatformOperator(&c, s.envFor(ctx, domain.AuthzPrincipalTypeUser, params.PlatformProjectID, params.UserID), params)
 	return s.checkFollowerRead(ctx, &c, params.UserID, params.PlatformProjectID)
 }
 
 // CheckSessionUser implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
 	var c statementCompiler
-	authz.WriteCheckSessionUser(&c, postgresAuthzEnv(), params)
+	authz.WriteCheckSessionUser(&c, s.envFor(ctx, domain.AuthzPrincipalTypeUser, params.ProjectID, params.UserID), params)
 	return s.checkFollowerRead(ctx, &c, params.UserID, params.SessionID)
 }
 
 // ListAuthzObjectIDs implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error) {
 	var c statementCompiler
-	authz.WriteListAuthzObjectIDs(&c, postgresAuthzEnv(), params)
+	authz.WriteListAuthzObjectIDs(&c, s.envFor(ctx, params.PrincipalType, params.HomeProjectID(), params.PrincipalID), params)
 	rows, err := s.client.Query(ctx, c.String(), c.args...)
 	if err != nil {
 		return nil, wrapError(err)
@@ -154,6 +155,39 @@ func (s authzResolverStatements) checkFollowerRead(ctx context.Context, c *state
 		return false, wrapError(err)
 	}
 	return ok, nil
+}
+
+// envFor returns the statement env for a check of a principal homed in
+// projectID. When the principal is a user homed in another region
+// (CockroachDB POC) and ctx carries a request's memo
+// (domain.PrincipalStatusMemo), the user's status is read once, current, and
+// the checks of the request skip that read: with super regions the row has
+// no replica outside its residency, so every statement would otherwise wait
+// for its home region, once or twice each. Inside a transaction, in the home
+// region, or without a memo, each statement reads the status itself, as
+// before. A failed status read leaves that to the statement too.
+func (s authzResolverStatements) envFor(ctx context.Context, principalType domain.AuthzPrincipalType, projectID, userID string) authz.Env {
+	env := postgresAuthzEnv()
+	if principalType != domain.AuthzPrincipalTypeUser || projectID == "" || userID == "" {
+		return env
+	}
+	memo := domain.PrincipalStatusMemoFrom(ctx)
+	if memo == nil || !followerRead(s.client, projectID) {
+		return env
+	}
+	active, known := memo.Lookup(projectID, userID)
+	if !known {
+		var c statementCompiler
+		authz.WriteUserActive(&c, env, projectID, userID)
+		if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&active); err != nil {
+			return env
+		}
+		memo.Store(projectID, userID, active)
+	}
+	if active {
+		env.ActiveUser = &authz.ActiveUser{ProjectID: projectID, UserID: userID}
+	}
+	return env
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)

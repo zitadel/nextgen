@@ -1306,6 +1306,7 @@ func buildHTTPMux(
 			},
 			middleware.WithLogging,
 			api.WithRecover,
+			api.WithPrincipalStatusMemo,
 			api.WithRequestHostMiddleware,
 			api.WithLoopbackSessionCookie,
 			middleware.WithUserAgentMiddleware,
