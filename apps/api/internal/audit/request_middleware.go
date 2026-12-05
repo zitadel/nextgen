@@ -131,15 +131,11 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
-		// The caller's IP, user agent and origin stay in the caller's own
-		// project. Another project may sit in another residency, and its
-		// admins should not see the network details of outside callers
-		// (Zitadel operators among them); the trace id still leads there.
-		var c *domain.EventClientMetadata
-		if ev.ProjectID == ac.ProjectID {
-			c = clientFromRequest(r)
-		}
-		if c != nil || traceID != "" || invokedBy != "" || mcp != nil {
+		// The client block (IP, user agent, origin) goes with the row, also
+		// into a project that is not the caller's own: the acted-on
+		// project's admins see who reached it and from where (decided
+		// 2026-12-05, see ADR 075 §5).
+		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
 			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
 				ev.Metadata = meta
 			}

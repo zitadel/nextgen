@@ -153,9 +153,9 @@ the customer's stream too. A request allowed on no project, or on more than
 one, is recorded in the operator's home project. (Amended 2026-12-05: the
 event used to land in the actor's home project, which under regional data is
 a write across residencies on every Console request.) An event recorded in a
-project other than the caller's own carries no client block (IP, user agent,
-origin): those stay in the caller's residency and out of customer streams,
-and the trace id still leads to the request.
+project other than the caller's own keeps its client block (IP, user agent,
+origin), so the caller's network details are stored in that project's
+residency and its admins see them, operators' included.
 
 ### 6. Discovery is access-based enumeration
 

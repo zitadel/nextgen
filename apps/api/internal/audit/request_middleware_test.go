@@ -426,13 +426,9 @@ func TestRequestEventMiddleware_RecordsTheAllowedProject(t *testing.T) {
 			if len(ins.events[0].Metadata) > 0 {
 				require.NoError(t, json.Unmarshal(ins.events[0].Metadata, &meta))
 			}
-			// The caller's network details stay in the caller's own project.
-			if tc.want == "proj_platform" {
-				require.NotNil(t, meta.Client)
-				assert.Equal(t, "203.0.113.9", meta.Client.IP)
-			} else {
-				assert.Nil(t, meta.Client)
-			}
+			// The caller's network details go wherever the row goes.
+			require.NotNil(t, meta.Client)
+			assert.Equal(t, "203.0.113.9", meta.Client.IP)
 		})
 	}
 }
