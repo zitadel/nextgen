@@ -1,3 +1,5 @@
+# @zitadel/sdk-qwik
+
 Qwik components for the Zitadel sign-in, sign-out and signed-in-session widgets.
 The package wraps the `<zitadel-login>`, `<zitadel-logout>` and
 `<zitadel-session>` web components from `@zitadel/components` so a Qwik 2 app
@@ -7,22 +9,22 @@ users in through Zitadel.
 
 ## Main components
 
-- [[ZitadelLogin]] renders the sign-in (or register) flow. Use it on your login
+- {@link ZitadelLogin} renders the sign-in (or register) flow. Use it on your login
   and register pages; `purpose` picks which.
-- [[ZitadelLogout]] renders a sign-out button that ends the session and then
+- {@link ZitadelLogout} renders a sign-out button that ends the session and then
   navigates. Use it wherever a bare "Sign out" action is enough.
-- [[ZitadelSession]] renders the "signed in as" card with a sign-out button. Use
+- {@link ZitadelSession} renders the "signed in as" card with a sign-out button. Use
   it on pages that confirm who is signed in.
-- [[useSession]] tells your own components whether a user is signed in and who,
-  for header navigation, account menus and other UI. [[sessionStore]] reads the same session outside components. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
-- [[configureZitadel]], [[getApi]] and [[getZitadelConfig]] set, use and read
+- {@link useSession} tells your own components whether a user is signed in and who,
+  for header navigation, account menus and other UI. {@link sessionStore} reads the same session outside components. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
+- {@link configureZitadel}, {@link getApi} and {@link getZitadelConfig} set, use and read
   back the project configuration shared by every widget, so you can configure the
   project once instead of passing it to each component.
-- [[businessLocales]] is the business-copy locale overlay, re-exported so an
+- {@link businessLocales} is the business-copy locale overlay, re-exported so an
   app does not need a direct `@zitadel/components` dependency.
 
-The props of each component are [[ZitadelLoginProps]], [[ZitadelLogoutProps]] and
-[[ZitadelSessionProps]].
+The props of each component are {@link ZitadelLoginProps}, {@link ZitadelLogoutProps} and
+{@link ZitadelSessionProps}.
 
 ## How it works
 
@@ -70,7 +72,7 @@ that each component renders its attributes.
 
 - The [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-qwik#readme)
   has installation, setup and the proxy configuration.
-- Start with [[ZitadelLogin]] and [[ZitadelLoginProps]], then
-  [[ZitadelSession]] and [[ZitadelLogout]].
+- Start with {@link ZitadelLogin} and {@link ZitadelLoginProps}, then
+  {@link ZitadelSession} and {@link ZitadelLogout}.
 - In Qwik Router, `@zitadel/sdk-qwik-router` handles the server-side session and also
   re-exports these widgets from `@zitadel/sdk-qwik-router/components`, so that one package is enough.
