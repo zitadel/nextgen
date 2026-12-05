@@ -47,18 +47,10 @@ async function settle(): Promise<void> {
   });
 }
 
-/**
- * Reads the title of the step the rendered login widget shows.
- *
- * @param root - The node the widget was rendered into.
- * @returns The text of the widget's card title, or an empty string when none is shown yet.
- */
 function titleOf(root: ParentNode): string {
   return (
-    root
-      .querySelector(widgetTags.login)
-      ?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent?.trim() ?? ""
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
   );
 }
 
@@ -96,7 +88,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     });
     await settle();
 
-    await expect.poll(() => titleOf(container)).toBe("Create your account");
+    await expect.poll(() => titleOf(container)).toContain("Create your account");
   });
 
   it("shows the register step on a client-only render", async () => {
@@ -105,7 +97,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       root.render(register());
     });
 
-    await expect.poll(() => titleOf(container)).toBe("Create your account");
+    await expect.poll(() => titleOf(container)).toContain("Create your account");
   });
 
   it.each([

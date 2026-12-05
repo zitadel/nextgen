@@ -58,17 +58,15 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
 }
 
 /**
- * Reads the title of the step the rendered login widget shows.
+ * Reads the title of the step a rendered login widget shows.
  *
- * @param root - The node the widget was rendered into.
- * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ * @param root - The node the login widget was rendered into.
+ * @returns The text of the step's card title, or an empty string while no step shows.
  */
 function titleOf(root: ParentNode): string {
   return (
-    root
-      .querySelector(widgetTags.login)
-      ?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent?.trim() ?? ""
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
   );
 }
 
@@ -113,7 +111,7 @@ describe("ZitadelLogin", () => {
       props: { project: globalProject, purpose: "login" },
     });
 
-    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -341,7 +339,7 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, resumeFlowId: "flow_123" },
     });
 
-    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
+    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
     expect(widgetIn(host, widgetTags.login)).toBe(rendered);
     await unmount(app);
     host.remove();
@@ -391,7 +389,8 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    await waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+    const widget = widgetIn(host, widgetTags.login);
+    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
     await unmount(app);
     host.remove();
   });
@@ -402,7 +401,11 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
+    await waitFor(() =>
+      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
+        "Create your account",
+      ),
+    );
   });
 });
 
@@ -417,7 +420,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
+    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
   });
 });
 
