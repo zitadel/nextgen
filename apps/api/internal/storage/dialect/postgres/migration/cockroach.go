@@ -45,8 +45,10 @@ var cockroachRegionalBaseline string
 // cockroachRegionsEnv lists the database's regions with the code IDs carry
 // for each, primary region first: "E=aws-eu-central-1,N=aws-us-east-1". When
 // set, the migration makes the database multi-region and applies
-// [cockroachRegionalBaseline]; a schema made without it is dropped and made
-// again (POC only: there is nothing to keep).
+// [cockroachRegionalBaseline]. A schema that exists is never dropped for it:
+// one made for other regions is brought to these in place
+// ([alignCockroachRegionColumns]), one made without regions fails the
+// migration.
 const cockroachRegionsEnv = "ZITADEL_CRDB_REGIONS"
 
 // regionalCodes are the codes baseline_regional.sql has placeholders for.
@@ -263,8 +265,9 @@ func sameRegions(have, want []string) bool {
 }
 
 // cockroachBaselineTable records the hash of the regional baseline a
-// database was made from, beside the lock table, so that a changed placement
-// replaces the schema (POC only).
+// database's schema was made from or last brought to, beside the lock table.
+// While it matches, the region columns are not read again; a mismatch never
+// drops anything ([keepCockroachRegionalSchema]).
 const cockroachBaselineTable = "public.zitadel_nextgen_baseline"
 
 func baselineHash(baseline string) string {
@@ -272,20 +275,18 @@ func baselineHash(baseline string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// isCurrentRegionalSchema reports whether the schema was made from baseline.
-func isCurrentRegionalSchema(ctx context.Context, conn *sql.Conn, baseline string) (bool, error) {
+// recordedRegionalBaseline returns the hash [recordRegionalBaseline] stored,
+// or "" when there is none.
+func recordedRegionalBaseline(ctx context.Context, conn *sql.Conn) (string, error) {
 	if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachBaselineTable+" (id INT8 PRIMARY KEY, hash STRING NOT NULL)"); err != nil {
-		return false, err
+		return "", err
 	}
 	var hash string
 	err := conn.QueryRowContext(ctx, "SELECT hash FROM "+cockroachBaselineTable+" WHERE id = 1").Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", nil
 	}
-	if err != nil {
-		return false, err
-	}
-	return hash == baselineHash(baseline), nil
+	return hash, err
 }
 
 func recordRegionalBaseline(ctx context.Context, conn *sql.Conn, baseline string) error {
@@ -330,7 +331,7 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 		slog.WarnContext(ctx, "set idle transaction timeout on the migration role", "error", err)
 	}
 	stopRenewing := renewCockroachLock(ctx, db)
-	baselineErr := applyCockroachBaseline(ctx, db, conn)
+	rehomed, baselineErr := applyCockroachBaseline(ctx, db, conn)
 	stopRenewing()
 	unlockErr := locker.SessionUnlock(context.WithoutCancel(ctx), conn)
 	if unlockErr != nil {
@@ -356,66 +357,144 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	// (table@* names the indexes that exist when the statement runs).
 	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
 		if regions, err := parseCockroachRegions(spec); err == nil {
-			placeCockroachReplicas(ctx, conn, regions, len(applied) > 0)
+			// Rehoming a table makes its indexes anew, without their overrides.
+			placeCockroachReplicas(ctx, conn, regions, rehomed || len(applied) > 0)
 		}
 	}
 	return nil
 }
 
-func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (err error) {
+// applyCockroachBaseline makes the schema on a database that has none, and
+// brings one that exists to the regions asked for. rehomed says the region
+// columns of a schema that exists were changed.
+func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (rehomed bool, err error) {
 	baseline := cockroachBaseline
-	regional := false
+	var regions []cockroachRegion
 	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
-		regions, perr := parseCockroachRegions(spec)
-		if perr != nil {
-			return perr
+		var perr error
+		if regions, perr = parseCockroachRegions(spec); perr != nil {
+			return false, perr
 		}
 		// Multi-region changes refuse to overwrite a zone config set by
 		// hand (cockroachFollowerReplicas) unless this is set; they then
 		// overwrite it, and it is set again after the steps.
 		if _, err := conn.ExecContext(ctx, "SET override_multi_region_zone_config = true"); err != nil {
-			return fmt.Errorf("allow zone config overrides: %w", err)
+			return false, fmt.Errorf("allow zone config overrides: %w", err)
 		}
 		if err := ensureCockroachRegions(ctx, conn, regions); err != nil {
-			return err
+			return false, err
 		}
-		baseline, regional = regionalBaseline(regions), true
+		baseline = regionalBaseline(regions)
 	}
+	regional := regions != nil
 
 	var exists bool
 	if err := conn.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = $1 AND tablename = 'goose_db_version')`,
 		SchemaName,
 	).Scan(&exists); err != nil {
-		return fmt.Errorf("check goose version table: %w", err)
+		return false, fmt.Errorf("check goose version table: %w", err)
 	}
+	versions := 0
 	if exists {
-		var versions int
 		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM "+SchemaName+".goose_db_version").Scan(&versions); err != nil {
-			return fmt.Errorf("count goose versions: %w", err)
-		}
-		placed := true
-		var err error
-		if versions > 0 && regional {
-			if placed, err = isCurrentRegionalSchema(ctx, conn, baseline); err != nil {
-				return fmt.Errorf("check schema placement: %w", err)
-			}
-		}
-		if versions > 0 && placed {
-			if regional {
-				return applyCockroachRegionalSteps(ctx, db, conn, false)
-			}
-			return nil
-		}
-		// A baseline that never recorded its versions did not finish, and a
-		// schema made from another baseline than the regional one asked for
-		// is replaced: start over. Nothing but an unfinished baseline leaves
-		// the table empty.
-		if _, err := conn.ExecContext(ctx, "DROP SCHEMA "+SchemaName+" CASCADE"); err != nil {
-			return fmt.Errorf("drop cockroach baseline: %w", err)
+			return false, fmt.Errorf("count goose versions: %w", err)
 		}
 	}
+	switch existingCockroachSchema(exists, versions) {
+	case schemaKept:
+		if !regional {
+			return false, nil
+		}
+		return keepCockroachRegionalSchema(ctx, db, conn, regions, baseline)
+	case schemaUnfinished:
+		if err := dropUnfinishedCockroachBaseline(ctx, conn); err != nil {
+			return false, err
+		}
+	}
+	return false, createCockroachBaseline(ctx, db, conn, baseline, regional)
+}
 
+// cockroachSchemaState is what a migration finds in the database.
+type cockroachSchemaState int
+
+const (
+	// schemaAbsent: no baseline was applied; it is applied now.
+	schemaAbsent cockroachSchemaState = iota
+	// schemaUnfinished: a baseline did not get to record its versions. It
+	// is the one schema that is dropped and made again.
+	schemaUnfinished
+	// schemaKept: a schema with recorded versions. It holds a deployment's
+	// data and is never dropped, whatever baseline or regions are asked for.
+	schemaKept
+)
+
+// existingCockroachSchema decides from the goose version table, and from
+// nothing else, whether the schema is kept: no setting of the deployment may
+// turn a migrated schema into one that is dropped.
+func existingCockroachSchema(gooseTable bool, versions int) cockroachSchemaState {
+	switch {
+	case !gooseTable:
+		return schemaAbsent
+	case versions == 0:
+		return schemaUnfinished
+	}
+	return schemaKept
+}
+
+// dropUnfinishedCockroachBaseline drops a schema whose baseline did not
+// finish, so that it starts over. A baseline records its versions before
+// anything can write a project, so a schema with a project in it is not an
+// unfinished baseline, whatever its version table says, and is kept.
+func dropUnfinishedCockroachBaseline(ctx context.Context, conn *sql.Conn) error {
+	var projects bool
+	if err := conn.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = $1 AND tablename = 'projects')`,
+		SchemaName,
+	).Scan(&projects); err != nil {
+		return fmt.Errorf("check projects table: %w", err)
+	}
+	if projects {
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+SchemaName+".projects)").Scan(&projects); err != nil {
+			return fmt.Errorf("check for projects: %w", err)
+		}
+	}
+	if projects {
+		return fmt.Errorf("schema %s has no goose versions but holds projects: refusing to drop it; nothing was changed", SchemaName)
+	}
+	if _, err := conn.ExecContext(ctx, "DROP SCHEMA "+SchemaName+" CASCADE"); err != nil {
+		return fmt.Errorf("drop cockroach baseline: %w", err)
+	}
+	return nil
+}
+
+// keepCockroachRegionalSchema brings a schema that exists to the regions
+// asked for, in place. A recorded hash that differs from baseline's means
+// the regions changed, or baseline_regional.sql did. The first is settled
+// here; the second is left to the migrations and to cockroachRegionalSteps,
+// which are what changes a schema that holds data.
+func keepCockroachRegionalSchema(ctx context.Context, db *sql.DB, conn *sql.Conn, regions []cockroachRegion, baseline string) (rehomed bool, err error) {
+	recorded, err := recordedRegionalBaseline(ctx, conn)
+	if err != nil {
+		return false, fmt.Errorf("read recorded baseline: %w", err)
+	}
+	if recorded != baselineHash(baseline) {
+		if rehomed, err = alignCockroachRegionColumns(ctx, db, conn, regions); err != nil {
+			return rehomed, fmt.Errorf("bring schema %s to the regions of %s in place (nothing was dropped; the next migration goes on from here): %w", SchemaName, cockroachRegionsEnv, err)
+		}
+		if !rehomed {
+			slog.WarnContext(ctx, "cockroach regional baseline differs from the one the schema was made from; the schema is kept, and a change of placement needs a regional step")
+		}
+		if err := recordRegionalBaseline(ctx, conn, baseline); err != nil {
+			return rehomed, err
+		}
+	}
+	return rehomed, applyCockroachRegionalSteps(ctx, db, conn, false)
+}
+
+// createCockroachBaseline applies baseline to a database without the schema
+// and records every goose version as applied.
+func createCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn, baseline string, regional bool) (err error) {
 	// One transaction: tables created in it need no schema-change jobs, which
 	// on a multi-region cluster take seconds each (40 s instead of 11 min for
 	// the baseline on a simulated 3-region cluster). CREATE TRIGGER needs the
@@ -479,8 +558,8 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (er
 }
 
 // cockroachRegionalSteps change a regional schema in place after its
-// baseline. Changing baseline_regional.sql changes its hash, which replaces
-// the schema and every row in it; a step keeps the data. Each step runs once
+// baseline. A change to baseline_regional.sql reaches only a database that
+// has no schema yet; a step reaches the ones that have. Each step runs once
 // per schema, on a fresh baseline as on an existing one. New tables are
 // schema-locked, which refuses a locality change, so a step unlocks the
 // table first; it stays unlocked (the lock only speeds up changefeeds) so a

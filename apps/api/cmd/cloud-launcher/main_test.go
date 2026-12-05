@@ -1564,6 +1564,43 @@ func TestRunMigrateRecreatesPreviewOnDuplicateColumn(t *testing.T) {
 	assert.Len(t, *ensureCalls, 2)
 }
 
+// A CockroachDB preview has no database of its own to recreate: the URL names
+// the one the whole POC shares, and a failed migration there is reported.
+func TestRunMigrateNeverDropsACockroachPreview(t *testing.T) {
+	stubEnsureDatabase(t)
+	previousDrop := dropDatabase
+	dropDatabase = func(context.Context, string, time.Time, ...string) error {
+		t.Error("a CockroachDB preview's database was dropped")
+		return nil
+	}
+	t.Cleanup(func() { dropDatabase = previousDrop })
+
+	for _, failure := range []string{
+		"detected 2 missing (out-of-order) migrations lower than database version (37): versions 34,35",
+		`ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`,
+		"bring schema zitadel_nextgen to the regions of ZITADEL_CRDB_REGIONS in place (nothing was dropped)",
+	} {
+		attempts := 0
+		previousExec := executeServer
+		executeServer = func([]string) error {
+			attempts++
+			return fmt.Errorf("%s", failure)
+		}
+		t.Cleanup(func() { executeServer = previousExec })
+
+		setLauncherEnv(t, "")
+		t.Setenv("VERCEL_ENV", "preview")
+		t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+		t.Setenv(cockroachClusterVar, "")
+		t.Setenv(cockroachDatabaseURLVar, "postgresql://migrator@cockroach.example:26257/preview?sslmode=verify-full")
+
+		require.ErrorContains(t, runMigrate(nil), failure)
+		assert.Equal(t, 1, attempts, "the migration is not tried again on an emptied database")
+	}
+}
+
 func TestRunMigrateDoesNotDropProductionOnOutOfOrder(t *testing.T) {
 	ensureCalls := stubEnsureDatabase(t)
 	var dropped int
