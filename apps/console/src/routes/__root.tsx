@@ -4,6 +4,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { addon } from "@/addon";
 import type { ConsoleAddon } from "@/addon/contract";
+import { addonPagePath } from "@/addon/page-path";
 import { Toaster } from "@/components/ui/sonner";
 import { withBasePath } from "@/lib/base-path";
 
@@ -52,16 +53,8 @@ function RootComponent() {
  * the signed-in layout's guard let the page through.
  */
 function AddonRoot({ Root }: { Root: NonNullable<ConsoleAddon["Root"]> }) {
-  // A loader-backed navigation moves `location` before the matches, so while
-  // one is pending the path comes from the committed leaf match, as the route
-  // does. Settled, it is the address itself: on a page nothing matches, the
-  // leaf is an ancestor of the requested path.
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath });
-  const path = useRouterState({
-    select: (state) =>
-      (state.status === "pending" ? state.matches.at(-1)?.pathname : undefined) ??
-      state.location.pathname,
-  });
+  const path = useRouterState({ select: addonPagePath });
   const signedIn = useRouterState({
     select: (state) =>
       state.matches.some((match) => match.routeId === "/_authed" && match.status === "success"),
