@@ -228,6 +228,9 @@ func runCRDBProbe(ctx context.Context, pool database.Pool, stmts service.AllStat
 	for i := range rounds {
 		email := fmt.Sprintf("probe-%s-%s-%d@example.com", region, run, i)
 		user := newCRDBProbeUser(project, email)
+		// One round trip from this function to its SQL gateway, to tell the
+		// network hop apart from the work of each statement.
+		measure(timings, "ping", func() error { return pool.Ping(ctx) })
 		if !measure(timings, "create user", func() error { return stmts.CreateUser(ctx, user) }) {
 			break
 		}
