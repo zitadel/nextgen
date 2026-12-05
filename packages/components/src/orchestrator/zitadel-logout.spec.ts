@@ -1,6 +1,5 @@
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
-import { http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -104,7 +103,6 @@ describe("<zitadel-logout>", () => {
 
   afterEach(() => {
     host.innerHTML = "";
-    server.resetHandlers();
     if (originalLocation) {
       Object.defineProperty(window, "location", originalLocation);
     }
@@ -500,19 +498,14 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) =>
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        }),
+      ),
+    );
     const signedOut = new Promise((resolve) => {
       element.addEventListener("zitadel-signout", resolve, { once: true });
     });
@@ -520,9 +513,8 @@ describe("<zitadel-logout>", () => {
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await requested;
     element.remove();
-    answer.abort();
+    release.abort();
     await signedOut;
     await flush(element);
 
@@ -538,19 +530,14 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) =>
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        }),
+      ),
+    );
     const signedOut = new Promise((resolve) => {
       element.addEventListener("zitadel-signout", resolve, { once: true });
     });
@@ -558,9 +545,8 @@ describe("<zitadel-logout>", () => {
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await requested;
     element.remove();
-    answer.abort();
+    release.abort();
     await signedOut;
     host.append(element);
     await flush(element);
@@ -577,26 +563,20 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    mock.delayNextSignOutUntil(
+      new Promise<void>((resolve) =>
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        }),
+      ),
+    );
 
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await requested;
     host.append(element);
-    answer.abort();
+    release.abort();
 
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });

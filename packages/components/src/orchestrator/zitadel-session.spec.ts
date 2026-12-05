@@ -41,6 +41,7 @@ let currentUserId = "user_test";
 let currentProjectId = "test";
 let sessionStatus = 200;
 let revokeStatus = 204;
+let revokeHold: Promise<void> | undefined;
 let csrfStatus = 200;
 const getLog: string[] = [];
 
@@ -68,13 +69,16 @@ const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
   return HttpResponse.json({ csrf_token: CSRF_TOKEN });
 });
 
-const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
+const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, async ({ request }) => {
   deleteLog.push({
     url: request.url,
     method: request.method,
     credentials: request.credentials,
     csrf: request.headers.get("x-zitadel-csrf"),
   });
+  if (revokeHold) {
+    await revokeHold;
+  }
   if (revokeStatus === 401) {
     return HttpResponse.json(
       { code: "auth.unauthorized", message: "Missing or invalid session token." },
@@ -105,6 +109,7 @@ afterEach(() => {
   currentProjectId = "test";
   sessionStatus = 200;
   revokeStatus = 204;
+  revokeHold = undefined;
   csrfStatus = 200;
   server.resetHandlers(getHandler, csrfHandler, deleteHandler);
 });
@@ -432,27 +437,19 @@ describe("<zitadel-session>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    revokeHold = new Promise<void>((resolve) =>
+      release.signal.addEventListener("abort", () => {
+        resolve();
+      }),
+    );
     const signedOut = new Promise((resolve) => {
       element.addEventListener("zitadel-signout", resolve, { once: true });
     });
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await requested;
     element.remove();
-    answer.abort();
+    release.abort();
     await signedOut;
     await flush(element);
 
@@ -464,27 +461,19 @@ describe("<zitadel-session>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    revokeHold = new Promise<void>((resolve) =>
+      release.signal.addEventListener("abort", () => {
+        resolve();
+      }),
+    );
     const signedOut = new Promise((resolve) => {
       element.addEventListener("zitadel-signout", resolve, { once: true });
     });
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await requested;
     element.remove();
-    answer.abort();
+    release.abort();
     await signedOut;
     host.append(element);
     await flush(element);
@@ -497,24 +486,16 @@ describe("<zitadel-session>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    const answer = new AbortController();
-    const requested = new Promise((resolve) => {
-      server.use(
-        http.delete(
-          `${API_BASE}/api/v1/sessions/me`,
-          async () => {
-            resolve(undefined);
-            await new Promise((release) => answer.signal.addEventListener("abort", release));
-          },
-          { once: true },
-        ),
-      );
-    });
+    const release = new AbortController();
+    revokeHold = new Promise<void>((resolve) =>
+      release.signal.addEventListener("abort", () => {
+        resolve();
+      }),
+    );
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await requested;
     host.append(element);
-    answer.abort();
+    release.abort();
 
     await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
   });

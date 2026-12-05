@@ -260,7 +260,7 @@ describe("<zitadel-login> with identity providers", () => {
     const element = await mountLogin();
     const atom = providerAtom(element);
     await atom.updateComplete;
-    let release = () => {};
+    let release!: () => void;
     mock.delayNextSubmitUntil(
       new Promise<void>((resolve) => {
         release = resolve;
@@ -281,9 +281,8 @@ describe("<zitadel-login> with identity providers", () => {
       await element.updateComplete;
     });
 
-    await vi.waitFor(() =>
-      expect(element.shadowRoot?.querySelector("zl-sso-providers")).not.toBeNull(),
-    );
+    await waitFor(() => element.shadowRoot?.querySelector("zl-sso-providers"));
+    expect(element.shadowRoot?.querySelector("zl-sso-providers")).not.toBeNull();
   });
 
   it("waits for work a zitadel-flow-redirect listener registers before navigating", async () => {

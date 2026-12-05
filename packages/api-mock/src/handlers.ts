@@ -123,6 +123,15 @@ export type MockHandle = {
    */
   failNextSignOutWithNetworkError: () => void;
   /**
+   * Hold one sign-out (`DELETE /sessions/me`) until the test releases it, then answer as usual.
+   *
+   * Only the sign-out is affected, and only the next one. Callers must settle the promise, or that
+   * sign-out never answers.
+   *
+   * @param released - Resolves when the held sign-out may answer.
+   */
+  delayNextSignOutUntil: (released: Promise<void>) => void;
+  /**
    * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
    * session as it was, then answer as usual again. For a server error on sign-out, as
    * {@link MockHandle.refuseNextSessionRead} does for the session read.
@@ -352,6 +361,7 @@ export function setupMockHandlers(
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
+  let signOutDelay: Promise<void> | undefined;
   let signOutRefusal: { status: number; body: unknown } | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
@@ -420,6 +430,7 @@ export function setupMockHandlers(
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
     signOutNetworkError = false;
+    signOutDelay = undefined;
     signOutRefusal = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
@@ -1004,7 +1015,12 @@ export function setupMockHandlers(
         )
       );
     }),
-    http.delete("*/sessions/me", ({ request }) => {
+    http.delete("*/sessions/me", async ({ request }) => {
+      const delayed = signOutDelay;
+      signOutDelay = undefined;
+      if (delayed) {
+        await delayed;
+      }
       if (signOutNetworkError) {
         signOutNetworkError = false;
         return HttpResponse.error();
@@ -1062,6 +1078,9 @@ export function setupMockHandlers(
     },
     failNextSignOutWithNetworkError: () => {
       signOutNetworkError = true;
+    },
+    delayNextSignOutUntil: (released) => {
+      signOutDelay = released;
     },
     refuseNextSignOut: (status, body) => {
       signOutRefusal = { status, body };
