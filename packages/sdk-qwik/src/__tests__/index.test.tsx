@@ -70,8 +70,10 @@ const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resol
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -150,7 +152,7 @@ describe("ZitadelLogin", () => {
     const globalProject = configureZitadel(project);
     const host = await renderWidget(<ZitadelLogin project={globalProject} purpose="login" />);
 
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
   });
 
   it("binds discrete projectId/proxyPath", async () => {
@@ -470,7 +472,7 @@ describe("hydrating a server-rendered login", () => {
 
     resume(host);
 
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     host.remove();
   });
@@ -483,14 +485,14 @@ describe("hydrating a server-rendered login", () => {
 
     resume(host);
 
-    await expect.poll(() => titleOf(host)).toContain("Create your account");
+    await expect.poll(() => titleOf(host)).toBe("Create your account");
     host.remove();
   });
 
   it("shows the register step on a client-only render", async () => {
     const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
 
-    await expect.poll(() => titleOf(host)).toContain("Create your account");
+    await expect.poll(() => titleOf(host)).toBe("Create your account");
   });
 });
 
@@ -505,7 +507,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(host, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
   });
 });
 

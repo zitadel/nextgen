@@ -63,7 +63,7 @@ describe("ZitadelLogin", () => {
     });
 
     await waitFor(() => {
-      expect(titleOf(container)).toContain("Sign in");
+      expect(titleOf(container)).toBe("Sign in");
     });
   });
 
@@ -293,8 +293,10 @@ describe("ZitadelSession", () => {
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -318,7 +320,7 @@ describe("hydrating a server-rendered login", () => {
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
 
-    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
   });
 
@@ -365,7 +367,7 @@ describe("hydrating a server-rendered login", () => {
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
 
-    await waitFor(() => expect(titleOf(document)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(document)).toBe("Create your account"));
   });
 
   it("shows the register step on a client-only render", async () => {
@@ -376,7 +378,7 @@ describe("hydrating a server-rendered login", () => {
       },
     });
 
-    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
   });
 });
 
@@ -391,7 +393,7 @@ describe("a login with a keyed project handle", () => {
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
 
     expect(el!.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 });
 

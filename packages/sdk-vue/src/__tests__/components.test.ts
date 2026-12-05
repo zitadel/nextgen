@@ -84,8 +84,10 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -130,7 +132,7 @@ describe("ZitadelLogin", () => {
       props: { project: globalProject, purpose: "login" },
     });
 
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -369,7 +371,7 @@ describe("hydrating a server-rendered login", () => {
 
     app().mount(host);
 
-    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
     expect(widgetIn(host, widgetTags.login)).toBe(rendered);
     host.remove();
   });
@@ -412,7 +414,7 @@ describe("hydrating a server-rendered login", () => {
 
     app().mount(host);
 
-    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toBe("Create your account"));
     host.remove();
   });
 
@@ -422,7 +424,7 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
   });
 
   it("runs a .once listener exactly once", async () => {
@@ -467,7 +469,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 });
 
