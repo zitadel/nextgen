@@ -5,10 +5,7 @@ import { api } from "@/api/zitadel";
 import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { formatDate } from "@/lib/date";
-import {
-  projectScopeDeps,
-  requireProjectScope,
-} from "@/features/projects/project-scope";
+import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 
 /**
  * The selected project's Settings: a list of its own in the sidebar, as the

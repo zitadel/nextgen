@@ -26,12 +26,7 @@ import {
 } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
 import { primaryHost } from "@/features/projects/model";
@@ -94,8 +89,7 @@ export const Route = createFileRoute("/_authed/projects/")({
   // the field being typed in stays mounted, and the screen reads a term that
   // comes after the load itself (`useSearchedLoad`).
   // `location.search` is the URL's, which `validateSearch` has not been over.
-  loader: ({ location }) =>
-    listProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
+  loader: ({ location }) => listProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
   component: ProjectsScreen,
 });
 
@@ -139,13 +133,9 @@ function ProjectsScreen() {
   );
   const projects = [...loaded.projects, ...paging.extra];
   // A server whose database has regions says where each project lives.
-  const regional = projects.some(
-    (project) => project.home_region !== undefined,
-  );
+  const regional = projects.some((project) => project.home_region !== undefined);
   // With super regions it says the residency the customer picked instead.
-  const residencies = projects.some(
-    (project) => project.residency !== undefined,
-  );
+  const residencies = projects.some((project) => project.residency !== undefined);
 
   // Latched for the screen's lifetime: a cleared search drops `?q=` before the
   // full list is back, and the field must not unmount in between. A person
@@ -222,11 +212,7 @@ function ProjectsScreen() {
           {/* The rows of the last search stand, dimmed, until the next answers. */}
           <div
             aria-busy={searching || undefined}
-            className={cn(
-              RESOURCE_TABLE_WRAP,
-              RESOURCE_TABLE_TOP,
-              searching && "opacity-60",
-            )}
+            className={cn(RESOURCE_TABLE_WRAP, RESOURCE_TABLE_TOP, searching && "opacity-60")}
           >
             <Table className="text-xs">
               <TableHeader>
@@ -234,9 +220,7 @@ function ProjectsScreen() {
                   <ResourceHeadCell>Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
                   {regional && (
-                    <ResourceHeadCell>
-                      {residencies ? "Residency" : "Region"}
-                    </ResourceHeadCell>
+                    <ResourceHeadCell>{residencies ? "Residency" : "Region"}</ResourceHeadCell>
                   )}
                   <ResourceHeadCell>Created</ResourceHeadCell>
                   <ResourceMenuHead className="w-15" />
@@ -264,14 +248,9 @@ function ProjectsScreen() {
                         {/* The mark and the host are the project switcher's: what
                             tells two projects of one name apart (D20's pattern of
                             a second line under the name). */}
-                        <TableCell
-                          className={`${RESOURCE_CELL} ${NAME_CLAMP} text-sm`}
-                        >
+                        <TableCell className={`${RESOURCE_CELL} ${NAME_CLAMP} text-sm`}>
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <ProjectMark
-                              projectId={project.id}
-                              className="size-6"
-                            />
+                            <ProjectMark projectId={project.id} className="size-6" />
                             <span className="min-w-0">
                               <Link
                                 {...selectTarget(project.id)}
@@ -291,10 +270,7 @@ function ProjectsScreen() {
                         {regional && (
                           // The residency the customer picked (EU, US), with
                           // the database region inside it on hover.
-                          <TableCell
-                            className={RESOURCE_CELL_MUTED}
-                            title={project.home_region}
-                          >
+                          <TableCell className={RESOURCE_CELL_MUTED} title={project.home_region}>
                             {project.residency ?? project.home_region}
                           </TableCell>
                         )}
@@ -302,10 +278,7 @@ function ProjectsScreen() {
                           {formatDate(project.created_at)}
                         </TableCell>
                         <TableCell className={`${RESOURCE_CELL} text-right`}>
-                          <RowActions
-                            projectId={project.id}
-                            name={project.name}
-                          />
+                          <RowActions projectId={project.id} name={project.name} />
                         </TableCell>
                       </ResourceRow>
                     );
