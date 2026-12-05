@@ -20,6 +20,12 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 
+## Console
+
+| YAML key                    | Environment                          | Default | Description |
+| --------------------------- | ------------------------------------ | ------- | ----------- |
+| `console.analytics.enabled` | `NEXTGEN_CONSOLE_ANALYTICS_ENABLED`  | `true`  | Lets the console send its page views to Zitadel's product analytics. Off, the console sends nothing and stores no ID. [What it sends](../../apps/docs/content/docs/reference/cli/telemetry.mdx#the-console). |
+
 ## Platform
 
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
@@ -129,7 +135,6 @@ default.
 | -------------- | ------------------------------------------------------------------ | ------------------------------------------------- |
 | **SQLite**     | Local development, CLI binary runtime, small single-node / homelab | `database.sqlite` / `NEXTGEN_DATABASE_SQLITE`     |
 | **PostgreSQL** | Production and Docker Compose                                      | `database.postgres` / `NEXTGEN_DATABASE_POSTGRES` |
-| **Spanner**    | Production on Google Cloud Spanner                                 | `database.spanner` / `NEXTGEN_DATABASE_SPANNER`   |
 
 When `database:` is omitted, the server uses **SQLite** at
 `<server.data_dir>/zitadel.db` (local / homelab default).
@@ -146,27 +151,18 @@ database:
   postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
 ```
 
-```yaml
-database:
-  spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
-```
-
 Or via environment:
 
 ```sh
 export NEXTGEN_DATABASE_SQLITE='./nextgen-data/zitadel.db'
 # or
 export NEXTGEN_DATABASE_POSTGRES='postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable'
-# or
-export NEXTGEN_DATABASE_SPANNER='projects/PROJECT/instances/INSTANCE/databases/DATABASE'
 ```
 
 SQLite is intended for local development and small single-node deployments
-(single-writer limits apply). Use PostgreSQL or Spanner for production.
+(single-writer limits apply). Use PostgreSQL for production.
 `IgnoreCase` string filters use SQLite's `LOWER()`, which only folds ASCII —
 non-ASCII case folding (for example `Ü`/`ü`) can diverge from Postgres.
-Spanner authentication uses Application Default Credentials (ADC); this guide
-does not cover IAM setup.
 
 Migrations run automatically when the server starts.
 
@@ -261,6 +257,28 @@ The hosted cloud calls it from a Vercel Cron Job
 - A binary built with a commit stamped in also names it and the repository,
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.
+
+## Telemetry on a paused host
+
+| YAML key                     | Environment                          | Default | Description                                                          |
+| ---------------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | How long the request that leaves the server idle waits for an export |
+
+- A host that pauses an instance once no request is in flight, such as a
+  Vercel function, pauses it in the middle of an export, and what that
+  export carried is lost. With `idle_flush` set, to `1s` for example, the
+  request that leaves the server idle exports the spans and metric points
+  the server holds before its response ends. A request that ends while
+  another is in flight does not wait.
+- The wait is one round trip to the telemetry backend, and `idle_flush` at
+  most. An export that takes longer goes on in the background, for up to
+  10 seconds, with a `WARN` line
+  `telemetry flush did not finish before the response`; one that fails
+  logs `telemetry flush failed`.
+- A response with a declared `Content-Length` could otherwise reach the
+  client whole before the server is done with the request, so its last
+  byte waits for the flush too. Headers and the rest of the body stream as
+  usual.
 
 ## Logging
 
@@ -448,7 +466,7 @@ is `zitadel_auth_attempt_outcomes_total`.
 
 | Instrument | Type | Unit | Attributes | What it measures |
 | --- | --- | --- | --- | --- |
-| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`, `gcp.spanner`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
+| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
 | `db.client.connection.count` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite`; `db.client.connection.state`: `idle`, `used` | Connections of a database pool, by state. |
 | `db.client.connection.max` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite` | The most connections a database pool will open. |
 | `zitadel.auth.credential.validation.duration` | histogram | `s` | `result`: `valid`, `revoked`, `invalid`, `error` | Duration of validating a bearer credential: decrypting it, checking its claims and, for a revocable one, reading its token record. |

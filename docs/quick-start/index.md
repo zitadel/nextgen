@@ -92,5 +92,5 @@ Use Docker Compose when you want to inspect the operator-style stack directly
 or run Zitadel with a separate PostgreSQL container:
 
 - [docker-compose.md](./docker-compose.md) — image tags, volumes, bootstrap users
-- [configuration.md](./configuration.md) — `nextgen.yaml`, dialects (SQLite / PostgreSQL / Spanner), and environment variables
+- [configuration.md](./configuration.md) — `nextgen.yaml`, dialects (SQLite / PostgreSQL), and environment variables
 - [../../CONTRIBUTING.md](../../CONTRIBUTING.md) — build the binary and image locally

@@ -4,9 +4,9 @@ This is the list of questions the CLI's events answer, and how to build each one
 
 ## How to read this
 
-- **Source.** Every event carries `surface` (`cli`, `console`, `website`, `docs`, `server`). Console and CLI events go to the same Mixpanel project, so any report can be filtered or split by `surface`. The console's Mixpanel events are planned (#2233); until they ship, `surface = cli` is the only value that has data.
+- **Source.** Every event carries `surface` (`cli`, `console`, `website`, `docs`, `server`). Console and CLI events go to the same Mixpanel project, so any report can be filtered or split by `surface`. The console sends `viewed_page` only (#2233): which pages are opened, by route pattern in `page`. Every other number here comes from `surface = cli`.
 - **Environment.** Add the filter `environment = production` to every report on the production project. Runs from CI or from a source checkout are `development`.
-- **A person.** One install is one person: `distinct_id` is the install's random id. The same human on two machines is two installs. Joining the CLI to the console needs the shared identity of #2125.
+- **A person.** Without a sign-in, one install is one person: `distinct_id` is the install's random id, and from the console the browser's. The same human on two machines is then two people. A signed-in CLI run and a signed-in console session are keyed by the same `user_hash`, which Mixpanel holds as `$user_id` and `distinct_id` (ADR 096). Mixpanel joins an install or a browser to the person it signed in as, so one person signed in on two machines counts once. "Unique users" below is therefore people where they signed in and installs where they did not.
 - **People or agents.** `is_agent` says the CLI ran inside a coding agent and `host_agent` says which one (`claude_code`, `cursor`, `codex`, `vscode`, `unknown`). It says where the CLI ran, not who typed the command.
 - **Installed.** There is no install event. An install is its first `cli_command_started`. The Users tab counts them too, one card per install.
 - **Up and running.** A successful `deploy`: `cli_command_completed` with `command = deploy`, `dry_run = false` and `status = ok`. A dry run and a deploy the person declined (`status = skipped`) also send `cli_command_completed`, so every deploy step below carries those two filters. A failed deploy is `cli_command_failed`, so it never counts.
@@ -42,8 +42,8 @@ All funnels but F5 count unique users, use a 30-day window, and read the median 
 
 | # | Chart | Event | Measure | Split by |
 | --- | --- | --- | --- | --- |
-| C1 | Active installs | `cli_command_started` | unique users | `is_agent` |
-| C2 | Active installs by agent | `cli_command_started` | unique users | `host_agent` |
+| C1 | Active users | `cli_command_started` | unique users | `is_agent` |
+| C2 | Active users by agent | `cli_command_started` | unique users | `host_agent` |
 | C3 | Onboardings completed by framework | `flow_completed` (`flow = onboarding`) | unique users | `framework` |
 | C4 | Password-first or passkey-first | `flow_completed` (`flow = onboarding`) | unique users | `preset` |
 | C5 | Local or remote server | `flow_completed` (`flow = onboarding`) | unique users | `server_type` |
@@ -56,5 +56,5 @@ All funnels but F5 count unique users, use a 30-day window, and read the median 
 
 - **Who typed it.** `is_agent` is where the CLI ran. No property says whether a person or an agent acted.
 - **Provider tests.** No command tests an identity provider, so there is no event for it. `action_completed` is planned (#2200).
-- **One person across products.** The console's identity and the CLI's install id differ until #2125. Until then a funnel can span events of one surface only.
-- **Console events.** Today the console sends Vercel events only. Its Mixpanel events (#2233) are planned.
+- **One person across products.** A funnel can span the CLI and the console only for events sent while signed in, which carry the same `$user_id` (ADR 096). Events from before a sign-in are keyed by the install's or the browser's id; whether Mixpanel attributes them to the person afterwards is not confirmed.
+- **Console events.** In Mixpanel the console has page views only: no clicks, forms or tabs. A server whose operator turned `console.analytics.enabled` off sends none, so a missing page view does not mean a missing visit.

@@ -682,7 +682,7 @@ export function createZitadelOnRequest(
  * import { routeLoader$ } from "@qwik.dev/router";
  * import { getAuth } from "@zitadel/sdk-qwik-router/server";
  *
- * export const useUser = routeLoader$((ev) => {
+ * export const useAuthLoader = routeLoader$((ev) => {
  *   const auth = getAuth(ev);
  *   if (!auth.isAuthenticated) {
  *     throw ev.redirect(302, "/login");
