@@ -72,4 +72,13 @@ describe("the add-on's root", () => {
     for (const page of routed) expect(page.path).toBe(page.route);
     expect(routed.at(-1)?.path).toMatch(/\/settings\/slow$/);
   });
+
+  it("is told the requested path on a page nothing matches", async () => {
+    const router = createAppRouter({
+      history: createMemoryHistory({ initialEntries: [scopedPath("/settings/nowhere")] }),
+    });
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(router.state.status).toBe("idle"));
+    await waitFor(() => expect(pages.at(-1)?.path).toMatch(/\/settings\/nowhere$/));
+  });
 });

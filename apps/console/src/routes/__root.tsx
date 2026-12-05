@@ -52,11 +52,15 @@ function RootComponent() {
  * the signed-in layout's guard let the page through.
  */
 function AddonRoot({ Root }: { Root: NonNullable<ConsoleAddon["Root"]> }) {
-  // Both from the committed matches: a loader-backed navigation moves
-  // `location` first, so a path from it could pair with the previous route.
+  // A loader-backed navigation moves `location` before the matches, so while
+  // one is pending the path comes from the committed leaf match, as the route
+  // does. Settled, it is the address itself: on a page nothing matches, the
+  // leaf is an ancestor of the requested path.
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath });
   const path = useRouterState({
-    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+    select: (state) =>
+      (state.status === "pending" ? state.matches.at(-1)?.pathname : undefined) ??
+      state.location.pathname,
   });
   const signedIn = useRouterState({
     select: (state) =>
