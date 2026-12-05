@@ -71,6 +71,18 @@ describe("relayRum", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("logs a refused batch's status, never the key", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn(async () => new Response(null, { status: 403 }));
+
+    const response = await relayRum(rumRequest(), "api/v2/rum", { intake: INTAKE, fetch });
+
+    expect(response.status).toBe(403);
+    expect(warn).toHaveBeenCalledWith("rum relay: the Datadog intake answered 403");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("server-key");
+    warn.mockRestore();
+  });
+
   it("answers 502 when Datadog cannot be reached", async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError("fetch failed");

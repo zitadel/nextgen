@@ -78,6 +78,12 @@ export async function relayRum(request: Request, path: string, relay: RumRelay):
       body: await request.arrayBuffer(),
     })
     .catch(() => undefined);
-  if (!response) return new Response(null, { status: 502 });
+  if (!response) {
+    console.warn("rum relay: the Datadog intake could not be reached");
+    return new Response(null, { status: 502 });
+  }
+  // The intake's status, never the key or the batch: a refused key shows
+  // up in the function's logs, which the browser's console does not reach.
+  if (!response.ok) console.warn(`rum relay: the Datadog intake answered ${response.status}`);
   return new Response(null, { status: response.status });
 }
