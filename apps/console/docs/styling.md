@@ -119,6 +119,7 @@ Canonical examples:
 | Field with a control inside its frame (a copy button under a message) | `InputGroup` (`src/components/ui/input-group.tsx`) |
 | Button that is submitting | `Button` with `loading` |
 | Row actions menu | `RowMenu` (`src/components/resource-list.tsx`) |
+| Value to copy out: a command, a secret shown once | `CopyBlock` (`src/components/copy-block.tsx`) |
 | Screen outside the app shell (sign-in, claim, server unavailable) | `StandaloneScreen` + `StandaloneMessage` (`src/components/standalone-screen.tsx`) |
 | Centred state in place of a screen's content (the project picker) | `Empty` (`src/components/ui/empty.tsx`) |
 | A directory or tab with nothing in it yet, where the design draws a card in place of its table; the docs link only where the design draws one | `ResourceEmpty` (`src/components/resource-empty.tsx`) |
