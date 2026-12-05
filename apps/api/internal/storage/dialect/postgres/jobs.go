@@ -134,44 +134,6 @@ RETURNING ` + jobScheduleColumnsS
 		` WHERE id = $1 AND lease_token = $2` +
 		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
-	// PrepareDispatch for queued jobs: lost / expired (fence dead) / runnable.
-	// Distinct from Take's expireJobs (which skips live leases).
-	prepareDispatchJobStmt = `
-WITH live AS (
-    SELECT id, not_after FROM zitadel_nextgen.jobs
-    WHERE id = $1 AND lease_token = $2 AND status = 'leased'
-      AND lease_until IS NOT NULL AND lease_until > NOW()
-    FOR UPDATE
-),
-expired AS (
-    UPDATE zitadel_nextgen.jobs j SET
-        status = 'dead',
-        completed_at = NOW(),
-        lease_until = NULL,
-        lease_by = NULL,
-        lease_token = NULL,
-        last_error = COALESCE(j.last_error, 'not_after')
-    FROM live
-    WHERE j.id = live.id
-      AND live.not_after IS NOT NULL AND live.not_after <= NOW()
-    RETURNING j.id
-)
-SELECT CASE
-    WHEN EXISTS (SELECT 1 FROM expired) THEN 'expired'
-    WHEN EXISTS (SELECT 1 FROM live) THEN 'runnable'
-    ELSE 'lost'
-END`
-
-	prepareDispatchScheduleStmt = `
-SELECT CASE
-    WHEN EXISTS (
-        SELECT 1 FROM zitadel_nextgen.job_schedules
-        WHERE id = $1 AND lease_token = $2
-          AND lease_until IS NOT NULL AND lease_until > NOW()
-    ) THEN 'runnable'
-    ELSE 'lost'
-END`
-
 	completeJobStmt = `UPDATE zitadel_nextgen.jobs SET` +
 		` status = 'done', completed_at = NOW(), attempt = 0,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL, last_error = NULL` +
@@ -295,12 +257,16 @@ func (s jobStatements) SetPeriodic(ctx context.Context, name string, period time
 }
 
 // Take implements [service.JobStatements].
-func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error) {
+func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, time.Time, error) {
 	if limit <= 0 {
-		return nil, nil
+		return nil, time.Time{}, nil
 	}
 	var out []domain.TakeResult
+	var dbNow time.Time
 	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		if err := tx.QueryRow(ctx, `SELECT NOW()`).Scan(&dbNow); err != nil {
+			return wrapError(err)
+		}
 		js := jobStatements{statement: statement{client: tx}}
 		expired, err := js.expireJobs(ctx, limit)
 		if err != nil {
@@ -355,9 +321,9 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
-	return out, nil
+	return out, dbNow.UTC(), nil
 }
 
 type takeCandidate struct {
@@ -462,25 +428,6 @@ func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, lea
 		return false, wrapError(err)
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-// PrepareDispatch implements [service.JobStatements].
-func (s jobStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
-	stmt := prepareDispatchJobStmt
-	if domain.PrefixJobSchedule.Matches(id) {
-		stmt = prepareDispatchScheduleStmt
-	}
-	var gate string
-	err := s.client.QueryRow(ctx, stmt, id, leaseToken).Scan(&gate)
-	if err != nil {
-		return "", wrapError(err)
-	}
-	switch domain.DispatchGate(gate) {
-	case domain.DispatchRunnable, domain.DispatchExpired, domain.DispatchLost:
-		return domain.DispatchGate(gate), nil
-	default:
-		return "", fmt.Errorf("jobs: unexpected PrepareDispatch gate %q", gate)
-	}
 }
 
 // Complete implements [service.JobStatements].

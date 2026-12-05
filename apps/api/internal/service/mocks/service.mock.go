@@ -8372,45 +8372,6 @@ func (c *MockAllStatementsPersistCatalogVersionCall) DoAndReturn(f func(context.
 	return c
 }
 
-// PrepareDispatch mocks base method.
-func (m *MockAllStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PrepareDispatch", ctx, id, leaseToken)
-	ret0, _ := ret[0].(domain.DispatchGate)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PrepareDispatch indicates an expected call of PrepareDispatch.
-func (mr *MockAllStatementsMockRecorder) PrepareDispatch(ctx, id, leaseToken any) *MockAllStatementsPrepareDispatchCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PrepareDispatch", reflect.TypeOf((*MockAllStatements)(nil).PrepareDispatch), ctx, id, leaseToken)
-	return &MockAllStatementsPrepareDispatchCall{Call: call}
-}
-
-// MockAllStatementsPrepareDispatchCall wrap *gomock.Call
-type MockAllStatementsPrepareDispatchCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsPrepareDispatchCall) Return(arg0 domain.DispatchGate, arg1 error) *MockAllStatementsPrepareDispatchCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsPrepareDispatchCall) Do(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockAllStatementsPrepareDispatchCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsPrepareDispatchCall) DoAndReturn(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockAllStatementsPrepareDispatchCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // PutConsent mocks base method.
 func (m *MockAllStatements) PutConsent(ctx context.Context, consent *domain.Consent) error {
 	m.ctrl.T.Helper()
@@ -9259,12 +9220,13 @@ func (c *MockAllStatementsSetVariableCall) DoAndReturn(f func(context.Context, *
 }
 
 // Take mocks base method.
-func (m *MockAllStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error) {
+func (m *MockAllStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, time.Time, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Take", ctx, limit, leaseBy, leaseFor, names)
 	ret0, _ := ret[0].([]domain.TakeResult)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(time.Time)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Take indicates an expected call of Take.
@@ -9280,19 +9242,19 @@ type MockAllStatementsTakeCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsTakeCall) Return(arg0 []domain.TakeResult, arg1 error) *MockAllStatementsTakeCall {
-	c.Call = c.Call.Return(arg0, arg1)
+func (c *MockAllStatementsTakeCall) Return(results []domain.TakeResult, now time.Time, err error) *MockAllStatementsTakeCall {
+	c.Call = c.Call.Return(results, now, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsTakeCall) Do(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, error)) *MockAllStatementsTakeCall {
+func (c *MockAllStatementsTakeCall) Do(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockAllStatementsTakeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, error)) *MockAllStatementsTakeCall {
+func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockAllStatementsTakeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17566,45 +17528,6 @@ func (c *MockJobStatementsIsStatementsCall) DoAndReturn(f func()) *MockJobStatem
 	return c
 }
 
-// PrepareDispatch mocks base method.
-func (m *MockJobStatements) PrepareDispatch(ctx context.Context, id, leaseToken string) (domain.DispatchGate, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PrepareDispatch", ctx, id, leaseToken)
-	ret0, _ := ret[0].(domain.DispatchGate)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PrepareDispatch indicates an expected call of PrepareDispatch.
-func (mr *MockJobStatementsMockRecorder) PrepareDispatch(ctx, id, leaseToken any) *MockJobStatementsPrepareDispatchCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PrepareDispatch", reflect.TypeOf((*MockJobStatements)(nil).PrepareDispatch), ctx, id, leaseToken)
-	return &MockJobStatementsPrepareDispatchCall{Call: call}
-}
-
-// MockJobStatementsPrepareDispatchCall wrap *gomock.Call
-type MockJobStatementsPrepareDispatchCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsPrepareDispatchCall) Return(arg0 domain.DispatchGate, arg1 error) *MockJobStatementsPrepareDispatchCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsPrepareDispatchCall) Do(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockJobStatementsPrepareDispatchCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsPrepareDispatchCall) DoAndReturn(f func(context.Context, string, string) (domain.DispatchGate, error)) *MockJobStatementsPrepareDispatchCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // SetPeriodic mocks base method.
 func (m *MockJobStatements) SetPeriodic(ctx context.Context, name string, period time.Duration, opts domain.PeriodicOpts) (*domain.JobSchedule, error) {
 	m.ctrl.T.Helper()
@@ -17645,12 +17568,13 @@ func (c *MockJobStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 }
 
 // Take mocks base method.
-func (m *MockJobStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, error) {
+func (m *MockJobStatements) Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) ([]domain.TakeResult, time.Time, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Take", ctx, limit, leaseBy, leaseFor, names)
 	ret0, _ := ret[0].([]domain.TakeResult)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(time.Time)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Take indicates an expected call of Take.
@@ -17666,19 +17590,19 @@ type MockJobStatementsTakeCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJobStatementsTakeCall) Return(arg0 []domain.TakeResult, arg1 error) *MockJobStatementsTakeCall {
-	c.Call = c.Call.Return(arg0, arg1)
+func (c *MockJobStatementsTakeCall) Return(results []domain.TakeResult, now time.Time, err error) *MockJobStatementsTakeCall {
+	c.Call = c.Call.Return(results, now, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJobStatementsTakeCall) Do(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, error)) *MockJobStatementsTakeCall {
+func (c *MockJobStatementsTakeCall) Do(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockJobStatementsTakeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJobStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, error)) *MockJobStatementsTakeCall {
+func (c *MockJobStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockJobStatementsTakeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

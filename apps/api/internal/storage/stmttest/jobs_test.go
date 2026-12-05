@@ -52,7 +52,7 @@ func TestJobStatements_Enqueue_Rollback(t *testing.T) {
 		})
 		require.Error(t, err)
 
-		results, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{name})
+		results, _, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		assert.Empty(t, results)
 	})
@@ -81,7 +81,7 @@ func TestJobStatements_Enqueue_UniqueKeyKeepWinner(t *testing.T) {
 		require.NotNil(t, second)
 		assert.Equal(t, first.ID, second.ID)
 
-		results, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{name})
+		results, _, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, results, 1)
 		assert.Equal(t, first.ID, results[0].Job.ID)
@@ -125,7 +125,7 @@ func TestJobStatements_Enqueue_UniqueKeyAfterDone(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		applied, err := d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken)
@@ -169,7 +169,7 @@ func TestJobStatements_SetPeriodic_NoClobberLiveLease(t *testing.T) {
 		first, err := d.stmts.SetPeriodic(t.Context(), name, time.Minute, domain.PeriodicOpts{RunAt: &runAt})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker-a", 30*time.Second, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker-a", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		require.NotNil(t, taken[0].Schedule)
@@ -203,7 +203,7 @@ func TestJobStatements_Take_SharedRunAtPrefersOlderSchedule(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{schedName, jobName})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{schedName, jobName})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		require.NotNil(t, taken[0].Schedule, "older schedule must win over newer queued job")
@@ -227,13 +227,13 @@ func TestJobStatements_Take_LeaseAndAllowlist(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		empty, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, nil)
+		empty, _, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, nil)
 		require.NoError(t, err)
 		for _, r := range empty {
 			assert.True(t, r.DeadOnTake, "empty allowlist must not lease for Perform")
 		}
 
-		taken, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{allowed})
+		taken, _, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{allowed})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		require.NotNil(t, taken[0].Job)
@@ -244,7 +244,7 @@ func TestJobStatements_Take_LeaseAndAllowlist(t *testing.T) {
 		require.NotNil(t, taken[0].Job.LeaseUntil)
 		assert.True(t, taken[0].Job.LeaseUntil.After(time.Now().UTC()))
 
-		still, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{blocked})
+		still, _, err := d.stmts.Take(t.Context(), 10, "worker", 30*time.Second, []string{blocked})
 		require.NoError(t, err)
 		require.Len(t, still, 1)
 		assert.Equal(t, blocked, still[0].Job.Name)
@@ -260,14 +260,14 @@ func TestJobStatements_Take_ReclaimExpiredLease(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		first, err := d.stmts.Take(t.Context(), 1, "worker-a", time.Millisecond, []string{name})
+		first, _, err := d.stmts.Take(t.Context(), 1, "worker-a", time.Millisecond, []string{name})
 		require.NoError(t, err)
 		require.Len(t, first, 1)
 		oldToken := first[0].LeaseToken
 
 		time.Sleep(20 * time.Millisecond)
 
-		second, err := d.stmts.Take(t.Context(), 1, "worker-b", 30*time.Second, []string{name})
+		second, _, err := d.stmts.Take(t.Context(), 1, "worker-b", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, second, 1)
 		assert.NotEqual(t, oldToken, second[0].LeaseToken)
@@ -292,7 +292,7 @@ func TestJobStatements_Take_NotAfterDead(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		results, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		results, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, results, 1)
 		assert.True(t, results[0].DeadOnTake)
@@ -302,67 +302,23 @@ func TestJobStatements_Take_NotAfterDead(t *testing.T) {
 	})
 }
 
-func TestJobStatements_PrepareDispatch_RunnableExpiredLost(t *testing.T) {
+func TestJobStatements_Take_ReturnsDBNow(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "work")
-		// Claim while still runnable; then wait past not_after with a live lease.
-		deadline := time.Now().UTC().Add(80 * time.Millisecond)
 		_, err := d.stmts.Enqueue(t.Context(), &domain.Job{
-			Name:        name,
-			RunAt:       time.Now().UTC().Add(-time.Second),
-			NotAfter:    &deadline,
-			MaxAttempts: 5,
+			Name:  name,
+			RunAt: time.Now().UTC().Add(-time.Second),
 		})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		before := time.Now().UTC().Add(-time.Second)
+		taken, dbNow, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		after := time.Now().UTC().Add(time.Second)
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
-		require.False(t, taken[0].DeadOnTake)
-		id, token := taken[0].Job.ID, taken[0].LeaseToken
-
-		gate, err := d.stmts.PrepareDispatch(t.Context(), id, token)
-		require.NoError(t, err)
-		assert.Equal(t, domain.DispatchRunnable, gate)
-
-		gate, err = d.stmts.PrepareDispatch(t.Context(), id, "wrong-token")
-		require.NoError(t, err)
-		assert.Equal(t, domain.DispatchLost, gate, "wrong token must be lost")
-
-		time.Sleep(120 * time.Millisecond)
-
-		gate, err = d.stmts.PrepareDispatch(t.Context(), id, token)
-		require.NoError(t, err)
-		assert.Equal(t, domain.DispatchExpired, gate, "live lease past not_after must fence to dead")
-
-		applied, err := d.stmts.Complete(t.Context(), id, token)
-		require.NoError(t, err)
-		assert.False(t, applied, "expired job must not Complete")
-	})
-}
-
-func TestJobStatements_PrepareDispatch_LostAfterLeaseExpiry(t *testing.T) {
-	forEachDialectAlone(t, func(t *testing.T, d dialect) {
-		name := uniqueJobName(t, "work")
-		future := time.Now().UTC().Add(time.Hour)
-		_, err := d.stmts.Enqueue(t.Context(), &domain.Job{
-			Name:        name,
-			RunAt:       time.Now().UTC().Add(-time.Second),
-			NotAfter:    &future,
-			MaxAttempts: 5,
-		})
-		require.NoError(t, err)
-
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 20*time.Millisecond, []string{name})
-		require.NoError(t, err)
-		require.Len(t, taken, 1)
-		id, token := taken[0].Job.ID, taken[0].LeaseToken
-
-		time.Sleep(40 * time.Millisecond)
-
-		gate, err := d.stmts.PrepareDispatch(t.Context(), id, token)
-		require.NoError(t, err)
-		assert.Equal(t, domain.DispatchLost, gate, "expired lease must be lost even if not_after future")
+		require.False(t, dbNow.IsZero(), "Take must return the database clock")
+		assert.False(t, dbNow.Before(before), "db now %v before host floor %v", dbNow, before)
+		assert.False(t, dbNow.After(after), "db now %v after host ceiling %v", dbNow, after)
 	})
 }
 
@@ -376,14 +332,14 @@ func TestJobStatements_Take_IgnoresTerminalAndRespectsLimit(t *testing.T) {
 			})
 			require.NoError(t, err)
 		}
-		first, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		first, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, first, 1)
 		applied, err := d.stmts.Complete(t.Context(), first[0].Job.ID, first[0].LeaseToken)
 		require.NoError(t, err)
 		assert.True(t, applied)
 
-		second, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		second, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, second, 1)
 		assert.NotEqual(t, first[0].Job.ID, second[0].Job.ID)
@@ -414,7 +370,7 @@ func TestJobStatements_HeartbeatCompleteFail(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", time.Second, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		job := taken[0].Job
@@ -446,7 +402,7 @@ func TestJobStatements_ExpiredLease_TokenNoOp(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 20*time.Millisecond, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", 20*time.Millisecond, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		id, token := taken[0].Job.ID, taken[0].LeaseToken
@@ -465,7 +421,7 @@ func TestJobStatements_ExpiredLease_TokenNoOp(t *testing.T) {
 		assert.False(t, applied, "Fail after lease expiry must be a no-op")
 
 		// Take can reclaim with a new token.
-		again, err := d.stmts.Take(t.Context(), 1, "worker-2", 30*time.Second, []string{name})
+		again, _, err := d.stmts.Take(t.Context(), 1, "worker-2", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, again, 1)
 		assert.Equal(t, id, again[0].Job.ID)
@@ -483,7 +439,7 @@ func TestJobStatements_Fail_RetryThenDead(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		first, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		first, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, first, 1)
 		applied, err := d.stmts.Fail(t.Context(), first[0].Job.ID, first[0].LeaseToken, errors.New("boom"), time.Millisecond)
@@ -491,7 +447,7 @@ func TestJobStatements_Fail_RetryThenDead(t *testing.T) {
 		assert.True(t, applied)
 
 		time.Sleep(5 * time.Millisecond)
-		second, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		second, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, second, 1)
 		assert.Equal(t, 1, second[0].Job.Attempt)
@@ -499,7 +455,7 @@ func TestJobStatements_Fail_RetryThenDead(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, applied)
 
-		third, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		third, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		assert.Empty(t, third)
 
@@ -517,7 +473,7 @@ func TestJobStatements_Periodic_CompleteAndFail(t *testing.T) {
 		sch, err := d.stmts.SetPeriodic(t.Context(), name, period, domain.PeriodicOpts{RunAt: &runAt})
 		require.NoError(t, err)
 
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		require.NotNil(t, taken[0].Schedule)
@@ -538,7 +494,7 @@ func TestJobStatements_Periodic_CompleteAndFail(t *testing.T) {
 		runAt2 := time.Now().UTC().Add(-time.Second)
 		_, err = d.stmts.SetPeriodic(t.Context(), name2, period, domain.PeriodicOpts{RunAt: &runAt2})
 		require.NoError(t, err)
-		leased, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name2})
+		leased, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name2})
 		require.NoError(t, err)
 		require.Len(t, leased, 1)
 		beforeFail := time.Now().UTC()
@@ -563,7 +519,7 @@ func TestJobStatements_DeleteCompleted(t *testing.T) {
 			RunAt: time.Now().UTC().Add(-time.Second),
 		})
 		require.NoError(t, err)
-		taken, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+		taken, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
 		require.NoError(t, err)
 		require.Len(t, taken, 1)
 		applied, err := d.stmts.Complete(t.Context(), taken[0].Job.ID, taken[0].LeaseToken)
@@ -582,7 +538,7 @@ func TestJobStatements_DeleteCompleted(t *testing.T) {
 			RunAt: time.Now().UTC().Add(-time.Second),
 		})
 		require.NoError(t, err)
-		leased, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{leasedName})
+		leased, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{leasedName})
 		require.NoError(t, err)
 		require.Len(t, leased, 1)
 
@@ -591,7 +547,7 @@ func TestJobStatements_DeleteCompleted(t *testing.T) {
 		assert.GreaterOrEqual(t, n, int64(1))
 
 		// Pending / leased must survive DeleteCompleted.
-		stillPending, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{pending.Name})
+		stillPending, _, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{pending.Name})
 		require.NoError(t, err)
 		assert.Empty(t, stillPending, "pending with future run_at must not be taken")
 		assert.NotEmpty(t, done.ID)
