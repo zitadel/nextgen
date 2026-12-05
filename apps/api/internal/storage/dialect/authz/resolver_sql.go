@@ -25,6 +25,10 @@ type Env struct {
 	// status read for exactly that user and project becomes TRUE, so the
 	// statement reads no users row. Any other user is read as before.
 	ActiveUser *ActiveUser
+	// Catalog, when set and it is the checked catalog, lets a check name the
+	// granting relations and skip unreachable arms instead of joining the
+	// catalog tables (see CatalogIndex).
+	Catalog *CatalogIndex
 }
 
 // ActiveUser names a user known active in ProjectID.
@@ -568,6 +572,40 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
 
+	if env.Catalog.applies(params) {
+		granting := env.Catalog.grantingRelations(params.ObjectType, params.Relation)
+		if len(granting) == 0 {
+			w.WriteString("FALSE")
+			return
+		}
+		w.WriteString(`EXISTS (
+        SELECT 1
+        FROM `)
+		writeTable(w, env, "authz_assignments")
+		w.WriteString(` a
+        WHERE a.project_id = `)
+		w.WriteArg(params.ProjectID)
+		w.WriteString(`
+          AND a.catalog_id = `)
+		w.WriteArg(params.CatalogID)
+		w.WriteString(`
+          AND (`)
+		writeRelationIn(w, "a", granting)
+		w.WriteString(`)
+          AND a.revoked_at IS NULL
+          AND `)
+		writeExpiresActive(w, env, "a")
+		w.WriteString(`
+          AND `)
+		writeScopeMatch(w, params, scopeKind, scopeIDExpr)
+		w.WriteString(`
+          AND `)
+		writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
+		w.WriteString(`
+    )`)
+		return
+	}
+
 	w.WriteString(`EXISTS (
         SELECT 1
         FROM `)
@@ -596,6 +634,15 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	writeExpiresActive(w, env, "a")
 	w.WriteString(`
           AND `)
+	writeScopeMatch(w, params, scopeKind, scopeIDExpr)
+	w.WriteString(`
+          AND `)
+	writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
+	w.WriteString(`
+    )`)
+}
+
+func writeScopeMatch(w ArgWriter, params domain.AuthzCheckParams, scopeKind, scopeIDExpr string) {
 	switch scopeKind {
 	case "project":
 		w.WriteString("a.scope_kind = 'project'")
@@ -616,11 +663,6 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	default:
 		panic("unknown scope kind " + scopeKind)
 	}
-	w.WriteString(`
-          AND `)
-	writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
-	w.WriteString(`
-    )`)
 }
 
 // writeFullTTUExists is the tuple-to-userset arm of a Check. The edge is
@@ -633,6 +675,11 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
+
+	if env.Catalog.applies(params) {
+		writeIndexedTTUExists(w, env, params, env.Catalog.ttuEdges(params.ObjectType, params.Relation))
+		return
+	}
 
 	w.WriteString(`EXISTS (
         SELECT 1
@@ -716,6 +763,107 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
                 )
           )
     )`)
+}
+
+// writeIndexedTTUExists is writeFullTTUExists with the catalog's edges and
+// closure known (CatalogIndex): one arm per edge, its relations as values,
+// so the statement joins no catalog table.
+func writeIndexedTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams, edges []ttuEdge) {
+	if len(edges) == 0 {
+		w.WriteString("FALSE")
+		return
+	}
+	home := params.HomeProjectID()
+	ptype := params.PrincipalType.String()
+	w.WriteString("(")
+	for i, edge := range edges {
+		if i > 0 {
+			w.WriteString(" OR ")
+		}
+		w.WriteString(`EXISTS (
+        SELECT 1
+        FROM `)
+		writeTable(w, env, "authz_assignments")
+		w.WriteString(` ts
+        WHERE ts.project_id = `)
+		w.WriteArg(params.ProjectID)
+		w.WriteString(`
+          AND ts.catalog_id = `)
+		w.WriteArg(params.CatalogID)
+		w.WriteString(`
+          AND ts.object_type = `)
+		w.WriteArg(edge.tupleset.objectType)
+		w.WriteString(`
+          AND ts.relation = `)
+		w.WriteArg(edge.tupleset.relation)
+		w.WriteString(`
+          AND ts.principal_type = `)
+		w.WriteArg(edge.source.objectType)
+		w.WriteString(`
+          AND ts.revoked_at IS NULL
+          AND `)
+		writeExpiresActive(w, env, "ts")
+		w.WriteString(`
+          AND (`)
+		if edge.source == (relationKey{"team", "member"}) && ptype == "user" {
+			writeUserMembershipInTeam(w, env, home, "ts.principal_id", "", "", params.PrincipalID)
+			w.WriteString(`
+             OR `)
+		}
+		granting := env.Catalog.grantingRelations(edge.source.objectType, edge.source.relation)
+		if len(granting) == 0 {
+			w.WriteString("FALSE")
+		} else {
+			w.WriteString(`EXISTS (
+                    SELECT 1
+                    FROM `)
+			writeTable(w, env, "authz_assignments")
+			w.WriteString(` a
+                    WHERE a.project_id = `)
+			w.WriteArg(params.ProjectID)
+			w.WriteString(`
+                      AND a.catalog_id = `)
+			w.WriteArg(params.CatalogID)
+			w.WriteString(`
+                      AND (`)
+			writeRelationIn(w, "a", granting)
+			w.WriteString(`)
+                      AND a.revoked_at IS NULL
+                      AND `)
+			writeExpiresActive(w, env, "a")
+			w.WriteString(`
+                      AND `)
+			writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
+			w.WriteString(`
+                      AND (
+                            (a.scope_kind = 'team' AND a.scope_team_id = ts.principal_id)
+                         OR (a.scope_kind = 'resource' AND a.scope_resource_id = ts.principal_id)
+                         OR (a.scope_kind = 'project' AND a.object_type = `)
+			w.WriteArg(edge.source.objectType)
+			w.WriteString(`)
+                      )
+                )`)
+		}
+		w.WriteString(`
+          )
+    )`)
+	}
+	w.WriteString(")")
+}
+
+// writeRelationIn emits "(alias.object_type, alias.relation) is one of
+// relations" as ORed equalities.
+func writeRelationIn(w ArgWriter, alias string, relations []relationKey) {
+	for i, g := range relations {
+		if i > 0 {
+			w.WriteString(" OR ")
+		}
+		w.WriteString("(" + alias + ".object_type = ")
+		w.WriteArg(g.objectType)
+		w.WriteString(" AND " + alias + ".relation = ")
+		w.WriteArg(g.relation)
+		w.WriteString(")")
+	}
 }
 
 // writeTTUScopeMatch emits the rule tying a user-side assignment to the tupleset

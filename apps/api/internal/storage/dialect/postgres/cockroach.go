@@ -729,8 +729,34 @@ func CockroachAuthzCheckProbe(ctx context.Context, p database.Pool, params domai
 		out["error"] = []string{"not CockroachDB"}
 		return out
 	}
+	conn, err := pp.pool.Acquire(ctx)
+	if err != nil {
+		out["error"] = []string{err.Error()}
+		return out
+	}
+	defer conn.Release()
+	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), "SET plan_cache_mode = force_custom_plan") }()
+
+	joined := postgresAuthzEnv()
+	indexed := postgresAuthzEnv()
+	indexed.Catalog = newAuthzResolverStatements(pp.pool).catalogIndex(ctx, params.CatalogID)
+	if indexed.Catalog == nil {
+		out["error"] = []string{"catalog " + params.CatalogID + " not readable"}
+	}
+	for _, form := range []struct {
+		label string
+		env   authz.Env
+	}{{"joined", joined}, {"indexed", indexed}} {
+		probeAuthzCheckForm(ctx, conn, form.label, form.env, params, rounds, out)
+	}
+	return out
+}
+
+// probeAuthzCheckForm runs one form of the check: EXPLAIN ANALYZE, then
+// timed custom-plan and generic-plan runs, under label in out.
+func probeAuthzCheckForm(ctx context.Context, conn *pgxpool.Conn, label string, env authz.Env, params domain.AuthzCheckParams, rounds int, out map[string][]string) {
 	var c statementCompiler
-	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
+	authz.WriteCheckAuthz(&c, env, params)
 	// EXPLAIN takes no placeholders here, so the values are written in;
 	// only plain values are, anything else is refused.
 	var inline strings.Builder
@@ -746,56 +772,53 @@ func CockroachAuthzCheckProbe(ctx context.Context, p database.Pool, params domai
 		}
 		n, err := strconv.Atoi(stmt[i+1 : j])
 		if err != nil || n < 1 || n > len(c.args) {
-			out["error"] = []string{"bad placeholder"}
-			return out
+			out[label+"_error"] = []string{"bad placeholder"}
+			return
 		}
 		v := fmt.Sprint(c.args[n-1])
 		if strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:") != "" {
-			out["error"] = []string{fmt.Sprintf("value %q is not plain", v)}
-			return out
+			out[label+"_error"] = []string{fmt.Sprintf("value %q is not plain", v)}
+			return
 		}
 		inline.WriteString("'" + v + "'")
 		i = j - 1
 	}
-	conn, err := pp.pool.Acquire(ctx)
-	if err != nil {
-		out["error"] = []string{err.Error()}
-		return out
-	}
-	defer conn.Release()
-	collect := func(label, q string, args ...any) {
-		rows, err := conn.Query(ctx, q, args...)
+	out[label+"_sql"] = []string{inline.String()}
+	collect := func(key, q string) {
+		rows, err := conn.Query(ctx, q)
 		if err != nil {
-			out[label] = append(out[label], err.Error())
+			out[key] = append(out[key], err.Error())
 			return
 		}
 		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
-			out[label] = append(out[label], err.Error())
+			out[key] = append(out[key], err.Error())
 			return
 		}
-		out[label] = append(out[label], lines...)
+		out[key] = append(out[key], lines...)
 	}
-	timeRuns := func(label string) {
+	timeRuns := func(key string) {
 		for range rounds {
 			start := time.Now()
 			var allowed, foothold bool
 			err := conn.QueryRow(ctx, stmt, c.args...).Scan(&allowed, &foothold)
 			ms := float64(time.Since(start).Microseconds()) / 1000
 			if err != nil {
-				out[label] = append(out[label], err.Error())
+				out[key] = append(out[key], err.Error())
 				return
 			}
-			out[label] = append(out[label], fmt.Sprintf("%.1f ms allowed=%v foothold=%v", ms, allowed, foothold))
+			out[key] = append(out[key], fmt.Sprintf("%.1f ms allowed=%v foothold=%v", ms, allowed, foothold))
 		}
 	}
-	collect("explain_analyze", "EXPLAIN ANALYZE "+inline.String())
-	timeRuns("custom_plan")
-	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_generic_plan"); err != nil {
-		out["generic_plan"] = []string{err.Error()}
-		return out
+	collect(label+"_explain_analyze", "EXPLAIN ANALYZE "+inline.String())
+	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_custom_plan"); err != nil {
+		out[label+"_custom_plan"] = []string{err.Error()}
+		return
 	}
-	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), "SET plan_cache_mode = force_custom_plan") }()
-	timeRuns("generic_plan")
-	return out
+	timeRuns(label + "_custom_plan")
+	if _, err := conn.Exec(ctx, "SET plan_cache_mode = force_generic_plan"); err != nil {
+		out[label+"_generic_plan"] = []string{err.Error()}
+		return
+	}
+	timeRuns(label + "_generic_plan")
 }

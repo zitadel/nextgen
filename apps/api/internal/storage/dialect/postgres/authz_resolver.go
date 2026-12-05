@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -52,10 +53,36 @@ func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, pr
 	return s.checkFollowerRead(ctx, &c, principalID, projectID)
 }
 
+// catalogIndexes holds the catalogs checks have asked for, by id. A catalog
+// version is written once; the system catalog changes only by migration,
+// which runs before a process that serves with the new rules starts. So an
+// entry is kept for the life of the process.
+var catalogIndexes sync.Map // catalog id -> *authz.CatalogIndex
+
+// catalogIndex returns the index of catalogID, reading the catalog on first
+// use. It returns nil when the read fails; the check then joins the catalog
+// tables itself, as before.
+func (s authzResolverStatements) catalogIndex(ctx context.Context, catalogID string) *authz.CatalogIndex {
+	if catalogID == "" {
+		return nil
+	}
+	if idx, ok := catalogIndexes.Load(catalogID); ok {
+		return idx.(*authz.CatalogIndex)
+	}
+	catalog, err := newAuthzCatalogStatements(s.client).GetAuthzCatalog(ctx, catalogID)
+	if err != nil {
+		return nil
+	}
+	idx, _ := catalogIndexes.LoadOrStore(catalogID, authz.NewCatalogIndex(catalog))
+	return idx.(*authz.CatalogIndex)
+}
+
 // CheckAuthz implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
 	var c statementCompiler
-	authz.WriteCheckAuthz(&c, s.envFor(ctx, params.PrincipalType, params.HomeProjectID(), params.PrincipalID), params)
+	env := s.envFor(ctx, params.PrincipalType, params.HomeProjectID(), params.PrincipalID)
+	env.Catalog = s.catalogIndex(ctx, params.CatalogID)
+	authz.WriteCheckAuthz(&c, env, params)
 	var allowed, foothold bool
 	// A grant from the last seconds may be missing from a follower read:
 	// only an allow it finds is taken, a deny is asked again current, or,
