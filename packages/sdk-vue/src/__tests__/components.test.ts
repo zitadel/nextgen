@@ -76,6 +76,21 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
   return element;
 }
 
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
+  return (
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
+  );
+}
+
 describeSharedConfigHelpers(sdk);
 
 describe("the exported props types describe what the components accept", () => {
@@ -117,12 +132,7 @@ describe("ZitadelLogin", () => {
       props: { project: globalProject, purpose: "login" },
     });
 
-    await waitFor(() =>
-      expect(
-        widgetIn(container, widgetTags.login).shadowRoot?.querySelector(".zl-card-title")
-          ?.textContent,
-      ).toContain("Sign in"),
-    );
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -361,7 +371,7 @@ describe("hydrating a server-rendered login", () => {
 
     app().mount(host);
 
-    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
     expect(widgetIn(host, widgetTags.login)).toBe(rendered);
     host.remove();
   });
@@ -404,8 +414,7 @@ describe("hydrating a server-rendered login", () => {
 
     app().mount(host);
 
-    const widget = widgetIn(host, widgetTags.login);
-    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toBe("Create your account"));
     host.remove();
   });
 
@@ -415,19 +424,13 @@ describe("hydrating a server-rendered login", () => {
       props: { project: globalProject, purpose: "register" },
     });
 
-    await waitFor(() =>
-      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
-        "Create your account",
-      ),
-    );
+    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
   });
 
   it("runs a .once listener exactly once", async () => {
     applyTerminalResume();
     const globalProject = { projectId: "t28-0", proxyPath: "https://flow.test.invalid" };
     const completed: unknown[] = [];
-    // A template's `@flow-complete.once="h"` compiles to this one prop and no `onFlowComplete`,
-    // so the component has to resolve it itself.
     const app = () =>
       createSSRApp({
         render: () =>
@@ -466,7 +469,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 });
 
