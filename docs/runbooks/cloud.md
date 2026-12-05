@@ -782,10 +782,12 @@ the root admin.
     cost US and Asia requests 200 to 500 ms, so no response waits for
     telemetry: the launcher sets `instrumentation.idle_flush` to `1m`, and
     the request after one that left the server idle starts the export in
-    the background, while it holds the instance. It also sets
-    `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_BSP_EXPORT_TIMEOUT` and
-    `OTEL_METRIC_EXPORT_TIMEOUT` to `60000` (ms), since the exporters
-    would otherwise give up after 10 s of their own. `telemetry flush failed`
+    the background, while it holds the instance. While one export runs
+    no second one starts; the first request after it ends starts the
+    next. The launcher also defaults `OTEL_EXPORTER_OTLP_TIMEOUT`,
+    `OTEL_BSP_EXPORT_TIMEOUT` and `OTEL_METRIC_EXPORT_TIMEOUT` to `60000`
+    (ms) where the project leaves them unset, since the exporters would
+    otherwise give up after 10 s of their own. `telemetry flush failed`
     is an export that failed or was paused past that minute;
     `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project leaves exports
     to the exporters' cadence. On SIGTERM the server flushes its
