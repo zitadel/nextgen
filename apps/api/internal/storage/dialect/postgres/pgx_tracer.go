@@ -31,7 +31,7 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.Trac
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
-	attrs := []attribute.KeyValue{dbSystemAttr}
+	attrs := []attribute.KeyValue{dbSystemAttr, peerServiceAttr}
 	if operation := operationName(data.SQL); operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
@@ -95,6 +95,12 @@ func recordAcquire(ctx context.Context, start, end time.Time, err error) {
 }
 
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))
+
+// peerServiceAttr names the database on every query span. Datadog draws a
+// calling service's edge to a database from peer.service, and without it
+// from db.namespace, which these spans don't carry: no edge was drawn. It
+// is the name the Software Catalog's datastore entry uses.
+var peerServiceAttr = attribute.String("peer.service", "zitadel.db")
 
 func setPGXError(span trace.Span, err error) {
 	if err != nil {
