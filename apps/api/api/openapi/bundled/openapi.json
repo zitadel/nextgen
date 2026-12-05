@@ -11948,6 +11948,7 @@
     "/webhooks/{webhook_id}/rotate_secret": {
       "post": {
         "operationId": "rotateWebhookSecret",
+        "x-zitadel-destructive": true,
         "x-zitadel-returns-secret": true,
         "summary": "Rotate a webhook's secret",
         "description": "Issues a new signing secret for a webhook and returns the webhook with\nit.\n\nThe `secret` appears only in this response. The previous secret stays\nvalid for 24 hours, until `previous_secret_expires_at`: during that time\nevery delivery carries two signatures, one per secret, so the endpoint\ncan switch to the new secret without refusing a request. A second\nrotation within those 24 hours drops the older of the two secrets at\nonce.\n\nThe rotation records a `webhook.secret_rotated` event, which holds\nneither secret.\n\nA repeated request rotates again. After a lost response that means the\nsecret nobody received becomes the previous one, and the secret the\nendpoint still verifies with stops being valid at once. Give the\nendpoint the secret of the second response right away, since it refuses\nevery delivery until it has it.\n\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can change the project.\nCookie requests follow that scheme's CSRF rules.\n",
