@@ -3,7 +3,10 @@
  * SDK (`apps/cloud-console/src/datadog-rum.ts`) sends its batches to
  * `/telemetry/datadog/api/v2/rum` on the cloud's origin (repo-root
  * `vercel.json`), and the relay forwards each one to the browser intake of the
- * Datadog site the integration names (`DD_SITE`), query and body unchanged.
+ * Datadog site the integration names (`DD_SITE`), body unchanged.
+ *
+ * The browser holds no Datadog credential: the relay signs each batch with the
+ * integration's `DD_API_KEY` in place of whatever `dd-api-key` the SDK sent.
  *
  * Only the body's type and the browser's `User-Agent` go along: no header that
  * carries the visitor's address, so Datadog derives no location from it and
@@ -19,15 +22,23 @@ const FORWARDED = new Set(["api/v2/rum"]);
 
 /** What the relay needs besides the request. */
 export interface RumRelay {
-  /** `https://browser-intake-<site>`, or `undefined` when no site is set. */
-  intakeOrigin: string | undefined;
+  /** Where batches go and the key that signs them; `undefined` turns the relay off. */
+  intake: RumIntake | undefined;
   fetch: typeof fetch;
 }
 
-/** The intake origin of `DD_SITE`, or `undefined` when it is unset. */
-export function rumIntakeOrigin(env: Record<string, string | undefined>): string | undefined {
+/** The browser intake of a Datadog site, and the key the relay signs with. */
+export interface RumIntake {
+  /** `https://browser-intake-<site>`. */
+  origin: string;
+  apiKey: string;
+}
+
+/** The intake `DD_SITE` and `DD_API_KEY` name, or `undefined` when either is unset. */
+export function rumIntakeFromEnv(env: Record<string, string | undefined>): RumIntake | undefined {
   const site = env.DD_SITE?.trim();
-  return site ? `https://${intakeHost(site)}` : undefined;
+  const apiKey = env.DD_API_KEY?.trim();
+  return site && apiKey ? { origin: `https://${intakeHost(site)}`, apiKey } : undefined;
 }
 
 /**
@@ -36,7 +47,8 @@ export function rumIntakeOrigin(env: Record<string, string | undefined>): string
  * @param path - The intake path after `/telemetry/datadog/`, such as `api/v2/rum`.
  */
 export async function relayRum(request: Request, path: string, relay: RumRelay): Promise<Response> {
-  if (request.method !== "POST" || !FORWARDED.has(path) || !relay.intakeOrigin) {
+  const intake = relay.intake;
+  if (request.method !== "POST" || !FORWARDED.has(path) || !intake) {
     return new Response(null, { status: 404 });
   }
   const headers = new Headers();
@@ -46,8 +58,11 @@ export async function relayRum(request: Request, path: string, relay: RumRelay):
   const userAgent = request.headers.get("user-agent");
   if (userAgent) headers.set("user-agent", userAgent);
 
+  const query = new URL(request.url).searchParams;
+  query.set("dd-api-key", intake.apiKey);
+
   const response = await relay
-    .fetch(`${relay.intakeOrigin}/${path}${new URL(request.url).search}`, {
+    .fetch(`${intake.origin}/${path}?${query}`, {
       method: "POST",
       headers,
       // The SDK may compress the batch (`dd-evp-encoding=deflate`): passed on as bytes.

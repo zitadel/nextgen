@@ -7,7 +7,6 @@ vi.mock("@datadog/browser-rum-slim", () => ({ datadogRum: sdk }));
 const ORIGIN = "https://preview.zitadel.com";
 const SETTINGS = {
   applicationId: "app",
-  clientToken: "pub",
   site: "datadoghq.eu",
   env: "production",
   version: "3d325654cd2808c07d8a6b6cfb83a70bef96134b",
@@ -27,7 +26,7 @@ afterEach(() => {
 });
 
 describe("startDatadogRum", () => {
-  it("starts once with both ids, and names each view after its route", async () => {
+  it("starts once with an application id, and names each view after its route", async () => {
     const rum = await load();
 
     expect(rum.startDatadogRum(SETTINGS)).toBe(true);
@@ -40,7 +39,6 @@ describe("startDatadogRum", () => {
 
   it.each([
     ["no application id", { ...SETTINGS, applicationId: "" }, false],
-    ["no client token", { ...SETTINGS, clientToken: "" }, false],
     ["a script driving the browser", SETTINGS, true],
   ])("stays off with %s, and tracks no view", async (_, settings, webdriver) => {
     const rum = await load(webdriver);
@@ -69,6 +67,7 @@ describe("rumConfiguration", () => {
       trackViewsManually: true,
       trackAnonymousUser: false,
       enablePrivacyForActionName: true,
+      clientToken: "signed-by-relay",
     });
     const proxy = config.proxy as (options: { path: string; parameters: string }) => string;
     expect(proxy({ path: "/api/v2/rum", parameters: "ddsource=browser" })).toBe(

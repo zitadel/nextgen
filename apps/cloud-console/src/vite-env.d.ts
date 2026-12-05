@@ -23,12 +23,10 @@ interface ImportMetaEnv {
    */
   readonly CLOUD_STAGE: string;
   /**
-   * The Datadog RUM application the console reports to; RUM is off while it or
-   * the client token is empty (src/datadog-rum.ts).
+   * The Datadog RUM application the console reports to; RUM is off while it is
+   * empty (src/datadog-rum.ts).
    */
   readonly CONSOLE_DATADOG_RUM_APPLICATION_ID: string;
-  /** The RUM application's client token, which can only send RUM events. */
-  readonly CONSOLE_DATADOG_RUM_CLIENT_TOKEN: string;
   /** The Datadog site (`DD_SITE`, from the Vercel integration), `datadoghq.eu` when unset. */
   readonly CONSOLE_DATADOG_SITE: string;
 }

@@ -12,7 +12,8 @@ while `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` and
 `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` are set, copies the tracked events
 of those projects to Datadog Product Analytics. `/telemetry/datadog/*` takes
 the cloud console's Datadog RUM batches (`src/rum-relay.ts`) and forwards only
-`api/v2/rum` to `DD_SITE`'s browser intake, without the visitor's address.
+`api/v2/rum` to `DD_SITE`'s browser intake, signed with `DD_API_KEY` and
+without the visitor's address.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.

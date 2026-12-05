@@ -34,7 +34,6 @@ const stage = import.meta.env.CLOUD_STAGE;
 if (stage === "production" || stage === "preview") {
   startDatadogRum({
     applicationId: import.meta.env.CONSOLE_DATADOG_RUM_APPLICATION_ID,
-    clientToken: import.meta.env.CONSOLE_DATADOG_RUM_CLIENT_TOKEN,
     site: import.meta.env.CONSOLE_DATADOG_SITE,
     env: stage,
     version: import.meta.env.CONSOLE_VERSION,

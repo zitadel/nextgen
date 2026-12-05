@@ -11,6 +11,8 @@ import { datadogRum, type RumEvent, type RumInitConfiguration } from "@datadog/b
  * - no session replay: the slim SDK has no recorder;
  * - no visitor address: the SDK posts to the cloud's own origin, and the
  *   relay there (`apps/cloud-functions/src/rum-relay.ts`) forwards without it;
+ * - no Datadog credential in the page: the relay signs each batch with the
+ *   server's key, so the SDK's client token is a placeholder;
  * - no query string or fragment of any URL, where a search, a filter or the
  *   invitation's token could sit ({@link withoutQueries});
  * - no text of what someone clicked: action names are masked;
@@ -20,10 +22,9 @@ import { datadogRum, type RumEvent, type RumInitConfiguration } from "@datadog/b
  * address, as Vercel's page views are ({@link trackRoute}).
  */
 
-/** The build settings RUM needs; it stays off unless both ids are set. */
+/** The build settings RUM needs; it stays off without an application id. */
 export interface RumSettings {
   applicationId: string;
-  clientToken: string;
   /** The Datadog site, `datadoghq.eu`. */
   site: string;
   /** `production` or `preview`, Vercel's environment. */
@@ -35,20 +36,26 @@ export interface RumSettings {
 /** The server's spans carry the first 12 characters of the commit as `version`. */
 const VERSION_LENGTH = 12;
 
+/**
+ * What the SDK sends as its client token, which it requires: the relay
+ * replaces it with the server's key, so no real token is in the bundle.
+ */
+const RELAY_SIGNS = "signed-by-relay";
+
 /** Where the relay takes the SDK's batches, on the console's own origin. */
 export const RUM_PROXY_PATH = "/telemetry/datadog";
 
 let started = false;
 
 /**
- * Starts RUM once, when the build names an application and a client token and
- * no script drives the browser (Playwright's end-to-end runs).
+ * Starts RUM once, when the build names an application and no script drives
+ * the browser (Playwright's end-to-end runs).
  *
  * @returns Whether RUM is on.
  */
 export function startDatadogRum(settings: RumSettings): boolean {
   if (started) return true;
-  if (!settings.applicationId || !settings.clientToken || navigator.webdriver) return false;
+  if (!settings.applicationId || navigator.webdriver) return false;
   datadogRum.init(rumConfiguration(settings, window.location.origin));
   started = true;
   return true;
@@ -64,7 +71,7 @@ export function trackRoute(route: string | undefined): void {
 export function rumConfiguration(settings: RumSettings, origin: string): RumInitConfiguration {
   return {
     applicationId: settings.applicationId,
-    clientToken: settings.clientToken,
+    clientToken: RELAY_SIGNS,
     site: settings.site as RumInitConfiguration["site"],
     service: "zitadel.console",
     env: settings.env,
