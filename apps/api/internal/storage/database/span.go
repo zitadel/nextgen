@@ -100,21 +100,31 @@ func StartTransaction(ctx context.Context, system metrics.DBSystem) (context.Con
 }
 
 // storagePath prefixes the storage packages: a transaction is named after
-// the first method outside them.
-const storagePath = "github.com/zitadel/nextgen/internal/storage/"
+// the first function of this module outside them.
+const (
+	modulePath  = "github.com/zitadel/nextgen/"
+	storagePath = modulePath + "internal/storage/"
+)
 
-// transactionName returns the first method outside the storage packages
-// that opened the transaction, as "T.M" (see [statementName]).
+// transactionName returns the first function of this module outside the
+// storage packages that opened the transaction: "T.M" for a method (see
+// [statementName]), "pkg.F" for a function of no type. Frames of other
+// modules, such as net/http's, are skipped.
 func transactionName() string {
 	var pcs [12]uintptr
 	n := runtime.Callers(3, pcs[:]) // skip Callers, transactionName, StartTransaction
 	frames := runtime.CallersFrames(pcs[:n])
 	for {
 		frame, more := frames.Next()
-		if !strings.HasPrefix(frame.Function, storagePath) || isTestPackage(frame.Function) {
-			if name := methodName(frame.Function); strings.Contains(name, ".") {
-				return name
+		inStorage := strings.HasPrefix(frame.Function, storagePath) && !isTestPackage(frame.Function)
+		if strings.HasPrefix(frame.Function, modulePath) && !inStorage {
+			name := methodName(frame.Function)
+			if !strings.Contains(name, ".") {
+				// A function of no type keeps its package: "server.runProbe".
+				pkg := frame.Function[strings.LastIndexByte(frame.Function, '/')+1:]
+				name = pkg[:strings.IndexByte(pkg, '.')] + "." + name
 			}
+			return name
 		}
 		if !more {
 			return "transaction"

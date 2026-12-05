@@ -238,3 +238,14 @@ func TestStatementSummary_fromStatement(t *testing.T) {
 	// falls back to the first frame with a receiver, or "statement".
 	assert.NotEmpty(t, database.StatementSummary(ctx))
 }
+
+func openTransaction(ctx context.Context) string {
+	ctx, end := database.StartTransaction(ctx, metrics.DBSystemPostgreSQL)
+	defer end(1, nil)
+	return database.StatementSummary(ctx)
+}
+
+// A function of no type names the transaction with its package.
+func TestStartTransaction_nameFromFunction(t *testing.T) {
+	assert.Equal(t, "tx database_test.openTransaction", openTransaction(sampledContext(t)))
+}
