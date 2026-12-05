@@ -62,6 +62,31 @@ export const WidgetEmbed: Story = {
   `,
 };
 
+/**
+ * A sign-in an application asked for: the OAuth authorization endpoint sent
+ * the browser here with the request's handle in `?auth_request=`, so every
+ * response names the client and the first step says which application the
+ * visitor continues to. The story opens the request on the mock and puts the
+ * handle in the frame's own URL, where the element reads it.
+ */
+export const SignInToAnApplication: Story = {
+  beforeEach: () => {
+    mock.openAuthRequest({
+      id: "authreq_story",
+      client: { client_id: "client_story", name: "Acme Reports", first_party: true },
+      redirect_uri: "https://reports.acme.example/callback",
+    });
+    const opened = new URL(window.location.href);
+    opened.searchParams.set("auth_request", "authreq_story");
+    history.replaceState(history.state, "", opened);
+    return () => {
+      const left = new URL(window.location.href);
+      left.searchParams.delete("auth_request");
+      history.replaceState(history.state, "", left);
+    };
+  },
+};
+
 /** Sign-up step: a different field set (email, given name, family name, DOB). */
 export const SignUp: Story = { args: { purpose: "register" } };
 

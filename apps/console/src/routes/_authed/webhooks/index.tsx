@@ -63,7 +63,11 @@ import { formatRecent } from "@/lib/date";
  */
 export const Route = createFileRoute("/_authed/webhooks/")({
   // After Events, which shows the events these send; before Settings, the last.
-  staticData: { scope: "project", nav: { label: "Webhooks", order: 10, icon: WebhookIcon } },
+  staticData: {
+    view: "list",
+    scope: "project",
+    nav: { label: "Webhooks", order: 10, icon: WebhookIcon },
+  },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => ({
     webhooks: await listWebhooks(requireProjectScope(deps.project)),

@@ -54,3 +54,39 @@ export type {
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-solid";
+
+/**
+ * The session read of `@zitadel/sdk-solid`, re-exported by name: the hook that tells a component whether someone is
+ * signed in, and who, plus the helpers and types that go with it. They read the session in the browser only.
+ *
+ * @example
+ * ```tsx
+ * import { createSession } from "@zitadel/sdk-solid-start/components";
+ * ```
+ */
+export { sessionStore, createSession } from "@zitadel/sdk-solid";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-solid";
+
+/**
+ * The signed-in user read of `@zitadel/sdk-solid`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { createUser } from "@zitadel/sdk-solid-start/components";
+ * ```
+ */
+export { createUser, userStore } from "@zitadel/sdk-solid";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-solid";

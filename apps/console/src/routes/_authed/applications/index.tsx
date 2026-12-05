@@ -53,7 +53,11 @@ const SORTING = { field: "created_at", direction: "desc" } as const;
  * No Add button: an application is created from the CLI or a release.
  */
 export const Route = createFileRoute("/_authed/applications/")({
-  staticData: { scope: "project", nav: { label: "Applications", order: 3, icon: AppWindow } },
+  staticData: {
+    view: "list",
+    scope: "project",
+    nav: { label: "Applications", order: 3, icon: AppWindow },
+  },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     const page = await api.queryApplications(

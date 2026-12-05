@@ -4,7 +4,7 @@ import { apiMockPublicDir } from "@zitadel/api-mock/public-dir";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
-import { renderServerLogin } from "./src/__tests__/server-markup.ts";
+import { renderBindHarness, renderServerLogin } from "./src/__tests__/server-markup.ts";
 
 /**
  * Two projects in one config:
@@ -49,6 +49,9 @@ export default defineConfig({
         test: {
           name: "browser",
           testTimeout: 60_000,
+          // A widget loads its template engine and locale on its first render, which on a cold
+          // run has taken seconds, so every wait allows 30 s, inside the 60 s per-test budget.
+          expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],
@@ -59,7 +62,7 @@ export default defineConfig({
             headless: true,
             instances: [{ browser: "chromium" }],
             // Node-side helpers a browser spec calls through `commands`.
-            commands: { renderServerLogin },
+            commands: { renderServerLogin, renderBindHarness },
           },
         },
       },

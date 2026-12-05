@@ -27,6 +27,7 @@ import { ClaimLogin, ClaimShell, CompleteClaim } from "@/features/claim/componen
  * login screen's centred column until a design exists.
  */
 export const Route = createFileRoute("/claim/")({
+  staticData: { view: "none" },
   validateSearch: (search: Record<string, unknown>): ClaimSearch => ({
     challenge_id: stringParam(search.challenge_id),
     project_id: stringParam(search.project_id),
