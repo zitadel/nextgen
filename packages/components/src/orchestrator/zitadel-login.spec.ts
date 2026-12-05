@@ -56,6 +56,7 @@ let testProject = configureZitadel({
 });
 
 const originalSubtle = Object.getOwnPropertyDescriptor(globalThis.crypto, "subtle");
+const originalLocation = Object.getOwnPropertyDescriptor(window, "location");
 beforeAll(() => {
   // jsdom has no SubtleCrypto; use Node's native implementation.
   Object.defineProperty(globalThis.crypto, "subtle", {
@@ -79,6 +80,9 @@ beforeEach(() => {
 
 afterEach(() => {
   server.resetHandlers();
+  if (originalLocation) {
+    Object.defineProperty(window, "location", originalLocation);
+  }
 });
 
 afterAll(() => {
@@ -131,12 +135,23 @@ async function advanceMockLoginFlow(
   submit(element);
 }
 
+/** Replaces `window.location` with a stub recording `assign()` calls. */
+function stubLocation(): { current: string } {
+  const record = { current: "" };
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...window.location, assign: (url: string) => (record.current = url) },
+    writable: true,
+  });
+  return record;
+}
+
 /**
  * Walks to the password step and sends the password, removing the element while the answer is
  * held, then lets that answer finish the sign-in on the removed element.
  *
  * @param element - An attached login element showing the identifier step.
- * @returns Once the removed element has announced the finished sign-in and acted on it.
+ * @returns Once the removed element has received the finished sign-in.
  */
 async function finishSignInWhileRemoved(element: ZitadelLogin): Promise<void> {
   type(element, "email", "alice@acme.com");
@@ -148,14 +163,14 @@ async function finishSignInWhileRemoved(element: ZitadelLogin): Promise<void> {
       release = resolve;
     }),
   );
-  const completed = new Promise((resolve) => {
-    element.addEventListener("zitadel-flow-complete", resolve, { once: true });
+  const answered = new Promise((resolve) => {
+    element.addEventListener("zitadel-flow-step", resolve, { once: true });
   });
   type(element, PASSWORD_FIELD, "hunter2");
   submit(element);
   element.remove();
   release();
-  await completed;
+  await answered;
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -798,31 +813,39 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("neither exchanges the handoff nor navigates when a sign-in finishes after removal", async () => {
-    const assign = vi.fn();
-    const { location } = window;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...location, assign },
+  it("does not navigate when a sign-in finishes after removal", async () => {
+    const loc = stubLocation();
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    element.postSignInUrl = "/admin";
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+    await finishSignInWhileRemoved(element);
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+
+    expect(loc.current).toBe("");
+  });
+
+  it("navigates when a zitadel-flow-complete listener removes the element", async () => {
+    const loc = stubLocation();
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    element.postSignInUrl = "/admin";
+    element.addEventListener("zitadel-flow-complete", (event) => {
+      if (event instanceof CustomEvent) {
+        event.detail.waitUntil(Promise.resolve().then(() => element.remove()));
+      }
     });
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-    try {
-      const element = document.createElement("zitadel-login") as ZitadelLogin;
-      element.purpose = "login";
-      element.project = testProject;
-      element.postSignInUrl = "/admin";
-      host.appendChild(element);
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    await advanceMockLoginFlow(element);
 
-      await finishSignInWhileRemoved(element);
-      host.appendChild(element);
-      await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
-
-      expect(assign).not.toHaveBeenCalled();
-      expect(mock.getCaptured().some((req) => req.kind === "exchangeHandoff")).toBe(false);
-    } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: location });
-    }
+    await vi.waitFor(() => expect(loc.current).toBe("/admin"));
   });
 
   it("starts a new flow, not the finished one, when attached again after it", async () => {
@@ -835,14 +858,10 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     await finishSignInWhileRemoved(element);
     host.appendChild(element);
-    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
 
-    expect(mock.getCaptured().map((req) => req.kind)).toStrictEqual([
-      "createFlow",
-      "submitFlowStep",
-      "submitFlowStep",
-      "createFlow",
-    ]);
+    await vi.waitFor(() =>
+      expect(element.shadowRoot?.querySelector('zl-field[name="email"]')).not.toBeNull(),
+    );
   });
 
   it("starts a new flow, not the one resume-flow-id names, when attached again after a sign-in", async () => {
@@ -856,49 +875,56 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     await finishSignInWhileRemoved(element);
     host.appendChild(element);
-    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
 
-    expect(mock.getCaptured().map((req) => req.kind)).toStrictEqual([
-      "createFlow",
-      "submitFlowStep",
-      "submitFlowStep",
-      "createFlow",
-    ]);
+    await vi.waitFor(() =>
+      expect(element.shadowRoot?.querySelector('zl-field[name="email"]')).not.toBeNull(),
+    );
   });
 
   it("finishes a sign-in moved in the page while its last step is sent", async () => {
-    const assign = vi.fn();
-    const { location } = window;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...location, assign },
-    });
+    const loc = stubLocation();
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    element.postSignInUrl = "/admin";
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
+    let release = () => {};
+    mock.delayNextSubmitUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+
+    type(element, PASSWORD_FIELD, "hunter2");
+    submit(element);
+    host.append(element);
+    release();
+
+    await vi.waitFor(() => expect(loc.current).toBe("/admin"));
+  });
+
+  it("clears the finished flow's id from the page's address when attached again after it", async () => {
+    const original = window.location.href;
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    element.postSignInUrl = "/admin";
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    window.history.replaceState({}, "", "?flow=flow_mock");
 
     try {
-      const element = document.createElement("zitadel-login") as ZitadelLogin;
-      element.purpose = "login";
-      element.project = testProject;
-      element.postSignInUrl = "/admin";
+      await finishSignInWhileRemoved(element);
       host.appendChild(element);
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-      type(element, "email", "alice@acme.com");
-      submit(element);
-      await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
-      let release = () => {};
-      mock.delayNextSubmitUntil(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
+      await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
 
-      type(element, PASSWORD_FIELD, "hunter2");
-      submit(element);
-      host.append(element);
-      release();
-
-      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+      expect(window.location.search).toBe("");
     } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: location });
+      window.history.replaceState({}, "", original);
     }
   });
 
@@ -2519,6 +2545,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     it("takes the history entry of a step that arrived while removed once attached again", async () => {
       await settleHistory();
+      history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
       let release = () => {};

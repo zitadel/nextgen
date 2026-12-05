@@ -9422,7 +9422,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was off the page as the revoke\nanswered, so a removed widget does not navigate. A widget that a\n`zitadel-signout` listener removes still resolves `true`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -10658,13 +10658,13 @@
             },
             {
               "kind": "field",
-              "name": "droppedNavigation",
+              "name": "restartOnConnect",
               "type": {
                 "text": "boolean"
               },
               "privacy": "private",
               "default": "false",
-              "description": "Set when an answer that would have left the page arrived while the element was off it. The\nnavigation is dropped, never replayed, and the element starts a fresh flow when it is attached\nagain, since the flow it dropped may already be spent."
+              "description": "Set when a finished sign-in or a trip to a provider arrived while the element was off the page.\nThe element does not act on it, since it may be spent by the time the element returns, and\nstarts a new flow when it is attached again, retiring the old flow's history entry in place.\nOnce acted on, it is followed through even if the element is removed, as a host may remove it\nfrom its own `zitadel-flow-complete` listener."
             },
             {
               "kind": "field",
@@ -10682,20 +10682,9 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
-              },
-              "parameters": [
-                {
-                  "name": "options",
-                  "default": "{}",
-                  "type": {
-                    "text": "{ resume?: boolean }"
-                  },
-                  "description": "`resume: false` starts a new flow even where one is named."
-                }
-              ],
-              "description": "Shows the first step: the flow the page or `resume-flow-id` names, else a new one."
+              }
             },
             {
               "kind": "method",
@@ -10726,6 +10715,17 @@
                 }
               ],
               "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
+            },
+            {
+              "kind": "method",
+              "name": "startOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Replaces the flow with a new one and shows its first step. It forgets the resume handle and the\nflow id in the page's URL, so a reload does not resume the old flow, and the values typed into\nthe old flow, a password included, so they are not merged into the new step and submitted."
             },
             {
               "kind": "method",

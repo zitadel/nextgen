@@ -631,9 +631,10 @@ export class ZitadelLogin extends ZitadelSurface {
       this.skippedWhileDetached = false;
       this.requestUpdate();
     }
-    if (this.droppedNavigation) {
-      this.droppedNavigation = false;
-      void this.startFlow({ resume: false });
+    if (this.restartOnConnect) {
+      this.syncBackSentinel(null);
+      this.restartOnConnect = false;
+      void this.startOver();
     } else if (this.response && !this.preview) {
       this.syncBackSentinel(this.response.step);
     }
@@ -1070,22 +1071,18 @@ export class ZitadelLogin extends ZitadelSurface {
   private restarting = false;
 
   /**
-   * Set when an answer that would have left the page arrived while the element was off it. The
-   * navigation is dropped, never replayed, and the element starts a fresh flow when it is attached
-   * again, since the flow it dropped may already be spent.
+   * Set when a finished sign-in or a trip to a provider arrived while the element was off the page.
+   * The element does not act on it, since it may be spent by the time the element returns, and
+   * starts a new flow when it is attached again, retiring the old flow's history entry in place.
+   * Once acted on, it is followed through even if the element is removed, as a host may remove it
+   * from its own `zitadel-flow-complete` listener.
    */
-  private droppedNavigation = false;
+  private restartOnConnect = false;
 
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
-  /**
-   * Shows the first step: the flow the page or `resume-flow-id` names, else a new one.
-   *
-   * @param options - `resume: false` starts a new flow even where one is named.
-   * @returns Once the step is applied, or its error shown.
-   */
-  private async startFlow(options: { resume?: boolean } = {}): Promise<void> {
+  private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
     try {
@@ -1098,10 +1095,7 @@ export class ZitadelLogin extends ZitadelSurface {
         "<zitadel-login>",
       );
       let wire: CreateFlow201 | undefined;
-      const resumeId =
-        this.restarting || options.resume === false
-          ? ""
-          : this.resumeFlowId || flowIdFromLocation();
+      const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
       if (resumeId) {
         try {
           wire = await getCurrentStep(client, resumeId);
@@ -1195,13 +1189,22 @@ export class ZitadelLogin extends ZitadelSurface {
         ? "error.sso_user_schema_mismatch"
         : "error.flow_restart_required";
     this.restarting = true;
+    await this.startOver();
+    return true;
+  }
+
+  /**
+   * Replaces the flow with a new one and shows its first step. It forgets the resume handle and the
+   * flow id in the page's URL, so a reload does not resume the old flow, and the values typed into
+   * the old flow, a password included, so they are not merged into the new step and submitted.
+   *
+   * @returns Once the new step is applied, or its error shown.
+   */
+  private async startOver(): Promise<void> {
     this.resumeFlowId = "";
-    // Values typed into the refused flow (a password included) must not be
-    // merged into the fresh step and submitted on a new attempt.
     this.formValues = {};
     clearFlowIdFromLocation();
     await this.startFlow();
-    return true;
   }
 
   private async applyResponse(wire: CreateFlow201): Promise<void> {
@@ -1243,6 +1246,12 @@ export class ZitadelLogin extends ZitadelSurface {
     }
 
     this.prepareSignupProof(wire.id, wire.step);
+    if (!this.isConnected) {
+      if (wire.step.complete || wire.step.redirect_url) {
+        this.restartOnConnect = true;
+      }
+      return;
+    }
     this.syncBackSentinel(wire.step);
 
     if (await this.maybeRedirectToProvider(wire)) return;
@@ -1264,10 +1273,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * entry and gives back one the flow took before it was switched on.
    */
   private syncBackSentinel(step: CreateFlow201Step | null): void {
-    // The page's history is not a removed element's to change; it syncs again when attached.
-    if (typeof window === "undefined" || !this.isConnected) {
-      return;
-    }
+    if (typeof window === "undefined") return;
     const hasBack = Boolean(step?.actions?.some((a) => a.kind === "back"));
     if (hasBack && !this.armed) {
       // Spread the host's state: vue-router (Nuxt) keeps `position` /
@@ -1284,7 +1290,7 @@ export class ZitadelLogin extends ZitadelSurface {
       // same tradeoff as disconnect; the popstate handler skips stale
       // sentinels in one extra hop from either direction.
       if ((history.state as { zl?: boolean } | null)?.zl === true) {
-        if (this.completing) {
+        if (this.completing || this.restartOnConnect) {
           // A terminal step that navigates away: retire the sentinel in
           // place instead of traversing. `history.back()` fires `popstate`
           // in the host, and a host router that reloads on popstate would
@@ -1343,10 +1349,6 @@ export class ZitadelLogin extends ZitadelSurface {
    * @returns Whether the browser was sent to `target`.
    */
   private navigateTo(target: string): boolean {
-    if (!this.isConnected) {
-      this.droppedNavigation = true;
-      return false;
-    }
     let allowed = false;
     try {
       const { protocol } = new URL(target, document.baseURI);
@@ -1423,12 +1425,6 @@ export class ZitadelLogin extends ZitadelSurface {
    * the exchange.
    */
   private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
-    // A removed element neither signs the page in nor leaves it; the host still has the handoff
-    // from `zitadel-flow-complete`.
-    if (!this.isConnected) {
-      this.droppedNavigation = true;
-      return;
-    }
     this.loading = true;
     try {
       const { project: cfg, client } = resolveApi(

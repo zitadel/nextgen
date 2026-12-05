@@ -323,7 +323,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       this.open = false;
     };
     if (!(await this.session.signOut(closeMenu))) return;
-    if (this.postSignOutUrl && typeof window !== "undefined" && this.isConnected) {
+    if (this.postSignOutUrl && typeof window !== "undefined") {
       const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
         window.location.href = url;
       });
