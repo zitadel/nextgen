@@ -41,8 +41,10 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 	attrs = append(attrs, attrPeerService)
 	system := dbSystemAttr
 	if conn != nil {
-		// A connection that read its gateway region is a CockroachDB one.
-		if _, ok := conn.PgConn().CustomData()[gatewayRegionKey].(string); ok {
+		// CockroachDB reports its version at connection startup, so even
+		// the statements detectCockroach runs before it reads the gateway
+		// region are named as CockroachDB ones.
+		if conn.PgConn().ParameterStatus("crdb_version") != "" {
 			system = cockroachSystemAttr
 		}
 	}
