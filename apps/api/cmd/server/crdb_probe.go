@@ -191,10 +191,10 @@ func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMo
 }
 
 // untracedCRDBProbe parents the probe's statements on a span that is not
-// sampled, so no statement span records and no statement carries a
-// SQLCommenter traceparent (withTraceComment). Every traced statement has
-// different text, so pgx's describe cache misses and each statement with
-// arguments costs a second round trip; untraced, the cache hits.
+// sampled, so no statement span records. It measures what tracing itself
+// costs. A SQLCommenter traceparent on every traced statement once made
+// pgx's describe cache miss, a second round trip per statement; that
+// comment is gone, and traced and untraced times should now match.
 func untracedCRDBProbe(ctx context.Context) context.Context {
 	var tid trace.TraceID
 	var sid trace.SpanID
