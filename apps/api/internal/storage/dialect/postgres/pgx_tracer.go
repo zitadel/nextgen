@@ -12,14 +12,19 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/postgres")
 
 // pgxTracer adds a span for every pgx query and for a pool acquire that had
-// to wait. The spans carry no SQL, arguments, connection info or error
-// message: they can hold user values. Of a query they name the verb alone,
-// and the database it ran in.
+// to wait. The spans carry no SQL, arguments or error message: they can hold
+// user values. Of a query they name the verb and, as db.query.summary, the
+// statement method or transaction it ran for ("SELECT
+// tokenStatements.GetTokenByID", "COMMIT tx TokenService.Create"). They
+// carry the database host and name, and on CockroachDB the SQL gateway's
+// region, which tell clusters and gateways apart in a latency query.
 type pgxTracer struct {
 	// namespace is db.namespace, the database the pool connects to. Datadog
 	// infers the database a service calls from it, as the datastore
@@ -42,18 +47,47 @@ var (
 )
 
 // TraceQueryStart implements [pgx.QueryTracer].
-func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+func (t pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
-	attrs := []attribute.KeyValue{dbSystemAttr}
+	attrs := make([]attribute.KeyValue, 0, 8)
+	system := dbSystemAttr
+	if conn != nil {
+		// CockroachDB reports its version at connection startup, so even
+		// the statements detectCockroach runs before it reads the gateway
+		// region are named as CockroachDB ones.
+		if conn.PgConn().ParameterStatus("crdb_version") != "" {
+			system = cockroachSystemAttr
+		}
+	}
+	attrs = append(attrs, system)
 	if t.namespace.Valid() {
 		attrs = append(attrs, t.namespace)
 	}
-	if operation := operationName(data.SQL); operation != "" {
+	name := "pgx.query"
+	operation := operationName(data.SQL)
+	if operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
-	ctx, _ = tracer.Start(ctx, "pgx.query", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
+	if summary := database.StatementSummary(ctx); summary != "" {
+		attrs = append(attrs, semconv.DBQuerySummary(summary))
+		name = summary
+		if operation != "" {
+			name = operation + " " + summary
+		}
+	}
+	if conn != nil {
+		config := conn.Config()
+		attrs = append(attrs, semconv.ServerAddress(config.Host))
+		if gateway, _ := conn.PgConn().CustomData()[gatewayRegionKey].(string); gateway != "" {
+			attrs = append(attrs, attrGatewayRegion.String(gateway))
+		}
+		if cluster, _ := conn.PgConn().CustomData()[dbClusterKey].(string); cluster != "" {
+			attrs = append(attrs, attrDBCluster.String(cluster))
+		}
+	}
+	ctx, _ = tracer.Start(ctx, name, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
 	return ctx
 }
 
@@ -112,7 +146,27 @@ func recordAcquire(ctx context.Context, start, end time.Time, err error) {
 	span.End(trace.WithTimestamp(end))
 }
 
+// attrGatewayRegion is the CockroachDB region of the SQL gateway a
+// connection talks to: the region whose latency a statement starts from.
+var attrGatewayRegion = attribute.Key("zitadel.db.gateway_region")
+
+// gatewayRegionKey holds a connection's gateway region in its CustomData,
+// read once when the connection is made (see [detectCockroach]).
+const gatewayRegionKey = "zitadel.gateway_region"
+
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))
+
+// cockroachSystemAttr is db.system.name on the query spans of a CockroachDB
+// connection, the semantic conventions' value for it: Datadog names the
+// span operation after it (cockroachdb.query), apart from PostgreSQL's.
+var cockroachSystemAttr = semconv.DBSystemNameCockroachDB
+
+// attrDBCluster is the CockroachDB cluster a connection talks to, the value
+// of the cluster tag on the cluster's metrics (see [cockroachClusterName]).
+var attrDBCluster = attribute.Key("zitadel.db.cluster")
+
+// dbClusterKey holds a connection's cluster name in its CustomData.
+const dbClusterKey = "zitadel.db_cluster"
 
 func setPGXError(span trace.Span, err error) {
 	if err != nil {

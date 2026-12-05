@@ -7,6 +7,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/region"
 )
 
 // FlowCreateUserWithPasswordHandler implements the `create_user` on_success:
@@ -72,6 +73,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	if err != nil {
 		return flowengine.OnSuccessResult{}, fmt.Errorf("create_user: mint user id: %w", err)
 	}
+	userID = region.Place(userID, in.ProjectID)
 
 	createUserAction := NewCreateUserAction(
 		CreateUserInput{

@@ -113,6 +113,7 @@ type reasonOnly struct{ class, reason string }
 var reasonOnlyOperations = map[string]reasonOnly{
 	"GetLive":               {classPublic, "health probe"},
 	"GetReady":              {classPublic, "health probe"},
+	"ListRegions":           {classPublic, "the regions a project can be created in, which createProject, also public, takes"},
 	"CreateFlow":            {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"GetFlowStep":           {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},

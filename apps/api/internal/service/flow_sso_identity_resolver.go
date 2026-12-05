@@ -9,6 +9,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/idp"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -275,6 +276,7 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 	if err != nil {
 		return "", fmt.Errorf("create sso user: mint user id: %w", err)
 	}
+	userID = region.Place(userID, in.ProjectID)
 	createUser := NewCreateUserAction(CreateUserInput{
 		ProjectID:  in.ProjectID,
 		SchemaURL:  in.UserSchemaURL,

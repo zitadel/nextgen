@@ -245,6 +245,13 @@ const minRetryAfter = time.Second
 func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 	seconds := strconv.Itoa(int(max(retryAfter.Round(time.Second), minRetryAfter) / time.Second))
 	return func(ctx context.Context, w http.ResponseWriter, _ *http.Request, err error) {
+		// The home region answered: its status goes to ogen's span and
+		// metrics, and the writer, already used, drops it.
+		var forwarded *middleware.RegionForwardedError
+		if errors.As(err, &forwarded) {
+			w.WriteHeader(max(forwarded.Status, http.StatusOK))
+			return
+		}
 		status, logged, details := apiError(err)
 
 		// Decode and security fail before ogen's middleware names the operation.

@@ -173,6 +173,8 @@ paths:
     $ref: endpoints/livez/methods.yaml
   /readyz:
     $ref: endpoints/readyz/methods.yaml
+  /regions:
+    $ref: endpoints/regions/methods.yaml
   /users:
     $ref: endpoints/users/methods.yaml
   /users/query:

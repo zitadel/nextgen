@@ -49,12 +49,14 @@ _attributes AS (
            d.value_hash,
            d.search_text
     FROM _input_data d CROSS JOIN _user_header h
+    RETURNING 1
 ),
 _membership AS (
     INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status)
     SELECT h.project_id, $10::text, h.id, 'active'
     FROM _user_header h
     WHERE $10::text IS NOT NULL AND $10::text <> ''
+    RETURNING 1
 )
 SELECT 1;
 `
@@ -201,7 +203,7 @@ func newUserStatements(client queryExecutor) userStatements {
 
 // CreateUser implements [service.UserStatements].
 func (us userStatements) CreateUser(ctx context.Context, user *domain.CreateUser) error {
-	if err := ensureManagedID(&user.ID, domain.PrefixUser); err != nil {
+	if err := ensureProjectID(&user.ID, domain.PrefixUser, user.ProjectID); err != nil {
 		return err
 	}
 	if len(user.Attributes) == 0 {
@@ -337,7 +339,7 @@ func (us userStatements) GetTakenUniqueAttributeKeys(ctx context.Context, projec
 	}
 	var compiler statementCompiler
 	compiler.WriteString("SELECT key FROM ")
-	compiler.WriteString(userAttributesTable)
+	compiler.WriteString(uniqueLookupTable())
 	compiler.WriteString(" WHERE project_id = ")
 	compiler.WriteArg(projectID)
 	compiler.WriteString(" AND user_id <> ")
@@ -420,7 +422,7 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 				// key, so the join keeps one row per user and LIMIT counts users.
 				alias := fmt.Sprintf("ua%d", i)
 				compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM ")
-				compiler.WriteString(userAttributesTable)
+				compiler.WriteString(uniqueLookupTable())
 				compiler.WriteString(" WHERE key = ")
 				compiler.WriteArg(a.Key)
 				compiler.WriteString(" AND value_hash = ")
@@ -437,6 +439,12 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 		if readFilter != nil {
 			writeConjunct(&compiler, &hasWhere)
 			compileFilter(&compiler, readFilter, userSchema)
+		}
+		// A project's users are placed in its region (ensureProjectID,
+		// region.Place), so a list of one project's reads that region only.
+		for _, home := range projectHomeConjunct(readFilter, domain.UserFieldProjectID, "zitadel_nextgen.users") {
+			writeConjunct(&compiler, &hasWhere)
+			compiler.WriteString(home)
 		}
 		if !opts.UniqueAttributesOnly {
 			for _, a := range opts.Attributes {

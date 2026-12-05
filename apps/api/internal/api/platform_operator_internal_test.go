@@ -130,6 +130,24 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 		assert.Nil(t, audit.AuthorizationFromContext(ctx))
 	})
 
+	t.Run("an allowed check names the project the request event goes to", func(t *testing.T) {
+		t.Parallel()
+		stmts := stubAuthzStmts{allowCheck: new(true), foothold: new(true)}
+		ctx := request(t, operatorScope)
+
+		require.NoError(t, requireProjectAccess(ctx, stmts, "proj_customer", projectAccess, opRead))
+		assert.Equal(t, "proj_customer", audit.AllowedProjectFromContext(ctx))
+	})
+
+	t.Run("a refused check names none", func(t *testing.T) {
+		t.Parallel()
+		stmts := stubAuthzStmts{allowCheck: new(false), foothold: new(true)}
+		ctx := request(t, operatorScope)
+
+		require.Error(t, requireProjectAccess(ctx, stmts, "proj_customer", projectAccess, opWrite))
+		assert.Empty(t, audit.AllowedProjectFromContext(ctx))
+	})
+
 	t.Run("anyone else keeps the ordinary miss", func(t *testing.T) {
 		t.Parallel()
 		stmts := stubAuthzStmts{allowCheck: new(false), foothold: new(false)}
@@ -138,6 +156,7 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 		err := requireProjectAccess(ctx, stmts, "proj_customer", projectAccess, opRead)
 		assertDomainCode(t, err, domain.ErrProjectNotFound().Code)
 		assert.Nil(t, audit.AuthorizationFromContext(ctx))
+		assert.Empty(t, audit.AllowedProjectFromContext(ctx))
 	})
 
 	t.Run("a session homed elsewhere never reaches the operator path", func(t *testing.T) {

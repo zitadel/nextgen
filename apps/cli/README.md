@@ -3577,7 +3577,7 @@ USAGE
   $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--dry-run] [-f] [--telemetry] [--framework
     next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first] [--use-case
+    [--dev-port <value>] [--region <value>] [--skip-install] [--git] [--preset password-first|passkey-first] [--use-case
     minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
     [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
 
@@ -3610,6 +3610,10 @@ FLAGS
                                      it in .zitadel/policies/ later.
       --preset=<option>              Sign-in preset for the scaffolded schema and login flow (default: password-first).
                                      <options: password-first|passkey-first>
+      --region=<value>               Database region the project lives in: its users, sessions and tokens are stored
+                                     there. One of the names the server's listRegions operation returns; only a server
+                                     on a multi-region CockroachDB has regions. Defaults to the database's primary
+                                     region. It cannot be changed later.
       --renderer=<option>            Renderer (default: react). Not yet available: web-component.
                                      <options: react>
       --skip-install                 Do not install dependencies after setup updates package.json.

@@ -1,6 +1,7 @@
 package resolver_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -61,6 +62,51 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 
 	t.Run("anyone else keeps the grant answer", func(t *testing.T) {
 		stmts := setup(t, false, true)
+		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(false, nil)
+		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionForbidden, d)
+		assert.Equal(t, resolver.PathNone, path)
+	})
+
+	// A grant check that answered a deny from a stale replica is asked again
+	// current only after the operator path denied too.
+	staleDeny := func(allowed, foothold bool) func(ctx context.Context, _ domain.AuthzCheckParams) (bool, bool, error) {
+		return func(ctx context.Context, _ domain.AuthzCheckParams) (bool, bool, error) {
+			if stale := domain.StaleDenyFrom(ctx); stale != nil {
+				*stale = true
+				return false, false, nil
+			}
+			return allowed, foothold, nil
+		}
+	}
+
+	t.Run("a stale deny is not asked again when the operator path allows", func(t *testing.T) {
+		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
+		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(staleDeny(true, true)).Times(1)
+		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(true, nil)
+		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionAllow, d)
+		assert.Equal(t, resolver.PathPlatformOperator, path)
+	})
+
+	t.Run("a stale deny is asked again current when the operator path denies", func(t *testing.T) {
+		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
+		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(staleDeny(true, true)).Times(2)
+		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(false, nil)
+		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionAllow, d)
+		assert.Equal(t, resolver.PathGrant, path)
+	})
+
+	t.Run("a stale deny that stays a deny current keeps its foothold", func(t *testing.T) {
+		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
+		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(staleDeny(false, true)).Times(2)
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(false, nil)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)

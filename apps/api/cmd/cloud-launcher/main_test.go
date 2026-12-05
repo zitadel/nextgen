@@ -125,6 +125,9 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
 		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
+		"OTEL_EXPORTER_OTLP_TIMEOUT",
+		"OTEL_BSP_EXPORT_TIMEOUT",
+		"OTEL_METRIC_EXPORT_TIMEOUT",
 		"MASTER_KEY_PREVIOUS_ID",
 		"MASTER_KEY_PREVIOUS_PEM_B64",
 		"NEXTGEN_DATABASE_POSTGRES",
@@ -915,7 +918,10 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
-		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		assert.Equal(t, "1m", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+			assert.Equal(t, "60000", os.Getenv(key), "%s: an export outlives a pause shorter than the idle flush", key)
+		}
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "error lines link to their code")
 	})
 	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
@@ -945,6 +951,10 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	t.Run("an idle flush of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
+	})
+	t.Run("an export timeout of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
+		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 
@@ -1562,6 +1572,43 @@ func TestRunMigrateRecreatesPreviewOnDuplicateColumn(t *testing.T) {
 	assert.Equal(t, 2, attempts)
 	assert.Equal(t, []string{previewName(t)}, dropped)
 	assert.Len(t, *ensureCalls, 2)
+}
+
+// A CockroachDB preview has no database of its own to recreate: the URL names
+// the one the whole POC shares, and a failed migration there is reported.
+func TestRunMigrateNeverDropsACockroachPreview(t *testing.T) {
+	stubEnsureDatabase(t)
+	previousDrop := dropDatabase
+	dropDatabase = func(context.Context, string, time.Time, ...string) error {
+		t.Error("a CockroachDB preview's database was dropped")
+		return nil
+	}
+	t.Cleanup(func() { dropDatabase = previousDrop })
+
+	for _, failure := range []string{
+		"detected 2 missing (out-of-order) migrations lower than database version (37): versions 34,35",
+		`ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`,
+		"bring schema zitadel_nextgen to the regions of ZITADEL_CRDB_REGIONS in place (nothing was dropped)",
+	} {
+		attempts := 0
+		previousExec := executeServer
+		executeServer = func([]string) error {
+			attempts++
+			return fmt.Errorf("%s", failure)
+		}
+		t.Cleanup(func() { executeServer = previousExec })
+
+		setLauncherEnv(t, "")
+		t.Setenv("VERCEL_ENV", "preview")
+		t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+		t.Setenv(cockroachClusterVar, "")
+		t.Setenv(cockroachDatabaseURLVar, "postgresql://migrator@cockroach.example:26257/preview?sslmode=verify-full")
+
+		require.ErrorContains(t, runMigrate(nil), failure)
+		assert.Equal(t, 1, attempts, "the migration is not tried again on an emptied database")
+	}
 }
 
 func TestRunMigrateDoesNotDropProductionOnOutOfOrder(t *testing.T) {

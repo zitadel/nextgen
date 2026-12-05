@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -37,6 +38,15 @@ LEFT JOIN zitadel_nextgen.checks c ON c.project_id = s.project_id AND c.session_
 	selectFactorPayloadStmt     = `SELECT factor_payload FROM zitadel_nextgen.checks WHERE project_id = $1 AND id = $2`
 	promoteCheckStmt            = `UPDATE zitadel_nextgen.checks SET session_id = $1, auth_attempt_id = NULL, challenge_payload = NULL, last_challenged_at = NULL, last_failed_at = NULL, failure_count = 0 WHERE project_id = $2 AND id = $3 AND auth_attempt_id IS NOT NULL`
 	deleteSessionCheckLoserStmt = `DELETE FROM zitadel_nextgen.checks WHERE project_id = $1 AND session_id = $2 AND type = $3 AND id <> $4`
+
+	// GetSessionByID of a session homed in another region
+	// (getSessionByIDRemote): the session with its user agent, and its
+	// checks, read at once.
+	sessionByIDNoChecksRegionalStmt = sessionQuerySelect + sessionQueryInner + ` WHERE s.project_id = $1 AND s.id = $2` + `) s
+LEFT JOIN zitadel_nextgen.user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
+LEFT JOIN zitadel_nextgen.checks c ON false`
+	sessionChecksRegionalStmt = `SELECT c.type, c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload
+FROM zitadel_nextgen.checks c WHERE c.home_region = $1 AND c.project_id = $2 AND c.session_id = $3`
 )
 
 type sessionStatements struct{ statement }
@@ -52,6 +62,9 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 }
 
 func (ss sessionStatements) GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error) {
+	if home, ok := remoteHome(ss.client, projectID); ok {
+		return ss.getSessionByIDRemote(ctx, projectID, sessionID, home)
+	}
 	sessions, err := ss.querySessions(ctx, &database.ListOptions[domain.SessionField]{
 		Filter: database.And(
 			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
@@ -142,7 +155,7 @@ func (ss sessionStatements) LoadVerifiedChecks(ctx context.Context, projectID, i
 func (ss sessionStatements) querySessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
 	var compiler statementCompiler
 	compiler.WriteString(sessionQuerySelect)
-	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema); err != nil {
+	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema, projectHomeConjunct(filter.Filter, domain.SessionFieldProjectID, "s")...); err != nil {
 		return nil, err
 	}
 	compiler.WriteString(sessionQueryJoins)
@@ -164,7 +177,7 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 	if session.TimeToLive <= 0 {
 		session.TimeToLive = domain.SessionAnonymousTTL
 	}
-	if err := ensureManagedID(&session.ID, domain.PrefixSession); err != nil {
+	if err := ensureProjectID(&session.ID, domain.PrefixSession, session.ProjectID); err != nil {
 		return err
 	}
 	var userAgentID *string
@@ -184,7 +197,7 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 			return fmt.Errorf("failed to marshal user agent info: %w", err)
 		}
 		uaID := ""
-		if err := ensureManagedID(&uaID, domain.PrefixUserAgent); err != nil {
+		if err := ensureProjectID(&uaID, domain.PrefixUserAgent, session.ProjectID); err != nil {
 			return err
 		}
 		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, raw); err != nil {
@@ -192,16 +205,43 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 		}
 		userAgentID = &uaID
 	}
-	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil).
+	// The first token's id is minted here, so the session row is inserted
+	// with it. Linking the token afterwards took an UPDATE of the row just
+	// inserted: one more round trip, and on CockroachDB the slowest statement
+	// of the transaction (about 29 of 67 ms from iad1).
+	tok := newSessionToken(session)
+	if err := ensureProjectID(&tok.TokenID, domain.TokenPrefix, session.ProjectID); err != nil {
+		return err
+	}
+	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, tok.TokenID).
 		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
 	}
-	if err := ss.CreateSessionToken(ctx, session, ""); err != nil {
-		return err
+	// The token expires with the session, whose expiry the insert computed.
+	expiresAt := session.ExpiresAt
+	tok.ExpiresAt = &expiresAt
+	if err := newTokenStatements(ss.client).CreateToken(ctx, tok); err != nil {
+		return fmt.Errorf("failed to create session token: %w", err)
 	}
+	session.TokenID = tok.TokenID
 	rsi := newResourceScopeStatements(ss.client)
 	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
+}
+
+// newSessionToken returns the session token of session, without an id or an
+// expiry yet.
+func newSessionToken(session *domain.Session) *domain.Token {
+	tok := &domain.Token{
+		ProjectID: session.ProjectID,
+		Type:      domain.TokenTypeSessionToken,
+		SessionID: &session.ID,
+		Scope:     []string{},
+	}
+	if session.UserID != nil {
+		tok.UserID = *session.UserID
+	}
+	return tok
 }
 
 func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) error {
@@ -209,16 +249,8 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 		return fmt.Errorf("session id is required")
 	}
 	expiresAt := session.ExpiresAt
-	tok := &domain.Token{
-		ProjectID: session.ProjectID,
-		Type:      domain.TokenTypeSessionToken,
-		SessionID: &session.ID,
-		ExpiresAt: &expiresAt,
-		Scope:     []string{},
-	}
-	if session.UserID != nil {
-		tok.UserID = *session.UserID
-	}
+	tok := newSessionToken(session)
+	tok.ExpiresAt = &expiresAt
 	tokens := newTokenStatements(ss.client)
 	if err := tokens.CreateToken(ctx, tok); err != nil {
 		return fmt.Errorf("failed to create session token: %w", err)
@@ -370,31 +402,8 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 			byID[id] = session
 			order = append(order, id)
 		}
-		if checkType == nil || checkID == nil || *checkID == "" {
-			continue
-		}
-		var challengedAt, failedAt, verifiedAt time.Time
-		var failures uint16
-		if lastChallengedAt != nil {
-			challengedAt = *lastChallengedAt
-		}
-		if lastFailedAt != nil {
-			failedAt = *lastFailedAt
-		}
-		if lastVerifiedAt != nil {
-			verifiedAt = *lastVerifiedAt
-		}
-		if failureCount != nil {
-			failures = *failureCount
-		}
-		checks, err := v2session.DecodeAuthChecks(domain.AuthCheckType(*checkType), *checkID, challengedAt, failedAt, verifiedAt, failures, challenge, factor)
-		if err != nil {
+		if err := appendSessionCheck(session, checkType, checkID, lastChallengedAt, lastVerifiedAt, lastFailedAt, failureCount, challenge, factor); err != nil {
 			return nil, err
-		}
-		for _, check := range checks {
-			if f, ok := check.(domain.AuthFactor); ok {
-				v2session.AppendFactor(session, f)
-			}
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -405,6 +414,95 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 		out = append(out, byID[id])
 	}
 	return out, nil
+}
+
+// appendSessionCheck adds the factors of one stored check to session; a row
+// without a check (the outer join found none) adds nothing.
+func appendSessionCheck(session *domain.Session, checkType *int64, checkID *string, lastChallengedAt, lastVerifiedAt, lastFailedAt *time.Time, failureCount *uint16, challenge, factor []byte) error {
+	if checkType == nil || checkID == nil || *checkID == "" {
+		return nil
+	}
+	var challengedAt, failedAt, verifiedAt time.Time
+	var failures uint16
+	if lastChallengedAt != nil {
+		challengedAt = *lastChallengedAt
+	}
+	if lastFailedAt != nil {
+		failedAt = *lastFailedAt
+	}
+	if lastVerifiedAt != nil {
+		verifiedAt = *lastVerifiedAt
+	}
+	if failureCount != nil {
+		failures = *failureCount
+	}
+	checks, err := v2session.DecodeAuthChecks(domain.AuthCheckType(*checkType), *checkID, challengedAt, failedAt, verifiedAt, failures, challenge, factor)
+	if err != nil {
+		return err
+	}
+	for _, check := range checks {
+		if f, ok := check.(domain.AuthFactor); ok {
+			v2session.AppendFactor(session, f)
+		}
+	}
+	return nil
+}
+
+// getSessionByIDRemote reads a session homed in another region as two
+// statements at once, the session with its user agent and the session's
+// checks, instead of one that joins them: each join step of that one is a
+// round trip to the session's region (CockroachDB POC). The checks are read
+// by the region the session id names. Outside a transaction only: the two
+// reads see different moments, and a check is only ever added to a session
+// later than the session, so the later read can only hold more of them.
+func (ss sessionStatements) getSessionByIDRemote(ctx context.Context, projectID, sessionID, homeRegion string) (*domain.Session, error) {
+	var (
+		sessions []*domain.Session
+		checks   []sessionCheckRow
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		rows, err := ss.client.Query(gctx, sessionByIDNoChecksRegionalStmt, projectID, sessionID)
+		if err != nil {
+			return wrapError(err)
+		}
+		defer rows.Close()
+		sessions, err = scanSessions(rows)
+		return wrapError(err)
+	})
+	g.Go(func() error {
+		rows, err := ss.client.Query(gctx, sessionChecksRegionalStmt, homeRegion, projectID, sessionID)
+		if err != nil {
+			return wrapError(err)
+		}
+		checks, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (sessionCheckRow, error) {
+			var c sessionCheckRow
+			err := row.Scan(&c.checkType, &c.checkID, &c.lastChallengedAt, &c.lastVerifiedAt, &c.lastFailedAt, &c.failureCount, &c.challenge, &c.factor)
+			return c, err
+		})
+		return wrapError(err)
+	})
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	if len(sessions) == 0 {
+		return nil, domain.ErrSessionNotFound()
+	}
+	session := sessions[0]
+	for _, c := range checks {
+		if err := appendSessionCheck(session, c.checkType, c.checkID, c.lastChallengedAt, c.lastVerifiedAt, c.lastFailedAt, c.failureCount, c.challenge, c.factor); err != nil {
+			return nil, err
+		}
+	}
+	return session, nil
+}
+
+type sessionCheckRow struct {
+	checkType                                      *int64
+	checkID                                        *string
+	lastChallengedAt, lastVerifiedAt, lastFailedAt *time.Time
+	failureCount                                   *uint16
+	challenge, factor                              []byte
 }
 
 func coerceSessionDuration(v any) (any, error) {

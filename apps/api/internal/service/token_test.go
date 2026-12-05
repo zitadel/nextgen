@@ -126,4 +126,33 @@ func TestTokenServiceGetActivePreviewToken(t *testing.T) {
 		_, err := svc.GetActivePreviewToken(t.Context(), "proj_1")
 		assert.ErrorIs(t, err, domain.TokenNotFound())
 	})
+
+	// The first read may come from the nearest replica (CockroachDB POC).
+	// A stale miss reads current, so a token minted seconds ago is found
+	// and the console does not mint a second one.
+	t.Run("stale miss should read current", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, _ := newMockedTokenService(t)
+		stored := &domain.Token{ProjectID: "proj_1", TokenID: "tkn_new", Type: domain.TokenTypeProjectPreview}
+		first := statements.EXPECT().
+			ListTokens(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(ctx context.Context, _ *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error) {
+				fr := database.FollowerReadFrom(ctx)
+				require.NotNil(t, fr, "the first read should allow a stale answer")
+				assert.Equal(t, []string{"proj_1"}, fr.IDs)
+				fr.Used = true
+				return &database.ListResult[*domain.Token]{}, nil
+			})
+		statements.EXPECT().
+			ListTokens(gomock.Any(), gomock.Any()).
+			After(first.Call).
+			DoAndReturn(func(ctx context.Context, _ *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error) {
+				assert.Nil(t, database.FollowerReadFrom(ctx), "the second read should be current")
+				return &database.ListResult[*domain.Token]{Items: []*domain.Token{stored}}, nil
+			})
+
+		got, err := svc.GetActivePreviewToken(t.Context(), "proj_1")
+		require.NoError(t, err)
+		assert.Equal(t, stored, got)
+	})
 }

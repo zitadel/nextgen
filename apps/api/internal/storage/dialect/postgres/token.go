@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -53,7 +54,7 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 	if err := token.ValidatePersisted(); err != nil {
 		return err
 	}
-	if err := ensureManagedID(&token.TokenID, domain.TokenPrefix); err != nil {
+	if err := ensureProjectID(&token.TokenID, domain.TokenPrefix, token.ProjectID); err != nil {
 		return err
 	}
 
@@ -116,6 +117,24 @@ func (ts tokenStatements) GetTokenByID(ctx context.Context, projectID, tokenID s
 		return nil, err
 	}
 
+	// Every request with a token reads it, and a token from another region
+	// is read from the nearest replica. No row there may be a token made in
+	// the last seconds, so it is read again from its home region before it
+	// counts as revoked; only a revocation shows late, by the follower read
+	// lag (CockroachDB POC).
+	if followerRead(ts.client, tokenID) {
+		rows, err := ts.client.Query(ctx, asOfFollowerRead(compiler.String()), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		token, err := pgx.CollectExactlyOneRow(rows, ts.scanToken)
+		if err == nil {
+			return token, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, wrapError(err)
+		}
+	}
 	rows, err := ts.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
 		return nil, wrapError(err)
@@ -132,11 +151,18 @@ func (ts tokenStatements) ListTokens(ctx context.Context, filter *database.ListO
 	tokens, nextCursor, err := pagination.Page(filter.Pagination, tokenSchema, func(limit uint32) ([]*domain.Token, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, tokenQuery, filter, tokenSchema); err != nil {
+		if err := compileRead(&compiler, tokenQuery, filter, tokenSchema, projectHomeConjunct(filter.Filter, domain.TokenFieldProjectID, "")...); err != nil {
 			return nil, err
 		}
 
-		rows, err := ts.client.Query(ctx, compiler.String(), compiler.args...)
+		stmt := compiler.String()
+		// A caller that reads again on a miss may take the nearest
+		// replica's answer (CockroachDB POC).
+		if fr := database.FollowerReadFrom(ctx); fr != nil && followerRead(ts.client, fr.IDs...) {
+			stmt = asOfFollowerRead(stmt)
+			fr.Used = true
+		}
+		rows, err := ts.client.Query(ctx, stmt, compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)
 		}

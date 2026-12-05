@@ -109,7 +109,9 @@ func (s ogenSpan) SetStatus(code codes.Code, description string) {
 }
 
 func (s ogenSpan) RecordError(err error, _ ...trace.EventOption) {
-	if err == nil {
+	// A request sent on to its home region did not fail: the home region
+	// answered it.
+	if err == nil || errors.Is(err, middleware.ErrRegionForwarded) {
 		return
 	}
 	errType := fmt.Sprintf("%T", err)

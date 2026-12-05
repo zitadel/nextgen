@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -272,4 +273,18 @@ func TestFromContext_LeavesTheInvokerToTheRequestEvent(t *testing.T) {
 	ctx := middleware.WithInvokedBy(t.Context(), middleware.InvokedByMCP)
 	ev := FromContext(ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
 	assert.Equal(t, json.RawMessage("{}"), ev.Metadata)
+}
+
+func TestMarkAllowedProject_OutsideARequest(t *testing.T) {
+	ctx := context.Background()
+	MarkAllowedProject(ctx, "proj_customer")
+	assert.Empty(t, AllowedProjectFromContext(ctx))
+}
+
+func TestMarkAllowedProject_IgnoresEmpty(t *testing.T) {
+	ctx := WithActorSlot(context.Background())
+	MarkAllowedProject(ctx, "")
+	MarkAllowedProject(ctx, "proj_customer")
+	MarkAllowedProject(ctx, "")
+	assert.Equal(t, "proj_customer", AllowedProjectFromContext(ctx))
 }

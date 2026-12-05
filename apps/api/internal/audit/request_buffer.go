@@ -13,6 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -121,20 +122,53 @@ func (b *RequestBuffer) Enqueue(ev *domain.Event) {
 // EnqueueSince records a request event whose forensic occurred_at is startedAt
 // (HTTP middleware entry), not enqueue/flush time. The flush span links to the
 // span in ctx. It drops when full and returns at once, unless FlushWait is
-// set: then it returns once the flusher is done with the event, FlushWait has
-// passed or ctx ends, whichever comes first.
+// set: then the response waits until the flusher is done with the event,
+// FlushWait has passed or ctx ends, whichever comes first. It waits here, or,
+// with [middleware.WithIdleFlush] in front, hands the wait to it.
 func (b *RequestBuffer) EnqueueSince(ctx context.Context, ev *domain.Event, startedAt time.Time) {
-	settled := b.enqueue(ev, startedAt, trace.SpanContextFromContext(ctx))
+	var settled <-chan struct{}
+	if b.cfg.FlushWait > 0 {
+		settled = b.writeOwn(ev, startedAt, trace.SpanContextFromContext(ctx))
+	} else {
+		settled = b.enqueue(ev, startedAt, trace.SpanContextFromContext(ctx))
+	}
 	if settled == nil {
 		return
 	}
-	wait := time.NewTimer(b.cfg.FlushWait)
-	defer wait.Stop()
-	select {
-	case <-settled:
-	case <-wait.C:
-	case <-ctx.Done():
+	wait := func() {
+		timer := time.NewTimer(b.cfg.FlushWait)
+		defer timer.Stop()
+		select {
+		case <-settled:
+		case <-timer.C:
+		case <-ctx.Done():
+		}
 	}
+	// Behind [middleware.WithIdleFlush] the wait runs once the handler has
+	// returned, and still before the response ends.
+	if middleware.DeferResponseWait(ctx, wait) {
+		return
+	}
+	wait()
+}
+
+// writeOwn writes a request's event on its own, at once, when the request
+// waits for it (FlushWait). Through the shared flusher, requests that arrive
+// together wait in turn and share a transaction, which on a database in
+// another region costs a round trip more than one statement; a console page
+// sends several at once. It returns the channel closed once the write is
+// done, nil when there is no event.
+func (b *RequestBuffer) writeOwn(ev *domain.Event, startedAt time.Time, spanContext trace.SpanContext) <-chan struct{} {
+	if ev == nil || ev.ProjectID == "" {
+		return nil
+	}
+	now := time.Now()
+	if startedAt.IsZero() {
+		startedAt = now
+	}
+	settled := make(chan struct{})
+	go b.flush([]bufferedEvent{{event: ev, enqueuedAt: now, startedAt: startedAt, spanContext: spanContext, settled: settled}})
+	return settled
 }
 
 // enqueue returns the event's settled channel, nil when nothing waits for it:

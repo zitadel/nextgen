@@ -167,11 +167,19 @@ func (f *fakeProjectService) Create(context.Context, string, []domain.Origin, bo
 	panic("unused")
 }
 
+func (f *fakeProjectService) CreateInRegion(context.Context, string, []domain.Origin, bool, string) (*domain.Project, error) {
+	panic("unused")
+}
+
 func (f *fakeProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
 	panic("unused")
 }
 
 func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error) {
+	panic("unused")
+}
+
+func (f *fakeProjectService) CreateOwnedInRegion(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error) {
 	panic("unused")
 }
 

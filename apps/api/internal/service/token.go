@@ -70,6 +70,19 @@ func (s *tokenService) GetActivePreviewToken(ctx context.Context, projectID stri
 	ctx, end := startSpan(ctx, "TokenService.GetActivePreviewToken")
 	defer end(&err)
 
+	// The console reads the preview token on every page load, and it
+	// changes only when it is minted or ends. The nearest replica answers
+	// when it holds an active one; a miss reads current, so a token minted
+	// in the last seconds is found and only its end shows late.
+	stale := &database.FollowerRead{IDs: []string{projectID}}
+	token, err := s.activePreviewToken(database.WithFollowerRead(ctx, stale), projectID)
+	if err == nil || !stale.Used || !errors.Is(err, domain.TokenNotFound()) {
+		return token, err
+	}
+	return s.activePreviewToken(ctx, projectID)
+}
+
+func (s *tokenService) activePreviewToken(ctx context.Context, projectID string) (*domain.Token, error) {
 	opts := &database.ListOptions[domain.TokenField]{
 		Filter: database.And(
 			database.Equal(database.Col(domain.TokenFieldProjectID), projectID),

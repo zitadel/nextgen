@@ -81,12 +81,33 @@ func child(t *testing.T, spans tracetest.SpanStubs, parent tracetest.SpanStub, n
 	return tracetest.SpanStub{}
 }
 
+// query returns the first database query span directly under parent: a
+// client span named "<VERB> <statement summary>", or pgx.query when the
+// query ran under no statement.
+func query(t *testing.T, spans tracetest.SpanStubs, parent tracetest.SpanStub) tracetest.SpanStub {
+	t.Helper()
+	for _, s := range spans {
+		if s.SpanKind == trace.SpanKindClient && s.Parent.SpanID() == parent.SpanContext.SpanID() && isQuery(s) {
+			return s
+		}
+	}
+	require.Failf(t, "span not found", "no query under %q", parent.Name)
+	return tracetest.SpanStub{}
+}
+
+func isQuery(s tracetest.SpanStub) bool {
+	for _, a := range s.Attributes {
+		if a.Key == "db.system.name" {
+			return true
+		}
+	}
+	return false
+}
+
 // allowedAttributes is every attribute key a span may carry: ours, then the
 // ones ogen sets on the server span. A new key needs a decision first.
 var allowedAttributes = map[attribute.Key]bool{
 	"db.system.name": true,
-	// The database name, from which tracing backends infer the database.
-	"db.namespace": true,
 	// The verb of a pgx query, the one piece of a statement a span carries.
 	"db.operation.name": true,
 	"error.type":        true,
@@ -102,6 +123,15 @@ var allowedAttributes = map[attribute.Key]bool{
 	"http.request.method":       true,
 	"http.route":                true,
 	"http.response.status_code": true,
+
+	// Database client spans: the statement or transaction summary (a Go
+	// method name), and where the query went.
+	"db.query.summary":          true,
+	"db.namespace":              true,
+	"server.address":            true,
+	"zitadel.db.gateway_region": true,
+	"zitadel.db.cluster":        true,
+	"zitadel.db.tx.attempts":    true,
 }
 
 var sqlKeyword = regexp.MustCompile(`(?i)\b(select|insert|update|delete|from|where|values)\b`)
@@ -114,7 +144,7 @@ func operations(spans tracetest.SpanStubs) []string {
 	var names []string
 	for _, s := range spans {
 		for _, a := range s.Attributes {
-			if s.Name == "pgx.query" && a.Key == "db.operation.name" {
+			if s.SpanKind == trace.SpanKindClient && a.Key == "db.operation.name" {
 				names = append(names, a.Value.AsString())
 			}
 		}
@@ -154,13 +184,15 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 	kek := child(t, spans, tokenKey, "KeyService.GetCrypter")
 	assert.Contains(t, kek.Attributes, attribute.Bool("cache.hit", false))
 	assert.Contains(t, child(t, spans, kek, "KeyService.unwrapKey").Attributes, attribute.String("key.kind", "master"))
-	readToken := child(t, spans, child(t, spans, introspect, "tokenStatements.GetTokenByID"), "pgx.query")
+	readToken := query(t, spans, child(t, spans, introspect, "tokenStatements.GetTokenByID"))
 	assert.Contains(t, readToken.Attributes, attribute.String("db.operation.name", "SELECT"))
 
 	// The operation: its statements, with the audit event in its transaction.
 	apply := child(t, spans, child(t, spans, server, "UserService.PatchUser"), "UserService.ApplyActions")
-	child(t, spans, apply, "userStatements.PatchUser")
-	insertEvent := child(t, spans, child(t, spans, apply, "eventStatements.InsertEvent"), "pgx.query")
+	// The transaction has a span of its own, named after its caller.
+	tx := child(t, spans, apply, "tx DB.Transaction")
+	child(t, spans, tx, "userStatements.PatchUser")
+	insertEvent := query(t, spans, child(t, spans, tx, "eventStatements.InsertEvent"))
 	// The statement's first word: this insert reads what it inserts in a CTE.
 	assert.Contains(t, insertEvent.Attributes, attribute.String("db.operation.name", "WITH"))
 	// The queries no statement span is the parent of, which the verb tells

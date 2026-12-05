@@ -16,6 +16,45 @@ type Env struct {
 	Schema string
 	// Now emits the dialect clock compared to expires_at.
 	Now func(ArgWriter)
+	// TextArg, when set, emits a string argument whose type the database
+	// cannot infer from context (an argument compared to another argument).
+	// CockroachDB, unlike Postgres, does not default such a pair to text.
+	TextArg func(ArgWriter, string)
+	// ActiveUser, when set, is a user the store already found active in
+	// their project during this request (domain.PrincipalStatusMemo): the
+	// status read for exactly that user and project becomes TRUE, so the
+	// statement reads no users row. Any other user is read as before.
+	ActiveUser *ActiveUser
+	// Catalog, when set and it is the checked catalog, lets a check name the
+	// granting relations and skip unreachable arms instead of joining the
+	// catalog tables (see CatalogIndex).
+	Catalog *CatalogIndex
+}
+
+// ActiveUser names a user known active in ProjectID.
+type ActiveUser struct {
+	ProjectID, UserID string
+}
+
+func (env Env) knownActive(projectID, userID string) bool {
+	return env.ActiveUser != nil && userID != "" &&
+		env.ActiveUser.ProjectID == projectID && env.ActiveUser.UserID == userID
+}
+
+// WriteUserActive emits SELECT EXISTS (…) for "userID is active in
+// projectID": the status read every check of a user opens with, asked alone.
+func WriteUserActive(w ArgWriter, env Env, projectID, userID string) {
+	w.WriteString("SELECT ")
+	env.ActiveUser = nil
+	writeUserActiveExists(w, env, projectID, userID)
+}
+
+func writeTextArg(w ArgWriter, env Env, v string) {
+	if env.TextArg != nil {
+		env.TextArg(w, v)
+		return
+	}
+	w.WriteArg(v)
 }
 
 func writeTable(w ArgWriter, env Env, name string) {
@@ -68,6 +107,10 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // Both columns require the principal to be active (writePrincipalActiveAnd),
 // so an inactive user answers like an unknown one.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
+	if env.Catalog.applies(params) {
+		writeIndexedCheckAuthz(w, env, params)
+		return
+	}
 	w.WriteString("SELECT (")
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeCheckAllowed(w, env, params)
@@ -95,7 +138,7 @@ func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 // it guards next. The read names no outer row, so a planner evaluates it once
 // per statement, not once per listed row.
 func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) {
-	if principalType != domain.AuthzPrincipalTypeUser {
+	if principalType != domain.AuthzPrincipalTypeUser || env.knownActive(homeProjectID, principalID) {
 		return
 	}
 	writeUserActiveExists(w, env, homeProjectID, principalID)
@@ -108,6 +151,10 @@ func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, princip
 // asks it of the platform project (ADR 075 §3), every other path of the
 // principal's home project (writePrincipalActiveAnd).
 func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
+	if env.knownActive(projectID, userID) {
+		w.WriteString("TRUE")
+		return
+	}
 	w.WriteString(`EXISTS (
         SELECT 1
         FROM `)
@@ -282,14 +329,14 @@ func writeCheckedObjectInConstraintTeam(w ArgWriter, env Env, params domain.Auth
 	w.WriteString("(")
 	writeUserMembershipInTeam(w, env, params.ProjectID, "", params.ConstraintTeamID, "", params.ResourceID)
 	w.WriteString(" OR ")
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(" = ")
-	w.WriteArg(params.ConstraintTeamID)
+	writeTextArg(w, env, params.ConstraintTeamID)
 	if params.ResourceTeamID != "" {
 		w.WriteString(" OR ")
-		w.WriteArg(params.ResourceTeamID)
+		writeTextArg(w, env, params.ResourceTeamID)
 		w.WriteString(" = ")
-		w.WriteArg(params.ConstraintTeamID)
+		writeTextArg(w, env, params.ConstraintTeamID)
 	}
 	w.WriteString(")")
 }
@@ -514,9 +561,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
     OR (`)
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user' AND `)
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(` = `)
-	w.WriteArg(params.PrincipalID)
+	writeTextArg(w, env, params.PrincipalID)
 	w.WriteString(`)
 )`)
 }
@@ -557,6 +604,15 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	writeExpiresActive(w, env, "a")
 	w.WriteString(`
           AND `)
+	writeScopeMatch(w, params, scopeKind, scopeIDExpr)
+	w.WriteString(`
+          AND `)
+	writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
+	w.WriteString(`
+    )`)
+}
+
+func writeScopeMatch(w ArgWriter, params domain.AuthzCheckParams, scopeKind, scopeIDExpr string) {
 	switch scopeKind {
 	case "project":
 		w.WriteString("a.scope_kind = 'project'")
@@ -577,11 +633,6 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	default:
 		panic("unknown scope kind " + scopeKind)
 	}
-	w.WriteString(`
-          AND `)
-	writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
-	w.WriteString(`
-    )`)
 }
 
 // writeFullTTUExists is the tuple-to-userset arm of a Check. The edge is
@@ -594,6 +645,7 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
+
 
 	w.WriteString(`EXISTS (
         SELECT 1
@@ -677,6 +729,21 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
                 )
           )
     )`)
+}
+
+// writeRelationIn emits "(alias.object_type, alias.relation) is one of
+// relations" as ORed equalities.
+func writeRelationIn(w ArgWriter, alias string, relations []relationKey) {
+	for i, g := range relations {
+		if i > 0 {
+			w.WriteString(" OR ")
+		}
+		w.WriteString("(" + alias + ".object_type = ")
+		w.WriteArg(g.objectType)
+		w.WriteString(" AND " + alias + ".relation = ")
+		w.WriteArg(g.relation)
+		w.WriteString(")")
+	}
 }
 
 // writeTTUScopeMatch emits the rule tying a user-side assignment to the tupleset

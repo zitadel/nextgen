@@ -184,7 +184,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if os.Getenv("VERCEL_ENV") != "preview" || cockroachOverride("preview") != "" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -224,6 +224,10 @@ func runSeed() error {
 		return fmt.Errorf("%w: %v", errPrepareFailed, err)
 	}
 	defer cleanup()
+	if cockroachOverride(env) != "" {
+		// CockroachDB has no advisory locks; the POC branch builds one at a time.
+		return executeServer(args)
+	}
 	return withSeedLock(context.Background(), lockDSN, func() error { return executeServer(args) })
 }
 
@@ -239,6 +243,9 @@ func deploymentDatabase(env string) (dsn, preview string, err error) {
 		if branch := productionBranch(); ref != branch {
 			return "", "", fmt.Errorf("refusing to change production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
 		}
+	}
+	if crdb := cockroachOverride(env); crdb != "" {
+		return crdb, "", nil
 	}
 	base := os.Getenv(migratorDatabaseURLVar)
 	if base == "" {
@@ -454,8 +461,10 @@ func prepareMigration(extra []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
-			return nil, err
+		if cockroachOverride(env) == "" {
+			if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
+				return nil, err
+			}
 		}
 		// The function's own configuration, parsed here without writing
 		// anything: a missing database URL or a garbled master key would
@@ -546,10 +555,14 @@ func parseServing(env string) (*serving, error) {
 	}
 
 	dsn := os.Getenv(databaseURLVar)
+	crdb := cockroachOverride(env)
+	if crdb != "" {
+		dsn = crdb
+	}
 	if dsn == "" && deployed(env) {
 		return nil, fmt.Errorf("%s must be set for a %s deployment", databaseURLVar, env)
 	}
-	if dsn != "" && env == "preview" {
+	if dsn != "" && env == "preview" && crdb == "" {
 		name, err := previewDatabaseName(gitRef())
 		if err != nil {
 			return nil, err
@@ -888,15 +901,32 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 			// Vercel pauses an instance once no request is in flight, and
-			// an export it pauses in is lost: the request that leaves the
-			// server idle waits for the export, up to a second, before its
-			// response ends. Telemetry is not worth more than that.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
+			// an export it pauses in is lost. No response waits for
+			// telemetry: the request after the one that left the server
+			// idle starts the export, which then runs while that request
+			// holds the instance, bounded by a minute so an export paused
+			// for less still finishes. The OTLP exporters (10 s) and the
+			// span batcher (30 s) bound each export on their own, so they
+			// get the same minute, or a shorter pause still drops it.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
 				return nil, err
+			}
+			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+				// Milliseconds, as OpenTelemetry reads them.
+				if err := setDefault(key, "60000"); err != nil {
+					return nil, err
+				}
 			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
+				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+					return nil, err
+				}
+			}
+			// The function region, so latency splits by where a request ran.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
 				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
 					return nil, err
 				}

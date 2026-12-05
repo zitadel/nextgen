@@ -1152,6 +1152,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "non-interactive",
     "password-min-length",
     "preset",
+    "region",
     "renderer",
     "server",
     "skip-install",

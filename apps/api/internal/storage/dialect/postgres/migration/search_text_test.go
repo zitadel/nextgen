@@ -17,7 +17,7 @@ func TestSearchTextBackfill(t *testing.T) {
 	db := roundTripDB(t)
 
 	require.NoError(t, createSchema(ctx, db, migrationSessionLocker{}))
-	p, err := newProvider(db)
+	p, err := newProvider(db, migrationSessionLocker{})
 	require.NoError(t, err)
 	_, err = p.UpTo(ctx, 41)
 	require.NoError(t, err)

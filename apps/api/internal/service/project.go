@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -27,6 +28,9 @@ type ProjectService interface {
 	// created with the project for non-CLI creation paths.
 	// Returns the stored project including timestamps.
 	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
+	// CreateInRegion is Create with the project's home region, one of
+	// [region.List]; empty is the database's primary region.
+	CreateInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error)
 
 	// AddOrigin stores one origin pattern on the project (idempotent for the
 	// same pattern+kind; rejects kind conflicts).
@@ -48,6 +52,9 @@ type ProjectService interface {
 	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
 	// when the person has no active personal team there, and creates nothing.
 	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+	// CreateOwnedInRegion is CreateOwned with the project's home region, as
+	// CreateInRegion takes it.
+	CreateOwnedInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (*domain.Project, error)
 
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
@@ -135,6 +142,27 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	ctx, end := startSpan(ctx, "ProjectService.Create")
 	defer end(&err)
 
+	return s.createInRegion(ctx, name, origins, seedDefaults, "")
+}
+
+func (s *projectService) CreateInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateInRegion")
+	defer end(&err)
+
+	return s.createInRegion(ctx, name, origins, seedDefaults, homeRegion)
+}
+
+func (s *projectService) createInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion string) (*domain.Project, error) {
+	project, err := s.newProject(name, origins, homeRegion)
+	if err != nil {
+		return nil, err
+	}
+	return s.create(ctx, project, seedDefaults, nil)
+}
+
+// newProject builds a project to create, its origins and home region
+// checked; an empty homeRegion is the database's primary region.
+func (s *projectService) newProject(name string, origins []domain.Origin, homeRegion string) (*domain.Project, error) {
 	project, err := domain.NewProject(name, origins)
 	if err != nil {
 		return nil, err
@@ -142,18 +170,32 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
-	return s.create(ctx, project, seedDefaults, nil)
+	if homeRegion != "" {
+		if _, ok := region.ByName(homeRegion); !ok {
+			return nil, domain.ErrProjectRegionUnknown(homeRegion)
+		}
+	}
+	project.HomeRegion = homeRegion
+	return project, nil
 }
 
 func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
 	defer end(&err)
 
-	project, err := domain.NewProject(name, origins)
+	return s.createOwned(ctx, name, origins, seedDefaults, "", platformProjectID, userID)
+}
+
+func (s *projectService) CreateOwnedInRegion(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateOwnedInRegion")
+	defer end(&err)
+
+	return s.createOwned(ctx, name, origins, seedDefaults, homeRegion, platformProjectID, userID)
+}
+
+func (s *projectService) createOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, homeRegion, platformProjectID, userID string) (*domain.Project, error) {
+	project, err := s.newProject(name, origins, homeRegion)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
 	// Without a platform project nobody has a personal team to own it.

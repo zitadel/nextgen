@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 type transaction struct {
@@ -18,6 +19,20 @@ type beginner interface {
 }
 
 func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
+	ctx, end := database.StartTransaction(ctx, dbSystem)
+	attempts := 0
+	defer func() { end(attempts, err) }()
+	once := func() error {
+		attempts++
+		return executeTransactionOnce(ctx, begin, callback)
+	}
+	if !cockroach.Load() {
+		return once()
+	}
+	return retryCockroach(ctx, once)
+}
+
+func executeTransactionOnce(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
 	tx, err := begin.Begin(ctx)
 	if err != nil {
 		return err
