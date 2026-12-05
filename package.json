@@ -31,7 +31,7 @@
     "@arethetypeswrong/cli": "catalog:",
     "@biomejs/biome": "catalog:",
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "@redocly/openapi-core": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
@@ -43,7 +43,7 @@
     "turbo": "catalog:",
     "typedoc": "catalog:",
     "typescript": "catalog:",
-    "verdaccio": "6.11.1",
+    "verdaccio": "6.11.3",
     "vite": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:"
