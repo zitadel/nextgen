@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration
+//go:build postgres_integration
 
 // Package testdb starts databases for v2 storage integration tests and returns
 // DSNs only. It must not import dialect packages — those packages' TestMains

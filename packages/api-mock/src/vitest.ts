@@ -57,16 +57,47 @@ function clearOverlays(): void {
 }
 
 /**
+ * The server of the running test file, and how many test APIs hold it.
+ *
+ * Vitest gives every API made with `test.extend` its own copy of a file fixture, so a file that
+ * mixes `it` with an extended `it` would start a second server. Both intercept requests, and the
+ * one that answers keeps the handlers of whichever test last reset it, so a test's own setup, such
+ * as a refused session read, would never reach its request. A module is loaded once per test file,
+ * so every copy of the fixture shares this server instead.
+ */
+const file: { server: SetupServer | undefined; holders: number } = {
+  server: undefined,
+  holders: 0,
+};
+
+/**
+ * Returns the file's server, starting it on first use.
+ *
+ * @returns The one `msw/node` server of the running test file.
+ */
+function fileServer(): SetupServer {
+  if (file.server === undefined) {
+    file.server = setupServer();
+    file.server.listen({ onUnhandledRequest: "error" });
+  }
+  return file.server;
+}
+
+/**
  * `test` extended with the `server` (per file) and `mock` (per test) fixtures.
  */
 export const test = base.extend<MockFixtures & MockFileFixtures>({
   server: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
-      const server = setupServer();
-      server.listen({ onUnhandledRequest: "error" });
+      const server = fileServer();
+      file.holders += 1;
       await use(server);
-      server.close();
+      file.holders -= 1;
+      if (file.holders === 0) {
+        server.close();
+        file.server = undefined;
+      }
     },
     { auto: true, scope: "file" },
   ],

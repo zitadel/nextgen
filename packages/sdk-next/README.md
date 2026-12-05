@@ -23,18 +23,18 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | Import                         | Runs in                          | Provides                                         |
 | ------------------------------ | -------------------------------- | ------------------------------------------------ |
 | `@zitadel/sdk-next/middleware` | Edge middleware                  | `zitadelMiddleware`, `createProxy`               |
-| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `auth()`, `ZitadelProvider`                      |
+| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ZitadelProvider`                      |
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
-| `@zitadel/sdk-next/session`    | Client Components                | `getSession()`                                   |
+| `@zitadel/sdk-next/session`    | Client Components                | `ZitadelClientAuthResult` and the client-safe session types |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |
 | `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
 
 The package root re-exports the server and client surfaces together for use
 in server modules. Do not import the root from a `"use client"` module: it
-pulls in the server-only `auth()`, which fails the build with an import trace
+pulls in the server-only `getAuth()`, which fails the build with an import trace
 (exactly how depends on the bundler's tree shaking — the supported client
 imports are `/react` and `/session`). `ZitadelProvider` is itself server-only
-because it accepts the token-bearing `auth()` result — see section 3.
+because it accepts the token-bearing `getAuth()` result — see section 3.
 
 ## Setup
 
@@ -69,13 +69,13 @@ narrower `matcher` leaves out is never redirected, and stays public.
 The middleware runs on every matched route and does three things in one pass:
 
 1. **Proxies** `/__nextgen/*` requests to the auth backend
-2. **Checks** the session on protected routes: an opaque session token against the backend's `GET /sessions/me`, a JWT via JWKS using the Web Crypto API. On other routes it checks only a JWT, which takes no call to the backend, and hands an opaque token to `auth()`, so a page that never reads the session costs no call
+2. **Checks** the session on protected routes: an opaque session token against the backend's `GET /sessions/me`, a JWT via JWKS using the Web Crypto API. On other routes it checks only a JWT, which takes no call to the backend, and hands an opaque token to `getAuth()`, so a page that never reads the session costs no call
 3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in
 
 ### 2. Reading auth in a Server Component
 
 ```tsx
-import { auth } from "@zitadel/sdk-next/server";
+import { getAuth } from "@zitadel/sdk-next/server";
 import { Suspense } from "react";
 
 export default function Page() {
@@ -87,28 +87,28 @@ export default function Page() {
 }
 
 async function Greeting() {
-  const session = await auth();
+  const session = await getAuth();
   if (!session.isAuthenticated) return <p>Not signed in</p>;
   return <p>Hello {session.session.display ?? session.session.identifier}</p>;
 }
 ```
 
-`auth()` reads the request, so whatever awaits it renders inside
+`getAuth()` reads the request, so whatever awaits it renders inside
 `<Suspense>`: with Cache Components on (`cacheComponents`, which
 `create-next-app` enables), Next.js refuses request data outside it.
 
-`auth()` reads the token the middleware tunnelled into the request headers
+`getAuth()` reads the token the middleware tunnelled into the request headers
 and **verifies it before trusting it** — JWTs cryptographically via JWKS,
 opaque tokens against the backend's `GET /sessions/me` (which also supplies
 the user's identity). A forged `x-zitadel-auth-token` header sent directly by
 a client to a route outside the middleware `matcher` is rejected. Two things
 follow:
 
-- `auth()` only reports a session on routes the `matcher` covers — on other
+- `getAuth()` only reports a session on routes the `matcher` covers — on other
   routes the token never reaches it (see section 4 for chrome on public
   pages).
 - If the middleware runs with custom verification options (`audience`,
-  `allowedAlgorithms`, …), pass the same values to `auth()` so both layers
+  `allowedAlgorithms`, …), pass the same values to `getAuth()` so both layers
   accept the same tokens.
 
 `session.token` is the raw session token, available server-side for calling
@@ -121,7 +121,7 @@ Seed the client tree once in your root layout (a Server Component), then
 read the state with `useAuth()` anywhere below it:
 
 ```tsx
-import { auth, ZitadelProvider } from '@zitadel/sdk-next/server';
+import { getAuth, ZitadelProvider } from '@zitadel/sdk-next/server';
 import { Suspense } from 'react';
 
 export default function RootLayout({ children }) {
@@ -137,12 +137,12 @@ export default function RootLayout({ children }) {
 }
 
 async function AuthProvider({ children }) {
-  const session = await auth();
+  const session = await getAuth();
   return <ZitadelProvider session={session}>{children}</ZitadelProvider>;
 }
 ```
 
-`ZitadelProvider` converts the `auth()` result to the client-safe shape
+`ZitadelProvider` converts the `getAuth()` result to the client-safe shape
 **before** it crosses the server→client boundary: client components receive
 `userId`, `identifier`, `identifierProperty` and `display`, and the raw session
 token never enters the RSC flight payload, where any script on the page could
@@ -155,7 +155,7 @@ would become the client boundary, and its still-unstripped `session` prop —
 token included — would serialise into the flight payload before the provider
 ever ran. The `server-only` guard turns that wrapper into a build error
 instead of a silent leak. To seed the context from client-side state (e.g. a
-`getSession()` read), render `AuthContextProvider` from
+`useSession()` read), render `AuthContextProvider` from
 `@zitadel/sdk-next/react` — it is typed as the token-less
 `ZitadelClientAuthResult`, and it does not strip anything, so pass it a value that
 already has no token.
@@ -173,59 +173,26 @@ export function UserBadge() {
 ```
 
 `useAuth()` returns the same client-safe `ZitadelClientAuthResult` shape as
-`getSession()` and sdk-nuxt's `useAuth()`. It reflects what the server knew
-when the page rendered — which, like `auth()`, is only a live session on
+sdk-nuxt's `useAuth()`. It reflects what the server knew
+when the page rendered — which, like `getAuth()`, is only a live session on
 routes the middleware `matcher` covers.
 
 ### 4. Session state for your own UI (any page)
 
-`auth()` only sees a session on routes the middleware `matcher` covers, so with
+`getAuth()` only sees a session on routes the middleware `matcher` covers, so with
 a `matcher` that lists routes, a header on a public page would always look
 signed out. For your app's own chrome in client components (header navigation,
-account menus), read the session client-side with `getSession()` from
-`@zitadel/sdk-next/session`. It fetches the same-origin
+account menus), read the session client-side with `useSession` from
+`@zitadel/sdk-next/components`. It fetches the same-origin
 `{proxyPath}/api/v1/sessions/me?project_id=…` — the same read the `<zitadel-session>`
 card performs — so it works on every page and the answer is the server's. The
-project is the `projectId` option, else the project of `configureZitadel()`,
-else `NEXT_PUBLIC_ZITADEL_PROJECT_ID`; with none, it reads as signed out:
+hook takes no arguments: the project is the one `configureZitadel()` set up; with
+none, the status is `error`, never signed out. The hook shares one read across
+components that use the hook, reports `loading` and `error`, and updates in place; see
+[Reading the session in components](#reading-the-session-in-components).
 
-```tsx
-'use client';
-import { useEffect, useState } from 'react';
-import { getSession, type ZitadelClientAuthResult } from '@zitadel/sdk-next/session';
-
-export function HeaderNav() {
-  // undefined = not yet known — render neutral chrome, not "Sign in".
-  const [auth, setAuth] = useState<ZitadelClientAuthResult>();
-  const [error, setError] = useState<Error>();
-  useEffect(() => {
-    getSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID }).then(setAuth, setError);
-  }, []);
-  if (error) return <span role="alert">Session unavailable</span>;
-  if (!auth) return null;
-  return auth.isAuthenticated ? (
-    <a href="/profile">{auth.session.display ?? auth.session.identifier ?? 'Account'}</a>
-  ) : (
-    <a href="/login">Sign in</a>
-  );
-}
-```
-
-A rejected `getSession()` means the state is *unknown* (broken proxy, network,
-5xx) — render a neutral or error state, never the signed-out CTAs.
-
-A `200` with a non-empty `user_id` resolves to
-`{ isAuthenticated: true, session: { userId, identifier, identifierProperty, display } }`
-(client-safe —
-no token); the canonical `401/auth.unauthorized`, `403/sess.project_mismatch`
-(a session of another project on the same host), `404/sess.not_found`, and
-anonymous sessions resolve to signed out. The request
-and response are both marked no-store. Any other response — including malformed
-JSON or a framework's HTML 404 page from a misrouted proxy — throws so a broken
-proxy doesn't silently render as signed out. Sign-in and sign-out navigate
-(`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page
-load without extra wiring; to react in place, listen for the widgets'
-`zitadel-signout` / `zitadel-flow-complete` events.
+Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome
+re-reads on the next page load without extra wiring.
 
 ### 5. Login page
 
@@ -233,7 +200,7 @@ The `ZitadelLogin` component (the `@zitadel/sdk-react` wrapper, re-exported from
 
 ```tsx
 // app/login/page.tsx (server)
-import { auth } from '@zitadel/sdk-next/server';
+import { getAuth } from '@zitadel/sdk-next/server';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { LoginWidget } from './widget';
@@ -247,7 +214,7 @@ export default function LoginPage() {
 }
 
 async function SignedOutOnly() {
-  const session = await auth();
+  const session = await getAuth();
   if (session.isAuthenticated) redirect('/admin');
   return <LoginWidget />;
 }
@@ -310,7 +277,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | Option              | Type                 | Default                  | Description                                                                                                                |
 | ------------------- | -------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `url`                 | `string`             | `ZITADEL_URL` env        | Full URL of the Zitadel auth backend. A trailing slash is ignored.                                                         |
-| `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `NEXT_PUBLIC_ZITADEL_PROJECT_ID` | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts. Pass the same value to `auth()` |
+| `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `NEXT_PUBLIC_ZITADEL_PROJECT_ID` | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts. Pass the same value to `getAuth()` |
 | `proxyPath`         | `string`             | `"/__nextgen"`           | Path prefix proxied to the auth backend. Sign-in with an external provider currently requires the default: the provider returns to `/__nextgen/idp/{slug}/callback` |
 | `protectedRoutes`   | `string[]`           | `[]`                     | Paths requiring a valid session. Trailing `*` matches sub-paths                                                            |
 | `ignoredRoutes`     | `string[]`           | `[]`                     | Paths skipped entirely — no JWT check, no tunnelling. Useful for webhooks or health checks. Trailing `*` matches sub-paths |
@@ -319,7 +286,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | `allowedTokenTypes` | `string[]`           | `["JWT", "at+JWT"]`      | Accepted `typ` header values (case-insensitive). Set to `[]` to disable this check                                         |
 | `clockSkewMs`       | `number`             | `5000`                   | Clock skew tolerance in ms for `exp`, `nbf`, `iat`                                                                         |
 | `jwksTimeoutMs`     | `number`             | `5000`                   | Timeout in ms for JWKS endpoint requests. Token is rejected if the fetch exceeds this window                               |
-| `opaqueTokenTimeoutMs` | `number`          | `5000`                   | Timeout in ms for opaque (non-JWT) session validation via `GET /sessions/me`. Also accepted by `auth()`                    |
+| `opaqueTokenTimeoutMs` | `number`          | `5000`                   | Timeout in ms for opaque (non-JWT) session validation via `GET /sessions/me`. Also accepted by `getAuth()`                    |
 | `proxyTimeoutMs`    | `number`             | `5000`                   | Timeout in ms for upstream proxy requests; requests exceeding it abort with a network error                                |
 | `jwtKey`            | `string`             | unset                    | Reserved for future use — local PEM public key for offline JWT verification                                                |
 | `audience`          | `string \| string[]` | not validated            | Expected `aud` claim value(s). When omitted, audience is not checked                                                       |
@@ -333,8 +300,64 @@ The verification pipeline is shared across SDKs and documented once in
 On top of that pipeline, the Next.js middleware adds:
 
 1. A request that carries an `x-zitadel-auth-token` header is refused with a 400 on every route, including ignored routes and the proxy path: the header is an internal channel that only the middleware writes, so a client never sends it
-2. `auth()` re-applies the same verification to the tunnelled token in the server runtime — the header alone is never treated as proof of a session
+2. `getAuth()` re-applies the same verification to the tunnelled token in the server runtime — the header alone is never treated as proof of a session
 
 ## Testing
 
 To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).
+
+## Reading the session in components
+
+`useSession` from `@zitadel/sdk-next/components` is the hook that `sdk-react` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+
+```tsx
+'use client';
+import { configureZitadel, useSession } from '@zitadel/sdk-next/components';
+
+const project = configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? '' });
+
+export function AccountMenu() {
+  const { status, session } = useSession();
+  if (status === 'loading') return null;
+  if (status === 'error') return <span role="alert">Session unavailable</span>;
+  return status === 'authenticated'
+    ? <a href="/profile">{session?.display ?? session?.identifier ?? 'Account'}</a>
+    : <a href="/login">Sign in</a>;
+}
+```
+
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. The server may add values, so handle an unknown one with a default branch. |
+| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`, and it never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known; `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+
+`useSession` takes no arguments and reads the project of `configureZitadel()`, so call `configureZitadel()` first.
+
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
+
+## Reading the signed-in user in components
+
+`useUser` from `@zitadel/sdk-next/components` is the hook that `sdk-react` exports, re-exported here by name.
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```tsx
+"use client";
+import { useUser } from '@zitadel/sdk-next/components';
+
+export function Greeting() {
+  const { status, user } = useUser();
+  return status === 'authenticated' ? <p>Hello, {user?.display ?? user?.identifier}</p> : null;
+}
+```

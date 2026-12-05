@@ -887,6 +887,13 @@ func prepareServer(extra []string) ([]string, error) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
 				return nil, err
 			}
+			// Vercel pauses an instance once no request is in flight, and
+			// an export it pauses in is lost: the request that leaves the
+			// server idle waits for the export, up to a second, before its
+			// response ends. Telemetry is not worth more than that.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
+				return nil, err
+			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
