@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   homeRegionOf,
+  noteServedRegion,
   REGION_HEADER,
   regionOfId,
   SERVED_REGION_HEADER,
@@ -110,5 +111,21 @@ describe("withRegionHeader", () => {
 
     expect(sentRegion(next, 1)).toBeNull();
     expect(sentRegion(next, 2)).toBe("W");
+  });
+});
+
+describe("noteServedRegion", () => {
+  it("lets the first request of a page load name its region", async () => {
+    const next = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    const send = withRegionHeader(next, origin, () => `proj_${body("W")}`);
+
+    noteServedRegion(
+      new Response("{}", { headers: { [SERVED_REGION_HEADER]: "H" } }),
+      "/console/runtime.json",
+    );
+    await send(`${origin}/api/v1/users/me`);
+
+    const init = next.mock.calls[0]?.[1] as RequestInit | undefined;
+    expect(new Headers(init?.headers).get(REGION_HEADER)).toBe("W");
   });
 });

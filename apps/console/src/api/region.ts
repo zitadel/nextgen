@@ -67,10 +67,30 @@ export function homeRegionOf(url: URL): string | undefined {
   return undefined;
 }
 
+/** The origins whose server has answered with {@link SERVED_REGION_HEADER}. */
+const regionalOrigins = new Set<string>();
+
+/**
+ * Notes that the server at `url`'s origin is regional when `response` names
+ * the region that served it. The console calls it with the runtime document
+ * it loads before any API request (`src/runtime/runtime.ts`), so the first
+ * requests of a page load, `/sessions/me` and `/users/me`, already go to
+ * their home region instead of landing in the nearest one and hopping there.
+ *
+ * @param response - A response from the server.
+ * @param url - The URL the response answers.
+ */
+export function noteServedRegion(response: Response, url: string): void {
+  if (response.headers?.has(SERVED_REGION_HEADER)) {
+    regionalOrigins.add(new URL(url, window.location.href).origin);
+  }
+}
+
 /**
  * Wraps `fetch` so requests to `origin` carry the home region of the project
  * they name in {@link REGION_HEADER}, once a response from `origin` has shown
- * the server is regional. A request that names no project (`/users/me`) is
+ * the server is regional: one this wrapper saw, or one passed to
+ * {@link noteServedRegion}. A request that names no project (`/users/me`) is
  * sent to the region of `ownProject`, the project the signed-in person lives
  * in: the server forwards such a request there by its credential anyway.
  * Requests to other origins, and requests that set the header themselves,
@@ -89,6 +109,7 @@ export function withRegionHeader(
 ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
   let regional = false;
   return async (input, init = {}) => {
+    regional ||= regionalOrigins.has(origin);
     const request = input instanceof Request ? input : undefined;
     const url = new URL(request?.url ?? String(input), window.location.href);
     const own = ownProject();

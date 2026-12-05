@@ -28,6 +28,8 @@
  * old silent fallback, and the embedded production build never sets it.
  */
 
+import { noteServedRegion } from "@/api/region";
+
 /** The payload of `GET /console/runtime.json`, served by the Go mux. */
 export interface ConsoleRuntime {
   /** `"platform"` (cloud portal) is future work; servers send `"standalone"` today. */
@@ -202,6 +204,7 @@ async function discover(): Promise<ConsoleRuntimeResult> {
     return failed({ detail: `the request failed (${describeCause(cause)})` });
   }
 
+  noteServedRegion(response, RUNTIME_URL);
   if (!response.ok) {
     return failed({ status: response.status, detail: `the server answered ${response.status}` });
   }
