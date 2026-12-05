@@ -12,13 +12,19 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/postgres")
 
 // pgxTracer adds a span for every pgx query and for a pool acquire that had
-// to wait. The spans carry no SQL, arguments, connection info or error
-// message: they can hold user values. Of a query they name the verb alone.
+// to wait. The spans carry no SQL, arguments or error message: they can hold
+// user values. Of a query they name the verb and, as db.query.summary, the
+// statement method or transaction it ran for ("SELECT
+// tokenStatements.GetTokenByID", "COMMIT tx TokenService.Create"). They
+// carry the database host and name, and on CockroachDB the SQL gateway's
+// region, which tell clusters and gateways apart in a latency query.
 type pgxTracer struct{}
 
 var (
@@ -27,15 +33,32 @@ var (
 )
 
 // TraceQueryStart implements [pgx.QueryTracer].
-func (pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
-	attrs := []attribute.KeyValue{dbSystemAttr}
-	if operation := operationName(data.SQL); operation != "" {
+	attrs := make([]attribute.KeyValue, 0, 6)
+	attrs = append(attrs, dbSystemAttr)
+	name := "pgx.query"
+	operation := operationName(data.SQL)
+	if operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
-	ctx, _ = tracer.Start(ctx, "pgx.query", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
+	if summary := database.StatementSummary(ctx); summary != "" {
+		attrs = append(attrs, semconv.DBQuerySummary(summary))
+		name = summary
+		if operation != "" {
+			name = operation + " " + summary
+		}
+	}
+	if conn != nil {
+		config := conn.Config()
+		attrs = append(attrs, semconv.ServerAddress(config.Host), semconv.DBNamespace(config.Database))
+		if gateway, _ := conn.PgConn().CustomData()[gatewayRegionKey].(string); gateway != "" {
+			attrs = append(attrs, attrGatewayRegion.String(gateway))
+		}
+	}
+	ctx, _ = tracer.Start(ctx, name, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
 	return ctx
 }
 
@@ -93,6 +116,14 @@ func recordAcquire(ctx context.Context, start, end time.Time, err error) {
 	setPGXError(span, err)
 	span.End(trace.WithTimestamp(end))
 }
+
+// attrGatewayRegion is the CockroachDB region of the SQL gateway a
+// connection talks to: the region whose latency a statement starts from.
+var attrGatewayRegion = attribute.Key("zitadel.db.gateway_region")
+
+// gatewayRegionKey holds a connection's gateway region in its CustomData,
+// read once when the connection is made (see [detectCockroach]).
+const gatewayRegionKey = "zitadel.gateway_region"
 
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))
 

@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // spanExporter is set as the global provider once, at package init: the
@@ -104,6 +105,30 @@ func TestPGXTracer_query(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Under a statement or transaction, the span is named after it and carries
+// it as db.query.summary.
+func TestPGXTracer_querySummary(t *testing.T) {
+	spanExporter.Reset()
+	var tr pgxTracer
+	ctx, end := database.StartTransaction(sampledContext(t), dbSystem)
+
+	qctx := tr.TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{SQL: "commit"})
+	tr.TraceQueryEnd(qctx, nil, pgx.TraceQueryEndData{})
+	end(1, nil)
+
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 2)
+	assert.Contains(t, spans[0].Attributes, attribute.String("db.operation.name", "COMMIT"))
+	var summary string
+	for _, attr := range spans[0].Attributes {
+		if attr.Key == "db.query.summary" {
+			summary = attr.Value.AsString()
+		}
+	}
+	assert.Equal(t, spans[1].Name, summary)
+	assert.Equal(t, "COMMIT "+summary, spans[0].Name)
 }
 
 // The operation name is the statement's first word and nothing else of it:

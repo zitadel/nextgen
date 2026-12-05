@@ -27,6 +27,9 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 	"go.opentelemetry.io/otel/trace"
 
+	ogenmiddleware "github.com/ogen-go/ogen/middleware"
+
+	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	zhttputil "github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/region"
 )
@@ -279,13 +282,29 @@ type regionDecision struct {
 	home     string
 	source   string
 	decision string
+	// late is set on a request that names no project and could be
+	// forwarded once its credential names one (see [ForwardByCredential]).
+	late *lateForward
+}
+
+// lateForward is what forwarding a request after authentication needs: the
+// response writer before the local handler's, the request with its body
+// kept, and the operation.
+type lateForward struct {
+	f     *regionForwarder
+	w     http.ResponseWriter
+	local *takenWriter
+	r     *http.Request
+	body  []byte
+	rt    RegionRoute
 }
 
 type regionDecisionKey struct{}
 
 // MarkHomeRegion records the home region of projectID on the request's server
 // span when the request named none, such as a request whose project only its
-// credential says (source "credential"). It does not forward the request.
+// credential says (source "credential"). [ForwardByCredential] forwards it
+// afterwards where the region calls for it.
 func MarkHomeRegion(ctx context.Context, projectID, source string) {
 	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
 	if !ok || d.home != "" || projectID == "" {
@@ -337,6 +356,9 @@ func (f *regionForwarder) middleware(next http.Handler) http.Handler {
 		}
 
 		decision, rt := f.decide(r, d.home)
+		if decision == decisionLocalNoProj {
+			w, r = f.prepareLate(w, r, d)
+		}
 		if decision != decisionForward {
 			f.serveLocal(w, r, next, d, decision)
 			return
@@ -460,16 +482,10 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 	d.span.SetName(method + " " + rt.Pattern)
 	d.span.SetAttributes(semconv.HTTPRoute(rt.Pattern), attribute.String("oas.operation", rt.OperationID))
 
-	origin := zhttputil.ForwardedOrigin(r)
-	base, err := url.Parse(origin)
-	if err != nil || base.Host == "" {
-		f.serveLocal(w, r, next, d, decisionLocalOrigin)
-		return
-	}
-
 	// Keep the body so the request can still be served here if the hop is
 	// refused before it is sent.
 	var body []byte
+	var err error
 	if r.Body != nil && r.Body != http.NoBody {
 		orig := r.Body
 		body, err = io.ReadAll(io.LimitReader(orig, maxForwardBody+1))
@@ -487,6 +503,36 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 			return
 		}
 		_ = orig.Close()
+	}
+
+	result, to := f.send(w, r, d, rt, body)
+	if result == decisionLocalFallback {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		f.serveLocal(w, r, next, d, decisionLocalFallback)
+		return
+	}
+	d.markForwarded(result, to)
+}
+
+// markForwarded records how a forward the request was sent on ended.
+func (d *regionDecision) markForwarded(result, to string) {
+	d.decision = result
+	d.span.SetAttributes(
+		attrRegionDecision.String(result),
+		attrRegionForwarded.Bool(result == decisionForward),
+		attrRegionForwardedTo.String(to),
+	)
+}
+
+// send forwards r to the servers of d.home's targets in turn, until one
+// takes it, and says how that ended and where it went. On
+// [decisionLocalFallback] nothing was written to w and the request ran
+// nowhere.
+func (f *regionForwarder) send(w http.ResponseWriter, r *http.Request, d *regionDecision, rt RegionRoute, body []byte) (string, string) {
+	_, method := requestMethod(r.Method)
+	base, err := url.Parse(zhttputil.ForwardedOrigin(r))
+	if err != nil || base.Host == "" {
+		return decisionLocalFallback, ""
 	}
 
 	// hop sends the request to the server of the region of code to once,
@@ -570,7 +616,7 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 		return result
 	}
 
-	var result, to string
+	result, to := decisionLocalFallback, ""
 	for _, to = range f.targets(d.home) {
 		// A hop refused before it was sent ran nowhere: the next region of
 		// the super region may take it.
@@ -578,18 +624,7 @@ func (f *regionForwarder) forward(w http.ResponseWriter, r *http.Request, next h
 			break
 		}
 	}
-	switch result {
-	case decisionLocalFallback:
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		f.serveLocal(w, r, next, d, decisionLocalFallback)
-	default:
-		d.decision = result
-		d.span.SetAttributes(
-			attrRegionDecision.String(result),
-			attrRegionForwarded.Bool(result == decisionForward),
-			attrRegionForwardedTo.String(to),
-		)
-	}
+	return result, to
 }
 
 func (f *regionForwarder) mac(method, uri, from, ts, ip string) string {
@@ -623,3 +658,152 @@ func (f *regionForwarder) verifyHop(r *http.Request, hop string) (string, string
 	}
 	return from, ip, true
 }
+
+// prepareLate readies a request that names no project to be forwarded once
+// its credential names one: it keeps the body, so the request can be sent
+// on after the local handler started reading it, and hands the local
+// handler a writer that a forward can silence. It changes nothing when
+// such a request could not be forwarded anyway.
+func (f *regionForwarder) prepareLate(w http.ResponseWriter, r *http.Request, d *regionDecision) (http.ResponseWriter, *http.Request) {
+	if !f.enabled || r.ContentLength > maxForwardBody || !f.originAllowed(r) {
+		return w, r
+	}
+	rt, ok := f.route(r.Method, r.URL)
+	if !ok {
+		return w, r
+	}
+	var body []byte
+	if r.Body != nil && r.Body != http.NoBody {
+		orig := r.Body
+		var err error
+		body, err = io.ReadAll(io.LimitReader(orig, maxForwardBody+1))
+		if err != nil || len(body) > maxForwardBody {
+			r.Body = struct {
+				io.Reader
+				io.Closer
+			}{io.MultiReader(bytes.NewReader(body), orig), orig}
+			return w, r
+		}
+		_ = orig.Close()
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	local := &takenWriter{ResponseWriter: w}
+	d.late = &lateForward{f: f, w: w, local: local, r: r, body: body, rt: rt}
+	return local, r
+}
+
+// ErrRegionForwarded ends the local handling of a request that
+// [ForwardByCredential] sent on to its home region: the response has been
+// written. An error handler answers it with [RegionForwardedError.Status]
+// written to its writer, which drops it, and nothing else.
+var ErrRegionForwarded = errors.New("request forwarded to its home region")
+
+// RegionForwardedError carries the status the home region answered a
+// forwarded request with.
+type RegionForwardedError struct{ Status int }
+
+func (e *RegionForwardedError) Error() string { return ErrRegionForwarded.Error() }
+func (e *RegionForwardedError) Unwrap() error { return ErrRegionForwarded }
+
+// ForwardByCredential forwards a request that names no project once its
+// credential named one ([MarkHomeRegion] with source "credential"), under
+// the same rules as one that names it: a write, or a read outside the
+// project's super region, homed in another region with a server. It is the
+// ogen middleware that runs after authentication. A forwarded request ends
+// in a [RegionForwardedError]; any other goes on here.
+func ForwardByCredential() oasapi.Middleware {
+	return func(req ogenmiddleware.Request, next ogenmiddleware.Next) (ogenmiddleware.Response, error) {
+		if status, ok := forwardLate(req.Context); ok {
+			return ogenmiddleware.Response{}, &RegionForwardedError{Status: status}
+		}
+		return next(req)
+	}
+}
+
+// forwardLate forwards the request of ctx to the home region its
+// credential named, and says whether it did, with the status written.
+func forwardLate(ctx context.Context) (int, bool) {
+	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
+	if !ok || d.late == nil || d.home == "" || d.decision != decisionLocalNoProj {
+		return 0, false
+	}
+	late, f := d.late, d.late.f
+	d.late = nil
+	setDecision := func(decision string) {
+		d.decision = decision
+		d.span.SetAttributes(attrRegionDecision.String(decision))
+	}
+	switch {
+	case slices.Contains(f.localCodes, d.home):
+		setDecision(decisionLocalHome)
+		return 0, false
+	case (late.rt.ReadOnly || isReadMethod(late.r.Method)) && f.nearHome(d.home):
+		setDecision(decisionLocalRead)
+		return 0, false
+	case len(f.targets(d.home)) == 0:
+		setDecision(decisionLocalNoServer)
+		return 0, false
+	}
+	recorder := &statusRecorder{ResponseWriter: late.w}
+	r := late.r.Clone(late.r.Context())
+	r.Body = io.NopCloser(bytes.NewReader(late.body))
+	result, to := f.send(recorder, r, d, late.rt, late.body)
+	if result == decisionLocalFallback {
+		setDecision(decisionLocalFallback)
+		return 0, false
+	}
+	late.local.taken.Store(true)
+	d.markForwarded(result, to)
+	return recorder.status, true
+}
+
+// takenWriter is the local handler's writer of a request that may still be
+// forwarded: once a forward wrote the response, it drops what the local
+// handler writes.
+type takenWriter struct {
+	http.ResponseWriter
+	taken atomic.Bool
+}
+
+func (w *takenWriter) WriteHeader(status int) {
+	if !w.taken.Load() {
+		w.ResponseWriter.WriteHeader(status)
+	}
+}
+
+func (w *takenWriter) Write(p []byte) (int, error) {
+	if w.taken.Load() {
+		return len(p), nil
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *takenWriter) Flush() {
+	if !w.taken.Load() {
+		_ = http.NewResponseController(w.ResponseWriter).Flush()
+	}
+}
+
+func (w *takenWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// statusRecorder notes the status a forward answered with.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusRecorder) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusRecorder) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }

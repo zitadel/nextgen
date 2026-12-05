@@ -1212,6 +1212,9 @@ func apiServerOptions(tracerProvider trace.TracerProvider, meterProvider metric.
 	return []oasapi.ServerOption{
 		oasapi.WithMiddleware(
 			middleware.AddOperationIdToContext(),
+			// After authentication: a request whose project only its
+			// credential names goes to that project's region.
+			middleware.ForwardByCredential(),
 			// logging is done at net/http level
 		),
 		oasapi.WithMeterProvider(meterProvider),

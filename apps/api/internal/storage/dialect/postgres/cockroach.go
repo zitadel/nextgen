@@ -55,6 +55,14 @@ func detectCockroach(next func(context.Context, *pgx.Conn) error) func(context.C
 					return err
 				}
 			}
+			// The gateway region names, on every query span of this
+			// connection, where its latency starts from: a Vercel region
+			// can be served by a gateway in another cloud region.
+			var gateway string
+			if err := conn.QueryRow(ctx, "SELECT gateway_region()").Scan(&gateway); err != nil {
+				return err
+			}
+			conn.PgConn().CustomData()[gatewayRegionKey] = gateway
 			if !uniqueClaims.Load() {
 				var exists bool
 				if err := conn.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", uniqueClaimsTable).Scan(&exists); err != nil {

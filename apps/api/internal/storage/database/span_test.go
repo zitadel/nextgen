@@ -196,3 +196,45 @@ func TestStartStatement_metrics(t *testing.T) {
 		assert.Equal(t, before+1, count(t))
 	})
 }
+
+// TokenService stands for a service method that opens a transaction through
+// the storage packages: the transaction takes its name.
+type TokenService struct{}
+
+func (TokenService) Create(ctx context.Context, attempts int, err error) (summary string) {
+	ctx, end := database.StartTransaction(ctx, metrics.DBSystemPostgreSQL)
+	summary = database.StatementSummary(ctx)
+	end(attempts, err)
+	return summary
+}
+
+func TestStartTransaction(t *testing.T) {
+	spanExporter.Reset()
+
+	summary := TokenService{}.Create(sampledContext(t), 2, errors.New("user@example.com"))
+
+	assert.Equal(t, "tx TokenService.Create", summary)
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 1)
+	assert.Equal(t, "tx TokenService.Create", spans[0].Name)
+	assert.Equal(t, codes.Error, spans[0].Status.Code)
+	assert.Empty(t, spans[0].Status.Description)
+	assert.Contains(t, spans[0].Attributes, attribute.Int("zitadel.db.tx.attempts", 2))
+}
+
+func TestStartTransaction_parentNotSampled(t *testing.T) {
+	spanExporter.Reset()
+
+	summary := TokenService{}.Create(t.Context(), 1, nil)
+
+	assert.Empty(t, summary)
+	assert.Empty(t, spanExporter.GetSpans())
+}
+
+func TestStatementSummary_fromStatement(t *testing.T) {
+	ctx, end := database.StartStatement(sampledContext(t), metrics.DBSystemPostgreSQL)
+	defer end(nil)
+	// Called from the test function itself, a method of no type: the name
+	// falls back to the first frame with a receiver, or "statement".
+	assert.NotEmpty(t, database.StatementSummary(ctx))
+}

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	ogenmiddleware "github.com/ogen-go/ogen/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/attribute"
@@ -351,4 +353,84 @@ func TestRegionForwardTargetsStayInTheSuperRegion(t *testing.T) {
 
 	lhr := &regionForwarder{local: "K", localCodes: []string{"K"}, servers: f.servers}
 	assert.Equal(t, []string{"E"}, lhr.targets("E"), "past its own region a sibling serves the request itself")
+}
+
+// credentialHandler stands for the API behind the middleware: it
+// authenticates the request to a credential of project, which names the
+// home region, then runs ogen's middleware chain with
+// [ForwardByCredential] and, unless that forwarded the request, answers
+// "local". A forwarded request's error is answered as the API's error
+// handler does.
+func credentialHandler(project string) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		MarkHomeRegion(r.Context(), project, "credential")
+		_, err := ForwardByCredential()(ogenmiddleware.Request{Context: r.Context(), Raw: r}, func(ogenmiddleware.Request) (ogenmiddleware.Response, error) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "local")
+			return ogenmiddleware.Response{}, nil
+		})
+		var forwarded *RegionForwardedError
+		if errors.As(err, &forwarded) {
+			w.WriteHeader(forwarded.Status)
+			_, _ = io.WriteString(w, "dropped")
+		}
+	}
+}
+
+// A request that names no project goes to the home region its credential
+// names, as one that names it would: a read outside that region's super
+// region and a write, with its body. Homed here, or a read inside the super
+// region, it stays.
+func TestRegionForwardByCredential(t *testing.T) {
+	for _, tt := range []struct {
+		name, method, body, project, decision string
+		forwarded                             bool
+	}{
+		{"read from the other super region", http.MethodGet, "", projectIn("E"), "forward", true},
+		{"write", http.MethodPost, `{"a":1}`, projectIn("E"), "forward", true},
+		{"homed here", http.MethodGet, "", projectIn("N"), "local:home", false},
+		{"read inside the super region", http.MethodGet, "", projectIn("H"), "local:read", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(region.SuperEnv, "eu=E,us=N+H")
+			t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1,H=aws-us-east-2")
+			home := newRegionServer(t, "E", nil, credentialHandler(tt.project))
+			t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1,H=aws-us-east-2")
+			region.Reload()
+			homeSrv := httptest.NewServer(home.handler)
+			t.Cleanup(homeSrv.Close)
+			homeURL, _ := url.Parse(homeSrv.URL)
+
+			here := newRegionServer(t, "N", []string{homeSrv.URL}, credentialHandler(tt.project))
+			t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1,H=aws-us-east-2")
+			region.Reload()
+			var body io.Reader
+			if tt.body != "" {
+				body = strings.NewReader(tt.body)
+			}
+			req := httptest.NewRequest(tt.method, "/api/v1/users/me", body)
+			req.Host = homeURL.Host
+			rec := httptest.NewRecorder()
+			here.handler.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusOK, rec.Code)
+			attrs := here.serverAttrs(t)
+			assert.Equal(t, tt.decision, attrs[attrRegionDecision].AsString())
+			assert.Equal(t, "credential", attrs[attrRegionHomeSource].AsString())
+			if !tt.forwarded {
+				assert.Equal(t, "local", rec.Body.String())
+				assert.EqualValues(t, 0, home.calls.Load())
+				return
+			}
+			assert.Equal(t, "local", rec.Body.String(), "the home server's answer, and nothing of the local one")
+			assert.Equal(t, "E", rec.Header().Get(ServedRegionHeader))
+			assert.EqualValues(t, 1, home.calls.Load())
+			if tt.body != "" {
+				assert.Equal(t, tt.body, string(home.body.Load().([]byte)))
+			}
+			assert.True(t, attrs[attrRegionForwarded].AsBool())
+			assert.Equal(t, "E", attrs[attrRegionForwardedTo].AsString())
+			assert.Equal(t, "local:hop", home.serverAttrs(t)[attrRegionDecision].AsString())
+		})
+	}
 }
