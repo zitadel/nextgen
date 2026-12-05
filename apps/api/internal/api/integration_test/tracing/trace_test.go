@@ -85,6 +85,8 @@ func child(t *testing.T, spans tracetest.SpanStubs, parent tracetest.SpanStub, n
 // ones ogen sets on the server span. A new key needs a decision first.
 var allowedAttributes = map[attribute.Key]bool{
 	"db.system.name": true,
+	// The fixed name of the database, so tracing backends draw the edge to it.
+	"peer.service": true,
 	// The verb of a pgx query, the one piece of a statement a span carries.
 	"db.operation.name": true,
 	"error.type":        true,
