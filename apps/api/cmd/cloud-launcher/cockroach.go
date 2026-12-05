@@ -18,9 +18,9 @@ const cockroachDatabaseURLVar = "CLOUD_CRDB_DATABASE_URL"
 // use.
 const cockroachGCPDatabaseURLVar = "CLOUD_CRDB_GCP_DATABASE_URL"
 
-// cockroachSuperDatabaseURLVar names the nine-region AWS cluster that groups
-// its regions into super regions. It is used while [cockroachClusterVar] is
-// "super".
+// cockroachSuperDatabaseURLVar names the AWS cluster that groups its regions
+// into super regions: six regions, US and EU (earlier nine, with Asia
+// Pacific). It is used while [cockroachClusterVar] is "super".
 const cockroachSuperDatabaseURLVar = "CLOUD_CRDB_SUPER_DATABASE_URL"
 
 // cockroachClusterVar picks the POC cluster: "gcp" for
