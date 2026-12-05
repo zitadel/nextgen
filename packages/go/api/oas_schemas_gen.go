@@ -25390,6 +25390,9 @@ type CreateProjectResponse struct {
 	// The database region the project's users, sessions and tokens are placed in, chosen when it was
 	// created. Absent on a database without regions.
 	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 }
 
 // GetID returns the value of ID.
@@ -25427,6 +25430,11 @@ func (s *CreateProjectResponse) GetHomeRegion() OptString {
 	return s.HomeRegion
 }
 
+// GetResidency returns the value of Residency.
+func (s *CreateProjectResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -25460,6 +25468,11 @@ func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 // SetHomeRegion sets the value of HomeRegion.
 func (s *CreateProjectResponse) SetHomeRegion(val OptString) {
 	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *CreateProjectResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
@@ -98869,6 +98882,9 @@ type ProjectDetailResponse struct {
 	// The database region the project's users, sessions and tokens are placed in, chosen when it was
 	// created. Absent on a database without regions.
 	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -98913,6 +98929,11 @@ func (s *ProjectDetailResponse) GetHomeRegion() OptString {
 	return s.HomeRegion
 }
 
+// GetResidency returns the value of Residency.
+func (s *ProjectDetailResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -98951,6 +98972,11 @@ func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // SetHomeRegion sets the value of HomeRegion.
 func (s *ProjectDetailResponse) SetHomeRegion(val OptString) {
 	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectDetailResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 // SetOwningTeamID sets the value of OwningTeamID.
@@ -99408,6 +99434,9 @@ type ProjectResponse struct {
 	// The database region the project's users, sessions and tokens are placed in, chosen when it was
 	// created. Absent on a database without regions.
 	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 }
 
 // GetID returns the value of ID.
@@ -99445,6 +99474,11 @@ func (s *ProjectResponse) GetHomeRegion() OptString {
 	return s.HomeRegion
 }
 
+// GetResidency returns the value of Residency.
+func (s *ProjectResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // SetID sets the value of ID.
 func (s *ProjectResponse) SetID(val string) {
 	s.ID = val
@@ -99478,6 +99512,11 @@ func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // SetHomeRegion sets the value of HomeRegion.
 func (s *ProjectResponse) SetHomeRegion(val OptString) {
 	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 // Merged schema.
@@ -105754,6 +105793,9 @@ type Region struct {
 	Name string `json:"name"`
 	// Whether it is the database's primary region, where a project created without a `home_region` lives.
 	Primary bool `json:"primary"`
+	// The residency the region belongs to, as a customer picks it, such as `EU`: the group of regions that
+	// keeps every copy of a project homed in one of them. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 }
 
 // GetName returns the value of Name.
@@ -105766,6 +105808,11 @@ func (s *Region) GetPrimary() bool {
 	return s.Primary
 }
 
+// GetResidency returns the value of Residency.
+func (s *Region) GetResidency() OptString {
+	return s.Residency
+}
+
 // SetName sets the value of Name.
 func (s *Region) SetName(val string) {
 	s.Name = val
@@ -105774,6 +105821,11 @@ func (s *Region) SetName(val string) {
 // SetPrimary sets the value of Primary.
 func (s *Region) SetPrimary(val bool) {
 	s.Primary = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *Region) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 type RejectInvitationBadRequest ErrorDetails

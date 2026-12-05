@@ -38945,9 +38945,15 @@ func (s *CreateProjectResponse) encodeFields(e *jx.Encoder) {
 			s.HomeRegion.Encode(e)
 		}
 	}
+	{
+		if s.Residency.Set {
+			e.FieldStart("residency")
+			s.Residency.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCreateProjectResponse = [7]string{
+var jsonFieldsNameOfCreateProjectResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "project_secret",
@@ -38955,6 +38961,7 @@ var jsonFieldsNameOfCreateProjectResponse = [7]string{
 	4: "origins",
 	5: "created_at",
 	6: "home_region",
+	7: "residency",
 }
 
 // Decode decodes CreateProjectResponse from json.
@@ -39053,6 +39060,16 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"home_region\"")
+			}
+		case "residency":
+			if err := func() error {
+				s.Residency.Reset()
+				if err := s.Residency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residency\"")
 			}
 		default:
 			return d.Skip()
@@ -142181,12 +142198,18 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Residency.Set {
+			e.FieldStart("residency")
+			s.Residency.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [8]string{
+var jsonFieldsNameOfProjectDetailResponse = [9]string{
 	0: "id",
 	1: "name",
 	2: "origins",
@@ -142194,7 +142217,8 @@ var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	4: "updated_at",
 	5: "password_hash",
 	6: "home_region",
-	7: "owning_team_id",
+	7: "residency",
+	8: "owning_team_id",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -142202,7 +142226,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ProjectDetailResponse to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -142292,8 +142316,18 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"home_region\"")
 			}
+		case "residency":
+			if err := func() error {
+				s.Residency.Reset()
+				if err := s.Residency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residency\"")
+			}
 		case "owning_team_id":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.OwningTeamID.Decode(d); err != nil {
 					return err
@@ -142311,8 +142345,9 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b10011111,
+	for i, mask := range [2]uint8{
+		0b00011111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -143301,9 +143336,15 @@ func (s *ProjectResponse) encodeFields(e *jx.Encoder) {
 			s.HomeRegion.Encode(e)
 		}
 	}
+	{
+		if s.Residency.Set {
+			e.FieldStart("residency")
+			s.Residency.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectResponse = [7]string{
+var jsonFieldsNameOfProjectResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
@@ -143311,6 +143352,7 @@ var jsonFieldsNameOfProjectResponse = [7]string{
 	4: "updated_at",
 	5: "password_hash",
 	6: "home_region",
+	7: "residency",
 }
 
 // Decode decodes ProjectResponse from json.
@@ -143407,6 +143449,16 @@ func (s *ProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"home_region\"")
+			}
+		case "residency":
+			if err := func() error {
+				s.Residency.Reset()
+				if err := s.Residency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residency\"")
 			}
 		default:
 			return d.Skip()
@@ -153363,11 +153415,18 @@ func (s *Region) encodeFields(e *jx.Encoder) {
 		e.FieldStart("primary")
 		e.Bool(s.Primary)
 	}
+	{
+		if s.Residency.Set {
+			e.FieldStart("residency")
+			s.Residency.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfRegion = [2]string{
+var jsonFieldsNameOfRegion = [3]string{
 	0: "name",
 	1: "primary",
+	2: "residency",
 }
 
 // Decode decodes Region from json.
@@ -153402,6 +153461,16 @@ func (s *Region) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"primary\"")
+			}
+		case "residency":
+			if err := func() error {
+				s.Residency.Reset()
+				if err := s.Residency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residency\"")
 			}
 		default:
 			return d.Skip()

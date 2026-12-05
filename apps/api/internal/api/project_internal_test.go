@@ -126,6 +126,7 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 	now := time.Now()
 	t.Setenv(region.Env, "E=aws-eu-central-1,N=aws-us-east-1")
+	t.Setenv(region.SuperEnv, "eu=E,us=N")
 	region.Reload()
 	t.Cleanup(region.Reload)
 	project := &domain.Project{

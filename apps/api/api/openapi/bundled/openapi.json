@@ -14389,6 +14389,11 @@
           "primary": {
             "type": "boolean",
             "description": "Whether it is the database's primary region, where a project created\nwithout a `home_region` lives.\n"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the region belongs to, as a customer picks it, such as\n`EU`: the group of regions that keeps every copy of a project homed in\none of them. Absent on a database without such groups.\n",
+            "example": "EU"
           }
         }
       },
@@ -16266,6 +16271,11 @@
             "type": "string",
             "description": "The database region the project's users, sessions and tokens are placed\nin, chosen when it was created. Absent on a database without regions.\n",
             "example": "aws-eu-central-1"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the project's data stays in, as a customer picks it,\nsuch as `EU` or `United States`: the group of regions that holds every\ncopy of it. Absent on a database without such groups.\n",
+            "example": "EU"
           }
         }
       },
@@ -19294,6 +19304,11 @@
             "type": "string",
             "description": "The database region the project's users, sessions and tokens are placed\nin, chosen when it was created. Absent on a database without regions.\n",
             "example": "aws-eu-central-1"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the project's data stays in, as a customer picks it,\nsuch as `EU` or `United States`: the group of regions that holds every\ncopy of it. Absent on a database without such groups.\n",
+            "example": "EU"
           }
         }
       },

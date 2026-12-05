@@ -37,6 +37,11 @@ var Codes = []string{"E", "D", "K", "N", "H", "W", "A", "M", "J"}
 // database survives the loss of one of its regions (CockroachDB POC).
 const SuperEnv = "ZITADEL_CRDB_SUPER_REGIONS"
 
+// LabelEnv names the super regions for people, as the residency a customer
+// picks: "eu=Europe (EU + UK),us=United States". A super region it leaves
+// out is shown by its name in upper case ("EU").
+const LabelEnv = "ZITADEL_CRDB_RESIDENCY_LABELS"
+
 // codeIndexFromEnd is where the region character sits, counted from the end
 // of an id: the first random character of its 26-character ULID
 // (idgen.RegionCodeIndex), as the regional schema reads it with
@@ -55,6 +60,22 @@ type Region struct {
 	// Super is the super region the region belongs to, such as eu, or ""
 	// without super regions ([SuperEnv]).
 	Super string
+	// Residency is the super region as a customer reads it, from
+	// [LabelEnv] or else Super in upper case; "" without super regions.
+	Residency string
+}
+
+// parseLabels reads a list in the form of [LabelEnv]; a malformed entry is
+// left out, and its super region shown by name.
+func parseLabels(spec string) map[string]string {
+	labels := map[string]string{}
+	for _, pair := range strings.Split(spec, ",") {
+		name, label, ok := strings.Cut(strings.TrimSpace(pair), "=")
+		if ok && name != "" && strings.TrimSpace(label) != "" {
+			labels[name] = strings.TrimSpace(label)
+		}
+	}
+	return labels
 }
 
 // ParseSuper reads a list in the form of [SuperEnv] into the super region of
@@ -116,8 +137,17 @@ func load() []Region {
 	if err != nil {
 		return regions
 	}
+	labels := parseLabels(os.Getenv(LabelEnv))
 	for i := range regions {
-		regions[i].Super = supers[regions[i].Code]
+		super := supers[regions[i].Code]
+		regions[i].Super = super
+		if super == "" {
+			continue
+		}
+		regions[i].Residency = labels[super]
+		if regions[i].Residency == "" {
+			regions[i].Residency = strings.ToUpper(super)
+		}
 	}
 	return regions
 }

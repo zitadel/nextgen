@@ -13,7 +13,11 @@ func (h *Handler) ListRegions(context.Context) (api.ListRegionsRes, error) {
 	regions := region.List()
 	resp := &api.ListRegionsResponse{Regions: make([]api.Region, 0, len(regions))}
 	for _, r := range regions {
-		resp.Regions = append(resp.Regions, api.Region{Name: r.Name, Primary: r.Primary})
+		reg := api.Region{Name: r.Name, Primary: r.Primary}
+		if r.Residency != "" {
+			reg.Residency = api.NewOptString(r.Residency)
+		}
+		resp.Regions = append(resp.Regions, reg)
 	}
 	return resp, nil
 }

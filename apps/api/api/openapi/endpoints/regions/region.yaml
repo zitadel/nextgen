@@ -13,3 +13,10 @@ properties:
     description: |
       Whether it is the database's primary region, where a project created
       without a `home_region` lives.
+  residency:
+    type: string
+    description: |
+      The residency the region belongs to, as a customer picks it, such as
+      `EU`: the group of regions that keeps every copy of a project homed in
+      one of them. Absent on a database without such groups.
+    example: EU

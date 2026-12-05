@@ -41,3 +41,10 @@ properties:
       The database region the project's users, sessions and tokens are placed
       in, chosen when it was created. Absent on a database without regions.
     example: aws-eu-central-1
+  residency:
+    type: string
+    description: |
+      The residency the project's data stays in, as a customer picks it,
+      such as `EU` or `United States`: the group of regions that holds every
+      copy of it. Absent on a database without such groups.
+    example: EU

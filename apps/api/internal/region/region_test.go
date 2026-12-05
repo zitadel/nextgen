@@ -101,3 +101,18 @@ func TestSiblingsStayInTheSuperRegion(t *testing.T) {
 		}
 	}
 }
+
+// A region reads its super region as a customer would: its label, or else
+// its name in upper case; none without super regions.
+func TestResidency(t *testing.T) {
+	t.Setenv(Env, "E=aws-eu-central-1,N=aws-us-east-1,A=aws-ap-southeast-1")
+	t.Setenv(SuperEnv, "eu=E,us=N")
+	t.Setenv(LabelEnv, "eu=Europe (EU + UK), bad")
+	Reload()
+	t.Cleanup(Reload)
+	for code, want := range map[string]string{"E": "Europe (EU + UK)", "N": "US", "A": ""} {
+		if r, _ := ByCode(code); r.Residency != want {
+			t.Errorf("%s residency = %q, want %q", code, r.Residency, want)
+		}
+	}
+}

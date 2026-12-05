@@ -5,7 +5,10 @@ import { api } from "@/api/zitadel";
 import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { formatDate } from "@/lib/date";
-import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import {
+  projectScopeDeps,
+  requireProjectScope,
+} from "@/features/projects/project-scope";
 
 /**
  * The selected project's Settings: a list of its own in the sidebar, as the
@@ -50,9 +53,15 @@ function ProjectSettingsLayout() {
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
           // Only a server whose database has regions places a project in one.
+          // The residency the customer picked, then the region inside it.
           ...(project.home_region === undefined
             ? []
-            : [{ label: "Region", value: project.home_region }]),
+            : [
+                ...(project.residency === undefined
+                  ? []
+                  : [{ label: "Residency", value: project.residency }]),
+                { label: "Region", value: project.home_region },
+              ]),
           { label: "Created", value: formatDate(project.created_at) },
         ]}
       />

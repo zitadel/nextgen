@@ -39,6 +39,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
 		HomeRegion:    homeRegion(project.ID),
+		Residency:     residency(project.ID),
 	}, nil
 }
 
@@ -337,6 +338,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 		HomeRegion:   homeRegion(project.ID),
+		Residency:    residency(project.ID),
 	}
 }
 
@@ -352,6 +354,7 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 		HomeRegion:   homeRegion(project.ID),
+		Residency:    residency(project.ID),
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -366,6 +369,15 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 func homeRegion(projectID string) api.OptString {
 	if r, ok := region.OfID(projectID); ok {
 		return api.NewOptString(r.Name)
+	}
+	return api.OptString{}
+}
+
+// residency is the residency a project's data stays in, as a customer reads
+// it (package region); unset on a database without super regions.
+func residency(projectID string) api.OptString {
+	if r, ok := region.OfID(projectID); ok && r.Residency != "" {
+		return api.NewOptString(r.Residency)
 	}
 	return api.OptString{}
 }
