@@ -11,7 +11,8 @@ import "os"
 // advisory lock.
 const cockroachDatabaseURLVar = "CLOUD_CRDB_DATABASE_URL"
 
-// cockroachGCPDatabaseURLVar names a second POC cluster, on GCP. It is used
+// cockroachGCPDatabaseURLVar names a second POC cluster, on GCP (now the
+// six-region US and EU cluster, for comparison with AWS). It is used
 // instead of [cockroachDatabaseURLVar] only while [cockroachClusterVar] is
 // "gcp", so the preview can move between the two clusters without losing
 // either URL. ZITADEL_CRDB_REGIONS must name the regions of the cluster in
