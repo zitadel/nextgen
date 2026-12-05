@@ -42,6 +42,14 @@
     "./components": {
       "source": "src/components.ts",
       "kind": "widgets",
+      "session": {
+        "name": "zitadelSession",
+        "why": "Svelte reads reactive state through stores, so zitadelSession is a function that returns a readable store, read in a component as $session."
+      },
+      "user": {
+        "name": "zitadelUser",
+        "why": "Svelte reads reactive state through stores, so zitadelUser is a function that returns a readable store of the signed-in user."
+      },
       "extras": [
         "businessLocales",
         "configureZitadel"

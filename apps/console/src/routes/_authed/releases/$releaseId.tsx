@@ -38,7 +38,7 @@ import {
  * route's error state reports.
  */
 export const Route = createFileRoute("/_authed/releases/$releaseId")({
-  staticData: { scope: "project" },
+  staticData: { view: "details", scope: "project" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);

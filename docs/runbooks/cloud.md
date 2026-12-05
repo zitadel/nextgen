@@ -770,12 +770,20 @@ the root admin.
     server's. Its sampled flag costs nothing extra while every request is
     sampled. Lowering `fraction` needs the trust turned off first, or the
     client's sampled flag decides.
-  - Vercel pauses an instance between requests, so what an exporter holds
-    then leaves with the instance's next request, or on SIGTERM when Vercel
-    shuts the instance down. The server flushes its exporters last, after
-    the HTTP server and the database pool have shut down, so a short grace
-    period can cut the flush off: an instance's last interval (a second of
-    spans, up to 10 seconds of metrics) can be lost.
+  - Vercel pauses an instance once no request is in flight, and an export
+    it pauses in resumes with the next request, its deadline past, and is
+    lost: a `WARN` line `telemetry error` with a timeout, about 4% of the
+    server spans in December 2026. So the launcher sets
+    `instrumentation.idle_flush` to `1s`: the request that leaves the
+    server idle exports what the server holds before its response ends,
+    which adds one round trip to Datadog's intake to that request. A
+    `WARN` line `telemetry flush did not finish before the response` is a
+    flush that took longer and went on in the background, and
+    `telemetry flush failed` one that failed;
+    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project turns the wait
+    off. On SIGTERM the server flushes its
+    exporters last, after the HTTP server and the database pool have shut
+    down.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
     Datadog shows as `env`.

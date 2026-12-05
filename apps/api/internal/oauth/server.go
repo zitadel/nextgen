@@ -126,7 +126,18 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	if h.CLIClient != nil {
 		mux.Handle(http.MethodGet+" "+Prefix+domain.CLIClientDocumentPath, wrap(h.CLIClient))
 	}
-	mux.Handle(Prefix+"/", wrap(h.OP))
+	// Every endpoint has a pattern of its own, under a project's issuer and
+	// under the platform project's, so a request's server span and log line
+	// name the endpoint (http.route "/oauth/{tenant}/token") instead of the
+	// catch-all, which would put every token, authorize and JWKS request
+	// under one route. The OP handler still receives the full path; the
+	// catch-all keeps what no endpoint names.
+	endpoints := wrap(h.OP)
+	for _, path := range opEndpointPaths() {
+		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
+		mux.Handle(Prefix+path, endpoints)
+	}
+	mux.Handle(Prefix+"/", endpoints)
 }
 
 // corsOptions let a browser on any origin read the metadata and call the

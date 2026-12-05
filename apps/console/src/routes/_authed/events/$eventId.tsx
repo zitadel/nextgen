@@ -24,7 +24,7 @@ import { describeError } from "@/lib/api-error";
  * An event is read-only: nothing here edits or removes it.
  */
 export const Route = createFileRoute("/_authed/events/$eventId")({
-  staticData: { scope: "project", resource: "event" },
+  staticData: { view: "details", scope: "project", resource: "event" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
