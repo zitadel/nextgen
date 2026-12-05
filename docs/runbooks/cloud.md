@@ -57,8 +57,10 @@ but these and its own root paths; every other path is the website's, whose
 function. A launcher test (`apps/cloud/launcher`) resolves each of the
 server's paths through `vercel.json`.
 
-`/telemetry/mixpanel/*` belongs to no service: a rewrite forwards it to
-Mixpanel's EU API, `api-eu.mixpanel.com`. The CLI's usage analytics and
+`/telemetry/mixpanel/*` and `/telemetry/datadog/*` go to the cloud's
+functions: the first relays to Mixpanel's EU API, `api-eu.mixpanel.com`
+(`apps/cloud-functions/src/telemetry.ts`), the second the console's Datadog
+RUM batches to `DD_SITE`'s browser intake (`src/rum-relay.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
 
@@ -280,6 +282,7 @@ Environment variables (add secrets with
 | `CRON_SECRET` | Production; sensitive | `openssl rand -hex 32`, kept in 1Password: the token the [event retention](#operating) cron job sends the server; the build fails without it |
 | `CRON_SECRET` | Preview; sensitive | another one: a preview's build fails without it too, although no cron job runs there; it starts a run on a preview by hand |
 | `CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the share of console page loads that send Speed Insights, `0` to `1`; unset sends every one |
+| `CONSOLE_DATADOG_RUM_APPLICATION_ID` | Production, Preview; optional | the Datadog RUM application the cloud's console reports to (`zitadel.console`). Set, the console build carries Datadog RUM (`apps/cloud-console/src/datadog-rum.ts`): every session, no replay, views named by route, no query strings, generated ids and variable names masked in every URL and error (`user_*`), no anonymous id, posted through `/telemetry/datadog/*`, whose relay signs each batch with `DD_API_KEY`, so the page holds no Datadog credential and Datadog never sees the visitor's address; unset, the build has none and the relay answers 404, so unsetting it and redeploying stops both without touching `DD_API_KEY`. Read at build time: a change takes the next deployment. Name Datadog in the console notice and the subprocessor list before setting it in Production |
 | `DOCS_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the docs |
 | `WEBSITE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the website |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Production; sensitive | production's `admin-user.b64`: the root admin document |
@@ -329,6 +332,7 @@ project's Vercel Firewall, each counting per address in a fixed window of
 | `credential-free-operations` | `createProject` and `getProjectClaimWindow`, with and without the API's prefix | 30 |
 | `cloud-account-ensure` | `POST /cloud/api/account/ensure`, which can start workflow runs | 20 |
 | `telemetry-proxy` | `/telemetry/mixpanel/*` | 300 |
+| (none yet) | `/telemetry/datadog/*`, the console's RUM batches: add one like `telemetry-proxy` once a week of traffic shows its rate | |
 
 - **Log first.** Published on 2026-11-10 with the exceed action `log`, which
   blocks nothing. A rule enforces once a week of traffic shows nobody

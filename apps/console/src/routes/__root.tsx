@@ -4,6 +4,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { addon } from "@/addon";
 import type { ConsoleAddon } from "@/addon/contract";
+import { addonPagePath } from "@/addon/page-path";
 import { Toaster } from "@/components/ui/sonner";
 import { withBasePath } from "@/lib/base-path";
 
@@ -53,7 +54,7 @@ function RootComponent() {
  */
 function AddonRoot({ Root }: { Root: NonNullable<ConsoleAddon["Root"]> }) {
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath });
-  const path = useRouterState({ select: (state) => state.location.pathname });
+  const path = useRouterState({ select: addonPagePath });
   const signedIn = useRouterState({
     select: (state) =>
       state.matches.some((match) => match.routeId === "/_authed" && match.status === "success"),
