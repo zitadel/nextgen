@@ -372,7 +372,8 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
 - Without settings a run is production traffic; `ZITADEL_TELEMETRY_ENV=development`
   (`scripts/run-cli.mjs` sets it) is not, and CI sets `DO_NOT_TRACK=1`.
 - Mixpanel events for the EU region go through the cloud's
-  `/telemetry/mixpanel/*` rewrite in `vercel.json` (`config.test.ts`).
+  `/telemetry/mixpanel/*` relay, which `vercel.json` routes to `apps/cloud-functions`
+  (`src/telemetry.ts`, `config.test.ts`).
 - `ci_provider` and `host_agent` also travel in the HTTP `User-Agent`
   (`Runtime.userAgent()` in `src/lib/runtime`) and obey the same opt-out.
 - The docs' [telemetry page](../docs/content/docs/reference/cli/telemetry.mdx)

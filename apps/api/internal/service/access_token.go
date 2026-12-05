@@ -177,7 +177,9 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	} else {
 		session, err = v.session(ctx, claims, now)
 	}
-	if errors.Is(err, domain.ErrTokenRevoked()) {
+	// err is checked first: building the sentinel captures a stack where
+	// stack traces are on, and a valid token must not pay for one (ADR 030).
+	if err != nil && errors.Is(err, domain.ErrTokenRevoked()) {
 		revocation = metrics.RevocationRevoked
 		return nil, err
 	}
@@ -202,7 +204,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 // the token when it ends.
 func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
 	session, err := v.db.Statements().GetSessionByID(ctx, v.projectID, claims.SessionID)
-	if errors.Is(err, domain.ErrSessionNotFound()) {
+	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
 		return nil, domain.ErrTokenRevoked()
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -243,7 +245,7 @@ func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTok
 		return nil, domain.ErrTokenRevoked()
 	}
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
-	if errors.Is(err, domain.ErrSessionNotFound()) {
+	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
 		return nil, nil
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {

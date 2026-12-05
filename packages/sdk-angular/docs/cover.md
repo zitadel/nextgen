@@ -1,3 +1,5 @@
+# @zitadel/sdk-angular
+
 Angular components for the Zitadel sign-in UI, for client-side single-page apps. Each component wraps one of the Zitadel web components (`<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`) so that you can bind inputs the Angular way instead of driving a custom element by hand. It is for Angular 19 and later apps, because every prop is a signal input (`input()`), which Angular 19 made stable. The widget's events are callback inputs too, bound as `[onFlowComplete]="track"`, in apps that talk to Zitadel through a same-origin proxy.
 
 ## Main components
