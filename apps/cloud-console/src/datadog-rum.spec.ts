@@ -163,6 +163,17 @@ describe("withoutQueries", () => {
     expect(withoutQueriesIn("GET /api/x?q=(a) at end")).toBe("GET /api/x at end");
   });
 
+  it("drops every event of the invitation page's view", async () => {
+    const { rumConfiguration } = await load();
+    const beforeSend = rumConfiguration(SETTINGS, ORIGIN).beforeSend as (e: RumEvent) => boolean;
+    const on = (url: string, type = "view") => ({ type, view: { url } }) as unknown as RumEvent;
+
+    expect(beforeSend(on(`${ORIGIN}/console/invitations/accept`))).toBe(false);
+    expect(beforeSend(on(`${ORIGIN}/console/invitations/accept#token=t`, "error"))).toBe(false);
+    expect(beforeSend(on(`${ORIGIN}/console/invitations/accept/`, "resource"))).toBe(false);
+    expect(beforeSend(on(`${ORIGIN}/console/invitations`))).toBe(true);
+  });
+
   it("drops an error whose causes quote a query, which the SDK would send unchanged", async () => {
     const { causesQuoteQueries, rumConfiguration } = await load();
     const quoting = {

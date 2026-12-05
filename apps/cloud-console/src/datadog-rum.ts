@@ -1,5 +1,7 @@
 import { datadogRum, type RumEvent, type RumInitConfiguration } from "@datadog/browser-rum-slim";
 
+import { INVITATION_PAGE } from "./invitation-page";
+
 /**
  * Datadog RUM for the hosted cloud's console: page loads, route changes,
  * resources, errors, long tasks and actions, so its sessions show next to the
@@ -13,6 +15,8 @@ import { datadogRum, type RumEvent, type RumInitConfiguration } from "@datadog/b
  *   relay there (`apps/cloud-functions/src/rum-relay.ts`) forwards without it;
  * - no Datadog credential in the page: the relay signs each batch with the
  *   server's key, so the SDK's client token is a placeholder;
+ * - nothing from the invitation page, whose link carries a token: every
+ *   event of its view is dropped (root ADR 086 §10);
  * - no query string or fragment of any URL, where a search, a filter or the
  *   invitation's token could sit ({@link withoutQueries});
  * - no text of what someone clicked: action names are masked;
@@ -108,7 +112,7 @@ export function rumConfiguration(settings: RumSettings, origin: string): RumInit
     // The SDK sends only the fields it lets `beforeSend` change; an error
     // whose causes quote a query, which it would send unchanged, is dropped.
     beforeSend: (event) => {
-      if (causesQuoteQueries(event)) return false;
+      if (INVITATION_PAGE.test(event.view.url) || causesQuoteQueries(event)) return false;
       withoutQueries(event);
       return true;
     },
