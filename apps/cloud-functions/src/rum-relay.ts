@@ -6,7 +6,9 @@
  * Datadog site the integration names (`DD_SITE`), body unchanged.
  *
  * The browser holds no Datadog credential: the relay signs each batch with the
- * integration's `DD_API_KEY` in place of whatever `dd-api-key` the SDK sent.
+ * RUM client token in `DATADOG_RUM_CLIENT_TOKEN` in place of whatever
+ * `dd-api-key` the SDK sent. The browser intake takes client tokens only: it
+ * answers 403 to an API key such as the integration's `DD_API_KEY`.
  *
  * Only the body's type and the browser's `User-Agent` go along: no header that
  * carries the visitor's address, so Datadog derives no location from it and
@@ -27,11 +29,12 @@ export interface RumRelay {
   fetch: typeof fetch;
 }
 
-/** The browser intake of a Datadog site, and the key the relay signs with. */
+/** The browser intake of a Datadog site, and the client token the relay signs with. */
 export interface RumIntake {
   /** `https://browser-intake-<site>`. */
   origin: string;
-  apiKey: string;
+  /** A Datadog client token (`pub…`), never an API key. */
+  clientToken: string;
 }
 
 /** The site the console's build falls back to as well (`apps/cloud-console/vite.ts`). */
@@ -39,15 +42,15 @@ const DEFAULT_SITE = "datadoghq.eu";
 
 /**
  * The intake `DD_SITE` names (`datadoghq.eu` when unset, as the console
- * assumes) and the key `DD_API_KEY` holds, or `undefined` without a key.
+ * assumes) and the client token `DATADOG_RUM_CLIENT_TOKEN` holds, or
+ * `undefined` without one.
  */
 export function rumIntakeFromEnv(env: Record<string, string | undefined>): RumIntake | undefined {
   const site = env.DD_SITE?.trim() || DEFAULT_SITE;
-  const apiKey = env.DD_API_KEY?.trim();
-  // The console's switch is the relay's too: unset, neither runs, and
-  // DD_API_KEY stays for the server's OTLP export and Product Analytics.
+  const clientToken = env.DATADOG_RUM_CLIENT_TOKEN?.trim();
+  // The console's switch is the relay's too: unset, neither runs.
   if (!env.CONSOLE_DATADOG_RUM_APPLICATION_ID?.trim()) return undefined;
-  return apiKey ? { origin: `https://${intakeHost(site)}`, apiKey } : undefined;
+  return clientToken ? { origin: `https://${intakeHost(site)}`, clientToken } : undefined;
 }
 
 /**
@@ -68,7 +71,7 @@ export async function relayRum(request: Request, path: string, relay: RumRelay):
   if (userAgent) headers.set("user-agent", userAgent);
 
   const query = new URL(request.url).searchParams;
-  query.set("dd-api-key", intake.apiKey);
+  query.set("dd-api-key", intake.clientToken);
 
   const response = await relay
     .fetch(`${intake.origin}/${path}?${query}`, {
@@ -82,7 +85,7 @@ export async function relayRum(request: Request, path: string, relay: RumRelay):
     console.warn("rum relay: the Datadog intake could not be reached");
     return new Response(null, { status: 502 });
   }
-  // The intake's status, never the key or the batch: a refused key shows
+  // The intake's status, never the token or the batch: a refused token shows
   // up in the function's logs, which the browser's console does not reach.
   if (!response.ok) console.warn(`rum relay: the Datadog intake answered ${response.status}`);
   return new Response(null, { status: response.status });
