@@ -9422,7 +9422,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was off the page as the revoke\nanswered, so a removed widget does not navigate. A widget that a\n`zitadel-signout` listener removes still resolves `true`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was off the page as the revoke\nanswered, so a removed widget does not navigate; it forgets the identity\nthen, so the widget shows nobody signed in if it is attached again. A\nwidget that a `zitadel-signout` listener removes still resolves `true`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -10664,7 +10664,7 @@
               },
               "privacy": "private",
               "default": "false",
-              "description": "Set when a finished sign-in or a trip to a provider arrived while the element was off the page.\nThe element does not act on it, since it may be spent by the time the element returns, and\nstarts a new flow when it is attached again, retiring the old flow's history entry in place.\nOnce acted on, it is followed through even if the element is removed, as a host may remove it\nfrom its own `zitadel-flow-complete` listener."
+              "description": "Set when a finished sign-in or a trip to a provider arrived while the element was off the page.\nThe element does not act on it, since it may be spent by the time the element returns; it still\nannounces it with `zitadel-flow-step`, which reports every answer. When attached again, the element shows its loader and starts a\nnew flow. It retires the old flow's history entry in place: a `history.back()` would land on\nthe entry that still names the old flow, after the new flow cleared it from the URL. Once acted\non, a step is followed through even if the element is removed, as a host may remove it from its\nown `zitadel-flow-complete` listener."
             },
             {
               "kind": "field",
@@ -11534,7 +11534,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelFlowStepDetail>"
               },
-              "description": "A new flow step was rendered.",
+              "description": "A flow step arrived, also one that an element removed from the page does not act on.",
               "name": "zitadel-flow-step"
             },
             {

@@ -256,6 +256,36 @@ describe("<zitadel-login> with identity providers", () => {
     expect(completes).toHaveLength(0);
   });
 
+  it("offers the providers again when attached after a provider answer that arrived while removed", async () => {
+    const element = await mountLogin();
+    const atom = providerAtom(element);
+    await atom.updateComplete;
+    let release = () => {};
+    mock.delayNextSubmitUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const answered = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+
+    await withStubbedNavigation(async () => {
+      atom.shadowRoot
+        ?.querySelectorAll("zl-button")[0]
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      element.remove();
+      release();
+      await answered;
+      host.appendChild(element);
+      await element.updateComplete;
+    });
+
+    await vi.waitFor(() =>
+      expect(element.shadowRoot?.querySelector("zl-sso-providers")).not.toBeNull(),
+    );
+  });
+
   it("waits for work a zitadel-flow-redirect listener registers before navigating", async () => {
     const element = await mountLogin();
     const atom = providerAtom(element);

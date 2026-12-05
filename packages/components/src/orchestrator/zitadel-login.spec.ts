@@ -825,8 +825,39 @@ describe("<zitadel-login> against the typed Flow API", () => {
     await finishSignInWhileRemoved(element);
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    await waitFor(() => element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`));
 
     expect(loc.current).toBe("");
+  });
+
+  it("shows its loader, not the step it did not act on, when attached again after it", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    const answer = new AbortController();
+    server.use(
+      http.post(
+        "*/flows",
+        async () => {
+          await new Promise((release) => answer.signal.addEventListener("abort", release));
+        },
+        { once: true },
+      ),
+    );
+
+    try {
+      await finishSignInWhileRemoved(element);
+      host.appendChild(element);
+      await element.updateComplete;
+
+      expect(element.shadowRoot?.querySelector('slot[name="loader"]')).not.toBeNull();
+    } finally {
+      answer.abort();
+    }
   });
 
   it("navigates when a zitadel-flow-complete listener removes the element", async () => {
@@ -2522,6 +2553,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     it("takes no history entry for a step that arrives while the element is removed", async () => {
       await settleHistory();
+      history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
       let release = () => {};

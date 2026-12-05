@@ -104,6 +104,7 @@ describe("<zitadel-logout>", () => {
 
   afterEach(() => {
     host.innerHTML = "";
+    server.resetHandlers();
     if (originalLocation) {
       Object.defineProperty(window, "location", originalLocation);
     }
@@ -526,6 +527,45 @@ describe("<zitadel-logout>", () => {
     await flush(element);
 
     expect(window.location.href).toBe("");
+  });
+
+  it("shows nobody signed in when attached again after a sign-out that answered while removed", async () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/done";
+    await flush(element);
+    const answer = new AbortController();
+    const requested = new Promise((resolve) => {
+      server.use(
+        http.delete(
+          `${API_BASE}/api/v1/sessions/me`,
+          async () => {
+            resolve(undefined);
+            await new Promise((release) => answer.signal.addEventListener("abort", release));
+          },
+          { once: true },
+        ),
+      );
+    });
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await requested;
+    element.remove();
+    answer.abort();
+    await signedOut;
+    host.append(element);
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("navigates to post-sign-out-url when moved before the sign-out answers", async () => {
