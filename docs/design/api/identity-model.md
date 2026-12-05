@@ -7,7 +7,7 @@
 >
 > **Date:** 2026-10-28
 >
-> **Updated:** 2026-11-25
+> **Updated:** 2026-12-04
 >
 > **Amended 2026-11-25:** an agent is an application, and a client can act as
 > itself or for a user; there is no separate agent kind, and no impersonation
@@ -24,6 +24,12 @@
 >    audit, not the model.
 > 4. An agent that must be a user gets a linked user, one to one, owned by
 >    the client's owner (open question 6).
+>
+> **Proposed 2026-12-04:** a connection maps the people it vouches for into a
+> team, and an identity assertion is one more config a connection holds
+> ([Where a connection's people land](#where-a-connections-people-land)).
+> Draft for discussion, as the rest of the connection half is. It answers the
+> second half of open question 3.
 >
 > **Builds on:** [#1283](https://github.com/zitadel/nextgen/issues/1283)
 > (the resource and access model),
@@ -63,7 +69,7 @@ call that needed the id the last one returned ([One call](#one-call)).
 | --- | --- | --- |
 | **User** | A person who signs in | Properties and sign-in methods, defined by a user schema per kind of person |
 | **Application** | Anything that uses Zitadel: a web or mobile application, a backend, a service account, a SaaS product, or an agent calling APIs and MCP servers, Zitadel's own included | Any number of configs: OAuth clients (an OIDC client is one that asks for `openid`), SAML IdP configs, SCIM provisioning configs, and the APIs it serves, MCP servers among them, each with its mappings. A confidential client can be a principal: it acts as itself, or for a user by delegation |
-| **Connection** | Anything Zitadel trusts upstream: Google, a customer's Entra and the agents it runs, GitHub Actions, a SCIM directory | Any number of configs: OIDC and OAuth RP, OIDC WIF, SAML SP and SCIM provider configs, with the mappings |
+| **Connection** | Anything Zitadel trusts upstream: Google, a customer's Entra and the agents it runs, GitHub Actions, a SCIM directory | Any number of configs: OIDC and OAuth RP, OIDC WIF, identity assertion, SAML SP and SCIM provider configs, with the mappings |
 
 The two sides mirror each other:
 
@@ -71,10 +77,11 @@ The two sides mirror each other:
 | --- | --- | --- |
 | OIDC and OAuth | Clients: Zitadel is the provider | RP configs: Zitadel signs users in upstream |
 | Workloads | A client is the principal a workload acts as | OIDC WIF: Zitadel accepts a workload's token |
+| Identity assertions | Later: Zitadel issues one for a user to an application's client, through token exchange ([ADR 082 §11](../../adrs/082-oauth-and-oidc-server.md#11-later)) | Assertion configs: Zitadel accepts one that names a user, and the client gets a token for that user without a sign-in page |
 | Agents | The customer's own agents, and third parties that registered | External agents, which a trusted party runs and vouches for; the mapping says which client each becomes |
 | SAML | IdP configs: Zitadel signs users into the application | SP configs: Zitadel trusts the upstream IdP |
 | SCIM | Provisioning configs: Zitadel is the SCIM client and pushes users into the application | Provider configs: Zitadel is the SCIM server, and the upstream pushes users in |
-| Mappings | User properties to claims, attributes and SCIM | Claims, attributes and SCIM to user properties, or a workload to a client |
+| Mappings | User properties to claims, attributes and SCIM | Claims, attributes and SCIM to user properties, a person to a team, or a workload to a client |
 | Principals | A client can be one | None of its own |
 
 Every config type has a published JSON Schema, as the IdP connection has
@@ -212,6 +219,11 @@ needs, with the mappings between them:
 - **OIDC WIF configs**: Zitadel accepts the tokens that CI systems, clusters,
   clouds and agent platforms issue to their workloads and agents, so neither
   needs a secret.
+- **Identity assertion configs**: Zitadel accepts a signed assertion that
+  names a user, which the user's client sends in place of a sign-in
+  ([RFC 7523 §2.1](https://www.rfc-editor.org/rfc/rfc7523#section-2.1), MCP's
+  enterprise-managed authorization). The issuer is the upstream IdP itself,
+  or a party that vouches for the members of an organization it runs.
 - **SAML SP configs**: Zitadel signs users in at an upstream SAML IdP.
 - **SCIM provider configs**: the upstream provisions users and groups into
   Zitadel.
@@ -224,7 +236,79 @@ The mappings say:
 - where each config finds the shared subject, so a user that SCIM created
   signs in through OIDC without a linking step;
 - which client a workload or an external agent becomes, by the claims in its
-  token (for GitHub Actions, the repository and the branch).
+  token (for GitHub Actions, the repository and the branch);
+- which team the people it vouches for join
+  ([Where a connection's people land](#where-a-connections-people-land)).
+
+#### Where a connection's people land
+
+Proposed 2026-12-04. A connection says who a person is. What that person may
+do stays where it is today, in grants, and a team mapping joins the two.
+Each layer answers one question:
+
+| Layer | Answers | Holds |
+| --- | --- | --- |
+| Connection | Whom does Zitadel trust, and how does it check them? | The issuer, the keys and the configs |
+| Mapping | Who does the person it vouches for become? | Which user, found or created, and which teams that user joins |
+| Grants | What may that team do? | The team's roles, as today ([Principals](#principals)) |
+
+**A mapping gives a membership, never a role on a resource.** A connection
+that granted roles itself would be a second place that answers "who can
+touch this", beside the grants. A person who lands in a team holds what the
+team holds, and the console's effective-access view names the connection as
+the path.
+
+- A team mapping is a list of rules, each a team and an optional `when` over
+  the config's claims, as a client mapping is: everyone the connection
+  vouches for, or those whose `groups`, hosted domain or tenant claim says
+  so.
+- A membership records the connection that gave it. When the upstream stops
+  vouching for the person, or a rule stops matching, only that membership
+  ends; one an admin added by hand stays.
+- A person the mapping creates is owned as [hierarchy](hierarchy.md) has it:
+  team-owned when the connection is a team's, self-owned when it is the
+  project's.
+
+**B2C, B2B and workforce are the same three layers.** They differ in who
+owns the connection, where it lands people and who it may create:
+
+| | Who owns the connection | Where its people land | Whom it creates |
+| --- | --- | --- | --- |
+| B2C | The project, as code: Google, Apple | No team | Anyone who signs up |
+| B2B | The customer's team, through the API: its Entra, Okta or Claude organization | That team, and no other | People of the domains the customer verified |
+| Workforce | The project, as code: the company's own IdP | A staff team, or teams by a group claim | Everyone the IdP vouches for |
+
+A product can hold all three at once. Zitadel's own cloud is one: anyone
+signs up, a customer's team would bring its IdP, and Zitadel's staff would
+land in a staff team that owns Zitadel's own projects.
+
+**Two rules keep a mapping from being a way around the others:**
+
+- **Writing a mapping needs what adding a member needs.** A mapping is a
+  standing way into a team, so whoever writes or changes one must hold, on
+  every project the team holds a role on, at least that role
+  ([ADR 094 §7](../../adrs/094-project-permission-model.md#7-team-membership-that-confers-a-project-role)).
+  A team's own connection maps into its own team only. A declared connection
+  may map into any team of its project, and the release that carries it is
+  the project admin's act.
+- **Matching a user who already exists needs proof.** A config finds its
+  person by an identity link, its issuer and subject, or by an address on a
+  domain verified for the connection. A config that carries neither, such as
+  an assertion from a party that knows the person only by email, signs in
+  only people who are already members of the team it maps to, and creates
+  none.
+
+**A mapping never makes an operator.** An operator is a user's own
+assignment, which no team can hold, so that nobody who manages a roster can
+make one ([ADR 075 §2](../../adrs/075-platform-operators.md#2-operator-assignments-live-in-the-platform-project)).
+A staff team owns projects and holds ordinary roles, and the people who
+operate the deployment stay named one by one.
+
+**One upstream party is one connection.** An assertion the company's IdP
+signs is one more config on that IdP's connection, and finds its person by
+the subject the sign-in config linked. An assertion another party signs for
+the same people, as Claude does for the members of a Claude organization, is
+a connection of its own, since the two share no subject.
 
 ### Principals
 
@@ -383,6 +467,47 @@ GitHub Actions, deploying as the shop's `deploy` client without a secret:
 }
 ```
 
+The developer's own IdP, landing the company's staff in a team, and one
+department in a second team by a group:
+
+```json
+{
+  "name": "Google Workspace",
+  "slug": "workspace",
+  "domains": ["example.com"],
+  "oidc": [{ "slug": "sign-in", "issuer": "https://accounts.google.com", "client_id": "<client-id>", "client_secret": "${{ GOOGLE_CLIENT_SECRET }}" }],
+  "mappings": {
+    "subject": { "sign-in": "sub" },
+    "user": { "sign-in": { "email": "email", "givenName": "given_name", "familyName": "family_name" } },
+    "teams": [
+      { "team": "staff" },
+      { "when": { "groups": "finance@example.com" }, "team": "finance" }
+    ]
+  }
+}
+```
+
+An assistant's organization, vouching for its members by email. It links no
+subject and verifies no domain, so it signs in only those who are in `staff`
+already:
+
+```json
+{
+  "name": "Claude",
+  "slug": "claude",
+  "assertions": [{ "slug": "auto-connect", "issuer": "https://identity.anthropic.com/issuers/<issuer-id>", "clients": ["https://claude.ai/oauth/mcp-oauth-client-metadata"] }],
+  "mappings": {
+    "user": { "auto-connect": { "email": "email" } },
+    "teams": [{ "team": "staff" }]
+  }
+}
+```
+
+The token such an assertion buys is the client's for that user, as a
+sign-in's would be, and what it may hold with nobody at a consent screen is
+the application's and the project's policy to say
+([ADR 082, amendment of 2026-12-04](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-04-identity-assertions-at-the-platform-issuer)).
+
 ## One call
 
 Each application and each connection is one document, and one call writes
@@ -495,7 +620,9 @@ code, and each customer's admin writes a connection within them:
 - A team's connection serves its team only. The users it creates are
   team-owned, as [hierarchy](hierarchy.md) has it for tenant-managed sources,
   and it signs in or links only that team's users, so no customer can claim
-  another's email addresses and take over those accounts.
+  another's email addresses and take over those accounts. Its team mapping
+  names its own team and no other
+  ([Where a connection's people land](#where-a-connections-people-land)).
 - It answers only for domains the customer verified, which is also how
   sign-in finds it: a schema is code, and cannot list a connection made after
   the release.
@@ -557,7 +684,7 @@ metadata, verifies the domain, checks the mapping and runs a test sign-in.
 | **API** | What an application serves: an identifier and scopes | "resource server", v4's API app | Auth0's word |
 | **Connection** | Anything Zitadel trusts upstream, with its configs and mappings | "IdP", "provider", v4's identity providers | Auth0's and WorkOS's word. "Provider" already names Zitadel itself, the OIDC provider, and the server side of SCIM |
 | **WIF config** | A connection's trust in the tokens workloads get from CI systems, clusters and clouds | keys and secrets stored in CI | The clouds' name: workload identity federation |
-| **Mapping** | How claims, attributes and SCIM translate to and from user properties, and which client a workload becomes | the IdP connection's `claim_mapping`, v4's actions for mapping | Says what it does |
+| **Mapping** | How claims, attributes and SCIM translate to and from user properties, which team a person joins, and which client a workload becomes | the IdP connection's `claim_mapping`, v4's actions for mapping | Says what it does |
 | **Delegate** | The role to act for a user, named in `act`, which users and clients hold | v4's impersonation setting | RFC 8693's word |
 
 ## What changes
@@ -569,7 +696,9 @@ Measured against what the repo has today:
 | Glossary | `app` is one OIDC client or SAML SP; `app_group` (LOCKED) holds roles; `idp` is an upstream provider | `application` replaces `app`: the software, which holds its configs; one OIDC client is a client; `idp` becomes connection |
 | Authz | Principal types `user`, `team`, `agent`, `sk_proj`, `sk_team`; `agent` is unused; team members are users; scopes cap only project secrets; only `project_admin` writes connections | A `client` principal type, which `agent` becomes, with grants and team memberships like a user's, and an owner; the event `actor_type` and the `*_by_type` enums drop `agent`, `service` is a client acting as itself, and a PAT's actor has its owner's kind (the contract still lists `agent` until the rename lands); delegate as a role, and act-as as a delegation; `sk_proj` and `sk_team` become PATs with an owner type; a client's scopes cap every token; `team_admin` manages its team's connections and applications |
 | #2430 | Machines are users of a `service` or `agent` kind; a client is owned by an app, an identity or both; client methods sit in `x-auth-methods` | Machines are applications; every client belongs to an application (a self-registered one from its first request) and can be a principal itself; client methods move to the client, and `x-auth-methods` keeps sign-in methods. Its secret format, hashing, import rules and named credentials per client carry over, and its PATs gain an owner type; its client table loses the identity column |
-| IdP connections | Project-level, OIDC only, one `protocol` block per connection | A connection holds several configs (OIDC, OAuth, WIF, SAML, SCIM) and the mappings between them; the developer's are declared, and a B2B customer's belongs to its team and is written through the API within the developer's rules |
+| IdP connections | Project-level, one `protocol` block per connection: `oidc` for sign-in, and on the platform project `identity_assertion` | A connection holds several configs (OIDC, OAuth, WIF, SAML, SCIM) and the mappings between them; the developer's are declared, and a B2B customer's belongs to its team and is written through the API within the developer's rules |
+| Team memberships | Written through the API or with a user's creation; a membership names no source | A connection's team mapping writes them too, and each names the connection that gave it, so it ends when the connection stops vouching |
+| Identity assertions | An `identity_assertion` connection of the platform project trusts one issuer and maps its people into teams (`teams`), signing in existing members only; the operator's setting writes it, and no other project takes one ([ADR 082, amendment of 2026-12-04](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-04-identity-assertions-at-the-platform-issuer)) | The same connection on any project whose issuer has an API, declared or written by a team's admin; the mapping takes rules (`when`) and may create people of verified domains |
 | CLI | No application or OAuth command | `application create` writes an application with its clients and APIs from a preset, generates each new client's id, and turns the issuer on if it is off; `settings oauth enable` stays for turning the issuer on alone ([ADR 082 §12](../../adrs/082-oauth-and-oidc-server.md#12-what-a-developer-touches)) |
 | v4 import | None | v4 projects become applications; v4 apps become clients, SAML configs or APIs, and keep their client ids (`<id>@<project>`); a v4 machine user becomes an application with a principal client, whose id is the v4 user id that APIs stored as `sub`, or which carries that id as its legacy `subject` ([Principals](#principals)); its PATs move onto that client |
 
@@ -593,7 +722,10 @@ and API, holding a set of scopes
    connection writes, a template Zitadel defines and the release fills in
    ([ADR 066](../../adrs/066-operation-policies.md)); or in a file of their
    own. And whether a team may use a declared connection too, such as one
-   Okta for several teams.
+   Okta for several teams. Proposed 2026-12-04 for the second half: a
+   declared connection maps people into teams by rule, so one Okta serves
+   several teams through one rule per team
+   ([Where a connection's people land](#where-a-connections-people-land)).
 4. **Identity links.** Whether a link keys on the connection or on one of its
    configs, when a connection holds two OIDC configs for different issuers.
 5. **Where sign-in offers connections.** Today a user schema lists its
@@ -606,6 +738,18 @@ and API, holding a set of scopes
    could map to a user. Answered 2026-11-25: such an agent gets a linked
    user, one to one, owned by the client's owner
    ([Applications](#applications)).
+7. **When a mapped membership ends.** A sign-in or an assertion shows a
+   person's claims only when they come by, so a rule that stops matching is
+   seen late; SCIM says so at once. Whether a membership from a mapping
+   lapses when it has not been confirmed for some time, and who sets that
+   time.
+8. **A role inside the team.** A membership carries no role today. Whether a
+   mapping should be able to make someone the team's admin, by a claim, or
+   whether a second team with its own grants is always enough.
+9. **Consent on an assertion.** Nobody is at a consent screen when a client
+   presents an assertion. Whether the connection's owner answers for its
+   people, up to a ceiling of scopes the mapping names, or each person
+   answers once and the assertion only spares them the sign-in.
 
 ## Prior art
 

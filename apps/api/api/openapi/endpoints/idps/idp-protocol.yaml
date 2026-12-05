@@ -1,4 +1,5 @@
 type: string
 enum:
   - oidc
-description: The protocol used by the identity provider. OIDC is the only protocol.
+  - identity_assertion
+description: "What the connection does, which names the block it requires. `oidc` signs users in at the identity provider. `identity_assertion` trusts the identity assertions an issuer signs for a person, which a client trades at the token endpoint for an access token in place of a sign-in; it is available on the platform project only."

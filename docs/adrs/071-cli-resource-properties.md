@@ -541,9 +541,9 @@ own. Steps 1–3 ship with this ADR:
   [`idp-connection.yaml`](../../apps/api/api/openapi/endpoints/idps/idp-connection.yaml)
   drops the JSON schema's root `allOf`, in which the protocol requires its
   block, so generated tooling sees `oidc` as optional and its required fields
-  as conditional. OIDC is the only protocol, so the mirror could list `oidc` in
-  `required` outright, which ogen can express. A second protocol needs a
-  discriminator.
+  as conditional. `identity_assertion` is a second protocol with a block of
+  its own, so the mirror cannot list `oidc` in `required`; saying which block
+  a protocol takes needs a discriminator.
 - **Defaults the API says it never applies.** The CLI sends what the schema
   accepts, and the mirror's Zod defaults fill in `scopes`, `pkce_enabled` and
   others. So a connection without `scopes` is accepted, although the API says

@@ -172,3 +172,85 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 		})
 	}
 }
+
+// A token from a grant given on an assertion names no session: it is checked
+// against its grant and user only, and only a grant may stand in for the
+// session (ADR 082, amendment of 2026-12-04).
+func TestAccessTokenVerifier_VerifyAssertionGrantToken(t *testing.T) {
+	t.Parallel()
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	now := time.Now()
+	user := "user_1"
+	assertionGrant := &domain.RefreshGrant{
+		ProjectID:       accessTokenProject,
+		ID:              "refresh_1",
+		ClientID:        "client_1",
+		UserID:          user,
+		AssertionIssuer: "https://assertions.example/issuers/test-org",
+		ExpiresAt:       now.Add(24 * time.Hour),
+	}
+	sessionGrant := &domain.RefreshGrant{
+		ProjectID: accessTokenProject, ID: "refresh_1", TokenID: "tkn_current", ClientID: "client_1",
+		UserID: user, SessionID: "session_1", ExpiresAt: now.Add(24 * time.Hour),
+	}
+	tests := []struct {
+		name      string
+		grantID   string
+		grant     *domain.RefreshGrant
+		userErr   error
+		readsUser bool
+		wantErr   error
+	}{
+		{name: "a standing assertion grant", grantID: "refresh_1", grant: assertionGrant, readsUser: true},
+		{
+			name: "an assertion grant whose person is no longer active", grantID: "refresh_1", grant: assertionGrant,
+			readsUser: true, userErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked(),
+		},
+		{name: "a grant given in a session", grantID: "refresh_1", grant: sessionGrant, wantErr: domain.ErrTokenRevoked()},
+		{name: "no grant and no session", wantErr: domain.ErrInvalidToken()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			keys := servicemocks.NewMockKeyService(ctrl)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			keys.EXPECT().GetProjectPublicSigningKeys(gomock.Any(), accessTokenProject, domain.SigningKeyPurposeToken).
+				Return([]jose.JSONWebKey{{Key: public, KeyID: accessTokenKeyID, Algorithm: string(jose.EdDSA)}}, nil)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			if tt.grant != nil {
+				stmts.EXPECT().GetRefreshGrant(gomock.Any(), accessTokenProject, tt.grantID).Return(tt.grant, nil)
+			}
+			if tt.readsUser {
+				stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: user}, tt.userErr)
+			}
+			claims := map[string]any{
+				"iss":       accessTokenIssuer,
+				"sub":       user,
+				"aud":       []string{"https://zitadel.example/api/v1/mcp"},
+				"exp":       now.Add(5 * time.Minute).Unix(),
+				"iat":       now.Unix(),
+				"jti":       "token_1",
+				"client_id": "client_1",
+				"scope":     "user.read",
+			}
+			if tt.grantID != "" {
+				claims[service.AccessTokenGrantClaim] = tt.grantID
+			}
+			token := signAccessToken(t, private, accessTokenKeyID, service.AccessTokenType, claims)
+
+			got, err := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, accessTokenIssuer).Verify(context.Background(), token)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "refresh_1", got.GrantID)
+			assert.Nil(t, got.Session)
+			assert.Equal(t, user, got.SessionToken().UserID)
+		})
+	}
+}

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // scaffolded flow from docs/design/idp/schemas/, and runs the accept/reject
 // matrix the docs claim was "mechanically verified". The docs lean on these
 // results for security-relevant rules (verified_claims value classes, the
-// single oidc protocol, scope requirements), so the receipt must be checkable
+// single sign-in protocol, scope requirements), so the receipt must be checkable
 // from the repo.
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -58,6 +58,13 @@ const oauth2Block = {
   client_secret: "${{ S }}",
 };
 const oidc = { ...root, protocol: "oidc", oidc: oidcBlock };
+// A connection that trusts an issuer's identity assertions for a team's members.
+const assertion = {
+  ...root,
+  protocol: "identity_assertion",
+  identity_assertion: { issuer: "https://a/issuers/1" },
+  teams: [{ team: "team_1" }],
+};
 
 /** The accept/reject matrix the docs reference. One row per documented rule. */
 const connectionCases: ReadonlyArray<[string, object, boolean]> = [
@@ -83,13 +90,38 @@ const connectionCases: ReadonlyArray<[string, object, boolean]> = [
   ["missing protocol entirely", { ...root, oidc: oidcBlock }, false],
   ["oidc without its block", { ...root, protocol: "oidc" }, false],
   [
-    "oauth2 protocol rejected (removed; oidc is the only protocol)",
+    "oauth2 protocol rejected (removed; oidc is the only sign-in protocol)",
     { ...root, protocol: "oauth2", subject_claim: "id", oauth2: oauth2Block },
     false,
   ],
   ["oauth2 protocol with an oidc block", { ...oidc, protocol: "oauth2" }, false],
   ["oidc carrying an oauth2 block", { ...oidc, oauth2: oauth2Block }, false],
   ["issuer at root (flat shape)", { ...oidc, issuer: "https://a" }, false],
+  // identity assertion arm
+  ["identity assertion with its issuer and a team", assertion, true],
+  ["identity assertion without its block", { ...assertion, identity_assertion: undefined }, false],
+  ["identity assertion without teams", { ...assertion, teams: undefined }, false],
+  ["identity assertion with an empty mapping", { ...assertion, teams: [] }, false],
+  [
+    "identity assertion mapping something that is no team id",
+    { ...assertion, teams: [{ team: "staff" }] },
+    false,
+  ],
+  [
+    "identity assertion issuer over http",
+    { ...assertion, identity_assertion: { issuer: "http://a/issuers/1" } },
+    false,
+  ],
+  [
+    "identity assertion issuer with a query",
+    { ...assertion, identity_assertion: { issuer: "https://a/issuers?org=1" } },
+    false,
+  ],
+  [
+    "identity assertion block with an unknown key",
+    { ...assertion, identity_assertion: { issuer: "https://a/issuers/1", audience: "x" } },
+    false,
+  ],
   [
     "oidc missing issuer",
     { ...root, protocol: "oidc", oidc: { ...oidcBlock, issuer: undefined } },

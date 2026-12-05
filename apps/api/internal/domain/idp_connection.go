@@ -42,6 +42,15 @@ func ErrIDPConnectionRevisionConflict() Error {
 	return newError(PrefixIDPConnection.ErrorCodePrefix("revision_conflict"), "identity provider connection: another revision of the same connection was created at the same instant", nil, nil)
 }
 
+// The protocols a connection document may name. An OIDC connection signs
+// users in at the provider. An identity assertion connection trusts the
+// assertions its issuer signs for a person, which a client sends in place of
+// a sign-in (ADR 082, amendment of 2026-12-04).
+const (
+	IDPProtocolOIDC              = "oidc"
+	IDPProtocolIdentityAssertion = "identity_assertion"
+)
+
 // IDPConnectionDocument holds the few document fields the server reads. The
 // rest of the document belongs to the API contract and stays opaque here.
 type IDPConnectionDocument struct {
@@ -52,6 +61,16 @@ type IDPConnectionDocument struct {
 	OIDC         struct {
 		Issuer *string `json:"issuer"`
 	} `json:"oidc"`
+	IdentityAssertion struct {
+		Issuer *string `json:"issuer"`
+	} `json:"identity_assertion"`
+}
+
+// SignsIn reports whether the connection is one a sign-in step can offer:
+// every protocol but the identity assertion, whose issuer signs people in
+// at the token endpoint and has no button.
+func (d IDPConnectionDocument) SignsIn() bool {
+	return d.Protocol == nil || *d.Protocol != IDPProtocolIdentityAssertion
 }
 
 func ParseIDPConnectionDocument(document []byte) (IDPConnectionDocument, error) {
@@ -62,8 +81,9 @@ func ParseIDPConnectionDocument(document []byte) (IDPConnectionDocument, error) 
 
 // IDPConnectionImmutableFieldsChanged returns the dotted paths of the identity
 // fields that next changes against stored (see ErrIDPConnectionFieldImmutable),
-// in the order protocol, subject_claim, oidc.issuer. An absent subject_claim
-// counts as "sub", because the engine resolves it to that claim (internal/idp).
+// in the order protocol, subject_claim, oidc.issuer,
+// identity_assertion.issuer. An absent subject_claim counts as "sub", because
+// the engine resolves it to that claim (internal/idp).
 func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) {
 	before, err := ParseIDPConnectionDocument(stored)
 	if err != nil {
@@ -81,6 +101,7 @@ func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) 
 		{"protocol", before.Protocol, after.Protocol},
 		{"subject_claim", subOrClaim(before.SubjectClaim), subOrClaim(after.SubjectClaim)},
 		{"oidc.issuer", before.OIDC.Issuer, after.OIDC.Issuer},
+		{"identity_assertion.issuer", before.IdentityAssertion.Issuer, after.IdentityAssertion.Issuer},
 	} {
 		if !sameString(field.before, field.after) {
 			changed = append(changed, field.path)
@@ -125,6 +146,47 @@ func ErrIDPDiscoveryFailed(cause error) Error {
 // the document does not carry. protocol is the schema enum value.
 func ErrIDPProtocolBlockMissing(protocol string) Error {
 	return newError(PrefixIDPConnection.ErrorCodePrefix("protocol_block_missing"), "identity provider connection: the protocol block is missing", map[string]any{"protocol": protocol}, fmt.Errorf("%s block is missing", protocol))
+}
+
+// ErrIDPFieldNotForProtocol rejects a field the connection's protocol has no
+// use for, such as a claim mapping on an identity assertion connection, or a
+// team mapping on an OIDC one. field is the schema field name.
+func ErrIDPFieldNotForProtocol(field string) Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("field_not_for_protocol"), "identity provider connection: a field does not apply to the protocol", map[string]any{"field": field}, fmt.Errorf("%s does not apply to the protocol", field))
+}
+
+// ErrIDPTeamsInvalid rejects a team mapping that names no team, a value that
+// is no team id, or a team twice.
+func ErrIDPTeamsInvalid() Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("teams_invalid"), "identity provider connection: teams must name at least one team id, each once", nil, nil)
+}
+
+// ErrIDPProtocolUnavailable refuses a connection whose protocol the project
+// cannot use. An identity assertion is traded for an access token to an API
+// of the project's issuer, and only the platform project's issuer has one
+// (ADR 082 §5), so no other project takes such a connection yet.
+func ErrIDPProtocolUnavailable(protocol string) Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("protocol_unavailable"), "identity provider connection: the protocol is not available on this project", map[string]any{"protocol": protocol}, nil)
+}
+
+// ErrIDPTeamNotFound refuses a connection that maps people into a team the
+// project does not have, or one that is not active. details names the team.
+func ErrIDPTeamNotFound(teamID string) Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("team_not_found"), "identity provider connection: a team the connection maps to does not exist or is not active", map[string]any{"team": teamID}, nil)
+}
+
+// ErrIDPIssuerTaken refuses a release that pins two identity assertion
+// connections of one issuer: an assertion names its issuer and nothing
+// else, so it could not say which of the two it is for. details names the
+// connections' slugs.
+func ErrIDPIssuerTaken(slugs []string) Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("issuer_taken"), "identity provider connection: two identity assertion connections name the same issuer", map[string]any{"slugs": slugs}, nil)
+}
+
+// ErrIDPNotSignIn refuses a user schema or a flow step that offers a
+// connection which signs nobody in at a provider. details names the slug.
+func ErrIDPNotSignIn(slug string) Error {
+	return newError(PrefixIDPConnection.ErrorCodePrefix("not_sign_in"), "identity provider connection: the connection is no sign-in provider", map[string]any{"slug": slug}, nil)
 }
 
 func ErrIDPScopesMissingOpenID() Error {

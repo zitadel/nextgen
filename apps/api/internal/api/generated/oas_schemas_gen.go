@@ -14103,6 +14103,9 @@ type BuildReleaseErrorResponse struct {
 	FlowdefInvalid           FlowdefInvalid
 	IdpFieldImmutable        IdpFieldImmutable
 	IdpNotFound              IdpNotFound
+	IdpIssuerTaken           IdpIssuerTaken
+	IdpNotSignIn             IdpNotSignIn
+	IdpTeamNotFound          IdpTeamNotFound
 	Internal                 Internal
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
@@ -14139,6 +14142,9 @@ const (
 	FlowdefInvalidBuildReleaseErrorResponse           BuildReleaseErrorResponseType = "flowdef.invalid"
 	IdpFieldImmutableBuildReleaseErrorResponse        BuildReleaseErrorResponseType = "idp.field_immutable"
 	IdpNotFoundBuildReleaseErrorResponse              BuildReleaseErrorResponseType = "idp.not_found"
+	IdpIssuerTakenBuildReleaseErrorResponse           BuildReleaseErrorResponseType = "idp.issuer_taken"
+	IdpNotSignInBuildReleaseErrorResponse             BuildReleaseErrorResponseType = "idp.not_sign_in"
+	IdpTeamNotFoundBuildReleaseErrorResponse          BuildReleaseErrorResponseType = "idp.team_not_found"
 	InternalBuildReleaseErrorResponse                 BuildReleaseErrorResponseType = "internal"
 	SchFetchDeniedBuildReleaseErrorResponse           BuildReleaseErrorResponseType = "sch.fetch_denied"
 	SchFetchDowngradeBuildReleaseErrorResponse        BuildReleaseErrorResponseType = "sch.fetch_downgrade"
@@ -14208,6 +14214,21 @@ func (s BuildReleaseErrorResponse) IsIdpFieldImmutable() bool {
 // IsIdpNotFound reports whether BuildReleaseErrorResponse is IdpNotFound.
 func (s BuildReleaseErrorResponse) IsIdpNotFound() bool {
 	return s.Type == IdpNotFoundBuildReleaseErrorResponse
+}
+
+// IsIdpIssuerTaken reports whether BuildReleaseErrorResponse is IdpIssuerTaken.
+func (s BuildReleaseErrorResponse) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenBuildReleaseErrorResponse
+}
+
+// IsIdpNotSignIn reports whether BuildReleaseErrorResponse is IdpNotSignIn.
+func (s BuildReleaseErrorResponse) IsIdpNotSignIn() bool {
+	return s.Type == IdpNotSignInBuildReleaseErrorResponse
+}
+
+// IsIdpTeamNotFound reports whether BuildReleaseErrorResponse is IdpTeamNotFound.
+func (s BuildReleaseErrorResponse) IsIdpTeamNotFound() bool {
+	return s.Type == IdpTeamNotFoundBuildReleaseErrorResponse
 }
 
 // IsInternal reports whether BuildReleaseErrorResponse is Internal.
@@ -14512,6 +14533,69 @@ func (s BuildReleaseErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
 func NewIdpNotFoundBuildReleaseErrorResponse(v IdpNotFound) BuildReleaseErrorResponse {
 	var s BuildReleaseErrorResponse
 	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets BuildReleaseErrorResponse to IdpIssuerTaken.
+func (s *BuildReleaseErrorResponse) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenBuildReleaseErrorResponse
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if BuildReleaseErrorResponse is IdpIssuerTaken.
+func (s BuildReleaseErrorResponse) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenBuildReleaseErrorResponse returns new BuildReleaseErrorResponse from IdpIssuerTaken.
+func NewIdpIssuerTakenBuildReleaseErrorResponse(v IdpIssuerTaken) BuildReleaseErrorResponse {
+	var s BuildReleaseErrorResponse
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIdpNotSignIn sets BuildReleaseErrorResponse to IdpNotSignIn.
+func (s *BuildReleaseErrorResponse) SetIdpNotSignIn(v IdpNotSignIn) {
+	s.Type = IdpNotSignInBuildReleaseErrorResponse
+	s.IdpNotSignIn = v
+}
+
+// GetIdpNotSignIn returns IdpNotSignIn and true boolean if BuildReleaseErrorResponse is IdpNotSignIn.
+func (s BuildReleaseErrorResponse) GetIdpNotSignIn() (v IdpNotSignIn, ok bool) {
+	if !s.IsIdpNotSignIn() {
+		return v, false
+	}
+	return s.IdpNotSignIn, true
+}
+
+// NewIdpNotSignInBuildReleaseErrorResponse returns new BuildReleaseErrorResponse from IdpNotSignIn.
+func NewIdpNotSignInBuildReleaseErrorResponse(v IdpNotSignIn) BuildReleaseErrorResponse {
+	var s BuildReleaseErrorResponse
+	s.SetIdpNotSignIn(v)
+	return s
+}
+
+// SetIdpTeamNotFound sets BuildReleaseErrorResponse to IdpTeamNotFound.
+func (s *BuildReleaseErrorResponse) SetIdpTeamNotFound(v IdpTeamNotFound) {
+	s.Type = IdpTeamNotFoundBuildReleaseErrorResponse
+	s.IdpTeamNotFound = v
+}
+
+// GetIdpTeamNotFound returns IdpTeamNotFound and true boolean if BuildReleaseErrorResponse is IdpTeamNotFound.
+func (s BuildReleaseErrorResponse) GetIdpTeamNotFound() (v IdpTeamNotFound, ok bool) {
+	if !s.IsIdpTeamNotFound() {
+		return v, false
+	}
+	return s.IdpTeamNotFound, true
+}
+
+// NewIdpTeamNotFoundBuildReleaseErrorResponse returns new BuildReleaseErrorResponse from IdpTeamNotFound.
+func NewIdpTeamNotFoundBuildReleaseErrorResponse(v IdpTeamNotFound) BuildReleaseErrorResponse {
+	var s BuildReleaseErrorResponse
+	s.SetIdpTeamNotFound(v)
 	return s
 }
 
@@ -25602,6 +25686,8 @@ type CreateReleaseErrorResponse struct {
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
 	EvtInvalid             EvtInvalid
+	IdpIssuerTaken         IdpIssuerTaken
+	IdpNotSignIn           IdpNotSignIn
 	Internal               Internal
 	NotImplemented         NotImplemented
 	RelInvalid             RelInvalid
@@ -25624,6 +25710,8 @@ const (
 	AuthScopeInsufficientCreateReleaseErrorResponse  CreateReleaseErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateReleaseErrorResponse       CreateReleaseErrorResponseType = "auth.unauthorized"
 	EvtInvalidCreateReleaseErrorResponse             CreateReleaseErrorResponseType = "evt.invalid"
+	IdpIssuerTakenCreateReleaseErrorResponse         CreateReleaseErrorResponseType = "idp.issuer_taken"
+	IdpNotSignInCreateReleaseErrorResponse           CreateReleaseErrorResponseType = "idp.not_sign_in"
 	InternalCreateReleaseErrorResponse               CreateReleaseErrorResponseType = "internal"
 	NotImplementedCreateReleaseErrorResponse         CreateReleaseErrorResponseType = "not_implemented"
 	RelInvalidCreateReleaseErrorResponse             CreateReleaseErrorResponseType = "rel.invalid"
@@ -25655,6 +25743,16 @@ func (s CreateReleaseErrorResponse) IsAuthUnauthorized() bool {
 // IsEvtInvalid reports whether CreateReleaseErrorResponse is EvtInvalid.
 func (s CreateReleaseErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateReleaseErrorResponse
+}
+
+// IsIdpIssuerTaken reports whether CreateReleaseErrorResponse is IdpIssuerTaken.
+func (s CreateReleaseErrorResponse) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenCreateReleaseErrorResponse
+}
+
+// IsIdpNotSignIn reports whether CreateReleaseErrorResponse is IdpNotSignIn.
+func (s CreateReleaseErrorResponse) IsIdpNotSignIn() bool {
+	return s.Type == IdpNotSignInCreateReleaseErrorResponse
 }
 
 // IsInternal reports whether CreateReleaseErrorResponse is Internal.
@@ -25793,6 +25891,48 @@ func (s CreateReleaseErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidCreateReleaseErrorResponse(v EvtInvalid) CreateReleaseErrorResponse {
 	var s CreateReleaseErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets CreateReleaseErrorResponse to IdpIssuerTaken.
+func (s *CreateReleaseErrorResponse) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenCreateReleaseErrorResponse
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if CreateReleaseErrorResponse is IdpIssuerTaken.
+func (s CreateReleaseErrorResponse) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenCreateReleaseErrorResponse returns new CreateReleaseErrorResponse from IdpIssuerTaken.
+func NewIdpIssuerTakenCreateReleaseErrorResponse(v IdpIssuerTaken) CreateReleaseErrorResponse {
+	var s CreateReleaseErrorResponse
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIdpNotSignIn sets CreateReleaseErrorResponse to IdpNotSignIn.
+func (s *CreateReleaseErrorResponse) SetIdpNotSignIn(v IdpNotSignIn) {
+	s.Type = IdpNotSignInCreateReleaseErrorResponse
+	s.IdpNotSignIn = v
+}
+
+// GetIdpNotSignIn returns IdpNotSignIn and true boolean if CreateReleaseErrorResponse is IdpNotSignIn.
+func (s CreateReleaseErrorResponse) GetIdpNotSignIn() (v IdpNotSignIn, ok bool) {
+	if !s.IsIdpNotSignIn() {
+		return v, false
+	}
+	return s.IdpNotSignIn, true
+}
+
+// NewIdpNotSignInCreateReleaseErrorResponse returns new CreateReleaseErrorResponse from IdpNotSignIn.
+func NewIdpNotSignInCreateReleaseErrorResponse(v IdpNotSignIn) CreateReleaseErrorResponse {
+	var s CreateReleaseErrorResponse
+	s.SetIdpNotSignIn(v)
 	return s
 }
 
@@ -52588,6 +52728,18 @@ type IdpConnection struct {
 	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
 	// `idp.endpoints_partial`; set all of them or none.
 	Oidc OptIdpConnectionOidc `json:"oidc"`
+	// The issuer whose identity assertions are trusted: signed JWTs that name a person, which the person's
+	// client sends to the token endpoint with the JWT bearer grant (RFC 7523) in place of a sign-in. The
+	// person is found by the assertion's `email` among the members of the teams in `teams`; nobody is
+	// created. The connection takes none of `oidc`, `subject_claim`, `claim_mapping`, `verified_claims`
+	// and `provisioning`: one that sets any is rejected with `idp.field_not_for_protocol`.
+	IdentityAssertion OptIdpConnectionIdentityAssertion `json:"identity_assertion"`
+	// The teams of the project the connection maps its people into. An identity assertion signs in a
+	// person who is an active member of one of these teams, and nobody else; an assertion that names a
+	// tenant (`aud_tenant`) must name one of these team ids, and then signs in that team's members only.
+	// Only an `identity_assertion` connection takes it: on any other it is rejected with
+	// `idp.field_not_for_protocol`.
+	Teams []IdpConnectionTeamsItem `json:"teams"`
 }
 
 // GetSchema returns the value of Schema.
@@ -52640,6 +52792,16 @@ func (s *IdpConnection) GetOidc() OptIdpConnectionOidc {
 	return s.Oidc
 }
 
+// GetIdentityAssertion returns the value of IdentityAssertion.
+func (s *IdpConnection) GetIdentityAssertion() OptIdpConnectionIdentityAssertion {
+	return s.IdentityAssertion
+}
+
+// GetTeams returns the value of Teams.
+func (s *IdpConnection) GetTeams() []IdpConnectionTeamsItem {
+	return s.Teams
+}
+
 // SetSchema sets the value of Schema.
 func (s *IdpConnection) SetSchema(val OptString) {
 	s.Schema = val
@@ -52690,6 +52852,16 @@ func (s *IdpConnection) SetOidc(val OptIdpConnectionOidc) {
 	s.Oidc = val
 }
 
+// SetIdentityAssertion sets the value of IdentityAssertion.
+func (s *IdpConnection) SetIdentityAssertion(val OptIdpConnectionIdentityAssertion) {
+	s.IdentityAssertion = val
+}
+
+// SetTeams sets the value of Teams.
+func (s *IdpConnection) SetTeams(val []IdpConnectionTeamsItem) {
+	s.Teams = val
+}
+
 // Maps user schema property names (keys) to provider claim names (values). A value is an exact
 // top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
 // are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
@@ -52703,6 +52875,27 @@ func (s *IdpConnectionClaimMapping) init() IdpConnectionClaimMapping {
 		*s = m
 	}
 	return m
+}
+
+// The issuer whose identity assertions are trusted: signed JWTs that name a person, which the person's
+// client sends to the token endpoint with the JWT bearer grant (RFC 7523) in place of a sign-in. The
+// person is found by the assertion's `email` among the members of the teams in `teams`; nobody is
+// created. The connection takes none of `oidc`, `subject_claim`, `claim_mapping`, `verified_claims`
+// and `provisioning`: one that sets any is rejected with `idp.field_not_for_protocol`.
+type IdpConnectionIdentityAssertion struct {
+	// The issuer's URL, spelled exactly as its assertions spell `iss`. Its signing keys are read from its
+	// `.well-known/openid-configuration` document. Fixed for the life of the connection.
+	Issuer string `json:"issuer"`
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *IdpConnectionIdentityAssertion) GetIssuer() string {
+	return s.Issuer
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *IdpConnectionIdentityAssertion) SetIssuer(val string) {
+	s.Issuer = val
 }
 
 // OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
@@ -52992,6 +53185,22 @@ func (s *IdpConnectionProvisioningCreation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type IdpConnectionTeamsItem struct {
+	// The id of a team of the project. A connection that names a team the project does not have, or one
+	// that is not active, is rejected with `idp.team_not_found`.
+	Team string `json:"team"`
+}
+
+// GetTeam returns the value of Team.
+func (s *IdpConnectionTeamsItem) GetTeam() string {
+	return s.Team
+}
+
+// SetTeam sets the value of Team.
+func (s *IdpConnectionTeamsItem) SetTeam(val string) {
+	s.Team = val
 }
 
 // Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
@@ -53720,6 +53929,59 @@ func (s *IdpFieldImmutableDetails) init() IdpFieldImmutableDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type IdpFieldNotForProtocol struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpFieldNotForProtocolDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpFieldNotForProtocol) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpFieldNotForProtocol) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpFieldNotForProtocol) GetDetails() OptIdpFieldNotForProtocolDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpFieldNotForProtocol) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpFieldNotForProtocol) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpFieldNotForProtocol) SetDetails(val OptIdpFieldNotForProtocolDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpFieldNotForProtocolDetails map[string]jx.Raw
+
+func (s *IdpFieldNotForProtocolDetails) init() IdpFieldNotForProtocolDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The field to filter or sort identity providers by, one of:
 //
 //   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
@@ -54284,6 +54546,59 @@ func (s *IdpIdentityLinkCreatedPayload) SetUserID(val string) {
 
 // Merged schema.
 // Ref: #
+type IdpIssuerTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpIssuerTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpIssuerTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpIssuerTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpIssuerTaken) GetDetails() OptIdpIssuerTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpIssuerTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpIssuerTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpIssuerTaken) SetDetails(val OptIdpIssuerTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpIssuerTakenDetails map[string]jx.Raw
+
+func (s *IdpIssuerTakenDetails) init() IdpIssuerTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type IdpNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -54327,6 +54642,59 @@ func (s *IdpNotFound) SetDetails(val OptIdpNotFoundDetails) {
 type IdpNotFoundDetails map[string]jx.Raw
 
 func (s *IdpNotFoundDetails) init() IdpNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IdpNotSignIn struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpNotSignInDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpNotSignIn) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpNotSignIn) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpNotSignIn) GetDetails() OptIdpNotSignInDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpNotSignIn) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpNotSignIn) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpNotSignIn) SetDetails(val OptIdpNotSignInDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpNotSignInDetails map[string]jx.Raw
+
+func (s *IdpNotSignInDetails) init() IdpNotSignInDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -54453,18 +54821,23 @@ func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
 	return m
 }
 
-// The protocol used by the identity provider. OIDC is the only protocol.
+// What the connection does, which names the block it requires. `oidc` signs users in at the identity
+// provider. `identity_assertion` trusts the identity assertions an issuer signs for a person, which a
+// client trades at the token endpoint for an access token in place of a sign-in; it is available on
+// the platform project only.
 // Ref: #
 type IdpProtocol string
 
 const (
-	IdpProtocolOidc IdpProtocol = "oidc"
+	IdpProtocolOidc              IdpProtocol = "oidc"
+	IdpProtocolIdentityAssertion IdpProtocol = "identity_assertion"
 )
 
 // AllValues returns all IdpProtocol values.
 func (IdpProtocol) AllValues() []IdpProtocol {
 	return []IdpProtocol{
 		IdpProtocolOidc,
+		IdpProtocolIdentityAssertion,
 	}
 }
 
@@ -54472,6 +54845,8 @@ func (IdpProtocol) AllValues() []IdpProtocol {
 func (s IdpProtocol) MarshalText() ([]byte, error) {
 	switch s {
 	case IdpProtocolOidc:
+		return []byte(s), nil
+	case IdpProtocolIdentityAssertion:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54483,6 +54858,9 @@ func (s *IdpProtocol) UnmarshalText(data []byte) error {
 	switch IdpProtocol(data) {
 	case IdpProtocolOidc:
 		*s = IdpProtocolOidc
+		return nil
+	case IdpProtocolIdentityAssertion:
+		*s = IdpProtocolIdentityAssertion
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54534,6 +54912,59 @@ func (s *IdpProtocolBlockMissing) SetDetails(val OptIdpProtocolBlockMissingDetai
 type IdpProtocolBlockMissingDetails map[string]jx.Raw
 
 func (s *IdpProtocolBlockMissingDetails) init() IdpProtocolBlockMissingDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IdpProtocolUnavailable struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpProtocolUnavailableDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpProtocolUnavailable) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpProtocolUnavailable) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpProtocolUnavailable) GetDetails() OptIdpProtocolUnavailableDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpProtocolUnavailable) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpProtocolUnavailable) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpProtocolUnavailable) SetDetails(val OptIdpProtocolUnavailableDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpProtocolUnavailableDetails map[string]jx.Raw
+
+func (s *IdpProtocolUnavailableDetails) init() IdpProtocolUnavailableDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -54726,6 +55157,112 @@ func (s *IdpScopesMissingOpenid) SetDetails(val OptIdpScopesMissingOpenidDetails
 type IdpScopesMissingOpenidDetails map[string]jx.Raw
 
 func (s *IdpScopesMissingOpenidDetails) init() IdpScopesMissingOpenidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IdpTeamNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpTeamNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpTeamNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpTeamNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpTeamNotFound) GetDetails() OptIdpTeamNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpTeamNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpTeamNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpTeamNotFound) SetDetails(val OptIdpTeamNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpTeamNotFoundDetails map[string]jx.Raw
+
+func (s *IdpTeamNotFoundDetails) init() IdpTeamNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IdpTeamsInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpTeamsInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpTeamsInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpTeamsInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpTeamsInvalid) GetDetails() OptIdpTeamsInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpTeamsInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpTeamsInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpTeamsInvalid) SetDetails(val OptIdpTeamsInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpTeamsInvalidDetails map[string]jx.Raw
+
+func (s *IdpTeamsInvalidDetails) init() IdpTeamsInvalidDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -76549,6 +77086,52 @@ func (o OptIdpConnectionClaimMapping) Or(d IdpConnectionClaimMapping) IdpConnect
 	return d
 }
 
+// NewOptIdpConnectionIdentityAssertion returns new OptIdpConnectionIdentityAssertion with value set to v.
+func NewOptIdpConnectionIdentityAssertion(v IdpConnectionIdentityAssertion) OptIdpConnectionIdentityAssertion {
+	return OptIdpConnectionIdentityAssertion{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpConnectionIdentityAssertion is optional IdpConnectionIdentityAssertion.
+type OptIdpConnectionIdentityAssertion struct {
+	Value IdpConnectionIdentityAssertion
+	Set   bool
+}
+
+// IsSet returns true if OptIdpConnectionIdentityAssertion was set.
+func (o OptIdpConnectionIdentityAssertion) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpConnectionIdentityAssertion) Reset() {
+	var v IdpConnectionIdentityAssertion
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpConnectionIdentityAssertion) SetTo(v IdpConnectionIdentityAssertion) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpConnectionIdentityAssertion) Get() (v IdpConnectionIdentityAssertion, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpConnectionIdentityAssertion) Or(d IdpConnectionIdentityAssertion) IdpConnectionIdentityAssertion {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpConnectionOidc returns new OptIdpConnectionOidc with value set to v.
 func NewOptIdpConnectionOidc(v IdpConnectionOidc) OptIdpConnectionOidc {
 	return OptIdpConnectionOidc{
@@ -77009,6 +77592,52 @@ func (o OptIdpFieldImmutableDetails) Or(d IdpFieldImmutableDetails) IdpFieldImmu
 	return d
 }
 
+// NewOptIdpFieldNotForProtocolDetails returns new OptIdpFieldNotForProtocolDetails with value set to v.
+func NewOptIdpFieldNotForProtocolDetails(v IdpFieldNotForProtocolDetails) OptIdpFieldNotForProtocolDetails {
+	return OptIdpFieldNotForProtocolDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpFieldNotForProtocolDetails is optional IdpFieldNotForProtocolDetails.
+type OptIdpFieldNotForProtocolDetails struct {
+	Value IdpFieldNotForProtocolDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpFieldNotForProtocolDetails was set.
+func (o OptIdpFieldNotForProtocolDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpFieldNotForProtocolDetails) Reset() {
+	var v IdpFieldNotForProtocolDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpFieldNotForProtocolDetails) SetTo(v IdpFieldNotForProtocolDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpFieldNotForProtocolDetails) Get() (v IdpFieldNotForProtocolDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpFieldNotForProtocolDetails) Or(d IdpFieldNotForProtocolDetails) IdpFieldNotForProtocolDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpIdentityLinkCreatedEventDelegationType returns new OptIdpIdentityLinkCreatedEventDelegationType with value set to v.
 func NewOptIdpIdentityLinkCreatedEventDelegationType(v IdpIdentityLinkCreatedEventDelegationType) OptIdpIdentityLinkCreatedEventDelegationType {
 	return OptIdpIdentityLinkCreatedEventDelegationType{
@@ -77055,6 +77684,52 @@ func (o OptIdpIdentityLinkCreatedEventDelegationType) Or(d IdpIdentityLinkCreate
 	return d
 }
 
+// NewOptIdpIssuerTakenDetails returns new OptIdpIssuerTakenDetails with value set to v.
+func NewOptIdpIssuerTakenDetails(v IdpIssuerTakenDetails) OptIdpIssuerTakenDetails {
+	return OptIdpIssuerTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpIssuerTakenDetails is optional IdpIssuerTakenDetails.
+type OptIdpIssuerTakenDetails struct {
+	Value IdpIssuerTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpIssuerTakenDetails was set.
+func (o OptIdpIssuerTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpIssuerTakenDetails) Reset() {
+	var v IdpIssuerTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpIssuerTakenDetails) SetTo(v IdpIssuerTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpIssuerTakenDetails) Get() (v IdpIssuerTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpIssuerTakenDetails) Or(d IdpIssuerTakenDetails) IdpIssuerTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpNotFoundDetails returns new OptIdpNotFoundDetails with value set to v.
 func NewOptIdpNotFoundDetails(v IdpNotFoundDetails) OptIdpNotFoundDetails {
 	return OptIdpNotFoundDetails{
@@ -77095,6 +77770,52 @@ func (o OptIdpNotFoundDetails) Get() (v IdpNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpNotFoundDetails) Or(d IdpNotFoundDetails) IdpNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIdpNotSignInDetails returns new OptIdpNotSignInDetails with value set to v.
+func NewOptIdpNotSignInDetails(v IdpNotSignInDetails) OptIdpNotSignInDetails {
+	return OptIdpNotSignInDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpNotSignInDetails is optional IdpNotSignInDetails.
+type OptIdpNotSignInDetails struct {
+	Value IdpNotSignInDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpNotSignInDetails was set.
+func (o OptIdpNotSignInDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpNotSignInDetails) Reset() {
+	var v IdpNotSignInDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpNotSignInDetails) SetTo(v IdpNotSignInDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpNotSignInDetails) Get() (v IdpNotSignInDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpNotSignInDetails) Or(d IdpNotSignInDetails) IdpNotSignInDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -77193,6 +77914,52 @@ func (o OptIdpProtocolBlockMissingDetails) Or(d IdpProtocolBlockMissingDetails) 
 	return d
 }
 
+// NewOptIdpProtocolUnavailableDetails returns new OptIdpProtocolUnavailableDetails with value set to v.
+func NewOptIdpProtocolUnavailableDetails(v IdpProtocolUnavailableDetails) OptIdpProtocolUnavailableDetails {
+	return OptIdpProtocolUnavailableDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpProtocolUnavailableDetails is optional IdpProtocolUnavailableDetails.
+type OptIdpProtocolUnavailableDetails struct {
+	Value IdpProtocolUnavailableDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpProtocolUnavailableDetails was set.
+func (o OptIdpProtocolUnavailableDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpProtocolUnavailableDetails) Reset() {
+	var v IdpProtocolUnavailableDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpProtocolUnavailableDetails) SetTo(v IdpProtocolUnavailableDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpProtocolUnavailableDetails) Get() (v IdpProtocolUnavailableDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpProtocolUnavailableDetails) Or(d IdpProtocolUnavailableDetails) IdpProtocolUnavailableDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpRevisionConflictDetails returns new OptIdpRevisionConflictDetails with value set to v.
 func NewOptIdpRevisionConflictDetails(v IdpRevisionConflictDetails) OptIdpRevisionConflictDetails {
 	return OptIdpRevisionConflictDetails{
@@ -77279,6 +78046,98 @@ func (o OptIdpScopesMissingOpenidDetails) Get() (v IdpScopesMissingOpenidDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpScopesMissingOpenidDetails) Or(d IdpScopesMissingOpenidDetails) IdpScopesMissingOpenidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIdpTeamNotFoundDetails returns new OptIdpTeamNotFoundDetails with value set to v.
+func NewOptIdpTeamNotFoundDetails(v IdpTeamNotFoundDetails) OptIdpTeamNotFoundDetails {
+	return OptIdpTeamNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpTeamNotFoundDetails is optional IdpTeamNotFoundDetails.
+type OptIdpTeamNotFoundDetails struct {
+	Value IdpTeamNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpTeamNotFoundDetails was set.
+func (o OptIdpTeamNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpTeamNotFoundDetails) Reset() {
+	var v IdpTeamNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpTeamNotFoundDetails) SetTo(v IdpTeamNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpTeamNotFoundDetails) Get() (v IdpTeamNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpTeamNotFoundDetails) Or(d IdpTeamNotFoundDetails) IdpTeamNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIdpTeamsInvalidDetails returns new OptIdpTeamsInvalidDetails with value set to v.
+func NewOptIdpTeamsInvalidDetails(v IdpTeamsInvalidDetails) OptIdpTeamsInvalidDetails {
+	return OptIdpTeamsInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpTeamsInvalidDetails is optional IdpTeamsInvalidDetails.
+type OptIdpTeamsInvalidDetails struct {
+	Value IdpTeamsInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpTeamsInvalidDetails was set.
+func (o OptIdpTeamsInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpTeamsInvalidDetails) Reset() {
+	var v IdpTeamsInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpTeamsInvalidDetails) SetTo(v IdpTeamsInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpTeamsInvalidDetails) Get() (v IdpTeamsInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpTeamsInvalidDetails) Or(d IdpTeamsInvalidDetails) IdpTeamsInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -101427,19 +102286,23 @@ func (*PublishIdpCreated) publishIdpRes() {}
 // PublishIdpErrorResponse represents sum type.
 type PublishIdpErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  PublishIdpErrorResponseType
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EvtInvalid            EvtInvalid
-	IdpFieldImmutable     IdpFieldImmutable
-	IdpNotFound           IdpNotFound
-	IdpPermissionDenied   IdpPermissionDenied
-	IdpRevisionConflict   IdpRevisionConflict
-	IdpEndpointsPartial   IdpEndpointsPartial
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                   PublishIdpErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	EvtInvalid             EvtInvalid
+	IdpFieldImmutable      IdpFieldImmutable
+	IdpNotFound            IdpNotFound
+	IdpPermissionDenied    IdpPermissionDenied
+	IdpRevisionConflict    IdpRevisionConflict
+	IdpEndpointsPartial    IdpEndpointsPartial
+	IdpFieldNotForProtocol IdpFieldNotForProtocol
+	IdpProtocolUnavailable IdpProtocolUnavailable
+	IdpTeamNotFound        IdpTeamNotFound
+	IdpTeamsInvalid        IdpTeamsInvalid
+	Internal               Internal
+	NotImplemented         NotImplemented
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
 }
 
 // PublishIdpErrorResponseType is oneOf type of PublishIdpErrorResponse.
@@ -101447,18 +102310,22 @@ type PublishIdpErrorResponseType string
 
 // Possible values for PublishIdpErrorResponseType.
 const (
-	AuthScopeInsufficientPublishIdpErrorResponse PublishIdpErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedPublishIdpErrorResponse      PublishIdpErrorResponseType = "auth.unauthorized"
-	EvtInvalidPublishIdpErrorResponse            PublishIdpErrorResponseType = "evt.invalid"
-	IdpFieldImmutablePublishIdpErrorResponse     PublishIdpErrorResponseType = "idp.field_immutable"
-	IdpNotFoundPublishIdpErrorResponse           PublishIdpErrorResponseType = "idp.not_found"
-	IdpPermissionDeniedPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.permission_denied"
-	IdpRevisionConflictPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.revision_conflict"
-	IdpEndpointsPartialPublishIdpErrorResponse   PublishIdpErrorResponseType = "idp.endpoints_partial"
-	InternalPublishIdpErrorResponse              PublishIdpErrorResponseType = "internal"
-	NotImplementedPublishIdpErrorResponse        PublishIdpErrorResponseType = "not_implemented"
-	ReqInvalidPublishIdpErrorResponse            PublishIdpErrorResponseType = "req.invalid"
-	UnavailablePublishIdpErrorResponse           PublishIdpErrorResponseType = "unavailable"
+	AuthScopeInsufficientPublishIdpErrorResponse  PublishIdpErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishIdpErrorResponse       PublishIdpErrorResponseType = "auth.unauthorized"
+	EvtInvalidPublishIdpErrorResponse             PublishIdpErrorResponseType = "evt.invalid"
+	IdpFieldImmutablePublishIdpErrorResponse      PublishIdpErrorResponseType = "idp.field_immutable"
+	IdpNotFoundPublishIdpErrorResponse            PublishIdpErrorResponseType = "idp.not_found"
+	IdpPermissionDeniedPublishIdpErrorResponse    PublishIdpErrorResponseType = "idp.permission_denied"
+	IdpRevisionConflictPublishIdpErrorResponse    PublishIdpErrorResponseType = "idp.revision_conflict"
+	IdpEndpointsPartialPublishIdpErrorResponse    PublishIdpErrorResponseType = "idp.endpoints_partial"
+	IdpFieldNotForProtocolPublishIdpErrorResponse PublishIdpErrorResponseType = "idp.field_not_for_protocol"
+	IdpProtocolUnavailablePublishIdpErrorResponse PublishIdpErrorResponseType = "idp.protocol_unavailable"
+	IdpTeamNotFoundPublishIdpErrorResponse        PublishIdpErrorResponseType = "idp.team_not_found"
+	IdpTeamsInvalidPublishIdpErrorResponse        PublishIdpErrorResponseType = "idp.teams_invalid"
+	InternalPublishIdpErrorResponse               PublishIdpErrorResponseType = "internal"
+	NotImplementedPublishIdpErrorResponse         PublishIdpErrorResponseType = "not_implemented"
+	ReqInvalidPublishIdpErrorResponse             PublishIdpErrorResponseType = "req.invalid"
+	UnavailablePublishIdpErrorResponse            PublishIdpErrorResponseType = "unavailable"
 )
 
 // IsAuthScopeInsufficient reports whether PublishIdpErrorResponse is AuthScopeInsufficient.
@@ -101499,6 +102366,26 @@ func (s PublishIdpErrorResponse) IsIdpRevisionConflict() bool {
 // IsIdpEndpointsPartial reports whether PublishIdpErrorResponse is IdpEndpointsPartial.
 func (s PublishIdpErrorResponse) IsIdpEndpointsPartial() bool {
 	return s.Type == IdpEndpointsPartialPublishIdpErrorResponse
+}
+
+// IsIdpFieldNotForProtocol reports whether PublishIdpErrorResponse is IdpFieldNotForProtocol.
+func (s PublishIdpErrorResponse) IsIdpFieldNotForProtocol() bool {
+	return s.Type == IdpFieldNotForProtocolPublishIdpErrorResponse
+}
+
+// IsIdpProtocolUnavailable reports whether PublishIdpErrorResponse is IdpProtocolUnavailable.
+func (s PublishIdpErrorResponse) IsIdpProtocolUnavailable() bool {
+	return s.Type == IdpProtocolUnavailablePublishIdpErrorResponse
+}
+
+// IsIdpTeamNotFound reports whether PublishIdpErrorResponse is IdpTeamNotFound.
+func (s PublishIdpErrorResponse) IsIdpTeamNotFound() bool {
+	return s.Type == IdpTeamNotFoundPublishIdpErrorResponse
+}
+
+// IsIdpTeamsInvalid reports whether PublishIdpErrorResponse is IdpTeamsInvalid.
+func (s PublishIdpErrorResponse) IsIdpTeamsInvalid() bool {
+	return s.Type == IdpTeamsInvalidPublishIdpErrorResponse
 }
 
 // IsInternal reports whether PublishIdpErrorResponse is Internal.
@@ -101684,6 +102571,90 @@ func (s PublishIdpErrorResponse) GetIdpEndpointsPartial() (v IdpEndpointsPartial
 func NewIdpEndpointsPartialPublishIdpErrorResponse(v IdpEndpointsPartial) PublishIdpErrorResponse {
 	var s PublishIdpErrorResponse
 	s.SetIdpEndpointsPartial(v)
+	return s
+}
+
+// SetIdpFieldNotForProtocol sets PublishIdpErrorResponse to IdpFieldNotForProtocol.
+func (s *PublishIdpErrorResponse) SetIdpFieldNotForProtocol(v IdpFieldNotForProtocol) {
+	s.Type = IdpFieldNotForProtocolPublishIdpErrorResponse
+	s.IdpFieldNotForProtocol = v
+}
+
+// GetIdpFieldNotForProtocol returns IdpFieldNotForProtocol and true boolean if PublishIdpErrorResponse is IdpFieldNotForProtocol.
+func (s PublishIdpErrorResponse) GetIdpFieldNotForProtocol() (v IdpFieldNotForProtocol, ok bool) {
+	if !s.IsIdpFieldNotForProtocol() {
+		return v, false
+	}
+	return s.IdpFieldNotForProtocol, true
+}
+
+// NewIdpFieldNotForProtocolPublishIdpErrorResponse returns new PublishIdpErrorResponse from IdpFieldNotForProtocol.
+func NewIdpFieldNotForProtocolPublishIdpErrorResponse(v IdpFieldNotForProtocol) PublishIdpErrorResponse {
+	var s PublishIdpErrorResponse
+	s.SetIdpFieldNotForProtocol(v)
+	return s
+}
+
+// SetIdpProtocolUnavailable sets PublishIdpErrorResponse to IdpProtocolUnavailable.
+func (s *PublishIdpErrorResponse) SetIdpProtocolUnavailable(v IdpProtocolUnavailable) {
+	s.Type = IdpProtocolUnavailablePublishIdpErrorResponse
+	s.IdpProtocolUnavailable = v
+}
+
+// GetIdpProtocolUnavailable returns IdpProtocolUnavailable and true boolean if PublishIdpErrorResponse is IdpProtocolUnavailable.
+func (s PublishIdpErrorResponse) GetIdpProtocolUnavailable() (v IdpProtocolUnavailable, ok bool) {
+	if !s.IsIdpProtocolUnavailable() {
+		return v, false
+	}
+	return s.IdpProtocolUnavailable, true
+}
+
+// NewIdpProtocolUnavailablePublishIdpErrorResponse returns new PublishIdpErrorResponse from IdpProtocolUnavailable.
+func NewIdpProtocolUnavailablePublishIdpErrorResponse(v IdpProtocolUnavailable) PublishIdpErrorResponse {
+	var s PublishIdpErrorResponse
+	s.SetIdpProtocolUnavailable(v)
+	return s
+}
+
+// SetIdpTeamNotFound sets PublishIdpErrorResponse to IdpTeamNotFound.
+func (s *PublishIdpErrorResponse) SetIdpTeamNotFound(v IdpTeamNotFound) {
+	s.Type = IdpTeamNotFoundPublishIdpErrorResponse
+	s.IdpTeamNotFound = v
+}
+
+// GetIdpTeamNotFound returns IdpTeamNotFound and true boolean if PublishIdpErrorResponse is IdpTeamNotFound.
+func (s PublishIdpErrorResponse) GetIdpTeamNotFound() (v IdpTeamNotFound, ok bool) {
+	if !s.IsIdpTeamNotFound() {
+		return v, false
+	}
+	return s.IdpTeamNotFound, true
+}
+
+// NewIdpTeamNotFoundPublishIdpErrorResponse returns new PublishIdpErrorResponse from IdpTeamNotFound.
+func NewIdpTeamNotFoundPublishIdpErrorResponse(v IdpTeamNotFound) PublishIdpErrorResponse {
+	var s PublishIdpErrorResponse
+	s.SetIdpTeamNotFound(v)
+	return s
+}
+
+// SetIdpTeamsInvalid sets PublishIdpErrorResponse to IdpTeamsInvalid.
+func (s *PublishIdpErrorResponse) SetIdpTeamsInvalid(v IdpTeamsInvalid) {
+	s.Type = IdpTeamsInvalidPublishIdpErrorResponse
+	s.IdpTeamsInvalid = v
+}
+
+// GetIdpTeamsInvalid returns IdpTeamsInvalid and true boolean if PublishIdpErrorResponse is IdpTeamsInvalid.
+func (s PublishIdpErrorResponse) GetIdpTeamsInvalid() (v IdpTeamsInvalid, ok bool) {
+	if !s.IsIdpTeamsInvalid() {
+		return v, false
+	}
+	return s.IdpTeamsInvalid, true
+}
+
+// NewIdpTeamsInvalidPublishIdpErrorResponse returns new PublishIdpErrorResponse from IdpTeamsInvalid.
+func NewIdpTeamsInvalidPublishIdpErrorResponse(v IdpTeamsInvalid) PublishIdpErrorResponse {
+	var s PublishIdpErrorResponse
+	s.SetIdpTeamsInvalid(v)
 	return s
 }
 

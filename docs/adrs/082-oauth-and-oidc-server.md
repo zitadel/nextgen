@@ -111,6 +111,12 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
+>
+> **Amended 2026-12-04, Proposed** (§10, §11):
+> [the platform issuer accepts identity assertions](#amendment-2026-12-04-identity-assertions-at-the-platform-issuer)
+> of the issuers the server's configuration trusts, through the JWT bearer
+> grant: MCP's enterprise-managed authorization, for staff first. The token
+> reads only, lasts 30 minutes and comes with no refresh token.
 
 ## TL;DR
 
@@ -1226,3 +1232,162 @@ should end grants obtained with it, as Microsoft does, which needs the grant
 to record how its session authenticated; and whether a password set by an
 administrator keeps ending grants in every project, which waits for the
 same policy work as the consent's lifetime.
+
+## Amendment 2026-12-04: identity assertions at the platform issuer
+
+**Status:** Proposed.
+
+An MCP client of an organization that manages its people's sign-in can
+connect them without a browser: the organization's identity provider signs
+an identity assertion for the person, and the client trades it at our
+token endpoint for an access token. This is MCP's enterprise-managed
+authorization, and Claude calls it auto-connect. The trade is the JWT
+bearer grant ([RFC 7523 §2.1](https://www.rfc-editor.org/rfc/rfc7523#section-2.1))
+with an identity assertion JWT authorization grant (ID-JAG) as the
+assertion. The platform project's issuer now accepts it, for issuers a
+connection of the platform project trusts. It is for Zitadel staff on our
+own deployment first: the connection is a resource like any other, but only
+the server's seeding writes it, and there is no CLI command, Console screen
+or policy for it.
+
+**What is accepted.** A `POST` to the platform issuer's token endpoint with
+`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`, `assertion`,
+`client_id`, and optionally `scope` and `resource`. The client is public
+and is identified by its client ID metadata document (§9), which is
+fetched only after the assertion's signature is checked. The answer is a
+token response with `expires_in` and no refresh token. Every other issuer,
+and the platform's when its release pins no such connection, answers
+`unsupported_grant_type` as before, and the grant is listed in the
+platform issuer's metadata only when its release pins one.
+
+**Trust is a connection.** An issuer is trusted by an IdP connection whose
+`protocol` is `identity_assertion`: its `identity_assertion.issuer` is the
+issuer's whole https URL, and its `teams` are the teams of the project the
+connection maps the issuer's people into
+([Where a connection's people land](../design/api/identity-model.md#where-a-connections-people-land)).
+It is revisioned and pinned by a release like every connection, so the
+trust that holds is the one the live release pins: the token endpoint
+reads it from there on every request, and a deployment or a rollback
+changes it at once. The rules a write is held to:
+
+- The connection takes none of the fields a sign-in connection has
+  (`oidc`, `subject_claim`, `claim_mapping`, `verified_claims`,
+  `provisioning`), and a sign-in connection takes no `teams`
+  (`idp.field_not_for_protocol`).
+- Each team is an active team of the connection's project
+  (`idp.team_not_found`), named once (`idp.teams_invalid`).
+- The issuer is fixed for the life of the connection (`idp.field_immutable`),
+  and a release pins at most one connection per issuer
+  (`idp.issuer_taken`).
+- No user schema or flow step may offer it as a sign-in provider
+  (`idp.not_sign_in`).
+- Only the platform project takes one (`idp.protocol_unavailable`): the
+  token is for an API, and only the platform project's issuer has one
+  (§5).
+
+**The server's setting writes it.** On the platform project a person's
+connection write is the operator's ([ADR 094 §5](094-project-permission-model.md)),
+so the operator names the issuers in `oauth.trusted_assertion_issuers`
+(`NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS`), entries of the form
+`<issuer URL>=<team ID>`. The seeding that deploys the platform project
+builds one connection per issuer, with every team the setting lists for
+it, into the platform release. The setting is checked when the server
+starts; empty, the default, deploys none. A team that is gone or not
+active cannot be mapped, and must not keep the platform project from being
+deployed: the seeding logs the refusal and deploys without the
+connections, so no assertion is accepted until the setting is corrected.
+
+**The checks, in order.** Every failure is `invalid_grant`, except where
+noted.
+
+1. `iss` is exactly the issuer of a connection the live release pins,
+   compared as a whole string, before anything is fetched. When the
+   assertion carries `aud_tenant`, it must be the ID of one of the
+   connection's teams, and then only that team counts.
+2. The keys come from the issuer's discovery document,
+   `<iss>/.well-known/openid-configuration`, which must name `iss` as its
+   `issuer`; only its `issuer` and `jwks_uri` are read. The key is chosen
+   by `kid` from that key set. A key or URL in the JWT header is never
+   used. An issuer that does not answer gives `temporarily_unavailable`.
+3. The signature is ES256 or RS256, checked by go-jose; nothing else is
+   read, not `none` and no HMAC.
+4. The header's `typ` is exactly `oauth-id-jag+jwt`.
+5. `aud` is this issuer and nothing else.
+6. The `client_id` claim is the request's `client_id`.
+7. `sub` is present, and so is `email`.
+8. `exp` and `iat` hold with 60 seconds of clock skew, and `exp` is no
+   more than ten minutes ahead.
+9. `jti` is present and is used once per issuer: it is remembered in the
+   database until `exp` plus the skew.
+10. `resource`, when sent, is our MCP endpoint, compared without a
+    trailing slash, with the host in any case and without the default
+    port; a wrong one is `invalid_target`. The token is for that one
+    resource only, and for the MCP endpoint when none is sent.
+
+**Who is signed in.** The person is found by the assertion's `email`,
+compared whole and without regard to case, never by `sub`. They must be an
+existing, active user of the platform project and an active member of one
+of the connection's teams that is itself active. No user is created. A
+person who may not be signed in is `access_denied`, with the cause in
+`error_description`.
+
+**What the token holds.**
+
+- Only scopes that read: those the request asks for, or else those the
+  assertion names, or else every scope the resource defines; within the
+  assertion's when it names any. Never `offline_access`: the client gets
+  a new assertion instead of a refresh token. Remembered consent (amendment
+  of 2026-12-02) is not read; the organization's provider stands in for
+  the consent step.
+- The access token lasts 30 minutes, a constant that becomes a setting
+  with the policy work ([ADR 066](066-operation-policies.md)).
+- It names a grant: one row per person, client and issuer, with no
+  session. The API checks it on every call as the amendment of 2026-12-03
+  says, so deactivating the person, deleting them or revoking the client's
+  grants ends the token at its next use. The issue is recorded with the
+  token-issued event.
+
+**Why this comes before token exchange.** §10 says MCP's enterprise-managed
+authorization builds on token exchange and comes with it, and §11 puts
+token exchange first. That holds for the identity provider's side, which
+trades the person's ID token for the assertion. Our side, accepting an
+assertion for our own resource, is the JWT bearer grant alone, and needs
+none of token exchange's endpoint, token types or actor chains. So
+accepting an assertion can come first, and §10's sentence holds only for
+issuing one.
+
+**Open points.**
+
+- **The actor.** §7 and §11 say a token issued for a person on behalf of
+  another principal names it in `act`. These tokens name the client in
+  `client_id` and `aud`, as a code redemption's do, and carry no `act` or
+  `delegation_id`. Whether they should is open question 7: here the
+  organization's provider, not the person, put the client in front of
+  them.
+- **Opting out.** A person who revokes the client's grant is signed in
+  again by the next assertion. A per-person opt-out, which the next
+  assertion respects, is not built.
+- **Verified email.** The person is found by an email address the trusted
+  issuer asserts, which is safe only while the team gate holds: every
+  member of the team is someone we know. Before customers can trust an
+  issuer, the email must be verified, or the issuer limited to domains the
+  team proves it holds.
+- **The scope ceiling.** Read scopes only is a constant here; it becomes a
+  setting with the policy work.
+- **Other projects.** A customer's project cannot take the connection
+  until its issuer has an API to give a token for (§5, §11). When it can,
+  a project admin writes the connection through the API, and Claude's
+  express setup (`ema_setup_endpoint`, with the `ema_issuer:manage` scope)
+  creates it for them.
+- **Who may map into a team.** A mapping hands its issuer's people a way
+  in to a team, so the writer must hold that team: the cover rule of
+  [ADR 094 §7](094-project-permission-model.md), as for adding a member. Only the
+  operator's setting writes the connection today, so the rule is not
+  applied yet; it must be before a person can.
+- **A membership that ends.** A token is checked against its person and
+  its grant on every call, not against the team. A person removed from
+  the connection's teams keeps a token they hold until it ends, 30 minutes
+  at most, and gets no new one.
+- **Assertions an identity provider issues.** An assertion from a
+  customer's own identity provider would find the person through their
+  identity link, by `iss` and `sub`, rather than by email.

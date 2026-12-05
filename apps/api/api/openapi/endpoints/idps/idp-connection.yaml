@@ -1,7 +1,7 @@
 # Mirrors endpoints/schemas/idp-connection.json so generated clients get a
 # typed connection body. Two keywords differ from the JSON because ogen
-# cannot express them: the root `allOf` (the protocol requires its block)
-# would turn the object into an untyped field, and the `verified_claims`
+# cannot express them: the root `allOf` (a protocol requires its block, and
+# the identity assertion its teams) would turn the object into an untyped field, and the `verified_claims`
 # `anyOf` of a const and a pattern aborts generation, so it is written as a
 # boolean-or-string `oneOf`.
 # `format: uri` is left off the endpoint fields on purpose: with it ogen
@@ -174,3 +174,33 @@ properties:
         additionalProperties:
           type: string
         description: "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL."
+  identity_assertion:
+    type: object
+    additionalProperties: false
+    description: "The issuer whose identity assertions are trusted: signed JWTs that name a person, which the person's client sends to the token endpoint with the JWT bearer grant (RFC 7523) in place of a sign-in. The person is found by the assertion's `email` among the members of the teams in `teams`; nobody is created. The connection takes none of `oidc`, `subject_claim`, `claim_mapping`, `verified_claims` and `provisioning`: one that sets any is rejected with `idp.field_not_for_protocol`."
+    required:
+      - issuer
+    properties:
+      issuer:
+        type: string
+        pattern: ^https://[^\s/?#]+(/[^\s?#]*)?$
+        x-zitadel-pattern-message: "must be an https URL without a query string or fragment"
+        maxLength: 2048
+        description: "The issuer's URL, spelled exactly as its assertions spell `iss`. Its signing keys are read from its `.well-known/openid-configuration` document. Fixed for the life of the connection."
+  teams:
+    type: array
+    minItems: 1
+    maxItems: 20
+    description: "The teams of the project the connection maps its people into. An identity assertion signs in a person who is an active member of one of these teams, and nobody else; an assertion that names a tenant (`aud_tenant`) must name one of these team ids, and then signs in that team's members only. Only an `identity_assertion` connection takes it: on any other it is rejected with `idp.field_not_for_protocol`."
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - team
+      properties:
+        team:
+          type: string
+          pattern: ^team_.+$
+          x-zitadel-pattern-message: "must be a team id, which starts with team_"
+          maxLength: 128
+          description: "The id of a team of the project. A connection that names a team the project does not have, or one that is not active, is rejected with `idp.team_not_found`."
