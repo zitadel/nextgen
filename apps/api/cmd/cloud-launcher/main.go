@@ -894,15 +894,6 @@ func prepareServer(extra []string) ([]string, error) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
 				return nil, err
 			}
-			// An error line carries the stack where its error was raised,
-			// so the backend groups errors by code location and links each
-			// frame to the commit on GitHub (Datadog's Error Tracking and
-			// source code integration). Only Error lines print it: a 5xx or
-			// a panic, about 15 a day; the capture is one debug.Stack() per
-			// error (ADR 030), which a deployment's error rate affords.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
-				return nil, err
-			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
@@ -910,6 +901,18 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+		}
+	}
+	// An error line carries the stack where its error was raised, so the
+	// backend groups errors by code location and links each frame to the
+	// commit on GitHub (Datadog's Error Tracking and source code
+	// integration). On Vercel the log drain carries the lines whatever the
+	// server exports, so this holds without an exporter too. Only Error lines
+	// print it, a 5xx or a panic; the capture is one debug.Stack() per
+	// constructed error (ADR 030).
+	if deployed(r.env) {
+		if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
+			return nil, err
 		}
 	}
 	return append(args, extra...), nil

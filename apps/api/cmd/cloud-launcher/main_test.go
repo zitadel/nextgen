@@ -997,6 +997,7 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123"})
 		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
 	})
 	t.Run("a blank key exports nothing", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
