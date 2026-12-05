@@ -33,7 +33,7 @@ const CLI_EVENT = {
 function relay(mirror?: ProductAnalyticsMirror) {
   const tasks: (() => Promise<void>)[] = [];
   const fetch = vi.fn(async (input: string | URL | Request) =>
-    String(input).startsWith("https://api-eu.mixpanel.com")
+    new URL(String(input)).host === "api-eu.mixpanel.com"
       ? new Response("1", { status: 200, headers: { "content-type": "text/plain" } })
       : new Response("{}", { status: 202 }),
   );
