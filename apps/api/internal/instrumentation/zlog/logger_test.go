@@ -51,6 +51,16 @@ func TestWithStream_keepsLineKeys(t *testing.T) {
 			assert.Equal(t, "zitadel.server", got[zlog.ServiceAttributeKey])
 			assert.Equal(t, "v1", got[zlog.VersionAttributeKey])
 			assert.Equal(t, stream.String(), got[zlog.StreamAttributeKey])
+
+			var group map[string]any
+			for key, value := range got {
+				if nested, ok := value.(map[string]any); ok {
+					assert.Nil(t, group, "one group per stream")
+					assert.NotContains(t, []string{"time", "level", "msg", "source", "error", "trace_id", "span_id", "service", "version", "stream"}, key, "a stream's group takes a line key")
+					group = nested
+				}
+			}
+			assert.Equal(t, "RuntimeResolver", group["service_name"], "the stream's own fields stay nested")
 		})
 	}
 }
