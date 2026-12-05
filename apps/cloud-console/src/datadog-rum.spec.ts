@@ -1,0 +1,125 @@
+import type { RumEvent } from "@datadog/browser-rum-slim";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const sdk = vi.hoisted(() => ({ init: vi.fn(), startView: vi.fn() }));
+vi.mock("@datadog/browser-rum-slim", () => ({ datadogRum: sdk }));
+
+const ORIGIN = "https://preview.zitadel.com";
+const SETTINGS = {
+  applicationId: "app",
+  clientToken: "pub",
+  site: "datadoghq.eu",
+  env: "production",
+  version: "3d325654cd2808c07d8a6b6cfb83a70bef96134b",
+};
+
+async function load(webdriver = false) {
+  vi.resetModules();
+  vi.stubGlobal("navigator", { webdriver });
+  vi.stubGlobal("window", { location: { origin: ORIGIN } });
+  return import("./datadog-rum");
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sdk.init.mockReset();
+  sdk.startView.mockReset();
+});
+
+describe("startDatadogRum", () => {
+  it("starts once with both ids, and names each view after its route", async () => {
+    const rum = await load();
+
+    expect(rum.startDatadogRum(SETTINGS)).toBe(true);
+    expect(rum.startDatadogRum(SETTINGS)).toBe(true);
+    rum.trackRoute("/console/users/$userId");
+
+    expect(sdk.init).toHaveBeenCalledOnce();
+    expect(sdk.startView).toHaveBeenCalledWith({ name: "/console/users/$userId" });
+  });
+
+  it.each([
+    ["no application id", { ...SETTINGS, applicationId: "" }, false],
+    ["no client token", { ...SETTINGS, clientToken: "" }, false],
+    ["a script driving the browser", SETTINGS, true],
+  ])("stays off with %s, and tracks no view", async (_, settings, webdriver) => {
+    const rum = await load(webdriver);
+
+    expect(rum.startDatadogRum(settings)).toBe(false);
+    rum.trackRoute("/console/users");
+
+    expect(sdk.init).not.toHaveBeenCalled();
+    expect(sdk.startView).not.toHaveBeenCalled();
+  });
+});
+
+describe("rumConfiguration", () => {
+  it("sends through the cloud's own origin, every session, without replay or anonymous id", async () => {
+    const { rumConfiguration } = await load();
+
+    const config = rumConfiguration(SETTINGS, ORIGIN);
+
+    expect(config).toMatchObject({
+      service: "zitadel.console",
+      env: "production",
+      version: "3d325654cd28",
+      site: "datadoghq.eu",
+      sessionSampleRate: 100,
+      sessionReplaySampleRate: 0,
+      trackViewsManually: true,
+      trackAnonymousUser: false,
+      enablePrivacyForActionName: true,
+    });
+    const proxy = config.proxy as (options: { path: string; parameters: string }) => string;
+    expect(proxy({ path: "/api/v2/rum", parameters: "ddsource=browser" })).toBe(
+      `${ORIGIN}/telemetry/datadog/api/v2/rum?ddsource=browser`,
+    );
+  });
+
+  it("traces the server's calls on the same origin only", async () => {
+    const { rumConfiguration } = await load();
+    const [{ match, propagatorTypes }] = rumConfiguration(SETTINGS, ORIGIN).allowedTracingUrls as [
+      { match: (url: string) => boolean; propagatorTypes: string[] },
+    ];
+
+    expect(propagatorTypes).toEqual(["tracecontext"]);
+
+    expect(match(`${ORIGIN}/api/v1/users`)).toBe(true);
+    expect(match(`${ORIGIN}/oauth/token`)).toBe(true);
+    expect(match(`${ORIGIN}/cloud/api/account/ensure`)).toBe(false);
+    expect(match(`${ORIGIN}/telemetry/datadog/api/v2/rum`)).toBe(false);
+    expect(match("https://api.stripe.com/api/v1")).toBe(false);
+    expect(match(`${ORIGIN}.evil.example/api/x`)).toBe(false);
+  });
+});
+
+describe("withoutQueries", () => {
+  it("drops query strings and fragments from every URL an event carries", async () => {
+    const { withoutQueries } = await load();
+    const resource = {
+      type: "resource",
+      view: {
+        url: `${ORIGIN}/console/invitations/accept?token=secret#t=1`,
+        referrer: `${ORIGIN}/console/users?q=jane@example.com`,
+      },
+      resource: { url: `${ORIGIN}/api/v1/users?filter=email:jane@example.com` },
+    } as unknown as RumEvent;
+    const error = {
+      type: "error",
+      view: { url: `${ORIGIN}/console/users/u1` },
+      error: { resource: { url: `${ORIGIN}/api/v1/users/u1?x=1` } },
+    } as unknown as RumEvent;
+
+    withoutQueries(resource);
+    withoutQueries(error);
+
+    expect(resource).toMatchObject({
+      view: { url: `${ORIGIN}/console/invitations/accept`, referrer: `${ORIGIN}/console/users` },
+      resource: { url: `${ORIGIN}/api/v1/users` },
+    });
+    expect(error).toMatchObject({
+      view: { url: `${ORIGIN}/console/users/u1` },
+      error: { resource: { url: `${ORIGIN}/api/v1/users/u1` } },
+    });
+  });
+});
