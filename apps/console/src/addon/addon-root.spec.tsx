@@ -60,7 +60,7 @@ describe("the add-on's root", () => {
     await screen.findByRole("heading", { name: "Fast" });
 
     await act(async () => {
-      void router.navigate({ to: "/settings/slow", search: true });
+      router.history.push(scopedPath("/settings/slow"));
     });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/settings\/slow$/));
     // The location has moved; the slow screen's load has not finished.
