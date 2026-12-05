@@ -57,7 +57,7 @@ func (s searchEntryStatements) SearchEntries(ctx context.Context, kind domain.Re
 	var compiler statementCompiler
 	compiler.WriteString(searchEntriesQuery)
 	if f, ok := service.AuthzListFilterFromContext(ctx); ok {
-		authz.WriteListAuthzExistsPredicate(&compiler, postgresAuthzEnv(), searchEntriesTable+".resource_id", f)
+		authz.WriteListAuthzExistsPredicate(&compiler, memoAuthzEnv(ctx, f.PrincipalType, f.HomeProjectID(), f.PrincipalID), searchEntriesTable+".resource_id", f)
 	} else {
 		compiler.WriteString("TRUE")
 	}

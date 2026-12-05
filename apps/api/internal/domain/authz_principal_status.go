@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"sync"
+	"time"
 )
 
 type principalStatusKey struct{}
@@ -12,13 +13,24 @@ type principalStatusKey struct{}
 // (ADR 053 §3); asked inside each statement it reads the user's row once per
 // statement, and on a multi-region database (CockroachDB POC) that row may
 // sit in another region: about one ocean round trip per statement. With a
-// memo the store asks it once, reads current, and the checks that follow
-// read only the authorization tables. The answer is the request's: the next
-// request asks again, so a deactivation takes effect as before.
+// memo the store asks it once, from the local copy first (about 4 s stale,
+// a deny read again current), and the checks that follow read only the
+// authorization tables. An answer is kept for principalStatusMaxAge at
+// most, so a long request asks again, and the next request always does.
 type PrincipalStatusMemo struct {
 	mu     sync.Mutex
-	active map[[2]string]bool
+	active map[[2]string]principalStatus
 }
+
+type principalStatus struct {
+	active bool
+	at     time.Time
+}
+
+// principalStatusMaxAge bounds how long a request trusts a status it read:
+// a deactivation then reaches a running request within the copy's lag plus
+// this.
+const principalStatusMaxAge = 2 * time.Second
 
 // WithPrincipalStatusMemo gives ctx an empty memo, for one request.
 func WithPrincipalStatusMemo(ctx context.Context) context.Context {
@@ -36,8 +48,11 @@ func PrincipalStatusMemoFrom(ctx context.Context) *PrincipalStatusMemo {
 func (m *PrincipalStatusMemo) Lookup(projectID, userID string) (active, known bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	active, known = m.active[[2]string{projectID, userID}]
-	return active, known
+	st, ok := m.active[[2]string{projectID, userID}]
+	if !ok || time.Since(st.at) > principalStatusMaxAge {
+		return false, false
+	}
+	return st.active, true
 }
 
 // Store records whether userID is active in projectID.
@@ -45,7 +60,7 @@ func (m *PrincipalStatusMemo) Store(projectID, userID string, active bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.active == nil {
-		m.active = make(map[[2]string]bool)
+		m.active = make(map[[2]string]principalStatus)
 	}
-	m.active[[2]string{projectID, userID}] = active
+	m.active[[2]string{projectID, userID}] = principalStatus{active: active, at: time.Now()}
 }

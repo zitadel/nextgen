@@ -160,12 +160,13 @@ func (s authzResolverStatements) checkFollowerRead(ctx context.Context, c *state
 // envFor returns the statement env for a check of a principal homed in
 // projectID. When the principal is a user homed in another region
 // (CockroachDB POC) and ctx carries a request's memo
-// (domain.PrincipalStatusMemo), the user's status is read once, current, and
-// the checks of the request skip that read: every statement would otherwise
-// read the row in its home region, or its stale copy and then the home
-// region on a deny, once or twice each. Inside a transaction, in the home
-// region, or without a memo, each statement reads the status itself, as
-// before. A failed status read leaves that to the statement too.
+// (domain.PrincipalStatusMemo), the user's status is read once, from the
+// local copy first, and the checks of the request skip that read: every
+// statement would otherwise read the row in its home region, or its stale
+// copy and then the home region on a deny, once or twice each. Inside a
+// transaction, in the home region, or without a memo, each statement reads
+// the status itself, as before. A failed status read leaves that to the
+// statement too.
 func (s authzResolverStatements) envFor(ctx context.Context, principalType domain.AuthzPrincipalType, projectID, userID string) authz.Env {
 	env := postgresAuthzEnv()
 	if principalType != domain.AuthzPrincipalTypeUser || projectID == "" || userID == "" {
@@ -193,6 +194,23 @@ func (s authzResolverStatements) envFor(ctx context.Context, principalType domai
 	}
 	if active {
 		env.ActiveUser = &authz.ActiveUser{ProjectID: projectID, UserID: userID}
+	}
+	return env
+}
+
+// memoAuthzEnv is postgresAuthzEnv with the user's status taken from the
+// request's memo when a check of this request already read it (envFor); it
+// reads nothing itself. List and search statements use it, so that after
+// their access check they read only the authorization tables.
+func memoAuthzEnv(ctx context.Context, principalType domain.AuthzPrincipalType, projectID, userID string) authz.Env {
+	env := postgresAuthzEnv()
+	if principalType != domain.AuthzPrincipalTypeUser || projectID == "" || userID == "" {
+		return env
+	}
+	if memo := domain.PrincipalStatusMemoFrom(ctx); memo != nil {
+		if active, known := memo.Lookup(projectID, userID); known && active {
+			env.ActiveUser = &authz.ActiveUser{ProjectID: projectID, UserID: userID}
+		}
 	}
 	return env
 }

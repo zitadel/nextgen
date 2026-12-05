@@ -293,8 +293,18 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	if err != nil {
 		return err
 	}
-	_, err = p.Up(ctx)
-	return err
+	if _, err = p.Up(ctx); err != nil {
+		return err
+	}
+	// Replicas are placed after the migrations, so that an index a
+	// migration adds to a follower-read table is placed in this deploy
+	// (table@* names the indexes that exist when the statement runs).
+	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
+		if regions, err := parseCockroachRegions(spec); err == nil {
+			placeCockroachReplicas(ctx, conn, regions)
+		}
+	}
+	return nil
 }
 
 func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (err error) {
@@ -315,13 +325,6 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) (er
 			return err
 		}
 		baseline, regional = regionalBaseline(regions), true
-		// err is the named result: replicas are placed once the schema
-		// and its steps are in place.
-		defer func() {
-			if err == nil {
-				placeCockroachReplicas(ctx, conn, regions)
-			}
-		}()
 	}
 
 	var exists bool
@@ -539,7 +542,9 @@ func runPlacement(ctx context.Context, conn *sql.Conn, stmts []string) {
 // about 4 s stale, instead of crossing the ocean. The voters stay where the
 // super region puts them, pinned by voter_constraints, so a write still
 // commits inside the residency; a non-voter never votes and never slows
-// one. The copies are of ids, hashes and status, not of a user's attributes.
+// one. The copies hold every column of these tables: ids, status, timestamps,
+// scopes, client ids, token secret hashes and token names, but none of a
+// user's profile attributes.
 // ALTER SUPER REGION drops these overrides, so they are set on every deploy.
 func superFollowerPlacement(regions []cockroachRegion, supers map[string]string) []string {
 	var names []string
@@ -566,19 +571,19 @@ func superFollowerPlacement(regions []cockroachRegion, supers map[string]string)
 				others = append(others, n)
 			}
 		}
-		if len(others) == 0 {
+		// REGION survival needs three regions per super region; with fewer
+		// the database is not what this placement was made for, so it is
+		// left as CockroachDB placed it rather than guessed at.
+		if len(others) == 0 || len(siblings) < 2 {
 			continue
 		}
-		// REGION survival (three or more regions in the super region): five
-		// voters, two at home and the rest spread over the siblings; with
-		// fewer regions, zone survival: three voters at home.
-		voters := map[string]int{home: 3}
-		numVoters := 3
-		if len(siblings) >= 2 {
-			voters, numVoters = map[string]int{home: 2}, 5
-			for i := 0; i < 3; i++ {
-				voters[siblings[i%len(siblings)]]++
-			}
+		// Siblings in name order, as CockroachDB orders them for the super
+		// region's own zone configs: the override then keeps the voters
+		// where they already are, and a deploy moves none of them.
+		slices.Sort(siblings)
+		voters, numVoters := map[string]int{home: 2}, 5
+		for i := 0; i < 3; i++ {
+			voters[siblings[i%len(siblings)]]++
 		}
 		var voterSpec, allSpec []string
 		for _, n := range append([]string{home}, siblings...) {

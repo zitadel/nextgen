@@ -1,6 +1,7 @@
 package migration
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestSuperFollowerPlacement(t *testing.T) {
 	require.NotEmpty(t, frankfurtTokens)
 	// Five voters, all in the EU; one non-voter in each US region.
 	assert.Contains(t, frankfurtTokens, "num_replicas = 8, num_voters = 5")
-	assert.Contains(t, frankfurtTokens, "voter_constraints = '{+region=aws-eu-central-1: 2, +region=aws-eu-west-2: 2, +region=aws-eu-west-1: 1}'")
+	assert.Contains(t, frankfurtTokens, "voter_constraints = '{+region=aws-eu-central-1: 2, +region=aws-eu-west-1: 2, +region=aws-eu-west-2: 1}'")
 	assert.Contains(t, frankfurtTokens, "+region=aws-us-east-1: 1, +region=aws-us-east-2: 1, +region=aws-us-west-2: 1}'")
 	assert.Contains(t, frankfurtTokens, "lease_preferences = '[[+region=aws-eu-central-1]]'")
 	_, voters, _ := strings.Cut(frankfurtTokens, "voter_constraints = '")
@@ -40,4 +41,56 @@ func TestSuperFollowerPlacementOneSuperRegion(t *testing.T) {
 	regions := []cockroachRegion{{"E", "aws-eu-central-1"}, {"K", "aws-eu-west-2"}, {"D", "aws-eu-west-1"}}
 	supers := map[string]string{"E": "eu", "K": "eu", "D": "eu"}
 	assert.Empty(t, superFollowerPlacement(regions, supers), "no other residency, nothing to copy")
+}
+
+func TestSuperFollowerPlacementCounts(t *testing.T) {
+	t.Parallel()
+	// Uneven super regions: four in the EU, three in the US.
+	regions := []cockroachRegion{
+		{"E", "eu-c"}, {"K", "eu-w2"}, {"D", "eu-w1"}, {"P", "eu-s"},
+		{"N", "us-e1"}, {"H", "us-e2"}, {"W", "us-w2"},
+	}
+	supers := map[string]string{"E": "eu", "K": "eu", "D": "eu", "P": "eu", "N": "us", "H": "us", "W": "us"}
+	stmts := superFollowerPlacement(regions, supers)
+	require.Len(t, stmts, 7*len(cockroachFollowerReadTables))
+	for _, s := range stmts {
+		var replicas, voters int
+		_, rest, _ := strings.Cut(s, "num_replicas = ")
+		_, err := fmt.Sscanf(rest, "%d, num_voters = %d", &replicas, &voters)
+		require.NoError(t, err, s)
+		assert.Equal(t, 5, voters, s)
+		assert.Equal(t, voters, sumCounts(t, between(s, "voter_constraints = '{", "}'")), s)
+		assert.Equal(t, replicas, sumCounts(t, between(s, " constraints = '{", "}'")), s)
+	}
+}
+
+func TestSuperFollowerPlacementSkipsSmallSuperRegion(t *testing.T) {
+	t.Parallel()
+	// Two regions cannot survive a region failure: left as CockroachDB
+	// placed them, never three voters at home.
+	regions := []cockroachRegion{{"E", "eu-c"}, {"K", "eu-w2"}, {"N", "us-e1"}, {"H", "us-e2"}, {"W", "us-w2"}}
+	supers := map[string]string{"E": "eu", "K": "eu", "N": "us", "H": "us", "W": "us"}
+	for _, s := range superFollowerPlacement(regions, supers) {
+		assert.NotContains(t, s, `PARTITION "eu-`, s)
+	}
+}
+
+func between(s, from, to string) string {
+	_, rest, _ := strings.Cut(s, from)
+	out, _, _ := strings.Cut(rest, to)
+	return out
+}
+
+func sumCounts(t *testing.T, spec string) int {
+	t.Helper()
+	total := 0
+	for _, part := range strings.Split(spec, ", ") {
+		_, n, ok := strings.Cut(part, ": ")
+		require.True(t, ok, part)
+		var v int
+		_, err := fmt.Sscanf(n, "%d", &v)
+		require.NoError(t, err)
+		total += v
+	}
+	return total
 }

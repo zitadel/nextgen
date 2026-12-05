@@ -15,5 +15,5 @@ func maybeWriteAuthzListPredicate(ctx context.Context, c *statementCompiler, has
 		return
 	}
 	writeConjunct(c, hasWhere)
-	authz.WriteListAuthzExistsPredicate(c, postgresAuthzEnv(), tableAliasOrName+"."+resourceIDCol, f)
+	authz.WriteListAuthzExistsPredicate(c, memoAuthzEnv(ctx, f.PrincipalType, f.HomeProjectID(), f.PrincipalID), tableAliasOrName+"."+resourceIDCol, f)
 }
