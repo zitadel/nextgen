@@ -705,6 +705,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/docs/reference/api":               "docs",
 		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
 		"/telemetry/mixpanel/track":         "cloud-functions",
+		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
