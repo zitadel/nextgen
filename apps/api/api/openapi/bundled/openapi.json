@@ -202,6 +202,39 @@
         }
       }
     },
+    "/regions": {
+      "get": {
+        "operationId": "listRegions",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "List the database regions",
+        "description": "Lists the database regions a project can be created in, the primary region\nfirst.\n\nA deployment on a multi-region CockroachDB places each project's users,\nsessions and tokens in the project's home region, chosen with\n`home_region` when the project is created (`createProject`) and the\nprimary region when none is chosen. On any other database the list is\nempty and projects have no home region.\n\nThe request needs no credential.\n",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The deployment's regions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-regions-response"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was rejected by the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users": {
       "post": {
         "operationId": "createUser",
@@ -14378,6 +14411,45 @@
           }
         ]
       },
+      "region": {
+        "type": "object",
+        "description": "A region of the database that a project can live in.",
+        "required": [
+          "name",
+          "primary"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The database's name for the region, which `home_region` takes.",
+            "example": "aws-eu-central-1"
+          },
+          "primary": {
+            "type": "boolean",
+            "description": "Whether it is the database's primary region, where a project created\nwithout a `home_region` lives.\n"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the region belongs to, as a customer picks it, such as\n`EU`: the group of regions that keeps every copy of a project homed in\none of them. Absent on a database without such groups.\n",
+            "example": "EU"
+          }
+        }
+      },
+      "list-regions-response": {
+        "type": "object",
+        "required": [
+          "regions"
+        ],
+        "properties": {
+          "regions": {
+            "type": "array",
+            "description": "The deployment's regions, the primary region first. Empty when the\ndatabase places data in no regions.\n",
+            "items": {
+              "$ref": "#/components/schemas/region"
+            }
+          }
+        }
+      },
       "project-id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9_-]+$",
@@ -16232,6 +16304,16 @@
                 "type": "null"
               }
             ]
+          },
+          "home_region": {
+            "type": "string",
+            "description": "The database region the project's users, sessions and tokens are placed\nin, chosen when it was created. Absent on a database without regions.\n",
+            "example": "aws-eu-central-1"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the project's data stays in, as a customer picks it,\nsuch as `EU` or `United States`: the group of regions that holds every\ncopy of it. Absent on a database without such groups.\n",
+            "example": "EU"
           }
         }
       },
@@ -19089,6 +19171,11 @@
             "type": "boolean",
             "default": true,
             "description": "Whether the server creates a default user schema and flow for the project.\nCLI-managed projects set this to `false` and upload their local `.zitadel/`\nfiles through the schema and flow APIs.\n"
+          },
+          "home_region": {
+            "type": "string",
+            "description": "The database region the project's users, sessions and tokens are placed\nin, one of the names `listRegions` returns. Omitted, it is the\ndatabase's primary region. Only a deployment on a multi-region\nCockroachDB has regions; any other refuses a value.\n",
+            "example": "aws-eu-central-1"
           }
         }
       },
@@ -19232,6 +19319,26 @@
           }
         ]
       },
+      "proj-region_unknown": {
+        "description": "The home region is none of the deployment's regions; listRegions lists them.\n\nError code: proj.region_unknown\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.region_unknown"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-project-response": {
         "type": "object",
         "required": [
@@ -19270,6 +19377,16 @@
             "type": "string",
             "format": "date-time",
             "description": "The time when the project was created."
+          },
+          "home_region": {
+            "type": "string",
+            "description": "The database region the project's users, sessions and tokens are placed\nin, chosen when it was created. Absent on a database without regions.\n",
+            "example": "aws-eu-central-1"
+          },
+          "residency": {
+            "type": "string",
+            "description": "The residency the project's data stays in, as a customer picks it,\nsuch as `EU` or `United States`: the group of regions that holds every\ncopy of it. Absent on a database without such groups.\n",
+            "example": "EU"
           },
           "team_id": {
             "$ref": "#/components/schemas/team-id",
@@ -30225,6 +30342,13 @@
           "message": "The project name is invalid. Expected a non-empty string."
         }
       },
+      "proj-region_unknown": {
+        "summary": "proj.region_unknown",
+        "value": {
+          "code": "proj.region_unknown",
+          "message": "The home region is none of the deployment's regions; listRegions lists them."
+        }
+      },
       "proj-permission_denied": {
         "summary": "proj.permission_denied",
         "value": {
@@ -35019,6 +35143,9 @@
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-region_unknown"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -35047,6 +35174,7 @@
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
                   "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.region_unknown": "#/components/schemas/proj-region_unknown",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
@@ -35101,6 +35229,9 @@
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
+              },
+              "proj.region_unknown": {
+                "$ref": "#/components/examples/proj-region_unknown"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"

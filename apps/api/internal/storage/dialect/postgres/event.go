@@ -73,6 +73,45 @@ WHERE locktype = 'advisory'
     AND classid = (hashtext($1)::int8 & 4294967295)::oid
     AND objsubid = 2`
 
+	// CockroachDB has no advisory locks or pg_locks, and a read that meets a
+	// writer's uncommitted row waits for it instead of reporting it. The POC
+	// therefore uses a fixed margin: events stamped within the last five
+	// seconds count as possibly in flight. A writer whose
+	// transaction stays open longer than that can be skipped by a
+	// cursor. The CockroachDB-native fix is to page on the commit timestamp
+	// (crdb_internal_mvcc_timestamp) bounded by the closed timestamp, or to
+	// feed sinks from a changefeed with resolved timestamps.
+	//
+	// The statement is a plain INSERT ... VALUES so that CockroachDB plans it
+	// on the insert fast path and commits it in one phase with its write:
+	// one round trip to the row's region. A CTE in front of it (as in
+	// insertEventStmt) takes it off that path and costs a second round trip.
+	// occurred_at reads the clock first, so it is never after created_at.
+	insertEventCockroachStmt = `
+INSERT INTO zitadel_nextgen.events (
+    project_id, id, event_type, category,
+    occurred_at, created_at,
+    team_id, actor_id, actor_type,
+    entity_type, entity_id, user_id,
+    client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
+    request_id, session_id, flow_id, correlation_id,
+    operation_status, status_class,
+    payload, metadata
+)
+VALUES (
+    $1, $2, $3, $4,
+    clock_timestamp() - ($5::FLOAT8 * interval '1 second'), clock_timestamp(),
+    $6, $7, $8,
+    $9, $10, $11,
+    $12, $13, $14, $15, $16, $17,
+    $18, $19, $20, $21,
+    $22, $23,
+    $24, $25
+)
+RETURNING occurred_at, created_at`
+
+	eventsSettledBeforeCockroachStmt = `SELECT now() - INTERVAL '5 seconds' WHERE $1::STRING IS NOT NULL`
+
 	eventQuery = `SELECT
     project_id, id, event_type, category,
     occurred_at, created_at,
@@ -133,7 +172,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	if event.EventType == "" || event.Category == "" {
 		return domain.ErrEventInvalid("missing event_type or category", nil)
 	}
-	if err := ensureManagedID(&event.ID, domain.PrefixEvent); err != nil {
+	if err := ensureProjectID(&event.ID, domain.PrefixEvent, event.ProjectID); err != nil {
 		return err
 	}
 	payload := events.NormalizeJSON(event.Payload)
@@ -143,7 +182,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		waitSecs = 0
 	}
 
-	err := e.client.QueryRow(ctx, insertEventStmt,
+	err := e.client.QueryRow(ctx, pick(insertEventStmt, insertEventCockroachStmt),
 		event.ProjectID, event.ID, string(event.EventType), string(event.Category),
 		waitSecs,
 		nullString(event.TeamID), nullString(event.ActorID), nullActorType(event.ActorType),
@@ -188,7 +227,7 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 	items, nextCursor, err := pagination.Page(filter.Pagination, events.Schema, func(limit uint32) ([]*domain.Event, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, eventQuery, filter, events.Schema); err != nil {
+		if err := compileRead(&compiler, eventQuery, filter, events.Schema, projectHomeConjunct(filter.Filter, domain.EventFieldProjectID, "")...); err != nil {
 			return nil, err
 		}
 		rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
@@ -226,7 +265,7 @@ func (e eventStatements) ScanEvents(ctx context.Context, within *database.ListOp
 		compileFilter(&compiler, match, events.Schema)
 		compiler.WriteString(" THEN TRUE ELSE FALSE END")
 	}
-	if err := compileRead(&compiler, eventScanFrom, within, events.Schema); err != nil {
+	if err := compileRead(&compiler, eventScanFrom, within, events.Schema, projectHomeConjunct(within.Filter, domain.EventFieldProjectID, "")...); err != nil {
 		return nil, err
 	}
 	rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
@@ -305,7 +344,7 @@ func (e eventStatements) UpsertEventSinkCursor(ctx context.Context, cursor *doma
 // EventsSettledBefore implements [service.EventStatements].
 func (e eventStatements) EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error) {
 	var before time.Time
-	if err := e.client.QueryRow(ctx, eventsSettledBeforeStmt, projectID).Scan(&before); err != nil {
+	if err := e.client.QueryRow(ctx, pick(eventsSettledBeforeStmt, eventsSettledBeforeCockroachStmt), projectID).Scan(&before); err != nil {
 		return time.Time{}, wrapError(err)
 	}
 	return before, nil

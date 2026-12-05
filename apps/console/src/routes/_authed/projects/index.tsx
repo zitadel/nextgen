@@ -108,7 +108,10 @@ function ProjectsScreen() {
   const search = Route.useSearch();
   const onSearch = useCallback(
     (q: string) =>
-      void navigate({ search: (prev) => ({ ...prev, q: q || undefined }), replace: true }),
+      void navigate({
+        search: (prev) => ({ ...prev, q: q || undefined }),
+        replace: true,
+      }),
     [navigate],
   );
 
@@ -129,6 +132,10 @@ function ProjectsScreen() {
     "Could not load more projects.",
   );
   const projects = [...loaded.projects, ...paging.extra];
+  // A server whose database has regions says where each project lives.
+  const regional = projects.some((project) => project.home_region !== undefined);
+  // With super regions it says the residency the customer picked instead.
+  const residencies = projects.some((project) => project.residency !== undefined);
 
   // Latched for the screen's lifetime: a cleared search drops `?q=` before the
   // full list is back, and the field must not unmount in between. A person
@@ -212,13 +219,18 @@ function ProjectsScreen() {
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
+                  {regional && (
+                    <ResourceHeadCell>{residencies ? "Residency" : "Region"}</ResourceHeadCell>
+                  )}
                   <ResourceHeadCell>Created</ResourceHeadCell>
                   <ResourceMenuHead className="w-15" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>
                 {projects.length === 0 ? (
-                  <ResourceEmptyRow colSpan={4}>No projects match “{loaded.q}”.</ResourceEmptyRow>
+                  <ResourceEmptyRow colSpan={regional ? 5 : 4}>
+                    No projects match “{loaded.q}”.
+                  </ResourceEmptyRow>
                 ) : (
                   projects.map((project) => {
                     const host = primaryHost(project.origins);
@@ -255,6 +267,13 @@ function ProjectsScreen() {
                           </span>
                         </TableCell>
                         <ResourceIdCell id={project.id} name={project.name} />
+                        {regional && (
+                          // The residency the customer picked (EU, US), with
+                          // the database region inside it on hover.
+                          <TableCell className={RESOURCE_CELL_MUTED} title={project.home_region}>
+                            {project.residency ?? project.home_region}
+                          </TableCell>
+                        )}
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>

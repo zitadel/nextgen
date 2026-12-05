@@ -40,7 +40,7 @@ func newInvitationStatements(client queryExecutor) invitationStatements {
 
 // CreateInvitation implements [service.InvitationStatements].
 func (s invitationStatements) CreateInvitation(ctx context.Context, entity *domain.Invitation) error {
-	if err := ensureManagedID(&entity.ID, domain.PrefixInvitation); err != nil {
+	if err := ensureProjectID(&entity.ID, domain.PrefixInvitation, entity.ProjectID); err != nil {
 		return err
 	}
 	payload, err := invitation.MarshalPayload(entity)

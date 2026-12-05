@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -75,14 +77,24 @@ func ScanEach(
 	var matched []Scanned
 	// The first row, in the page's order, at which a range's budget ran out.
 	var cut *Scanned
-	for _, within := range ranges {
-		sub := *opts
-		sub.Filter = within
-		sub.Pagination.Limit = budget
-		rows, err := scan(ctx, &sub, match)
-		if err != nil {
-			return nil, err
-		}
+	// The ranges are read at once, as in ListEach.
+	scanned := make([][]Scanned, len(ranges))
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(maxConcurrentRanges)
+	for i, within := range ranges {
+		g.Go(func() error {
+			sub := *opts
+			sub.Filter = within
+			sub.Pagination.Limit = budget
+			rows, err := scan(gctx, &sub, match)
+			scanned[i] = rows
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	for _, rows := range scanned {
 		if budget != 0 && uint64(len(rows)) >= uint64(budget) {
 			end := rows[len(rows)-1]
 			if cut == nil || inOrder(end, *cut) < 0 {

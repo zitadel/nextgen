@@ -483,3 +483,49 @@ func TestListPredicateLiftsUserStatus(t *testing.T) {
 	assert.True(t, strings.HasPrefix(sql, "(EXISTS (\n        SELECT 1\n        FROM zitadel_nextgen.users u"),
 		"the status read must AND the whole predicate, so neither half can skip it")
 }
+
+// A user the request already found active (Env.ActiveUser) costs no users
+// read in any check; any other user, or the same user in another project,
+// is read as before.
+func TestKnownActiveUserSkipsStatusRead(t *testing.T) {
+	t.Parallel()
+	params := domain.AuthzCheckParams{
+		CatalogID:              "cat_sys_1",
+		ProjectID:              "proj_1",
+		PrincipalHomeProjectID: "proj_home",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_a",
+		ObjectType:             "project",
+		Relation:               "viewer",
+	}
+	known := func(w *recordingWriter, projectID, userID string) authz.Env {
+		env := testEnv(w)
+		env.ActiveUser = &authz.ActiveUser{ProjectID: projectID, UserID: userID}
+		return env
+	}
+
+	var w recordingWriter
+	authz.WriteCheckAuthz(&w, known(&w, "proj_home", "user_a"), params)
+	assert.NotContains(t, w.b.String(), "zitadel_nextgen.users")
+	assert.NotContains(t, w.args, domain.UserStatusActive.String())
+
+	for _, other := range [][2]string{{"proj_home", "user_b"}, {"proj_1", "user_a"}} {
+		var o recordingWriter
+		authz.WriteCheckAuthz(&o, known(&o, other[0], other[1]), params)
+		assert.Contains(t, o.b.String(), "zitadel_nextgen.users", "known %v", other)
+	}
+
+	var p recordingWriter
+	authz.WriteCheckPlatformOperator(&p, known(&p, "proj_platform", "user_a"), domain.AuthzPlatformCheckParams{
+		PlatformProjectID: "proj_platform",
+		UserID:            "user_a",
+		CatalogID:         "cat_sys_1",
+		ObjectType:        "project",
+		Relation:          "viewer",
+	})
+	assert.NotContains(t, p.b.String(), "zitadel_nextgen.users")
+
+	var s recordingWriter
+	authz.WriteUserActive(&s, known(&s, "proj_home", "user_a"), "proj_home", "user_a")
+	assert.Contains(t, s.b.String(), "zitadel_nextgen.users", "the status read itself never skips")
+}

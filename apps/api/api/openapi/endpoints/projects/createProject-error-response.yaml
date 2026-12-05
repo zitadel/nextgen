@@ -20,6 +20,7 @@ content:
         - $ref: '../../components/schemas/errors/origin-primary_not_exact.yaml'
         - $ref: '../../components/schemas/errors/claim-personal_team_not_active.yaml'
         - $ref: '../../components/schemas/errors/proj-name_invalid.yaml'
+        - $ref: '../../components/schemas/errors/proj-region_unknown.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
@@ -42,6 +43,7 @@ content:
           origin.primary_not_exact: '../../components/schemas/errors/origin-primary_not_exact.yaml'
           claim.personal_team_not_active: '../../components/schemas/errors/claim-personal_team_not_active.yaml'
           proj.name_invalid: '../../components/schemas/errors/proj-name_invalid.yaml'
+          proj.region_unknown: '../../components/schemas/errors/proj-region_unknown.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
@@ -78,6 +80,8 @@ content:
         $ref: '../../components/examples/errors/claim-personal_team_not_active.yaml'
       proj.name_invalid:
         $ref: '../../components/examples/errors/proj-name_invalid.yaml'
+      proj.region_unknown:
+        $ref: '../../components/examples/errors/proj-region_unknown.yaml'
       req.invalid:
         $ref: '../../components/examples/errors/req-invalid.yaml'
       enc_key.unknown_alg:

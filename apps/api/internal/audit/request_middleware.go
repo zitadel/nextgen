@@ -66,7 +66,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		sw := &statusCapturingWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 
-		if buf == nil {
+		// A request sent on to its home region after authentication is
+		// recorded there, where it ran.
+		if buf == nil || middleware.RegionForwarded(r.Context()) {
 			return
 		}
 		ac, ok := ActorSlotFromContext(r.Context())
@@ -111,11 +113,28 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 			return
 		}
 		ev := FromContext(WithActorContext(r.Context(), *ac), domain.EventTypeRequestAPI, domain.EventCategoryRequest)
+		// The request is recorded in the project it acted on, as its Path B
+		// events are: the one project its access checks allowed. Only a
+		// request allowed on none, or on several, is recorded in the
+		// actor's own project. Under regional data a request that acts on
+		// a project runs in that project's residency (writes, and with
+		// super regions reads too, are forwarded there), while the actor's
+		// project (the platform project for every Console user) may be
+		// across an ocean, and the response waits for this write. Without
+		// super regions a read served far from its project's home pays
+		// that trip here instead.
 		ev.ProjectID = ac.ProjectID
+		if allowed := AllowedProjectFromContext(r.Context()); allowed != "" {
+			ev.ProjectID = allowed
+		}
 		ev.Payload = payload
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
+		// The client block (IP, user agent, origin) goes with the row, also
+		// into a project that is not the caller's own: the acted-on
+		// project's admins see who reached it and from where (decided
+		// 2026-12-05, see ADR 075 §5).
 		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
 			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
 				ev.Metadata = meta

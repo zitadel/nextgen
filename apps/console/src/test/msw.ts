@@ -66,6 +66,10 @@ const shellHandlers = [
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
   http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
+  // The database regions the New project drawer offers: none by default, as
+  // on a server without a multi-region database, so the drawer shows the
+  // setup command alone.
+  http.get("*/api/v1/regions", () => HttpResponse.json({ regions: [] })),
 ];
 
 export const server = setupServer(...shellHandlers);

@@ -35,7 +35,7 @@ func newAuthRequestStatements(client queryExecutor) authRequestStatements {
 
 // CreateAuthRequest implements [service.AuthRequestStatements].
 func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *domain.AuthRequest) error {
-	if err := ensureManagedID(&request.ID, domain.PrefixAuthRequest); err != nil {
+	if err := ensureProjectID(&request.ID, domain.PrefixAuthRequest, request.ProjectID); err != nil {
 		return err
 	}
 	// A nil slice is written as NULL, which the column refuses.

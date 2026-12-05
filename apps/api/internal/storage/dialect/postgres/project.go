@@ -28,7 +28,7 @@ func newProjectStatements(client queryExecutor) projectStatements {
 
 // CreateProject implements [service.ProjectStatements].
 func (ps projectStatements) CreateProject(ctx context.Context, project *domain.Project) error {
-	if err := ensureManagedID(&project.ID, domain.PrefixProject); err != nil {
+	if err := ensureProjectRegionID(project); err != nil {
 		return err
 	}
 	policy, err := storageproject.MarshalPasswordHashPolicy(project.PasswordHashPolicy)

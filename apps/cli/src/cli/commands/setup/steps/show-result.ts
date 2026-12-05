@@ -549,6 +549,9 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
               section(
                 "Project",
                 ["Project id", style.id(project.id)],
+                ...(project.home_region === undefined
+                  ? []
+                  : [["Region", project.home_region] as const]),
                 ["Server", style.url(answers.server)],
                 ["App will run", style.url(issuer)],
               ),
@@ -591,6 +594,7 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
           project: {
             project_id: project.id,
             issuer,
+            ...(project.home_region === undefined ? {} : { home_region: project.home_region }),
           },
           framework: app.framework,
           server: answers.server,

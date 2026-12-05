@@ -49,6 +49,16 @@ function ProjectSettingsLayout() {
         title={project.name}
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
+          // Only a server whose database has regions places a project in one.
+          // The residency the customer picked, then the region inside it.
+          ...(project.home_region === undefined
+            ? []
+            : [
+                ...(project.residency === undefined
+                  ? []
+                  : [{ label: "Residency", value: project.residency }]),
+                { label: "Region", value: project.home_region },
+              ]),
           { label: "Created", value: formatDate(project.created_at) },
         ]}
       />

@@ -24903,6 +24903,7 @@ type CreateProjectErrorResponse struct {
 	OriginPrimaryNotExact      OriginPrimaryNotExact
 	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
 	ProjNameInvalid            ProjNameInvalid
+	ProjRegionUnknown          ProjRegionUnknown
 	ReqInvalid                 ReqInvalid
 	EncKeyUnknownAlg           EncKeyUnknownAlg
 	Unavailable                Unavailable
@@ -24929,6 +24930,7 @@ const (
 	OriginPrimaryNotExactCreateProjectErrorResponse      CreateProjectErrorResponseType = "origin.primary_not_exact"
 	ClaimPersonalTeamNotActiveCreateProjectErrorResponse CreateProjectErrorResponseType = "claim.personal_team_not_active"
 	ProjNameInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "proj.name_invalid"
+	ProjRegionUnknownCreateProjectErrorResponse          CreateProjectErrorResponseType = "proj.region_unknown"
 	ReqInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgCreateProjectErrorResponse           CreateProjectErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateProjectErrorResponse                CreateProjectErrorResponseType = "unavailable"
@@ -25012,6 +25014,11 @@ func (s CreateProjectErrorResponse) IsClaimPersonalTeamNotActive() bool {
 // IsProjNameInvalid reports whether CreateProjectErrorResponse is ProjNameInvalid.
 func (s CreateProjectErrorResponse) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectErrorResponse
+}
+
+// IsProjRegionUnknown reports whether CreateProjectErrorResponse is ProjRegionUnknown.
+func (s CreateProjectErrorResponse) IsProjRegionUnknown() bool {
+	return s.Type == ProjRegionUnknownCreateProjectErrorResponse
 }
 
 // IsReqInvalid reports whether CreateProjectErrorResponse is ReqInvalid.
@@ -25365,6 +25372,27 @@ func NewProjNameInvalidCreateProjectErrorResponse(v ProjNameInvalid) CreateProje
 	return s
 }
 
+// SetProjRegionUnknown sets CreateProjectErrorResponse to ProjRegionUnknown.
+func (s *CreateProjectErrorResponse) SetProjRegionUnknown(v ProjRegionUnknown) {
+	s.Type = ProjRegionUnknownCreateProjectErrorResponse
+	s.ProjRegionUnknown = v
+}
+
+// GetProjRegionUnknown returns ProjRegionUnknown and true boolean if CreateProjectErrorResponse is ProjRegionUnknown.
+func (s CreateProjectErrorResponse) GetProjRegionUnknown() (v ProjRegionUnknown, ok bool) {
+	if !s.IsProjRegionUnknown() {
+		return v, false
+	}
+	return s.ProjRegionUnknown, true
+}
+
+// NewProjRegionUnknownCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjRegionUnknown.
+func NewProjRegionUnknownCreateProjectErrorResponse(v ProjRegionUnknown) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjRegionUnknown(v)
+	return s
+}
+
 // SetReqInvalid sets CreateProjectErrorResponse to ReqInvalid.
 func (s *CreateProjectErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidCreateProjectErrorResponse
@@ -25466,6 +25494,10 @@ type CreateProjectRequest struct {
 	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
 	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
 	SeedDefaults OptBool `json:"seed_defaults"`
+	// The database region the project's users, sessions and tokens are placed in, one of the names
+	// `listRegions` returns. Omitted, it is the database's primary region. Only a deployment on a
+	// multi-region CockroachDB has regions; any other refuses a value.
+	HomeRegion OptString `json:"home_region"`
 }
 
 // GetName returns the value of Name.
@@ -25483,6 +25515,11 @@ func (s *CreateProjectRequest) GetSeedDefaults() OptBool {
 	return s.SeedDefaults
 }
 
+// GetHomeRegion returns the value of HomeRegion.
+func (s *CreateProjectRequest) GetHomeRegion() OptString {
+	return s.HomeRegion
+}
+
 // SetName sets the value of Name.
 func (s *CreateProjectRequest) SetName(val string) {
 	s.Name = val
@@ -25496,6 +25533,11 @@ func (s *CreateProjectRequest) SetOrigins(val []ProjectOrigin) {
 // SetSeedDefaults sets the value of SeedDefaults.
 func (s *CreateProjectRequest) SetSeedDefaults(val OptBool) {
 	s.SeedDefaults = val
+}
+
+// SetHomeRegion sets the value of HomeRegion.
+func (s *CreateProjectRequest) SetHomeRegion(val OptString) {
+	s.HomeRegion = val
 }
 
 // Ref: #
@@ -25513,6 +25555,12 @@ type CreateProjectResponse struct {
 	Origins []ProjectOrigin `json:"origins"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
+	// The database region the project's users, sessions and tokens are placed in, chosen when it was
+	// created. Absent on a database without regions.
+	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 	// The team that owns the project: the personal team of the person whose token created it. Absent when
 	// the request carried no credential, since such a project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
@@ -25548,6 +25596,16 @@ func (s *CreateProjectResponse) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetHomeRegion returns the value of HomeRegion.
+func (s *CreateProjectResponse) GetHomeRegion() OptString {
+	return s.HomeRegion
+}
+
+// GetResidency returns the value of Residency.
+func (s *CreateProjectResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // GetTeamID returns the value of TeamID.
 func (s *CreateProjectResponse) GetTeamID() OptTeamID {
 	return s.TeamID
@@ -25581,6 +25639,16 @@ func (s *CreateProjectResponse) SetOrigins(val []ProjectOrigin) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetHomeRegion sets the value of HomeRegion.
+func (s *CreateProjectResponse) SetHomeRegion(val OptString) {
+	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *CreateProjectResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 // SetTeamID sets the value of TeamID.
@@ -32237,8 +32305,9 @@ func (s *ErrorDetailsStatusCode) SetResponse(val ErrorDetails) {
 	s.Response = val
 }
 
-func (*ErrorDetailsStatusCode) getLiveRes()  {}
-func (*ErrorDetailsStatusCode) getReadyRes() {}
+func (*ErrorDetailsStatusCode) getLiveRes()     {}
+func (*ErrorDetailsStatusCode) getReadyRes()    {}
+func (*ErrorDetailsStatusCode) listRegionsRes() {}
 
 // EvaluatePolicyErrorResponse represents sum type.
 type EvaluatePolicyErrorResponse struct {
@@ -65958,6 +66027,25 @@ func (s *ListProjectPreviewsErrorResponseStatusCode) SetResponse(val ListProject
 
 func (*ListProjectPreviewsErrorResponseStatusCode) listProjectPreviewsRes() {}
 
+// Ref: #
+type ListRegionsResponse struct {
+	// The deployment's regions, the primary region first. Empty when the database places data in no
+	// regions.
+	Regions []Region `json:"regions"`
+}
+
+// GetRegions returns the value of Regions.
+func (s *ListRegionsResponse) GetRegions() []Region {
+	return s.Regions
+}
+
+// SetRegions sets the value of Regions.
+func (s *ListRegionsResponse) SetRegions(val []Region) {
+	s.Regions = val
+}
+
+func (*ListRegionsResponse) listRegionsRes() {}
+
 // ListReleasesErrorResponse represents sum type.
 type ListReleasesErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -86401,6 +86489,52 @@ func (o OptProjPreviewNotLiveDetails) Or(d ProjPreviewNotLiveDetails) ProjPrevie
 	return d
 }
 
+// NewOptProjRegionUnknownDetails returns new OptProjRegionUnknownDetails with value set to v.
+func NewOptProjRegionUnknownDetails(v ProjRegionUnknownDetails) OptProjRegionUnknownDetails {
+	return OptProjRegionUnknownDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjRegionUnknownDetails is optional ProjRegionUnknownDetails.
+type OptProjRegionUnknownDetails struct {
+	Value ProjRegionUnknownDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjRegionUnknownDetails was set.
+func (o OptProjRegionUnknownDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjRegionUnknownDetails) Reset() {
+	var v ProjRegionUnknownDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjRegionUnknownDetails) SetTo(v ProjRegionUnknownDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjRegionUnknownDetails) Get() (v ProjRegionUnknownDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjRegionUnknownDetails) Or(d ProjRegionUnknownDetails) ProjRegionUnknownDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectCreatedEventDelegationType returns new OptProjectCreatedEventDelegationType with value set to v.
 func NewOptProjectCreatedEventDelegationType(v ProjectCreatedEventDelegationType) OptProjectCreatedEventDelegationType {
 	return OptProjectCreatedEventDelegationType{
@@ -98115,6 +98249,59 @@ func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
 
 // Merged schema.
 // Ref: #
+type ProjRegionUnknown struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjRegionUnknownDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjRegionUnknown) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjRegionUnknown) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjRegionUnknown) GetDetails() OptProjRegionUnknownDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjRegionUnknown) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjRegionUnknown) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjRegionUnknown) SetDetails(val OptProjRegionUnknownDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjRegionUnknownDetails map[string]jx.Raw
+
+func (s *ProjRegionUnknownDetails) init() ProjRegionUnknownDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjectCreatedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -99097,6 +99284,12 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The database region the project's users, sessions and tokens are placed in, chosen when it was
+	// created. Absent on a database without regions.
+	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -99136,6 +99329,16 @@ func (s *ProjectDetailResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetHomeRegion returns the value of HomeRegion.
+func (s *ProjectDetailResponse) GetHomeRegion() OptString {
+	return s.HomeRegion
+}
+
+// GetResidency returns the value of Residency.
+func (s *ProjectDetailResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -99169,6 +99372,16 @@ func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetHomeRegion sets the value of HomeRegion.
+func (s *ProjectDetailResponse) SetHomeRegion(val OptString) {
+	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectDetailResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 // SetOwningTeamID sets the value of OwningTeamID.
@@ -99623,6 +99836,12 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The database region the project's users, sessions and tokens are placed in, chosen when it was
+	// created. Absent on a database without regions.
+	HomeRegion OptString `json:"home_region"`
+	// The residency the project's data stays in, as a customer picks it, such as `EU` or `United States`:
+	// the group of regions that holds every copy of it. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
 }
 
 // GetID returns the value of ID.
@@ -99655,6 +99874,16 @@ func (s *ProjectResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetHomeRegion returns the value of HomeRegion.
+func (s *ProjectResponse) GetHomeRegion() OptString {
+	return s.HomeRegion
+}
+
+// GetResidency returns the value of Residency.
+func (s *ProjectResponse) GetResidency() OptString {
+	return s.Residency
+}
+
 // SetID sets the value of ID.
 func (s *ProjectResponse) SetID(val string) {
 	s.ID = val
@@ -99683,6 +99912,16 @@ func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetHomeRegion sets the value of HomeRegion.
+func (s *ProjectResponse) SetHomeRegion(val OptString) {
+	s.HomeRegion = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectResponse) SetResidency(val OptString) {
+	s.Residency = val
 }
 
 // Merged schema.
@@ -106147,6 +106386,48 @@ func (*QueryUsersResponse) queryUsersRes() {}
 type QueryUsersUnauthorized ErrorDetails
 
 func (*QueryUsersUnauthorized) queryUsersRes() {}
+
+// A region of the database that a project can live in.
+// Ref: #
+type Region struct {
+	// The database's name for the region, which `home_region` takes.
+	Name string `json:"name"`
+	// Whether it is the database's primary region, where a project created without a `home_region` lives.
+	Primary bool `json:"primary"`
+	// The residency the region belongs to, as a customer picks it, such as `EU`: the group of regions that
+	// keeps every copy of a project homed in one of them. Absent on a database without such groups.
+	Residency OptString `json:"residency"`
+}
+
+// GetName returns the value of Name.
+func (s *Region) GetName() string {
+	return s.Name
+}
+
+// GetPrimary returns the value of Primary.
+func (s *Region) GetPrimary() bool {
+	return s.Primary
+}
+
+// GetResidency returns the value of Residency.
+func (s *Region) GetResidency() OptString {
+	return s.Residency
+}
+
+// SetName sets the value of Name.
+func (s *Region) SetName(val string) {
+	s.Name = val
+}
+
+// SetPrimary sets the value of Primary.
+func (s *Region) SetPrimary(val bool) {
+	s.Primary = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *Region) SetResidency(val OptString) {
+	s.Residency = val
+}
 
 type RejectInvitationBadRequest ErrorDetails
 

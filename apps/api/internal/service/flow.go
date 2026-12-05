@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
@@ -265,6 +266,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	if err != nil {
 		return flowengine.StepResult{}, fmt.Errorf("flow service: mint flow id: %w", err)
 	}
+	flowID = region.Place(flowID, req.Definition.ProjectID)
 	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, "")
 	// The flow is a carrier, and so is the attempt the state machine creates
 	// for it: both store the chain this request is in from here on. A flow

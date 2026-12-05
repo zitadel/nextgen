@@ -8,7 +8,62 @@
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
+          "regions": ["fra1", "lhr1", "iad1", "cle1", "sin1"]
+        }
+      }
+    },
+    "server-fra": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
           "regions": ["fra1"]
+        }
+      }
+    },
+    "server-lhr": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["lhr1"]
+        }
+      }
+    },
+    "server-iad": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["iad1"]
+        }
+      }
+    },
+    "server-cle": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["cle1"]
+        }
+      }
+    },
+    "server-sin": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["sin1"]
         }
       }
     },
@@ -178,6 +233,240 @@
       ],
       "destination": {
         "service": "go-import"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "E"
+        }
+      ],
+      "destination": {
+        "service": "server-fra"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "D"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "K"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "N"
+        }
+      ],
+      "destination": {
+        "service": "server-iad"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "H"
+        }
+      ],
+      "destination": {
+        "service": "server-cle"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "W"
+        }
+      ],
+      "destination": {
+        "service": "server-cle"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "A"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "M"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
+      }
+    },
+    {
+      "source": "/api/__crdb_probe",
+      "has": [
+        {
+          "type": "query",
+          "key": "zitadel_region",
+          "value": "J"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "E"
+        }
+      ],
+      "destination": {
+        "service": "server-fra"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "D"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "K"
+        }
+      ],
+      "destination": {
+        "service": "server-lhr"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "N"
+        }
+      ],
+      "destination": {
+        "service": "server-iad"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "H"
+        }
+      ],
+      "destination": {
+        "service": "server-cle"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "W"
+        }
+      ],
+      "destination": {
+        "service": "server-cle"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "A"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "M"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-zitadel-region",
+          "value": "J"
+        }
+      ],
+      "destination": {
+        "service": "server-sin"
       }
     },
     {

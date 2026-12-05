@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"sync/atomic"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -43,9 +44,16 @@ type ActorContext struct {
 }
 
 // authorizationMark holds the path that authorized a request when it was not
-// a grant on the protected project (ADR 053 §8, ADR 075 §5).
+// a grant on the protected project (ADR 053 §8, ADR 075 §5), and the project
+// the request's access checks allowed it on.
 type authorizationMark struct {
 	metadata atomic.Pointer[domain.EventAuthorizationMetadata]
+
+	mu sync.Mutex
+	// allowed is the project the first allowing access check named; several
+	// is set once a check allows another project too.
+	allowed string
+	several bool
 }
 
 // WithActorSlot plants a mutable actor slot on ctx so net/http middleware can
@@ -162,6 +170,40 @@ func MarkAuthorization(ctx context.Context, authorization domain.EventAuthorizat
 	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
 		mark.metadata.Store(&authorization)
 	}
+}
+
+// MarkAllowedProject records that an access check allowed the request on
+// projectID. The request's request.api event is written to that project when
+// it is the only one allowed (AllowedProjectFromContext). Outside a request no
+// mark is planted, and there is nothing to mark.
+func MarkAllowedProject(ctx context.Context, projectID string) {
+	mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark)
+	if !ok || projectID == "" {
+		return
+	}
+	mark.mu.Lock()
+	defer mark.mu.Unlock()
+	switch {
+	case mark.allowed == "":
+		mark.allowed = projectID
+	case mark.allowed != projectID:
+		mark.several = true
+	}
+}
+
+// AllowedProjectFromContext is the one project the request's access checks
+// allowed it on, or "" when they allowed none or more than one.
+func AllowedProjectFromContext(ctx context.Context) string {
+	mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark)
+	if !ok {
+		return ""
+	}
+	mark.mu.Lock()
+	defer mark.mu.Unlock()
+	if mark.several {
+		return ""
+	}
+	return mark.allowed
 }
 
 // AuthorizationFromContext is the path that authorized the request, or nil

@@ -23,10 +23,12 @@ export const CLI_VARIABLE_SET = `${CLI} variable set`;
  * server from `--server`, `ZITADEL_SERVER` or `zitadel.json` and otherwise
  * the hosted default, and never finds a running local server by itself. A
  * local server is recognised by its URL, so the project is attached to the
- * local admin's team as with `--server local`.
+ * local admin's team as with `--server local`. A region, when given, is the
+ * database region the project is created in (`--region`).
  */
-export function cliSetup(server: string): string {
-  return server === DEFAULT_SERVER ? `${CLI} setup` : `${CLI} setup --server ${server}`;
+export function cliSetup(server: string, region?: string): string {
+  const setup = server === DEFAULT_SERVER ? `${CLI} setup` : `${CLI} setup --server ${server}`;
+  return region === undefined ? setup : `${setup} --region ${region}`;
 }
 
 /**

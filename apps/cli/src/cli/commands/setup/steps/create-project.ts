@@ -121,6 +121,7 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
                 },
               ],
               seed_defaults: false,
+              ...(flags.region === undefined ? {} : { home_region: flags.region }),
             })
             .catch((error: unknown) => {
               const normalized = toZitadelError(error);

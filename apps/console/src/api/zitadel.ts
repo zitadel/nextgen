@@ -1,6 +1,7 @@
 import { createZitadelApi } from "@zitadel/api/client";
 import { configureZitadel, getClient } from "@zitadel/api/config";
 
+import { withRegionHeader } from "@/api/region";
 import { SessionCsrf } from "@/auth/csrf";
 
 /**
@@ -71,6 +72,9 @@ export const csrf = new SessionCsrf(apiOrigin);
 
 /**
  * Typed Zitadel API client: the project's client (base URL, no client-held
- * token), sending through {@link csrf}.
+ * token), sending through {@link csrf}, with the home region of the project a
+ * request names on a multi-region deployment (`src/api/region.ts`).
  */
-export const api = createZitadelApi(getClient(project).with({ fetch: csrf.fetch }));
+export const api = createZitadelApi(
+  getClient(project).with({ fetch: withRegionHeader(csrf.fetch, apiOrigin) }),
+);

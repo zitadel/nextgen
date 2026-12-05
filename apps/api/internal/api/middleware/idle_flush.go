@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -51,13 +52,20 @@ func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) fun
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			inFlight.Add(1)
 			hw := &lastByteWriter{ResponseWriter: w, remaining: -1}
+			pending := &responseWaits{}
+			r = r.WithContext(context.WithValue(r.Context(), responseWaitsKey{}, pending))
 			returned := false
 			// Deferred, so a handler that panics still leaves the count
 			// right and its spans flushed.
 			defer func() {
+				// The waits handed over by the handler (the audit write) run
+				// alongside the flush, not before it: the response waits for
+				// the longer of the two, not their sum.
+				done := pending.start()
 				if inFlight.Add(-1) == 0 {
 					waitForFlush(r.Context(), timeout, flush)
 				}
+				done.Wait()
 				// After a panic the server drops the connection; the held
 				// byte stays unsent.
 				if returned {
@@ -68,6 +76,48 @@ func WithIdleFlush(timeout time.Duration, flush func(context.Context) error) fun
 			returned = true
 		})
 	}
+}
+
+// responseWaitsKey is the context key of a request's [responseWaits].
+type responseWaitsKey struct{}
+
+// responseWaits holds what a request's response waits for once its handler
+// has returned, besides the telemetry flush.
+type responseWaits struct {
+	mu    sync.Mutex
+	waits []func()
+}
+
+// start runs each wait in its own goroutine and returns what to wait on.
+func (p *responseWaits) start() *sync.WaitGroup {
+	p.mu.Lock()
+	waits := p.waits
+	p.waits = nil
+	p.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, wait := range waits {
+		wg.Go(wait)
+	}
+	return &wg
+}
+
+// DeferResponseWait hands wait, which blocks until work the response must
+// not end before is done (the request's audit write), to [WithIdleFlush] in
+// front, which runs it after the handler returns and alongside its
+// telemetry flush, and ends the response only once both are done. Run one
+// after the other, a request served far from the telemetry backend pays the
+// write and the flush in turn. It reports false without [WithIdleFlush] in
+// front, or with it off: the caller then waits itself. wait must be bounded;
+// the request's context is still live while it runs.
+func DeferResponseWait(ctx context.Context, wait func()) bool {
+	p, ok := ctx.Value(responseWaitsKey{}).(*responseWaits)
+	if !ok || wait == nil {
+		return false
+	}
+	p.mu.Lock()
+	p.waits = append(p.waits, wait)
+	p.mu.Unlock()
+	return true
 }
 
 // waitForFlush starts flush and waits for it at most timeout. The flush runs

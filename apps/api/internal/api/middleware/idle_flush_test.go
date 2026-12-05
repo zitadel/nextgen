@@ -215,3 +215,79 @@ func TestLastByteWriterPassesOtherBodiesThrough(t *testing.T) {
 		assert.Equal(t, "abcde", rec.Body.String())
 	})
 }
+
+// A wait the handler hands over runs alongside the flush: the response waits
+// for the longer of the two, and ends only once both are done.
+func TestWithIdleFlushRunsHandedOverWaitsAlongsideTheFlush(t *testing.T) {
+	flushStarted := make(chan struct{})
+	waitStarted := make(chan struct{})
+	var waitDone atomic.Bool
+	handler := WithIdleFlush(time.Second, func(context.Context) error {
+		close(flushStarted)
+		select {
+		case <-waitStarted:
+		case <-time.After(time.Second):
+			t.Error("the handed-over wait did not run alongside the flush")
+		}
+		return nil
+	})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handed := DeferResponseWait(r.Context(), func() {
+			close(waitStarted)
+			select {
+			case <-flushStarted:
+			case <-time.After(time.Second):
+				t.Error("the flush did not run alongside the handed-over wait")
+			}
+			waitDone.Store(true)
+		})
+		assert.True(t, handed)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	assert.True(t, waitDone.Load(), "the response ends only once the wait is done")
+}
+
+// A request that does not leave the server idle does not flush, but still
+// waits for what its handler handed over.
+func TestWithIdleFlushRunsHandedOverWaitsWithoutAFlush(t *testing.T) {
+	release := make(chan struct{})
+	entered := make(chan struct{})
+	var flushes atomic.Int32
+	var waited atomic.Bool
+	handler := WithIdleFlush(time.Second, func(context.Context) error {
+		flushes.Add(1)
+		return nil
+	})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/long" {
+			close(entered)
+			<-release
+			return
+		}
+		DeferResponseWait(r.Context(), func() { waited.Store(true) })
+	}))
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/long", nil))
+	})
+	<-entered
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/short", nil))
+	assert.True(t, waited.Load())
+	assert.Zero(t, flushes.Load())
+	close(release)
+	wg.Wait()
+	assert.EqualValues(t, 1, flushes.Load())
+}
+
+// Without the idle flush in front, or with it off, nothing takes the wait:
+// the caller waits itself.
+func TestDeferResponseWaitWithoutIdleFlush(t *testing.T) {
+	assert.False(t, DeferResponseWait(context.Background(), func() {}))
+	handler := WithIdleFlush(0, func(context.Context) error { return nil })(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		assert.False(t, DeferResponseWait(r.Context(), func() {}))
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+}

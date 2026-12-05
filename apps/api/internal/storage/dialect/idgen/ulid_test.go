@@ -92,3 +92,42 @@ func TestULID_New(t *testing.T) {
 		}
 	})
 }
+
+func TestULIDRegion(t *testing.T) {
+	t.Parallel()
+	g := NewULID()
+	require.NoError(t, g.SetRegion("W"))
+	for range 100 {
+		id, err := g.New("user")
+		require.NoError(t, err)
+		require.Regexp(t, `^user_[0-9A-HJKMNP-TV-Z]{26}$`, id)
+		require.Equal(t, byte('W'), id[len(id)-26+RegionCodeIndex])
+	}
+	require.Error(t, g.SetRegion("U"))
+	require.Error(t, g.SetRegion("UU"))
+	require.NoError(t, g.SetRegion(""))
+}
+
+func TestULIDNewInCarriesTheGivenCode(t *testing.T) {
+	g := NewULID()
+	if err := g.SetRegion("E"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := g.NewIn("user", "N")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := id[len("user_")+RegionCodeIndex]; got != 'N' {
+		t.Fatalf("NewIn code = %c in %s", got, id)
+	}
+	id, err = g.NewIn("user", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := id[len("user_")+RegionCodeIndex]; got != 'E' {
+		t.Fatalf("NewIn without code = %c in %s, want the set region", got, id)
+	}
+	if _, err := g.NewIn("user", "NN"); err == nil {
+		t.Fatal("NewIn took a two-character code")
+	}
+}

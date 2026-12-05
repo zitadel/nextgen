@@ -16,6 +16,41 @@ type Env struct {
 	Schema string
 	// Now emits the dialect clock compared to expires_at.
 	Now func(ArgWriter)
+	// TextArg, when set, emits a string argument whose type the database
+	// cannot infer from context (an argument compared to another argument).
+	// CockroachDB, unlike Postgres, does not default such a pair to text.
+	TextArg func(ArgWriter, string)
+	// ActiveUser, when set, is a user the store already found active in
+	// their project during this request (domain.PrincipalStatusMemo): the
+	// status read for exactly that user and project becomes TRUE, so the
+	// statement reads no users row. Any other user is read as before.
+	ActiveUser *ActiveUser
+}
+
+// ActiveUser names a user known active in ProjectID.
+type ActiveUser struct {
+	ProjectID, UserID string
+}
+
+func (env Env) knownActive(projectID, userID string) bool {
+	return env.ActiveUser != nil && userID != "" &&
+		env.ActiveUser.ProjectID == projectID && env.ActiveUser.UserID == userID
+}
+
+// WriteUserActive emits SELECT EXISTS (…) for "userID is active in
+// projectID": the status read every check of a user opens with, asked alone.
+func WriteUserActive(w ArgWriter, env Env, projectID, userID string) {
+	w.WriteString("SELECT ")
+	env.ActiveUser = nil
+	writeUserActiveExists(w, env, projectID, userID)
+}
+
+func writeTextArg(w ArgWriter, env Env, v string) {
+	if env.TextArg != nil {
+		env.TextArg(w, v)
+		return
+	}
+	w.WriteArg(v)
 }
 
 func writeTable(w ArgWriter, env Env, name string) {
@@ -95,7 +130,7 @@ func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 // it guards next. The read names no outer row, so a planner evaluates it once
 // per statement, not once per listed row.
 func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) {
-	if principalType != domain.AuthzPrincipalTypeUser {
+	if principalType != domain.AuthzPrincipalTypeUser || env.knownActive(homeProjectID, principalID) {
 		return
 	}
 	writeUserActiveExists(w, env, homeProjectID, principalID)
@@ -108,6 +143,10 @@ func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, princip
 // asks it of the platform project (ADR 075 §3), every other path of the
 // principal's home project (writePrincipalActiveAnd).
 func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
+	if env.knownActive(projectID, userID) {
+		w.WriteString("TRUE")
+		return
+	}
 	w.WriteString(`EXISTS (
         SELECT 1
         FROM `)
@@ -282,14 +321,14 @@ func writeCheckedObjectInConstraintTeam(w ArgWriter, env Env, params domain.Auth
 	w.WriteString("(")
 	writeUserMembershipInTeam(w, env, params.ProjectID, "", params.ConstraintTeamID, "", params.ResourceID)
 	w.WriteString(" OR ")
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(" = ")
-	w.WriteArg(params.ConstraintTeamID)
+	writeTextArg(w, env, params.ConstraintTeamID)
 	if params.ResourceTeamID != "" {
 		w.WriteString(" OR ")
-		w.WriteArg(params.ResourceTeamID)
+		writeTextArg(w, env, params.ResourceTeamID)
 		w.WriteString(" = ")
-		w.WriteArg(params.ConstraintTeamID)
+		writeTextArg(w, env, params.ConstraintTeamID)
 	}
 	w.WriteString(")")
 }
@@ -514,9 +553,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
     OR (`)
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user' AND `)
-	w.WriteArg(params.ResourceID)
+	writeTextArg(w, env, params.ResourceID)
 	w.WriteString(` = `)
-	w.WriteArg(params.PrincipalID)
+	writeTextArg(w, env, params.PrincipalID)
 	w.WriteString(`)
 )`)
 }

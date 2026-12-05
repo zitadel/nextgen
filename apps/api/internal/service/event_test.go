@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -269,14 +271,25 @@ func TestEventService_List_readsEachCategoryOnItsOwn(t *testing.T) {
 		domain.EventCategoryAuth:   {event("evt_4", domain.EventCategoryAuth, 4), event("evt_1", domain.EventCategoryAuth, 1)},
 		domain.EventCategoryEntity: {event("evt_3", domain.EventCategoryEntity, 3), event("evt_2", domain.EventCategoryEntity, 2)},
 	}
+	project := database.Equal(database.Col(domain.EventFieldProjectID), "proj_1")
+	category := func(c string) database.Filter[domain.EventField] {
+		return database.And(database.And(project), database.Equal(database.Col(domain.EventFieldCategory), c))
+	}
+	// The categories are read at once, in any order.
+	var mu sync.Mutex
 	var asked []database.Filter[domain.EventField]
 	stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).Times(2).
 		DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error) {
+			mu.Lock()
 			asked = append(asked, opts.Filter)
+			mu.Unlock()
 			assert.Equal(t, uint32(3), opts.Pagination.Limit, "each category is asked for a whole page")
-			// In the order the service names the categories.
-			category := []domain.EventCategory{domain.EventCategoryAuth, domain.EventCategoryEntity}[len(asked)-1]
-			return &database.ListResult[*domain.Event]{Items: byCategory[category]}, nil
+			for _, c := range []domain.EventCategory{domain.EventCategoryAuth, domain.EventCategoryEntity} {
+				if reflect.DeepEqual(opts.Filter, category(string(c))) {
+					return &database.ListResult[*domain.Event]{Items: byCategory[c]}, nil
+				}
+			}
+			return &database.ListResult[*domain.Event]{}, nil
 		})
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{
@@ -286,11 +299,7 @@ func TestEventService_List_readsEachCategoryOnItsOwn(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	project := database.Equal(database.Col(domain.EventFieldProjectID), "proj_1")
-	category := func(c string) database.Filter[domain.EventField] {
-		return database.And(database.And(project), database.Equal(database.Col(domain.EventFieldCategory), c))
-	}
-	assert.Equal(t, []database.Filter[domain.EventField]{category("auth"), category("entity")}, asked)
+	assert.ElementsMatch(t, []database.Filter[domain.EventField]{category("auth"), category("entity")}, asked)
 
 	ids := make([]string, len(resp.Events))
 	for i, e := range resp.Events {
@@ -547,16 +556,22 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 			stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
 			stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalID: "team_1"}, nil)
 
+			// The ranges are read at once, in any order.
+			var mu sync.Mutex
 			var lists, scans []database.Filter[domain.EventField]
 			stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).Times(len(tc.lists)).
 				DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error) {
+					mu.Lock()
 					lists = append(lists, opts.Filter)
+					mu.Unlock()
 					assert.Equal(t, uint32(20), opts.Pagination.Limit, "a range an index holds whole stops at the page")
 					return &database.ListResult[*domain.Event]{}, nil
 				})
 			stmts.EXPECT().ScanEvents(gomock.Any(), gomock.Any(), gomock.Any()).Times(len(tc.scans)).
 				DoAndReturn(func(_ context.Context, within *database.ListOptions[domain.EventField], match database.Filter[domain.EventField]) ([]events.Scanned, error) {
+					mu.Lock()
 					scans = append(scans, within.Filter)
+					mu.Unlock()
 					assert.Equal(t, tc.match, match)
 					assert.Equal(t, uint32(1000), within.Pagination.Limit, "a range that is matched row by row stops at the budget")
 					return nil, nil
@@ -565,8 +580,8 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 			tc.req.ProjectID = "proj_1"
 			_, err := svc.List(context.Background(), tc.req)
 			require.NoError(t, err)
-			assert.Equal(t, tc.lists, lists)
-			assert.Equal(t, tc.scans, scans)
+			assert.ElementsMatch(t, tc.lists, lists)
+			assert.ElementsMatch(t, tc.scans, scans)
 		})
 	}
 }

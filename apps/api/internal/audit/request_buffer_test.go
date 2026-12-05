@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -458,29 +460,72 @@ func TestRequestBuffer_FlushWaitEndsWithTheRequest(t *testing.T) {
 	}
 }
 
-// Requests that end while a write is under way share the next one, so the
-// wait costs a busy instance one write per round, not one per request.
-func TestRequestBuffer_FlushWaitSharesAWriteBetweenRequests(t *testing.T) {
+// A request that waits for its event writes it at once, on its own: requests
+// that end together do not wait for each other's writes, each a round trip
+// to a database that may be in another region.
+func TestRequestBuffer_FlushWaitWritesEachRequestAtOnce(t *testing.T) {
 	ins := newGatedInserter()
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 100, Capacity: 100, MaxAge: time.Hour, FlushWait: 10 * time.Second})
 	defer buf.Close()
 
 	var requests sync.WaitGroup
-	enqueue := func() {
+	for range 3 {
 		requests.Go(func() { buf.EnqueueSince(t.Context(), requestEvent(), time.Now()) })
 	}
-
-	enqueue()
-	<-ins.entered // the first request's write is under way
-	enqueue()
-	enqueue()
-	require.Eventually(t, func() bool { return buf.Len() == 2 }, 2*time.Second, 5*time.Millisecond)
-
-	ins.release <- struct{}{}
-	<-ins.entered // the two that waited, in one write
-	ins.release <- struct{}{}
+	// All three writes are under way before any of them is done.
+	for range 3 {
+		select {
+		case <-ins.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("a request waits for another request's write")
+		}
+	}
+	close(ins.release)
 	requests.Wait()
 
-	assert.Equal(t, 2, ins.batchCalls())
+	assert.Equal(t, 3, ins.batchCalls())
 	assert.Equal(t, 3, ins.count())
+	assert.Equal(t, 0, buf.Len())
+}
+
+// Behind the idle telemetry flush, the handler returns at once and the
+// response waits for the write alongside the flush: it still ends only once
+// the event is written.
+func TestRequestBuffer_FlushWaitRunsAlongsideTheIdleFlush(t *testing.T) {
+	ins := newGatedInserter()
+	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 100, Capacity: 100, MaxAge: time.Hour, FlushWait: 10 * time.Second})
+	defer buf.Close()
+
+	flushed := make(chan struct{})
+	handlerReturned := make(chan struct{})
+	handler := middleware.WithIdleFlush(10*time.Second, func(context.Context) error {
+		// The flush starts while the write is still held.
+		<-handlerReturned
+		close(flushed)
+		return nil
+	})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		buf.EnqueueSince(r.Context(), requestEvent(), time.Now())
+		close(handlerReturned)
+	}))
+
+	served := make(chan struct{})
+	go func() {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		close(served)
+	}()
+
+	<-ins.entered
+	select {
+	case <-flushed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the telemetry flush waited for the audit write")
+	}
+	select {
+	case <-served:
+		t.Fatal("the response ended before the audit write")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(ins.release)
+	<-served
+	assert.Equal(t, uint64(1), buf.Flushed())
 }

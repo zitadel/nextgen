@@ -8,6 +8,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -17,15 +18,15 @@ import (
 // personal team owns it from the start (ADR 094 §5). With no credential it is
 // the cloud sign-up's project, unowned until it is claimed.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
-	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
+	origins, seedDefaults, home := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true), req.HomeRegion.Or("")
 	var (
 		project *domain.Project
 		err     error
 	)
 	if person, ok := projectCreator(ctx); ok {
-		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
+		project, err = h.projectService.CreateOwnedInRegion(ctx, req.Name, origins, seedDefaults, home, h.platformProjectID, person)
 	} else {
-		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+		project, err = h.projectService.CreateInRegion(ctx, req.Name, origins, seedDefaults, home)
 	}
 	if err != nil {
 		return nil, err
@@ -52,6 +53,8 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		PreviewSecret: previewSecret,
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
+		HomeRegion:    homeRegion(project.ID),
+		Residency:     residency(project.ID),
 		TeamID:        optTeamID(project.OwningTeamID),
 	}, nil
 }
@@ -368,6 +371,8 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
+		HomeRegion:   homeRegion(project.ID),
+		Residency:    residency(project.ID),
 	}
 }
 
@@ -382,6 +387,8 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
+		HomeRegion:   homeRegion(project.ID),
+		Residency:    residency(project.ID),
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -389,6 +396,24 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		resp.OwningTeamID.SetToNull()
 	}
 	return resp
+}
+
+// homeRegion is the region a project lives in, which its id carries
+// (package region); unset on a database without regions.
+func homeRegion(projectID string) api.OptString {
+	if r, ok := region.OfID(projectID); ok {
+		return api.NewOptString(r.Name)
+	}
+	return api.OptString{}
+}
+
+// residency is the residency a project's data stays in, as a customer reads
+// it (package region); unset on a database without super regions.
+func residency(projectID string) api.OptString {
+	if r, ok := region.OfID(projectID); ok && r.Residency != "" {
+		return api.NewOptString(r.Residency)
+	}
+	return api.OptString{}
 }
 
 // ------------------ Errors ---------------
@@ -403,7 +428,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectRegionUnknown("").Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

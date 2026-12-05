@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/region"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -810,6 +811,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 			if err != nil {
 				return nil, domain.ErrInternal(err).WithMessage("failed to mint user id")
 			}
+			userID = region.Place(userID, attempt.ProjectID)
 		}
 		var passkeys []*domain.UserPasskey
 		if !provisional {
