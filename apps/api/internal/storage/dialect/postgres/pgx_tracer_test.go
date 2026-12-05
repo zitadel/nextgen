@@ -54,7 +54,6 @@ func TestPGXTracer_query(t *testing.T) {
 			name: "success",
 			sql:  query,
 			wantAttrs: []attribute.KeyValue{
-				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.system.name", "postgresql"),
 				attribute.String("db.operation.name", "SELECT"),
 			},
@@ -65,7 +64,6 @@ func TestPGXTracer_query(t *testing.T) {
 			err:        &pgconn.PgError{Message: "duplicate key", Detail: "Key (email)=(x@y) already exists"},
 			wantStatus: sdktrace.Status{Code: codes.Error},
 			wantAttrs: []attribute.KeyValue{
-				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.system.name", "postgresql"),
 				attribute.String("db.operation.name", "SELECT"),
 				attribute.String("error.type", "*pgconn.PgError"),
@@ -76,7 +74,6 @@ func TestPGXTracer_query(t *testing.T) {
 			name: "transaction begin",
 			sql:  "begin",
 			wantAttrs: []attribute.KeyValue{
-				attribute.String("peer.service", "zitadel.db"),
 				attribute.String("db.system.name", "postgresql"),
 				attribute.String("db.operation.name", "BEGIN"),
 			},
@@ -84,7 +81,7 @@ func TestPGXTracer_query(t *testing.T) {
 		{
 			name:      "no command",
 			sql:       "x@y",
-			wantAttrs: []attribute.KeyValue{attribute.String("peer.service", "zitadel.db"), attribute.String("db.system.name", "postgresql")},
+			wantAttrs: []attribute.KeyValue{attribute.String("db.system.name", "postgresql")},
 		},
 	}
 	for _, tt := range tests {

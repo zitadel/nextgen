@@ -38,7 +38,6 @@ func (pgxTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.T
 		return ctx
 	}
 	attrs := make([]attribute.KeyValue, 0, 8)
-	attrs = append(attrs, attrPeerService)
 	system := dbSystemAttr
 	if conn != nil {
 		// CockroachDB reports its version at connection startup, so even
@@ -148,12 +147,6 @@ var cockroachSystemAttr = semconv.DBSystemNameCockroachDB
 // attrDBCluster is the CockroachDB cluster a connection talks to, the value
 // of the cluster tag on the cluster's metrics (see [cockroachClusterName]).
 var attrDBCluster = attribute.Key("zitadel.db.cluster")
-
-// attrPeerService names the database on every query span. Datadog takes
-// an inferred service's name from peer.service, which otherwise falls back
-// to db.namespace (defaultdb on CockroachDB Cloud). The cluster stays in
-// zitadel.db.cluster, so one service holds every cluster and environment.
-var attrPeerService = attribute.String("peer.service", "zitadel.db")
 
 // dbClusterKey holds a connection's cluster name in its CustomData.
 const dbClusterKey = "zitadel.db_cluster"
