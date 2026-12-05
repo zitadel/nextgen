@@ -275,12 +275,16 @@ The hosted cloud calls it from a Vercel Cron Job
   bound because the host paused it, logs `telemetry flush failed`, and
   what it carried is lost. The spans of the request that left the server
   idle wait for the next request, or for the flush on SIGTERM when the
-  host shuts the instance down.
-- Work a handler hands over that the response must not end before (the
+  host shuts the instance down. The OTLP exporters and the span batcher
+  bound each export on their own (`OTEL_EXPORTER_OTLP_TIMEOUT`, 10 s, and
+  `OTEL_BSP_EXPORT_TIMEOUT`, 30 s): raise them to `idle_flush` too, or a
+  shorter pause still drops the export.
+- What a handler still waits for after writing its response (the
   request's audit write, `events.request.flush_wait`) still runs before
   the response ends. A response with a declared `Content-Length` could
-  otherwise reach the client whole before that, so its last byte waits for
-  it too. Headers and the rest of the body stream as usual.
+  otherwise reach the client whole before that, so its last byte waits
+  until the handler has returned. Headers and the rest of the body stream
+  as usual.
 
 ## Logging
 

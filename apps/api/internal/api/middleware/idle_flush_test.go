@@ -196,6 +196,10 @@ func TestWithIdleFlushHoldsADeclaredBodyUntilTheHandlerReturns(t *testing.T) {
 		<-release
 	})))
 	t.Cleanup(server.Close)
+	// Runs before server.Close, so a failed assertion cannot leave the
+	// handler blocked and the suite hanging.
+	var releaseOnce sync.Once
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 
 	response, err := server.Client().Get(server.URL)
 	require.NoError(t, err, "the headers arrive while the handler runs")
@@ -213,7 +217,7 @@ func TestWithIdleFlushHoldsADeclaredBodyUntilTheHandlerReturns(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 
-	close(release)
+	releaseOnce.Do(func() { close(release) })
 	select {
 	case got := <-read:
 		assert.Equal(t, body, got)
