@@ -33,4 +33,18 @@ describe("addonPagePath", () => {
     expect(pending("/projects/")).toBe("/projects");
     expect(pending("/")).toBe("/");
   });
+
+  it("keeps the address the leaf was resolved for, slash and all", () => {
+    const pending = (shown: string, leaf: string) =>
+      addonPagePath({
+        status: "pending",
+        location: { pathname: "/users" },
+        resolvedLocation: { pathname: shown },
+        matches: [{ pathname: leaf }],
+      });
+    expect(pending("/projects/", "/projects/")).toBe("/projects/");
+    expect(pending("/projects", "/projects/")).toBe("/projects");
+    // The matches can commit before `resolvedLocation` follows.
+    expect(pending("/projects", "/users/u1")).toBe("/users/u1");
+  });
 });
