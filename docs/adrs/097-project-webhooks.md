@@ -35,7 +35,7 @@ Much of what that needs exists:
 
 **In scope:** a webhook resource a project's administrators manage; a filter
 by event type; a signature on every delivery and the secret behind it;
-delivery to customer-chosen URLs; a version pin; API, console and CLI.
+delivery to customer-chosen URLs; API, console and CLI.
 
 **Not in scope:** a log of every delivery attempt; retrying each event on its
 own schedule; filters other than the event type; team-scoped webhooks;
@@ -93,7 +93,8 @@ there. A webhook belongs to one project, so it needs no cursor table, and
     running server does not know matches nothing and is not an error, so a
     retired type and a rolled-back server both keep the webhook working.
 - There is no `status` field. A webhook is failing when `last_error_at` is
-  later than `last_delivered_at`, and a reader works that out: a field that
+  set and `last_delivered_at` is null or earlier, so one that failed before
+  it ever delivered is failing too. A reader works that out: a field that
   only restates two others is one more thing to keep true.
 - A project holds at most 10 webhooks. Two projects, or two webhooks of one
   project, may name the same URL.
