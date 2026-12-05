@@ -298,7 +298,7 @@ function describeStartError(error: unknown, request: CreateFlowBody): unknown {
  * Orchestrator element `<zitadel-login>` — drives a login flow end to end and
  * surfaces its progress through the public `zitadel-*` events.
  *
- * @fires {CustomEvent<ZitadelFlowStepDetail>} zitadel-flow-step - A flow step arrived, also one that an element removed from the page does not act on.
+ * @fires {CustomEvent<ZitadelFlowStepDetail>} zitadel-flow-step - A flow step arrived, including one that a removed element does not act on.
  * @fires {CustomEvent<ZitadelFlowInputDetail>} zitadel-flow-input - A field in the current step changed.
  * @fires {CustomEvent<ZitadelFlowRedirectDetail>} zitadel-flow-redirect - The flow is navigating to an external target.
  * @fires {CustomEvent<ZitadelFlowCompleteDetail>} zitadel-flow-complete - The flow reached a terminal step.
@@ -1072,13 +1072,15 @@ export class ZitadelLogin extends ZitadelSurface {
   private restarting = false;
 
   /**
-   * Set when a finished sign-in or a trip to a provider arrived while the element was off the page.
-   * The element does not act on it, since it may be spent by the time the element returns; it still
-   * announces it with `zitadel-flow-step`, which reports every answer. When attached again, the element shows its loader and starts a
-   * new flow. It retires the old flow's history entry in place: a `history.back()` would land on
-   * the entry that still names the old flow, after the new flow cleared it from the URL. Once acted
-   * on, a step is followed through even if the element is removed, as a host may remove it from its
-   * own `zitadel-flow-complete` listener.
+   * Set when a finished sign-in or a trip to a provider arrived while the
+   * element was off the page. The element does not act on it, since it may be
+   * spent by the time the element returns; it still announces it with
+   * `zitadel-flow-step`, which reports every answer. When attached again, the
+   * element shows its loader and starts a new flow. It retires the old flow's
+   * history entry in place: a `history.back()` would land on the entry that
+   * still names the old flow, after the new flow cleared it from the URL. Once
+   * acted on, a step is followed through even if the element is removed, as a
+   * host may remove it from its own `zitadel-flow-complete` listener.
    */
   private restartOnConnect = false;
 
@@ -1197,9 +1199,10 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Replaces the flow with a new one and shows its first step. It forgets the resume handle and the
-   * flow id in the page's URL, so a reload does not resume the old flow, and the values typed into
-   * the old flow, a password included, so they are not merged into the new step and submitted.
+   * Replaces the flow with a new one and shows its first step. It forgets the
+   * resume handle and the flow id in the page's URL, so a reload does not
+   * resume the old flow, and the values typed into the old flow, a password
+   * included, so they are not merged into the new step and submitted.
    *
    * @returns Once the new step is applied, or its error shown.
    */

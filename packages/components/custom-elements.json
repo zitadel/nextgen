@@ -10664,7 +10664,7 @@
               },
               "privacy": "private",
               "default": "false",
-              "description": "Set when a finished sign-in or a trip to a provider arrived while the element was off the page.\nThe element does not act on it, since it may be spent by the time the element returns; it still\nannounces it with `zitadel-flow-step`, which reports every answer. When attached again, the element shows its loader and starts a\nnew flow. It retires the old flow's history entry in place: a `history.back()` would land on\nthe entry that still names the old flow, after the new flow cleared it from the URL. Once acted\non, a step is followed through even if the element is removed, as a host may remove it from its\nown `zitadel-flow-complete` listener."
+              "description": "Set when a finished sign-in or a trip to a provider arrived while the\nelement was off the page. The element does not act on it, since it may be\nspent by the time the element returns; it still announces it with\n`zitadel-flow-step`, which reports every answer. When attached again, the\nelement shows its loader and starts a new flow. It retires the old flow's\nhistory entry in place: a `history.back()` would land on the entry that\nstill names the old flow, after the new flow cleared it from the URL. Once\nacted on, a step is followed through even if the element is removed, as a\nhost may remove it from its own `zitadel-flow-complete` listener."
             },
             {
               "kind": "field",
@@ -10725,7 +10725,7 @@
                   "text": ""
                 }
               },
-              "description": "Replaces the flow with a new one and shows its first step. It forgets the resume handle and the\nflow id in the page's URL, so a reload does not resume the old flow, and the values typed into\nthe old flow, a password included, so they are not merged into the new step and submitted."
+              "description": "Replaces the flow with a new one and shows its first step. It forgets the\nresume handle and the flow id in the page's URL, so a reload does not\nresume the old flow, and the values typed into the old flow, a password\nincluded, so they are not merged into the new step and submitted."
             },
             {
               "kind": "method",
@@ -11534,7 +11534,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelFlowStepDetail>"
               },
-              "description": "A flow step arrived, also one that an element removed from the page does not act on.",
+              "description": "A flow step arrived, including one that a removed element does not act on.",
               "name": "zitadel-flow-step"
             },
             {

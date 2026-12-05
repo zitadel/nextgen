@@ -132,8 +132,9 @@ async function advanceMockLoginFlow(
 }
 
 /**
- * Walks to the password step and sends the password, removing the element while the answer is
- * held, then lets that answer finish the sign-in on the removed element.
+ * Walks to the password step and sends the password, removing the element
+ * while the answer is held, then lets that answer finish the sign-in on the
+ * removed element.
  *
  * @param element - An attached login element showing the identifier step.
  * @returns Once the removed element has received the finished sign-in.
@@ -156,7 +157,6 @@ async function finishSignInWhileRemoved(element: ZitadelLogin): Promise<void> {
   element.remove();
   release();
   await answered;
-  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 /** Create and attach a login element without waiting for a render. */
@@ -798,7 +798,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("does not navigate when a sign-in finishes after removal", async () => {
+  it("does not navigate when a sign-in finishes while the element is removed", async () => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -2581,7 +2581,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
-      let release = () => {};
+      let release!: () => void;
       mock.delayNextSubmitUntil(
         new Promise<void>((resolve) => {
           release = resolve;
@@ -2605,7 +2605,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       history.pushState(null, "");
       const element = await mount(host);
       const entries = history.length;
-      let release = () => {};
+      let release!: () => void;
       mock.delayNextSubmitUntil(
         new Promise<void>((resolve) => {
           release = resolve;
@@ -2614,6 +2614,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       const stepped = new Promise((resolve) => {
         element.addEventListener("zitadel-flow-step", resolve, { once: true });
       });
+
       type(element, "email", "alice@acme.com");
       submit(element);
       element.remove();

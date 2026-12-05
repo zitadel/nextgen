@@ -123,6 +123,12 @@ export type MockHandle = {
    */
   failNextSignOutWithNetworkError: () => void;
   /**
+   * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
+   * session as it was, then answer as usual again. For a server error on sign-out, as
+   * {@link MockHandle.refuseNextSessionRead} does for the session read.
+   */
+  refuseNextSignOut: (status: number, body: unknown) => void;
+  /**
    * Hold one sign-out (`DELETE /sessions/me`) until the test releases it, then answer as usual.
    *
    * Only the sign-out is affected, and only the next one. Callers must settle the promise, or that
@@ -131,12 +137,6 @@ export type MockHandle = {
    * @param released - Resolves when the held sign-out may answer.
    */
   delayNextSignOutUntil: (released: Promise<void>) => void;
-  /**
-   * Make the next sign-out (`DELETE /sessions/me`) answer `status` with `body` once, leaving the
-   * session as it was, then answer as usual again. For a server error on sign-out, as
-   * {@link MockHandle.refuseNextSessionRead} does for the session read.
-   */
-  refuseNextSignOut: (status: number, body: unknown) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -361,8 +361,8 @@ export function setupMockHandlers(
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
-  let signOutDelay: Promise<void> | undefined;
   let signOutRefusal: { status: number; body: unknown } | undefined;
+  let signOutDelay: Promise<void> | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -430,8 +430,8 @@ export function setupMockHandlers(
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
     signOutNetworkError = false;
-    signOutDelay = undefined;
     signOutRefusal = undefined;
+    signOutDelay = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -1079,11 +1079,11 @@ export function setupMockHandlers(
     failNextSignOutWithNetworkError: () => {
       signOutNetworkError = true;
     },
-    delayNextSignOutUntil: (released) => {
-      signOutDelay = released;
-    },
     refuseNextSignOut: (status, body) => {
       signOutRefusal = { status, body };
+    },
+    delayNextSignOutUntil: (released) => {
+      signOutDelay = released;
     },
     failNextExchange: () => {
       exchangeFails = true;
