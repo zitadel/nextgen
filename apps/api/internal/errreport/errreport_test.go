@@ -177,3 +177,14 @@ func BenchmarkCapture(b *testing.B) {
 		_ = raise(nil)
 	}
 }
+
+// A cause that reports an empty stack gives the error none, rather than a
+// traceback without frames.
+func TestCapture_emptyParentStackIsNone(t *testing.T) {
+	errreport.EnableStack(false)
+	t.Cleanup(func() { errreport.EnableStack(true) })
+
+	_, ok := errreport.Capture(stubStackTrace{}, 0).StackTrace()
+
+	assert.False(t, ok)
+}
