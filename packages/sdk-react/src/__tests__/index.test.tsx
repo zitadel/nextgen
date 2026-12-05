@@ -70,8 +70,10 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -112,7 +114,7 @@ describe("ZitadelLogin", () => {
     const globalProject = configureZitadel(project);
     const { container } = render(<ZitadelLogin project={globalProject} purpose="login" />);
 
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -298,7 +300,7 @@ describe("hydrating a server-rendered login", () => {
       hydrateRoot(host, login);
     });
 
-    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     host.remove();
   });
@@ -339,7 +341,7 @@ describe("hydrating a server-rendered login", () => {
       hydrateRoot(host, <ZitadelLogin project={globalProject} purpose="register" />);
     });
 
-    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toBe("Create your account"));
     host.remove();
   });
 
@@ -347,7 +349,7 @@ describe("hydrating a server-rendered login", () => {
     const globalProject = { projectId: "t25-0", proxyPath: "https://flow.test.invalid" };
     const { container } = render(<ZitadelLogin project={globalProject} purpose="register" />);
 
-    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
   });
 });
 
@@ -362,7 +364,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 });
 

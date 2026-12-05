@@ -16,8 +16,10 @@ import { widgetTags } from "@zitadel/sdk-core/types";
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -45,7 +47,7 @@ describe("hydrating a server-rendered login", () => {
       host,
     );
 
-    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(host)).toBe("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     dispose();
     host.remove();
@@ -109,7 +111,7 @@ describe("hydrating a server-rendered login", () => {
       host,
     );
 
-    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(host)).toBe("Create your account"));
     dispose();
     host.remove();
   });
@@ -120,7 +122,7 @@ describe("hydrating a server-rendered login", () => {
       <ZitadelLogin project={globalProject} purpose="register" />
     ));
 
-    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+    await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
     unmount();
   });
 });
