@@ -2,10 +2,8 @@ package postgres
 
 import (
 	"context"
-	"encoding/binary"
 	"sort"
 	"strings"
-	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/propagation"
@@ -54,34 +52,6 @@ func withTraceComment(ctx context.Context, sql string, args []any) (string, []an
 	return sql, args
 }
 
-// sqlCommentBound is the trace-id bound below which a recording trace gets
-// the comment, in the scale of [sqlCommentSampled]. It starts at "every
-// trace", so the package keeps its behaviour until a server picks a share.
-var sqlCommentBound atomic.Uint64
-
-func init() { sqlCommentBound.Store(1 << 63) }
-
-// SetSQLCommentFraction sets the share of recorded traces whose statements
-// carry the SQLCommenter comment. The comment costs every statement with
-// arguments a second round trip (see [withTraceComment]), so a server
-// usually comments a small share, or none, while it keeps tracing all
-// requests. The choice is made on the trace id, like the OpenTelemetry
-// ratio sampler, so a trace is commented on every statement or on none.
-func SetSQLCommentFraction(fraction float64) {
-	switch {
-	case fraction >= 1:
-		sqlCommentBound.Store(1 << 63)
-	case fraction <= 0:
-		sqlCommentBound.Store(0)
-	default:
-		sqlCommentBound.Store(uint64(fraction * (1 << 63)))
-	}
-}
-
-func sqlCommentSampled(id trace.TraceID) bool {
-	return binary.BigEndian.Uint64(id[8:16])>>1 < sqlCommentBound.Load()
-}
-
 // traceComment is the SQLCommenter block for the span in ctx, or empty when
 // that span is not recording. A valid context that was not sampled still
 // injects a traceparent, and StartStatement does not open a statement span
@@ -92,8 +62,7 @@ func sqlCommentSampled(id trace.TraceID) bool {
 // the comment on those characters before it decodes, and one broken pair
 // drops the whole comment.
 func traceComment(ctx context.Context) string {
-	span := trace.SpanFromContext(ctx)
-	if !span.IsRecording() || !sqlCommentSampled(span.SpanContext().TraceID()) {
+	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ""
 	}
 	carrier := propagation.MapCarrier{}

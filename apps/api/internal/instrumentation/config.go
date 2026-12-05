@@ -136,11 +136,6 @@ type TraceConfig struct {
 	Fraction         float64              `mapstructure:"fraction"`
 	Exporter         zotel.ExporterConfig `mapstructure:"exporter"`
 	TrustRemoteSpans bool                 `mapstructure:"trust_remote_spans"`
-	// SQLCommentFraction is the share of recorded traces whose SQL
-	// statements carry a SQLCommenter traceparent. Each commented statement
-	// with arguments misses the pgx description cache and costs a second
-	// round trip, so it is off by default.
-	SQLCommentFraction float64 `mapstructure:"sql_comment_fraction"`
 }
 
 type MetricConfig struct {

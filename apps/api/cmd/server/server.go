@@ -67,7 +67,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 	_ "github.com/zitadel/nextgen/internal/storage/dialect/all"
 	"github.com/zitadel/nextgen/internal/storage/dialect/idgen"
-	"github.com/zitadel/nextgen/internal/storage/dialect/postgres"
 	"github.com/zitadel/nextgen/internal/storage/dialect/sqlite"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -219,8 +218,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}()
 
 	slog.Info("building server")
-
-	postgres.SetSQLCommentFraction(cfg.Instrumentation.Trace.SQLCommentFraction)
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
@@ -1096,8 +1093,6 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("instrumentation.log.errors.report_location", true)
 	v.SetDefault("instrumentation.log.errors.stack_trace", false)
 	v.SetDefault("instrumentation.trace.fraction", 1.0)
-	// Off: a SQL trace comment doubles the round trips of a statement.
-	v.SetDefault("instrumentation.trace.sql_comment_fraction", 0.0)
 	// Off: an incoming traceparent is not used. See ADR 080.
 	v.SetDefault("instrumentation.trace.trust_remote_spans", false)
 
