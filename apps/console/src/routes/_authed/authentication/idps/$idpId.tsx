@@ -28,7 +28,7 @@ import { projectScopeDeps, requireProjectScope } from "@/features/projects/proje
 import { fetchAllSchemas } from "@/features/schemas/api";
 
 export const Route = createFileRoute("/_authed/authentication/idps/$idpId")({
-  staticData: { scope: "project", resource: "identity provider" },
+  staticData: { view: "details", scope: "project", resource: "identity provider" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);

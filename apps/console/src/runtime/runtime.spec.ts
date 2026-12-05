@@ -276,3 +276,58 @@ describe("isOAuthServerEnabled", () => {
     expect((await initRuntime()).ok).toBe(false);
   });
 });
+
+/** Console ADR 0008: the console sends analytics only when the document carries the field. */
+describe("analytics", () => {
+  it("reads the deployment's kind and environment when the server sends them", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        mode: "standalone",
+        analytics: {
+          server_kind: "self_hosted",
+          environment: "production",
+        },
+      }),
+    );
+    await initRuntime();
+
+    expect(getRuntime().analytics).toEqual({
+      server_kind: "self_hosted",
+      environment: "production",
+    });
+  });
+
+  it.each([undefined, "preview", "", 1])(
+    "reads the environment %j as development",
+    async (environment) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ mode: "standalone", analytics: { server_kind: "cloud", environment } }),
+      );
+      await initRuntime();
+
+      expect(getRuntime().analytics).toEqual({ server_kind: "cloud", environment: "development" });
+    },
+  );
+
+  it("is absent when the server sends none", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ mode: "standalone" }));
+    await initRuntime();
+
+    expect(getRuntime().analytics).toBeUndefined();
+  });
+
+  it.each([true, "on", {}, { server_kind: 1 }, { server_kind: "" }])(
+    "reads %j as off, and still boots",
+    async (analytics) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ mode: "standalone", console_project_id: "proj_1", analytics }),
+      );
+
+      const result = await initRuntime();
+
+      expect(result.ok).toBe(true);
+      expect(getRuntime().analytics).toBeUndefined();
+      expect(getConsoleProjectId()).toBe("proj_1");
+    },
+  );
+});
