@@ -125,6 +125,9 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
 		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
+		"OTEL_EXPORTER_OTLP_TIMEOUT",
+		"OTEL_BSP_EXPORT_TIMEOUT",
+		"OTEL_METRIC_EXPORT_TIMEOUT",
 		"MASTER_KEY_PREVIOUS_ID",
 		"MASTER_KEY_PREVIOUS_PEM_B64",
 		"NEXTGEN_DATABASE_POSTGRES",
@@ -916,6 +919,9 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
 		assert.Equal(t, "1m", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+			assert.Equal(t, "60000", os.Getenv(key), "%s: an export outlives a pause shorter than the idle flush", key)
+		}
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "error lines link to their code")
 	})
 	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
@@ -945,6 +951,10 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	t.Run("an idle flush of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
+	})
+	t.Run("an export timeout of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
+		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 

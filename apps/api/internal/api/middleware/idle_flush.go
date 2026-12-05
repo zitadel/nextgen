@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	slogctx "github.com/veqryn/slog-context"
@@ -44,21 +43,34 @@ func WithIdleFlush(limit time.Duration, flush func(context.Context) error) func(
 		if limit <= 0 || flush == nil {
 			return next
 		}
+		// One lock keeps the count and the unflushed mark in step: a
+		// request that starts while the last one ends either sees the
+		// mark or keeps the server busy, so it never skips the export.
 		var (
-			inFlight atomic.Int64
+			mu       sync.Mutex
+			inFlight int
 			// unflushed is set when a request leaves the server idle,
 			// holding telemetry no export has taken yet.
-			unflushed atomic.Bool
+			unflushed bool
 			// flushing keeps to one flush at a time.
-			flushing atomic.Bool
+			flushing bool
 		)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			inFlight.Add(1)
-			if unflushed.Load() && flushing.CompareAndSwap(false, true) {
-				unflushed.Store(false)
+			mu.Lock()
+			inFlight++
+			start := unflushed && !flushing
+			if start {
+				unflushed, flushing = false, true
+			}
+			mu.Unlock()
+			if start {
 				ctx := r.Context()
 				go func() {
-					defer flushing.Store(false)
+					defer func() {
+						mu.Lock()
+						flushing = false
+						mu.Unlock()
+					}()
 					flushInBackground(ctx, limit, flush)
 				}()
 			}
@@ -70,9 +82,12 @@ func WithIdleFlush(limit time.Duration, flush func(context.Context) error) func(
 			// right and its spans to the next flush.
 			defer func() {
 				pending.start().Wait()
-				if inFlight.Add(-1) == 0 {
-					unflushed.Store(true)
+				mu.Lock()
+				inFlight--
+				if inFlight == 0 {
+					unflushed = true
 				}
+				mu.Unlock()
 				// After a panic the server drops the connection; the held
 				// byte stays unsent.
 				if returned {
