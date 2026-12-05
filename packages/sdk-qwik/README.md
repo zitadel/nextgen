@@ -84,20 +84,51 @@ A Qwik callback does not hold up the navigation: the widget navigates after `zit
 
 ## Reading the session in your own UI
 
-Only `@zitadel/sdk-react` exports session helpers (`useSession`, `getSession` and `sessionStore`); this SDK does not re-export them. Import the same helpers from `@zitadel/sdk-core/session`, which this package depends on, and bind the shared store with a signal and a visible task. On a server the store reads nothing and stays `loading`, so read the session there through the server SDK of your meta-framework. `snapshot` holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`) and `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token); `store.refresh()` reads again, for example from a flow-complete or sign-out handler. For a single read, `getSession({ projectId, proxyPath })` resolves to `{ isAuthenticated, session }`.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
-```ts
-import { useSignal, useVisibleTask$ } from "@qwik.dev/core";
-import { sessionStore } from "@zitadel/sdk-core/session";
+```tsx
+import { component$ } from '@qwik.dev/core';
+import { useSession } from '@zitadel/sdk-qwik';
 
-const snapshot = useSignal(sessionStore({ project }).getServerSnapshot());
-useVisibleTask$(({ cleanup }) => {
-  const store = sessionStore({ project });
-  cleanup(
-    store.subscribe(() => {
-      snapshot.value = store.getSnapshot();
-    }),
-  );
+export const AccountMenu = component$(() => {
+  const session = useSession();
+  if (session.status === 'loading') return null;
+  if (session.status === 'error') return <span role="alert">Session unavailable</span>;
+  return session.status === 'authenticated'
+    ? <a href="/profile">{session.session?.display ?? session.session?.identifier ?? 'Account'}</a>
+    : <a href="/login">Sign in</a>;
+});
+```
+
+The result is a Qwik store: read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
+
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, a resumed page runs no module-scope code in the browser, so call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the component that renders the header; the hook reads again once that call runs. The result holds the snapshot's fields and `refresh`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. The server may add values, so handle an unknown one with a default branch. |
+| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`, and it never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known; `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
+
+## Reading the signed-in user
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. The result is a Qwik store, so read its fields in the component's JSX and do not destructure it before the JSX. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```tsx
+import { component$ } from '@qwik.dev/core';
+import { useUser } from '@zitadel/sdk-qwik';
+
+export const Greeting = component$(() => {
+  const user = useUser();
+  return user.status === 'authenticated' ? <p>Hello, {user.user?.display ?? user.user?.identifier}</p> : null;
 });
 ```
 

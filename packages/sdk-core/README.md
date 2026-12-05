@@ -14,7 +14,7 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core` | The middleware, JWT, and runtime-resolution exports in one namespace. The `/types` widget contract is **not** re-exported from the root — import it from `@zitadel/sdk-core/types` |
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelFlowStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
-| `@zitadel/sdk-core/session` | The browser's view of the session: `getSession()`, one read of `GET /sessions/me` (which `@zitadel/sdk-next/session` wraps), and `sessionStore()`, the shared, subscribable read the SPA SDKs bind their hooks to |
+| `@zitadel/sdk-core/session` | The browser's view of the session: `getSession()`, one read of `GET /sessions/me`, and `sessionStore()`, the shared, subscribable read the SPA SDKs bind their hooks to |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesRoutes`), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
@@ -50,7 +50,7 @@ Opaque (non-JWT) session tokens are validated against the backend's
 whose render layer checks the session itself can skip it where it decides
 nothing: with `checkOpaqueSession: false`, `resolveSession` hands the token on
 unchecked and touches no cookie. The Next.js middleware does so off its
-protected routes, where `auth()` checks the session.
+protected routes, where `getAuth()` checks the session.
 
 A session belongs to one project, while a browser sends the session cookie
 to every app on the same host, including the Console of a local server. So a
@@ -112,7 +112,7 @@ plant.
   proxy in front of the app forwarded (`X-Forwarded-Proto`, `X-Forwarded-Host`).
 - **Without a project**, the proxy passes the cookies through unchanged.
 
-Framework-specific steps (header tunnelling, `auth()` re-verification) are
+Framework-specific steps (header tunnelling, `getAuth()` re-verification) are
 documented in each framework SDK's README on top of this pipeline.
 
 ## Requirements

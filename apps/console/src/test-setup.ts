@@ -3,7 +3,6 @@ import { format } from "node:util";
 import { cleanup, configure } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import "@testing-library/jest-dom/vitest";
 
 import { clearSessionCaches } from "./lib/session-cache";
@@ -22,11 +21,8 @@ configure({ asyncUtilTimeout: 5_000 });
 // this file's top-level body is not guaranteed to re-run for every spec in
 // a worker. A file that bound another base then leaked it into later files:
 // CI fetched `http://localhost:3000/api` while MSW waited on
-// `http://localhost/api`. Reset before and after each test so the next
-// file's module init sees an empty slot even when setupFiles are cached.
-_resetConfigForTesting();
-beforeEach(_resetConfigForTesting);
-afterEach(_resetConfigForTesting);
+// `http://localhost/api`. Each test file therefore configures one base, and
+// no spec may bind another.
 
 // Reads cached for the signed-in person (`GET /users/me/projects`) would
 // otherwise carry one test's mocked answer into the next.

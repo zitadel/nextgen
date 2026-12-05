@@ -37,6 +37,7 @@ A key starts with the name of the step that shows the text. Your flow file, `.zi
 | --- | --- |
 | Title | `<step>.title` |
 | Description | `<step>.description` |
+| Description when the visitor signs in to an application | `<step>.description.client`; set it to `""` to keep the description, under `en` for every language |
 | Field label | `<step>.field.<field>` |
 | Placeholder, help text | `<step>.field.<field>.placeholder`, `<step>.field.<field>.help` |
 | Button | the action's `text_key` in the flow file, or `<step>.action.<action>` if it has none |
@@ -90,6 +91,12 @@ So your English is the fallback for every language. A step you labelled only in 
 A step that shows sign-in provider buttons asks for `<step>.description.sso` instead of `<step>.description`. Its text must also suit users who have no password. Only the password step has one built in: "Enter your password or continue with your sign-in provider". Every other step shows its plain description.
 
 If you change a step's `.description` but not its `.description.sso`, your text shows whether or not the step offers providers.
+
+## Sign-ins an application asks for
+
+When an application sends its user to your login through OAuth, a step reads `<step>.description.client` instead of `<step>.description`, where it has one. `{client}` is the application's name. Three steps have one built in, the screens a sign-in or sign-up starts with (`identifier`, `register` and `choose-register`): "to continue to Acme Reports". Every other step shows its plain description.
+
+If you change a step's `.description` but not its `.description.client`, your text shows whether or not an application asked. To keep the built-in description, set the step's `.description.client` to `""`.
 
 ## Identifiers other than email
 
