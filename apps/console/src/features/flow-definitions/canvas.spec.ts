@@ -58,35 +58,20 @@ function start(path: string) {
   return { x, y };
 }
 
-/** Every y an SVG path names, its control points included. */
-function ys(path: string) {
-  return [...path.matchAll(/[\d.-]+,([\d.-]+)/g)].map((match) => Number(match[1]));
-}
-
-/** Points along an SVG path of `M`, `L` and `C` commands. */
-function sample(path: string, steps = 12) {
+/**
+ * The corners of a connector's path: where it starts, each turn (a rounded
+ * one by the point its curve bends about) and where it ends.
+ */
+function corners(path: string) {
   const points: { x: number; y: number }[] = [];
-  let at = { x: 0, y: 0 };
-  for (const [, command, args] of path.matchAll(/([MLC])([^MLC]*)/g)) {
+  for (const [, command, args] of path.matchAll(/([MLQ])([^MLQ]*)/g)) {
     const coords = [...(args ?? "").matchAll(/([\d.-]+),([\d.-]+)/g)].map((match) => ({
       x: Number(match[1]),
       y: Number(match[2]),
     }));
-    const to = coords.at(-1) ?? at;
-    if (command === "M") {
-      points.push(to);
-    } else {
-      const [one, two] = command === "C" ? [coords[0] ?? at, coords[1] ?? to] : [at, to];
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps;
-        const u = 1 - t;
-        points.push({
-          x: u ** 3 * at.x + 3 * u * u * t * one.x + 3 * u * t * t * two.x + t ** 3 * to.x,
-          y: u ** 3 * at.y + 3 * u * u * t * one.y + 3 * u * t * t * two.y + t ** 3 * to.y,
-        });
-      }
-    }
-    at = to;
+    // A corner is cut short of its point and curved about it: keep the point.
+    if (command === "Q") points.splice(-1, 1, coords[0] ?? { x: 0, y: 0 });
+    else points.push(coords[0] ?? { x: 0, y: 0 });
   }
   return points;
 }
@@ -153,21 +138,21 @@ describe("layoutFlowCanvas", () => {
     expect(canvas.pills.map((pill) => pill.purpose)).toEqual(["login", "register"]);
   });
 
-  it("tells action, outcome, purpose and entry arrows apart", () => {
+  it("tells action, outcome and purpose arrows apart", () => {
     expect(edge("identifier", "submit")).toMatchObject({ kind: "action", label: "submit" });
     expect(edge("identifier", "user_not_found")).toMatchObject({
       kind: "outcome",
       label: "user_not_found",
     });
-    expect(edge("identifier", "register")).toMatchObject({ kind: "purpose", label: "register" });
-    expect(canvas.edges.filter((entry) => entry.kind === "entry")).toHaveLength(2);
+    // One arrow per purpose, from its badge into its entry step.
+    expect(canvas.edges.filter((entry) => entry.kind === "purpose")).toHaveLength(2);
   });
 
   it("lays steps out left to right and keeps each pill before its entry step", () => {
     expect(card("password").x).toBeGreaterThan(card("identifier").x);
     expect(card("done").x).toBeGreaterThan(card("register-password").x);
-    // `register.sign_in` points back at `login`; it must not drag the pill
-    // away from `identifier`.
+    // `register.sign_in` points back at `identifier`; it must not drag a pill
+    // away from its entry step.
     for (const [purpose, step] of Object.entries(DEFAULT_LOGIN.purposes)) {
       const pill = canvas.pills.find((entry) => entry.purpose === purpose);
       expect((pill?.x ?? Infinity) + (pill?.width ?? 0)).toBeLessThan(card(step as string).x);
@@ -204,43 +189,75 @@ describe("layoutFlowCanvas", () => {
     expect(at.y).toBeLessThan((from?.y ?? 0) + 400);
   });
 
-  it("routes a purpose transition that points left as an arc under every card", () => {
+  it("draws a transition to a purpose to that purpose's entry step", () => {
+    const forward = edge("identifier", "register");
+    expect(forward).toMatchObject({ kind: "action", to: "register" });
+    // `sign_in` points back: out of the card's left, into the entry step's right.
     const back = edge("register", "sign_in");
-    const from = card("register");
-    const samples = sample(back.path);
-    // Curves only, as every other arrow: no quadratic corners.
-    expect(back.path).toMatch(/^M[^QA]*C[^QA]*$/);
-    // Leaves the card's bottom heading down, and enters the pill from below.
-    const [first, second] = samples;
-    expect(first?.y).toBeCloseTo(from.y + from.height);
-    expect(second?.x).toBeCloseTo(first?.x ?? 0);
-    expect(second?.y).toBeGreaterThan(first?.y ?? 0);
-    const [beforeEnd, end] = samples.slice(-2);
-    expect(beforeEnd?.x).toBeCloseTo(end?.x ?? 0);
-    expect(beforeEnd?.y).toBeGreaterThan(end?.y ?? 0);
-    // Clears every other card, and the canvas is tall enough for it.
-    for (const other of canvas.cards.filter((entry) => entry.name !== "register")) {
-      for (const point of samples) {
-        const inside =
-          point.x > other.x &&
-          point.x < other.x + CANVAS_CARD_WIDTH &&
-          point.y > other.y &&
-          point.y < other.y + other.height;
-        expect(inside, `${other.name} at ${point.x},${point.y}`).toBe(false);
-      }
-    }
-    expect(canvas.height).toBeGreaterThan(Math.max(...ys(back.path)));
-    // The label sits on the arc's lowest point, below every card.
-    const bottom = Math.max(...canvas.cards.map((entry) => entry.y + entry.height));
-    expect(back.labelAt?.y).toBeGreaterThan(bottom);
-    // To the pixel: the path's coordinates are rounded to a tenth.
-    expect(back.labelAt?.y).toBeCloseTo(Math.max(...samples.map((point) => point.y)), 0);
+    expect(back).toMatchObject({ kind: "action", to: "identifier" });
+    const turns = corners(back.path);
+    expect(turns[0]?.x).toBe(card("register").x);
+    expect(turns.at(-1)?.x).toBe(card("identifier").x + CANVAS_CARD_WIDTH);
   });
 
-  it("draws the other purpose arrows as curves too", () => {
-    for (const entry of canvas.edges.filter((item) => item.kind === "purpose")) {
-      expect(entry.path).not.toMatch(/[QA]/);
+  it("draws every connector square, level where it leaves and where it arrives", () => {
+    for (const entry of canvas.edges) {
+      const turns = corners(entry.path);
+      expect(entry.path).not.toMatch(/[CA]/);
+      for (let index = 1; index < turns.length; index++) {
+        const [a, b] = [turns[index - 1], turns[index]];
+        expect(a?.x === b?.x || a?.y === b?.y, `${entry.id}: ${entry.path}`).toBe(true);
+      }
+      expect(turns[0]?.y).toBe(turns[1]?.y);
+      expect(turns.at(-1)?.y).toBe(turns.at(-2)?.y);
     }
+  });
+
+  it("keeps every connector out of the cards it does not join", () => {
+    for (const entry of canvas.edges) {
+      const turns = corners(entry.path);
+      const others = canvas.cards.filter(
+        (item) => item.name !== entry.from && item.name !== entry.to,
+      );
+      for (let index = 1; index < turns.length; index++) {
+        const [a, b] = [turns[index - 1], turns[index]];
+        if (!a || !b) continue;
+        for (const other of others) {
+          const crosses =
+            Math.max(a.x, b.x) > other.x &&
+            Math.min(a.x, b.x) < other.x + CANVAS_CARD_WIDTH &&
+            Math.max(a.y, b.y) > other.y &&
+            Math.min(a.y, b.y) < other.y + other.height;
+          expect(crosses, `${entry.id} through ${other.name}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("sets each label on a level run of its connector", () => {
+    for (const entry of canvas.edges.filter((item) => item.label)) {
+      const turns = corners(entry.path);
+      const at = entry.labelAt ?? { x: Number.NaN, y: Number.NaN };
+      const onRun = turns.some((a, index) => {
+        const b = turns[index + 1];
+        return (
+          b !== undefined &&
+          a.y === b.y &&
+          Math.abs(a.y - at.y) < 0.1 &&
+          Math.min(a.x, b.x) <= at.x &&
+          at.x <= Math.max(a.x, b.x)
+        );
+      });
+      expect(onRun, `${entry.id}: ${entry.path}`).toBe(true);
+    }
+  });
+
+  it("lays out the same whatever order the purposes arrive in", () => {
+    const reordered = layoutFlowCanvas({
+      ...DEFAULT_LOGIN,
+      purposes: { register: "register", login: "identifier" },
+    });
+    expect(reordered).toEqual(canvas);
   });
 
   it("skips transitions with nothing on the canvas to point at", () => {
@@ -259,7 +276,7 @@ describe("layoutFlowCanvas", () => {
         },
       ],
     });
-    expect(sparse.edges.map((entry) => entry.kind)).toEqual(["entry"]);
+    expect(sparse.edges.map((entry) => entry.kind)).toEqual(["purpose"]);
   });
 });
 
@@ -285,21 +302,19 @@ describe("highlightStep", () => {
     );
   });
 
-  it("follows a purpose transition through its pill to the entry step", () => {
+  it("follows a transition to a purpose to its entry step", () => {
     const lit = highlightStep(canvas, "register");
-    expect(lit.nodes).toContain("purpose:login");
     expect(lit.nodes).toContain("identifier");
     expect(lit.edges).toContain(edgeId("register", "sign_in"));
-    expect(lit.edges).toContain("entry:login");
+    expect(lit.edges).toContain(edgeId("identifier", "register"));
+    // The purpose it leads to is another step's entry, not this one's.
+    expect(lit.nodes).not.toContain("purpose:login");
   });
 
-  it("lights the pill of a purpose the step is the entry of, and the transitions into it", () => {
+  it("lights the purpose the step is the entry of", () => {
     const lit = highlightStep(canvas, "register");
     expect(lit.nodes).toContain("purpose:register");
     expect(lit.edges).toContain("entry:register");
-    // `identifier.register` reaches the step through the pill.
-    expect(lit.edges).toContain(edgeId("identifier", "register"));
-    expect(lit.nodes).toContain("identifier");
   });
 });
 
