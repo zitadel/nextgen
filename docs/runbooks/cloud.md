@@ -778,15 +778,17 @@ the root admin.
   - Vercel pauses an instance once no request is in flight, and an export
     it pauses in resumes with the next request, its deadline past, and is
     lost: a `WARN` line `telemetry error` with a timeout, about 4% of the
-    server spans in December 2026. So the launcher sets
-    `instrumentation.idle_flush` to `1s`: the request that leaves the
-    server idle exports what the server holds before its response ends,
-    which adds one round trip to Datadog's intake to that request. A
-    `WARN` line `telemetry flush did not finish before the response` is a
-    flush that took longer and went on in the background, and
-    `telemetry flush failed` one that failed;
-    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project turns the wait
-    off. On SIGTERM the server flushes its
+    server spans in December 2026. Holding the response for the export
+    cost US and Asia requests 200 to 500 ms, so no response waits for
+    telemetry: the launcher sets `instrumentation.idle_flush` to `1m`, and
+    the request after one that left the server idle starts the export in
+    the background, while it holds the instance. It also sets
+    `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_BSP_EXPORT_TIMEOUT` and
+    `OTEL_METRIC_EXPORT_TIMEOUT` to `60000` (ms), since the exporters
+    would otherwise give up after 10 s of their own. `telemetry flush failed`
+    is an export that failed or was paused past that minute;
+    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project leaves exports
+    to the exporters' cadence. On SIGTERM the server flushes its
     exporters last, after the HTTP server and the database pool have shut
     down.
   - Preview and production export under the same service name; the

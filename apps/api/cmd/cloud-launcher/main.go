@@ -888,11 +888,21 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 			// Vercel pauses an instance once no request is in flight, and
-			// an export it pauses in is lost: the request that leaves the
-			// server idle waits for the export, up to a second, before its
-			// response ends. Telemetry is not worth more than that.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s"); err != nil {
+			// an export it pauses in is lost. No response waits for
+			// telemetry: the request after the one that left the server
+			// idle starts the export, which then runs while that request
+			// holds the instance, bounded by a minute so an export paused
+			// for less still finishes. The OTLP exporters (10 s) and the
+			// span batcher (30 s) bound each export on their own, so they
+			// get the same minute, or a shorter pause still drops it.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
 				return nil, err
+			}
+			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+				// Milliseconds, as OpenTelemetry reads them.
+				if err := setDefault(key, "60000"); err != nil {
+					return nil, err
+				}
 			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
