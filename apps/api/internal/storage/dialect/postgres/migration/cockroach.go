@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -167,45 +168,98 @@ func ensureCockroachSuperRegions(ctx context.Context, conn *sql.Conn, db string,
 		}
 		members[name] = append(members[name], `"`+r.name+`"`)
 	}
+	// Each of the statements below makes CockroachDB rebuild the zone
+	// configs of the database, which drops the follower copies
+	// (placeCockroachReplicas) until they are set again, minutes later. So
+	// a statement runs only when the database differs from what it sets.
+	have, err := cockroachSuperRegions(ctx, conn, db)
+	if err != nil {
+		return err
+	}
+	// A failed read runs the statement, as before these checks.
+	var createStmt, survival string
+	if err := conn.QueryRowContext(ctx, "SELECT create_statement FROM [SHOW CREATE DATABASE "+db+"]").Scan(&createStmt); err != nil {
+		createStmt = "PLACEMENT RESTRICTED"
+	}
+	if err := conn.QueryRowContext(ctx, "SELECT COALESCE(survival_goal, '') FROM [SHOW DATABASES] WHERE database_name = current_database()").Scan(&survival); err != nil {
+		survival = ""
+	}
+	var stmts []string
+	if strings.Contains(createStmt, "PLACEMENT RESTRICTED") {
+		stmts = append(stmts, "ALTER DATABASE "+db+" PLACEMENT DEFAULT")
+	}
+	for _, name := range order {
+		verb := "ADD"
+		if list, ok := have[name]; ok {
+			if sameRegions(list, members[name]) {
+				continue
+			}
+			verb = "ALTER"
+		}
+		stmts = append(stmts, "ALTER DATABASE "+db+" "+verb+` SUPER REGION "`+name+`" VALUES `+strings.Join(members[name], ", "))
+	}
+	if survival != "region" {
+		stmts = append(stmts, "ALTER DATABASE "+db+" SURVIVE REGION FAILURE")
+	}
+	if len(stmts) == 0 {
+		return nil
+	}
 	// Older versions need the session setting; newer ones ignore it.
 	_, _ = conn.ExecContext(ctx, "SET enable_super_regions = 'on'")
 	_, _ = conn.ExecContext(ctx, "SET alter_primary_region_super_region_override = 'on'")
 	if _, err := conn.ExecContext(ctx, "SET enable_multiregion_placement_policy = on"); err != nil {
 		return fmt.Errorf("enable placement policy: %w", err)
 	}
-	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" PLACEMENT DEFAULT"); err != nil {
-		return fmt.Errorf("default placement: %w", err)
-	}
-	have := map[string]bool{}
-	rows, err := conn.QueryContext(ctx, "SELECT super_region_name FROM [SHOW SUPER REGIONS FROM DATABASE "+db+"]")
-	if err != nil {
-		return fmt.Errorf("show super regions: %w", err)
-	}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		have[name] = true
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return err
-	}
-	for _, name := range order {
-		verb := "ADD"
-		if have[name] {
-			verb = "ALTER"
-		}
-		stmt := "ALTER DATABASE " + db + " " + verb + ` SUPER REGION "` + name + `" VALUES ` + strings.Join(members[name], ", ")
+	for _, stmt := range stmts {
 		if _, err := conn.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("%s super region %s: %w", strings.ToLower(verb), name, err)
+			return fmt.Errorf("%s: %w", stmt, err)
 		}
-	}
-	if _, err := conn.ExecContext(ctx, "ALTER DATABASE "+db+" SURVIVE REGION FAILURE"); err != nil {
-		return fmt.Errorf("survive region failure: %w", err)
 	}
 	return nil
+}
+
+// cockroachSuperRegions returns the database's super regions and their
+// regions. When the regions cannot be read, a super region maps to nil,
+// which never matches, so it is altered as before.
+func cockroachSuperRegions(ctx context.Context, conn *sql.Conn, db string) (map[string][]string, error) {
+	have := map[string][]string{}
+	rows, err := conn.QueryContext(ctx, "SELECT super_region_name, array_to_string(regions, ',') FROM [SHOW SUPER REGIONS FROM DATABASE "+db+"]")
+	withRegions := err == nil
+	if err != nil {
+		rows, err = conn.QueryContext(ctx, "SELECT super_region_name, '' FROM [SHOW SUPER REGIONS FROM DATABASE "+db+"]")
+		if err != nil {
+			return nil, fmt.Errorf("show super regions: %w", err)
+		}
+	}
+	for rows.Next() {
+		var name, list string
+		if err := rows.Scan(&name, &list); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		have[name] = nil
+		if withRegions {
+			have[name] = strings.Split(list, ",")
+		}
+	}
+	return have, errors.Join(rows.Err(), rows.Close())
+}
+
+// sameRegions says whether a super region of have holds exactly the quoted
+// region names of want.
+func sameRegions(have, want []string) bool {
+	if have == nil {
+		return false
+	}
+	if len(have) != len(want) {
+		return false
+	}
+	for _, w := range want {
+		if !slices.Contains(have, strings.Trim(w, `"`)) {
+			return false
+		}
+	}
+	return true
 }
 
 // cockroachBaselineTable records the hash of the regional baseline a
@@ -293,7 +347,8 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	if err != nil {
 		return err
 	}
-	if _, err = p.Up(ctx); err != nil {
+	applied, err := p.Up(ctx)
+	if err != nil {
 		return err
 	}
 	// Replicas are placed after the migrations, so that an index a
@@ -301,7 +356,7 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	// (table@* names the indexes that exist when the statement runs).
 	if spec := os.Getenv(cockroachRegionsEnv); spec != "" {
 		if regions, err := parseCockroachRegions(spec); err == nil {
-			placeCockroachReplicas(ctx, conn, regions)
+			placeCockroachReplicas(ctx, conn, regions, len(applied) > 0)
 		}
 	}
 	return nil
@@ -474,11 +529,11 @@ var cockroachFollowerReadTables = []string{
 // replica in each other region, and spreads the voters of GLOBAL tables
 // over the regions, so that losing the primary region does not take the
 // configuration every request reads with it. Both override what the
-// multi-region settings place, which re-placing the database (every
-// deploy) undoes, so they run on every deploy, after it. A refusal is
+// multi-region settings place, which a change of those settings undoes, so
+// they are checked on every deploy, after the migrations. A refusal is
 // logged and the deploy goes on: the data stays where restricted
 // placement puts it, and reads stay correct, only slower.
-func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockroachRegion) {
+func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockroachRegion, force bool) {
 	var names []string
 	for _, r := range regions {
 		if !slices.Contains(names, r.name) {
@@ -489,7 +544,17 @@ func placeCockroachReplicas(ctx context.Context, conn *sql.Conn, regions []cockr
 		return
 	}
 	if supers, _ := region.ParseSuper(os.Getenv(region.SuperEnv)); len(supers) > 0 {
-		runPlacement(ctx, conn, superFollowerPlacement(regions, supers))
+		// The check reads only the primary index: after a migration, which
+		// may add an index, every statement runs.
+		var stmts []string
+		for _, f := range superFollowerPlacements(regions, supers) {
+			if !force && f.inPlace(ctx, conn) {
+				continue
+			}
+			stmts = append(stmts, f.sql())
+		}
+		slog.InfoContext(ctx, "cockroach replica placement", "changed", len(stmts))
+		runPlacement(ctx, conn, stmts)
 		return
 	}
 	var each []string
@@ -545,8 +610,17 @@ func runPlacement(ctx context.Context, conn *sql.Conn, stmts []string) {
 // one. The copies hold every column of these tables: ids, status, timestamps,
 // scopes, client ids, token secret hashes and token names, but none of a
 // user's profile attributes.
-// ALTER SUPER REGION drops these overrides, so they are set on every deploy.
+// ALTER SUPER REGION drops these overrides, so every deploy checks them and
+// sets the ones that are missing.
 func superFollowerPlacement(regions []cockroachRegion, supers map[string]string) []string {
+	var stmts []string
+	for _, f := range superFollowerPlacements(regions, supers) {
+		stmts = append(stmts, f.sql())
+	}
+	return stmts
+}
+
+func superFollowerPlacements(regions []cockroachRegion, supers map[string]string) []followerPlacement {
 	var names []string
 	superOf := map[string]string{}
 	for _, r := range regions {
@@ -556,7 +630,7 @@ func superFollowerPlacement(regions []cockroachRegion, supers map[string]string)
 		names = append(names, r.name)
 		superOf[r.name] = supers[r.code]
 	}
-	var stmts []string
+	var out []followerPlacement
 	for _, home := range names {
 		if superOf[home] == "" {
 			continue
@@ -596,13 +670,69 @@ func superFollowerPlacement(regions []cockroachRegion, supers map[string]string)
 			allSpec = append(allSpec, "+region="+n+": 1")
 		}
 		for _, table := range cockroachFollowerReadTables {
-			stmts = append(stmts, fmt.Sprintf(
-				`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, num_voters = %d, voter_constraints = '{%s}', constraints = '{%s}', lease_preferences = '[[+region=%s]]'`,
-				home, SchemaName, table, numVoters+len(others), numVoters,
-				strings.Join(voterSpec, ", "), strings.Join(allSpec, ", "), home))
+			out = append(out, followerPlacement{
+				home: home, table: table, replicas: numVoters + len(others), voters: numVoters,
+				voterSpec: voterSpec, allSpec: allSpec,
+			})
 		}
 	}
-	return stmts
+	return out
+}
+
+// followerPlacement is the zone override of one home region's partition of
+// one follower-read table (superFollowerPlacements).
+type followerPlacement struct {
+	home, table        string
+	replicas, voters   int
+	voterSpec, allSpec []string
+}
+
+func (f followerPlacement) sql() string {
+	return fmt.Sprintf(
+		`ALTER PARTITION "%s" OF INDEX %s.%s@* CONFIGURE ZONE USING num_replicas = %d, num_voters = %d, voter_constraints = '{%s}', constraints = '{%s}', lease_preferences = '[[+region=%s]]'`,
+		f.home, SchemaName, f.table, f.replicas, f.voters,
+		strings.Join(f.voterSpec, ", "), strings.Join(f.allSpec, ", "), f.home)
+}
+
+// inPlace says whether the partition's primary index already has this
+// placement. Each statement takes 5 to 15 s and moves replicas, so an
+// unchanged one is skipped. A failed read counts as not in place.
+func (f followerPlacement) inPlace(ctx context.Context, conn *sql.Conn) bool {
+	var raw string
+	q := fmt.Sprintf(`SELECT raw_config_sql FROM [SHOW ZONE CONFIGURATION FROM PARTITION "%s" OF INDEX %s.%s@%s_pkey]`, f.home, SchemaName, f.table, f.table)
+	if err := conn.QueryRowContext(ctx, q).Scan(&raw); err != nil {
+		return false
+	}
+	return f.matches(raw)
+}
+
+// matches compares the settings of a zone config's raw SQL with f. The
+// order of the constraints does not matter.
+func (f followerPlacement) matches(raw string) bool {
+	got := map[string]string{}
+	for _, line := range strings.Split(raw, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), " = ")
+		if !ok {
+			continue
+		}
+		got[k] = strings.TrimSuffix(v, ",")
+	}
+	spec := func(v string) []string {
+		v = strings.TrimSuffix(strings.TrimPrefix(v, "'{"), "}'")
+		parts := strings.Split(v, ", ")
+		slices.Sort(parts)
+		return parts
+	}
+	sorted := func(in []string) []string {
+		out := slices.Clone(in)
+		slices.Sort(out)
+		return out
+	}
+	return got["num_replicas"] == strconv.Itoa(f.replicas) &&
+		got["num_voters"] == strconv.Itoa(f.voters) &&
+		slices.Equal(spec(got["voter_constraints"]), sorted(f.voterSpec)) &&
+		slices.Equal(spec(got["constraints"]), sorted(f.allSpec)) &&
+		got["lease_preferences"] == "'[[+region="+f.home+"]]'"
 }
 
 // globalVotersSpread says whether the GLOBAL tables already have their

@@ -94,3 +94,36 @@ func sumCounts(t *testing.T, spec string) int {
 	}
 	return total
 }
+
+func TestFollowerPlacementMatches(t *testing.T) {
+	t.Parallel()
+	regions := []cockroachRegion{
+		{"E", "aws-eu-central-1"}, {"K", "aws-eu-west-2"}, {"D", "aws-eu-west-1"},
+		{"N", "aws-us-east-1"}, {"H", "aws-us-east-2"}, {"W", "aws-us-west-2"},
+	}
+	supers := map[string]string{"E": "eu", "K": "eu", "D": "eu", "N": "us", "H": "us", "W": "us"}
+	var f followerPlacement
+	for _, p := range superFollowerPlacements(regions, supers) {
+		if p.home == "aws-us-east-1" && p.table == "tokens" {
+			f = p
+		}
+	}
+	require.Equal(t, "tokens", f.table)
+	// As SHOW ZONE CONFIGURATION prints it, constraints in another order.
+	placed := "ALTER PARTITION \"aws-us-east-1\" OF INDEX zitadel_nextgen.tokens@tokens_pkey CONFIGURE ZONE USING\n" +
+		"\trange_min_bytes = 134217728,\n\trange_max_bytes = 536870912,\n\tgc.ttlseconds = 4500,\n" +
+		"\tnum_replicas = 8,\n\tnum_voters = 5,\n" +
+		"\tconstraints = '{+region=aws-eu-central-1: 1, +region=aws-eu-west-1: 1, +region=aws-eu-west-2: 1, +region=aws-us-east-1: 2, +region=aws-us-east-2: 2, +region=aws-us-west-2: 1}',\n" +
+		"\tvoter_constraints = '{+region=aws-us-east-1: 2, +region=aws-us-east-2: 2, +region=aws-us-west-2: 1}',\n" +
+		"\tlease_preferences = '[[+region=aws-us-east-1]]'"
+	assert.True(t, f.matches(placed))
+	// What CockroachDB sets after a super region change: no copies.
+	reset := "ALTER PARTITION \"aws-us-east-1\" OF INDEX zitadel_nextgen.tokens@tokens_pkey CONFIGURE ZONE USING\n" +
+		"\trange_min_bytes = 134217728,\n\trange_max_bytes = 536870912,\n\tgc.ttlseconds = 4500,\n" +
+		"\tnum_replicas = 5,\n\tnum_voters = 5,\n" +
+		"\tconstraints = '{+region=aws-us-east-1: 2, +region=aws-us-east-2: 2, +region=aws-us-west-2: 1}',\n" +
+		"\tvoter_constraints = '{+region=aws-us-east-1: 2}',\n" +
+		"\tlease_preferences = '[[+region=aws-us-east-1]]'"
+	assert.False(t, f.matches(reset))
+	assert.False(t, f.matches(""))
+}
