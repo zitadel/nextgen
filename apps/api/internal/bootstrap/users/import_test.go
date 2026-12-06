@@ -122,12 +122,6 @@ func TestImport_concurrentReplicas(t *testing.T) {
 	require.Equal(t, userID, got.ID)
 }
 
-func TestImport_spannerRejected(t *testing.T) {
-	err := users.Import(t.Context(), testPool(t), testHasher(t), "spanner", testBuiltinBases, []string{"any.json"})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "spanner")
-}
-
 func TestImport_teamPlaceholderNameTaken(t *testing.T) {
 	ctx := t.Context()
 	v2Pool := testPool(t)

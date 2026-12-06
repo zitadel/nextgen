@@ -11,7 +11,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"slices"
@@ -63,7 +62,7 @@ func (p *spannerProbe) client(ctx context.Context, name string) (*spanner.Client
 	}
 	path, ok := p.databases[name]
 	if !ok {
-		return nil, 0, fmt.Errorf("unknown database %q", name)
+		return nil, 0, errors.New("unknown database")
 	}
 	start := time.Now()
 	c, err := spanner.NewClient(context.WithoutCancel(ctx), path)
@@ -108,7 +107,17 @@ func (p *spannerProbe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name := q.Get("db")
+	// Echo only a configured name, never the request's own text.
+	name := ""
+	for key := range p.databases {
+		if key == q.Get("db") {
+			name = key
+		}
+	}
+	if name == "" {
+		http.Error(w, "unknown database", http.StatusBadRequest)
+		return
+	}
 	n, _ := strconv.Atoi(q.Get("n"))
 	if n <= 0 || n > 200 {
 		n = 20
@@ -117,7 +126,7 @@ func (p *spannerProbe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	c, created, err := p.client(ctx, name)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "spanner client unavailable", http.StatusBadGateway)
 		return
 	}
 
