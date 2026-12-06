@@ -21,6 +21,15 @@
       "outputDirectory": "../api/internal/staticui/console/dist",
       "headers": [
         {
+          "source": "/:prefix(console/)?assets/(.*)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
           "source": "/(.*)",
           "headers": [
             {
