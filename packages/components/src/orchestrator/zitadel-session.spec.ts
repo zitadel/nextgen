@@ -52,6 +52,12 @@ const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
       { status: 403 },
     );
   }
+  if (sessionStatus === 401) {
+    return HttpResponse.json(
+      { code: "auth.unauthorized", message: "Missing or invalid session token." },
+      { status: 401 },
+    );
+  }
   if (sessionStatus !== 200) {
     return new HttpResponse(null, { status: sessionStatus });
   }
@@ -183,6 +189,13 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("renders no card when the session request is unauthenticated", async () => {
+    sessionStatus = 401;
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeNull();
   });
 
   it("shows the error when the session cannot be read", async () => {
