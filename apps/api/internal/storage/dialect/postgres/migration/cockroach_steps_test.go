@@ -24,7 +24,7 @@ func TestRegionalStepStatements(t *testing.T) {
 		{
 			step:   skipUniqueChecksStep("u", "invitations", "uq_invitations_token_hash"),
 			stmt:   "ALTER INDEX zitadel_nextgen.invitations@uq_invitations_token_hash SET (skip_unique_checks = true)",
-			placed: "%INDEX uq_invitations_token_hash %skip_unique_checks = true%",
+			placed: "%INDEX uq_invitations_token_hash (%skip_unique_checks%true%",
 		},
 	} {
 		assert.Equal(t, tc.stmt, tc.step.stmt)

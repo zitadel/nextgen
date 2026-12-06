@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -302,6 +303,10 @@ func (e eventStatements) ListEventsEach(ctx context.Context, opts *database.List
 		return nil, wrapError(err)
 	}
 	for i, items := range byArm {
+		// The rows of an arm come in its order in practice, but nothing in
+		// SQL says the outer SELECT keeps it, and Page takes the last row as
+		// the probe it trims.
+		slices.SortFunc(items, events.PageOrder(page))
 		// Page trims the probe row and marshals the token as ListEvents does.
 		items, next, err := pagination.Page(page, events.Schema, func(uint32) ([]*domain.Event, error) {
 			return items, nil

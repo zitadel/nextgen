@@ -468,12 +468,12 @@ func TestRegionForwardByBody(t *testing.T) {
 			&oasapi.CreateFlowRequest{ProjectID: oasapi.ProjectID(projectIn("E"))}, true},
 		{"flow of a project homed here", "", "local:home", "body:project_id",
 			&oasapi.CreateFlowRequest{ProjectID: oasapi.ProjectID(projectIn("N"))}, false},
-		{"project in the primary region", projectIn("N"), "forward", "body:home_region",
+		{"project goes to the primary region", projectIn("N"), "forward", "global_writes",
 			&oasapi.CreateProjectRequest{Name: "p"}, true},
-		{"project here, credential elsewhere", projectIn("E"), "local:home", "body:home_region",
-			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("aws-us-east-1")}, false},
-		{"unknown region stays for the handler to refuse", "", "local:no_project", "",
-			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("mars-1")}, false},
+		{"project homed here still goes to the primary region", projectIn("N"), "forward", "global_writes",
+			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("aws-us-east-1")}, true},
+		{"unknown region goes to the primary region to be refused", "", "forward", "global_writes",
+			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("mars-1")}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			regions := "E=aws-eu-central-1,N=aws-us-east-1,H=aws-us-east-2"

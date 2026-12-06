@@ -645,7 +645,7 @@ func skipUniqueChecksStep(name, table, index string) cockroachRegionalStep {
 	return cockroachRegionalStep{
 		name:   name,
 		table:  table,
-		placed: "%INDEX " + index + " %skip_unique_checks = true%",
+		placed: "%INDEX " + index + " (%skip_unique_checks%true%",
 		stmt:   "ALTER INDEX " + SchemaName + "." + table + "@" + index + " SET (skip_unique_checks = true)",
 	}
 }

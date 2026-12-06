@@ -100,13 +100,7 @@ func merge(page database.Page[domain.EventField], results []*database.ListResult
 		more = more || len(res.NextCursor) > 0
 	}
 
-	slices.SortFunc(merged, func(a, b *domain.Event) int {
-		order := cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
-		if page.OrderBy.Direction == database.OrderDesc {
-			return -order
-		}
-		return order
-	})
+	slices.SortFunc(merged, PageOrder(page))
 
 	// The first rows of the merge are the page: no value holds a row that
 	// belongs before the last of its own first page.
@@ -120,6 +114,18 @@ func merge(page database.Page[domain.EventField], results []*database.ListResult
 		result.NextCursor = pagination.New(page.OrderBy, Schema.ValuesFrom(last, page.OrderBy.Columns)).Marshal()
 	}
 	return result
+}
+
+// PageOrder compares two events in the order of page: by (created_at, id),
+// the end of every index a value's range is read from.
+func PageOrder(page database.Page[domain.EventField]) func(a, b *domain.Event) int {
+	return func(a, b *domain.Event) int {
+		order := cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
+		if page.OrderBy.Direction == database.OrderDesc {
+			return -order
+		}
+		return order
+	}
 }
 
 // maxConcurrentRanges bounds the ranges of one list read at once, so that

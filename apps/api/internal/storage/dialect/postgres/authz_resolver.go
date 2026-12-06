@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -37,21 +38,28 @@ func newAuthzResolverStatements(client queryExecutor) authzResolverStatements {
 //
 // Outside a transaction the id is kept for catalogIndexTTL, like the index
 // of the catalog it names: every check asks for it first, and the read cost
-// 4 to 36 ms a request on CockroachDB. Once the TTL has passed the kept id is
-// still answered while one read in the background renews it, so no request
-// waits for it after the first. Inside a transaction it is read, as before:
-// what the transaction sees of the catalogs may never commit.
+// 4 to 36 ms a request on CockroachDB. For one more TTL the kept id is still
+// answered while a read in the background renews it, so no request waits
+// for it after the first; past that grace it is read again on the request,
+// so a function thawed after a long freeze does not answer from an old
+// catalog. Inside a transaction it is read, as before: what the transaction
+// sees of the catalogs may never commit.
 func (s authzResolverStatements) ActiveSystemCatalogID(ctx context.Context) (string, error) {
 	_, inTx := untraced(s.client).(pgx.Tx)
 	if e := activeCatalog.Load(); e != nil && !inTx {
-		if catalogIndexNow().Sub(e.loaded) >= catalogIndexTTL {
-			s.renewInBackground(ctx, "active", func(ctx context.Context) {
-				if id, err := s.readActiveSystemCatalogID(ctx); err == nil {
+		switch age := catalogIndexNow().Sub(e.loaded); {
+		case age < catalogIndexTTL:
+			return e.id, nil
+		case age < catalogIndexGrace:
+			s.renewInBackground("active", func(ctx context.Context) error {
+				id, err := s.readActiveSystemCatalogID(ctx)
+				if err == nil {
 					activeCatalog.Store(&activeCatalogEntry{id: id, loaded: catalogIndexNow()})
 				}
+				return err
 			})
+			return e.id, nil
 		}
-		return e.id, nil
 	}
 	id, err := s.readActiveSystemCatalogID(ctx)
 	if err == nil && !inTx {
@@ -74,18 +82,33 @@ func (s authzResolverStatements) readActiveSystemCatalogID(ctx context.Context) 
 	return id, nil
 }
 
-// renewInBackground runs renew once at a time per key, detached from the
-// request: the request answers with what is kept. It is bounded so a renewal
-// that a frozen function left hanging does not block the next one for good.
-func (s authzResolverStatements) renewInBackground(ctx context.Context, key string, renew func(context.Context)) {
+// renewInBackground runs renew for key unless one is already running or
+// the last one failed less than catalogRenewBackoff ago. It runs detached
+// from the request, which answers with what is kept, and without its trace,
+// which has ended by then. It is bounded so a renewal that a frozen function
+// left hanging does not block the next one for good.
+func (s authzResolverStatements) renewInBackground(key string, renew func(context.Context) error) {
+	v, _ := catalogRenewals.LoadOrStore(key, &catalogRenewal{})
+	r := v.(*catalogRenewal)
+	if catalogIndexNow().UnixNano() < r.retryAt.Load() || !r.running.CompareAndSwap(false, true) {
+		return
+	}
 	go func() {
-		_, _, _ = catalogRenewals.Do(key, func() (any, error) {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), catalogRenewTimeout)
-			defer cancel()
-			renew(ctx)
-			return nil, nil
-		})
+		defer r.running.Store(false)
+		ctx, cancel := context.WithTimeout(context.Background(), catalogRenewTimeout)
+		defer cancel()
+		if err := renew(ctx); err != nil {
+			r.retryAt.Store(catalogIndexNow().Add(catalogRenewBackoff).UnixNano())
+			slog.WarnContext(ctx, "renewing the authz catalog cache failed", "key", key, "error", err)
+		}
 	}()
+}
+
+// catalogRenewal is the state of one key's background renewals.
+type catalogRenewal struct {
+	running atomic.Bool
+	// retryAt is when a renewal may run again after one failed (unix ns).
+	retryAt atomic.Int64
 }
 
 // HasAuthzProjectFoothold implements [service.AuthzResolverStatements].
@@ -111,9 +134,15 @@ var (
 	// activeCatalog is the active system catalog's id and when it was read
 	// (ActiveSystemCatalogID).
 	activeCatalog atomic.Pointer[activeCatalogEntry]
-	// catalogRenewals runs the background renewals of the id and indexes.
-	catalogRenewals     singleflight.Group
+	// catalogIndexGrace is how old a kept id or index may be and still be
+	// answered while one renewal runs in the background. An older one is
+	// read again on the request: a function that was frozen for long must
+	// not check access by a catalog a migration has since changed.
+	catalogIndexGrace = 2 * catalogIndexTTL
+	// catalogRenewals holds a *catalogRenewal per key: the id and each index.
+	catalogRenewals     sync.Map
 	catalogRenewTimeout = 10 * time.Second
+	catalogRenewBackoff = 10 * time.Second
 )
 
 type activeCatalogEntry struct {
@@ -129,10 +158,12 @@ type catalogIndexEntry struct {
 // catalogIndex returns the index of catalogID, reading the catalog when it
 // has none. It returns nil when it cannot; the check then joins the catalog
 // tables itself, as before. An index older than catalogIndexTTL is still
-// answered while one read in the background renews it: the read is five
-// statements, about 100 ms in the home region, and every function instance
-// paid it on a request once a minute. Inside a transaction it only uses a
-// cached index: what the transaction sees of the catalog may never commit.
+// answered, up to catalogIndexGrace, while one read in the background
+// renews it: the read is five statements, about 100 ms in the home region,
+// and every function instance paid it on a request once a minute. Past the
+// grace it is read on the request. Inside a transaction only a kept index
+// within the grace is used: what the transaction sees of the catalog may
+// never commit.
 func (s authzResolverStatements) catalogIndex(ctx context.Context, catalogID string) *authz.CatalogIndex {
 	if catalogID == "" {
 		return nil
@@ -140,12 +171,20 @@ func (s authzResolverStatements) catalogIndex(ctx context.Context, catalogID str
 	_, inTx := untraced(s.client).(pgx.Tx)
 	if e, ok := catalogIndexes.Load(catalogID); ok {
 		entry := e.(catalogIndexEntry)
-		if !inTx && catalogIndexNow().Sub(entry.loaded) >= catalogIndexTTL {
-			s.renewInBackground(ctx, "index:"+catalogID, func(ctx context.Context) {
-				s.loadCatalogIndex(ctx, catalogID)
-			})
+		switch age := catalogIndexNow().Sub(entry.loaded); {
+		case age < catalogIndexTTL:
+			return entry.idx
+		case age < catalogIndexGrace:
+			if !inTx {
+				s.renewInBackground("index:"+catalogID, func(ctx context.Context) error {
+					if s.loadCatalogIndex(ctx, catalogID) == nil {
+						return errors.New("catalog " + catalogID + " could not be read")
+					}
+					return nil
+				})
+			}
+			return entry.idx
 		}
-		return entry.idx
 	}
 	if inTx {
 		return nil

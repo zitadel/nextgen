@@ -738,14 +738,21 @@ func ForwardByCredential() oasapi.Middleware {
 }
 
 // markHomeFromBody records the home region of a request whose project only
-// its body names: the project a sign-in flow starts in (createFlow), or the
-// region a project is created in (createProject; the primary region when the
-// body names none). [ForwardByCredential] then forwards it like one whose
-// path names the project. Run here, every statement of such a request
-// crosses to the home region: from Virginia, a flow of a Frankfurt project
-// took 2.4 s at the median. The body wins over the credential: a person
-// homed in Frankfurt who creates a project in Virginia writes its rows
-// there.
+// its body names: the project a sign-in flow starts in (createFlow).
+// [ForwardByCredential] then forwards it like one whose path names the
+// project. Run here, every statement of such a request crosses to the home
+// region: from Virginia, a flow of a Frankfurt project took 2.4 s at the
+// median. The body wins over the credential.
+//
+// A new project (createProject) goes to the primary region whatever region
+// its body names: nearly everything it writes (the project, its keys,
+// grants, schemas and flows) is in GLOBAL tables, whose leaseholders are
+// there, and only its first event row lives in its own region. Served in
+// its own region, a project created in Virginia would cross the Atlantic
+// for every GLOBAL statement instead of once.
+//
+// Only a request that is still local for want of a project is marked, so
+// a span never shows a home it was not routed by.
 func markHomeFromBody(ctx context.Context, body any) {
 	var code, source string
 	switch b := body.(type) {
@@ -753,18 +760,15 @@ func markHomeFromBody(ctx context.Context, body any) {
 		code, source = region.CodeOfProject(string(b.ProjectID)), "body:project_id"
 	case *oasapi.CreateProjectRequest:
 		r, ok := region.Primary()
-		if name, set := b.HomeRegion.Get(); set {
-			r, ok = region.ByName(name)
-		}
 		if !ok {
 			return
 		}
-		code, source = r.Code, "body:home_region"
+		code, source = r.Code, "global_writes"
 	default:
 		return
 	}
 	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
-	if !ok || code == "" {
+	if !ok || code == "" || d.decision != decisionLocalNoProj {
 		return
 	}
 	d.home, d.source = code, source
