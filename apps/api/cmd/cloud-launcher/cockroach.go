@@ -38,11 +38,35 @@ func cockroachOverride(env string) string {
 	if env != "preview" {
 		return ""
 	}
+	var dsn string
 	switch os.Getenv(cockroachClusterVar) {
 	case "gcp":
-		return os.Getenv(cockroachGCPDatabaseURLVar)
+		dsn = os.Getenv(cockroachGCPDatabaseURLVar)
 	case "super":
-		return os.Getenv(cockroachSuperDatabaseURLVar)
+		dsn = os.Getenv(cockroachSuperDatabaseURLVar)
+	default:
+		dsn = os.Getenv(cockroachDatabaseURLVar)
 	}
-	return os.Getenv(cockroachDatabaseURLVar)
+	return withCockroachDatabase(dsn, os.Getenv(cockroachDatabaseVar))
+}
+
+// cockroachDatabaseVar names the database of the cluster a preview serves
+// from, in place of the one its URL names. The clean CockroachDB start
+// (2026-12-06) made a database of its own, created once by hand with its
+// regions, so that switching the preview between it and the old one is this
+// variable alone. Empty keeps the URL's database.
+const cockroachDatabaseVar = "CLOUD_CRDB_DATABASE"
+
+// withCockroachDatabase points dsn at the database name, keeping the rest of
+// the URL. A URL it cannot read is returned as it is, for the connection to
+// report.
+func withCockroachDatabase(dsn, name string) string {
+	if dsn == "" || name == "" {
+		return dsn
+	}
+	moved, err := withDatabase(dsn, name)
+	if err != nil {
+		return dsn
+	}
+	return moved
 }
