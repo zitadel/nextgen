@@ -565,14 +565,12 @@ func createCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn, ba
 // table first; it stays unlocked (the lock only speeds up changefeeds) so a
 // step pays one schema change fewer, each waiting for every connection to
 // drop the old version.
-// cockroachRegionalSteps set a table's locality, ahead of what the baseline
+// They set a table's locality or key, ahead of what the baseline
 // says, on a preview whose schema already exists. A step reads the table's
 // state first and changes only what differs, so it never unlocks a table
 // that is not locked: on the Cloud cluster one such unlock sat 38 minutes in
 // its commit.
-var cockroachRegionalSteps = []struct {
-	name, table, locality string
-}{
+var cockroachRegionalSteps = []cockroachRegionalStep{
 	// Authorization is read on every request by columns that do not hold the
 	// row's region: a team's assignments, a project's tuplesets, the edges
 	// into a team. Regional rows made each check read every region, at the
@@ -581,15 +579,75 @@ var cockroachRegionalSteps = []struct {
 	// rarely and wait out the commit (about half a second). They link user
 	// ids to teams and grants, so they are personal data copied to every
 	// region: a residency-strict project needs them regional (POC only).
-	{"global authz_assignments", "authz_assignments", "GLOBAL"},
-	{"global authz_membership_edges", "authz_membership_edges", "GLOBAL"},
+	localityStep("global authz_assignments", "authz_assignments", "GLOBAL"),
+	localityStep("global authz_membership_edges", "authz_membership_edges", "GLOBAL"),
 	// resource_scope_index first went GLOBAL with them, but every new
 	// session and user writes a row there, and a GLOBAL write waits out the
 	// commit (create session went from 0.2 s to 0.6 s). Its rows live in
 	// their project's region, and a read by a generated id alone names the
 	// region its id holds; this step takes back the GLOBAL step a preview
 	// already ran, and changes nothing on a fresh baseline.
-	{"regional resource_scope_index", "resource_scope_index", "REGIONAL BY ROW AS home_region"},
+	localityStep("regional resource_scope_index", "resource_scope_index", "REGIONAL BY ROW AS home_region"),
+	// claim_challenges was the one regional table keyed by id alone. Its
+	// region comes from project_id, which the key did not hold, so every
+	// insert checked the id's uniqueness in every region: CreateChallenge
+	// took 2.4 s in Frankfurt with nine regions. Every statement on the
+	// table names the project, so the key leads with it, and the check
+	// stays in the row's region. Dropping and adding the key in one
+	// statement keeps no unique index on id behind, which ALTER PRIMARY KEY
+	// would. A fresh baseline gets it here as well.
+	primaryKeyStep("claim_challenges keyed by project", "claim_challenges", "claim_challenges_pkey", "project_id", "id"),
+	// An invitation is found by its token alone, from any project, so its
+	// token hash stays unique across regions, and every insert checked that
+	// in every region. The token is 16 random bytes: a collision is as
+	// unlikely as one of gen_random_uuid(), whose checks CockroachDB skips
+	// by default, so the index skips them too and stays unique per region.
+	skipUniqueChecksStep("invitations token unchecked across regions", "invitations", "uq_invitations_token_hash"),
+}
+
+// cockroachRegionalStep is one change of a regional schema in place. placed
+// is a LIKE pattern on the table's SHOW CREATE TABLE that matches once the
+// change is there; stmt is the schema change that makes it.
+type cockroachRegionalStep struct {
+	name, table, placed, stmt string
+}
+
+// localityStep sets a table's locality.
+func localityStep(name, table, locality string) cockroachRegionalStep {
+	return cockroachRegionalStep{
+		name:   name,
+		table:  table,
+		placed: "%LOCALITY " + locality + ";",
+		stmt:   "ALTER TABLE " + SchemaName + "." + table + " SET LOCALITY " + locality,
+	}
+}
+
+// primaryKeyStep gives a table the primary key of columns, under the name
+// constraint.
+func primaryKeyStep(name, table, constraint string, columns ...string) cockroachRegionalStep {
+	shown := make([]string, len(columns))
+	for i, c := range columns {
+		shown[i] = c + " ASC"
+	}
+	return cockroachRegionalStep{
+		name:   name,
+		table:  table,
+		placed: "%CONSTRAINT " + constraint + " PRIMARY KEY (" + strings.Join(shown, ", ") + ")%",
+		stmt: "ALTER TABLE " + SchemaName + "." + table + " DROP CONSTRAINT " + constraint +
+			", ADD CONSTRAINT " + constraint + " PRIMARY KEY (" + strings.Join(columns, ", ") + ")",
+	}
+}
+
+// skipUniqueChecksStep turns off the cross-region uniqueness check of a
+// unique index on a regional table, for values the application keeps
+// unique on its own.
+func skipUniqueChecksStep(name, table, index string) cockroachRegionalStep {
+	return cockroachRegionalStep{
+		name:   name,
+		table:  table,
+		placed: "%INDEX " + index + " %skip_unique_checks = true%",
+		stmt:   "ALTER INDEX " + SchemaName + "." + table + "@" + index + " SET (skip_unique_checks = true)",
+	}
 }
 
 // cockroachFollowerReadTables are the regional tables the request path reads
@@ -861,7 +919,7 @@ func applyCockroachRegionalSteps(ctx context.Context, db *sql.DB, conn *sql.Conn
 		var locked, placed bool
 		if err := conn.QueryRowContext(ctx,
 			"SELECT create_statement LIKE '%schema_locked = true%', create_statement LIKE $1 FROM [SHOW CREATE TABLE "+table+"]",
-			"%LOCALITY "+step.locality+";",
+			step.placed,
 		).Scan(&locked, &placed); err != nil {
 			return fmt.Errorf("read state of %s: %w", table, err)
 		}
@@ -870,7 +928,7 @@ func applyCockroachRegionalSteps(ctx context.Context, db *sql.DB, conn *sql.Conn
 			if locked {
 				stmts = append(stmts, "ALTER TABLE "+table+" SET (schema_locked = false)")
 			}
-			stmts = append(stmts, "ALTER TABLE "+table+" SET LOCALITY "+step.locality)
+			stmts = append(stmts, step.stmt)
 		}
 		for _, stmt := range stmts {
 			if err := execCockroachStep(ctx, db, conn, stmt); err != nil {
