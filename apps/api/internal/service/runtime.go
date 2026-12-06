@@ -59,6 +59,21 @@ type RuntimeResolver struct {
 	// opening a flow.
 	ownOrigins []string
 	now        func() time.Time
+	// memo keeps a resolution for runtimeMemoTTL (test branch only).
+	memo *ttlMemo[runtimeMemoKey, RuntimeResolution]
+}
+
+type runtimeMemoKey struct{ projectID, origin string }
+
+// WithMemo keeps each successful resolution for ttl in this process, so a
+// deploy, rollback or revoke can take up to ttl to reach a warm instance.
+// Test branch only (Vercel + Spanner latency test); off unless the server
+// sets NEXTGEN_RUNTIME_MEMO_TTL.
+func (r *RuntimeResolver) WithMemo(ttl time.Duration) *RuntimeResolver {
+	if ttl > 0 {
+		r.memo = newTTLMemo[runtimeMemoKey, RuntimeResolution](ttl)
+	}
+	return r
 }
 
 // NewRuntimeResolver builds the resolver. ownOrigins are the origins the
@@ -85,7 +100,17 @@ func (r *RuntimeResolver) Resolve(ctx context.Context, projectID, origin string)
 		slog.String("project_id", projectID),
 		slog.String("origin", strings.TrimSpace(origin)),
 	)
+	key := runtimeMemoKey{projectID: projectID, origin: strings.TrimSpace(origin)}
+	if r.memo != nil {
+		if cached, ok := r.memo.get(key, r.now()); ok {
+			res := cached
+			return &res, nil
+		}
+	}
 	resolution, err := r.resolve(ctx, projectID, origin)
+	if err == nil && r.memo != nil {
+		r.memo.put(key, *resolution, r.now())
+	}
 	if err != nil {
 		// The parent carries project and origin to the boundary line, which logs
 		// the refusal once. The Origin captured where the error was made stays.

@@ -501,6 +501,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// which the configuration's own validation holds to the policy's
 	// template.
 	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	// Test branch only: NEXTGEN_RUNTIME_MEMO_TTL (e.g. "5s") keeps resolutions
+	// in process for the Vercel + Spanner latency test.
+	if ttl, err := time.ParseDuration(os.Getenv("NEXTGEN_RUNTIME_MEMO_TTL")); err == nil {
+		runtimeResolver.WithMemo(ttl)
+	}
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)
