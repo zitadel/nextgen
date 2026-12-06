@@ -703,13 +703,17 @@ describe("<zitadel-login> against the typed Flow API", () => {
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
       const completed = vi.fn();
       element.addEventListener("zitadel-flow-complete", completed);
-      const stepped = new Promise((resolve) => {
-        element.addEventListener("zitadel-flow-step", resolve, { once: true });
+      const finished = new Promise((resolve) => {
+        element.addEventListener("zitadel-flow-step", (event) => {
+          if (event instanceof CustomEvent && event.detail.step.complete) {
+            resolve(event);
+          }
+        });
       });
 
       await advanceMockLoginFlow(element);
       element.remove();
-      await stepped;
+      await finished;
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(assign).not.toHaveBeenCalled();
