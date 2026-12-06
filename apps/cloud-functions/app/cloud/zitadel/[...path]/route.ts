@@ -14,7 +14,7 @@ const forward = (request: Request) =>
 
 // In the server's region (fra1, repo-root vercel.json): every call here
 // reads from it or forwards to it.
-export const preferredRegion = "iad1";
+export const preferredRegion = "fra1";
 
 export const GET = forward;
 export const POST = forward;
