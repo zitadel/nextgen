@@ -10,6 +10,7 @@ const (
 	AddProjectOriginOperation                OperationName = "AddProjectOrigin"
 	BuildReleaseOperation                    OperationName = "BuildRelease"
 	CancelInvitationOperation                OperationName = "CancelInvitation"
+	ChangeMyPasswordOperation                OperationName = "ChangeMyPassword"
 	CompleteProjectClaimOperation            OperationName = "CompleteProjectClaim"
 	CompleteUserPasskeyRegistrationOperation OperationName = "CompleteUserPasskeyRegistration"
 	CreateAuthAttemptOperation               OperationName = "CreateAuthAttempt"

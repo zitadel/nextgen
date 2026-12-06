@@ -50,3 +50,89 @@ get:
             $ref: ../../../../components/error-details.yaml
     default:
       $ref: getMyPasswordState-error-response.yaml
+put:
+  operationId: changeMyPassword
+  x-zitadel-self: true
+  x-zitadel-destructive: true
+  x-zitadel-takes-secret: true
+  summary: Change my password
+  description: |
+    Replaces the signed-in user's password. The request carries the current
+    password, and a wrong one answers `user.password_invalid` without changing
+    anything.
+
+    The new password goes through the same password policy as every other way
+    of setting one, and because the user sets their own, the policy's
+    `history_depth` also refuses a recently used password. A refusal answers
+    `user.password_policy_violation`.
+
+    Setting it emits `auth.factor.password.set` and ends the user's personal
+    access tokens, as `setUserPassword` does.
+
+    The policy is the one in the release that serves the caller's `Origin`.
+  tags:
+    - Users
+  parameters:
+    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - name: Origin
+      in: header
+      required: false
+      description: |
+        Standard browser `Origin` header. Selects the deployment whose password
+        policy applies. Browsers send it automatically.
+      schema:
+        type: string
+        format: uri
+        example: https://www.acme.com
+  security:
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: change-my-password-request.yaml
+  responses:
+    '204':
+      description: The password was changed.
+    '400':
+      description: |
+        The request was not valid, the current password is wrong
+        (`user.password_invalid`), or the new password breaks the password
+        policy (`user.password_policy_violation`).
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid session.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: The session belongs to a different project than `project_id`.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '429':
+      description: |
+        The server is hashing as many passwords as it allows right now.
+        Nothing was changed; retry after the number of seconds in the
+        `Retry-After` header.
+      headers:
+        Retry-After:
+          $ref: ../../../../components/headers/retry-after.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/too-many-requests.yaml
+    '500':
+      description: Something went wrong on the server. This was not your fault.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: changeMyPassword-error-response.yaml

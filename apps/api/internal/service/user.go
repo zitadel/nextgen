@@ -13,6 +13,7 @@ import (
 
 	"github.com/muhlemmer/gu"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
@@ -93,6 +94,14 @@ type PatchMyUserInput struct {
 	// Attributes is the partial attribute patch; nil values delete. The
 	// schema pointer is not self-service: it stays where it is.
 	Attributes map[string]any
+}
+
+// ChangeMyPasswordInput is a user changing their own password.
+type ChangeMyPasswordInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self            domain.Self
+	CurrentPassword string
+	NewPassword     string
 }
 
 type ListUsersInput struct {
@@ -210,6 +219,9 @@ type UserService interface {
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
+	// ChangeMyPassword sets the caller's own password after checking the one
+	// they have now.
+	ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) error
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -1164,6 +1176,49 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	// A password set for the person by someone else is how they get back an
 	// account they lost: every client connected before ends with it.
 	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
+}
+
+// ChangeMyPassword is SetPassword for the user's own password: the same gate
+// and hashing, with the history check on (SelfService) and the current
+// password verified first, so a session left open on a shared screen cannot
+// change it.
+func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
+	defer end(&err)
+
+	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
+	current, err := s.v2Pool.Statements().GetUserPassword(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
+	))
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// No password to match: the user signs in another way, and sets
+			// one through the administrator's route or a reset.
+			return domain.ErrUserPasswordInvalid()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
+	}
+	hasher, err := s.hashers.HasherForProject(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	verifyCtx, endVerify := startSpan(ctx, "password.Verify")
+	_, verifyErr := current.Verify(verifyCtx, input.CurrentPassword, hasher)
+	if errors.Is(verifyErr, crypto.ErrRehashFailed) {
+		verifyErr = nil // the password matched; the new one replaces it anyway
+	}
+	endVerify(&verifyErr)
+	if verifyErr != nil {
+		return verifyErr
+	}
+
+	return s.SetPassword(ctx, SetPasswordInput{
+		ProjectID:   projectID,
+		UserID:      userID,
+		Password:    input.NewPassword,
+		SelfService: true,
+	})
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {

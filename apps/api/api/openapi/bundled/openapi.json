@@ -1966,6 +1966,111 @@
             "$ref": "#/components/responses/getMyPasswordState-error-response"
           }
         }
+      },
+      "put": {
+        "operationId": "changeMyPassword",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "x-zitadel-takes-secret": true,
+        "summary": "Change my password",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword, and a wrong one answers `user.password_invalid` without changing\nanything.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nSetting it emits `auth.factor.password.set` and ends the user's personal\naccess tokens, as `setUserPassword` does.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Standard browser `Origin` header. Selects the deployment whose password\npolicy applies. Browsers send it automatically.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/change-my-password-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was changed."
+          },
+          "400": {
+            "description": "The request was not valid, the current password is wrong\n(`user.password_invalid`), or the new password breaks the password\npolicy (`user.password_policy_violation`).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session belongs to a different project than `project_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The server is hashing as many passwords as it allows right now.\nNothing was changed; retry after the number of seconds in the\n`Retry-After` header.\n",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/retry-after"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/too-many-requests"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on the server. This was not your fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/changeMyPassword-error-response"
+          }
+        }
       }
     },
     "/users/me/personal_access_tokens": {
@@ -15835,6 +15940,44 @@
               "code": {
                 "type": "string",
                 "const": "consent.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "change-my-password-request": {
+        "type": "object",
+        "description": "The request body for changing the signed-in user's own password.",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "The password the user has now. It proves the person at the keyboard knows it."
+          },
+          "new_password": {
+            "type": "string",
+            "description": "The password to set. It must meet the project's password policy, which also refuses a recently used one."
+          }
+        }
+      },
+      "user-password_invalid": {
+        "description": "The password provided is invalid.\n\nError code: user.password_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_invalid"
               }
             },
             "required": [
@@ -29892,6 +30035,13 @@
           "message": "consent: not found"
         }
       },
+      "user-password_invalid": {
+        "summary": "user.password_invalid",
+        "value": {
+          "code": "user.password_invalid",
+          "message": "The password provided is invalid."
+        }
+      },
       "tkn-pat_owner_not_platform": {
         "summary": "tkn.pat_owner_not_platform",
         "value": {
@@ -32872,6 +33022,178 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "changeMyPassword-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.conflict": "#/components/schemas/user-conflict",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
+                  "user.password_invalid": "#/components/schemas/user-password_invalid",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              },
+              "user.password_invalid": {
+                "$ref": "#/components/examples/user-password_invalid"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
               }
             }
           }

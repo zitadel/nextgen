@@ -390,6 +390,7 @@ var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:            []string{},
 	AddProjectOriginOperation:            []string{},
 	CancelInvitationOperation:            []string{},
+	ChangeMyPasswordOperation:            []string{},
 	CompleteProjectClaimOperation:        []string{},
 	CreateDeploymentOperation:            []string{},
 	CreateGrantOperation:                 []string{},

@@ -108,6 +108,25 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
+// ChangeMyPassword implements changeMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+// answers `user.password_invalid` without changing anything.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// Setting it emits `auth.factor.password.set` and ends the user's personal access tokens, as
+// `setUserPassword` does.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (UnimplementedHandler) ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (r ChangeMyPasswordRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompleteProjectClaim implements completeProjectClaim operation.
 //
 // Completes a claim by attaching the project to the signed-in developer's personal team.

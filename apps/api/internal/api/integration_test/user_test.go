@@ -1475,6 +1475,111 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	assert.True(t, passwordState.(*api.UserPasswordStateHeaders).Response.SetAt.IsSet())
 }
 
+func TestChangeMyPassword(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	deployPrimary(t, project.ID)
+	admin, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, admin, project)
+	passwordSetPolicy(t, publishPolicy(t, admin, project.ID, api.PasswordSetConfig{
+		MinLength:    api.NewOptInt(12),
+		HistoryDepth: api.NewOptInt(2),
+	}))
+	deployPrimary(t, project.ID)
+
+	userService := harness.EnsureUserService(t)
+	user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+		ProjectID:  project.ID,
+		SchemaURL:  test_data.UserSchemaURL,
+		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword@example.com"),
+	})
+	require.NoError(t, err)
+	const first = "the-first-password"
+	require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+		ProjectID: project.ID,
+		UserID:    user.ID,
+		Password:  first,
+	}))
+	signIn := func(password string) error {
+		_, err := helpers.CreateSessionUsingPassword(t,
+			harness.EnsureAuthAttemptService(t),
+			harness.EnsureSessionService(t),
+			project.ID,
+			user.StringAttribute("email"),
+			password,
+		)
+		return err
+	}
+	session, err := helpers.CreateSessionUsingPassword(t,
+		harness.EnsureAuthAttemptService(t),
+		harness.EnsureSessionService(t),
+		project.ID,
+		user.StringAttribute("email"),
+		first,
+	)
+	require.NoError(t, err)
+	tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
+	require.NoError(t, err)
+	sessionToken, err := session.Token(tokenCrypter)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(sessionToken)
+
+	change := func(current, next string) api.ChangeMyPasswordRes {
+		resp, err := client.ChangeMyPassword(t.Context(),
+			&api.ChangeMyPasswordRequest{CurrentPassword: current, NewPassword: next},
+			api.ChangeMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		return resp
+	}
+
+	t.Run("a wrong current password changes nothing", func(t *testing.T) {
+		resp := change("not-the-password", "the-second-password")
+		require.IsType(t, &api.ChangeMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(resp.(*api.ChangeMyPasswordBadRequest).Code))
+		assert.NoError(t, signIn(first))
+	})
+
+	t.Run("a new password the policy refuses changes nothing", func(t *testing.T) {
+		resp := change(first, "short")
+		require.IsType(t, &api.ChangeMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(resp.(*api.ChangeMyPasswordBadRequest).Code))
+		assert.NoError(t, signIn(first))
+	})
+
+	t.Run("the current password is replaced", func(t *testing.T) {
+		const second = "the-second-password"
+		resp := change(first, second)
+		assert.IsType(t, &api.ChangeMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Error(t, signIn(first))
+		assert.NoError(t, signIn(second))
+	})
+
+	t.Run("a password used before is refused by the history", func(t *testing.T) {
+		resp := change("the-second-password", first)
+		require.IsType(t, &api.ChangeMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.ChangeMyPasswordBadRequest)
+		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Code))
+		assert.Contains(t, string(body.Details.Value["details"]), "history_depth")
+	})
+
+	t.Run("a session of another project is refused", func(t *testing.T) {
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		require.NoError(t, err)
+		resp, err := client.ChangeMyPassword(t.Context(),
+			&api.ChangeMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-third-password"},
+			api.ChangeMyPasswordParams{ProjectID: api.NewOptProjectID(api.ProjectID(other.ID))},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.ChangeMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+	})
+}
+
 func TestListPasskeys(t *testing.T) {
 	t.Parallel()
 
