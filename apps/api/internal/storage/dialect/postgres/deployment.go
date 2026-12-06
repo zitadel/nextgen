@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -103,17 +104,35 @@ func (ds deploymentStatements) GetLiveDeployment(ctx context.Context, projectID,
 }
 
 // getOne reads one deployment with its origins: all of them, or with liveAt
-// only those still serving then.
+// only those still serving then. A read marked for the follower path
+// ([staleConfigRead]) reads both from the nearest replica first, and reads
+// current only when that finds no deployment.
 func (ds deploymentStatements) getOne(ctx context.Context, liveAt *time.Time, query string, args ...any) (*domain.Deployment, error) {
+	if staleConfigRead(ctx, ds.client) {
+		entity, err := ds.readOne(ctx, asOfFollowerRead, liveAt, query, args...)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return entity, wrapError(err)
+		}
+	}
+	entity, err := ds.readOne(ctx, nil, liveAt, query, args...)
+	return entity, wrapError(err)
+}
+
+// readOne is getOne with each statement passed through stale, nil for a
+// current read. It returns pgx.ErrNoRows unwrapped.
+func (ds deploymentStatements) readOne(ctx context.Context, stale func(string) string, liveAt *time.Time, query string, args ...any) (*domain.Deployment, error) {
+	if stale != nil {
+		query = stale(query)
+	}
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
 	entity, err := pgx.CollectExactlyOneRow(rows, scanDeployment)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, err
 	}
-	if err := ds.attachTargets(ctx, entity.ProjectID, []*domain.Deployment{entity}, liveAt); err != nil {
+	if err := ds.attachTargetsWith(ctx, stale, entity.ProjectID, []*domain.Deployment{entity}, liveAt); err != nil {
 		return nil, err
 	}
 	return entity, nil
@@ -183,9 +202,18 @@ func (ds deploymentStatements) collect(ctx context.Context, query string, args .
 }
 
 func (ds deploymentStatements) attachTargets(ctx context.Context, projectID string, items []*domain.Deployment, liveAt *time.Time) error {
+	return ds.attachTargetsWith(ctx, nil, projectID, items, liveAt)
+}
+
+// attachTargetsWith is attachTargets with the statement passed through
+// stale, nil for a current read.
+func (ds deploymentStatements) attachTargetsWith(ctx context.Context, stale func(string) string, projectID string, items []*domain.Deployment, liveAt *time.Time) error {
 	query, args := originsQuery, []any{projectID, deployment.DeploymentIDs(items)}
 	if liveAt != nil {
 		query, args = liveOriginsStmt, append(args, *liveAt)
+	}
+	if stale != nil {
+		query = stale(query)
 	}
 	rows, err := ds.collectOrigins(ctx, query, args...)
 	if err != nil {

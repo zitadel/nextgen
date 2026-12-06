@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // RuntimeResolution is which release serves a public request, decided from
@@ -85,7 +86,13 @@ func (r *RuntimeResolver) Resolve(ctx context.Context, projectID, origin string)
 		slog.String("project_id", projectID),
 		slog.String("origin", strings.TrimSpace(origin)),
 	)
-	resolution, err := r.resolve(ctx, projectID, origin)
+	// The deployment and release a request runs are read from the nearest
+	// replica first when the project is homed elsewhere (CockroachDB POC):
+	// a sign-in served outside the project's region, such as the platform
+	// project's from the US, then reads them locally, and sees a deploy or
+	// a revocation up to about 5 s late. Nothing that writes reads on ctx.
+	stale := database.WithFollowerRead(ctx, &database.FollowerRead{IDs: []string{projectID}})
+	resolution, err := r.resolve(stale, projectID, origin)
 	if err != nil {
 		// The parent carries project and origin to the boundary line, which logs
 		// the refusal once. The Origin captured where the error was made stays.

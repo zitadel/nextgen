@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -80,11 +81,15 @@ func (rs releaseStatements) getOne(ctx context.Context, filter database.Filter[d
 		return nil, err
 	}
 
-	rows, err := rs.client.Query(ctx, compiler.String(), compiler.args...)
-	if err != nil {
-		return nil, wrapError(err)
+	// A read marked for the follower path ([staleConfigRead]) reads the
+	// nearest replica first, and current only when that finds nothing.
+	if staleConfigRead(ctx, rs.client) {
+		entity, err := rs.readOne(ctx, asOfFollowerRead(compiler.String()), compiler.args...)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return entity, wrapError(err)
+		}
 	}
-	entity, err := pgx.CollectExactlyOneRow(rows, scanRelease)
+	entity, err := rs.readOne(ctx, compiler.String(), compiler.args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -171,3 +176,13 @@ func scanRelease(row pgx.CollectableRow) (*domain.Release, error) {
 }
 
 var _ service.ReleaseStatements = (*releaseStatements)(nil)
+
+// readOne reads the one release query finds; pgx.ErrNoRows unwrapped when
+// it finds none.
+func (rs releaseStatements) readOne(ctx context.Context, query string, args ...any) (*domain.Release, error) {
+	rows, err := rs.client.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectExactlyOneRow(rows, scanRelease)
+}

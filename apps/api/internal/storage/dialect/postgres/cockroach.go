@@ -226,6 +226,16 @@ func remoteHome(client queryExecutor, id string) (string, bool) {
 	return home.Name, true
 }
 
+// staleConfigRead says whether a read of a project's configuration
+// (deployments, their origins, releases) on ctx may take the follower path:
+// the caller marked ctx with the project (database.WithFollowerRead), and
+// the project is homed in another region than this one. Such a read finds
+// a deploy or a revocation up to about 5 s late; a miss reads current.
+func staleConfigRead(ctx context.Context, client queryExecutor) bool {
+	fr := database.FollowerReadFrom(ctx)
+	return fr != nil && followerRead(client, fr.IDs...)
+}
+
 // asOfFollowerRead runs a read-only statement as a follower read: the
 // nearest replica answers, as of follower_read_timestamp(). The statement
 // is wrapped, so it may have no FROM clause of its own or start with WITH;

@@ -99,7 +99,8 @@ func (s authzResolverStatements) renewInBackground(key string, renew func(contex
 		defer cancel()
 		if err := renew(ctx); err != nil {
 			r.retryAt.Store(catalogIndexNow().Add(catalogRenewBackoff).UnixNano())
-			slog.WarnContext(ctx, "renewing the authz catalog cache failed", "key", key, "error", err)
+			// The key is not logged: it holds a catalog id read for a request.
+			slog.WarnContext(ctx, "renewing the authz catalog cache failed", "error", err)
 		}
 	}()
 }
