@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -19,7 +20,14 @@ import (
 // Each step is logged and written to defaultdb.public.zitadel_nextgen_ddl_probe,
 // because the run outlasts the caller's HTTP timeout. Nothing reads either
 // table.
+// probeLabel limits labels to short slugs, so a label is safe to log.
+var probeLabel = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
+
 func CockroachDDLProbe(ctx context.Context, p database.Pool, label string, holdFor time.Duration) {
+	if !probeLabel.MatchString(label) {
+		slog.WarnContext(ctx, "cockroach ddl probe: label must match ^[a-z0-9-]{1,32}$")
+		return
+	}
 	pp, ok := p.(*Pool)
 	if !ok || !cockroach.Load() {
 		slog.WarnContext(ctx, "cockroach ddl probe: not CockroachDB")
@@ -57,6 +65,14 @@ func CockroachDDLProbe(ctx context.Context, p database.Pool, label string, holdF
 			return
 		}
 	}
+
+	// A caller that times out may retry the request; run each label once.
+	var seen bool
+	if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+resultsTable+" WHERE label = $1)", label).Scan(&seen); err != nil || seen {
+		slog.WarnContext(ctx, "cockroach ddl probe: label already ran", "label", label)
+		return
+	}
+	record("start", 0, nil)
 
 	holdDone := make(chan struct{})
 	if holdFor > 0 {
