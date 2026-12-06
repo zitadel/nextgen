@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -237,6 +238,12 @@ func (t regionTable) step(regions []cockroachRegion, source string) (string, err
 	return stmt, nil
 }
 
+// cockroachRehomeEnv, set to 1, lets a deploy re-home the region columns in
+// place when they no longer match the regions asked for. Unset, such a
+// deploy fails and changes nothing: a change of regions is an operator's
+// step, run once in a quiet window, not something a build discovers.
+const cockroachRehomeEnv = "ZITADEL_CRDB_REHOME"
+
 // regionStepLimit bounds the statements one table takes: unlock, add, set
 // locality, rename, drop, twice over for a table found half way.
 const regionStepLimit = 12
@@ -295,6 +302,12 @@ func alignCockroachRegionColumns(ctx context.Context, db *sql.DB, conn *sql.Conn
 		if stmt != "" {
 			pending = append(pending, name)
 		}
+	}
+	if len(pending) > 0 && os.Getenv(cockroachRehomeEnv) != "1" {
+		return false, fmt.Errorf("the region columns of %s do not match the regions of %s; nothing was changed. "+
+			"Re-homing moves every row of those tables and waits on every SQL pod of every region, so a deploy never does it on its own: "+
+			"set %s, or set %s=1 for one deploy to re-home in place",
+			strings.Join(pending, ", "), cockroachRegionsEnv, cockroachRegionsEnv, cockroachRehomeEnv)
 	}
 	for _, name := range pending {
 		for n := 0; ; n++ {

@@ -182,11 +182,31 @@ func TestRegionTableStep(t *testing.T) {
 	}
 }
 
+// A deploy whose regions differ from the schema's fails and changes nothing,
+// unless the operator asks for the re-homing.
+func TestChangedRegionsFailWithoutRehome(t *testing.T) {
+	t.Setenv(cockroachRehomeEnv, "")
+	fake := newFakeCockroach(sixRegions)
+	before := fake.hash
+	db := fake.open(t)
+	conn := fake.conn(t, db)
+	t.Setenv(region.SuperEnv, "")
+	t.Setenv(cockroachRegionsEnv, regionsSpec(nineRegions))
+
+	_, err := applyCockroachBaseline(t.Context(), db, conn)
+	require.ErrorContains(t, err, "nothing was changed")
+	require.ErrorContains(t, err, cockroachRehomeEnv)
+	fake.assertNothingDropped(t)
+	assert.Empty(t, fake.statements("ALTER TABLE"))
+	assert.Equal(t, before, fake.hash, "the schema is not recorded as placed")
+	assert.Empty(t, fake.addedRegions, "no region is added to a database that serves")
+}
+
 // The deploy that lost the preview's data: a schema made for six regions,
 // migrated again with nine.
 func TestAddingRegionsKeepsTheSchema(t *testing.T) {
+	t.Setenv(cockroachRehomeEnv, "1")
 	fake := newFakeCockroach(sixRegions)
-	fake.tables["authz_assignments"].rowBy = "" // GLOBAL, by a regional step
 	db := fake.open(t)
 	conn := fake.conn(t, db)
 	t.Setenv(region.SuperEnv, "")
@@ -202,9 +222,7 @@ func TestAddingRegionsKeepsTheSchema(t *testing.T) {
 	require.Len(t, fake.tables, len(fresh))
 	for name, table := range fake.tables {
 		assert.Equal(t, map[string]string{regionColumn: fresh[name]}, table.columns, name)
-		if name != "authz_assignments" {
-			assert.Equal(t, regionColumn, table.rowBy, name)
-		}
+		assert.Equal(t, regionColumn, table.rowBy, name)
 	}
 	assert.Equal(t, []string{
 		"ALTER TABLE zitadel_nextgen.tokens SET (schema_locked = false)",
@@ -249,6 +267,7 @@ func TestChangedBaselineKeepsTheSchema(t *testing.T) {
 // resource_scope_index went from resource_id to project_id, is re-homed in
 // place by that column; the regions stay as they were.
 func TestChangedRegionSourceRehomesInPlace(t *testing.T) {
+	t.Setenv(cockroachRehomeEnv, "1")
 	fake := newFakeCockroach(nineRegions)
 	fake.hash = "the hash of the baseline before the change"
 	before := wantedRegionMapping("resource_id", nineRegions).definition()
@@ -277,6 +296,7 @@ func TestChangedRegionSourceRehomesInPlace(t *testing.T) {
 }
 
 func TestRefusedRegionChangeFailsAndGoesOn(t *testing.T) {
+	t.Setenv(cockroachRehomeEnv, "1")
 	fake := newFakeCockroach(sixRegions)
 	fake.refuse = "ALTER TABLE zitadel_nextgen.sessions SET LOCALITY"
 	before := fake.hash
@@ -305,6 +325,7 @@ func TestRefusedRegionChangeFailsAndGoesOn(t *testing.T) {
 }
 
 func TestUnreadableRegionColumnChangesNothing(t *testing.T) {
+	t.Setenv(cockroachRehomeEnv, "1")
 	fake := newFakeCockroach(sixRegions)
 	fake.tables["users"].columns[regionColumn] = "public.crdb_internal_region NOT NULL"
 	db := fake.open(t)
@@ -393,9 +414,6 @@ func newFakeCockroach(regions []cockroachRegion) *fakeCockroach {
 	for name, def := range regionColumnDefinitions(baseline) {
 		f.tables[name] = &fakeTable{locked: true, rowBy: regionColumn, columns: map[string]string{regionColumn: def}}
 	}
-	for _, step := range cockroachRegionalSteps {
-		f.steps[step.name] = true
-	}
 	return f
 }
 
@@ -471,8 +489,6 @@ func (c fakeConn) ExecContext(_ context.Context, query string, args []driver.Nam
 	switch {
 	case strings.HasPrefix(query, "UPSERT INTO "+cockroachBaselineTable):
 		f.hash = args[0].Value.(string)
-	case strings.HasPrefix(query, "INSERT INTO "+cockroachStepsTable):
-		f.steps[args[0].Value.(string)] = true
 	case strings.HasPrefix(query, "INSERT INTO "+SchemaName+".goose_db_version"):
 		f.versions++
 	case strings.Contains(query, " ADD REGION IF NOT EXISTS "):
@@ -561,11 +577,6 @@ func (c fakeConn) QueryContext(_ context.Context, query string, args []driver.Na
 		}
 		slices.SortFunc(rows.rows, func(a, b []driver.Value) int { return strings.Compare(a[0].(string), b[0].(string)) })
 		return rows, nil
-	case strings.HasPrefix(query, "SELECT EXISTS (SELECT 1 FROM "+cockroachStepsTable):
-		return one(f.steps[args[0].Value.(string)])
-	case strings.HasPrefix(query, "SELECT create_statement LIKE "):
-		// A regional step's table, already where the step puts it.
-		return one(false, true)
 	case strings.HasPrefix(query, "SELECT create_statement FROM [SHOW CREATE TABLE "+SchemaName+"."):
 		name := strings.TrimSuffix(strings.TrimPrefix(query, "SELECT create_statement FROM [SHOW CREATE TABLE "+SchemaName+"."), "]")
 		table := f.tables[name]

@@ -53,6 +53,19 @@ SOURCE = {t: 'project_id' for t in (
 # schemas landed in the ELSE region. The server names the region of an id
 # that carries one in its lookups by id alone (resource_scope_index.go).
 SOURCE['resource_scope_index'] = 'project_id'
+# A project's configuration lives in its project's region: every statement
+# on these tables names the project, and their keys, unique indexes and
+# foreign keys all lead with project_id, so a write commits in tens of
+# milliseconds instead of waiting out a GLOBAL commit (about half a second).
+CONFIG = ('variables', 'variable_sets', 'releases', 'deployments',
+          'deployment_origins', 'deployment_variable_sets', 'policies',
+          'policy_revisions')
+for t in CONFIG:
+    SOURCE[t] = 'project_id'
+# Authorization is read on every request by columns that do not hold the
+# row's region (a team's assignments, the edges into a team), so these rows
+# are GLOBAL: read locally in every region, written rarely.
+AUTHZ_GLOBAL = ('authz_assignments', 'authz_membership_edges')
 
 CLAIMS = '''CREATE TABLE zitadel_nextgen.unique_attribute_claims (
     project_id text NOT NULL,
@@ -147,6 +160,8 @@ def main():
     r = open(src + '/regional.sql').read()
     rbr = set(re.findall(r'ALTER TABLE zitadel_nextgen\.(\w+) SET LOCALITY REGIONAL BY ROW', r)) | {'resource_scope_index'}
     glob = set(re.findall(r'ALTER TABLE zitadel_nextgen\.(\w+) SET LOCALITY GLOBAL', r)) - rbr
+    rbr = (rbr - set(AUTHZ_GLOBAL)) | set(CONFIG)
+    glob = (glob | set(AUTHZ_GLOBAL)) - rbr
     missing = rbr - set(SOURCE)
     if missing:
         sys.exit(f'no region source column for {sorted(missing)}')
@@ -156,6 +171,14 @@ def main():
     # A session's token ID is minted, unique by construction; a unique index
     # would check every region each time a session gets a token.
     b = b.replace('CREATE UNIQUE INDEX idx_sessions_token ', 'CREATE INDEX idx_sessions_token ')
+    # claim_challenges' region comes from project_id, so the key leads with
+    # it; keyed by id alone, every insert checked the id in every region.
+    b = b.replace('CONSTRAINT claim_challenges_pkey PRIMARY KEY (id)',
+                  'CONSTRAINT claim_challenges_pkey PRIMARY KEY (project_id, id)')
+    # An invitation is found by its token alone, from any project. The token
+    # is 16 random bytes, so its uniqueness is not checked in every region.
+    b = b.replace('CREATE UNIQUE INDEX uq_invitations_token_hash ON zitadel_nextgen.invitations USING btree (token_hash);',
+                  'CREATE UNIQUE INDEX uq_invitations_token_hash ON zitadel_nextgen.invitations USING btree (token_hash) WITH (skip_unique_checks = true);')
     stmts = split(b)
     body = [s for s in stmts if not s.startswith('CREATE TRIGGER')] + [CLAIMS.replace('@HOME@', f"home_region public.crdb_internal_region NOT NULL AS ({region_expr('project_id', regions)}) STORED")]
     post = [s for s in stmts if s.startswith('CREATE TRIGGER')] + [CLAIMS_FN, CLAIMS_TRIGGER]

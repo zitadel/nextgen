@@ -167,9 +167,8 @@ CREATE TABLE zitadel_nextgen.authz_assignments (
     CONSTRAINT authz_assignments_principal_type_check CHECK ((principal_type = ANY (ARRAY['user'::text, 'team'::text, 'agent'::text, 'sk_proj'::text, 'sk_team'::text]))),
     CONSTRAINT authz_assignments_relation_check CHECK ((relation <> ''::text)),
     CONSTRAINT authz_assignments_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['project'::text, 'team'::text, 'resource'::text]))),
-    CONSTRAINT authz_assignments_pkey PRIMARY KEY (project_id, id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
-) LOCALITY REGIONAL BY ROW AS home_region;
+    CONSTRAINT authz_assignments_pkey PRIMARY KEY (project_id, id)
+) LOCALITY GLOBAL;
 CREATE TABLE zitadel_nextgen.authz_bundle_members (
     catalog_id text NOT NULL,
     bundle text NOT NULL,
@@ -218,9 +217,8 @@ CREATE TABLE zitadel_nextgen.authz_membership_edges (
     set_id text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT authz_membership_edges_check CHECK (((member_type = 'user'::text) AND (set_type = 'team'::text))),
-    CONSTRAINT authz_membership_edges_pkey PRIMARY KEY (project_id, set_type, set_id, member_type, member_id),
-    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
-) LOCALITY REGIONAL BY ROW AS home_region;
+    CONSTRAINT authz_membership_edges_pkey PRIMARY KEY (project_id, set_type, set_id, member_type, member_id)
+) LOCALITY GLOBAL;
 CREATE TABLE zitadel_nextgen.authz_relation_closure (
     catalog_id text NOT NULL,
     from_object_type text NOT NULL,
@@ -291,7 +289,7 @@ CREATE TABLE zitadel_nextgen.claim_challenges (
     correlation_id text,
     CONSTRAINT claim_challenges_id_check CHECK ((id <> ''::text)),
     CONSTRAINT claim_challenges_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'completed'::text]))),
-    CONSTRAINT claim_challenges_pkey PRIMARY KEY (id),
+    CONSTRAINT claim_challenges_pkey PRIMARY KEY (project_id, id),
     home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
 ) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.consents (
@@ -323,14 +321,16 @@ CREATE TABLE zitadel_nextgen.deployment_origins (
     CONSTRAINT deployment_origins_origin_check CHECK ((origin <> ''::text)),
     CONSTRAINT deployment_origins_origin_kind_check CHECK ((origin_kind = ANY (ARRAY['primary'::text, 'preview'::text]))),
     CONSTRAINT deployment_origins_seq_check CHECK ((seq > 0)),
-    CONSTRAINT deployment_origins_pkey PRIMARY KEY (project_id, deployment_id, origin)
-) LOCALITY GLOBAL;
+    CONSTRAINT deployment_origins_pkey PRIMARY KEY (project_id, deployment_id, origin),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.deployment_variable_sets (
     project_id text NOT NULL,
     deployment_id text NOT NULL,
     set_hash text NOT NULL,
-    CONSTRAINT deployment_variable_sets_pkey PRIMARY KEY (project_id, deployment_id)
-) LOCALITY GLOBAL;
+    CONSTRAINT deployment_variable_sets_pkey PRIMARY KEY (project_id, deployment_id),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.deployments (
     project_id text NOT NULL,
     id text NOT NULL,
@@ -341,8 +341,9 @@ CREATE TABLE zitadel_nextgen.deployments (
     CONSTRAINT deployments_id_check CHECK ((id <> ''::text)),
     CONSTRAINT deployments_metadata_check CHECK ((jsonb_typeof(metadata) = 'object'::text)),
     CONSTRAINT deployments_origin_kind_check CHECK ((origin_kind = ANY (ARRAY['primary'::text, 'preview'::text]))),
-    CONSTRAINT deployments_pkey PRIMARY KEY (project_id, id)
-) LOCALITY GLOBAL;
+    CONSTRAINT deployments_pkey PRIMARY KEY (project_id, id),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.encryption_keys (
     project_id text NOT NULL,
     id text NOT NULL,
@@ -509,8 +510,9 @@ CREATE TABLE zitadel_nextgen.policies (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT policies_id_check CHECK ((id <> ''::text)),
     CONSTRAINT policies_operation_check CHECK ((operation <> ''::text)),
-    CONSTRAINT policies_pkey PRIMARY KEY (project_id, id)
-) LOCALITY GLOBAL;
+    CONSTRAINT policies_pkey PRIMARY KEY (project_id, id),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.policy_revisions (
     project_id text NOT NULL,
     id text NOT NULL,
@@ -519,8 +521,9 @@ CREATE TABLE zitadel_nextgen.policy_revisions (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT policy_revisions_config_check CHECK ((jsonb_typeof(config) = 'object'::text)),
     CONSTRAINT policy_revisions_id_check CHECK ((id <> ''::text)),
-    CONSTRAINT policy_revisions_pkey PRIMARY KEY (project_id, id)
-) LOCALITY GLOBAL;
+    CONSTRAINT policy_revisions_pkey PRIMARY KEY (project_id, id),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.previews (
     project_id text NOT NULL,
     origin text NOT NULL,
@@ -576,8 +579,9 @@ CREATE TABLE zitadel_nextgen.releases (
     CONSTRAINT releases_id_check CHECK ((id <> ''::text)),
     CONSTRAINT releases_metadata_check CHECK ((jsonb_typeof(metadata) = 'object'::text)),
     CONSTRAINT releases_pointers_check CHECK (((jsonb_typeof(pointers) = 'array'::text) AND (jsonb_array_length(pointers) > 0))),
-    CONSTRAINT releases_pkey PRIMARY KEY (project_id, id)
-) LOCALITY GLOBAL;
+    CONSTRAINT releases_pkey PRIMARY KEY (project_id, id),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.resource_scope_index (
     resource_id text NOT NULL,
     resource_kind text NOT NULL,
@@ -806,8 +810,9 @@ CREATE TABLE zitadel_nextgen.variable_sets (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT variable_sets_content_hash_check CHECK ((length(content_hash) = 64)),
     CONSTRAINT variable_sets_entries_check CHECK ((jsonb_typeof(entries) = 'object'::text)),
-    CONSTRAINT variable_sets_pkey PRIMARY KEY (project_id, content_hash)
-) LOCALITY GLOBAL;
+    CONSTRAINT variable_sets_pkey PRIMARY KEY (project_id, content_hash),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 CREATE TABLE zitadel_nextgen.variables (
     project_id text NOT NULL,
     name text NOT NULL,
@@ -819,8 +824,9 @@ CREATE TABLE zitadel_nextgen.variables (
     CONSTRAINT variables_kind_check CHECK ((kind = ANY (ARRAY['primary'::text, 'preview'::text]))),
     CONSTRAINT variables_name_check CHECK ((name <> ''::text)),
     CONSTRAINT variables_project_id_check CHECK ((project_id <> ''::text)),
-    CONSTRAINT variables_pkey PRIMARY KEY (project_id, name, kind)
-) LOCALITY GLOBAL;
+    CONSTRAINT variables_pkey PRIMARY KEY (project_id, name, kind),
+    home_region public.crdb_internal_region NOT NULL AS (CASE substr(project_id, length(project_id) - 15, 1) WHEN 'D' THEN '@D@' WHEN 'K' THEN '@K@' WHEN 'N' THEN '@N@' WHEN 'H' THEN '@H@' WHEN 'W' THEN '@W@' WHEN 'A' THEN '@A@' WHEN 'M' THEN '@M@' WHEN 'J' THEN '@J@' ELSE '@E@' END::public.crdb_internal_region) STORED
+) LOCALITY REGIONAL BY ROW AS home_region;
 ALTER TABLE ONLY zitadel_nextgen.auth_attempts
     ADD CONSTRAINT auth_attempts_project_id_handoff_token_key UNIQUE (project_id, handoff_token);
 ALTER TABLE ONLY zitadel_nextgen.authz_catalogs
@@ -906,7 +912,7 @@ CREATE UNIQUE INDEX uq_deployment_origins_seq ON zitadel_nextgen.deployment_orig
 CREATE UNIQUE INDEX uq_idp_connection_revisions_connection_created_at ON zitadel_nextgen.idp_connection_revisions USING btree (project_id, connection_id, created_at);
 CREATE UNIQUE INDEX uq_idp_connections_project_slug ON zitadel_nextgen.idp_connections USING btree (project_id, slug);
 CREATE UNIQUE INDEX uq_idp_identity_links_connection_subject ON zitadel_nextgen.idp_identity_links USING btree (project_id, connection_id, subject);
-CREATE UNIQUE INDEX uq_invitations_token_hash ON zitadel_nextgen.invitations USING btree (token_hash);
+CREATE UNIQUE INDEX uq_invitations_token_hash ON zitadel_nextgen.invitations USING btree (token_hash) WITH (skip_unique_checks = true);
 CREATE UNIQUE INDEX uq_keks_active_per_project ON zitadel_nextgen.encryption_keys USING btree (project_id) WHERE ((state = 'active'::text) AND (purpose = 'kek'::text));
 CREATE UNIQUE INDEX uq_policies_project_operation ON zitadel_nextgen.policies USING btree (project_id, operation);
 CREATE UNIQUE INDEX uq_policy_revisions_policy_created_at ON zitadel_nextgen.policy_revisions USING btree (project_id, policy_id, created_at);
