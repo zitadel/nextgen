@@ -43,7 +43,7 @@ mkdir -p "$(dirname "$out")"
 # The -X targets name packages of the module github.com/zitadel/nextgen
 # (apps/api/go.mod); `go build` silently ignores a -X it cannot resolve.
 cd "$repo/apps/api"
-go build -trimpath -buildvcs=false -tags noconsole \
+go build -trimpath -buildvcs=false -tags noconsole,spanner_migrate \
   -ldflags "-s -w \
     -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
     -X github.com/zitadel/nextgen/internal/build.commit=${commit} \

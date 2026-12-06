@@ -1,4 +1,4 @@
-//go:build spanner_integration
+//go:build spanner_integration || spanner_migrate
 
 package spanner
 
