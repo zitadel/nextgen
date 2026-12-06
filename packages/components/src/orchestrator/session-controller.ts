@@ -80,15 +80,10 @@ export class SessionController implements ReactiveController {
   // or after a framework assigns `project` post-mount.
   private identityRequested = false;
 
-  // Counts the sign-outs the server confirmed, so an identity read sent before
-  // one does not restore the identity it revoked.
-  private signOuts = 0;
-
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
-   * @param onIdentitySettled Runs after the identity fetch resolves or fails,
-   *   and after a sign-out on a removed host forgets the identity.
+   * @param onIdentitySettled Runs after the identity fetch resolves or fails.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
@@ -138,10 +133,8 @@ export class SessionController implements ReactiveController {
    * Revokes the session in the host's project with credentials; the server
    * clears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves
    * `true` on success; on failure sets `errorMessage` and resolves `false`.
-   * It also resolves `false` when the host was off the page as the revoke
-   * answered, so a removed widget does not navigate; it forgets the identity
-   * then, so the widget shows nobody signed in if it is attached again. A
-   * widget that a `zitadel-signout` listener removes still resolves `true`.
+   * It also resolves `false` when the host was removed from the page before the
+   * revoke answered, so the caller does not navigate a page the host has left.
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
@@ -164,7 +157,6 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    this.signOuts += 1;
     this.loading = false;
     this.host.requestUpdate();
     const attached = this.host.isConnected;
@@ -175,10 +167,6 @@ export class SessionController implements ReactiveController {
       { display: this.display, identifier: this.identifier },
       { waitForListeners: true },
     );
-    if (!attached) {
-      this.clearIdentity();
-      this.onIdentitySettled?.();
-    }
     return attached;
   }
 
@@ -195,10 +183,8 @@ export class SessionController implements ReactiveController {
   }
 
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
-    const signOuts = this.signOuts;
     try {
       const session = await getSession(client, project.projectId);
-      if (this.signOuts !== signOuts) return;
       // A live session of another project: nobody to show here.
       if (session === null) return;
       this.display = session.user?.display ?? "";
@@ -206,7 +192,7 @@ export class SessionController implements ReactiveController {
       this.userId = session.user_id ?? "";
       this.host.requestUpdate();
     } catch (error) {
-      if (this.signOuts === signOuts && !isNoSession(error)) {
+      if (!isNoSession(error)) {
         const detail = sessionErrorDetail(error, "load");
         this.errorMessage = detail.message;
         this.host.requestUpdate();

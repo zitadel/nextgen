@@ -126,59 +126,6 @@ function activate(button: Element): void {
   button.dispatchEvent(new CustomEvent("zl-submit", { bubbles: true, composed: true }));
 }
 
-/**
- * Holds a request's answer until the test releases it.
- *
- * @returns `released`, which resolves once `release` is called.
- */
-function hold(): { released: Promise<void>; release: () => void } {
-  const controller = new AbortController();
-  return {
-    released: new Promise((resolve) => {
-      controller.signal.addEventListener("abort", () => {
-        resolve();
-      });
-    }),
-    release: () => {
-      controller.abort();
-    },
-  };
-}
-
-/**
- * Holds the next request to `/sessions/me` of one method until the test
- * releases it, then lets this file's handler answer it.
- *
- * @param method - The MSW method of the request to hold, `http.get` or `http.delete`.
- * @returns The function that releases the held request.
- */
-function holdNextSessionRequest(method: typeof http.get | typeof http.delete): () => void {
-  const answer = hold();
-  server.use(
-    method(
-      `${API_BASE}/api/v1/sessions/me`,
-      async () => {
-        await answer.released;
-      },
-      { once: true },
-    ),
-  );
-  return answer.release;
-}
-
-/**
- * Resolves with the next event of `name` the element dispatches.
- *
- * @param element - The element to listen on.
- * @param name - The event name to wait for.
- * @returns The first event of that name.
- */
-function nextEvent(element: ZitadelSession, name: string): Promise<CustomEvent> {
-  return new Promise((resolve) => {
-    element.addEventListener(name, (event) => resolve(event as CustomEvent), { once: true });
-  });
-}
-
 /** Replaces `window.location` with a stub recording `assign()` calls. */
 function stubLocation(): { current: string } {
   const record = { current: "" };
@@ -455,17 +402,37 @@ describe("<zitadel-session>", () => {
     expect(loc.current).toBe("https://app.test/login");
   });
 
+  it("does not navigate to post-sign-out-url when removed before the sign-out answers", async () => {
+    const loc = stubLocation();
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/login";
+    await flush(element);
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    element.remove();
+    await signedOut;
+    await flush(element);
+
+    expect(deleteLog).toHaveLength(1);
+    expect(loc.current).toBe("");
+  });
+
   it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
     const loc = stubLocation();
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    const work = hold();
+    const finish = new AbortController();
     const signedOut = vi.fn();
     element.addEventListener("zitadel-signout", (event) => {
       signedOut();
       if (event instanceof CustomEvent) {
-        event.detail.waitUntil(work.released);
+        event.detail.waitUntil(
+          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
+        );
       }
     });
 
@@ -474,105 +441,7 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
     expect(loc.current).toBe("");
 
-    work.release();
-    await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
-  });
-
-  it("does not navigate to post-sign-out-url when removed before the sign-out answers", async () => {
-    const loc = stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const release = holdNextSessionRequest(http.delete);
-    const signedOut = nextEvent(element, "zitadel-signout");
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    element.remove();
-    release();
-    await signedOut;
-    await flush(element);
-
-    expect(loc.current).toBe("");
-  });
-
-  it("shows nobody signed in when attached again after a sign-out that answered while removed", async () => {
-    stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const release = holdNextSessionRequest(http.delete);
-    const signedOut = nextEvent(element, "zitadel-signout");
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    element.remove();
-    release();
-    await signedOut;
-    host.append(element);
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
-  });
-
-  it("shows nobody signed in when attached again after a sign-out that overtook the session read", async () => {
-    stubLocation();
-    const release = holdNextSessionRequest(http.get);
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const signedOut = nextEvent(element, "zitadel-signout");
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    element.remove();
-    await signedOut;
-    release();
-    host.append(element);
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
-  });
-
-  it("shows no load error for a session read that a sign-out overtook", async () => {
-    sessionStatus = 500;
-    const release = holdNextSessionRequest(http.get);
-    const element = mount();
-    await flush(element);
-    const signedOut = nextEvent(element, "zitadel-signout");
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await signedOut;
-    release();
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
-  });
-
-  it("navigates to post-sign-out-url when moved before the sign-out answers", async () => {
-    const loc = stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const release = holdNextSessionRequest(http.delete);
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    host.append(element);
-    release();
-
-    await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
-  });
-
-  it("navigates to post-sign-out-url when a zitadel-signout listener removes the element", async () => {
-    const loc = stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    element.addEventListener("zitadel-signout", (event) => {
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(Promise.resolve().then(() => element.remove()));
-      }
-    });
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-
+    finish.abort();
     await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
   });
 

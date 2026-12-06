@@ -128,15 +128,6 @@ export type MockHandle = {
    * {@link MockHandle.refuseNextSessionRead} does for the session read.
    */
   refuseNextSignOut: (status: number, body: unknown) => void;
-  /**
-   * Hold one sign-out (`DELETE /sessions/me`) until the test releases it, then answer as usual.
-   *
-   * Only the sign-out is affected, and only the next one. Callers must settle the promise, or that
-   * sign-out never answers.
-   *
-   * @param released - Resolves when the held sign-out may answer.
-   */
-  delayNextSignOutUntil: (released: Promise<void>) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -362,7 +353,6 @@ export function setupMockHandlers(
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
   let signOutRefusal: { status: number; body: unknown } | undefined;
-  let signOutDelay: Promise<void> | undefined;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -431,7 +421,6 @@ export function setupMockHandlers(
     sessionReadNetworkError = false;
     signOutNetworkError = false;
     signOutRefusal = undefined;
-    signOutDelay = undefined;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -1015,20 +1004,14 @@ export function setupMockHandlers(
         )
       );
     }),
-    http.delete("*/sessions/me", async ({ request }) => {
-      const delayed = signOutDelay;
-      const refusal = signOutRefusal;
-      const networkError = signOutNetworkError;
-      signOutDelay = undefined;
-      signOutRefusal = undefined;
-      signOutNetworkError = false;
-      if (delayed) {
-        await delayed;
-      }
-      if (networkError) {
+    http.delete("*/sessions/me", ({ request }) => {
+      if (signOutNetworkError) {
+        signOutNetworkError = false;
         return HttpResponse.error();
       }
-      if (refusal) {
+      if (signOutRefusal) {
+        const refusal = signOutRefusal;
+        signOutRefusal = undefined;
         return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status });
       }
       const session = currentSession();
@@ -1082,9 +1065,6 @@ export function setupMockHandlers(
     },
     refuseNextSignOut: (status, body) => {
       signOutRefusal = { status, body };
-    },
-    delayNextSignOutUntil: (released) => {
-      signOutDelay = released;
     },
     failNextExchange: () => {
       exchangeFails = true;

@@ -9321,15 +9321,6 @@
             },
             {
               "kind": "field",
-              "name": "signOuts",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"
@@ -9342,7 +9333,7 @@
                   "name": "resolve"
                 },
                 {
-                  "description": "Runs after the identity fetch resolves or fails,\nand after a sign-out on a removed host forgets the identity.",
+                  "description": "Runs after the identity fetch resolves or fails.",
                   "name": "onIdentitySettled"
                 }
               ],
@@ -9431,7 +9422,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was off the page as the revoke\nanswered, so a removed widget does not navigate; it forgets the identity\nthen, so the widget shows nobody signed in if it is attached again. A\nwidget that a `zitadel-signout` listener removes still resolves `true`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was removed from the page before the\nrevoke answered, so the caller does not navigate a page the host has left.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -10667,16 +10658,6 @@
             },
             {
               "kind": "field",
-              "name": "restartOnConnect",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false",
-              "description": "Set when a finished sign-in or a trip to a provider arrived while the\nelement was off the page. The element does not act on it, since it may be\nspent by the time the element returns; it still announces it with\n`zitadel-flow-step`, which reports every answer. When attached again, the\nelement shows its loader and starts a new flow. It retires the old flow's\nhistory entry in place: a `history.back()` would land on the entry that\nstill names the old flow, after the new flow cleared it from the URL. Once\nacted on, a step is followed through even if the element is removed, as a\nhost may remove it from its own `zitadel-flow-complete` listener."
-            },
-            {
-              "kind": "field",
               "name": "restartNotice",
               "type": {
                 "text": "string"
@@ -10724,17 +10705,6 @@
                 }
               ],
               "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
-            },
-            {
-              "kind": "method",
-              "name": "startOver",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Replaces the flow with a new one and shows its first step. It forgets the\nresume handle and the flow id in the page's URL, so a reload does not\nresume the old flow, and the values typed into the old flow, a password\nincluded, so they are not merged into the new step and submitted."
             },
             {
               "kind": "method",
@@ -11543,7 +11513,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelFlowStepDetail>"
               },
-              "description": "A flow step arrived, including one that a removed element does not act on.",
+              "description": "A new flow step was rendered.",
               "name": "zitadel-flow-step"
             },
             {
