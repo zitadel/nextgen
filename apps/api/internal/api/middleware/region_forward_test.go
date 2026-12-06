@@ -20,6 +20,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/region"
 )
 
@@ -431,6 +432,82 @@ func TestRegionForwardByCredential(t *testing.T) {
 			assert.True(t, attrs[attrRegionForwarded].AsBool())
 			assert.Equal(t, "E", attrs[attrRegionForwardedTo].AsString())
 			assert.Equal(t, "local:hop", home.serverAttrs(t)[attrRegionDecision].AsString())
+		})
+	}
+}
+
+// bodyHandler is [credentialHandler] for an operation whose decoded body
+// names the home region: ogen hands the body to the middleware chain. An
+// empty credential project stands for a request without a credential.
+func bodyHandler(credential string, body any) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		MarkHomeRegion(r.Context(), credential, "credential")
+		_, err := ForwardByCredential()(ogenmiddleware.Request{Context: r.Context(), Raw: r, Body: body}, func(ogenmiddleware.Request) (ogenmiddleware.Response, error) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "local")
+			return ogenmiddleware.Response{}, nil
+		})
+		var forwarded *RegionForwardedError
+		if errors.As(err, &forwarded) {
+			w.WriteHeader(forwarded.Status)
+			_, _ = io.WriteString(w, "dropped")
+		}
+	}
+}
+
+// A sign-in flow goes to the region of the project its body names, and a
+// project is created in the region its body names (the primary one when it
+// names none), whatever region the credential's project is homed in.
+func TestRegionForwardByBody(t *testing.T) {
+	for _, tt := range []struct {
+		name, credential, decision, source string
+		body                               any
+		forwarded                          bool
+	}{
+		{"flow of a project homed elsewhere", "", "forward", "body:project_id",
+			&oasapi.CreateFlowRequest{ProjectID: oasapi.ProjectID(projectIn("E"))}, true},
+		{"flow of a project homed here", "", "local:home", "body:project_id",
+			&oasapi.CreateFlowRequest{ProjectID: oasapi.ProjectID(projectIn("N"))}, false},
+		{"project in the primary region", projectIn("N"), "forward", "body:home_region",
+			&oasapi.CreateProjectRequest{Name: "p"}, true},
+		{"project here, credential elsewhere", projectIn("E"), "local:home", "body:home_region",
+			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("aws-us-east-1")}, false},
+		{"unknown region stays for the handler to refuse", "", "local:no_project", "",
+			&oasapi.CreateProjectRequest{Name: "p", HomeRegion: oasapi.NewOptString("mars-1")}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			regions := "E=aws-eu-central-1,N=aws-us-east-1,H=aws-us-east-2"
+			t.Setenv(region.SuperEnv, "eu=E,us=N+H")
+			t.Setenv(region.Env, regions)
+			home := newRegionServer(t, "E", nil, bodyHandler(tt.credential, tt.body))
+			t.Setenv(region.Env, regions)
+			region.Reload()
+			homeSrv := httptest.NewServer(home.handler)
+			t.Cleanup(homeSrv.Close)
+			homeURL, _ := url.Parse(homeSrv.URL)
+
+			here := newRegionServer(t, "N", []string{homeSrv.URL}, bodyHandler(tt.credential, tt.body))
+			t.Setenv(region.Env, regions)
+			region.Reload()
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/flows", strings.NewReader(`{"a":1}`))
+			req.Host = homeURL.Host
+			rec := httptest.NewRecorder()
+			here.handler.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusOK, rec.Code)
+			attrs := here.serverAttrs(t)
+			assert.Equal(t, tt.decision, attrs[attrRegionDecision].AsString())
+			if tt.source != "" {
+				assert.Equal(t, tt.source, attrs[attrRegionHomeSource].AsString())
+			}
+			assert.Equal(t, "local", rec.Body.String())
+			if !tt.forwarded {
+				assert.EqualValues(t, 0, home.calls.Load())
+				return
+			}
+			assert.Equal(t, "E", rec.Header().Get(ServedRegionHeader))
+			assert.EqualValues(t, 1, home.calls.Load())
+			assert.Equal(t, `{"a":1}`, string(home.body.Load().([]byte)))
 		})
 	}
 }

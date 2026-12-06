@@ -721,18 +721,54 @@ func (e *RegionForwardedError) Error() string { return ErrRegionForwarded.Error(
 func (e *RegionForwardedError) Unwrap() error { return ErrRegionForwarded }
 
 // ForwardByCredential forwards a request that names no project once its
-// credential named one ([MarkHomeRegion] with source "credential"), under
+// credential named one ([MarkHomeRegion] with source "credential") or its
+// decoded body does ([markHomeFromBody]), under
 // the same rules as one that names it: a write, or a read outside the
 // project's super region, homed in another region with a server. It is the
 // ogen middleware that runs after authentication. A forwarded request ends
 // in a [RegionForwardedError]; any other goes on here.
 func ForwardByCredential() oasapi.Middleware {
 	return func(req ogenmiddleware.Request, next ogenmiddleware.Next) (ogenmiddleware.Response, error) {
+		markHomeFromBody(req.Context, req.Body)
 		if status, ok := forwardLate(req.Context); ok {
 			return ogenmiddleware.Response{}, &RegionForwardedError{Status: status}
 		}
 		return next(req)
 	}
+}
+
+// markHomeFromBody records the home region of a request whose project only
+// its body names: the project a sign-in flow starts in (createFlow), or the
+// region a project is created in (createProject; the primary region when the
+// body names none). [ForwardByCredential] then forwards it like one whose
+// path names the project. Run here, every statement of such a request
+// crosses to the home region: from Virginia, a flow of a Frankfurt project
+// took 2.4 s at the median. The body wins over the credential: a person
+// homed in Frankfurt who creates a project in Virginia writes its rows
+// there.
+func markHomeFromBody(ctx context.Context, body any) {
+	var code, source string
+	switch b := body.(type) {
+	case *oasapi.CreateFlowRequest:
+		code, source = region.CodeOfProject(string(b.ProjectID)), "body:project_id"
+	case *oasapi.CreateProjectRequest:
+		r, ok := region.Primary()
+		if name, set := b.HomeRegion.Get(); set {
+			r, ok = region.ByName(name)
+		}
+		if !ok {
+			return
+		}
+		code, source = r.Code, "body:home_region"
+	default:
+		return
+	}
+	d, ok := ctx.Value(regionDecisionKey{}).(*regionDecision)
+	if !ok || code == "" {
+		return
+	}
+	d.home, d.source = code, source
+	d.span.SetAttributes(attrRegionHome.String(d.home), attrRegionHomeSource.String(d.source))
 }
 
 // forwardLate forwards the request of ctx to the home region its
