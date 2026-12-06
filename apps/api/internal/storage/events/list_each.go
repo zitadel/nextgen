@@ -56,6 +56,42 @@ func ListEach(
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
+	return merge(page, results), nil
+}
+
+// EachFunc reads, in one statement, the page of each of values: one result
+// per value, in the order of values. A dialect offers it when it can run the
+// ranges ListEach reads as the arms of one statement, each still a range of
+// its index that stops at the page size.
+type EachFunc func(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) ([]*database.ListResult[*domain.Event], error)
+
+// EachLister is the statements of a dialect that offers an [EachFunc].
+type EachLister interface {
+	ListEventsEach(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) ([]*database.ListResult[*domain.Event], error)
+}
+
+// ListEachAtOnce is [ListEach] with the pages of every value read by one
+// statement. On CockroachDB the parallel reads each took a connection of the
+// small pool of a function instance, often a new one (50 to 120 ms each), and
+// a list over nine categories waited for them in turns: about 300 ms even in
+// the project's home region.
+func ListEachAtOnce(
+	ctx context.Context,
+	each EachFunc,
+	opts *database.ListOptions[domain.EventField],
+	field domain.EventField,
+	values []string,
+) (*database.ListResult[*domain.Event], error) {
+	results, err := each(ctx, opts, field, unique(values))
+	if err != nil {
+		return nil, err
+	}
+	return merge(opts.Pagination, results), nil
+}
+
+// merge serves the page of the per-value results: their rows in the page's
+// order, cut at its limit, with a token when any value or the cut holds more.
+func merge(page database.Page[domain.EventField], results []*database.ListResult[*domain.Event]) *database.ListResult[*domain.Event] {
 	var merged []*domain.Event
 	// A value that filled its own page may hold more behind it.
 	more := false
@@ -83,7 +119,7 @@ func ListEach(
 		last := merged[len(merged)-1]
 		result.NextCursor = pagination.New(page.OrderBy, Schema.ValuesFrom(last, page.OrderBy.Columns)).Marshal()
 	}
-	return result, nil
+	return result
 }
 
 // maxConcurrentRanges bounds the ranges of one list read at once, so that

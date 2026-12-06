@@ -341,7 +341,7 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			for _, category := range domain.EventCategories() {
 				categories = append(categories, string(category))
 			}
-			page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldCategory, categories)
+			page, err := listEach(t, d.stmts, opts, domain.EventFieldCategory, categories)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"evt-002", "evt-001"}, eventIDs(page.Items))
 		})
@@ -355,7 +355,7 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			for _, category := range domain.EventCategories() {
 				categories = append(categories, string(category))
 			}
-			page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldCategory, categories)
+			page, err := listEach(t, d.stmts, opts, domain.EventFieldCategory, categories)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"evt-005", "evt-003", "evt-002"}, eventIDs(page.Items))
 		})
@@ -367,7 +367,7 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			for _, class := range domain.HTTPStatusClasses() {
 				keys = append(keys, events.OperationStatus(createUser, class))
 			}
-			page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldOperationStatus, keys)
+			page, err := listEach(t, d.stmts, opts, domain.EventFieldOperationStatus, keys)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"evt-006", "evt-001"}, eventIDs(page.Items))
 		})
@@ -375,13 +375,13 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			opts := events.ListOptions(projectID, 2)
 			opts.Pagination.OrderBy = events.CreatedAtDesc()
 			types := []string{string(domain.EventTypeUserCreated), string(domain.EventTypeUserDeleted), string(domain.EventTypeAuthCheckSucceeded)}
-			page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldEventType, types)
+			page, err := listEach(t, d.stmts, opts, domain.EventFieldEventType, types)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"evt-005", "evt-004"}, eventIDs(page.Items))
 			require.NotEmpty(t, page.NextCursor)
 
 			opts.Pagination.Cursor = page.NextCursor
-			rest, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldEventType, types)
+			rest, err := listEach(t, d.stmts, opts, domain.EventFieldEventType, types)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"evt-003", "evt-002"}, eventIDs(rest.Items))
 			assert.Empty(t, rest.NextCursor)
@@ -436,7 +436,7 @@ func TestEventStatements_ListEach(t *testing.T) {
 					opts := events.ListOptions(projectID, 2)
 					opts.Pagination.OrderBy = tc.order
 					opts.Pagination.Cursor = cursor
-					page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldCategory, categories)
+					page, err := listEach(t, d.stmts, opts, domain.EventFieldCategory, categories)
 					require.NoError(t, err)
 					require.LessOrEqual(t, len(page.Items), 2)
 					got = append(got, eventIDs(page.Items)...)
@@ -451,7 +451,7 @@ func TestEventStatements_ListEach(t *testing.T) {
 
 		t.Run("no token after a page that ends the list", func(t *testing.T) {
 			opts := events.ListOptions(projectID, uint32(len(oldestFirst)))
-			page, err := events.ListEach(t.Context(), d.stmts.ListEvents, opts, domain.EventFieldCategory, categories)
+			page, err := listEach(t, d.stmts, opts, domain.EventFieldCategory, categories)
 			require.NoError(t, err)
 			assert.Equal(t, oldestFirst, eventIDs(page.Items))
 			assert.Empty(t, page.NextCursor)
@@ -963,3 +963,24 @@ func TestEventStatements_SurviveProjectHardDelete(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// listEach is events.ListEach, and, on a dialect that reads every value in
+// one statement (events.EachLister), the same page read that way, which must
+// match it row for row and token for token.
+func listEach(t *testing.T, stmts service.AllStatements, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
+	t.Helper()
+	page, err := events.ListEach(t.Context(), stmts.ListEvents, opts, field, values)
+	each, ok := stmts.(events.EachLister)
+	if !ok {
+		return page, err
+	}
+	atOnce, errAtOnce := events.ListEachAtOnce(t.Context(), each.ListEventsEach, opts, field, values)
+	if err != nil {
+		require.Error(t, errAtOnce)
+		return page, err
+	}
+	require.NoError(t, errAtOnce)
+	require.Equal(t, eventIDs(page.Items), eventIDs(atOnce.Items), "one statement reads the same page")
+	require.Equal(t, string(page.NextCursor), string(atOnce.NextCursor), "and the same token")
+	return page, err
+}

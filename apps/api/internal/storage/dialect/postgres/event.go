@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"math"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -247,6 +250,82 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 		Items:      items,
 		NextCursor: nextCursor,
 	}, nil
+}
+
+// ListEventsEach implements [events.EachLister]: the page of each of values
+// as one arm of a UNION ALL, each arm the statement ListEvents runs for that
+// value (its own ORDER BY and LIMIT, so still a range of its index), tagged
+// with its position. One statement takes one connection and one round trip
+// where ListEach took one of each per value.
+func (e eventStatements) ListEventsEach(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) ([]*database.ListResult[*domain.Event], error) {
+	results := make([]*database.ListResult[*domain.Event], len(values))
+	if len(values) == 0 {
+		return results, nil
+	}
+	// pagination.Page's probe row: an ordered, bounded page reads one more.
+	page := opts.Pagination
+	fetch := page.Limit
+	if len(page.OrderBy.Columns) > 0 && fetch != 0 && fetch != math.MaxUint32 {
+		fetch++
+	}
+	var compiler statementCompiler
+	for i, value := range values {
+		if i > 0 {
+			compiler.WriteString(" UNION ALL ")
+		}
+		sub := opts.WithLimit(fetch)
+		sub.Filter = database.And(opts.Filter, database.Equal(database.Col(field), value))
+		compiler.WriteString("(SELECT " + strconv.Itoa(i) + " AS arm, arm_rows.* FROM (")
+		if err := compileRead(&compiler, eventQuery, sub, events.Schema, projectHomeConjunct(sub.Filter, domain.EventFieldProjectID, "")...); err != nil {
+			return nil, err
+		}
+		compiler.WriteString(") AS arm_rows)")
+	}
+	rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	byArm := make([][]*domain.Event, len(values))
+	_, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (struct{}, error) {
+		var arm int
+		ev, err := e.scanEvent(armRow{CollectableRow: row, arm: &arm})
+		if err != nil {
+			return struct{}{}, err
+		}
+		if arm < 0 || arm >= len(byArm) {
+			return struct{}{}, fmt.Errorf("event list arm %d out of range", arm)
+		}
+		byArm[arm] = append(byArm[arm], ev)
+		return struct{}{}, nil
+	})
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	for i, items := range byArm {
+		// Page trims the probe row and marshals the token as ListEvents does.
+		items, next, err := pagination.Page(page, events.Schema, func(uint32) ([]*domain.Event, error) {
+			return items, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if items == nil {
+			items = []*domain.Event{}
+		}
+		results[i] = &database.ListResult[*domain.Event]{Items: items, NextCursor: next}
+	}
+	return results, nil
+}
+
+// armRow reads a row of ListEventsEach: its arm first, then the columns
+// scanEvent reads.
+type armRow struct {
+	pgx.CollectableRow
+	arm *int
+}
+
+func (r armRow) Scan(dest ...any) error {
+	return r.CollectableRow.Scan(append([]any{r.arm}, dest...)...)
 }
 
 // ScanEvents implements [service.EventStatements]. It reads the rows of one
