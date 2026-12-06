@@ -332,9 +332,6 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	}
 	stopRenewing := renewCockroachLock(ctx, db)
 	rehomed, baselineErr := applyCockroachBaseline(ctx, db, conn)
-	if baselineErr == nil {
-		probeCockroachEnumBump(ctx, db, conn)
-	}
 	stopRenewing()
 	unlockErr := locker.SessionUnlock(context.WithoutCancel(ctx), conn)
 	if unlockErr != nil {
