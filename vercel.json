@@ -8,7 +8,7 @@
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
-          "regions": ["fra1"]
+          "regions": ["iad1"]
         }
       }
     },
