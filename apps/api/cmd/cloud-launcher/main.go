@@ -184,7 +184,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if spannerMode() || os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -214,6 +214,14 @@ func runSeed() error {
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
+	}
+	if spannerMode() {
+		args, cleanup, err := prepareSeed()
+		if err != nil {
+			return fmt.Errorf("%w: %v", errPrepareFailed, err)
+		}
+		defer cleanup()
+		return executeServer(args)
 	}
 	lockDSN, _, err := deploymentDatabase(env)
 	if err != nil {
@@ -448,6 +456,20 @@ func vercelDefaults() error {
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
 	env := os.Getenv("VERCEL_ENV")
+	if spannerMode() {
+		if _, err := parseServing(env); err != nil {
+			return nil, fmt.Errorf("the serving function would refuse to start: %w", err)
+		}
+		db, err := setupSpanner()
+		if err != nil {
+			return nil, err
+		}
+		if err := setDefault("NEXTGEN_SERVER_DATA_DIR", defaultDataDir); err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(os.Stderr, "launcher: migrating the %s Spanner database %s\n", describeEnv(env), db)
+		return append([]string{"migrate"}, extra...), nil
+	}
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
@@ -546,7 +568,9 @@ func parseServing(env string) (*serving, error) {
 	}
 
 	dsn := os.Getenv(databaseURLVar)
-	if dsn == "" && deployed(env) {
+	if spannerMode() {
+		dsn = ""
+	} else if dsn == "" && deployed(env) {
 		return nil, fmt.Errorf("%s must be set for a %s deployment", databaseURLVar, env)
 	}
 	if dsn != "" && env == "preview" {
@@ -631,6 +655,13 @@ func render() (*rendered, error) {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", s.dsn); err != nil {
 			return nil, err
 		}
+	}
+	if spannerMode() {
+		db, err := setupSpanner()
+		if err != nil {
+			return nil, err
+		}
+		s.database = " " + db
 	}
 
 	if err := setDefault("NEXTGEN_SERVER_DATA_DIR", defaultDataDir); err != nil {
