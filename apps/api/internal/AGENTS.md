@@ -4,8 +4,8 @@
 
 A Go integration test package (`internal/api/integration_test`,
 `internal/storage/stmttest`) runs every test in one database, so rows a test
-leaves behind slow every test after it: the authz list predicate's cost grows
-with the rows in its tables.
+leaves behind slow every test after it. On the Spanner emulator the authz list
+predicate's cost grows with the rows in its tables.
 
 - Clean up what a test creates. Create fixtures under the test's own project:
   `helpers.Harness.EnsureProjectService` registers the delete, and the authz

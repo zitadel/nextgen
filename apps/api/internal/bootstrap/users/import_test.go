@@ -1,4 +1,4 @@
-//go:build postgres_integration
+//go:build postgres_integration || spanner_integration
 
 package users_test
 
@@ -120,6 +120,12 @@ func TestImport_concurrentReplicas(t *testing.T) {
 	), service.UserQueryOptions{})
 	require.NoError(t, err)
 	require.Equal(t, userID, got.ID)
+}
+
+func TestImport_spannerRejected(t *testing.T) {
+	err := users.Import(t.Context(), testPool(t), testHasher(t), "spanner", testBuiltinBases, []string{"any.json"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "spanner")
 }
 
 func TestImport_teamPlaceholderNameTaken(t *testing.T) {

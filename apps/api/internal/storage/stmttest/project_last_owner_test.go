@@ -1,4 +1,4 @@
-//go:build postgres_integration || sqlite_integration
+//go:build postgres_integration || spanner_integration || sqlite_integration
 
 package stmttest
 
@@ -147,6 +147,9 @@ func TestProjectStatements_LockProject(t *testing.T) {
 // what the first one changed.
 func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
+		if d.name == "spanner" {
+			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
+		}
 		projectID := ensureProject(t, d.stmts)
 		err := waitsForCommit(t, d,
 			func(ctx context.Context, stmts service.AllStatements) error { return stmts.LockProject(ctx, projectID) },
@@ -165,6 +168,9 @@ func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
 // would count the deleted user as an owner.
 func TestUserStatements_DeleteWaitsForAMembershipBeingReactivated(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
+		if d.name == "spanner" {
+			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
+		}
 		home, schemaURL := ensureUserTestProject(t, d.stmts)
 		suffix := uniqueSuffix(t)
 		userID := "usr-delete-race-" + suffix

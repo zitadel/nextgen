@@ -44,6 +44,8 @@ server:
 #   sqlite: ./nextgen-data/zitadel.db
 #   # or:
 #   # postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
+#   # or:
+#   # spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
 
 # console:
 #   analytics:

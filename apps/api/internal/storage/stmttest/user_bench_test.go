@@ -1,4 +1,4 @@
-//go:build postgres_integration || sqlite_integration
+//go:build postgres_integration || spanner_integration || sqlite_integration
 
 package stmttest
 
@@ -25,6 +25,9 @@ const benchUsers = 10_000
 func BenchmarkUserStatements_10kUsers(b *testing.B) {
 	for _, d := range dialects {
 		b.Run(d.name, func(b *testing.B) {
+			if d.name == "spanner" {
+				b.Skip("seeding 10k users on the emulator is too slow")
+			}
 			ctx := b.Context()
 			projectID, schemaURL := ensureUserTestProject(b, d.stmts)
 

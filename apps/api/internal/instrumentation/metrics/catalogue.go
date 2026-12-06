@@ -121,6 +121,7 @@ type DBSystem string
 const (
 	DBSystemPostgreSQL DBSystem = "postgresql"
 	DBSystemSQLite     DBSystem = "sqlite"
+	DBSystemSpanner    DBSystem = "gcp.spanner"
 )
 
 // PoolName names a connection pool. There is one per dialect that pools
@@ -342,15 +343,15 @@ func Catalogue() []Instrument {
 	}
 	poolName := Attribute{
 		Key:         DBConnectionPoolKey,
-		Description: "The connection pool.",
+		Description: "The connection pool. Spanner has no pool and reports neither instrument.",
 		Values:      values(PoolPostgres, PoolSQLite),
 	}
 	return []Instrument{
 		{
 			Name: DBOperationDuration, Kind: KindHistogram, Unit: "s",
-			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
+			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
 			Attributes: []Attribute{
-				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite)},
+				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite, DBSystemSpanner)},
 				{Key: DBQuerySummaryKey, Description: "The statement method that issued the call, as `type.Method` (for example `tokenStatements.GetTokenByID`). Fixed in code."},
 			},
 		},

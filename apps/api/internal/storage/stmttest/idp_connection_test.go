@@ -1,4 +1,4 @@
-//go:build postgres_integration || sqlite_integration
+//go:build postgres_integration || spanner_integration || sqlite_integration
 
 package stmttest
 
@@ -409,7 +409,9 @@ func TestIDPConnectionStatements_LockSerializesRevisions(t *testing.T) {
 		// cannot commit while A holds the lock. It does not decide the order.
 		select {
 		case err := <-errB:
-			t.Errorf("transaction B committed while A held the lock: %v", err)
+			if d.name != "spanner" {
+				t.Errorf("transaction B committed while A held the lock: %v", err)
+			}
 			errB <- err
 		case <-time.After(200 * time.Millisecond):
 		}

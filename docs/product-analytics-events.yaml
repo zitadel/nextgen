@@ -275,7 +275,7 @@ properties:
   # Server
   dialect:
     type: string
-    values: [sqlite, postgres, unknown]
+    values: [sqlite, postgres, spanner, unknown]
     description: The server's storage dialect; `unknown` when its database configuration is invalid.
 
   # Mixpanel

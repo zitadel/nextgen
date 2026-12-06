@@ -23,7 +23,7 @@ import { serverModuleRoot } from "./server-build.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const moduleRoot = serverModuleRoot(repoRoot);
-const INTEGRATION_TAGS = ["postgres_integration", "sqlite_integration"];
+const INTEGRATION_TAGS = ["postgres_integration", "spanner_integration", "sqlite_integration"];
 
 /**
  * The GOFLAGS of one analyzer pass: the caller's own flags, with `tags` joined

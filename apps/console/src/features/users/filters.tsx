@@ -17,7 +17,7 @@ import { OLDER_REVISIONS, type SchemaOption, USER_STATUSES, type UsersSearch } f
  * A revision belongs to a schema, so it waits for one and goes with it.
  * `Older revisions` is every user not yet on the newest, which a schema with
  * one revision has none of. There is no sort: revision ids carry no creation
- * order (a URI `$id`), and the user query cannot sort by
+ * order (a URI `$id`, a UUID on Spanner), and the user query cannot sort by
  * the revision's creation time. Nothing counts users: the API has no total,
  * by design.
  */

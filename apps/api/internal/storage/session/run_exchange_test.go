@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"cloud.google.com/go/spanner"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/session"
@@ -271,14 +273,15 @@ func TestRunExchange_missingSessionConflict(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrSessionExchangeConflict())
 }
 
-// A conflict must keep the underlying database error reachable. The dialect
-// retries a serialization failure (SQLSTATE 40001) by looking for it in the
-// error the callback returns, so a conflict that flattens its cause turns a
-// retryable abort into a user-facing 400. See #788.
-func TestRunExchange_conflictPreservesSerializationFailure(t *testing.T) {
+// A conflict must keep the underlying gRPC status reachable. Spanner's
+// ReadWriteTransaction decides whether to retry by looking for an ABORTED status
+// in the error the callback returns, so a conflict that flattens its cause turns
+// a retryable abort into a user-facing 400. See #788.
+func TestRunExchange_conflictPreservesAbortedStatus(t *testing.T) {
 	t.Parallel()
 
-	aborted := &pgconn.PgError{Code: "40001", Message: "restart transaction"}
+	aborted := spanner.ToSpannerError(status.Error(codes.Aborted,
+		"Transaction: 1 aborted due to another transaction getting priority."))
 
 	// Every store call that RunExchange funnels through exchangeConflict.
 	for name, store := range map[string]*fakeExchangeStore{
@@ -298,10 +301,11 @@ func TestRunExchange_conflictPreservesSerializationFailure(t *testing.T) {
 			// The conflict code still reaches the API layer, which maps it to 400.
 			assert.ErrorIs(t, err, domain.ErrSessionExchangeConflict())
 
-			// ...and the serialization failure still reaches the retry.
-			var pgErr *pgconn.PgError
-			require.ErrorAs(t, err, &pgErr, "the cause was stripped; the transaction will not retry")
-			assert.Equal(t, "40001", pgErr.Code)
+			// ...and the abort still reaches Spanner's retry predicate.
+			assert.Equal(t, codes.Aborted, status.Code(err),
+				"ABORTED was stripped; ReadWriteTransaction will not retry")
+			var se *spanner.Error
+			assert.ErrorAs(t, err, &se)
 		})
 	}
 }
