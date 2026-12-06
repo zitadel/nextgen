@@ -686,7 +686,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("does not navigate or announce a sign-in that answers after the widget was removed", async () => {
+  it("does not navigate or complete a sign-in that answers after the widget was removed", async () => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -737,6 +737,33 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
       await advanceMockLoginFlow(element);
       host.append(element);
+
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it("still navigates when a zitadel-flow-complete listener removes the widget", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      element.addEventListener("zitadel-flow-complete", () => {
+        element.remove();
+      });
+
+      await advanceMockLoginFlow(element);
 
       await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
     } finally {

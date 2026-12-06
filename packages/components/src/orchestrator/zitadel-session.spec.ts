@@ -420,6 +420,20 @@ describe("<zitadel-session>", () => {
     expect(loc.current).toBe("");
   });
 
+  it("still navigates to post-sign-out-url when a zitadel-signout listener removes the widget", async () => {
+    const loc = stubLocation();
+    const element = mount();
+    element.postSignOutUrl = "https://app.test/login";
+    await flush(element);
+    element.addEventListener("zitadel-signout", () => {
+      element.remove();
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
+  });
+
   it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
     const loc = stubLocation();
     const element = mount();

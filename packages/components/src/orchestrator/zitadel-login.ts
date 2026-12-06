@@ -1187,9 +1187,8 @@ export class ZitadelLogin extends ZitadelSurface {
   private async applyResponse(wire: CreateFlow201): Promise<void> {
     this.signupSolve?.abort();
     this.restarting = false;
-    // A finished sign-in or a trip to a provider that answers after the widget
-    // was removed is dropped: it exchanges no handoff and navigates nowhere. A
-    // move reconnects before the answer resumes, so a moved widget still acts.
+    // A move reconnects the widget before the answer resumes, so only a widget
+    // that is really gone drops it; a host's own listener removes it later.
     if (!this.isConnected && (wire.step.complete || wire.step.redirect_url)) {
       return;
     }
