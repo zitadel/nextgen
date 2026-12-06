@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -235,6 +236,21 @@ func staleConfigRead(ctx context.Context, client queryExecutor) bool {
 	fr := database.FollowerReadFrom(ctx)
 	return fr != nil && followerRead(client, fr.IDs...)
 }
+
+// logStaleConfigMiss notes a follower read of a project's configuration
+// that the caller then reads current: a miss (a row newer than the follower
+// timestamp) is expected and only debug, any other error a warning.
+func logStaleConfigMiss(ctx context.Context, what string, err error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		slog.DebugContext(ctx, "follower read missed, reading current", "what", what)
+		return
+	}
+	slog.WarnContext(ctx, "follower read failed, reading current", "what", what, "error", err)
+}
+
+// followerReadClause makes the statement it follows the table name of a
+// follower read; see [asOfFollowerRead] for one that wraps a statement.
+const followerReadClause = " AS OF SYSTEM TIME follower_read_timestamp()"
 
 // asOfFollowerRead runs a read-only statement as a follower read: the
 // nearest replica answers, as of follower_read_timestamp(). The statement

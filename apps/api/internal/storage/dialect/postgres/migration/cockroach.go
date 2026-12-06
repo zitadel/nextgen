@@ -1007,10 +1007,18 @@ func execCockroachStep(ctx context.Context, db *sql.DB, conn *sql.Conn, stmt str
 	if err := conn.QueryRowContext(ctx, "SHOW session_id").Scan(&sessionID); err != nil {
 		return fmt.Errorf("read session id: %w", err)
 	}
+	var gateway string
+	if err := conn.QueryRowContext(ctx, "SELECT gateway_region()").Scan(&gateway); err != nil {
+		gateway = "unknown: " + err.Error()
+	}
+	// execCtx is cancelled too when the step hangs, so the wait for the
+	// statement below ends even if CANCEL SESSION does not reach it.
+	execCtx, cancelExec := context.WithCancel(ctx)
+	defer cancelExec()
 	start := time.Now()
 	done := make(chan error, 1)
 	go func() {
-		_, err := conn.ExecContext(ctx, stmt)
+		_, err := conn.ExecContext(execCtx, stmt)
 		done <- err
 	}()
 	timer := time.NewTimer(cockroachStepTimeout)
@@ -1020,14 +1028,16 @@ func execCockroachStep(ctx context.Context, db *sql.DB, conn *sql.Conn, stmt str
 		if err != nil {
 			return fmt.Errorf("%s after %s: %w", stmt, time.Since(start).Round(time.Second), err)
 		}
-		slog.InfoContext(ctx, "cockroach regional step", "statement", stmt, "duration", time.Since(start))
+		slog.InfoContext(ctx, "cockroach regional step", "statement", stmt, "duration", time.Since(start), "gateway_region", gateway, "session", sessionID)
 		return nil
 	case <-timer.C:
 	}
+	slog.WarnContext(ctx, "cockroach regional step hung", "statement", stmt, "gateway_region", gateway, "session", sessionID)
 	logCockroachHang(ctx, db, sessionID, stmt)
 	if _, err := db.ExecContext(ctx, "CANCEL SESSION IF EXISTS $1", sessionID); err != nil {
 		slog.WarnContext(ctx, "cancel hung cockroach session", "session", sessionID, "error", err)
 	}
+	cancelExec()
 	err := <-done
 	return fmt.Errorf("%s hung for %s and was cancelled: %w", stmt, time.Since(start).Round(time.Second), err)
 }
@@ -1038,10 +1048,15 @@ func logCockroachHang(ctx context.Context, db *sql.DB, sessionID, stmt string) {
 	queries := []struct{ what, query string }{
 		{"session", "SELECT s.node_id, s.status, s.kv_txn, t.start, t.num_stmts, t.num_retries, t.num_auto_retries, t.last_auto_retry_reason " +
 			"FROM crdb_internal.cluster_sessions s LEFT JOIN crdb_internal.cluster_transactions t ON t.session_id = s.session_id WHERE s.session_id = $1"},
-		{"leases", "SELECT l.desc_id, l.version, l.sql_instance_id, i.locality::STRING, crdb_internal.sql_liveness_is_alive(l.session_id) " +
-			"FROM system.lease l LEFT JOIN system.sql_instances i ON i.id = l.sql_instance_id " +
-			"WHERE l.desc_id IN (SELECT table_id FROM crdb_internal.tables WHERE database_name = current_database() AND schema_name = '" + SchemaName + "') " +
-			"AND l.version < (SELECT version FROM crdb_internal.tables WHERE table_id = l.desc_id)"},
+		// Any descriptor leased at two versions, not only this schema's
+		// tables: a schema change also writes the types and schemas it
+		// touches, such as the region enum a home_region column is typed
+		// with, which every SQL pod in every region holds a lease on.
+		{"leases", "SELECT l.desc_id, n.name, l.version, l.sql_instance_id, i.locality::STRING, crdb_internal.sql_liveness_is_alive(l.session_id) " +
+			"FROM system.lease l LEFT JOIN system.sql_instances i ON i.id = l.sql_instance_id LEFT JOIN system.namespace n ON n.id = l.desc_id " +
+			"WHERE l.desc_id IN (SELECT desc_id FROM system.lease GROUP BY desc_id HAVING count(DISTINCT version) > 1)"},
+		{"internal statements", "SELECT node_id, session_id, start, application_name, phase, query FROM [SHOW ALL CLUSTER STATEMENTS] " +
+			"WHERE application_name LIKE '$ internal%' AND start < now() - '30 seconds'::INTERVAL"},
 		{"open transactions", "SELECT node_id, session_id, start, application_name, num_stmts, txn_string FROM crdb_internal.cluster_transactions WHERE start < now() - '1 minute'::INTERVAL"},
 		{"jobs", "SELECT job_id, job_type, status, running_status, description FROM crdb_internal.jobs WHERE status NOT IN ('succeeded', 'failed', 'canceled') AND job_type IN ('SCHEMA CHANGE', 'NEW SCHEMA CHANGE')"},
 	}

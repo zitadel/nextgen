@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -82,12 +81,13 @@ func (rs releaseStatements) getOne(ctx context.Context, filter database.Filter[d
 	}
 
 	// A read marked for the follower path ([staleConfigRead]) reads the
-	// nearest replica first, and current only when that finds nothing.
+	// nearest replica first, and current when that finds nothing or fails.
 	if staleConfigRead(ctx, rs.client) {
 		entity, err := rs.readOne(ctx, asOfFollowerRead(compiler.String()), compiler.args...)
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return entity, wrapError(err)
+		if err == nil {
+			return entity, nil
 		}
+		logStaleConfigMiss(ctx, "release", err)
 	}
 	entity, err := rs.readOne(ctx, compiler.String(), compiler.args...)
 	if err != nil {

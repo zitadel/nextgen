@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -106,13 +105,14 @@ func (ds deploymentStatements) GetLiveDeployment(ctx context.Context, projectID,
 // getOne reads one deployment with its origins: all of them, or with liveAt
 // only those still serving then. A read marked for the follower path
 // ([staleConfigRead]) reads both from the nearest replica first, and reads
-// current only when that finds no deployment.
+// current when that finds no deployment or fails.
 func (ds deploymentStatements) getOne(ctx context.Context, liveAt *time.Time, query string, args ...any) (*domain.Deployment, error) {
 	if staleConfigRead(ctx, ds.client) {
 		entity, err := ds.readOne(ctx, asOfFollowerRead, liveAt, query, args...)
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return entity, wrapError(err)
+		if err == nil {
+			return entity, nil
 		}
+		logStaleConfigMiss(ctx, "deployment", err)
 	}
 	entity, err := ds.readOne(ctx, nil, liveAt, query, args...)
 	return entity, wrapError(err)
@@ -169,11 +169,37 @@ func (ds deploymentStatements) ListLiveDeployments(ctx context.Context, now time
 	return ds.list(ctx, deployment.LiveAt(filter, now), &now)
 }
 
+// list is a page of deployments with their origins. A list marked for the
+// follower path ([staleConfigRead]), such as the newest primary deployment a
+// sign-in with no origin runs, reads from the nearest replica first, and
+// reads current when that finds nothing or fails.
 func (ds deploymentStatements) list(ctx context.Context, filter *database.ListOptions[domain.DeploymentField], liveAt *time.Time) (*database.ListResult[*domain.Deployment], error) {
+	if staleConfigRead(ctx, ds.client) {
+		result, err := ds.listWith(ctx, true, filter, liveAt)
+		if err == nil && len(result.Items) > 0 {
+			return result, nil
+		}
+		if err == nil {
+			err = pgx.ErrNoRows
+		}
+		logStaleConfigMiss(ctx, "deployment list", err)
+	}
+	return ds.listWith(ctx, false, filter, liveAt)
+}
+
+// listWith is list, as a follower read when follower is set. AS OF SYSTEM
+// TIME follows the table, before the WHERE, and holds for the whole
+// statement, its correlated subqueries included; the ORDER BY stays the
+// statement's own, which wrapping it ([asOfFollowerRead]) would not keep.
+func (ds deploymentStatements) listWith(ctx context.Context, follower bool, filter *database.ListOptions[domain.DeploymentField], liveAt *time.Time) (*database.ListResult[*domain.Deployment], error) {
+	query, stale := deploymentQuery, (func(string) string)(nil)
+	if follower {
+		query, stale = deploymentQuery+followerReadClause, asOfFollowerRead
+	}
 	items, nextCursor, err := pagination.Page(filter.Pagination, deploymentSchema, func(limit uint32) ([]*domain.Deployment, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, deploymentQuery, filter, deploymentSchema, deploymentsTable, "id"); err != nil {
+		if err := compileList(ctx, &compiler, query, filter, deploymentSchema, deploymentsTable, "id"); err != nil {
 			return nil, err
 		}
 		return ds.collect(ctx, compiler.String(), compiler.args...)
@@ -182,7 +208,7 @@ func (ds deploymentStatements) list(ctx context.Context, filter *database.ListOp
 		return nil, err
 	}
 	if len(items) > 0 {
-		if err := ds.attachTargets(ctx, items[0].ProjectID, items, liveAt); err != nil {
+		if err := ds.attachTargetsWith(ctx, stale, items[0].ProjectID, items, liveAt); err != nil {
 			return nil, err
 		}
 	}
