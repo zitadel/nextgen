@@ -1358,6 +1358,10 @@ func buildHTTPMux(
 	// pages. Outside the API's chain: a browser posts it without the CSRF
 	// token or a session, and nobody's audit trail needs it.
 	mux.Handle(securityheaders.ReportPath, observe(securityheaders.Report()))
+	// Test branch only: the Vercel + Spanner latency probe (spanner_probe.go).
+	if probe := newSpannerProbe(); probe != nil {
+		mux.Handle(spannerProbePath, observe(probe))
+	}
 	// The OAuth authorization server, with oauth.enabled: the well-known
 	// metadata paths and the endpoints under oauth.Prefix, each mounted
 	// explicitly so the API's root catch-all does not swallow them. Outside
