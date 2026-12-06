@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -1237,6 +1238,65 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 	require.IsType(t, &api.RevokeMySessionNoContent{}, revoked, helpers.MustMarshal(t, revoked))
 
 	assert.Equal(t, http.StatusUnauthorized, queryUsers(), "the revoked session's cookie must not authorize")
+}
+
+// TestRevokeSessionWithOwnCookie pins signing out another device: the session
+// cookie revokes a session of the same user by its id, ends that session's
+// token, leaves the caller's own session alone, and refuses someone else's.
+func TestRevokeSessionWithOwnCookie(t *testing.T) {
+	t.Parallel()
+
+	home, userID, cookie := ownSessionUser(t)
+	otherDevice := harness.CreateActiveSession(t, home.ID, userID)
+	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), home.ID, domain.EncryptionKeyPurposeToken)
+	require.NoError(t, err)
+	otherDeviceToken, err := otherDevice.Token(crypter)
+	require.NoError(t, err)
+	otherDeviceCookie := &http.Cookie{Name: "__Host-zitadel_session", Value: otherDeviceToken}
+	stranger := harness.CreateActiveSession(t, home.ID, func() string {
+		id, _ := harness.CreateUserOwnedByTeam(t, home.ID)
+		return id
+	}())
+
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(cookie.Value)
+	revoke := func(id string) api.RevokeSessionRes {
+		t.Helper()
+		res, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(id)})
+		require.NoError(t, err)
+		return res
+	}
+	listStatus := func(c *http.Cookie) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/users/me/sessions", nil)
+		require.NoError(t, err)
+		req.AddCookie(c)
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	t.Run("a session of someone else is refused", func(t *testing.T) {
+		res := revoke(stranger.ID)
+		assert.NotEqual(t, reflect.TypeOf(&api.RevokeSessionNoContent{}), reflect.TypeOf(res), helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusOK, listStatus(cookie))
+	})
+
+	t.Run("a session that does not exist answers not found", func(t *testing.T) {
+		res := revoke("sess_doesnotexist")
+		require.IsType(t, &api.RevokeSessionErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusNotFound, res.(*api.RevokeSessionErrorResponseStatusCode).StatusCode)
+	})
+
+	t.Run("another device of the same user ends", func(t *testing.T) {
+		require.Equal(t, http.StatusOK, listStatus(otherDeviceCookie))
+		res := revoke(otherDevice.ID)
+		assert.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusUnauthorized, listStatus(otherDeviceCookie))
+		assert.Equal(t, http.StatusOK, listStatus(cookie), "the caller's own session stays")
+	})
 }
 
 // TestConsoleSessionDeactivatedUserStopsAuthorizing pins ADR 053 §4 (#1234)

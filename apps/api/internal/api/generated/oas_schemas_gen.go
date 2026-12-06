@@ -111775,6 +111775,7 @@ func (*RevokeReleaseErrorResponseStatusCode) revokeReleaseRes() {}
 type RevokeSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeSessionErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
 	EvtInvalid            EvtInvalid
@@ -111791,6 +111792,7 @@ type RevokeSessionErrorResponseType string
 
 // Possible values for RevokeSessionErrorResponseType.
 const (
+	AuthCsrfInvalidRevokeSessionErrorResponse       RevokeSessionErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientRevokeSessionErrorResponse RevokeSessionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRevokeSessionErrorResponse      RevokeSessionErrorResponseType = "auth.unauthorized"
 	EvtInvalidRevokeSessionErrorResponse            RevokeSessionErrorResponseType = "evt.invalid"
@@ -111801,6 +111803,11 @@ const (
 	SessPermissionDeniedRevokeSessionErrorResponse  RevokeSessionErrorResponseType = "sess.permission_denied"
 	UnavailableRevokeSessionErrorResponse           RevokeSessionErrorResponseType = "unavailable"
 )
+
+// IsAuthCsrfInvalid reports whether RevokeSessionErrorResponse is AuthCsrfInvalid.
+func (s RevokeSessionErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeSessionErrorResponse
+}
 
 // IsAuthScopeInsufficient reports whether RevokeSessionErrorResponse is AuthScopeInsufficient.
 func (s RevokeSessionErrorResponse) IsAuthScopeInsufficient() bool {
@@ -111845,6 +111852,27 @@ func (s RevokeSessionErrorResponse) IsSessPermissionDenied() bool {
 // IsUnavailable reports whether RevokeSessionErrorResponse is Unavailable.
 func (s RevokeSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRevokeSessionErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeSessionErrorResponse to AuthCsrfInvalid.
+func (s *RevokeSessionErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeSessionErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeSessionErrorResponse is AuthCsrfInvalid.
+func (s RevokeSessionErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeSessionErrorResponse returns new RevokeSessionErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeSessionErrorResponse(v AuthCsrfInvalid) RevokeSessionErrorResponse {
+	var s RevokeSessionErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeSessionErrorResponse to AuthScopeInsufficient.

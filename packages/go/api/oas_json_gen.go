@@ -162289,6 +162289,22 @@ func (s RevokeSessionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s RevokeSessionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRevokeSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -162459,6 +162475,9 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidRevokeSessionErrorResponse
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeSessionErrorResponse
 					found = true
@@ -162500,6 +162519,10 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionErrorResponse:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientRevokeSessionErrorResponse:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err

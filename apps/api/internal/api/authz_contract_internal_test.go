@@ -274,7 +274,7 @@ var gateRows = []gateRow{
 	// admin of its project and operators; listed to the project's admins.
 	{op: "QuerySessions", relation: admin, why: whySessionList, target: onProject, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
 	{op: "GetSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionReader, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
-	{op: "RevokeSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionRevoker, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
+	{op: "RevokeSession", cookie: true, object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionRevoker, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
 
 	// Teams. A refused delete is team.permission_denied, whatever the Check
 	// answered (requireTeamDelete).

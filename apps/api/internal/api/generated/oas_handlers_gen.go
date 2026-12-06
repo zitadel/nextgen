@@ -15713,9 +15713,9 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 // the IP address and user agent it began with.
 //
 // Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+// signed in and which of those sessions are still active. The person ends one of the others with
+// `revokeSession` (`DELETE /sessions/{session_id}`) on their session cookie, and the one the browser
+// holds with `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 //
 // With `project_id`, the sessions are listed only when the session belongs to that project.
 //
@@ -23110,12 +23110,13 @@ func (s *Server) handleRevokeReleaseRequest(args [1]string, argsEscaped bool, w 
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
-// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
-// `DELETE /sessions/me` (`sessionCookie` scheme).
+// It requires the `session.delete` scope, or the session cookie of the session's own user, and is
+// allowed to that user, to an admin of the session's project and to the deployment's operators. A
+// person signs out another device with the cookie of the one they are on. Signing out the session the
+// cookie belongs to is `DELETE /sessions/me`.
 //
-// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
-// After revocation, any tokens derived from the session are invalidated.
+// A session that does not exist, or was already revoked, answers `404` `sess.not_found`. After
+// revocation, any tokens derived from the session are invalidated.
 //
 // DELETE /sessions/{session_id}
 func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23209,11 +23210,29 @@ func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w 
 				ctx = sctx
 			}
 		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, RevokeSessionOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
