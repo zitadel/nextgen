@@ -1,7 +1,9 @@
 package spanner
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"cloud.google.com/go/spanner"
 
@@ -141,6 +143,13 @@ func (s searchEntryStatements) SearchEntriesInProjects(ctx context.Context, proj
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Spanner does not keep the order of the arms' ORDER BY through UNION ALL
+	// (Postgres happens to), so restore it per range.
+	for i := range ranges {
+		slices.SortStableFunc(ranges[i].Matches, func(a, b domain.SearchEntryMatch) int {
+			return cmp.Or(cmp.Compare(a.MatchedText, b.MatchedText), cmp.Compare(a.ResourceID, b.ResourceID))
+		})
 	}
 	return searchentry.MarkFull(ranges, read, limit), nil
 }
