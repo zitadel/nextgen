@@ -357,6 +357,10 @@ type IdpIdentityLinkCreatedRes interface {
 	idpIdentityLinkCreatedRes()
 }
 
+type IdpIdentityLinkDeletedRes interface {
+	idpIdentityLinkDeletedRes()
+}
+
 type IdpUpdatedRes interface {
 	idpUpdatedRes()
 }
@@ -675,6 +679,10 @@ type TeamMembershipUpdatedRes interface {
 
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UnlinkMyIdentityRes interface {
+	unlinkMyIdentityRes()
 }
 
 type UpdateMyUserRes interface {

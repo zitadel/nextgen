@@ -15,6 +15,8 @@ const (
 	createIDPIdentityLinkStmt = `INSERT INTO idp_identity_links ` +
 		`(project_id, id, connection_id, subject, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`
 
+	deleteIDPIdentityLinkStmt = `DELETE FROM idp_identity_links WHERE project_id = ? AND user_id = ? AND id = ?`
+
 	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
 FROM idp_identity_links`
 )
@@ -88,6 +90,25 @@ func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, fil
 		return nil, err
 	}
 	return &database.ListResult[*domain.IDPIdentityLink]{Items: links, NextCursor: nextCursor}, nil
+}
+
+// DeleteIDPIdentityLink implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error {
+	n, err := execAffected(ctx, s.client, deleteIDPIdentityLinkStmt, projectID, userID, linkID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// LockUserSignInMethods implements [service.IDPIdentityLinkStatements]. A
+// transaction already holds SQLite's one write lock from BEGIN IMMEDIATE, so
+// there is nothing further to take.
+func (s idpIdentityLinkStatements) LockUserSignInMethods(context.Context, string, string) error {
+	return nil
 }
 
 func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {

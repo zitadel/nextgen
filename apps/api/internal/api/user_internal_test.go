@@ -244,6 +244,10 @@ func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.Change
 	return errors.New("unexpected ChangeMyPassword")
 }
 
+func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
+	return errors.New("unexpected UnlinkMyIdentity")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }

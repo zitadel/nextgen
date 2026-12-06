@@ -391,6 +391,13 @@ type IDPIdentityLinkStatements interface {
 	// GetIDPIdentityLink returns the link matching filter. No match returns
 	// *database.NoRowFoundError.
 	GetIDPIdentityLink(ctx context.Context, filter database.Filter[domain.IDPIdentityLinkField]) (*domain.IDPIdentityLink, error)
+	// DeleteIDPIdentityLink removes the user's link with the given id. A link
+	// the user does not have returns *database.NoRowFoundError.
+	DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// ListIDPIdentityLinks pages the links matching filter. No match returns an
 	// empty page, so a caller needs UserExists to tell an unknown user from a
 	// user with no links.

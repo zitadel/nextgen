@@ -16,6 +16,9 @@ const (
 	createIDPIdentityLinkStmt = `INSERT INTO zitadel_nextgen.idp_identity_links ` +
 		`(project_id, id, connection_id, subject, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING created_at`
 
+	deleteIDPIdentityLinkStmt = `DELETE FROM zitadel_nextgen.idp_identity_links ` +
+		`WHERE project_id = $1 AND user_id = $2 AND id = $3`
+
 	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
 FROM zitadel_nextgen.idp_identity_links`
 )
@@ -85,6 +88,26 @@ func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, fil
 		return nil, err
 	}
 	return &database.ListResult[*domain.IDPIdentityLink]{Items: links, NextCursor: nextCursor}, nil
+}
+
+// DeleteIDPIdentityLink implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error {
+	tag, err := s.client.Exec(ctx, deleteIDPIdentityLinkStmt, projectID, userID, linkID)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// LockUserSignInMethods implements [service.IDPIdentityLinkStatements]. It
+// takes the lock a password change takes, so an unlink and a password change
+// of one user do not run side by side.
+func (s idpIdentityLinkStatements) LockUserSignInMethods(ctx context.Context, projectID, userID string) error {
+	_, err := s.client.Exec(ctx, lockUserForPasswordStmt, projectID, userID)
+	return wrapError(err)
 }
 
 func scanIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error) {

@@ -201,6 +201,8 @@ paths:
     $ref: endpoints/users/me/consents/by_id/methods.yaml
   /users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
+  /users/me/identity_links/{link_id}:
+    $ref: endpoints/users/me/identity_links/by_id/methods.yaml
   /users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /users/me/password:
@@ -423,6 +425,8 @@ webhooks:
     $ref: endpoints/events/webhooks/idp-created.yaml
   idp.identity_link.created:
     $ref: endpoints/events/webhooks/idp-identity_link-created.yaml
+  idp.identity_link.deleted:
+    $ref: endpoints/events/webhooks/idp-identity_link-deleted.yaml
   idp.updated:
     $ref: endpoints/events/webhooks/idp-updated.yaml
   invitation.accepted:

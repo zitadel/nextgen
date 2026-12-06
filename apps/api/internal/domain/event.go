@@ -161,6 +161,7 @@ const (
 	EventTypeIDPUpdated EventType = "idp.updated"
 
 	EventTypeIDPIdentityLinkCreated EventType = "idp.identity_link.created"
+	EventTypeIDPIdentityLinkDeleted EventType = "idp.identity_link.deleted"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 

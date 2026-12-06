@@ -2167,6 +2167,23 @@ type Invoker interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UnlinkMyIdentity invokes unlinkMyIdentity operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A link that does not exist, or belongs to
+	// another user, answers `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens, as setting a password does, and emits
+	// `idp.identity_link.deleted`. Their other sessions stay open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project.
+	//
+	// DELETE /users/me/identity_links/{link_id}
+	UnlinkMyIdentity(ctx context.Context, params UnlinkMyIdentityParams) (UnlinkMyIdentityRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -22720,6 +22737,172 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeSubmitFlowStepResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UnlinkMyIdentity invokes unlinkMyIdentity operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A link that does not exist, or belongs to
+// another user, answers `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project.
+//
+// DELETE /users/me/identity_links/{link_id}
+func (c *Client) UnlinkMyIdentity(ctx context.Context, params UnlinkMyIdentityParams) (UnlinkMyIdentityRes, error) {
+	res, err := c.sendUnlinkMyIdentity(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendUnlinkMyIdentity(ctx context.Context, params UnlinkMyIdentityParams) (res UnlinkMyIdentityRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("unlinkMyIdentity"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/identity_links/{link_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UnlinkMyIdentityOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/identity_links/"
+	{
+		// Encode "link_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "link_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.LinkID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UnlinkMyIdentityOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUnlinkMyIdentityResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

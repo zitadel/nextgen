@@ -96,6 +96,14 @@ type PatchMyUserInput struct {
 	Attributes map[string]any
 }
 
+// UnlinkMyIdentityInput is a user removing a provider account from their own
+// user.
+type UnlinkMyIdentityInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self   domain.Self
+	LinkID string
+}
+
 // ChangeMyPasswordInput is a user changing their own password.
 type ChangeMyPasswordInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -222,6 +230,9 @@ type UserService interface {
 	// ChangeMyPassword sets the caller's own password after checking the one
 	// they have now.
 	ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) error
+	// UnlinkMyIdentity removes one provider account from the caller's user,
+	// unless it is the only way they can sign in.
+	UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdentityInput) error
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -286,10 +297,10 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
-		// Every password set runs through here, whoever built its action, so
-		// this is where it learns whose tokens a new password ends.
-		if setPassword, ok := action.(*SetPasswordUserAction); ok {
-			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
+		// Every password set and every unlink runs through here, whoever built
+		// its action, so this is where it learns whose tokens it ends.
+		if ender, ok := action.(interface{ EndPersonalAccessTokensIn(string) }); ok {
+			ender.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
 		err = action.Prepare(ctx)
 		if err != nil {
@@ -1221,6 +1232,30 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	})
 }
 
+// UnlinkMyIdentity removes a provider account from the caller's user. The
+// schema is read before the transaction, as a patch reads it: it decides
+// whether a password counts as a way to sign in.
+func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdentityInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.UnlinkMyIdentity")
+	defer end(&err)
+
+	user, err := s.ownUser(ctx, input.Self)
+	if err != nil {
+		return err
+	}
+	schema, err := s.schemaStore.GetJSONSchemaByID(ctx, input.Self.ProjectID(), user.SchemaURL)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the user's schema")
+	}
+	return s.ApplyActions(ctx, &UnlinkIdentityUserAction{
+		ProjectID:      input.Self.ProjectID(),
+		UserID:         input.Self.UserID(),
+		LinkID:         input.LinkID,
+		passwordSignIn: domain.SchemaAuthMethodEnabled(schema.Schema, "password"),
+		passkeySignIn:  domain.SchemaAuthMethodEnabled(schema.Schema, "passkey"),
+	})
+}
+
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
 	ctx, end := startSpan(ctx, "UserService.GetPasswordSetAt")
 	defer end(&err)
@@ -1656,6 +1691,147 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 		return domain.ErrUserConflict()
 	}
 	return nil
+}
+
+// ---- Unlink Identity ACTION -----------------------------------------------------
+
+// UnlinkIdentityUserAction removes one provider account from a user, and
+// refuses when that account is the only way the user can sign in: a password
+// the schema lets them use, a passkey the schema lets them use, or another
+// linked account. It locks the user first, so two unlinks, or an unlink and a
+// password change, cannot each see a way left that the other removes.
+type UnlinkIdentityUserAction struct {
+	ProjectID string
+	UserID    string
+	LinkID    string
+
+	passwordSignIn bool
+	passkeySignIn  bool
+	// tokenProjectID is the project whose people hold personal access
+	// tokens; [userService.ApplyActions] sets it.
+	tokenProjectID string
+}
+
+// EndPersonalAccessTokensIn names the project whose people hold personal
+// access tokens: removing a way to sign in ends theirs in its transaction
+// (ADR 095 §3).
+func (o *UnlinkIdentityUserAction) EndPersonalAccessTokensIn(projectID string) {
+	o.tokenProjectID = projectID
+}
+
+func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
+
+func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	link, err := stmts.GetIDPIdentityLink(ctx, database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), o.ProjectID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), o.UserID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldID), o.LinkID),
+	))
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrUserIdentityLinkNotFound()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	left, err := o.hasAnotherWayIn(ctx, stmts, link.ID)
+	if err != nil {
+		return err
+	}
+	if !left {
+		return domain.ErrUserLastSignInMethod()
+	}
+	if err := stmts.DeleteIDPIdentityLink(ctx, o.ProjectID, o.UserID, link.ID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrUserIdentityLinkNotFound()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	if o.tokenProjectID != "" && o.ProjectID == o.tokenProjectID {
+		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonIdentityUnlinked, time.Now().UTC()); err != nil {
+			return err
+		}
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeIDPIdentityLinkDeleted,
+		Category:   domain.EventCategoryEntity,
+		ProjectID:  o.ProjectID,
+		EntityType: "idp_identity_link",
+		EntityID:   link.ID,
+		UserID:     o.UserID,
+		Payload: domain.IDPIdentityLinkDeletedPayload{
+			ConnectionID: link.ConnectionID,
+			UserID:       o.UserID,
+		},
+	})
+}
+
+// hasAnotherWayIn reports whether the user can still sign in once the link
+// named by removing is gone. It reads inside the transaction, after the lock.
+func (o *UnlinkIdentityUserAction) hasAnotherWayIn(ctx context.Context, stmts AllStatements, removing string) (bool, error) {
+	fail := func(err error) (bool, error) {
+		return false, domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	links, err := stmts.ListIDPIdentityLinks(ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), o.ProjectID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), o.UserID),
+		),
+		Pagination: database.Page[domain.IDPIdentityLinkField]{
+			Limit: 2,
+			OrderBy: database.OrderBy[domain.IDPIdentityLinkField]{
+				Columns: []database.Column[domain.IDPIdentityLinkField]{
+					database.Col(domain.IDPIdentityLinkFieldCreatedAt),
+					database.Col(domain.IDPIdentityLinkFieldID),
+				},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return fail(err)
+	}
+	for _, link := range links.Items {
+		if link.ID != removing {
+			return true, nil
+		}
+	}
+	if o.passwordSignIn {
+		_, err := stmts.GetUserPassword(ctx, database.And(
+			database.Equal(database.Col(domain.UserPasswordFieldProjectID), o.ProjectID),
+			database.Equal(database.Col(domain.UserPasswordFieldUserID), o.UserID),
+		))
+		if err == nil {
+			return true, nil
+		}
+		if _, none := errors.AsType[*database.NoRowFoundError](err); !none {
+			return fail(err)
+		}
+	}
+	if o.passkeySignIn {
+		passkeys, err := stmts.ListUserPasskeys(ctx, &database.ListOptions[domain.UserPasskeyField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.UserPasskeyFieldProjectID), o.ProjectID),
+				database.Equal(database.Col(domain.UserPasskeyFieldUserID), o.UserID),
+			),
+			Pagination: database.Page[domain.UserPasskeyField]{
+				Limit: 1,
+				OrderBy: database.OrderBy[domain.UserPasskeyField]{
+					Columns:   []database.Column[domain.UserPasskeyField]{database.Col(domain.UserPasskeyFieldCreatedAt)},
+					Direction: database.OrderDesc,
+				},
+			},
+		})
+		if err != nil {
+			return fail(err)
+		}
+		if len(passkeys.Items) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // ---- Delete ACTION -------------------------------------------------------------

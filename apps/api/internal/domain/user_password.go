@@ -23,6 +23,17 @@ func ErrUserPasswordInvalid() Error {
 	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
 }
 
+// ErrUserIdentityLinkNotFound answers an unlink of a link the user does not
+// have, whether it never existed or belongs to someone else.
+func ErrUserIdentityLinkNotFound() Error {
+	return newError("user.identity_link_not_found", "The user has no such linked account.", nil, nil)
+}
+
+// ErrUserLastSignInMethod refuses removing the only way the user can sign in.
+func ErrUserLastSignInMethod() Error {
+	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Set a password or add a passkey first.", nil, nil)
+}
+
 func ErrUserPasswordEmpty() Error {
 	return newError("user.password_empty", "The password must not be empty.", nil, nil)
 }

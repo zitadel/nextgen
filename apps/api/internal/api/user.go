@@ -522,6 +522,23 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	}, nil
 }
 
+// UnlinkMyIdentity removes a provider account from the signed-in user, unless
+// it is the only way they can sign in.
+func (h *Handler) UnlinkMyIdentity(ctx context.Context, params api.UnlinkMyIdentityParams) (api.UnlinkMyIdentityRes, error) {
+	self, err := requireSelf(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
+		Self:   self,
+		LinkID: params.LinkID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.UnlinkMyIdentityNoContent{}, nil
+}
+
 func userPasswordState(setAt *time.Time) api.UserPasswordState {
 	res := api.UserPasswordState{}
 	if setAt != nil {
@@ -684,14 +701,16 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		// to name.
 		return errorResponseWithStatusCode(http.StatusBadRequest,
 			domain.ErrUserInvalid().WithMessage("user is not valid according to schema").WithParent(err))
-	case domain.ErrUserNotFound().Code:
+	case domain.ErrUserNotFound().Code,
+		domain.ErrUserIdentityLinkNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrUserAlreadyExists().Code:
 		if taken, ok := err.Details.(domain.UserAttributesDetails); ok {
 			err = err.WithDetails(userAttributeFieldPaths(taken))
 		}
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserConflict().Code:
+	case domain.ErrUserConflict().Code,
+		domain.ErrUserLastSignInMethod().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

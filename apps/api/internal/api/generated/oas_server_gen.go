@@ -2146,6 +2146,23 @@ type Handler interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UnlinkMyIdentity implements unlinkMyIdentity operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A link that does not exist, or belongs to
+	// another user, answers `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens, as setting a password does, and emits
+	// `idp.identity_link.deleted`. Their other sessions stay open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project.
+	//
+	// DELETE /users/me/identity_links/{link_id}
+	UnlinkMyIdentity(ctx context.Context, params UnlinkMyIdentityParams) (UnlinkMyIdentityRes, error)
 	// UpdateMyUser implements updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
