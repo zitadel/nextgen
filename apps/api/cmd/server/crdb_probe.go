@@ -95,6 +95,33 @@ func mountCRDBProbe(pool database.Pool, db *service.DB, publicBase string) muxMo
 	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		forward := middleware.WithRegionForward(regionForwardConfig(otel.GetTracerProvider(), otel.GetTextMapPropagator(), publicBase, servers))
 		mux.Handle(crdbProbePath, observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if label := r.URL.Query().Get("ddl_hang"); label != "" {
+				// Runs past the caller's timeout; results via ddl_hang_results.
+				hold, _ := strconv.Atoi(r.URL.Query().Get("hold"))
+				if hold < 0 || hold > 120 {
+					hold = 0
+				}
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 280*time.Second)
+				defer cancel()
+				v2postgres.CockroachDDLProbe(ctx, pool, label, time.Duration(hold)*time.Second)
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(map[string]string{"done": label})
+				return
+			}
+			if r.URL.Query().Get("ddl_hang_results") != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+				defer cancel()
+				res, err := v2postgres.CockroachDDLProbeResults(ctx, pool)
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				if err != nil {
+					_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(res)
+				return
+			}
 			if home, ok := r.URL.Query()["create_project_in"]; ok {
 				ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 				defer cancel()
