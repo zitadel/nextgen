@@ -386,6 +386,9 @@ func migrateCockroach(ctx context.Context, db *sql.DB) (err error) {
 	if err != nil {
 		return err
 	}
+	if pending, err := p.HasPending(ctx); err == nil && pending {
+		logOpenCockroachTransactions(ctx, db)
+	}
 	applied, err := p.Up(ctx)
 	if err != nil {
 		return err
@@ -890,6 +893,38 @@ func execCockroachStep(ctx context.Context, db *sql.DB, conn *sql.Conn, stmt str
 	cancelExec()
 	err := <-done
 	return fmt.Errorf("%s hung for %s and was cancelled: %w", stmt, time.Since(start).Round(time.Second), err)
+}
+
+// logOpenCockroachTransactions logs every transaction open for more than 10 s
+// before migrations run. A schema change on a table, or on the region enum
+// that every regional table uses, waits until each transaction that read the
+// old version ends (measured 2026-12-06: an ADD COLUMN waited out a 60 s
+// transaction to the second), so these are what a slow migration waits on.
+func logOpenCockroachTransactions(ctx context.Context, db *sql.DB) {
+	rows, err := db.QueryContext(ctx, "SELECT t.node_id, t.session_id, t.start, (now() - t.start)::STRING, t.application_name, t.num_stmts, COALESCE(s.client_address, ''), COALESCE(s.status, '') "+
+		"FROM crdb_internal.cluster_transactions t LEFT JOIN crdb_internal.cluster_sessions s ON s.session_id = t.session_id "+
+		"WHERE t.start < now() - '10 seconds'::INTERVAL AND t.application_name NOT LIKE '$ internal%' ORDER BY t.start")
+	if err != nil {
+		slog.WarnContext(ctx, "cockroach migrate: list open transactions", "error", err)
+		return
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var node int64
+		var session, age, app, client, status string
+		var start time.Time
+		var stmts int64
+		if err := rows.Scan(&node, &session, &start, &age, &app, &stmts, &client, &status); err != nil {
+			slog.WarnContext(ctx, "cockroach migrate: read open transaction", "error", err)
+			return
+		}
+		n++
+		slog.WarnContext(ctx, "cockroach migrate: open transaction a schema change may wait on",
+			"node_id", node, "session_id", session, "started", start, "age", age,
+			"application_name", app, "num_stmts", stmts, "client_address", client, "session_status", status)
+	}
+	slog.InfoContext(ctx, "cockroach migrate: open transactions before migrating", "count", n)
 }
 
 // logCockroachHang logs what a hung schema change could be waiting on. Each
