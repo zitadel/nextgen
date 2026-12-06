@@ -76,3 +76,64 @@ func TestListPredicateAddsPlatformOperatorArm(t *testing.T) {
 	params.PrincipalHomeProjectID = "proj_customer"
 	assert.NotContains(t, write(params), operatorArm, "a user homed elsewhere gets no operator arm")
 }
+
+// With the catalog indexed, the operator check names the relations that
+// confer the checked one and reads only the platform project's assignments
+// and the user's status: the edge, the closure on both of its sides, and
+// the edge's tupleset and source rules are resolved from the index.
+func TestWriteCheckPlatformOperatorIndexed(t *testing.T) {
+	t.Parallel()
+	str := func(s string) *string { return &s }
+	catalog := &domain.AuthzCatalog{
+		ID: "cat_sys_1",
+		Closure: []domain.AuthzRelationClosure{
+			// project.viewer is reached from project.operator_viewer.
+			{FromObjectType: "project", FromRelation: "operator_viewer", ToObjectType: "project", ToRelation: "viewer"},
+			{FromObjectType: "project", FromRelation: "operator_viewer", ToObjectType: "project", ToRelation: "operator_viewer"},
+			// platform.viewer is held through platform.admin and itself.
+			{FromObjectType: "platform", FromRelation: "admin", ToObjectType: "platform", ToRelation: "viewer"},
+			{FromObjectType: "platform", FromRelation: "viewer", ToObjectType: "platform", ToRelation: "viewer"},
+		},
+		Edges: []domain.AuthzExpressionEdge{
+			{ObjectType: "project", Relation: "operator_viewer", Kind: "tuple_to_userset",
+				SourceObjectType: str("platform"), SourceRelation: str("viewer"),
+				TuplesetObjectType: str("project"), TuplesetRelation: str(domain.AuthzTuplesetPlatform)},
+			// A tupleset on another relation is no operator path.
+			{ObjectType: "project", Relation: "viewer", Kind: "tuple_to_userset",
+				SourceObjectType: str("platform"), SourceRelation: str("admin"),
+				TuplesetObjectType: str("project"), TuplesetRelation: str("parent")},
+		},
+	}
+	params := domain.AuthzPlatformCheckParams{
+		CatalogID: "cat_sys_1", PlatformProjectID: "proj_platform", UserID: "user_op",
+		ObjectType: "project", Relation: "viewer",
+	}
+	var w recordingWriter
+	env := testEnv(&w)
+	env.Catalog = authz.NewCatalogIndex(catalog)
+	authz.WriteCheckPlatformOperator(&w, env, params)
+	sql := w.b.String()
+
+	assert.NotContains(t, sql, "authz_expression_edges")
+	assert.NotContains(t, sql, "authz_relation_closure")
+	assert.NotContains(t, sql, "authz_membership_edges", "team membership must never confer the operator relation")
+	assert.Contains(t, sql, "a.scope_kind = 'project'")
+	assert.Equal(t, []any{
+		"proj_platform", "cat_sys_1",
+		"platform", "admin", "platform", "viewer", // the relations that confer project.viewer
+		domain.AuthzPrincipalTypeUser.String(), "user_op",
+		"proj_platform", "user_op", domain.UserStatusActive.String(),
+	}, w.args)
+
+	// No operator path to the relation: FALSE, no read.
+	var none recordingWriter
+	params.Relation = "owner"
+	authz.WriteCheckPlatformOperator(&none, env, params)
+	assert.Equal(t, "SELECT FALSE", none.b.String())
+
+	// An index of another catalog is not used.
+	var other recordingWriter
+	params.Relation, params.CatalogID = "viewer", "cat_sys_2"
+	authz.WriteCheckPlatformOperator(&other, env, params)
+	assert.Contains(t, other.b.String(), "authz_relation_closure")
+}

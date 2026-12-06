@@ -20,6 +20,11 @@ type CatalogIndex struct {
 	ID       string
 	granting map[relationKey][]relationKey
 	ttu      map[relationKey][]ttuEdge
+	// operator holds, per checked relation, the platform project
+	// assignments that confer it through the platform operator path (ADR
+	// 075 §3): what writePlatformOperatorExists joins three catalog tables
+	// for.
+	operator map[relationKey][]relationKey
 }
 
 type relationKey struct{ objectType, relation string }
@@ -35,6 +40,7 @@ func NewCatalogIndex(catalog *domain.AuthzCatalog) *CatalogIndex {
 		ID:       catalog.ID,
 		granting: map[relationKey][]relationKey{},
 		ttu:      map[relationKey][]ttuEdge{},
+		operator: map[relationKey][]relationKey{},
 	}
 	closes := map[relationKey]map[relationKey]bool{}
 	for _, c := range catalog.Closure {
@@ -63,12 +69,37 @@ func NewCatalogIndex(catalog *domain.AuthzCatalog) *CatalogIndex {
 			}
 		}
 	}
+	// writePlatformOperatorExists: a tuple_to_userset edge whose tupleset is
+	// its own type's platform relation and whose source is the platform
+	// object; the checked relation is reached through the closure from the
+	// edge's relation, the assignment through the closure to its source.
+	for _, e := range catalog.Edges {
+		if e.Kind != "tuple_to_userset" || e.SourceObjectType == nil || e.SourceRelation == nil ||
+			e.TuplesetObjectType == nil || e.TuplesetRelation == nil ||
+			*e.TuplesetObjectType != e.ObjectType || *e.TuplesetRelation != domain.AuthzTuplesetPlatform ||
+			*e.SourceObjectType != domain.AuthzObjectTypePlatform {
+			continue
+		}
+		granting := idx.granting[relationKey{*e.SourceObjectType, *e.SourceRelation}]
+		for to := range closes[relationKey{e.ObjectType, e.Relation}] {
+			for _, g := range granting {
+				if !slices.Contains(idx.operator[to], g) {
+					idx.operator[to] = append(idx.operator[to], g)
+				}
+			}
+		}
+	}
 	return idx
+}
+
+// appliesTo reports whether idx describes catalogID.
+func (idx *CatalogIndex) appliesTo(catalogID string) bool {
+	return idx != nil && idx.ID != "" && idx.ID == catalogID
 }
 
 // applies reports whether idx describes the catalog params check.
 func (idx *CatalogIndex) applies(params domain.AuthzCheckParams) bool {
-	return idx != nil && idx.ID != "" && idx.ID == params.CatalogID
+	return idx.appliesTo(params.CatalogID)
 }
 
 func (idx *CatalogIndex) grantingRelations(objectType, relation string) []relationKey {
@@ -77,4 +108,8 @@ func (idx *CatalogIndex) grantingRelations(objectType, relation string) []relati
 
 func (idx *CatalogIndex) ttuEdges(objectType, relation string) []ttuEdge {
 	return idx.ttu[relationKey{objectType, relation}]
+}
+
+func (idx *CatalogIndex) operatorRelations(objectType, relation string) []relationKey {
+	return idx.operator[relationKey{objectType, relation}]
 }

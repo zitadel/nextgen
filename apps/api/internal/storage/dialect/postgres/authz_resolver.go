@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,7 +34,33 @@ func newAuthzResolverStatements(client queryExecutor) authzResolverStatements {
 }
 
 // ActiveSystemCatalogID implements [service.AuthzResolverStatements].
+//
+// Outside a transaction the id is kept for catalogIndexTTL, like the index
+// of the catalog it names: every check asks for it first, and the read cost
+// 4 to 36 ms a request on CockroachDB. Once the TTL has passed the kept id is
+// still answered while one read in the background renews it, so no request
+// waits for it after the first. Inside a transaction it is read, as before:
+// what the transaction sees of the catalogs may never commit.
 func (s authzResolverStatements) ActiveSystemCatalogID(ctx context.Context) (string, error) {
+	_, inTx := untraced(s.client).(pgx.Tx)
+	if e := activeCatalog.Load(); e != nil && !inTx {
+		if catalogIndexNow().Sub(e.loaded) >= catalogIndexTTL {
+			s.renewInBackground(ctx, "active", func(ctx context.Context) {
+				if id, err := s.readActiveSystemCatalogID(ctx); err == nil {
+					activeCatalog.Store(&activeCatalogEntry{id: id, loaded: catalogIndexNow()})
+				}
+			})
+		}
+		return e.id, nil
+	}
+	id, err := s.readActiveSystemCatalogID(ctx)
+	if err == nil && !inTx {
+		activeCatalog.Store(&activeCatalogEntry{id: id, loaded: catalogIndexNow()})
+	}
+	return id, err
+}
+
+func (s authzResolverStatements) readActiveSystemCatalogID(ctx context.Context) (string, error) {
 	var c statementCompiler
 	authz.WriteActiveSystemCatalogID(&c, postgresAuthzEnv())
 	var id string
@@ -45,6 +72,20 @@ func (s authzResolverStatements) ActiveSystemCatalogID(ctx context.Context) (str
 		return "", wrapError(err)
 	}
 	return id, nil
+}
+
+// renewInBackground runs renew once at a time per key, detached from the
+// request: the request answers with what is kept. It is bounded so a renewal
+// that a frozen function left hanging does not block the next one for good.
+func (s authzResolverStatements) renewInBackground(ctx context.Context, key string, renew func(context.Context)) {
+	go func() {
+		_, _, _ = catalogRenewals.Do(key, func() (any, error) {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), catalogRenewTimeout)
+			defer cancel()
+			renew(ctx)
+			return nil, nil
+		})
+	}()
 }
 
 // HasAuthzProjectFoothold implements [service.AuthzResolverStatements].
@@ -66,7 +107,19 @@ var (
 	catalogIndexLoads singleflight.Group
 	catalogIndexTTL   = time.Minute
 	catalogIndexNow   = time.Now
+
+	// activeCatalog is the active system catalog's id and when it was read
+	// (ActiveSystemCatalogID).
+	activeCatalog atomic.Pointer[activeCatalogEntry]
+	// catalogRenewals runs the background renewals of the id and indexes.
+	catalogRenewals     singleflight.Group
+	catalogRenewTimeout = 10 * time.Second
 )
+
+type activeCatalogEntry struct {
+	id     string
+	loaded time.Time
+}
 
 type catalogIndexEntry struct {
 	idx    *authz.CatalogIndex
@@ -74,30 +127,45 @@ type catalogIndexEntry struct {
 }
 
 // catalogIndex returns the index of catalogID, reading the catalog when it
-// has none younger than catalogIndexTTL. It returns nil when it cannot; the
-// check then joins the catalog tables itself, as before. Inside a
-// transaction it only uses a cached index: what the transaction sees of the
-// catalog may never commit.
+// has none. It returns nil when it cannot; the check then joins the catalog
+// tables itself, as before. An index older than catalogIndexTTL is still
+// answered while one read in the background renews it: the read is five
+// statements, about 100 ms in the home region, and every function instance
+// paid it on a request once a minute. Inside a transaction it only uses a
+// cached index: what the transaction sees of the catalog may never commit.
 func (s authzResolverStatements) catalogIndex(ctx context.Context, catalogID string) *authz.CatalogIndex {
 	if catalogID == "" {
 		return nil
 	}
-	if e, ok := catalogIndexes.Load(catalogID); ok && catalogIndexNow().Sub(e.(catalogIndexEntry).loaded) < catalogIndexTTL {
-		return e.(catalogIndexEntry).idx
+	_, inTx := untraced(s.client).(pgx.Tx)
+	if e, ok := catalogIndexes.Load(catalogID); ok {
+		entry := e.(catalogIndexEntry)
+		if !inTx && catalogIndexNow().Sub(entry.loaded) >= catalogIndexTTL {
+			s.renewInBackground(ctx, "index:"+catalogID, func(ctx context.Context) {
+				s.loadCatalogIndex(ctx, catalogID)
+			})
+		}
+		return entry.idx
 	}
-	if _, inTx := untraced(s.client).(pgx.Tx); inTx {
+	if inTx {
 		return nil
 	}
 	idx, _, _ := catalogIndexLoads.Do(catalogID, func() (any, error) {
-		catalog, err := newAuthzCatalogStatements(s.client).GetAuthzCatalog(ctx, catalogID)
-		if err != nil {
-			return (*authz.CatalogIndex)(nil), nil
-		}
-		idx := authz.NewCatalogIndex(catalog)
-		catalogIndexes.Store(catalogID, catalogIndexEntry{idx: idx, loaded: catalogIndexNow()})
-		return idx, nil
+		return s.loadCatalogIndex(ctx, catalogID), nil
 	})
 	return idx.(*authz.CatalogIndex)
+}
+
+// loadCatalogIndex reads catalogID and keeps its index; nil when it cannot,
+// leaving any index kept before in place.
+func (s authzResolverStatements) loadCatalogIndex(ctx context.Context, catalogID string) *authz.CatalogIndex {
+	catalog, err := newAuthzCatalogStatements(s.client).GetAuthzCatalog(ctx, catalogID)
+	if err != nil {
+		return nil
+	}
+	idx := authz.NewCatalogIndex(catalog)
+	catalogIndexes.Store(catalogID, catalogIndexEntry{idx: idx, loaded: catalogIndexNow()})
+	return idx
 }
 
 // CheckAuthz implements [service.AuthzResolverStatements].
@@ -158,7 +226,9 @@ func (s authzResolverStatements) CheckAuthzProjects(ctx context.Context, params 
 // CheckPlatformOperator implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	var c statementCompiler
-	authz.WriteCheckPlatformOperator(&c, s.envFor(ctx, domain.AuthzPrincipalTypeUser, params.PlatformProjectID, params.UserID), params)
+	env := s.envFor(ctx, domain.AuthzPrincipalTypeUser, params.PlatformProjectID, params.UserID)
+	env.Catalog = s.catalogIndex(ctx, params.CatalogID)
+	authz.WriteCheckPlatformOperator(&c, env, params)
 	return s.checkFollowerRead(ctx, &c, params.UserID, params.PlatformProjectID)
 }
 

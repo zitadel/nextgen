@@ -9,7 +9,49 @@ import (
 // (ADR 075 §3).
 func WriteCheckPlatformOperator(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
 	w.WriteString("SELECT ")
+	if env.Catalog.appliesTo(params.CatalogID) {
+		writeIndexedPlatformOperatorExists(w, env, params)
+		return
+	}
 	writePlatformOperatorExists(w, env, params)
+}
+
+// writeIndexedPlatformOperatorExists is writePlatformOperatorExists for a
+// catalog the caller has indexed (Env.Catalog): the relations that confer
+// the checked one are written in, so the statement reads the platform
+// project's assignments and the user's status, and joins no catalog table.
+// On CockroachDB the joined form spent most of its 20 to 60 ms planning;
+// the resolver asks it after every grant check that denied a staff member.
+func writeIndexedPlatformOperatorExists(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
+	relations := env.Catalog.operatorRelations(params.ObjectType, params.Relation)
+	if len(relations) == 0 {
+		w.WriteString("FALSE")
+		return
+	}
+	w.WriteString(`EXISTS (
+        SELECT 1
+        FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` a
+        WHERE a.project_id = `)
+	w.WriteArg(params.PlatformProjectID)
+	w.WriteString(`
+          AND a.catalog_id = `)
+	w.WriteArg(params.CatalogID)
+	w.WriteString(`
+          AND (`)
+	writeRelationIn(w, "a", relations)
+	w.WriteString(`)
+          AND a.scope_kind = 'project'
+          AND a.revoked_at IS NULL
+          AND `)
+	writeExpiresActive(w, env, "a")
+	w.WriteString(`
+          AND `)
+	writeDirectPrincipal(w, "a", domain.AuthzPrincipalTypeUser.String(), params.UserID)
+	w.WriteString(`
+    ) AND `)
+	writeUserActiveExists(w, env, params.PlatformProjectID, params.UserID)
 }
 
 // writePlatformOperatorExists emits EXISTS (…) for ADR 075's operator path. It
