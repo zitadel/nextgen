@@ -1,10 +1,6 @@
 package server
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,14 +10,18 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/zitadel/nextgen/internal/crypto"
 )
 
 const (
 	defaultDataDirName = "nextgen-data"
 	// masterKeyFileName is the name of the auto-generated master key file. It
 	// doubles as the key ID, since keys discovered in the master key directory
-	// are identified by their file name.
-	masterKeyFileName       = "master-key.pem"
+	// are identified by their file name. A generated key is an AES-256 key as
+	// a symmetric JWK; a directory that already holds an older generated
+	// master-key.pem (RSA) keeps using it.
+	masterKeyFileName       = "master-key.jwk"
 	defaultMasterKeyDirName = "master-keys"
 )
 
@@ -198,15 +198,10 @@ func ignoredMasterKeyEnv(environ []string) []string {
 }
 
 func createMasterKey(dir string) (string, error) {
-	key, err := rsa.GenerateKey(rand.Reader, 4096)
+	bs, err := crypto.NewAESMasterKeyJWK()
 	if err != nil {
-		return "", fmt.Errorf("failed to generate RSA key: %w", err)
+		return "", err
 	}
-
-	bs := pem.EncodeToMemory(&pem.Block{
-		Type:  "RSA PRIVATE KEY",
-		Bytes: x509.MarshalPKCS1PrivateKey(key),
-	})
 
 	path := filepath.Join(dir, masterKeyFileName)
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)

@@ -516,13 +516,13 @@ func parseServing(env string) (*serving, error) {
 	s := &serving{}
 	keyB64 := os.Getenv("MASTER_KEY_PEM_B64")
 	if keyB64 == "" {
-		return nil, errors.New("MASTER_KEY_PEM_B64 must be set (base64 of the master key PEM)")
+		return nil, errors.New("MASTER_KEY_PEM_B64 must be set (base64 of the master key: an AES-256 JSON Web Key, or a legacy RSA PEM)")
 	}
 	s.keyID = os.Getenv("MASTER_KEY_ID")
 	if !keyIDPattern.MatchString(s.keyID) {
 		return nil, fmt.Errorf("MASTER_KEY_ID must be set and match %s, got %q", keyIDPattern, s.keyID)
 	}
-	pem, err := decodePEM("MASTER_KEY_PEM_B64", keyB64)
+	pem, err := decodeMasterKey("MASTER_KEY_PEM_B64", keyB64)
 	if err != nil {
 		return nil, err
 	}
@@ -539,7 +539,7 @@ func parseServing(env string) (*serving, error) {
 		if previousID == s.keyID {
 			return nil, fmt.Errorf("MASTER_KEY_PREVIOUS_ID %q is the current key's id; the previous key is the one being rotated out", previousID)
 		}
-		if s.previousPEM, err = decodePEM("MASTER_KEY_PREVIOUS_PEM_B64", previousB64); err != nil {
+		if s.previousPEM, err = decodeMasterKey("MASTER_KEY_PREVIOUS_PEM_B64", previousB64); err != nil {
 			return nil, err
 		}
 		s.previousID = previousID
@@ -747,7 +747,7 @@ func prepareServer(extra []string) ([]string, error) {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
 	}
 	if r.previousID != "" {
-		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID once this deployment has started\n", r.keyID, r.previousID)
+		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID only after the runbook's re-wrap check (docs/runbooks/cloud.md, \"Rotating the master key\")\n", r.keyID, r.previousID)
 	}
 
 	args := []string{"server", "--config", r.configPath}
@@ -1065,23 +1065,30 @@ func setDefault(key, value string) error {
 	return os.Setenv(key, value)
 }
 
-// decodePEM validates an RSA private key with the server's parser and normalizes
-// pasted PEM: no carriage returns, blank lines or stray indentation. name is
-// the variable the key came from, for the error.
-func decodePEM(name, b64 string) (string, error) {
-	raw, err := base64.StdEncoding.DecodeString(b64)
+// decodeMasterKey validates a master key with the server's parser: an
+// AES-256 key as a JSON Web Key (the default since keys went post-quantum,
+// see docs/operations/encryption-keys.md), or a legacy RSA private key as
+// PEM. Pasted PEM is normalized: no carriage returns, blank lines or stray
+// indentation. name is the variable the key came from, for the error.
+func decodeMasterKey(name, b64 string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 	if err != nil {
 		return "", fmt.Errorf("%s is not base64: %w", name, err)
 	}
-	var lines []string
-	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			lines = append(lines, line)
+	var normalized string
+	if trimmed := strings.TrimSpace(string(raw)); strings.HasPrefix(trimmed, "{") {
+		normalized = trimmed
+	} else {
+		var lines []string
+		for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				lines = append(lines, line)
+			}
 		}
+		normalized = strings.Join(lines, "\n") + "\n"
 	}
-	normalized := strings.Join(lines, "\n") + "\n"
-	if _, err := crypto.ParsePrivatePEMKey(normalized); err != nil {
-		return "", fmt.Errorf("%s is not an RSA private key: %w", name, err)
+	if _, err := crypto.ParseMasterKey(normalized); err != nil {
+		return "", fmt.Errorf("%s is neither an AES-256 JSON Web Key nor an RSA private key: %w", name, err)
 	}
 	return normalized, nil
 }
