@@ -8,7 +8,8 @@
     // Builds into the server's embed directory, outside the package. The
     // hosted cloud's build bakes its base path, its add-on, and what the
     // add-on's plugin reads (the sample rate, the commit its events report,
-    // the Vercel environment; apps/cloud-console/vite.ts), so the variables
+    // the Vercel environment, Datadog RUM's ids and site;
+    // apps/cloud-console/vite.ts), so the variables
     // are part of the cache key and visible to the build. The
     // commit makes that build miss on every deployment, which costs its own
     // two-second `vite build`, never its dependencies'; it is also why the
@@ -30,7 +31,9 @@
       "env": [
         "CONSOLE_BASE_PATH",
         "CONSOLE_ADDON",
+        "CONSOLE_DATADOG_RUM_APPLICATION_ID",
         "CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE",
+        "DD_SITE",
         "VERCEL_ENV",
         "VERCEL_GIT_COMMIT_SHA"
       ],
