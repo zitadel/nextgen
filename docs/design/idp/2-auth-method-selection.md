@@ -164,6 +164,9 @@ This approach was rejected for two structural reasons:
   True removal avoids this entirely by failing validation *before* the
   configuration is applied, guaranteeing the engine never encounters an
   unrenderable step.
+  For the team connection switch, ADR 097 accepts this state: the engine
+  returns the step without a button, and `deploy` warns
+  ([§5](../../adrs/097-team-connections.md#5-a-step-with-only-the-switch-is-valid)).
 - **Semantic inconsistency:** Currently, `password.enabled: false` strictly
   means *removed*.
   A flow that requests a password field against a disabled password slot fails

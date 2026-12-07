@@ -10,11 +10,9 @@
 > step field to the IdP design. This ADR settles both and leaves the text of
 > ADR 081 unchanged.
 > **Amends if accepted:** [ADR 024](024-user-team-lifecycle-ownership.md)
-> (the sentence that provisioning for one customer tenant "normally creates
-> team-owned users": users from a team connection are self-owned, §8) and
-> [ADR 094](094-project-permission-model.md) §7 (a third way to a Team
-> membership, next to `createTeamMembership` and `createUser` with
-> `team_id`, §8 and §10).
+> (who owns a user that signs up through the SSO of one customer tenant, §8)
+> and [ADR 094](094-project-permission-model.md) §7 (one more way to a Team
+> membership, §8 and §10).
 > **Related:** [ADR 054](054-customer-collaboration-grants.md) §1 and §2,
 > [ADR 058](058-user-identity-designation-and-references.md) §1,
 > [ADR 060](060-session-team-lifecycle-join.md),
@@ -88,9 +86,16 @@ Product answered two questions on 2026-11-30 on #3354
   `deploy` and `deploy --dry-run` name each skipped connection and the reason.
   This makes one config folder usable for a development Project and a
   production Project: Acme's production connection is skipped in
-  development, because its Team does not exist there.
+  development, because its Team does not exist there. "Does not exist" means
+  that the Project has no Team with this id. A deactivated Team exists. The
+  folder holds the connections of all Projects side by side, each with its
+  own slug. A later deployment publishes a skipped connection once the Team
+  exists.
 - A connection whose Team is deactivated stays deployed and offers nothing at
-  sign-in. `deploy` prints a warning.
+  sign-in. `deploy` prints a warning. Deactivation is final: a deactivated
+  Team cannot be activated again (`DeactivateTeam` in
+  `internal/storage/dialect/postgres/team.go`; no service function reactivates
+  a Team).
 
 ### 2. `enabled` switches a team connection off
 
@@ -111,7 +116,8 @@ Product answered two questions on 2026-11-30 on #3354
 ### 3. At most one enabled connection per Team, in the first iteration
 
 A Team may have several connections, for example an old one that is switched
-off. At most one of them has `enabled: true` in one release. This is a
+off. At most one of them has `enabled: true` in one release. The build of a
+release refuses two enabled connections for one Team. This is a
 first-iteration rule agreed with product. Several enabled connections per Team
 is postponed, not rejected.
 
@@ -121,8 +127,10 @@ is postponed, not rejected.
   SSO step gets `sso_team_connection` (boolean).
 - This ADR decides four names: `team_id`, `enabled`, `team_connections` and
   `sso_team_connection`.
-- Team connections are never listed by slug in `providers` or
-  `sso_providers`.
+- A team connection is offered only when both switches are on: the schema of
+  the user allows it and the step shows it.
+- A team connection is offered through the two switches, not through a slug
+  in `providers` or `sso_providers`.
 - With `sso.enabled: true`, the slot has a non-empty `providers`, or
   `team_connections: true`, or both. This replaces the rule "providers is
   required and non-empty" of
@@ -155,14 +163,25 @@ is postponed, not rejected.
 
 - The app names the Team when it starts the sign-in. The server stores it on
   the flow.
-- The response is identical when the Team is unknown, the Team is
+- The step never says why no team connection is offered. With the same flow
+  definition, the answer is the same when the Team is unknown, the Team is
   deactivated, the Team has no connection, or its connection is switched off.
-  A caller cannot tell these four cases apart.
+  A caller cannot tell these four cases apart from the step.
+- The choice of the flow definition does not look at the Team's status. A
+  definition that names a Team id in `audience.team_ids` is chosen for that id
+  also when the Team is deactivated (`audienceScore`).
 - The Team's page shows the Team's provider next to the usual methods of the
   flow definition. There is no inherit or override flag. A flow definition for
-  that Team (`audience.team_ids`) is the way to show less.
+  that Team (`audience.team_ids`) is the way to show less. An app's flow
+  definition wins over a Team's (`audienceScore` scores an app match above a
+  Team match). A sign-in for an authorization request carries the application
+  of its client, when the client belongs to one (`internal/api/flow.go`), so
+  a Team cannot show less than the page of such an app.
 - Starting a team connection is refused when the connection's Team differs
-  from the flow's Team context, or the flow has none.
+  from the flow's Team context, or the flow has none. This check keeps the
+  Team context and the connection consistent. It does not authorize anyone,
+  because the caller chooses the hint. What a person can reach is decided by
+  the provider (§9) and by §10.
 - The hint comes from the app's page. It is a routing value, not a proof: the
   [flow engine guide](../design/flowengine/flow-engine-guide.md) already says
   audience hints are routing suggestions, not a security boundary.
@@ -175,10 +194,25 @@ is postponed, not rejected.
 - The one-per-Team rule of §3 is checked inside one release, not at each
   single publish. So a provider change ships as one deployment: old connection
   off, new one on.
+- A team connection enters a release when the bundle of the deployment
+  carries its file (`Build` in `internal/service/release_build.go`). Nothing
+  names it by slug, so no reference adds it (`autoPinReferences`). Each
+  deployment therefore carries all team connection files of the Project.
+- A file that is removed is not in the next release, so its connection is no
+  longer offered. The connection and its identity links stay on the server
+  (#1013).
+- A release pins at most 50 resources (`maxReleasePointers` in
+  `internal/service/release_build.go`). Each team connection is one of them,
+  also a switched-off one. So a Project holds fewer than 50 team connections
+  today (see Open points).
+- The rule of §3 holds per release. A Project can serve two releases at the
+  same time on two origins (ADR 035, amendment of 2026-10-08). Each can then
+  have a different enabled connection for the same Team.
 - A sign-in that started before a switch-off finishes. The attempt keeps the
   revision it started with
   ([area 1, Referencing by Slug](../design/idp/1-resource-model.md#referencing-by-slug)),
-  and there is no second check at the callback.
+  and `enabled` is not checked again at the callback. The rule of §10 and the
+  status of the Team are checked when the user is created (§8).
 
 ### 8. Only a registration through the team connection creates the membership
 
@@ -188,15 +222,28 @@ is postponed, not rejected.
 - The user and the membership are written the same way as `POST /users` with
   `team_id` writes them (`CreateUserInput.TeamID` in
   `internal/service/user.go`). No caller's role is checked: §10 takes the
-  place of that check. Writing the user this way has one known effect: a property marked `x-unique: "team"` is unique inside that
-  Team (`CreateUser.AttributeTeamScope` in `internal/domain/user.go`).
+  place of that check. Writing the user this way has one known effect: a
+  property marked `x-unique: "team"` is unique inside that Team
+  (`CreateUser.AttributeTeamScope` in `internal/domain/user.go`). A later
+  `PATCH` scopes a new team-unique value by the lifecycle owner, which is
+  Project-wide for these users (`NewPatchUser` in `internal/domain/user.go`).
 - A returning sign-in creates no membership. A member that a Project Admin
-  removed stays removed.
+  removed stays removed. This holds as long as the user exists. If the user
+  is deleted, the next sign-in through the connection is a new registration.
+  Blocking a person is done at the provider.
 - A registration with a password, or through a project connection, creates no
   membership, also when the flow has a Team context.
 - The user is self-owned. Lifecycle ownership has no write path today
   (ADR 024), and this ADR does not introduce a third lifecycle owner.
-- This is a third way to a membership in the sense of ADR 094 §7. §10 is what
+- ADR 024 says that "enterprise directory/SCIM provisioning for one customer
+  tenant normally creates team-owned users". Its lifecycle table lists "JIT
+  provisioning" as a typical source of a team-owned user.
+  [ADR 060](060-session-team-lifecycle-join.md) reads this as covering that
+  tenant's SSO too. A sign-up through a team connection is such a case and
+  still gives a self-owned user. Directory and SCIM provisioning are not
+  changed by this ADR.
+- This is one more way to a membership, next to the two that ADR 094 §7
+  lists. §10 is what
   keeps the rule of that section.
 
 ### 9. The provider decides who joins the Team
@@ -216,7 +263,18 @@ is postponed, not rejected.
 
 - A new person cannot register through a team connection when the Team owns a
   Project (`NewClaimTeamAssignment` in `internal/domain/authz.go`) or has a
-  viewer, editor or admin role on one (`internal/service/grant.go`).
+  viewer, editor or admin role on one (`internal/service/grant.go`). No user
+  is created. A Team's role on a Project reaches its members (ADR 094 §7).
+- The rule is checked when the user is created, in the same transaction as
+  the membership (§8). The Team must be active at that moment.
+- The rule stops registrations only. A role that the Team gets later reaches
+  every member, also those who registered through the connection, and from
+  then on nobody new can register. ADR 094 §7 says of a Team of another
+  project with a role that its own project chooses its members, as the
+  granting admins accepted. Here the provider chooses them, and the admin who
+  gives the role accepts that. With a platform project this cannot happen to
+  a customer Team, because only Teams of the platform project can get a role
+  (`resolvePrincipalHome`). Without a platform project it can.
 - The connection can still be deployed, and a returning sign-in still works.
 - A grant that only gives a Team access to an app does not exist in the API
   today, so it is not part of the rule.
@@ -246,6 +304,10 @@ is postponed, not rejected.
   existing `user_already_exists` outcome.
 - A Project Admin can add that person to the second Team by hand
   ([#1430](https://github.com/zitadel/nextgen/issues/1430)).
+- This has a cost. Bob's only way to sign in is Acme's provider, so whoever
+  controls Acme's provider can sign in as a member of Globex's Team. The admin
+  who adds Bob accepts this. Bob also has to start on Acme's page, because
+  Globex's page does not offer Acme's connection (§6).
 - "Existing-account linking", where the person first proves the existing
   account, is a follow-up.
 - The Team context does not open the Team-scoped identifiers that ADR 058
@@ -255,8 +317,8 @@ is postponed, not rejected.
 
 ### Positive
 
-- A new customer needs one connection file. The schema and the flow do not
-  change.
+- A new customer needs one connection file and a deployment. The schema and
+  the flow do not change.
 - No new login UI: the Team's provider is one more button on a step the login
   already renders.
 - Team membership follows the provider: who signs up through Acme's provider
@@ -268,7 +330,12 @@ is postponed, not rejected.
 **Known limitations of the first iteration:**
 
 - Anyone can register an email that is not in use yet, also through a
-  customer's provider.
+  customer's provider. This includes the email of another customer's person.
+  Acme's provider can register `ceo@globex.com` before the person at Globex
+  does, and that person then gets `user_already_exists` (§11).
+- A person who already has an account, for example with a password, cannot
+  move to the Team's connection and does not join the Team through it (§11).
+  "Existing-account linking" solves this later.
 - A person who works with two customers cannot use the second customer's
   provider. Bob registered through Acme's provider, so Globex's provider gives
   him no link (§11).
@@ -279,8 +346,18 @@ is postponed, not rejected.
   Their email already has an account, so the new connection gives no link.
   Editing the old file does not help, because the new provider sends other
   subject ids. "Existing-account linking" solves this later.
-- A config rollback switches a retired connection on again.
+- Deactivating a Team is final (§1). A new Team needs a new connection, and
+  the users of the old one are locked out as in the provider change.
+- A config rollback switches a retired connection on again and the new one
+  off. People who registered through the new one cannot sign in until the
+  next deployment.
 - A Team's SSO-only page has nothing to click while its connection is off.
+- A Team cannot show less than the page of an app that has its own flow
+  definition (§6).
+- A Project holds fewer than 50 team connections, because a release pins at
+  most 50 resources (§7).
+- Two releases on two origins can each have a different enabled connection
+  for one Team (§7).
 - Users from a team connection do not appear under the Team filter of the
   session list. ADR 060 joins a session to a Team through the lifecycle owner,
   and these users are self-owned.
@@ -288,13 +365,32 @@ is postponed, not rejected.
 
 ## Open points
 
-- Whether listing the slug of a team connection in `providers` or
-  `sso_providers` is a validation error is decided with the validator rules of
-  the config story.
+- Whether a slug of a team connection in `providers` or `sso_providers` is a
+  validation error, and what the engine does with such a slug, is decided
+  with the config story and the flow story. If such a slug were allowed, the
+  connection would be offered without a Team context to everybody who sees
+  the step.
 - Imperative runtime disable stays open
   ([IdP notes](../design/idp/1-resource-model.md#open-points)), for both kinds
   of connection.
 - Connection deletion stays with #1013.
+- The cap of 50 resources per release (§7). Before more than a few dozen
+  Teams use the feature, either the cap changes or team connections stop
+  counting against it. This ADR does not decide which.
+- Whether giving a role to a Team that has a team connection is refused, or
+  shown with a warning (§10).
+- How an app that starts the sign-in at the OIDC `/authorize` endpoint names
+  the Team. The authorization request carries no Team today
+  (`internal/oauth/authorize.go`). §6 covers the app that starts the flow
+  itself.
+- The name of the outcome a person gets when §10 refuses the registration,
+  and how the check stays correct when a role is given or the Team is
+  deactivated at the same moment.
+  [#3501](https://github.com/zitadel/nextgen/issues/3501) has the same race
+  for adding a member.
+- What `deploy` does when the file of a team connection is removed: accept it
+  as a second way to switch off, warn, or ask for `enabled: false` first.
+  Decided with the config story.
 
 ## Rejected alternatives
 
@@ -427,3 +523,5 @@ sent.
   [#3419](https://github.com/zitadel/nextgen/issues/3419) (CLI).
 - The docs guide ([#3422](https://github.com/zitadel/nextgen/issues/3422))
   explains §9.
+- When this ADR is accepted, ADR 024 and ADR 094 §7 get an amendment note
+  that points here.

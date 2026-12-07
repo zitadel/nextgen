@@ -469,6 +469,9 @@ steps (`sso_providers`), always reference connections by their `slug`
       connection with a new ID, and users must sign up again under it.
       Preserving links across an authority change is not included in this
       design.
+      For a team connection this does not work in the first iteration: the
+      email already has an account, so the new connection gives no link
+      ([ADR 097](../../adrs/097-team-connections.md#negative--risks)).
 
 **What a revision may change**: A connection's core identity is defined by its
 slug, its authority, and its subject rule.
