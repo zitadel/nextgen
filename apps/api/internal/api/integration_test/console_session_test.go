@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -1242,7 +1241,9 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 
 // TestRevokeSessionWithOwnCookie pins signing out another device: the session
 // cookie revokes a session of the same user by its id, ends that session's
-// token, leaves the caller's own session alone, and refuses someone else's.
+// token, leaves the caller's own session alone, and answers not found for
+// someone else's. A request without the CSRF header or without a session is
+// refused.
 func TestRevokeSessionWithOwnCookie(t *testing.T) {
 	t.Parallel()
 
@@ -1253,10 +1254,9 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 	otherDeviceToken, err := otherDevice.Token(crypter)
 	require.NoError(t, err)
 	otherDeviceCookie := &http.Cookie{Name: "__Host-zitadel_session", Value: otherDeviceToken}
-	stranger := harness.CreateActiveSession(t, home.ID, func() string {
-		id, _ := harness.CreateUserOwnedByTeam(t, home.ID)
-		return id
-	}())
+	strangerUserID, _ := harness.CreateUserOwnedByTeam(t, home.ID)
+	strangerCookie := sessionCookieIn(t, home, strangerUserID)
+	stranger := harness.CreateActiveSession(t, home.ID, strangerUserID)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -1280,8 +1280,31 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 
 	t.Run("a session of someone else is refused", func(t *testing.T) {
 		res := revoke(stranger.ID)
-		assert.NotEqual(t, reflect.TypeOf(&api.RevokeSessionNoContent{}), reflect.TypeOf(res), helpers.MustMarshal(t, res))
+		require.IsType(t, &api.RevokeSessionErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusNotFound, res.(*api.RevokeSessionErrorResponseStatusCode).StatusCode)
+		assert.Equal(t, http.StatusOK, listStatus(strangerCookie), "the other user's session stays")
 		assert.Equal(t, http.StatusOK, listStatus(cookie))
+	})
+
+	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
+		noCSRF, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		noCSRF.SetSessionToken(cookie.Value)
+		noCSRF.SetOmitCSRF(true)
+		res, err := noCSRF.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(otherDevice.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.RevokeSessionForbidden{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), res.(*api.RevokeSessionForbidden).Code)
+		assert.Equal(t, http.StatusOK, listStatus(otherDeviceCookie), "the session stays")
+	})
+
+	t.Run("a request without a session is unauthorized", func(t *testing.T) {
+		anonymous, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		res, err := anonymous.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(otherDevice.ID)})
+		require.NoError(t, err)
+		assert.IsType(t, &api.RevokeSessionUnauthorized{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusOK, listStatus(otherDeviceCookie), "the session stays")
 	})
 
 	t.Run("a session that does not exist answers not found", func(t *testing.T) {

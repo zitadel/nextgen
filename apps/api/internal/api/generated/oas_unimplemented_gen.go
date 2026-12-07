@@ -2191,11 +2191,15 @@ func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeRele
 //
 // It requires the `session.delete` scope, or the session cookie of the session's own user, and is
 // allowed to that user, to an admin of the session's project and to the deployment's operators. A
-// person signs out another device with the cookie of the one they are on. Signing out the session the
-// cookie belongs to is `DELETE /sessions/me`.
+// person signs out another device with the cookie of the one they are on, and the request carries the
+// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
+// with `DELETE /sessions/me`: revoking it here deletes the session but leaves the cookie in the
+// browser, now dead.
 //
-// A session that does not exist, or was already revoked, answers `404` `sess.not_found`. After
-// revocation, any tokens derived from the session are invalidated.
+// A person who names a session that does not exist, was already revoked or is another user's gets
+// `404` `sess.not_found`. A project secret or an operator gets `204` for a session that does not
+// exist, so a repeated revoke is safe. After revocation, any tokens derived from the session are
+// invalidated.
 //
 // DELETE /sessions/{session_id}
 func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSessionParams) (r RevokeSessionRes, _ error) {
