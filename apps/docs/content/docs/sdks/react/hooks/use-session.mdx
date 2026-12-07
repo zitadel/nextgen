@@ -1,0 +1,31 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from React components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```tsx
+import { useSession } from "@zitadel/sdk-react";
+
+export function AccountMenu() {
+  const { status, session } = useSession();
+  if (status === "loading") return null;
+  if (status === "error") return <span role="alert">Session unavailable</span>;
+  return status === "authenticated"
+    ? <a href="/profile">{session?.display ?? session?.identifier ?? "Account"}</a>
+    : <a href="/login">Sign in</a>;
+}
+```
+
+Call it inside a component and read the fields from the result. Destructuring is safe, because every render reads the latest snapshot.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/react#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.

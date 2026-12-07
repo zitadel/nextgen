@@ -1,0 +1,11 @@
+---
+title: Solid hooks
+description: Every Solid hook in @zitadel/sdk-solid, one page per hook.
+---
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`useSession`](/docs/sdks/solid/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`useUser`](/docs/sdks/solid/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-solid`. [Session and user hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

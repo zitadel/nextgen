@@ -1,0 +1,35 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Vue components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { useSession } from "@zitadel/sdk-vue";
+
+const { status, session } = useSession();
+</script>
+
+<template>
+  <span v-if="status === 'loading'" />
+  <span v-else-if="status === 'error'" role="alert">Session unavailable</span>
+  <a v-else-if="status === 'authenticated'" href="/profile">
+    {{ session?.display ?? session?.identifier ?? "Account" }}
+  </a>
+  <a v-else href="/login">Sign in</a>
+</template>
+```
+
+`status`, `session`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/vue#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.

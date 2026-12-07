@@ -1,0 +1,34 @@
+---
+title: useUser
+description: Read who is signed in from SvelteKit components.
+---
+
+`useUser()` reads who is signed in, for your own UI that needs only the user. It shares the read of the session hook, so a page that uses both causes one request.
+
+## Usage
+
+```svelte
+<script lang="ts">
+  import { useUser } from "@zitadel/sdk-sveltekit/components";
+
+  const user = useUser();
+</script>
+
+{#if $user.status === "authenticated"}
+  <p>Hello, {$user.user?.display ?? $user.user?.identifier}</p>
+{/if}
+```
+
+It returns a readable Svelte store of the result, so you read it as `$user`. `refresh` is also on the store itself, as `user.refresh()`.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/sveltekit/hooks/use-session#setup) shows. Both hooks read the same configuration.
+
+## Result
+
+The hook returns `status`, `user`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.
