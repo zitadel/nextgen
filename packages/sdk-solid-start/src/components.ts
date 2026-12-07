@@ -61,10 +61,10 @@ export type {
  *
  * @example
  * ```tsx
- * import { createSession } from "@zitadel/sdk-solid-start/components";
+ * import { useSession } from "@zitadel/sdk-solid-start/components";
  * ```
  */
-export { sessionStore, createSession } from "@zitadel/sdk-solid";
+export { sessionStore, useSession } from "@zitadel/sdk-solid";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,
@@ -81,10 +81,10 @@ export type {
  *
  * @example
  * ```ts
- * import { createUser } from "@zitadel/sdk-solid-start/components";
+ * import { useUser } from "@zitadel/sdk-solid-start/components";
  * ```
  */
-export { createUser, userStore } from "@zitadel/sdk-solid";
+export { useUser, userStore } from "@zitadel/sdk-solid";
 export type {
   ZitadelUserResult,
   ZitadelUserSnapshot,

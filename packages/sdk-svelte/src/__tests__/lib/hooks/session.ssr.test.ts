@@ -6,7 +6,7 @@ import SessionHarness from "./SessionHarness.svelte";
 
 configureZitadel({ projectId: "svelte-session-ssr", proxyPath: "/__nextgen" });
 
-describe("zitadelSession()", () => {
+describe("useSession()", () => {
   it("renders the loading status on the server", () => {
     expect(render(SessionHarness).body).toContain("loading");
   });

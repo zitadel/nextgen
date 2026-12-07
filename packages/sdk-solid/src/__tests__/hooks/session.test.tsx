@@ -6,7 +6,7 @@ import { applySession } from "@zitadel/api-mock";
 import { createSignal, onMount } from "solid-js";
 import { describe, expect } from "vitest";
 
-import { type ZitadelSessionResult, createSession } from "../../index";
+import { type ZitadelSessionResult, useSession } from "../../index";
 
 const PROJECT_ID = "solid-session";
 
@@ -19,24 +19,24 @@ const SIGNED_IN = {
 };
 
 function Status() {
-  const session = createSession();
+  const session = useSession();
   return <span>{session.status}</span>;
 }
 
 function Name() {
-  const session = createSession();
+  const session = useSession();
   return <span>{session.session?.display ?? "…"}</span>;
 }
 
 function LateStatus() {
   const [late, setLate] = createSignal<ZitadelSessionResult | null>(null);
   onMount(() => {
-    setLate(createSession());
+    setLate(useSession());
   });
   return <span>{late()?.status ?? "not called"}</span>;
 }
 
-describe("createSession()", () => {
+describe("useSession()", () => {
   it("renders the signed-out status the mock answers", async () => {
     applySession(null);
     await sessionStore().refresh();
@@ -75,8 +75,8 @@ describe("createSession()", () => {
   it("refresh() updates every component and resolves with the new snapshot", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const first = renderHook(() => createSession());
-    const second = renderHook(() => createSession());
+    const first = renderHook(() => useSession());
+    const second = renderHook(() => useSession());
     await waitFor(() => {
       expect(second.result.status).toBe("unauthenticated");
     });
@@ -99,7 +99,7 @@ describe("createSession()", () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    const { result, cleanup } = renderHook(() => createSession());
+    const { result, cleanup } = renderHook(() => useSession());
 
     await waitFor(() => {
       expect(result.status).toBe("authenticated");
