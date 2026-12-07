@@ -78,3 +78,16 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
 4. Merge; CI applies `aws/<env>` and then `datadog/<env>`.
 5. Create the app roles in Postgres (migrations), then set the Vercel env vars
    from the root's `endpoints` output.
+
+## Open follow-ups
+
+- **People access (needs work):** accounts get admin access by hand today
+  (IAM Identity Center user plus an `AdministratorAccess` permission set,
+  assigned per account). Move this into OpenTofu: an `Admins` group in
+  Identity Center, assigned `AdministratorAccess` on every account in the
+  `Cloud` OU from the bootstrap, so a new account gets it without manual
+  steps.
+- **Datadog roots:** `datadog/<env>` needs `DD_API_KEY` and `DD_APP_KEY` in
+  each environment before its first apply.
+- **Postgres allowlist:** `VERCEL_EGRESS_CIDRS` is `[]` until Vercel Static
+  IPs are on; until then nothing can reach the new clusters.
