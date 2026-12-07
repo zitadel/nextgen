@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"os"
@@ -192,8 +191,9 @@ func (s *PGStore) open() {
 	defer cancel()
 	pool, err := openPool(ctx, s.dsn)
 	if err == nil {
-		// openPool connects lazily; this is the first round trip.
-		err = ensureCacheTable(ctx, pool)
+		// openPool connects lazily; this is the first round trip. The table
+		// is the migrate command's (Migrate), never created here.
+		err = pool.Ping(ctx)
 		if err != nil {
 			pool.Close()
 		}
@@ -215,21 +215,6 @@ func (s *PGStore) open() {
 	}
 	slog.Info("cell cache: open", slog.Duration("took", time.Since(start)))
 	s.pool = pool
-}
-
-// ensureCacheTable creates the table. Instances starting together race on
-// CREATE ... IF NOT EXISTS (a duplicate type or relation error); a table
-// that exists afterwards is all that counts.
-func ensureCacheTable(ctx context.Context, pool *pgxpool.Pool) error {
-	_, err := pool.Exec(ctx, cacheDDL)
-	if err == nil {
-		return nil
-	}
-	var exists bool
-	if qerr := pool.QueryRow(ctx, `SELECT to_regclass('zitadel_nextgen.cell_cache') IS NOT NULL`).Scan(&exists); qerr == nil && exists {
-		return nil
-	}
-	return fmt.Errorf("cell cache: create table: %w", err)
 }
 
 // done counts a failure towards resting the store, or clears the count.

@@ -1649,6 +1649,12 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 		_ = pool.Close(ctx)
 		return nil, err
 	}
+	// The cell POC's own tables, in the database its cell configuration
+	// names (nothing outside a cell deployment).
+	if err := cell.Migrate(ctx); err != nil {
+		_ = pool.Close(ctx)
+		return nil, err
+	}
 	return pool, nil
 }
 

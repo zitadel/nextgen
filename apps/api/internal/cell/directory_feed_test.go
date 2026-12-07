@@ -31,6 +31,10 @@ func TestPlacementFeedSkipsNoLateCommit(t *testing.T) {
 	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen; `+drop)
 	require.NoError(t, err)
 	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
+	// One database holds both sides here: the control plane's directory and
+	// the cell's placement copy, as each deploy's migrate makes them.
+	require.NoError(t, migrate(ctx, Config{Cells: []string{"eu1"}, Directory: dsn}))
+	require.NoError(t, migrate(ctx, Config{Self: "eu1", Directory: dsn}))
 
 	dir := &Directory{dsn: dsn}
 	require.NoError(t, dir.Put(ctx, "proj_a", "eu1"))

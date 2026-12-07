@@ -196,8 +196,19 @@ func TestPGStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), `DROP TABLE IF EXISTS zitadel_nextgen.cell_cache`) })
+	// The deploy's migrate makes the table; migrators running together
+	// take turns.
+	migrators := make(chan error, 4)
+	for range 4 {
+		go func() { migrators <- migrate(ctx, Config{Self: "eu1", Directory: dsn}) }()
+	}
+	for range 4 {
+		if err := <-migrators; err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	// Instances starting together all end up with the table.
+	// Instances starting together all open it.
 	stores := make([]*PGStore, 8)
 	for i := range stores {
 		stores[i] = NewPGStore(dsn, []byte("mac-key"))
@@ -268,6 +279,9 @@ func TestPGStoreFirstReadWaitsForTheOpen(t *testing.T) {
 	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
 	if dsn == "" {
 		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
+	}
+	if err := migrate(context.Background(), Config{Self: "eu1", Directory: dsn}); err != nil {
+		t.Fatal(err)
 	}
 	s := NewPGStore(dsn, []byte("k"))
 	if s.ready(5*time.Second) == nil {

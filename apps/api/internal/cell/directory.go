@@ -98,10 +98,6 @@ func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 		if err != nil {
 			return nil, fmt.Errorf("cell directory: %w", err)
 		}
-		if _, err := pool.Exec(ctx, directoryDDL); err != nil {
-			pool.Close()
-			return nil, fmt.Errorf("cell directory: create table: %w", err)
-		}
 		return pool, nil
 	})
 }

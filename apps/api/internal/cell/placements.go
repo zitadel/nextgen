@@ -101,9 +101,6 @@ func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
 			pool.Close()
 			return nil, fmt.Errorf("cell placements: %s: %w", what, err)
 		}
-		if _, err := pool.Exec(ctx, placementsDDL); err != nil {
-			return fail("create table", err)
-		}
 		rows, err := pool.Query(ctx, `SELECT project_id, cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_placements`)
 		if err != nil {
 			return fail("load", err)
