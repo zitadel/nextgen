@@ -9321,6 +9321,23 @@
             },
             {
               "kind": "field",
+              "name": "identityReads",
+              "type": {
+                "text": "number"
+              },
+              "privacy": "private",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "stopListeningForChanges",
+              "type": {
+                "text": "() => void | undefined"
+              },
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"
@@ -9362,6 +9379,15 @@
             {
               "kind": "method",
               "name": "hostConnected",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "hostDisconnected",
               "return": {
                 "type": {
                   "text": "void"
@@ -9433,6 +9459,17 @@
                   "text": "void"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "reloadIdentity",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Reads the identity again after another tab changed the session, so this\nhost shows the new signed-in visitor, or nobody once that tab signed out."
             },
             {
               "kind": "method",

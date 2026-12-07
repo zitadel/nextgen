@@ -1,6 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { SESSION_CHANNEL_NAME } from "@zitadel/api/runtime/session-channel";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -87,5 +88,40 @@ describe("<zitadel-logout> open/close (chromium)", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(menu()).not.toBeInTheDocument();
     expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
+  });
+});
+
+describe("<zitadel-logout> announces a sign-out to other tabs (chromium)", () => {
+  it("posts signed-out on the site's channel once the server has ended the session", async () => {
+    const other = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard = new Promise<unknown>((resolve) => {
+      other.addEventListener(
+        "message",
+        (event) => {
+          resolve(event.data);
+        },
+        { once: true },
+      );
+    });
+
+    await expect.element(trigger()).toBeVisible();
+    await trigger().click();
+    await signOut().click();
+
+    expect(await heard).toEqual({ change: "signed-out" });
+    other.close();
+  });
+});
+
+describe("<zitadel-logout> follows a session change in another tab (chromium)", () => {
+  it("disappears once another tab signs the visitor out", async () => {
+    await expect.element(trigger()).toBeVisible();
+
+    applySession(null);
+    const other = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    other.postMessage({ change: "signed-out" });
+    other.close();
+
+    await expect.element(trigger()).not.toBeInTheDocument();
   });
 });

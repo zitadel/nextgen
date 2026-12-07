@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { announceSessionChange, onSessionChange } from "@zitadel/api/runtime/session-channel";
 
 import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
@@ -80,6 +81,14 @@ export class SessionController implements ReactiveController {
   // or after a framework assigns `project` post-mount.
   private identityRequested = false;
 
+  // Counts the identity reads started, so a read that a newer one replaces
+  // drops its answer.
+  private identityReads = 0;
+
+  // Stops listening for the session changes other tabs announce; set while
+  // the host is connected.
+  private stopListeningForChanges?: () => void;
+
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
@@ -102,6 +111,14 @@ export class SessionController implements ReactiveController {
 
   hostConnected(): void {
     this.maybeLoadIdentity();
+    this.stopListeningForChanges ??= onSessionChange(() => {
+      this.reloadIdentity();
+    });
+  }
+
+  hostDisconnected(): void {
+    this.stopListeningForChanges?.();
+    this.stopListeningForChanges = undefined;
   }
 
   hostUpdated(): void {
@@ -155,9 +172,11 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
+    this.identityReads++;
     this.loading = false;
     this.host.requestUpdate();
     onRevoked?.();
+    announceSessionChange("signed-out");
     await emit(
       this.host,
       "zitadel-signout",
@@ -179,17 +198,39 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
+  /**
+   * Reads the identity again after another tab changed the session, so this
+   * host shows the new signed-in visitor, or nobody once that tab signed out.
+   */
+  private reloadIdentity(): void {
+    let resolved: Resolved;
+    try {
+      resolved = this.resolve();
+    } catch {
+      return;
+    }
+    void this.loadIdentity(resolved);
+  }
+
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
+    const read = ++this.identityReads;
     try {
       const session = await getSession(client, project.projectId);
-      // A live session of another project: nobody to show here.
-      if (session === null) return;
+      if (read !== this.identityReads) return;
+      // No session, or a live session of another project: nobody to show here.
+      if (session === null) {
+        this.clearIdentity();
+        return;
+      }
       this.display = session.user?.display ?? "";
       this.identifier = session.user?.identifier ?? "";
       this.userId = session.user_id ?? "";
       this.host.requestUpdate();
     } catch (error) {
-      if (!isNoSession(error)) {
+      if (read !== this.identityReads) return;
+      if (isNoSession(error)) {
+        this.clearIdentity();
+      } else {
         const detail = sessionErrorDetail(error, "load");
         this.errorMessage = detail.message;
         this.host.requestUpdate();

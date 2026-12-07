@@ -4,6 +4,7 @@ import {
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { SESSION_CHANNEL_NAME } from "@zitadel/api/runtime/session-channel";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
@@ -112,6 +113,25 @@ describe("createSessionStore()", () => {
     first();
 
     expect(snapshot).toBe(failure);
+  });
+
+  test("reads again when another tab announces a change on the site's channel", async ({
+    events,
+  }) => {
+    const store = createSessionStore({ config: () => PROJECT, events });
+    applySession(BOB);
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    applySession(null);
+    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    otherTab.postMessage({ change: "signed-out" });
+    otherTab.close();
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("unauthenticated");
+    });
+    unsubscribe();
   });
 
   test("reports a missing project, then reads once a project is configured", async ({

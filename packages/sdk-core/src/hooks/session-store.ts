@@ -1,4 +1,5 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { onSessionChange } from "@zitadel/api/runtime/session-channel";
 import { atom } from "nanostores";
 
 import {
@@ -140,6 +141,15 @@ export interface ZitadelSessionStoreSource {
    * Where the sign-out and configuration events arrive.
    */
   readonly events: EventTarget;
+  /**
+   * Starts listening for the session changes other tabs of the site announce, and calls its argument
+   * whenever one arrives.
+   *
+   * @remarks
+   * It defaults to the page's channel, so the page's store hears the other tabs. A test passes its own,
+   * so it can announce a change without a second tab.
+   */
+  readonly changes?: (listener: () => void) => () => void;
 }
 
 /**
@@ -364,8 +374,9 @@ export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSe
    * Starts listening, once per store, for the events that change the session. A sign-out fires once
    * the server has ended the session, and the configuration event once a project is known.
    * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
-   * session cookie, so a read then would answer signed out. The listeners stay for the store's life,
-   * so a sign-out is seen even while nothing subscribes.
+   * session cookie, so a read then would answer signed out. A change another tab announces is one of
+   * them too, since that tab has already changed the session on the server. The listeners stay for the
+   * store's life, so a sign-out is seen even while nothing subscribes.
    */
   function listenForChanges(): void {
     if (lifecycle.started) {
@@ -374,6 +385,7 @@ export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSe
     lifecycle.started = true;
     source.events.addEventListener("zitadel-signout", read);
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
+    (source.changes ?? onSessionChange)(read);
   }
 
   /**
