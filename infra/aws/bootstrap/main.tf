@@ -1,4 +1,4 @@
-# Run once per account (nextgen-preview, nextgen-prod) by a person with admin
+# Run once per account (Cloud-Preview, Cloud-Production) by a person with admin
 # access to that account. It creates what CI needs to run the other roots:
 # the state bucket and two GitHub OIDC roles. See infra/README.md.
 #
@@ -160,6 +160,7 @@ data "aws_iam_policy_document" "plan_state" {
 }
 
 resource "aws_iam_role_policy" "plan_state" {
+  name   = "tofu-state"
   role   = aws_iam_role.plan.name
   policy = data.aws_iam_policy_document.plan_state.json
 }

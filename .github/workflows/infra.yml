@@ -86,6 +86,7 @@ jobs:
         with:
           role-to-assume: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_PLAN_ROLE_ARN || vars.AWS_PREVIEW_PLAN_ROLE_ARN }}
           aws-region: eu-central-1
+          mask-aws-account-id: true
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
@@ -146,6 +147,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
           aws-region: eu-central-1
+          mask-aws-account-id: true
       - name: apply (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:

@@ -65,10 +65,13 @@ Repository variables CI expects: `AWS_PREVIEW_ACCOUNT_ID`,
 
 ## First setup, per account
 
-1. Create the account in AWS Organizations and move it into the `nextgen` OU.
+1. Create the account in AWS Organizations and move it into the `Cloud` OU,
+   which carries the `cloud-guardrails` SCP (no leaving the org, no CloudTrail
+   tampering, four regions only).
 2. As an admin of that account, apply `aws/bootstrap` with local state
    (`-var environment=preview -var account_id=<id>`), then move its state into
-   the bucket it made (see the file's header).
+   the bucket it made (see the file's header). Preview and prod were made by
+   hand first; `imports.tf` adopts them on that apply.
 3. Put the role ARNs and account id into the repository and environment
    variables above.
 4. Merge; CI applies `aws/<env>` and then `datadog/<env>`.
