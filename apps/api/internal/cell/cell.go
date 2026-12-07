@@ -1,44 +1,54 @@
-// Package cell is the project-cell proof of concept (Cloud SQL POC, Dec 2026):
-// a control plane that owns the platform project (console users, teams,
-// sessions) and a directory of which cell holds each project, and cells that
-// hold the projects' data, each behind a path prefix on the one public origin
-// (/eu1, /us1).
+// Package cell runs the cloud's project cells: a control plane that owns the
+// platform project (console people, teams, sessions, grants) and a directory
+// of which cell holds each project, and cells that hold the projects' data.
+// Data residency picks the cell: a person creates a project in a residency
+// (eu, us), never in a cell.
 //
-// It is deliberately small and configured from the environment only:
+// The control plane's database is replicated to every region (an Aurora
+// Global Database: the writer next to the control plane, a read-only copy
+// next to each cell). A cell reads platform data from its region's copy
+// (Platform): it authenticates console sessions, personal access tokens and
+// access tokens, answers platform people's Checks (PlatformRemote) and finds
+// a project's cell (Platform.Placement) without asking the control plane.
+// Platform writes stay on the control plane. See platform.go for the lag,
+// the staleness fuse and how a cell fails closed.
+//
+// Routing is done by this package, in the server, on every request:
+//
+//   - A cell serves what its placements say it holds. A request for a project
+//     another cell holds (it entered at the nearest cell) is relayed there
+//     once, as it came, and that cell authenticates it. What no cell holds
+//     goes to the control plane on its explicit path (/cp/...).
+//   - The control plane forwards a person's call about a cell project to the
+//     project's cell once, with a signed hop that names the person (MCP tool
+//     calls, a console call that reached it).
+//   - A project secret a cell issues starts with zsk_<project>. (see
+//     domain.CellSecretPrefix), so any server finds its cell by its project.
+//
+// Configuration, from the environment only:
 //
 //   - NEXTGEN_CELL_ID names the cell this server is (set by the launcher of a
-//     cell build). A cell strips its own /<id> prefix from every request and
-//     accepts the control plane's signed hop as a project secret for one
-//     project.
+//     cell build).
 //   - NEXTGEN_CELLS lists the cells a control plane may place projects in
-//     ("eu1,us1"). With it set, the server is the control plane: a project
-//     created with ?cell=<id> (or the X-Zitadel-Cell header) is created in
-//     that cell, a stub of it stays in the control plane (name, owning team,
-//     so the console lists it and authorizes people on it), and the
-//     directory remembers its cell. Every later request that names the
-//     project is authorized here and forwarded once to its cell.
+//     ("eu1,us1"). With it set, the server is the control plane.
 //   - NEXTGEN_CELL_HOP_SECRET is the control plane's hop secret. Each cell's
-//     hops are signed with a key derived from it for that cell and carry the
-//     cell as audience. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own
-//     derived key) when set, else derives it from the secret too.
-//   - A project secret a cell issues starts with zsk_<project>. (see
-//     domain.CellSecretPrefix): it enters at the entry cell, which finds
-//     the project's cell in its copy of the placements and relays it there
-//     once.
-//   - NEXTGEN_CELL_BYPASS is the Vercel deployment-protection bypass a hop
-//     needs on a protected preview (default VERCEL_AUTOMATION_BYPASS_SECRET).
-//   - NEXTGEN_CELL_BASE is the origin cells are reached at (default
-//     https://$VERCEL_URL, the same deployment).
+//     hops, creates and claims are signed with a key derived from it for
+//     that cell. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own derived
+//     key) when set, else derives it from the secret too.
+//   - NEXTGEN_CELL_PLATFORM_DSN is a cell's region copy of the control
+//     plane's database, NEXTGEN_CELL_PLATFORM_PRIMARY_DSN its writer; both
+//     with a read-only role.
 //   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
-//     the directory table lives.
+//     the directory, heartbeat and epoch tables live.
+//   - NEXTGEN_CELL_BASE is the origin servers reach each other at (default
+//     https://$VERCEL_URL, the same deployment); NEXTGEN_CELL_BASES names a
+//     server's direct origin; NEXTGEN_CELL_BYPASS is the Vercel
+//     deployment-protection bypass a relay needs on a protected preview
+//     (default VERCEL_AUTOMATION_BYPASS_SECRET).
 //
-// A hop and a ticket name a person, never a grant: the cell asks the control
-// plane's Check (AuthzCheckPath) what the person may do, and caches the
-// answer briefly (Remote).
-//
-// Known gaps, on purpose for the POC: a cell's public base carries no /<id>
-// (issuers and links it builds name the bare origin), and the directory has
-// no move story beyond a short cache.
+// Known gaps: a cell's public base carries no /<id> (issuers and links it
+// builds name the bare origin), and the directory has no move story beyond a
+// short cache.
 package cell
 
 import (
@@ -62,9 +72,9 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-// HopScope is what a project secret may do. A hop no longer acts as one: it
-// names the person the control plane authenticated, and the cell asks the
-// control plane's Check what they may do. Kept for the cell's own create.
+// HopScope is what a project secret may do. A hop does not act as one: it
+// names the person the control plane authenticated, and the cell's Check
+// decides what they may do. Kept for the cell's own create.
 var HopScope = []string{"project.write", "project.read"}
 
 const hopTTL = 30 * time.Second
@@ -83,14 +93,10 @@ type Config struct {
 	// (vercel.json, a load balancer's URL map) sends on to it.
 	Bases     map[string]string
 	Directory string
-	// PlatformLocal turns on the global control plane mode
-	// (NEXTGEN_CELL_PLATFORM_LOCAL=on): a cell reads platform data (people,
-	// sessions, tokens, grants, the directory) from a read-only copy of the
-	// control plane's database in its own region (PlatformDSN) and confirms
-	// what it does not find on the control plane's primary
-	// (PlatformPrimaryDSN), instead of asking the control plane. On a control
-	// plane it only sends the console to cells directly (PlatformRouteCookie).
-	PlatformLocal      bool
+	// PlatformDSN is a cell's read-only copy of the control plane's database
+	// in its own region, where it reads platform data (people, sessions,
+	// tokens, grants, the directory); PlatformPrimaryDSN is the control
+	// plane's writer, where it confirms what the copy does not have.
 	PlatformDSN        string
 	PlatformPrimaryDSN string
 	// PlatformFailClosedAfter is how far behind the copy may be, with the
@@ -131,8 +137,8 @@ func (c Config) CellBase(id string) string {
 	return c.Base + "/" + id
 }
 
-// ControlPlaneBase is where a cell asks the control plane (Check, claims,
-// the placement feed): its direct base when one is set, else Base, whose
+// ControlPlaneBase is where a cell asks the control plane (claims): its
+// direct base when one is set, else Base, whose
 // edge routes those well-known paths to the control plane.
 func (c Config) ControlPlaneBase() string {
 	if b := c.Bases[ControlPlanePath]; b != "" {
@@ -157,7 +163,6 @@ func Load() Config {
 			Base:      strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BASE")), "/"),
 			Directory: os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
 
-			PlatformLocal:      isOn(os.Getenv("NEXTGEN_CELL_PLATFORM_LOCAL")),
 			PlatformDSN:        strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 			PlatformPrimaryDSN: strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
 
@@ -191,19 +196,10 @@ func Load() Config {
 	return loaded
 }
 
-func isOn(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "1", "on", "true", "yes":
-		return true
-	}
-	return false
-}
-
-// ReadsPlatformLocally reports whether this cell reads platform data from
-// its own copy of the control plane's database (the global control plane
-// mode): the mode is on and both databases are named.
-func (c Config) ReadsPlatformLocally() bool {
-	return c.IsCell() && c.PlatformLocal && c.PlatformDSN != "" && c.PlatformPrimaryDSN != ""
+// ReadsPlatform reports whether this cell can read platform data: both of
+// the control plane's databases are named.
+func (c Config) ReadsPlatform() bool {
+	return c.IsCell() && c.PlatformDSN != "" && c.PlatformPrimaryDSN != ""
 }
 
 // IsCell reports whether this server is a cell.
@@ -264,7 +260,7 @@ func RequestBinding(method, path, rawQuery string, body []byte) string {
 // key, derived from the control plane's secret, so a hop for one cell is
 // worthless in any other, and a cell given only its own key
 // (NEXTGEN_CELL_HOP_KEY) cannot mint hops for another. A hop grants nothing
-// by itself: the cell asks the control plane's Check what the person may do.
+// by itself: the cell's Check decides what the person may do.
 func (c Config) SignHop(projectID, cellID string, person Person, request string) (string, error) {
 	if len(c.Secret) == 0 {
 		return "", errors.New("cell: NEXTGEN_CELL_HOP_SECRET is not set")
@@ -346,60 +342,6 @@ func (c Config) VerifyHop(bearer string) (Hop, error) {
 	}
 	return Hop{Project: claims.Project, Request: claims.Request,
 		Person: Person{User: claims.User, Home: claims.Home, Ceiling: claims.Ceiling, Limited: claims.Limited}}, nil
-}
-
-// FeedPrefix starts the bearer a cell reads the control plane's placement
-// feed with.
-const FeedPrefix = "cellfeed."
-
-const feedTTL = 5 * time.Minute
-
-// SignFeed returns the bearer this cell reads the placement feed with:
-// cellfeed.<cell>.<unix>.<sig>, signed with the cell's own hop key, so the
-// control plane knows which cell asks and no one else can.
-func (c Config) SignFeed(now time.Time) (string, error) {
-	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
-		return "", errors.New("cell: no hop key to sign the feed request with")
-	}
-	body := c.Self + "." + fmt.Sprint(now.Unix())
-	return FeedPrefix + body + "." + sign(c.hopKey(c.Self), "cell-feed:"+body), nil
-}
-
-// VerifyFeed returns the cell a feed bearer was signed by, if the control
-// plane knows the cell, the signature holds and it is recent.
-func (c Config) VerifyFeed(bearer string, now time.Time) (string, error) {
-	if len(c.Secret) == 0 {
-		return "", errors.New("cell: no hop secret")
-	}
-	rest, ok := strings.CutPrefix(bearer, FeedPrefix)
-	if !ok {
-		return "", errors.New("cell: not a feed bearer")
-	}
-	cellID, rest, ok := strings.Cut(rest, ".")
-	if !ok || !c.Knows(cellID) {
-		return "", errors.New("cell: feed bearer names no known cell")
-	}
-	ts, sig, ok := strings.Cut(rest, ".")
-	if !ok {
-		return "", errors.New("cell: malformed feed bearer")
-	}
-	var unix int64
-	if _, err := fmt.Sscan(ts, &unix); err != nil {
-		return "", errors.New("cell: malformed feed bearer")
-	}
-	if d := now.Sub(time.Unix(unix, 0)); d > feedTTL || d < -feedTTL {
-		return "", errors.New("cell: feed bearer expired")
-	}
-	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-feed:"+cellID+"."+ts))) {
-		return "", errors.New("cell: feed signature does not hold")
-	}
-	// Answer with the configured name, not the caller's copy of it.
-	for _, known := range c.Cells {
-		if known == cellID {
-			return known, nil
-		}
-	}
-	return "", errors.New("cell: feed bearer names no known cell")
 }
 
 func sign(key []byte, body string) string {

@@ -2,9 +2,11 @@ package cell
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,4 +45,32 @@ func (l *lazyPool) get(ctx context.Context, open func(context.Context) (*pgxpool
 	}
 	l.pool, l.err = pool, nil
 	return pool, nil
+}
+
+func cutBearer(h string) (string, bool) {
+	if len(h) > 7 && (h[:7] == "Bearer " || h[:7] == "bearer ") {
+		return h[7:], true
+	}
+	return "", false
+}
+
+var errNoPool = errors.New("no pool")
+
+func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	if dsn == "" {
+		return nil, errNoPool
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = 2
+	// Through the transaction pooler: no prepared statements.
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	for key := range cfg.ConnConfig.RuntimeParams {
+		if key == "default_query_exec_mode" || len(key) > 5 && key[:5] == "pool_" {
+			delete(cfg.ConnConfig.RuntimeParams, key)
+		}
+	}
+	return pgxpool.NewWithConfig(ctx, cfg)
 }

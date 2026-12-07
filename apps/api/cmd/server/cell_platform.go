@@ -17,16 +17,15 @@ import (
 )
 
 // platformPoolConns bounds each of a cell's pools on the control plane's
-// databases (global control plane mode): the reads are a credential, a
+// databases: the reads are a credential, a
 // grant question and its keys per request.
 const platformPoolConns = 8
 
-// cellPlatform wires a cell in the global control plane mode
-// (cell.DefaultPlatform): the control plane's own credential checks and Check
+// cellPlatform wires a cell's platform reader (cell.DefaultPlatform): the control plane's own credential checks and Check
 // code over the cell's copy of the control plane's database (switching to
 // the primary while the copy is behind), and over the primary alone for the
 // second look at a refusal. issuer is the platform project's issuer, empty
-// without OAuth. Outside the mode it returns nil and does nothing.
+// without OAuth. Off a cell it returns nil and does nothing.
 func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
 	pf := cell.DefaultPlatform()
 	if pf == nil {

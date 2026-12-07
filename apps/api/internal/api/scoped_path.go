@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// The scoped paths (cell POC, step 1 of the path move): every operation also
+// The scoped paths (step 1 of the path move): every operation also
 // answers under one of two prefixes that say its scope, so routing can go by
 // the path alone.
 //

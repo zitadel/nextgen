@@ -91,8 +91,8 @@ func ConsumeAuthzListSkipOnce(ctx context.Context) bool {
 }
 
 // AuthzGrantScopesLister lists where a principal holds a relation in one
-// project (domain.AuthzGrantScopes). The control plane answers its cells'
-// list questions with it (cell POC); the SQL dialects implement it.
+// project (domain.AuthzGrantScopes). A cell answers platform people's list
+// questions with it over its copy of the control plane's database; the SQL dialects implement it.
 type AuthzGrantScopesLister interface {
 	ListAuthzGrantScopes(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantScopes, error)
 }

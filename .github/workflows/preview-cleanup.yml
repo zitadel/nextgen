@@ -1,8 +1,9 @@
 name: preview-cleanup
 
-# Drops preview databases from the PlanetScale database `preview`
-# (docs/runbooks/cloud.md, "Database"). A preview keeps one database per Git
-# branch across pushes, and nothing else removes it:
+# Drops preview databases from every preview cluster (docs/runbooks/cloud.md,
+# "Database"): the control plane's, and each cell's, where each service's
+# build created the branch's database under the same name. A preview keeps
+# one database per Git branch across pushes, and nothing else removes it:
 #
 # - once a pull request merges, its branch's database, by the name the
 #   branch's builds gave it (`launcher drop-preview <branch>`);
@@ -32,6 +33,7 @@ on:
 permissions: {}
 
 # A merge and the sweep may overlap: each skips a database already gone.
+# One job per cluster; a cluster whose secret is not set is skipped.
 jobs:
   drop-databases:
     if: >-
@@ -43,23 +45,38 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The control plane's cluster, then each cell's (Aurora: the
+        # cluster's writer endpoint, database `postgres`).
+        secret:
+          - CLOUD_PREVIEW_MIGRATOR_DATABASE_URL
+          - CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL
+          - CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL
     env:
-      # A role that inherits `postgres` on the PlanetScale database
-      # `preview`, its `main` branch (a production branch to PlanetScale,
-      # still the preview cluster), database `postgres`, port 5432, as
-      # Vercel's Preview CLOUD_MIGRATOR_DATABASE_URL is. It may drop what
-      # `postgres` owns (docs/runbooks/cloud.md, "Database"). Never
-      # production's: the launcher refuses a database that holds the
-      # server's schema, which production's does.
-      CLOUD_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+      # The role the cluster's preview builds migrate with, database
+      # `postgres`, port 5432, as Vercel's Preview
+      # CLOUD_MIGRATOR_DATABASE_URL (or CLOUD_<CELL>_MIGRATOR_DATABASE_URL)
+      # is. It may drop the databases it created. Never production's: the
+      # launcher refuses a database that holds the server's schema, which
+      # production's does.
+      CLOUD_MIGRATOR_DATABASE_URL: ${{ secrets[matrix.secret] }}
     steps:
+      - name: Skip a cluster without a secret
+        id: cluster
+        run: |
+          if [ -n "$CLOUD_MIGRATOR_DATABASE_URL" ]; then echo "set=true"; else echo "set=false"; fi >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
+        if: steps.cluster.outputs.set == 'true'
         with:
           persist-credentials: false
 
       # No cache: a run is rare enough to compile the launcher from scratch,
       # and an entry of this job's would only take space from CI's.
       - uses: actions/setup-go@v7
+        if: steps.cluster.outputs.set == 'true'
         with:
           go-version-file: apps/api/go.mod
           cache: false
@@ -67,13 +84,13 @@ jobs:
       # The console stays out of the build, as in build-launcher.sh: its
       # embed directory is empty in a checkout.
       - name: Drop the merged branch's preview database
-        if: github.event_name == 'pull_request_target'
+        if: steps.cluster.outputs.set == 'true' && github.event_name == 'pull_request_target'
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview -- "$BRANCH"
 
       - name: Drop preview databases idle for 30 days
-        if: github.event_name != 'pull_request_target'
+        if: steps.cluster.outputs.set == 'true' && github.event_name != 'pull_request_target'
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.drop && '--dry-run' || '' }}
         run: go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview $DRY_RUN --idle-days 30

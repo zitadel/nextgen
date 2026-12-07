@@ -13,21 +13,21 @@ import (
 const migrateLockKey = "zitadel_nextgen.cell_migrate"
 
 // Migrate creates the cell tables in the database NEXTGEN_CELL_DIRECTORY_DSN
-// names: the directory and its feed head on a control plane (with the
-// heartbeat, epoch and cp_read_v1 views in the global control plane mode),
-// the placement copy and the shared cache on a cell. The server's migrate
+// names on a control plane: the directory, the heartbeat and epoch cells
+// read, and the cp_read_v1 views. A cell has no tables of its own. The
+// server's migrate
 // command runs it with the database migrations, at deploy and never when a
 // request opens a pool, so a start writes nothing and a failed migration
 // fails the deploy.
 // Every statement is idempotent; one transaction under an advisory lock
 // applies them, so two migrators never race on CREATE ... IF NOT EXISTS.
-// Outside a cell deployment, or without the DSN, it does nothing.
+// Outside a control plane, or without the DSN, it does nothing.
 func Migrate(ctx context.Context) error {
 	return migrate(ctx, Load())
 }
 
-// BeforeMigrate runs before the server's database migrations. In the global
-// control plane mode it drops the cp_read_v1 views a control plane made at
+// BeforeMigrate runs before the server's database migrations. On a control
+// plane it drops the cp_read_v1 views a control plane made at
 // its last deploy: a view holds on to the columns of its table, so a
 // migration that changes or drops one would fail. Migrate makes the views
 // again after the migrations. Cells do not read the views yet, so the moment
@@ -37,7 +37,7 @@ func BeforeMigrate(ctx context.Context) error {
 }
 
 func beforeMigrate(ctx context.Context, cfg Config) error {
-	if !cfg.IsControlPlane() || !cfg.PlatformLocal || cfg.Directory == "" {
+	if !cfg.IsControlPlane() || cfg.Directory == "" {
 		return nil
 	}
 	pool, err := openPool(ctx, cfg.Directory)
@@ -52,22 +52,12 @@ func beforeMigrate(ctx context.Context, cfg Config) error {
 }
 
 func migrate(ctx context.Context, cfg Config) error {
-	var steps []string
-	if cfg.IsControlPlane() {
-		steps = append(steps, directoryDDL)
-		// The global control plane mode: the heartbeat and epoch cells
-		// read, and the read views (after every table they cover exists:
-		// the server's migrations ran first).
-		if cfg.PlatformLocal {
-			steps = append(steps, heartbeatDDL, readViewsDDL)
-		}
-	}
-	if cfg.IsCell() {
-		steps = append(steps, placementsDDL, cacheDDL)
-	}
-	if cfg.Directory == "" || len(steps) == 0 {
+	if !cfg.IsControlPlane() || cfg.Directory == "" {
 		return nil
 	}
+	// The read views come last, after every table they cover exists (the
+	// server's migrations ran first).
+	steps := []string{directoryDDL, heartbeatDDL, readViewsDDL}
 	pool, err := openPool(ctx, cfg.Directory)
 	if err != nil {
 		return fmt.Errorf("cell migrate: %w", err)

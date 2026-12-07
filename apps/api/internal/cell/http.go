@@ -129,10 +129,6 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 					}
 					signed = true
 					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
-					if rev := requestRevision(r, time.Now()); rev > 0 {
-						r = r.WithContext(WithMinRevision(r.Context(), rev))
-						span.SetAttributes(attribute.Int64("zitadel.authz.min_revision", rev))
-					}
 				}
 			}
 			other, secretProject, hasSecret := secretOf(r)
@@ -142,33 +138,13 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// one the placements say, or the control plane's to find.
 				if route == "relay" {
 					other = cfg.Self
-				} else if p := DefaultPlacements(); p != nil {
-					if pl, found := p.Lookup(r.Context(), secretProject); found {
-						other = pl.Cell
-					}
+				} else if pl, found := lookupPlacement(r.Context(), secretProject); found {
+					other = pl.Cell
 				}
 				if other == "" {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", secretProject))
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), false, attribute.String("zitadel.project_id", secretProject))
 					return
-				}
-			}
-			if hasSecret && other == cfg.Self && strings.HasPrefix(bearerOf(r), TicketPrefix) {
-				// A ticket reads one project: no write, no other project.
-				if !TicketReads(r) {
-					writeError(w, http.StatusForbidden, "cell.ticket_read_only", "a cell ticket only reads; send writes through the control plane")
-					return
-				}
-				if t, err := cfg.VerifyTicket(bearerOf(r), time.Now()); err == nil {
-					if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != t.Project {
-						writeError(w, http.StatusForbidden, "cell.ticket_project", "the ticket is for another project")
-						return
-					}
-					span.SetAttributes(attribute.String("zitadel.cell.credential", "ticket"))
-					if rev := requestRevision(r, time.Now()); rev > 0 {
-						r = r.WithContext(WithMinRevision(r.Context(), rev))
-						span.SetAttributes(attribute.Int64("zitadel.authz.min_revision", rev))
-					}
 				}
 			}
 			if hasSecret && other != cfg.Self {
@@ -188,11 +164,10 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// project that is not the secret's, so a mismatch never costs a hop.
 			if route == "edge" && !hasSecret && !signed {
 				projectID, flowCell := publicRoute(r)
-				// The global control plane mode: the console calls a cell
-				// directly (the edge's routing cookie). What the control
-				// plane serves itself (the project, its members, a claim)
-				// goes there, as it came, as it would have from the start.
-				if cfg.ReadsPlatformLocally() && projectID == "" && flowCell == "" && controlPlaneServes(r) {
+				// The console calls a cell directly (the edge's routing
+				// cookie). What the control plane serves itself (the
+				// project, its members, a claim) goes there, as it came.
+				if projectID == "" && flowCell == "" && controlPlaneServes(r) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 					return
@@ -208,17 +183,15 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 				known := false
 				if ok {
-					if p := DefaultPlacements(); p != nil {
-						pl, found := p.Lookup(r.Context(), projectID)
-						known = found
-						if found && pl.Cell != cfg.Self {
-							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
-								attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
-							// relay holds the answer to the policy the home
-							// cell stamps on it (limitEdgeCaching).
-							relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
-							return
-						}
+					pl, found := lookupPlacement(r.Context(), projectID)
+					known = found
+					if found && pl.Cell != cfg.Self {
+						span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
+							attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
+						// relay holds the answer to the policy the home
+						// cell stamps on it (limitEdgeCaching).
+						relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
+						return
 					}
 				}
 				// What entered here and no cell holds (the platform's own
@@ -238,10 +211,8 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// cache keeps it unless the project allows that everywhere.
 			policy, jurisdiction := EdgeCacheNone, ""
 			if projectID := servedProject(r, secretProject); projectID != "" {
-				if p := DefaultPlacements(); p != nil {
-					if pl, found := p.Lookup(r.Context(), projectID); found && pl.Cell == cfg.Self {
-						policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
-					}
+				if pl, found := lookupPlacement(r.Context(), projectID); found && pl.Cell == cfg.Self {
+					policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
 				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.edge_cache", policy))
@@ -287,9 +258,9 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
-	// The edge sends the console's project calls to a cell directly while
-	// the global control plane mode is on (PlatformRouteCookie).
-	setPlatformRouteCookie(w, r, c.cfg.PlatformLocal)
+	// The edge sends the console's project calls to a cell directly
+	// (PlatformRouteCookie).
+	setPlatformRouteCookie(w, r)
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
 		if p == "" {
@@ -305,30 +276,12 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r2.RequestURI = r2.URL.RequestURI()
 		r = r2
 	}
-	if r.URL.Path == FeedPath && r.Method == http.MethodGet {
-		c.serveFeed(w, r)
-		return
-	}
-	if r.URL.Path == AuthzCheckPath && r.Method == http.MethodPost {
-		c.serveCheck(w, r)
-		return
-	}
 	if r.URL.Path == ClaimPath && r.Method == http.MethodPost {
 		c.serveClaim(w, r)
 		return
 	}
-	// Every write the control plane answers carries the authz revision it
-	// committed at, so a console can ask a cell for Checks at least that
-	// fresh (a write that changed no grant only costs a cache miss).
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w = &revisionWriter{ResponseWriter: w, ctx: r.Context(), dir: c.dir}
-	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
-	if projectID, ok := ticketPath(r); ok {
-		c.ticket(w, r, projectID)
-		return
-	}
 	// A cell-issued secret the edge did not route (no prefix rule matched):
 	// relay it once to its cell, unchanged. The miss is on the span, so
 	// Datadog counts what the edge should have taken.
@@ -404,7 +357,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// A state-changing cookie request must come from the page's own origin
 	// (the CSRF token stays in the control plane, which never reads it
-	// here). What the person may do is the cell's to ask the Check.
+	// here). What the person may do is the cell's Check to decide.
 	if !safeOrigin(r) {
 		writeError(w, http.StatusForbidden, "cell.origin", "a cookie request must come from this origin")
 		return
@@ -431,8 +384,8 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 		ctx = WithRequestedCell(ctx, id)
 	}
 	// The console signs people in with a session cookie, which createProject
-	// takes no part in (it takes a person's token or nothing). For the POC
-	// the control plane asks itself who the cookie's person is, so a console
+	// takes no part in (it takes a person's token or nothing). So the
+	// control plane asks itself who the cookie's person is, so a console
 	// session owns the project it places; an unsafe cookie request must come
 	// from the page's own origin. Without a session (the CLI's setup before
 	// sign-in) the project is unowned until it is claimed.
@@ -464,8 +417,7 @@ func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
 }
 
 // cellProjectOf is controlPlane.cellProject: the same split decides what a
-// cell in the global control plane mode serves itself and what it relays to
-// the control plane.
+// cell serves itself and what it relays to the control plane.
 func cellProjectOf(rest string, q url.Values) (string, bool) {
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
 	if len(segs) == 0 || segs[0] == "" || segs[0] == "platform" || cpOnly[segs[0]] {
@@ -488,36 +440,6 @@ func cellProjectOf(rest string, q url.Values) (string, bool) {
 		return id, true
 	}
 	return "", false
-}
-
-// authorized asks the control plane itself whether the caller may read the
-// project: its stub carries the owning team, so the platform's own authz
-// decides. A state-changing request must come from the page's own origin
-// (the CSRF token stays in the control plane, which never reads it here).
-//
-// A sub-request the control plane could not answer (a server error, its
-// database moving during a switchover) is an error, not a "no": the caller
-// answers 503, which a client retries, and never a refusal.
-func (c *controlPlane) authorized(r *http.Request, projectID string) (bool, error) {
-	if !safeOrigin(r) {
-		return false, nil
-	}
-	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+url.PathEscape(projectID), nil)
-	if err != nil {
-		return false, nil
-	}
-	sub.Host = r.Host
-	for _, h := range []string{"Cookie", "Authorization", "User-Agent", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto"} {
-		if v := r.Header.Values(h); len(v) > 0 {
-			sub.Header[h] = v
-		}
-	}
-	rec := httptest.NewRecorder()
-	c.serveSub(rec, sub)
-	if subFailed(rec.Code) {
-		return false, subStatusError{what: "projects/" + projectID, code: rec.Code}
-	}
-	return rec.Code == http.StatusOK, nil
 }
 
 // subStatusError is a sub-request that answered other than OK: a refusal
@@ -638,8 +560,8 @@ func currentPersonOf() PersonOf {
 
 // forward sends the request once to its project's cell, with a hop that
 // names the person in place of the caller's credential, and copies the
-// answer back. The hop grants nothing: the cell asks the control plane's
-// Check what the person may do, as for a ticket. A caller who is no person
+// answer back. The hop grants nothing: the cell's Check decides what the
+// person may do. A caller who is no person
 // is refused: the control plane's stub of the project is not the project.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
 	find := currentPersonOf()
@@ -744,7 +666,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
-	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe", AuthzRevisionHeader}
+	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"}
 	if asCame {
 		// The forwarded headers and the login path decide the issuer and
 		// the redirects an OAuth answer names (the SDK proxy's origin and
@@ -845,26 +767,15 @@ func requestProject(path string, q url.Values) (string, bool) {
 }
 
 // secretOf is what a request's bearer names when it is a cell's credential:
-// the cell of a ticket (zct_<cell>_...) or of an older secret
-// (zsk_<cell>_...), or the project of a secret (zsk_<project>.<jwe>), whose
-// cell the placements say.
+// the cell of an older secret (zsk_<cell>_...), or the project of a secret
+// (zsk_<project>.<jwe>), whose cell the placements say.
 func secretOf(r *http.Request) (cellID, projectID string, ok bool) {
 	bearer := bearerOf(r)
 	if bearer == "" {
 		return "", "", false
 	}
-	if id, ok := TicketCell(bearer); ok {
-		return id, "", true
-	}
 	secret, ok := domain.SplitCellSecret(bearer)
 	return secret.Cell, secret.Project, ok
-}
-
-// secretCell is the cell a request's bearer names itself, for a ticket or an
-// older secret; a secret that names only its project answers "".
-func secretCell(r *http.Request) (string, bool) {
-	id, _, ok := secretOf(r)
-	return id, ok
 }
 
 // CreateIn creates a project in a cell, as the cloud sign-up does there (no
@@ -919,86 +830,6 @@ func isPlatformPath(path string) bool {
 	return ok && (rest == "" || rest[0] == '/')
 }
 
-// ticketSuffix ends the control plane's ticket path:
-// GET /api/v1/platform/projects/{project_id}/cell_ticket.
-const ticketSuffix = "/cell_ticket"
-
-// ticketPath is the project a ticket request names.
-func ticketPath(r *http.Request) (string, bool) {
-	if r.Method != http.MethodGet {
-		return "", false
-	}
-	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix+"/platform/projects/")
-	if !ok {
-		return "", false
-	}
-	id, ok := strings.CutSuffix(rest, ticketSuffix)
-	if !ok || !strings.HasPrefix(id, "proj_") || strings.Contains(id, "/") {
-		return "", false
-	}
-	return id, true
-}
-
-// ticket hands a console person a cell ticket for a project they may read,
-// so the console reads it from its cell directly. Only a session cookie gets
-// one: a credential that is not a browser's has its own way to the cell.
-func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID string) {
-	w.Header().Set("Cache-Control", "no-store")
-	span := trace.SpanFromContext(r.Context())
-	span.SetAttributes(attribute.String("zitadel.cell.route", "ticket"), attribute.String("zitadel.project_id", projectID))
-	if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") == "" {
-		writeError(w, http.StatusUnauthorized, "cell.ticket_session", "a cell ticket is for a console session")
-		return
-	}
-	if c.dir == nil {
-		writeError(w, http.StatusNotFound, "cell.not_in_cell", "the project is not in a cell")
-		return
-	}
-	cellID, err := c.dir.Get(r.Context(), projectID)
-	if err != nil {
-		slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
-		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
-		return
-	}
-	if cellID == "" || !c.cfg.Knows(cellID) {
-		writeError(w, http.StatusNotFound, "cell.not_in_cell", "the project is not in a cell")
-		return
-	}
-	// The same check a hop makes: the person may read the project here. The
-	// ticket carries no more than who they are; each request the cell gets
-	// with it asks the control plane's Check (cached briefly) what they may.
-	ok, err := c.authorized(r, projectID)
-	if err != nil {
-		span.RecordError(err)
-		writeUnavailable(w, "cell.ticket_unavailable", "the session could not be checked right now; try again shortly")
-		return
-	}
-	if !ok {
-		writeError(w, http.StatusForbidden, "cell.ticket_denied", "the session may not read this project")
-		return
-	}
-	userID, err := c.sessionPerson(r)
-	if err != nil {
-		span.RecordError(err)
-		writeSessionError(w, err)
-		return
-	}
-	// A console session is a session of the platform project: its person is
-	// a user there, which is where the cell's Check starts from.
-	ticket, exp, err := c.cfg.SignTicket(projectID, cellID, userID, domain.PlatformProjectID, time.Now())
-	if err != nil {
-		span.RecordError(err)
-		writeError(w, http.StatusServiceUnavailable, "cell.ticket_unavailable", "no cell ticket can be signed here")
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(struct {
-		Ticket    string `json:"ticket"`
-		Cell      string `json:"cell"`
-		ExpiresAt int64  `json:"expires_at"`
-	}{ticket, cellID, exp.Unix()})
-}
-
 // hasSessionCookie says the request carries a platform session cookie (other
 // cookies, such as a hosting provider's, sign no one in).
 func hasSessionCookie(r *http.Request) bool {
@@ -1022,8 +853,7 @@ func servingRegion() string {
 
 // controlPlaneServes reports whether a project call is one the control plane
 // answers itself rather than forwarding to the project's cell (the project,
-// its members, a claim): a cell in the global control plane mode relays it
-// there.
+// its members, a claim): a cell relays it there.
 func controlPlaneServes(r *http.Request) bool {
 	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix)
 	if !ok || !strings.HasPrefix(rest, "/projects/") {
@@ -1031,4 +861,21 @@ func controlPlaneServes(r *http.Request) bool {
 	}
 	_, forwarded := cellProjectOf(rest, r.URL.Query())
 	return !forwarded
+}
+
+// lookupPlacement is the cell of projectID from the cell's copy of the
+// control plane's directory: false when this server reads no copy or the
+// project is in no cell.
+func lookupPlacement(ctx context.Context, projectID string) (Placement, bool) {
+	pf := DefaultPlatform()
+	if pf == nil {
+		return Placement{}, false
+	}
+	return pf.Placement(ctx, projectID)
+}
+
+// bearerOf is the request's bearer token, "" without one.
+func bearerOf(r *http.Request) string {
+	b, _ := cutBearer(r.Header.Get("Authorization"))
+	return b
 }

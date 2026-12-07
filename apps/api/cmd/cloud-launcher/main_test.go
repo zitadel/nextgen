@@ -705,7 +705,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		oauth.Prefix + "/authorize",
 		oauth.Prefix + "/token",
 		"/.well-known/oauth-authorization-server" + oauth.Prefix,
-		// A cell's explicit path to the control plane (cell POC).
+		// A cell's explicit path to the control plane.
 		"/cp/oauth/proj_1/jwks",
 	}
 	for _, name := range []string{
@@ -720,8 +720,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 
 	// What an end user's browser or an SDK proxy calls about a project,
-	// without a platform credential, enters at the deployment's entry cell
-	// (cell POC), which routes it by its copy of the placements and sends
+	// without a platform credential, enters at the nearest cell, which routes it by its copy of the placements and sends
 	// the platform's own to the control plane.
 	for _, path := range []string{
 		api.IDPCallbackUpstreamPath("github"),
@@ -742,9 +741,9 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		// The Americas enter at the US cell, the nearest one.
 		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
 		assert.Equal(t, "cell-us", serviceForFrom("SA", path), path)
-		// Asia and Oceania enter at the Asia Pacific cell.
-		assert.Equal(t, "cell-ap", serviceForFrom("AS", path), path)
-		assert.Equal(t, "cell-ap", serviceForFrom("OC", path), path)
+		// Everywhere else enters at the EU cell.
+		assert.Equal(t, "cell-eu", serviceForFrom("AS", path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("OC", path), path)
 		assert.Equal(t, "cell-eu", serviceForFrom("AF", path), path)
 	}
 	// A project's management stays on the control plane.
@@ -756,10 +755,10 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	} {
 		assert.Equal(t, "server", serviceFor(path), path)
 	}
-	// In the global control plane mode (cell POC) the control plane marks
-	// the console with a cookie, and a project's calls go to the nearest
-	// cell, which reads the platform's copy itself; members and claims stay
-	// on the control plane, as does all else of the platform.
+	// The control plane marks the console with a cookie, and a project's
+	// calls go to the nearest cell, which reads the platform's copy itself;
+	// members and claims stay on the control plane, as does all else of the
+	// platform.
 	cells := map[string]string{"zitadel_cells": "local"}
 	for _, path := range []string{
 		client.PathPrefix + "/projects/proj_1/deployments",
@@ -767,7 +766,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	} {
 		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
 		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
-		assert.Equal(t, "cell-ap", serviceForCaller("AS", cells, path), path)
+		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
 	}
 	for _, path := range []string{
 		client.PathPrefix + "/projects/proj_1",

@@ -447,15 +447,14 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	}
 }
 
-// cellStubCreator is what the cell POC needs of the project service: the
+// cellStubCreator is what cells need of the project service: the
 // control plane's stub takes the id the cell minted.
 type cellStubCreator interface {
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 	CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
 }
 
-// createProjectInCell creates the project in cellID (cell POC,
-// internal/cell): the cell holds the project and its keys and answers with
+// createProjectInCell creates the project in cellID (internal/cell): the cell holds the project and its keys and answers with
 // its secrets; the control plane keeps an owned stub, so the console lists the
 // project and authorizes people on it, and the directory row that routes
 // every later request about it to the cell.

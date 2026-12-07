@@ -9,18 +9,17 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// CellAuthzAnswerer is the control plane's Check for its cells (cell POC):
-// the same storage questions the resolver asks of its own database, answered
-// from the control plane's grants. A cell asks only about people: what a
-// project secret or a team key may do is the cell's own to decide.
+// CellAuthzAnswerer is the control plane's Check as a cell runs it over one
+// of the control plane's databases (its region's copy or the writer): the
+// same storage questions the resolver asks of its own database, answered from
+// the control plane's grants. It answers only about people: what a project
+// secret or a team key may do is the cell's own to decide.
 //
 // The platform project is the control plane's own, never the cell's word:
 // the operator path is asked only for a person homed there.
 func CellAuthzAnswerer(db *service.DB, platformProjectID string) cell.Answerer {
 	return func(ctx context.Context, q cell.CheckQuestion) (cell.CheckAnswer, error) {
-		// Taken before the grants are read: the answer saw every write
-		// stamped at or before it.
-		answer := cell.CheckAnswer{Revision: cell.Revision(ctx)}
+		var answer cell.CheckAnswer
 		p, err := q.Params()
 		if err != nil {
 			return answer, err

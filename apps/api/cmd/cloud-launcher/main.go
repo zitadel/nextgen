@@ -4,10 +4,11 @@
 // it, so the binary itself turns the environment a Vercel function receives
 // into what the server accepts:
 //
-//   - The database (database.go). CLOUD_DATABASE_URL (pooled, through
-//     PgBouncer) and CLOUD_MIGRATOR_DATABASE_URL (direct) name PlanetScale
-//     Postgres; a preview gets a database of its own on the preview cluster,
-//     created by its build. The server serves from the pooled URL with a small
+//   - The database (database.go). CLOUD_DATABASE_URL (serving: pooled through
+//     PgBouncer, or direct with CLOUD_DATABASE_POOLER=none) and
+//     CLOUD_MIGRATOR_DATABASE_URL (direct) name Postgres; a preview gets a
+//     database of its own on each cluster it uses (the control plane's and
+//     each cell's), created by its build. The server serves from the pooled URL with a small
 //     pgx pool, because a burst starts new instances and every instance holds
 //     its own pool, shared by the requests the instance has in flight.
 //   - The master key. server.master_keys can only come from a config file
@@ -54,9 +55,9 @@
 // scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
-// `launcher drop-preview` removes preview databases from the preview cluster:
-// a merged branch's, or every one no deployment stamped for a while
-// (.github/workflows/preview-cleanup.yml).
+// `launcher drop-preview` removes preview databases from a preview cluster
+// (run once per cluster): a merged branch's, or every one no deployment
+// stamped for a while (.github/workflows/preview-cleanup.yml).
 package main
 
 import (
@@ -668,6 +669,9 @@ func render() (*rendered, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := previewPlatformDSNs(env); err != nil {
+		return nil, err
+	}
 	if s.dsn != "" {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", s.dsn); err != nil {
 			return nil, err
@@ -796,9 +800,8 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if r.dsn != "" {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
-		// The cell POC's control plane keeps its project directory in its
-		// own database, and each cell its copy of the placements in its own
-		// (internal/cell).
+		// The control plane keeps its project directory in its own
+		// database (internal/cell).
 		if err := setCellDirectory(r.dsn); err != nil {
 			return nil, err
 		}

@@ -9,7 +9,7 @@ import (
 // A residency is what a person chooses for a project's data: the legal area
 // it is kept in ("eu", "us"), never a cell. The control plane places the
 // project in one of the residency's cells, so cells can be added or split
-// without any client noticing. In the POC a cell's residency is its
+// without any client noticing. For now a cell's residency is its
 // jurisdiction, read off its code ("eu1" -> "eu").
 
 // Residency is one residency a project can be created in.

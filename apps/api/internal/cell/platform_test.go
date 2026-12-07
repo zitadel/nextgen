@@ -215,25 +215,18 @@ func TestControlPlaneServesWhatItWouldNotForward(t *testing.T) {
 	}
 }
 
-// TestPlatformRouteCookieFollowsTheMode: set while the mode is on, cleared
-// once it is off, left alone otherwise.
-func TestPlatformRouteCookieFollowsTheMode(t *testing.T) {
+// TestPlatformRouteCookieIsSetOnce: set when the request lacks it, left
+// alone when it carries it.
+func TestPlatformRouteCookieIsSetOnce(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/teams", nil)
 	w := httptest.NewRecorder()
-	setPlatformRouteCookie(w, r, true)
+	setPlatformRouteCookie(w, r)
 	assert.Contains(t, w.Header().Get("Set-Cookie"), PlatformRouteCookie+"=local")
 
 	r.AddCookie(&http.Cookie{Name: PlatformRouteCookie, Value: "local"})
 	w = httptest.NewRecorder()
-	setPlatformRouteCookie(w, r, true)
+	setPlatformRouteCookie(w, r)
 	assert.Empty(t, w.Header().Get("Set-Cookie"), "already set")
-	w = httptest.NewRecorder()
-	setPlatformRouteCookie(w, r, false)
-	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
-
-	w = httptest.NewRecorder()
-	setPlatformRouteCookie(w, httptest.NewRequest(http.MethodGet, "/", nil), false)
-	assert.Empty(t, w.Header().Get("Set-Cookie"))
 }
 
 // TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres
@@ -260,7 +253,7 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
 
-	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn, PlatformLocal: true}
+	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
 	var views int
@@ -274,7 +267,7 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	dir := &Directory{dsn: dsn}
 	require.NoError(t, dir.beat(ctx))
 
-	p := newPlatform(Config{Self: "us1", PlatformLocal: true, PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
 	p.probeLoop.Do(func() {})
 	st := p.probe(ctx)
 	assert.True(t, st.replicaOK)

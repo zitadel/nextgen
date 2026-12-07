@@ -159,7 +159,7 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	return s.createOwned(ctx, project, seedDefaults, platformProjectID, userID)
 }
 
-// CreateOwnedWithID is CreateOwned under a given id. The cell POC uses it for
+// CreateOwnedWithID is CreateOwned under a given id. Cells use it for
 // the control plane's stub of a project that a cell created and minted the
 // id for (internal/cell).
 func (s *projectService) CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {

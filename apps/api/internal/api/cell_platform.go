@@ -30,10 +30,9 @@ type CellPlatformSide struct {
 	AccessTokens         service.AccessTokenVerifier
 }
 
-// CellPlatform is how a cell in the global control plane mode authenticates
-// a platform person itself (cell.Platform): their session cookie, personal
-// access token or access token, checked by the control plane's own code over
-// the cell's copy of the control plane's database. A credential the copy
+// CellPlatform is how a cell authenticates a platform person itself
+// (cell.Platform): their session cookie, personal access token or access
+// token, checked by the control plane's own code over the cell's copy of the control plane's database. A credential the copy
 // refuses is checked once more on the primary, since the copy cannot tell
 // "not here yet" from "gone" and a false 401 signs the console out.
 type CellPlatform struct {
@@ -57,8 +56,8 @@ type platformData interface {
 	EpochAt(ctx context.Context) time.Time
 }
 
-// NewCellPlatform is the cell's CellPlatform, nil outside the global control
-// plane mode.
+// NewCellPlatform is the cell's CellPlatform, nil off a cell (or a cell that
+// names no platform databases).
 func NewCellPlatform(platformProjectID string, localKeys service.KeyService, reader, primary CellPlatformSide) *CellPlatform {
 	pf := cell.DefaultPlatform()
 	if pf == nil {
@@ -67,8 +66,7 @@ func NewCellPlatform(platformProjectID string, localKeys service.KeyService, rea
 	return &CellPlatform{platform: pf, platformProjectID: platformProjectID, reader: reader, primary: primary, localKeys: localKeys}
 }
 
-// WithCellPlatform makes the handler of a cell in the global control plane
-// mode authenticate platform people itself and answer their Checks from the
+// WithCellPlatform makes the handler of a cell authenticate platform people itself and answer their Checks from the
 // copy of the control plane's database. A nil cp changes nothing.
 func (s *SecurityHandler) WithCellPlatform(cp *CellPlatform) *SecurityHandler {
 	if cp == nil {
@@ -85,8 +83,8 @@ func (s *SecurityHandler) WithCellPlatform(cp *CellPlatform) *SecurityHandler {
 	return s
 }
 
-// withCellPlatformRemote makes the Checks of a platform person on a cell in
-// the global control plane mode answer from the copy of the control plane's
+// withCellPlatformRemote makes the Checks of a platform person on a cell
+// answer from the copy of the control plane's
 // grants (cell.PlatformRemote). A project's own end users keep the cell's
 // grants.
 func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope ScopeContext) context.Context {

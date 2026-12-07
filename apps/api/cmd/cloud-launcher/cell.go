@@ -9,11 +9,10 @@ import (
 	"strings"
 )
 
-// buildCell names the project cell this launcher serves (cell POC,
-// internal/cell), stamped in by build-launcher.sh from NEXTGEN_CELL: on
+// buildCell names the project cell this launcher serves (internal/cell), stamped in by build-launcher.sh from NEXTGEN_CELL: on
 // Vercel every service of a project shares its environment, so the build is
 // what tells them apart. Empty for the control plane, for every build outside
-// the POC, and for an image a container platform runs as any cell.
+// the cloud, and for an image a container platform runs as any cell.
 var buildCell string
 
 // cellID is the cell this launcher serves: the stamped one, else
@@ -57,7 +56,7 @@ func applyCell() error {
 			return err
 		}
 	}
-	// The global control plane mode: CLOUD_<CELL>_PLATFORM_DSN is the
+	// CLOUD_<CELL>_PLATFORM_DSN is the
 	// cell's region's copy of the control plane's database, which the
 	// services of one Vercel project cannot each name under the server's
 	// own variable. A service with its own environment sets
@@ -74,9 +73,8 @@ func applyCell() error {
 	return os.Unsetenv("NEXTGEN_CELLS")
 }
 
-// setCellDirectory names the database of the cell POC's own tables: the
-// control plane's project directory, a cell's placement copy and shared
-// cache (internal/cell). It is the deployment's database, the direct URL for
+// setCellDirectory names the database of the control plane's cell tables:
+// its project directory, heartbeat and epoch (internal/cell). It is the deployment's database, the direct URL for
 // launcher migrate (which creates the tables) and the pooled one for the
 // function. Nothing outside a cell deployment.
 func setCellDirectory(dsn string) error {

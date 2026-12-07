@@ -13,8 +13,8 @@ import (
 )
 
 // Directory maps a project to the cell that holds it. It lives in the control
-// plane's own database, in a table the POC creates itself (no migration: the
-// table only exists where a control plane runs).
+// plane's own database, in a table Migrate creates (it only exists where a
+// control plane runs).
 type Directory struct {
 	dsn   string
 	db    lazyPool
@@ -44,37 +44,16 @@ type dirEntry struct {
 	until time.Time
 }
 
-// directoryDDL creates the table and its feed head. Every placement written
-// takes the next seq from the head row, in the transaction that writes it: the
-// row lock makes writers take turns, so seq order is commit order and a cell
-// reading "seq > its cursor" never skips a row that commits late (a Postgres
-// sequence hands out numbers before commit, out of commit order). The head's
-// epoch names this copy of the directory: a directory created anew (or
-// restored with lower seqs) gets another epoch, and a cell seeing it change
-// reads everything again instead of waiting for seqs it already passed.
+// directoryDDL creates the directory: a project's cell and the policy for its
+// data. Cells read it from their copy of the control plane's database.
 const directoryDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory (
 	project_id TEXT PRIMARY KEY,
 	cell TEXT NOT NULL,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE SEQUENCE IF NOT EXISTS zitadel_nextgen.cell_directory_seq;
-ALTER TABLE zitadel_nextgen.cell_directory
-	ADD COLUMN IF NOT EXISTS seq BIGINT NOT NULL DEFAULT nextval('zitadel_nextgen.cell_directory_seq');
-CREATE INDEX IF NOT EXISTS cell_directory_seq_idx ON zitadel_nextgen.cell_directory (seq);
 ALTER TABLE zitadel_nextgen.cell_directory
 	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
-	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction';
-CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory_head (
-	id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
-	seq BIGINT NOT NULL,
-	epoch TEXT NOT NULL
-);
-INSERT INTO zitadel_nextgen.cell_directory_head (id, seq, epoch)
-	SELECT true,
-		GREATEST((SELECT COALESCE(max(seq), 0) FROM zitadel_nextgen.cell_directory),
-			(SELECT last_value FROM zitadel_nextgen.cell_directory_seq)),
-		md5(random()::text || clock_timestamp()::text)
-	ON CONFLICT (id) DO NOTHING`
+	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
 
 var (
 	dirOnce sync.Once
@@ -108,21 +87,10 @@ func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
 	if err != nil {
 		return err
 	}
-	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		// The head row stays locked until commit: the next writer waits, so
-		// a higher seq is never visible before a lower one.
-		var seq int64
-		if err := tx.QueryRow(ctx,
-			`UPDATE zitadel_nextgen.cell_directory_head SET seq = seq + 1 WHERE id RETURNING seq`).Scan(&seq); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx,
-			`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, jurisdiction, seq) VALUES ($1, $2, $3, $4)
-			 ON CONFLICT (project_id) DO UPDATE
-			 SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction, seq = EXCLUDED.seq`,
-			projectID, cell, Jurisdiction(cell), seq)
-		return err
-	}); err != nil {
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, jurisdiction) VALUES ($1, $2, $3)
+		 ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction`,
+		projectID, cell, Jurisdiction(cell)); err != nil {
 		return fmt.Errorf("cell directory: put: %w", err)
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
@@ -169,8 +137,8 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	return cell, nil
 }
 
-// Placement is one project's cell, as the feed hands it out, with the policy
-// every cell applies to the project's data.
+// Placement is one project's cell, with the policy every cell applies to the
+// project's data.
 type Placement struct {
 	ProjectID string `json:"project_id"`
 	Cell      string `json:"cell"`
@@ -181,71 +149,10 @@ type Placement struct {
 	// the default) or "global". A cell outside the jurisdiction of a
 	// "jurisdiction" project relays and keeps nothing.
 	EdgeCache string `json:"edge_cache"`
-	Seq       int64  `json:"seq"`
 }
 
 // Jurisdiction is the legal area a cell is in, by its code's letters
-// ("eu1" -> "EU"). The POC has no registry of cells beyond their codes.
+// ("eu1" -> "EU"). There is no registry of cells beyond their codes.
 func Jurisdiction(cell string) string {
 	return strings.ToUpper(strings.TrimRight(cell, "0123456789"))
-}
-
-// Since returns up to limit placements written after seq, oldest first, and
-// the directory's epoch: a cursor is only meaningful within one epoch.
-func (d *Directory) Since(ctx context.Context, seq int64, limit int) ([]Placement, string, error) {
-	pool, err := d.open(ctx)
-	if err != nil {
-		return nil, "", err
-	}
-	var (
-		out   []Placement
-		epoch string
-	)
-	// One snapshot for the epoch and the rows.
-	err = pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT epoch FROM zitadel_nextgen.cell_directory_head WHERE id`).Scan(&epoch); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx,
-			`SELECT project_id, cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_directory
-			 WHERE seq > $1 ORDER BY seq LIMIT $2`, seq, limit)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Placement, error) {
-			var p Placement
-			err := row.Scan(&p.ProjectID, &p.Cell, &p.Jurisdiction, &p.EdgeCache, &p.Seq)
-			if p.Jurisdiction == "" {
-				p.Jurisdiction = Jurisdiction(p.Cell)
-			}
-			return p, err
-		})
-		return err
-	})
-	if err != nil {
-		return nil, "", fmt.Errorf("cell directory: since: %w", err)
-	}
-	return out, epoch, nil
-}
-
-// Revision is the authz revision a control-plane answer or write is stamped
-// with: the control plane database's clock in milliseconds, one clock for
-// every control-plane instance (each instance's own clock may run apart, and
-// a cell compares revisions from any of them). The local clock stands in
-// when the database cannot be read.
-func (d *Directory) Revision(ctx context.Context) int64 {
-	if d != nil {
-		if pool, err := d.open(ctx); err == nil {
-			var v int64
-			if err := pool.QueryRow(ctx, `SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint`).Scan(&v); err == nil {
-				return v
-			}
-		}
-	}
-	return time.Now().UnixMilli()
-}
-
-// Revision is DefaultDirectory's Revision.
-func Revision(ctx context.Context) int64 {
-	return DefaultDirectory().Revision(ctx)
 }

@@ -3,11 +3,17 @@ package cell
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +34,9 @@ import (
 const ClaimPath = "/.well-known/zitadel/cell/claim"
 
 const claimPurpose = "cell-claim:"
+
+// claimTimeout bounds a cell's claim question to the control plane.
+const claimTimeout = 3 * time.Second
 
 // ClaimQuestion is what a cell asks about a project's claim. SecretHash is
 // the hash of the project secret the cell checked; the control plane keeps it
@@ -107,7 +116,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 // returns its answer as is: the status and the API's JSON body.
 func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
 	cfg := Load()
-	ctx, cancel := context.WithTimeout(ctx, authzTimeout)
+	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
 		Start(ctx, "cell.claim "+q.Op, trace.WithSpanKind(trace.SpanKindClient))
@@ -148,4 +157,57 @@ func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
 		return 0, nil, fmt.Errorf("cell: claim %s answered %d", q.Op, resp.StatusCode)
 	}
 	return resp.StatusCode, out, nil
+}
+
+// askPrefix starts the bearer a cell asks the control plane with (a claim).
+const askPrefix = "cellauthz."
+
+// askBearerTTL is how long an ask bearer is good for: it is signed for one
+// question (its body's hash), so a replay can only ask that again.
+const askBearerTTL = 30 * time.Second
+
+// signAsk signs a cell's question to the control plane for one purpose, so a
+// bearer for one kind of question is no bearer for another.
+func (c Config) signAsk(purpose string, now time.Time, question []byte) (string, error) {
+	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
+		return "", errors.New("cell: no hop key to sign the request with")
+	}
+	body := c.Self + "." + strconv.FormatInt(now.Unix(), 10)
+	return askPrefix + body + "." + sign(c.hopKey(c.Self), purpose+body+"."+bodyHash(question)), nil
+}
+
+func bodyHash(b []byte) string {
+	h := sha256.Sum256(b)
+	return base64.RawURLEncoding.EncodeToString(h[:])
+}
+
+func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte) (string, error) {
+	rest, ok := strings.CutPrefix(bearer, askPrefix)
+	if !ok || len(c.Secret) == 0 {
+		return "", errors.New("cell: not a check bearer")
+	}
+	cellID, rest, ok := strings.Cut(rest, ".")
+	if !ok || !c.Knows(cellID) {
+		return "", errors.New("cell: check bearer names no known cell")
+	}
+	ts, sig, ok := strings.Cut(rest, ".")
+	if !ok {
+		return "", errors.New("cell: malformed check bearer")
+	}
+	unix, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil {
+		return "", errors.New("cell: malformed check bearer")
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > askBearerTTL || d < -askBearerTTL {
+		return "", errors.New("cell: check bearer expired")
+	}
+	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), purpose+cellID+"."+ts+"."+bodyHash(question)))) {
+		return "", errors.New("cell: check signature does not hold")
+	}
+	for _, known := range c.Cells {
+		if known == cellID {
+			return known, nil
+		}
+	}
+	return "", errors.New("cell: check bearer names no known cell")
 }

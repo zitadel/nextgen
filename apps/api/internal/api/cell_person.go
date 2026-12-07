@@ -14,7 +14,7 @@ import (
 )
 
 // CellPerson is who a request to the control plane signs in, for the hop
-// that forwards it to a cell (cell POC): a person's bearer (an access token
+// that forwards it to a cell: a person's bearer (an access token
 // or a personal access token, with its scopes as a ceiling) or their session
 // cookie. A bearer wins over a cookie, as in the API. Anything that is not a
 // person answers ok=false and the control plane serves the request itself;

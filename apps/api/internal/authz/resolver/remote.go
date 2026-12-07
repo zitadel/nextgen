@@ -9,8 +9,9 @@ import (
 )
 
 // Remote answers a Check's grant questions somewhere else than the request's
-// own database: a cell asks its control plane, which holds the platform's
-// people, teams and their grants on every project (cell POC). The questions
+// own database: a cell asks the control plane's grants (its region's copy of
+// the control plane's database), which hold the platform's people, teams and
+// their grants on every project. The questions
 // are the storage ones (CheckAuthz, CheckAuthzProjects, CheckPlatformOperator),
 // so the resolver's own logic (session relations, the sk_team allowlist, the
 // operator fallback, request memo) stays where it is.

@@ -95,9 +95,6 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if strings.HasPrefix(t.Token, cell.HopPrefix) && cell.Load().IsCell() {
 		return s.handleCellHop(ctx, operationName, t)
 	}
-	if strings.HasPrefix(t.Token, cell.TicketPrefix) && cell.Load().IsCell() {
-		return s.handleCellTicket(ctx, operationName, t.Token)
-	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
@@ -139,11 +136,12 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	return ctx, nil
 }
 
-// handleCellHop takes the control plane's signed hop (cell POC): the control
-// plane authenticated a person and forwarded their request here. The request
-// runs as that person's would: every Check asks the control plane's grants
-// (resolver.WithRemote), and a token's scopes stay its ceiling, held to the
-// operation here as the control plane would have.
+// handleCellHop takes the control plane's signed hop: the control plane
+// authenticated a person and forwarded their request here. The request runs
+// as that person's would: every Check reads the control plane's grants from
+// the cell's copy (resolver.WithRemote over cell.PlatformRemote), and a
+// token's scopes stay its ceiling, held to the operation here as the control
+// plane would have.
 func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	hop, err := cell.Load().VerifyHop(t.Token)
 	if err != nil {
@@ -158,7 +156,7 @@ func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.Op
 	return s.asCellPerson(ctx, hop.Person)
 }
 
-// admitCellPerson holds a person's hop or ticket to what the person could
+// admitCellPerson holds a person's hop to what the person could
 // call at the control plane: only where a Console session may, and a token's
 // scopes as its ceiling. Every other operation (a project secret's, a
 // sign-in's) is refused, whatever the cell would otherwise make of it.
@@ -173,18 +171,12 @@ func admitCellPerson(operationName api.OperationName, needed []string, person ce
 }
 
 // asCellPerson makes ctx the context of person's request on a cell: their
-// scope, the control plane's Check for every grant question, and events that
-// name them.
+// scope, the control plane's grants (from the cell's copy) for every grant
+// question, and events that name them.
 func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (context.Context, error) {
-	var remote resolver.Remote
-	if pr := cell.DefaultPlatformRemote(); pr != nil {
-		// The global control plane mode: the copy of the control plane's
-		// grants answers, also for a person the control plane forwarded.
-		remote = pr
-	} else if rm := cell.DefaultRemote(); rm != nil {
-		remote = rm
-	} else {
-		return nil, domain.ErrInternal(errors.New("cell: no way to the control plane's check")).WithMessage("this cell cannot authorize a person")
+	remote := cell.DefaultPlatformRemote()
+	if remote == nil {
+		return nil, domain.ErrUnavailable().WithMessage("this cell cannot read platform data to authorize a person")
 	}
 	scope := ScopeContext{
 		ProjectID:     person.Home,
@@ -199,28 +191,6 @@ func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (
 	ctx = resolver.WithRemote(ctx, remote)
 	ctx = WithScopeContext(ctx, scope)
 	return withActorFromToken(ctx, &domain.Token{ProjectID: person.Home, UserID: person.User, Type: domain.TokenTypeSessionToken}), nil
-}
-
-// handleCellTicket takes a cell ticket (cell POC): the control plane signed
-// for this cell who the person is, as their console session would say it.
-// The request then runs as that person's session would: every Check asks the
-// control plane's grants (resolver.WithRemote over cell.Remote, cached
-// briefly), so a viewer gets what a viewer gets and resource relations count.
-// The cell's HTTP layer (cell.Wrap) refuses a ticket on anything but a read
-// of the ticket's project.
-func (s SecurityHandler) handleCellTicket(ctx context.Context, operationName api.OperationName, bearer string) (context.Context, error) {
-	ticket, err := cell.Load().VerifyTicket(bearer, time.Now())
-	if err != nil {
-		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-	}
-	if pathProject, ok := PathProject(ctx); ok && pathProject != ticket.Project {
-		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The ticket names another project than the path.")
-	}
-	person := cell.Person{User: ticket.User, Home: ticket.Home}
-	if err := admitCellPerson(operationName, nil, person); err != nil {
-		return nil, err
-	}
-	return s.asCellPerson(ctx, person)
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

@@ -40,7 +40,7 @@ func TestControlPlaneAnswersClaimsOnlyForACellsOwnProjects(t *testing.T) {
 		return rec.Code
 	}
 	asClaim := func(b []byte) (string, error) { return eu.signAsk(claimPurpose, time.Now(), b) }
-	asCheck := func(b []byte) (string, error) { return eu.SignCheck(time.Now(), b) }
+	asOther := func(b []byte) (string, error) { return eu.signAsk("cell-other:", time.Now(), b) }
 
 	if code := ask(ClaimQuestion{Op: "init", ProjectID: "proj_eu", SecretHash: "h"}, asClaim); code != http.StatusOK {
 		t.Fatalf("own project = %d", code)
@@ -48,8 +48,8 @@ func TestControlPlaneAnswersClaimsOnlyForACellsOwnProjects(t *testing.T) {
 	if code := ask(ClaimQuestion{Op: "init", ProjectID: "proj_us", SecretHash: "h"}, asClaim); code != http.StatusForbidden {
 		t.Fatalf("another cell's project = %d", code)
 	}
-	if code := ask(ClaimQuestion{Op: "init", ProjectID: "proj_eu", SecretHash: "h"}, asCheck); code != http.StatusUnauthorized {
-		t.Fatalf("a check bearer on a claim = %d", code)
+	if code := ask(ClaimQuestion{Op: "init", ProjectID: "proj_eu", SecretHash: "h"}, asOther); code != http.StatusUnauthorized {
+		t.Fatalf("a bearer for another purpose on a claim = %d", code)
 	}
 	if code := ask(ClaimQuestion{Op: "complete", ProjectID: "proj_eu", SecretHash: "h"}, asClaim); code != http.StatusBadRequest {
 		t.Fatalf("completing from a cell = %d", code)

@@ -374,7 +374,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	var claimService service.ClaimService = service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	if cell.Load().IsControlPlane() {
 		// A cell checks a claim's project secret, then asks the control
-		// plane, which keeps the claim next to the project's stub (cell POC).
+		// plane, which keeps the claim next to the project's stub.
 		cell.SetClaimAnswerer(api.CellClaimAnswerer(claimService))
 	} else if cell.Load().IsCell() {
 		claimService = api.RemoteClaims(claimService)
@@ -672,15 +672,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
 	}
-	// Whether the global control plane mode took, in the start's logs.
+	// Which of the control plane's databases this server reads, in the
+	// start's logs.
 	cell.LogPlatformMode()
-	// A control plane answers its cells' Checks from its own grants (cell POC).
 	if cell.Load().IsControlPlane() {
-		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool, cfg.Platform.ResolvedProjectID()))
 		// The hop names the person the control plane authenticated.
 		cell.SetPersonOf(securityHandler.CellPerson)
-		// Cells in the global control plane mode measure their copy's lag
-		// by this heartbeat.
+		// Cells measure their copy's lag by this heartbeat.
 		cell.StartHeartbeat(ctx)
 	}
 
@@ -760,8 +758,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 
-	// A cell in the global control plane mode authenticates platform people
-	// itself, from its copy of the control plane's database (cell POC).
+	// A cell authenticates platform people itself, from its copy of the
+	// control plane's database.
 	cellPlatformHandler, closeCellPlatform, err := cellPlatform(ctx, cfg, masterKey, keyService, platformIssuer)
 	if err != nil {
 		return err
@@ -1663,7 +1661,7 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	if !applyMigrations {
 		return pool, nil
 	}
-	// The cell POC's read views would hold on to the columns a migration
+	// The control plane's read views would hold on to the columns a migration
 	// changes; Migrate below makes them again.
 	if err := cell.BeforeMigrate(ctx); err != nil {
 		_ = pool.Close(ctx)
@@ -1673,8 +1671,8 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 		_ = pool.Close(ctx)
 		return nil, err
 	}
-	// The cell POC's own tables, in the database its cell configuration
-	// names (nothing outside a cell deployment).
+	// The control plane's cell tables, in the database its cell
+	// configuration names (nothing outside a control plane).
 	if err := cell.Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err

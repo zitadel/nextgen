@@ -103,3 +103,49 @@ func TestAStampedCellReadsItsOwnPlatformCopy(t *testing.T) {
 		t.Fatalf("platform copy = %q", got)
 	}
 }
+
+// TestPreviewCellsReadTheirBranchOnTheControlPlane: a preview cell reads the
+// control plane's database of its own branch, on the copy and the writer,
+// and nothing changes outside a preview.
+func TestPreviewCellsReadTheirBranchOnTheControlPlane(t *testing.T) {
+	prev := buildRef
+	buildRef = "feature/cells"
+	t.Cleanup(func() { buildRef = prev })
+	t.Setenv("NEXTGEN_CELL_PLATFORM_DSN", "postgres://cell_reader@copy.example:5432/postgres?sslmode=require")
+	t.Setenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN", "postgres://cell_reader@writer.example:5432/postgres?sslmode=require")
+
+	if err := previewPlatformDSNs("production"); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("NEXTGEN_CELL_PLATFORM_DSN"); got != "postgres://cell_reader@copy.example:5432/postgres?sslmode=require" {
+		t.Fatalf("production changed the copy: %s", got)
+	}
+
+	if err := previewPlatformDSNs("preview"); err != nil {
+		t.Fatal(err)
+	}
+	name, err := previewDatabaseName("feature/cells")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, host := range map[string]string{"NEXTGEN_CELL_PLATFORM_DSN": "copy.example", "NEXTGEN_CELL_PLATFORM_PRIMARY_DSN": "writer.example"} {
+		want := "postgres://cell_reader@" + host + ":5432/" + name + "?sslmode=require"
+		if got := os.Getenv(key); got != want {
+			t.Fatalf("%s = %s, want %s", key, got, want)
+		}
+	}
+}
+
+// TestNoPoolerServesDirectly: a database without a pooler (Aurora) serves
+// from the endpoint it migrates through once the deployment says so.
+func TestNoPoolerServesDirectly(t *testing.T) {
+	direct := "postgres://app@db.example:5432/postgres"
+	t.Setenv(poolerVar, "")
+	if err := checkServedThroughPooler(direct, direct); err == nil {
+		t.Fatal("served on the migrator's endpoint without saying there is no pooler")
+	}
+	t.Setenv(poolerVar, "none")
+	if err := checkServedThroughPooler(direct, direct); err != nil {
+		t.Fatal(err)
+	}
+}

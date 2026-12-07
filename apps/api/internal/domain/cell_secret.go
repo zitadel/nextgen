@@ -2,7 +2,7 @@ package domain
 
 import "strings"
 
-// CellSecretPrefix starts a project secret a cell issued (cell POC, Dec 2026):
+// CellSecretPrefix starts a project secret a cell issued:
 // zsk_<project>.<jwe>. The project id is plain text so whichever server
 // receives the secret finds the project's cell in its copy of the
 // placements, and so a cell that no longer holds the project can still say

@@ -16,8 +16,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// The global control plane mode (NEXTGEN_CELL_PLATFORM_LOCAL=on): the control
-// plane's database is replicated to every region (an Aurora Global Database:
+// The global control plane: the control plane's database is replicated to every region (an Aurora Global Database:
 // the writer next to the control plane, a read-only secondary next to each
 // cell), and a cell reads platform data from its region's copy instead of
 // asking the control plane. Platform data is the platform project's people,
@@ -53,7 +52,7 @@ import (
 // console out.
 //
 // The control plane's own writes stay where they are: a platform write that
-// enters a cell is relayed to the control plane, as before.
+// enters a cell is relayed to the control plane.
 
 const (
 	heartbeatEvery = time.Second
@@ -86,9 +85,9 @@ const (
 )
 
 // PlatformRouteCookie tells the edge that the console's project calls go to
-// a cell directly (vercel.json): the control plane sets it in the global
-// control plane mode and clears it otherwise. It says nothing about the
-// person; a cell authenticates the session cookie beside it.
+// a cell directly (vercel.json): a control plane with cells sets it. It says
+// nothing about the person; a cell authenticates the session cookie beside
+// it.
 const PlatformRouteCookie = "zitadel_cells"
 
 // heartbeatDDL is the control plane's heartbeat and platform epoch. The epoch
@@ -142,22 +141,22 @@ INSERT INTO zitadel_nextgen.cell_platform_epoch (id) VALUES (true) ON CONFLICT (
 // per control-plane table in cp_read_v1, so the control plane can change a
 // table (expand, then contract) while cells of the previous version read the
 // view. v1 covers every table, since a cell runs the control plane's own
-// read code; the cells' reader still reads the tables themselves. A cell's
-// own tables (cache, placement copy) are left out, and BeforeMigrate drops
-// the views before the server's migrations so they never block one.
+// read code; the cells' reader still reads the tables themselves.
+// BeforeMigrate drops the views before the server's migrations so they never
+// block one.
 const readViewsDDL = `CREATE SCHEMA IF NOT EXISTS cp_read_v1;
 DO $$
 DECLARE t text;
 BEGIN
 	FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'zitadel_nextgen'
-		AND tablename NOT IN ('cell_cache', 'cell_placements', 'cell_placements_epoch') LOOP
+		AND tablename NOT IN ('cell_cache', 'cell_placements', 'cell_placements_epoch', 'cell_directory_head') LOOP
 		EXECUTE format('DROP VIEW IF EXISTS cp_read_v1.%I', t);
 		EXECUTE format('CREATE VIEW cp_read_v1.%I AS SELECT * FROM zitadel_nextgen.%I', t, t);
 	END LOOP;
 END $$`
 
-// Platform is a cell's reader of the control plane's database in the global
-// control plane mode: its region's copy, and the primary for what the copy
+// Platform is a cell's reader of the control plane's database: its region's
+// copy, and the primary for what the copy
 // does not have or when it falls behind.
 type Platform struct {
 	cfg              Config
@@ -202,15 +201,17 @@ var (
 	platform     *Platform
 )
 
-// DefaultPlatform is the cell's platform reader in the global control plane
-// mode, nil otherwise.
+// DefaultPlatform is the cell's platform reader, nil on anything but a cell
+// with both of the control plane's databases named. A cell without them
+// cannot authenticate a platform person or find another cell's project: it
+// says so at start, and such requests fail.
 func DefaultPlatform() *Platform {
 	platformOnce.Do(func() {
 		cfg := Load()
-		if cfg.IsCell() && cfg.PlatformLocal && !cfg.ReadsPlatformLocally() {
-			slog.Error("cell: NEXTGEN_CELL_PLATFORM_LOCAL is on, but NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; asking the control plane instead")
+		if cfg.IsCell() && !cfg.ReadsPlatform() {
+			slog.Error("cell: NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; this cell cannot read platform data")
 		}
-		if cfg.ReadsPlatformLocally() {
+		if cfg.ReadsPlatform() {
 			platform = newPlatform(cfg)
 			slog.Info("cell: reading platform data from the local copy of the control plane's database", slog.String("cell", cfg.Self))
 		}
@@ -218,22 +219,20 @@ func DefaultPlatform() *Platform {
 	return platform
 }
 
-// LogPlatformMode says at start whether this server runs the global control
-// plane mode and with which databases (hosts only), so a deployment shows
-// whether the flag took.
+// LogPlatformMode says at start which of the control plane's databases this
+// server reads (hosts only), so a deployment shows whether its settings took.
 func LogPlatformMode() {
 	cfg := Load()
-	if !cfg.PlatformLocal {
+	if !cfg.IsCell() && !cfg.IsControlPlane() {
 		return
 	}
 	role := "control plane"
 	if cfg.IsCell() {
 		role = "cell " + cfg.Self
 	}
-	slog.Info("cell: global control plane mode",
+	slog.Info("cell: global control plane",
 		slog.String("role", role),
-		slog.Bool("platform_local", true),
-		slog.Bool("reads_locally", cfg.ReadsPlatformLocally()),
+		slog.Bool("reads_platform", cfg.ReadsPlatform()),
 		slog.String("replica_host", dsnHost(cfg.PlatformDSN)),
 		slog.String("primary_host", dsnHost(cfg.PlatformPrimaryDSN)),
 	)
@@ -260,7 +259,7 @@ func newPlatform(cfg Config) *Platform {
 }
 
 // OpenPlatformPool opens a pool on one of the control plane's databases for
-// the global control plane mode: few connections, each living
+// a cell: few connections, each living
 // platformConnLifetime, so a moved writer is found by name again.
 func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	cfg, err := PlatformPoolConfig(dsn, 2)
@@ -363,7 +362,7 @@ func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	return src
 }
 
-// The span attributes of the global control plane mode. They are not under
+// The span attributes of a cell's platform reads. They are not under
 // zitadel.cell: that is a string attribute itself, and Datadog drops a key
 // nested under one.
 const (
@@ -641,8 +640,8 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 	}
 	pl := Placement{ProjectID: projectID}
 	err = pool.QueryRow(ctx,
-		`SELECT cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).
-		Scan(&pl.Cell, &pl.Jurisdiction, &pl.EdgeCache, &pl.Seq)
+		`SELECT cell, jurisdiction, edge_cache FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).
+		Scan(&pl.Cell, &pl.Jurisdiction, &pl.EdgeCache)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Placement{}, false, nil
 	}
@@ -655,13 +654,12 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 	return pl, true, nil
 }
 
-// StartHeartbeat makes a control plane in the global control plane mode
-// write its heartbeat every second, until ctx ends. Cells compare the copy's
+// StartHeartbeat makes a control plane write its heartbeat every second, until ctx ends. Cells compare the copy's
 // heartbeat with the primary's to know how far behind their copy is.
 func StartHeartbeat(ctx context.Context) {
 	cfg := Load()
 	d := DefaultDirectory()
-	if !cfg.IsControlPlane() || !cfg.PlatformLocal || d == nil {
+	if !cfg.IsControlPlane() || d == nil {
 		return
 	}
 	go func() {
@@ -695,17 +693,12 @@ func (d *Directory) beat(ctx context.Context) error {
 	return err
 }
 
-// setPlatformRouteCookie keeps the edge's routing cookie in step with the
-// control plane's mode: set while the mode is on, cleared once it is off.
-func setPlatformRouteCookie(w http.ResponseWriter, r *http.Request, on bool) {
-	c, err := r.Cookie(PlatformRouteCookie)
-	has := err == nil && c.Value == "local"
-	switch {
-	case on && !has:
-		http.SetCookie(w, &http.Cookie{Name: PlatformRouteCookie, Value: "local", Path: "/", MaxAge: 3600,
-			Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
-	case !on && err == nil:
-		http.SetCookie(w, &http.Cookie{Name: PlatformRouteCookie, Value: "", Path: "/", MaxAge: -1,
-			Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+// setPlatformRouteCookie sets the edge's routing cookie on a control plane's
+// answer when the request did not carry it.
+func setPlatformRouteCookie(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(PlatformRouteCookie); err == nil && c.Value == "local" {
+		return
 	}
+	http.SetCookie(w, &http.Cookie{Name: PlatformRouteCookie, Value: "local", Path: "/", MaxAge: 3600,
+		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }

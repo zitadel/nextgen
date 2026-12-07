@@ -151,7 +151,7 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
 	// A cell-issued secret carries its cell and project in plain text before
-	// the JWE (cell POC); the JWE alone is the credential, and the project in
+	// the JWE; the JWE alone is the credential, and the project in
 	// front must be the one it names.
 	cellSecret, _ := SplitCellSecret(token)
 	token = cellSecret.JWE
