@@ -135,18 +135,28 @@ export function defineResource<P, T>(
 
     // Each read takes a number. Only the newest read may publish, so a slow read that started before a
     // later one cannot overwrite the newer answer when it resolves.
+    // A replaced read resolves with the newest read's answer, so every caller of `refresh()` gets the
+    // answer the store ends up holding.
     let latest = 0;
+    let newest: Promise<ZitadelResourceSnapshot<T>> = Promise.resolve(current);
 
-    const refresh = async (): Promise<ZitadelResourceSnapshot<T>> => {
+    const refresh = (): Promise<ZitadelResourceSnapshot<T>> => {
       const ticket = ++latest;
-      try {
-        const data = await read(params as P);
-        return ticket === latest ? publish({ status: "ready", data, error: null }) : current;
-      } catch (error) {
-        return ticket === latest
-          ? publish({ status: "error", data: signedOut(error) ? null : current.data, error })
-          : current;
-      }
+      const attempt = (async (): Promise<void> => {
+        try {
+          const data = await read(params as P);
+          if (ticket === latest) {
+            publish({ status: "ready", data, error: null });
+          }
+        } catch (error) {
+          if (ticket === latest) {
+            publish({ status: "error", data: signedOut(error) ? null : current.data, error });
+          }
+        }
+      })();
+      const answer = attempt.then(() => (ticket === latest ? current : newest));
+      newest = answer;
+      return answer;
     };
 
     onMount($state, () => {

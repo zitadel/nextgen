@@ -85,3 +85,29 @@ describe("defineResource failures", () => {
     expect(store.get().data).toBe("alice");
   });
 });
+
+describe("defineResource replaced reads", () => {
+  it("resolves a replaced refresh with the newest answer", async () => {
+    const pending: Array<(value: string) => void> = [];
+    const factory = defineResource(
+      () =>
+        new Promise<string>((resolve) => {
+          pending.push(resolve);
+        }),
+    );
+    const store = factory();
+    const older = store.refresh();
+    const newer = store.refresh();
+    const [resolveOlder, resolveNewer] = pending;
+    if (!resolveOlder || !resolveNewer) {
+      throw new Error("two reads were expected");
+    }
+    resolveOlder("older");
+    await new Promise<void>((settle) => {
+      setTimeout(settle, 0);
+    });
+    resolveNewer("newer");
+    await newer;
+    expect((await older).data).toBe("newer");
+  });
+});
