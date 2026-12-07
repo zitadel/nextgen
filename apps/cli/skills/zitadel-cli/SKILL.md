@@ -928,8 +928,8 @@ sign-out control wherever they want one, copying how the generated profile page
 signs out. Do not leave that for the developer to do.
 
 To show who is signed in on the app's own pages, use the framework's session
-hook that the `AGENTS.md` section setup writes names (`useSession`,
-`zitadelSession`, `createSession` or `injectSession`). The hook takes no
+hook that the `AGENTS.md` section setup writes names (`useSession` or
+`injectSession`). The hook takes no
 arguments: it reads the project `configureZitadel()` set up in the page, so
 that section also says where the scaffold calls it. Next.js, TanStack Start,
 SvelteKit and Qwik Router scaffolds call it only on their widget pages, and
