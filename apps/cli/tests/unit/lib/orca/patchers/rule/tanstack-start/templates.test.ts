@@ -58,4 +58,10 @@ describe("TanStack Start templates", () => {
       expect(FLOOR_EXPORTS).toContain(name);
     }
   });
+
+  it("sends a signed-out profile visit to login with the requested path in next", () => {
+    expect(profileRouteTemplate()).toMatch(
+      /beforeLoad: async \(\{ location \}\) => \{\s+const auth = await fetchAuth\(\);\s+if \(!auth\.isAuthenticated\) \{\s+throw redirect\(\{ to: "\/login", search: \{ next: location\.publicHref \} \}\);/,
+    );
+  });
 });
