@@ -66,7 +66,7 @@ var client = &http.Client{Timeout: 25 * time.Second} //egress:allow operator-con
 // gets next as it is.
 func Wrap(next http.Handler) http.Handler {
 	cfg := Load()
-	region := os.Getenv("VERCEL_REGION")
+	region := servingRegion()
 	switch {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
@@ -250,7 +250,7 @@ func ForwardPersons(next http.Handler) http.Handler {
 	if !cfg.IsControlPlane() {
 		return next
 	}
-	return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: os.Getenv("VERCEL_REGION")}
+	return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: servingRegion()}
 }
 
 type controlPlane struct {
@@ -660,7 +660,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		}
 		body = bytes.NewReader(b)
 	}
-	target := cfg.Base + "/" + cellID + r.URL.EscapedPath()
+	target := cfg.CellBase(cellID) + r.URL.EscapedPath()
 	if r.URL.RawQuery != "" {
 		target += "?" + r.URL.RawQuery
 	}
@@ -807,7 +807,7 @@ func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, err
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Base+"/"+cellID+apiPrefix+"/projects", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", bytes.NewReader(payload))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -927,4 +927,14 @@ func hasSessionCookie(r *http.Request) bool {
 		}
 	}
 	return false
+}
+
+// servingRegion names where this server runs, for the region header and
+// spans: NEXTGEN_REGION where the platform says nothing (Cloud Run), else
+// Vercel's VERCEL_REGION.
+func servingRegion() string {
+	if r := strings.TrimSpace(os.Getenv("NEXTGEN_REGION")); r != "" {
+		return r
+	}
+	return os.Getenv("VERCEL_REGION")
 }

@@ -120,10 +120,10 @@ func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	if cfg.Base == "" {
+	if cfg.ControlPlaneBase() == "" {
 		return 0, nil, fmt.Errorf("cell: no control plane base to ask about the claim")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Base+ClaimPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ControlPlaneBase()+ClaimPath, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}

@@ -292,7 +292,7 @@ func (p *Placements) fetch(ctx context.Context, since int64) ([]Placement, strin
 	if err != nil {
 		return nil, "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s%s?since=%d", p.cfg.Base, FeedPath, since), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s%s?since=%d", p.cfg.ControlPlaneBase(), FeedPath, since), nil)
 	if err != nil {
 		return nil, "", err
 	}

@@ -382,7 +382,7 @@ var (
 func DefaultRemote() *Remote {
 	remoteOnce.Do(func() {
 		cfg := Load()
-		if cfg.IsCell() && cfg.Base != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
+		if cfg.IsCell() && cfg.ControlPlaneBase() != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
 			remote = &Remote{cfg: cfg, http: client, shared: DefaultStore(), cache: map[string]cachedCheck{}}
 		}
 	})
@@ -590,7 +590,7 @@ func (rm *Remote) call(ctx context.Context, body []byte) (CheckAnswer, error) {
 	if err != nil {
 		return CheckAnswer{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rm.cfg.Base+AuthzCheckPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rm.cfg.ControlPlaneBase()+AuthzCheckPath, bytes.NewReader(body))
 	if err != nil {
 		return CheckAnswer{}, err
 	}

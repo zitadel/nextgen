@@ -70,13 +70,36 @@ const hopTTL = 30 * time.Second
 
 // Config is the environment's cell configuration.
 type Config struct {
-	Self      string
-	Cells     []string
-	Secret    []byte
-	HopKey    []byte
-	Bypass    string
-	Base      string
+	Self   string
+	Cells  []string
+	Secret []byte
+	HopKey []byte
+	Bypass string
+	Base   string
+	// Bases addresses a server directly, by cell id ("cp" for the control
+	// plane): NEXTGEN_CELL_BASES="cp=https://...,eu1=https://...". A server
+	// without an entry is Base + "/" + id, which an edge's path routing
+	// (vercel.json, a load balancer's URL map) sends on to it.
+	Bases     map[string]string
 	Directory string
+}
+
+// CellBase is where a request for the cell (or ControlPlanePath) goes.
+func (c Config) CellBase(id string) string {
+	if b := c.Bases[id]; b != "" {
+		return b
+	}
+	return c.Base + "/" + id
+}
+
+// ControlPlaneBase is where a cell asks the control plane (Check, claims,
+// the placement feed): its direct base when one is set, else Base, whose
+// edge routes those well-known paths to the control plane.
+func (c Config) ControlPlaneBase() string {
+	if b := c.Bases[ControlPlanePath]; b != "" {
+		return b
+	}
+	return c.Base
 }
 
 var (
@@ -94,6 +117,15 @@ func Load() Config {
 			Bypass:    strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BYPASS")),
 			Base:      strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BASE")), "/"),
 			Directory: os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		}
+		for entry := range strings.SplitSeq(os.Getenv("NEXTGEN_CELL_BASES"), ",") {
+			id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")
+			if id, base = strings.TrimSpace(id), strings.TrimRight(strings.TrimSpace(base), "/"); ok && id != "" && base != "" {
+				if loaded.Bases == nil {
+					loaded.Bases = map[string]string{}
+				}
+				loaded.Bases[id] = base
+			}
 		}
 		for c := range strings.SplitSeq(os.Getenv("NEXTGEN_CELLS"), ",") {
 			if c = strings.TrimSpace(c); c != "" {
