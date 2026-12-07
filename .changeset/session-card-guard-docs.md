@@ -5,4 +5,4 @@
 "@zitadel/sdk-tanstack-start": patch
 ---
 
-The READMEs of the TanStack Start, SvelteKit, SolidStart and Qwik Router SDKs no longer say that the `ZitadelSession` card sends a signed-out visitor to its `postSignOutUrl` on client-side navigation. The card shows no one signed in and stays on the page; it goes to `postSignOutUrl` only after its sign-out button is pressed, so guard a route as each README shows. The Qwik Router README also explains that Qwik Router answers `/login` with a redirect to `/login/`, and how to skip it.
+The TanStack Start, SvelteKit, SolidStart and Qwik Router READMEs no longer say that the `ZitadelSession` card redirects a signed-out visitor on client-side navigation, which it does not.
