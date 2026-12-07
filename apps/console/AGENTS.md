@@ -10,7 +10,8 @@ one, update the ADR in the same change.
   router factory, `basepath` from the Vite `base`.
 - [0002 API access](docs/adrs/0002-console-api-access.md): the console holds
   no script-readable credential. Call the API same-origin through
-  `configureZitadel()` / `getApi()`, never a bespoke client. The base is
+  `configureZitadel()` and the project's client (`src/api/zitadel.ts`),
+  never a bespoke one. The base is
   empty everywhere: the client calls `/api/v1` (root ADR 077), and the dev
   proxy forwards it unchanged.
 - [0003 Authentication](docs/adrs/0003-console-authentication.md): `/login`
@@ -18,9 +19,9 @@ one, update the ADR in the same change.
   guard and the shell. The session cookie is the operator's credential for the
   management calls too: what a person can do is what their grants allow.
 - [0004 Deployment modes](docs/adrs/0004-console-deployment-modes.md):
-  - Keep the fallback to the pinned or first-created project
-    (`platform.project_id`) until the seed transport ships, or self-hosters
-    are stranded.
+  - Keep the fallback to the first-created project until the seed transport
+    ships, or self-hosters are stranded. `platform.project_id` names only the
+    reserved platform project.
   - Render portal surfaces from effective permissions, never from
     membership, build-time flags or a console-only feature list.
   - An unreadable runtime document is an error, not a mode: keep it apart
@@ -29,7 +30,7 @@ one, update the ADR in the same change.
 - [0007 Code layout](docs/adrs/0007-console-code-layout.md): the layers, what a
   feature folder holds, what stays in a route file, and where assets go.
 - [0006 Cloud add-on](docs/adrs/0006-cloud-addon.md): put what only the hosted
-  cloud needs (its analytics, sign-up, billing, support) in its add-on,
+  cloud needs (Vercel's insights, sign-up, billing, support) in its add-on,
   [`apps/cloud-console`](../cloud-console/AGENTS.md), never behind a build flag
   here. The console reaches it only through `src/addon/contract.ts`; a
   component an add-on screen needs is exported from `src/addon/ui.ts`.
@@ -63,6 +64,8 @@ between files are the sign the component is missing.
   and reads the selected project (`?project=`) through
   `src/features/projects/project-scope.ts`: `projectScopeDeps` +
   `requireProjectScope` in loaders, `useRequiredProjectScope` in components.
+- A screen's route declares `staticData.view` (`list`, `details` or `none`),
+  which its page views carry; `src/analytics/page-views.spec.ts` fails without.
 - Never scope a management call with `getConsoleProjectId()`: that is the
   project the console signs into, not the one being managed.
 - A project's sidebar lists its screens; opened without a selection, a screen
@@ -116,6 +119,10 @@ between files are the sign the component is missing.
 
 - Send a custom event only through `src/addon/analytics.ts`, and list it in
   [`docs/product-analytics-events.yaml`](../../docs/product-analytics-events.yaml) in the same change.
+- Never add tracking code to a screen: `src/analytics` reports every page from
+  the router ([ADR 0008](docs/adrs/0008-console-product-analytics.md)).
+- Send to Mixpanel only through `sendEvent` (`src/analytics/send.ts`); keep
+  everything Mixpanel-specific in `mixpanel.ts` beside it, which only it imports.
 
 ## Code layout
 

@@ -47,6 +47,7 @@ import { Previewable } from "@/cli/core/previewable";
 import { Destructive } from "@/cli/core/destructive";
 import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
+import { Telemetered } from "@/cli/telemetry/telemetered";
 
 const LOCAL_RUNTIME_CHECK_NAMES = new Set([
   "server-binary",
@@ -313,7 +314,10 @@ export type WarningFix = { check: string; action: string; command: SuggestedComm
  * command for one check is also a `fix`, which the report shows under that
  * check's row instead of among the next steps.
  *
- * The claim check classifies the window (details.claimable); absent or
+ * A claim the server confirmed but `.zitadel/secret` does not record
+ * (details.recorded is false) is repaired by `--fix`, which writes it down, so
+ * it suggests that rather than the claim command. Otherwise the claim check
+ * classifies the window (details.claimable); absent or
  * malformed details mean "not closed". Once it looks
  * closed the advisory switches to reconciliation wording, but the claim
  * command stays suggested either way: the local record can be stale (claimed
@@ -367,7 +371,17 @@ export function advisoryForWarnings(
   const claimWarning = warnings.find((check) => {
     return check.name === "claim";
   });
-  if (claimWarning) {
+  const claimUnrecorded =
+    typeof claimWarning?.details === "object" &&
+    claimWarning.details !== null &&
+    (claimWarning.details as { recorded?: unknown }).recorded === false;
+  if (claimUnrecorded) {
+    fix(
+      "claim",
+      "Record the owning team the server confirmed in .zitadel/secret, so status and doctor know it offline.",
+      again.repair,
+    );
+  } else if (claimWarning) {
     if (local === undefined) {
       nextActions.push(
         `Claim this project with ${suggest({ id: "claim" })} once .env.development.local sets ZITADEL_PROJECT_ID and ZITADEL_PROJECT_SECRET to the project in .zitadel/secret; until then claim would resolve a different project.`,
@@ -566,12 +580,15 @@ async function runEnvironmentChecks(input: {
 /**
  * `zitadel doctor` — verify local runtime and project state.
  */
-export default class Doctor extends Destructive(
-  LocalServerCommand(Previewable(ServerCommand(BaseCommand))),
-  "With --fix, make repairs that replace an origin without the confirmation prompt. Required when non-interactive.",
+export default class Doctor extends Telemetered(
+  Destructive(
+    LocalServerCommand(Previewable(ServerCommand(BaseCommand))),
+    "With --fix, make repairs that replace an origin without the confirmation prompt. Required when non-interactive.",
+  ),
 ) {
   static override description = "Verify local runtime and project state.";
   static override group = CommandGroups.gettingStarted;
+  static override readonly headline = "failed_checks";
   static override groupOrder = 3;
 
   static override examples = ["<%= config.bin %> doctor", "<%= config.bin %> doctor --fix"];
@@ -897,7 +914,7 @@ export default class Doctor extends Destructive(
       ...(warningAdvice?.nextActions ?? []),
       ...(serving ? [new Guidance(this.suggest).serverLog()] : []),
     ];
-    this.recordTelemetry({
+    this.annotate({
       runtime: runtimeBackend,
       checks_total: checks.length,
       checks_failed: failed.length,

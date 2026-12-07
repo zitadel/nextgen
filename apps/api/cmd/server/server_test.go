@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,8 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
@@ -38,6 +41,24 @@ func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
 	require.True(t, ok)
 
 	assert.Equal(t, "postgresql://postgres@localhost:5432/nextgen?sslmode=disable", postgresConfig)
+}
+
+// A deployment configured for Spanner only through the environment fails at
+// startup, as one configured in the file does, rather than falling back to
+// the local SQLite default.
+func TestLoadConfigRejectsRetiredSpannerEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_DATABASE_SPANNER", "projects/p/instances/i/databases/d")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	require.Contains(t, cfg.Database.Raw, "spanner")
+
+	_, err = buildDatabaseDialect(cfg)
+	require.ErrorIs(t, err, database.ErrUnsupportedDialect("spanner"))
 }
 
 func TestConsoleBaseURL(t *testing.T) {
@@ -197,6 +218,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "")
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
@@ -205,9 +227,11 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	assert.Equal(t, time.Minute, cfg.Server.IdleTimeout)
 	assert.Equal(t, time.Minute, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Zero(t, cfg.Events.Request.FlushWait, "a request does not wait for its event")
+	assert.Zero(t, cfg.Instrumentation.IdleFlush, "no request starts an export")
 
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "0")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "2s")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s")
 	cfg, err = loadConfig(configPath)
 	require.NoError(t, err)
 	assert.Zero(t, cfg.Server.IdleTimeout)
@@ -215,6 +239,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	// timeout never closes an idle connection.
 	assert.Negative(t, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Equal(t, 2*time.Second, cfg.Events.Request.FlushWait)
+	assert.Equal(t, time.Second, cfg.Instrumentation.IdleFlush)
 }
 
 // TestLoadConfigErrorDefaults pins the error capture defaults of ADR 030
@@ -307,6 +332,32 @@ func TestLoadConfigAcceptsStreamsFromEnv(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []zlog.Stream{zlog.StreamRequest, zlog.StreamService}, cfg.Instrumentation.Log.Streams)
+}
+
+// The cloud launcher names the instruments to drop in one comma-separated
+// variable; it must reach the config as a list, not one name with commas.
+func TestLoadConfigReadsMetricDropFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", "db.client.operation.duration,ogen.server.duration")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"db.client.operation.duration", "ogen.server.duration"}, cfg.Instrumentation.Metric.Drop)
+}
+
+func TestLoadConfigReadsServiceVersionFromEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", "0123456789ab")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, "0123456789ab", cfg.Instrumentation.ServiceVersion)
 }
 
 func TestLoadConfigReadsPlatformOperatorsFromEnv(t *testing.T) {
@@ -421,6 +472,221 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 	})
 }
 
+// oauth.client_documents is on unless the environment or the file turns it
+// off: with the authorization server on, the platform project's issuer
+// admits a client that presents its metadata document (ADR 082 §9).
+// hostList is n distinct hosts, separated by commas.
+func hostList(n int) string {
+	hosts := make([]string, n)
+	for i := range hosts {
+		hosts[i] = "host-" + strconv.Itoa(i) + ".example"
+	}
+	return strings.Join(hosts, ",")
+}
+
+func TestLoadConfigOAuthClientDocuments(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.ClientDocuments)
+		assert.False(t, cfg.OAuth.Enabled, "which admits nobody while the authorization server is off")
+	})
+
+	t.Run("is turned off from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENTS", "false")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.False(t, cfg.OAuth.ClientDocuments)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n  client_documents: false\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.Enabled)
+		assert.False(t, cfg.OAuth.ClientDocuments)
+	})
+
+	t.Run("names no host by default", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	t.Run("names the admitted hosts from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", "claude.ai,chatgpt.com")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "chatgpt.com"}, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	// The start makes a policy of the hosts, so what the policy refuses is
+	// refused when the configuration loads, by the setting's name.
+	for name, hosts := range map[string]string{
+		"a URL":            "https://claude.ai",
+		"upper case":       "Claude.ai",
+		"a pattern":        "*.claude.ai",
+		"a host twice":     "claude.ai,claude.ai",
+		"a host too long":  strings.Repeat("a", 65),
+		"a path":           "claude.ai/oauth",
+		"a space":          "claude.ai chatgpt.com",
+		"sixty-five hosts": hostList(65),
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+			t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", hosts)
+			_, err := loadConfig(emptyConfig(t))
+			require.ErrorContains(t, err, "oauth.client_document_hosts")
+		})
+	}
+
+	t.Run("takes as many hosts as the policy does", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", hostList(64))
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Len(t, cfg.OAuth.ClientDocumentHosts, 64)
+	})
+
+	t.Run("names the admitted hosts from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n  client_document_hosts:\n    - claude.ai\n    - vscode.dev\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "vscode.dev"}, cfg.OAuth.ClientDocumentHosts)
+	})
+}
+
+// The MCP endpoint is on unless the environment or the file says otherwise
+// (ADR 092). What a caller is shown follows its credential, not a setting.
+func TestLoadConfigMCP(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
+	})
+
+	t.Run("is turned off from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_MCP_ENABLED", "false")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("mcp:\n  enabled: false\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+}
+
+func TestLoadConfigPolicyDecisions(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to denials", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, service.PolicyDecisionsDeny, cfg.Events.Policy.Decisions)
+		require.NoError(t, cfg.Validate())
+	})
+
+	t.Run("is set from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_EVENTS_POLICY_DECISIONS", "all")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, service.PolicyDecisionsAll, cfg.Events.Policy.Decisions)
+	})
+
+	t.Run("refuses a value that names no selection", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_EVENTS_POLICY_DECISIONS", "denied")
+		cfg, err := loadConfig(emptyConfig(t))
+		if err == nil {
+			err = cfg.Validate()
+		}
+		require.ErrorContains(t, err, "events.policy.decisions")
+	})
+}
+
+// oauth.jwks_max_age is ADR 039's default propagation window unless the
+// environment or the file sets it, and a negative one fails the start.
+func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to five minutes", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, 5*time.Minute, cfg.OAuth.JWKSMaxAge)
+	})
+
+	t.Run("is set from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_JWKS_MAX_AGE", "90s")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, 90*time.Second, cfg.OAuth.JWKSMaxAge)
+	})
+
+	t.Run("is set from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  jwks_max_age: 1h\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, time.Hour, cfg.OAuth.JWKSMaxAge)
+	})
+}
+
+func TestOAuthConfigValidate(t *testing.T) {
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: 0}.Validate(), "zero: verifiers revalidate every time")
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: time.Minute}.Validate())
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: time.Second}.Validate())
+	for _, maxAge := range []time.Duration{-time.Second, 300, 999 * time.Millisecond} {
+		err := OAuthConfig{JWKSMaxAge: maxAge}.Validate()
+		require.Error(t, err, "%s", maxAge)
+		assert.Contains(t, err.Error(), "oauth.jwks_max_age")
+	}
+}
+
 // The hashing bound is on by default and every field is left at zero, which
 // the limiter resolves itself: one hash per CPU, a budget from the process's
 // memory limit, a second's wait before a refusal.
@@ -447,4 +713,53 @@ func TestLoadConfigHashConcurrencyOverrides(t *testing.T) {
 	assert.Equal(t, 3, cfg.PasswordHasher.Concurrency.MaxOperations)
 	assert.Equal(t, int64(1<<20), cfg.PasswordHasher.Concurrency.MemoryBudget)
 	assert.Equal(t, 250*time.Millisecond, cfg.PasswordHasher.Concurrency.MaxWait)
+}
+
+// oauth.first_party_clients names the clients the platform project's issuer
+// asks no consent (ADR 094 §8). Empty by default, so that issuer asks every
+// client until the deployment names its own.
+func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to none", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.FirstPartyClients)
+	})
+
+	t.Run("names clients from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS", "console,cli")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"console", "cli"}, cfg.OAuth.FirstPartyClients)
+	})
+
+	t.Run("names clients from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  first_party_clients:\n    - console\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"console"}, cfg.OAuth.FirstPartyClients)
+	})
+
+	for name, clients := range map[string]string{
+		"a client with a metadata document": "https://client.example/oauth/client.json",
+		"a client named twice":              "console,console",
+		"an empty entry":                    "console,",
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+			t.Setenv("NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS", clients)
+			_, err := loadConfig(emptyConfig(t))
+			require.ErrorContains(t, err, "oauth.first_party_clients")
+		})
+	}
 }

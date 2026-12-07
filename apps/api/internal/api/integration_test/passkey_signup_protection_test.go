@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -10,6 +10,7 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	api "go.zitadel.com/zitadel/v5/api"
 )
@@ -63,10 +64,10 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	require.Equal(t, "register", start.Response.Step.Name)
 	require.NotContains(t, start.Response.Step.Gates, "signup_pow", "asking for the ceremony creates nobody")
 
-	issued, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, start.SetCookie)), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-signup@example.com"`)}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: mustExtractZflow(t, start.SetCookie), Origin: api.NewOptURI(*origin)})
+	}, api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 	ceremony := issued.(*api.FlowResponseHeaders)
@@ -93,9 +94,10 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(attestation),
 		}),
 	}
-	params := api.SubmitFlowStepParams{FlowID: flowID, Zflow: cookie}
+	params := api.SubmitFlowStepParams{FlowID: flowID}
+	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
 
-	missing, err := client.SubmitFlowStep(t.Context(), req, params)
+	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepErrorResponseStatusCode{}, missing, helpers.MustMarshal(t, missing))
 	require.Equal(t, 403, missing.(*api.SubmitFlowStepErrorResponseStatusCode).StatusCode)
@@ -107,13 +109,29 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	// through once it carries a proof of the puzzle the ceremony step serves.
 	req.GateProofs = currentSignupProofs(t, client, flowID, cookie)
 	require.True(t, req.GateProofs.IsSet(), "a GET of the ceremony step prepares the puzzle")
-	done, err := client.SubmitFlowStep(t.Context(), req, params)
+	done, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 	require.True(t, done.(*api.FlowResponseHeaders).Response.Step.Complete.Set, helpers.MustMarshal(t, done))
 	user, err := users.GetByID(t.Context(), project.ID, attestOpts.UserID)
 	require.NoError(t, err)
 	require.Equal(t, attestOpts.UserID, user.ID)
+
+	// The email is taken now: a second sign-up is refused before a ceremony
+	// reaches the browser, so no passkey is saved for a user never created.
+	restarted, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowResponseHeaders{}, restarted, helpers.MustMarshal(t, restarted))
+	restart := restarted.(*api.FlowResponseHeaders)
+	taken, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, restart.SetCookie)), &api.FlowSubmitRequest{
+		Action: "passkey_register",
+		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-signup@example.com"`)}),
+	}, api.SubmitFlowStepParams{FlowID: restart.Response.ID, Origin: api.NewOptURI(*origin)})
+	require.NoError(t, err)
+	refused := badRequestStep(t, taken).Step
+	require.Equal(t, "register", refused.Name)
+	require.Equal(t, flowengine.StepErrorUserAlreadyExists, refused.Error.Value)
+	require.False(t, refused.Challenge.Set, "a taken email issues no ceremony")
 }
 
 // A person who asks for the passkey and then cancels the browser's prompt
@@ -153,8 +171,8 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 	flowID := start.Response.ID
 	email := api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-fallback@example.com"`)}
 
-	issued, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{Action: "passkey_register", Fields: api.NewOptFlowSubmitRequestFields(email)},
-		api.SubmitFlowStepParams{FlowID: flowID, Zflow: mustExtractZflow(t, start.SetCookie), Origin: api.NewOptURI(*origin)})
+	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, start.SetCookie)), &api.FlowSubmitRequest{Action: "passkey_register", Fields: api.NewOptFlowSubmitRequestFields(email)},
+		api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 	ceremony := issued.(*api.FlowResponseHeaders)
@@ -163,8 +181,8 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 
 	proofs := currentSignupProofs(t, client, flowID, cookie)
 	require.True(t, proofs.IsSet(), "the ceremony step serves the puzzle")
-	fallback, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(email), GateProofs: proofs},
-		api.SubmitFlowStepParams{FlowID: flowID, Zflow: cookie})
+	fallback, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), cookie), &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(email), GateProofs: proofs},
+		api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, fallback, helpers.MustMarshal(t, fallback))
 	password := fallback.(*api.FlowResponseHeaders)
@@ -172,11 +190,11 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 	require.False(t, password.Response.Step.Challenge.Set, "the abandoned ceremony is dropped")
 
 	// Nothing spent the proof, so the flow's puzzle is still the one solved.
-	done, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	done, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, password.SetCookie)), &api.FlowSubmitRequest{
 		Action:     "submit",
 		Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
 		GateProofs: proofs,
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: mustExtractZflow(t, password.SetCookie)})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 	require.True(t, done.(*api.FlowResponseHeaders).Response.Step.Complete.Set, helpers.MustMarshal(t, done))

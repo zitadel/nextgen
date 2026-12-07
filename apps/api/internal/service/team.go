@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -287,6 +288,176 @@ func (s *TeamService) Update(ctx context.Context, input UpdateTeamInput) (_ *dom
 	return team, nil
 }
 
+type AddTeamMemberInput struct {
+	ProjectID string
+	TeamID    string
+	UserID    string
+}
+
+// AddMember makes an active user of the team's project an active member of
+// the active team. A membership that is already active is returned as it is,
+// with no event. A membership that is not active is made active again and
+// keeps its created_at.
+func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (_ *domain.TeamMembership, err error) {
+	ctx, end := startSpan(ctx, "TeamService.AddMember")
+	defer end(&err)
+
+	var membership *domain.TeamMembership
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		_, err := stmts.GetTeam(ctx, database.And(
+			database.Equal(database.Col(domain.TeamFieldProjectID), input.ProjectID),
+			database.Equal(database.Col(domain.TeamFieldID), input.TeamID),
+			database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
+		))
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrTeamNotFound()
+			}
+			return err
+		}
+		user, err := stmts.GetUser(ctx, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
+			database.Equal(database.Col(domain.UserFieldID), input.UserID),
+		), UserQueryOptions{})
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
+			}
+			return err
+		}
+		if user.Metadata.Status != domain.UserStatusActive {
+			return domain.ErrTeamUserNotActive()
+		}
+
+		membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID)
+		switch {
+		case err == nil && membership.Status == domain.MembershipStatusActive:
+			return nil
+		case err == nil:
+			if err := stmts.UpdateTeamMembershipStatus(ctx, input.ProjectID, input.TeamID, input.UserID, domain.MembershipStatusActive); err != nil {
+				// The user was deleted since the read, with their memberships.
+				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+					return domain.ErrUserNotFound()
+				}
+				return err
+			}
+			if membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID); err != nil {
+				return err
+			}
+		default:
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+				return err
+			}
+			membership = &domain.TeamMembership{
+				ProjectID: input.ProjectID,
+				TeamID:    input.TeamID,
+				UserID:    input.UserID,
+				Status:    domain.MembershipStatusActive,
+			}
+			if err := stmts.CreateTeamMembership(ctx, membership); err != nil {
+				return err
+			}
+		}
+		return emitMembershipUpdated(ctx, stmts, input.ProjectID, input.TeamID, input.UserID, membership.Status)
+	})
+	if _, ok := errors.AsType[*database.UniqueError](err); ok {
+		// A second request inserted the same membership first: it wrote the
+		// event, this one changed nothing.
+		membership, err = s.v2Pool.Statements().GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID)
+	}
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to add team member")
+	}
+	return membership, nil
+}
+
+// RemoveMember sets the user's membership of the team to removed and revokes
+// the user's assignments limited to that team. A missing or already removed
+// membership is success with no event. The last active member of a team that
+// owns a project is refused with proj.last_owner.
+func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userID string) (err error) {
+	ctx, end := startSpan(ctx, "TeamService.RemoveMember")
+	defer end(&err)
+
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		exists, err := stmts.UserExists(ctx, projectID, userID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return domain.ErrUserNotFound()
+		}
+		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
+		}
+		if membership.Status == domain.MembershipStatusRemoved {
+			return nil
+		}
+		// After the read and before any write. After the read, so the check
+		// counts the membership this removal is about: run earlier, it could
+		// miss a member added in between and let another removal take the
+		// team's last other owner. Before any write, because the check locks
+		// the projects the team owns: a concurrent removal from the same team
+		// waits there, and a write before that lock could deadlock against a
+		// user deletion.
+		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+			return err
+		}
+		if err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
+			// The user was deleted since the read, with their memberships.
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
+			}
+			return err
+		}
+		held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+		if err != nil {
+			return err
+		}
+		for _, asgn := range held {
+			if asgn.ScopeKind != domain.AuthzScopeKindTeam || asgn.ScopeTeamID == nil || *asgn.ScopeTeamID != teamID {
+				continue
+			}
+			if err := revokeManagedGrant(ctx, stmts, projectID, asgn); err != nil {
+				return err
+			}
+		}
+		return emitMembershipUpdated(ctx, stmts, projectID, teamID, userID, domain.MembershipStatusRemoved)
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
+		}
+		return domain.ErrInternal(err).WithMessage("failed to remove team member")
+	}
+	return nil
+}
+
+func emitMembershipUpdated(ctx context.Context, stmts AllStatements, projectID, teamID, userID string, status domain.MembershipStatus) error {
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeTeamMembershipUpdated,
+		Category:   domain.EventCategoryAdmin,
+		ProjectID:  projectID,
+		EntityType: "team",
+		EntityID:   teamID,
+		UserID:     userID,
+		Payload: domain.TeamMembershipUpdatedPayload{
+			UserID: userID,
+			TeamID: teamID,
+			Status: status.String(),
+		},
+	})
+}
+
 // Delete deactivates the team and cascades to its memberships and the users
 // whose lifecycle it owns (ADR 024). The team is tombstoned, not erased, so it
 // stays readable through [TeamService.Get] with status deactivated.
@@ -298,6 +469,10 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 	defer end(&err)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		owningTeams, err := owningTeamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
+		if err != nil {
+			return err
+		}
 		changed, err := tx.Statements().DeactivateTeam(ctx, projectID, teamID)
 		if err != nil {
 			return err
@@ -311,6 +486,9 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		}
 		if ownsAProject {
 			return domain.ErrTeamOwnsProject()
+		}
+		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
+			return err
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,
@@ -327,4 +505,98 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		return domain.ErrInternal(err).WithMessage("failed to delete team")
 	}
 	return nil
+}
+
+// lifecycleUsersPage is how many of the users a team's deactivation cascades
+// to one statement reads.
+const lifecycleUsersPage = 100
+
+// owningTeamsOfLifecycleUsers lists, before a team's deactivation cascades to
+// the users whose lifecycle it owns (ADR 024), the other teams of projectID
+// that own a project and have one of those users as an active member.
+func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
+	teams := map[string]bool{}
+	var cursor []byte
+	// A check of the server's own, not a list the caller reads.
+	listCtx := WithAuthzListUnrestricted(ctx)
+	for {
+		page, err := stmts.ListUsers(listCtx, &database.ListOptions[domain.UserField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+				database.Equal(database.Col(domain.UserFieldLifecycleOwnerTeamID), teamID),
+				database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+			),
+			Pagination: database.Page[domain.UserField]{
+				Limit: lifecycleUsersPage,
+				OrderBy: database.OrderBy[domain.UserField]{
+					Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
+					Direction: database.OrderAsc,
+				},
+				Cursor: cursor,
+			},
+		}, UserQueryOptions{})
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's users")
+		}
+		for _, user := range page.Items {
+			edges, err := stmts.ListAuthzMembershipEdgesByMember(ctx, projectID, domain.AuthzMemberTypeUser, user.ID)
+			if err != nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to list the user's teams")
+			}
+			for _, edge := range edges {
+				if edge.SetType == domain.AuthzSetTypeTeam && edge.SetID != teamID {
+					teams[edge.SetID] = true
+				}
+			}
+		}
+		if len(page.NextCursor) == 0 {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	var owning []string
+	for team := range teams {
+		owns, err := stmts.HasActiveOwningTeamGrant(ctx, team)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		if owns {
+			owning = append(owning, team)
+		}
+	}
+	slices.Sort(owning)
+	return owning, nil
+}
+
+// ensureOwningTeamsKeepAMember refuses, after a team's deactivation cascaded,
+// leaving any of owningTeams without an active member: deactivating a team is
+// administration, not an identity-level security action, so it may no more
+// end a project's last owner than removing them may (ADR 054 §8 and its
+// amendment, #1231). The transaction then changes nothing.
+func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, projectID string, owningTeams []string) error {
+	var losing []string
+	for _, team := range owningTeams {
+		active, err := stmts.HasActiveTeamMember(ctx, projectID, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		if active {
+			continue
+		}
+		grants, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeTeam, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		for _, grant := range grants {
+			if grant.ObjectType == "project" && grant.Relation == "team" {
+				losing = append(losing, grant.ProjectID)
+			}
+		}
+	}
+	if len(losing) == 0 {
+		return nil
+	}
+	slices.Sort(losing)
+	losing = slices.Compact(losing)
+	return domain.ErrProjectLastOwner(losing).WithMessage(projectLastOwnerMessage(losing))
 }

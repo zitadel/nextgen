@@ -76,6 +76,7 @@ GET /events/{event_id}?project_id=…   # project scope required (see below)
 | `session_id` | string | Session correlation |
 | `flow_id` | string | Login flow correlation |
 | `request_id` | string | HTTP request correlation |
+| `correlation_id` | string | The chain of requests one piece of work took ([ADR 048, amendment of 2026-11-26](048-wide-events-internal-audit-primitive.md#amendment-2026-11-26-a-correlation-id-that-requests-inherit)) |
 | `fingerprint` | string | Device correlation |
 | `entity_type` | string | Resource type affected |
 | `entity_id` | string | Resource ID affected |
@@ -530,8 +531,8 @@ project's are.
 - `GET /events` and `GET /events/{event_id}` read them, and the shipper exports
   them: one gate for reads and export, as §4 says.
 - The platform project is the one the server already names for claims and
-  grants: `platform.project_id`, or the built-in project under
-  `platform.bootstrap_project`. Without one, every project waits for its
+  grants: the built-in project under `platform.bootstrap_project`, or named
+  by `platform.project_id`. Without one, every project waits for its
   claim, as before.
 - Unclaimed customer projects stay hidden, except from platform operators
   ([next amendment](#amendment-2026-11-10-platform-operators-see-every-project)).

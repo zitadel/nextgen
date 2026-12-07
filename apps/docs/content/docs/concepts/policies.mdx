@@ -15,6 +15,13 @@ at most one policy per operation. `zitadel setup` writes two:
 A policy is a file in your repository, `.zitadel/policies/<operation>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
 
+A third operation has a policy that `setup` does not write: `auth.client.admit`
+names the hosts whose OAuth clients an authorization server admits without
+registration, by their client ID metadata document. No project's own issuer
+admits such clients yet, so the file changes nothing in your project. On a
+server you run yourself, its setting `oauth.client_document_hosts` writes this
+policy for the server's own API and MCP endpoint.
+
 ## Defaults
 
 Every setting of a policy is optional, and a setting left out is off. What

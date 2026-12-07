@@ -20,6 +20,7 @@ const READING: Partial<Record<string, string>> = {
   actor: "what it did",
   user: "what happened to its account",
   resource: "what happened to it",
+  chain: "one sign-in, invitation or claim",
 };
 
 /** One choice under the field: a meaning of the term, or My activity. */
@@ -253,7 +254,7 @@ function Hint() {
       Paste an ID, an event type or an operation, such as <Code>req_…</Code>,{" "}
       <Code>user.created</Code> or <Code>createUser</Code>, or name the filter: <Code>actor:</Code>,{" "}
       <Code>user:</Code>, <Code>resource:</Code>, <Code>resource_type:</Code>, <Code>app:</Code>,{" "}
-      <Code>device:</Code>. There is no text search.
+      <Code>device:</Code>, <Code>chain:</Code>. There is no text search.
     </p>
   );
 }

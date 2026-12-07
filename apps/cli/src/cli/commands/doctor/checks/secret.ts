@@ -42,10 +42,10 @@ export class SecretCheck extends AbstractSanityCheck {
     const env = await Dotenv.at(join(ctx.cwd, DEVELOPMENT_ENV_FILE)).read();
     const projectId = env?.ZITADEL_PROJECT_ID;
     const projectSecret = env?.ZITADEL_PROJECT_SECRET;
-    const previewSecret = env?.ZITADEL_PREVIEW_TOKEN;
+    const previewSecret = env?.ZITADEL_PUBLISHABLE_KEY;
     if (!projectId || !projectSecret || !previewSecret) {
       throw new Error(
-        `${DEVELOPMENT_ENV_FILE} must hold ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN to restore the project's secrets`,
+        `${DEVELOPMENT_ENV_FILE} must hold ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY to restore the project's secrets`,
       );
     }
     const config = await Project.at(ctx.cwd).config();

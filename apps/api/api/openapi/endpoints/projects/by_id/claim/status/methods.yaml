@@ -1,5 +1,6 @@
 get:
   operationId: getProjectClaimStatus
+  x-zitadel-secret-only: true
   summary: Get the status of a project claim
   description: |
     Returns the status of a claim challenge, `pending` or `completed`, while a

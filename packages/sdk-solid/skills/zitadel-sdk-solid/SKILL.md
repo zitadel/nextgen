@@ -27,7 +27,7 @@ JSX you drop into your routes.
 
 ## Install
 
-`solid-js >= 1.6` is a peer dependency, and the published types need
+`solid-js ^1.6` is a peer dependency, and the published types need
 TypeScript >= 5.0.
 
 ```sh
@@ -66,6 +66,28 @@ import { ZitadelLogout, ZitadelSession } from '@zitadel/sdk-solid';
 The widget's events reach you as the callbacks listed under Widget props and
 events.
 
+For your own UI (navigation, account menus), read who is signed in with the
+`useSession()` primitive (it takes no arguments), and read its fields by
+property access (`session.status`) so they stay reactive. A route guard or
+loader is not a component: there, await `sessionStore().settled()` in the
+browser. It reads in the browser only: on a server and during hydration it is
+`loading`, which is unknown, not signed out, and its `error` status means no
+answer yet, so never redirect to sign-in on `error` and keep no auth state of
+your own. A sign-out in place updates every component by itself: the stock
+session and logout components fire their sign-out event after the server cleared
+the session, and the hook reads again on it. It does not read again on the
+flow-complete event, which fires before the sign-in is exchanged for the session
+cookie; an app that completes a sign-in in place and exchanges the handoff
+itself calls `refresh` once its exchange is done. It reads the project that
+`configureZitadel()` set up in this browser page. A mounted hook also reads
+again when `configureZitadel()` stores a configuration for the first time. The
+README has the result fields and the statuses.
+- For an app's own UI that needs only who is signed in, read the user with the
+  `useUser()` primitive. It is the user view of
+  the session: it shares the read of `useSession`, loads the same way and
+  never carries a token. The README has the result fields and the
+  statuses.
+
 **Same-origin proxy.** The widgets call `${proxyPath}/…` same-origin
 (default `/__nextgen`). For local development the CLI dev proxy covers this;
 you can also skip the proxy and point `proxyPath` straight at the backend
@@ -81,7 +103,7 @@ local runtime default port).
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `CreateFlowBodyPurpose` | `"login"` | Login | Flow purpose. |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
@@ -119,16 +141,16 @@ Treat the installed package as authoritative over anything here — this skill
 and the package version move independently.
 
 - `node_modules/@zitadel/sdk-solid/README.md` — the shipped usage doc.
-- `node_modules/@zitadel/sdk-solid/dist/index.d.ts` and the re-exported
-  `@zitadel/sdk-core/types` — the real prop names, component props
+- `node_modules/@zitadel/sdk-solid/dist/index.d.ts` — the real prop names, component props
   (`ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`), and
   `configureZitadel`'s config shape. Read the types before wiring a prop you
   are unsure of rather than assuming its name.
 
 Exported surface (discover-first, confirm against the types above):
 `configureZitadel`, `getApi`, `getZitadelConfig`, the `ZitadelLogin` /
-`ZitadelLogout` / `ZitadelSession` components, `businessLocales`, and the
-`ZitadelConfig` / `ZitadelProject` types.
+`ZitadelLogout` / `ZitadelSession` components, `useSession`,
+`sessionStore`, `businessLocales`, and the `ZitadelConfig` / `ZitadelProject`
+and session types.
 
 ## Gotchas
 
@@ -140,5 +162,5 @@ Exported surface (discover-first, confirm against the types above):
   development only.
 - **TypeScript < 5.0 won't type-check.** The published `.d.ts` re-exports
   with `export type *`, introduced in TS 5.0.
-- **`solid-js` is a peer dependency** (`>= 1.6`) — install it in the host
+- **`solid-js` is a peer dependency** (`^1.6`) — install it in the host
   app; the package does not bundle it.

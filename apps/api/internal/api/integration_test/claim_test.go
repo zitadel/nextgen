@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -19,6 +19,8 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -181,24 +183,24 @@ func TestClaimHappyPath(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	idResp, err := platClient.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
 	idOK := idResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "password", idOK.Response.Step.Name)
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
-	pwResp, err := platClient.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)
@@ -236,6 +238,23 @@ func TestClaimHappyPath(t *testing.T) {
 	grant, err := harness.EnsureServiceDB(t).Statements().GetActiveOwningTeamGrant(t.Context(), project.ID)
 	require.NoError(t, err)
 	assert.Equal(t, team.ID, grant.PrincipalID)
+
+	// The claim is one chain, which the challenge holds: the CLI's init and
+	// polls with the project secret, and the completion from a browser with
+	// a platform session. The grant the completion wrote is in it.
+	challenge, err := harness.EnsureServiceDB(t).Statements().GetChallengeByID(t.Context(), project.ID,
+		domain.HashClaimChallengeToken(string(initOK.ChallengeID)))
+	require.NoError(t, err)
+	require.Regexp(t, `^corr_[0-9a-f]{32}$`, challenge.CorrelationID)
+	opts := events.ListOptions(project.ID, 100)
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldCorrelationID), challenge.CorrelationID))
+	inChain, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	var granted bool
+	for _, ev := range inChain.Items {
+		granted = granted || ev.EventType == domain.EventTypeAuthzGranted
+	}
+	assert.True(t, granted, "the claim's grant is not in the claim's chain: %d events", len(inChain.Items))
 }
 
 // TestInitClaimAlreadyClaimed pins the exact 409 wire body on a raw request:

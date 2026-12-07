@@ -6,9 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { getDefaultLoginFlow } from "./defaults.js";
 import {
+  applicationConfigSchema,
   brandingConfigSchema,
+  declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
   flowConfigSchema,
+  oauthConfigSchema,
   policyConfigSchema,
   policyTestFileSchema,
   schemaConfigSchema,
@@ -381,6 +384,77 @@ describe("flowConfigSchema", () => {
   });
 });
 
+describe("oauthConfigSchema", () => {
+  const parses = (value: object): boolean => oauthConfigSchema.safeParse(value).success;
+
+  it("takes the switch with the editor's $schema pointer", () => {
+    expect(parses({ $schema: "../meta/oauth-settings.json", enabled: true })).toBe(true);
+  });
+
+  it("refuses a missing switch and an unknown key", () => {
+    expect(parses({})).toBe(false);
+    expect(parses({ enabled: true, enabeld: false })).toBe(false);
+  });
+});
+
+/**
+ * The gate `deploy` runs on a `.zitadel/applications/<slug>.json` file: what a
+ * release declares, so the server refuses it without the client's id and
+ * secret.
+ */
+describe("applicationConfigSchema", () => {
+  const client = {
+    slug: "web",
+    client_id: "shop-web",
+    type: "confidential",
+    grant_types: ["authorization_code"],
+    redirect_uris: ["https://shop.example.com/callback"],
+    secret: "${{ SHOP_WEB_CLIENT_SECRET }}",
+  };
+  const application = (overrides: object = {}) => ({
+    slug: "shop",
+    name: "Shop",
+    clients: [{ ...client, ...overrides }],
+  });
+
+  it("takes a declared application", () => {
+    expect(applicationConfigSchema.safeParse(application()).success).toBe(true);
+  });
+
+  it("refuses a key a client does not have, as the server does", () => {
+    const result = applicationConfigSchema.safeParse(application({ redirect_uri: "x" }));
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        code: "unrecognized_keys",
+        keys: ["redirect_uri"],
+        path: ["clients", 0],
+      }),
+    ]);
+  });
+
+  it("leaves a release's own rules to declaredApplicationIssues", () => {
+    const declared = application({ client_id: undefined, secret: undefined });
+    expect(applicationConfigSchema.safeParse(declared).success).toBe(true);
+    expect(declaredApplicationIssues(declared).map((issue) => issue.path)).toEqual([
+      "clients.0.client_id",
+      "clients.0.secret",
+    ]);
+  });
+
+  it("reports a missing client_id and secret beside a client's other refusals", () => {
+    const broken = { slug: "shop", name: "Shop", clients: [{ slug: "web" }] };
+    expect(applicationConfigSchema.safeParse(broken).success).toBe(false);
+    expect(declaredApplicationIssues(broken).map((issue) => issue.path)).toEqual([
+      "clients.0.client_id",
+      "clients.0.secret",
+    ]);
+  });
+
+  it("finds nothing to refuse in a declared application", () => {
+    expect(declaredApplicationIssues(application())).toEqual([]);
+  });
+});
+
 /**
  * The gate `zitadel policy test` runs on a `.zitadel/policies/*.test.json`
  * file before it sends a case: strict like the editor's `policy-test.json`.
@@ -441,6 +515,21 @@ describe("policyTestFileSchema", () => {
     expect(
       parses({ ...signup, cases: [{ ...signup.cases[0], facts: { self_service: true } }] }),
     ).toBe(false);
+
+    const client = {
+      operation: "auth.client.admit",
+      cases: [
+        {
+          name: "a client the policy names",
+          input: { client_id: "https://client.example.com/oauth/client-metadata.json" },
+          expect: { allowed: true },
+        },
+      ],
+    };
+    expect(parses(client)).toBe(true);
+    expect(
+      parses({ ...client, cases: [{ ...client.cases[0], input: { host: "client.example.com" } }] }),
+    ).toBe(false);
   });
 
   it("has a branch for every operation the evaluate body takes", () => {
@@ -463,6 +552,15 @@ describe("policyConfigSchema", () => {
     );
     expect(parses({ operation: "user.create", config: { challenge: "zitadel_pow" } })).toBe(true);
     expect(parses({ operation: "user.create", config: {} })).toBe(true);
+    expect(
+      parses({
+        operation: "auth.client.admit",
+        config: { document_hosts: ["client.example.com", "agent.example.org:8443"] },
+      }),
+    ).toBe(true);
+    // No host named admits none, and no list admits any.
+    expect(parses({ operation: "auth.client.admit", config: { document_hosts: [] } })).toBe(true);
+    expect(parses({ operation: "auth.client.admit", config: {} })).toBe(true);
   });
 
   it.each([
@@ -472,6 +570,29 @@ describe("policyConfigSchema", () => {
       { operation: "user.create", config: { challenge: "turnstile" } },
     ],
     ["an unknown operation", { operation: "auth.check", config: {} }],
+    [
+      "a URL where a host is listed",
+      {
+        operation: "auth.client.admit",
+        config: { document_hosts: ["https://client.example.com"] },
+      },
+    ],
+    [
+      "a host in upper case",
+      { operation: "auth.client.admit", config: { document_hosts: ["Client.example.com"] } },
+    ],
+    [
+      "one host where a list is expected",
+      { operation: "auth.client.admit", config: { document_hosts: "client.example.com" } },
+    ],
+    ["a misspelled setting", { operation: "auth.client.admit", config: { hosts: [] } }],
+    [
+      "a host listed twice",
+      {
+        operation: "auth.client.admit",
+        config: { document_hosts: ["client.example.com", "client.example.com"] },
+      },
+    ],
   ])("refuses %s", (_, value) => {
     expect(parses(value)).toBe(false);
   });

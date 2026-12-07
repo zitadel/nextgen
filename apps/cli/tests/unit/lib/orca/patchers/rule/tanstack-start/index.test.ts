@@ -40,7 +40,7 @@ describe("TanStackStartPatcher.plan", () => {
 
     expect(writeContents(plan, "src/start.ts")).toContain(ManagedFile.MARKER);
     expect(writeContents(plan, "src/start.ts")).toContain("@zitadel/sdk-tanstack-start/server");
-    expect(writeContents(plan, "src/start.ts")).toContain("createNextgenRequestMiddleware");
+    expect(writeContents(plan, "src/start.ts")).toContain("createZitadelRequestMiddleware");
     // src/start.ts is TanStack's reserved server entry: it must export a
     // `startInstance` from `createStart`, not call `registerGlobalMiddleware`.
     expect(writeContents(plan, "src/start.ts")).toContain("createStart");
@@ -52,7 +52,7 @@ describe("TanStackStartPatcher.plan", () => {
     expect(writeContents(plan, "src/routes/index.tsx")).toContain(ManagedFile.MARKER);
     expect(writeContents(plan, "src/routes/login.tsx")).toContain(ManagedFile.MARKER);
     expect(writeContents(plan, "src/routes/login.tsx")).toContain(
-      "@zitadel/sdk-tanstack-start/react",
+      "@zitadel/sdk-tanstack-start/components",
     );
     expect(writeContents(plan, "src/routes/login.tsx")).toContain('purpose="login"');
     expect(writeContents(plan, "src/routes/register.tsx")).toContain('purpose="register"');
@@ -100,14 +100,6 @@ describe("TanStackStartPatcher.plan", () => {
     expect(profile).not.toMatch(/\.token\b|\btoken\b/);
   });
 
-  it("redirects a signed-out profile visit to login from beforeLoad", () => {
-    const profile = writeContents(new TanStackStartPatcher().plan(ctx()), "src/routes/profile.tsx");
-
-    expect(profile).toMatch(
-      /beforeLoad: async \(\) => \{\s+const auth = await fetchAuth\(\);\s+if \(!auth\.isAuthenticated\) \{\s+throw redirect\(\{ to: "\/login" \}\);/,
-    );
-  });
-
   it("seeds the public project id and edits no config but the dev script", () => {
     const plan = new TanStackStartPatcher().plan(ctx());
     const envOp = plan.ops.find(
@@ -117,13 +109,14 @@ describe("TanStackStartPatcher.plan", () => {
         "VITE_ZITADEL_PROJECT_ID" in op.entries,
     );
     expect(envOp?.entries).toMatchObject({ VITE_ZITADEL_PROJECT_ID: "proj-1" });
-    // baseOps adds AGENTS.md/README.md guidance edits to every plan; beyond
+    // baseOps adds the AGENTS.md/README.md guidance and .mcp.json edits to every plan; beyond
     // those the only config edit is the dev script's port.
     expect(
       plan.ops
         .filter(
           (op): op is Extract<FileOp, { kind: "edit" }> =>
-            op.kind === "edit" && !["AGENTS.md", "README.md"].includes(String(op.path)),
+            op.kind === "edit" &&
+            !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
         )
         .map((op) => op.path),
     ).toEqual(["package.json"]);
@@ -157,7 +150,7 @@ describe("TanStackStartPatcher.plan", () => {
       expect(
         writeContents(new TanStackStartPatcher().plan({ ...ctx(), useCase: "business" }), path),
       ).toContain(
-        'import { ZitadelLogin, businessLocales } from "@zitadel/sdk-tanstack-start/react";',
+        'import { ZitadelLogin, businessLocales } from "@zitadel/sdk-tanstack-start/components";',
       );
     },
   );

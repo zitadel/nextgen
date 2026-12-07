@@ -23,6 +23,7 @@ import { Runtime } from "@/lib/runtime";
 import { Project } from "@/lib/project";
 import { ChoosingServerCommand } from "@/cli/commands/server-command";
 import { dryRunResult } from "@/cli/core/crud/shared";
+import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** What a `.env.<name>.local` that already exists is refused for. */
 const FILE_EXISTS_REFUSAL = {
@@ -98,7 +99,9 @@ export function readAppUrl(answer: string): Parsed<string | undefined> {
  * platform builds from git), so the command ends by printing exactly which
  * values the platform and the pipeline need.
  */
-export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand(BaseCommand))) {
+export default class EnvAdd extends Telemetered(
+  Promptable(Previewable(ChoosingServerCommand(BaseCommand))),
+) {
   static override description = "Bind an environment to a project, creating the project if needed.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 2;
@@ -118,7 +121,7 @@ export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand
   static override flags = {
     project: nonBlankString({
       description:
-        "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN in the process environment.",
+        "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.",
     }),
     "app-url": Flags.custom<string>({
       parse: reads(APP_URL),
@@ -180,7 +183,7 @@ export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand
    * run against this environment resolves the same issuer the deployed app
    * registers. Only a secret actually written to the file can be copied from
    * it: when `--project` binds an id with no ZITADEL_PROJECT_SECRET or
-   * ZITADEL_PREVIEW_TOKEN in the process environment, the file holds neither,
+   * ZITADEL_PUBLISHABLE_KEY in the process environment, the file holds neither,
    * so the platform listing points at the project's own secret instead.
    *
    * Follow-up commands act on the new environment by the file just written
@@ -261,7 +264,7 @@ export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand
         : {
             id: flags.project,
             project_secret: env.ZITADEL_PROJECT_SECRET,
-            preview_secret: env.ZITADEL_PREVIEW_TOKEN,
+            preview_secret: env.ZITADEL_PUBLISHABLE_KEY,
           };
     if (flags.project === undefined) {
       this.debug(`Created project ${escapeControlCharacters(project.id)}`);
@@ -273,7 +276,7 @@ export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand
       ZITADEL_URL: server,
       ZITADEL_PROJECT_ID: projectId,
       ...(projectSecret === undefined ? {} : { ZITADEL_PROJECT_SECRET: projectSecret }),
-      ...(previewToken === undefined ? {} : { ZITADEL_PREVIEW_TOKEN: previewToken }),
+      ...(previewToken === undefined ? {} : { ZITADEL_PUBLISHABLE_KEY: previewToken }),
       ...(issuer === undefined ? {} : { ZITADEL_ISSUER: issuer }),
       ...(publicVariable === undefined ? {} : { [publicVariable]: projectId }),
     };
@@ -342,7 +345,7 @@ export default class EnvAdd extends Promptable(Previewable(ChoosingServerCommand
             ]
           : []),
         {
-          name: "ZITADEL_PREVIEW_TOKEN",
+          name: "ZITADEL_PUBLISHABLE_KEY",
           secret: true,
         },
       ],

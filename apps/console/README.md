@@ -49,7 +49,7 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Projects** (`/projects`), the root's home, and beside it the platform
   project's screens for someone who can act on it (D42): the project screens
   above, with that project selected.
-- **Settings** (`/settings`): the platform project's General and Admins for
+- **Settings** (`/settings`): the platform project's General and Members for
   someone who can act on it, then what the hosted cloud adds (Billing,
   Support, Email).
 
@@ -116,8 +116,8 @@ sign-in; nothing enforces a one-project ceiling. **What ships today is the
 transitional fallback from §2's cutover rule:** the server never creates the
 sign-in project, and the first project created — by the customer's
 `zitadel setup` (`POST /projects`) — becomes the one the console signs into
-and manages. `platform.project_id` / `NEXTGEN_PLATFORM_PROJECT_ID` pins a
-specific existing project instead. The fallback stays until a human-usable
+and manages. `platform.project_id` no longer picks another project: it names
+only the reserved platform project. The fallback stays until a human-usable
 seed transport ships the reserved platform project end to end.
 
 A deployment can opt out of the fallback today by setting

@@ -6,10 +6,12 @@ description: |
   operation's own terms. `facts` states what the operation would look up at
   runtime. The policy catalog lists the fields each operation accepts.
 oneOf:
+  - $ref: client-admit-evaluate-request.yaml
   - $ref: password-set-evaluate-request.yaml
   - $ref: user-create-evaluate-request.yaml
 discriminator:
   propertyName: operation
   mapping:
+    auth.client.admit: client-admit-evaluate-request.yaml
     auth.factor.password.set: password-set-evaluate-request.yaml
     user.create: user-create-evaluate-request.yaml

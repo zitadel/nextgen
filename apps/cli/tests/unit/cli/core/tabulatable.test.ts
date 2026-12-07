@@ -638,11 +638,27 @@ describe("tabulateDetail", () => {
     expect(draw().drawDetail(undefined, ["id"], user)).toBe("id  user_1");
   });
 
-  it("escapes control characters but keeps a value's own line breaks", () => {
+  const forged = "Confirm? [y/N]: yes";
+
+  it("escapes control characters and line breaks, so a value stays on its line", () => {
     const out = draw().drawDetail(undefined, ["note"], { note: "a\u001b[2Jb\nc" });
 
     expect(out).not.toContain("\u001b");
-    expect(out).toBe("note  a\\x1b[2Jb\nc");
+    expect(out).toBe("note  a\\x1b[2Jb\\x0ac");
+  });
+
+  it("spells out a line break in a field, so it cannot start a line of its own", () => {
+    const out = draw().drawDetail(undefined, ["note"], {
+      note: `first\n${forged}`,
+    });
+
+    expect(out).toBe(`note  first\\x0a${forged}`);
+  });
+
+  it("spells out a line break in the heading the server wrote", () => {
+    expect(draw().drawDetail(`Ada\n${forged}`, ["id"], user)).toBe(
+      [`Ada\\x0a${forged}`, "", "id  user_1"].join("\n"),
+    );
   });
 });
 

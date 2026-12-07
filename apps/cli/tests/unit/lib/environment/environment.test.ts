@@ -262,7 +262,7 @@ describe("Environment.resolve", () => {
       expect(values).toMatchObject({
         ZITADEL_PROJECT_ID: { value: "proj_secret_file", source: ".zitadel/secret" },
         ZITADEL_PROJECT_SECRET: { value: "sk_secret_file", source: ".zitadel/secret" },
-        ZITADEL_PREVIEW_TOKEN: { value: "sk_preview_file", source: ".zitadel/secret" },
+        ZITADEL_PUBLISHABLE_KEY: { value: "sk_preview_file", source: ".zitadel/secret" },
       });
     });
 

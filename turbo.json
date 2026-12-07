@@ -120,15 +120,15 @@
     // below reads a package's docs, and no build reads its tests. A negation
     // wins over any inclusion, so a task that reads one of these files
     // replaces `inputs` instead of extending them (cli#test). Every package
-    // lint is `biome check .`, which processes no Markdown.
+    // lint is `biome check .` and knip, which read no Markdown.
     "lint": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome-plugins/*.grit", "!**/*.md", "!**/*.mdx", "!**/LICENSE"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome-plugins/*.grit", "$TURBO_ROOT$/knip.config.js", "$TURBO_ROOT$/scripts/knip-workspaces.mjs", "!**/*.md", "!**/*.mdx", "!**/LICENSE"]
     },
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.mjs",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.d.mts",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.d.mts",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
@@ -161,11 +161,15 @@
       ],
       "outputs": ["dist/**"]
     },
+    // What the `test` scripts write: the junit result and the coverage
+    // report (`--coverage`), so that a cache hit restores them and CI
+    // uploads the coverage of every tested package, restored or not. Without
+    // `outputs` turbo caches only the log.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.mjs",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.d.mts",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.d.mts",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
@@ -174,15 +178,17 @@
         "!**/LICENSE.md",
         "!docs/**",
         "!skills/**/*.md"
-      ]
+      ],
+      "outputs": ["test-output/vitest/**"]
     },
 
     // ---- Task shapes several packages share.
-    // Chromium for the browser-mode Vitest projects; the `test` task of those
-    // packages depends on it so the test gate provisions it in CI. Never
-    // cached, so its inputs only decide when it counts as affected: the
-    // Playwright version, which the manifest and the lockfile pin. With the
-    // whole package as input, a README edit made every browser test affected.
+    // Chromium for the e2e lanes and the conformance fixtures, which share one
+    // install per package; a browser test suite installs it in its own
+    // script instead, so a cache hit installs nothing. Never cached, so its
+    // inputs only decide when it counts as affected: the Playwright version,
+    // which the manifest and the lockfile pin. With the whole package as
+    // input, a README edit made every lane affected.
     "install-browsers": {
       "cache": false,
       "inputs": ["package.json"]
@@ -329,11 +335,14 @@
         "!.tmp/**"
       ]
     },
+    // The root's own tasks do not take the `test` shape above, so its
+    // reports are listed again.
     "//#test": {
       "dependsOn": ["//#check-openapi-rules"],
+      "outputs": ["test-output/vitest/**"],
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/cloud-setup.test.mjs",
         "scripts/deployment-suite.test.mjs",
         "apps/cloud/setup-secrets.sh",
@@ -342,9 +351,13 @@
         ".github/workflows/deployment-suite.yml",
         "scripts/go-generate.mjs",
         "scripts/go-generate.test.mjs",
+        "scripts/go-lint.mjs",
+        "scripts/go-lint.test.mjs",
         "scripts/generated-outputs.mjs",
         "scripts/map-all.mjs",
         "scripts/task-graph.test.mjs",
+        "scripts/knip-workspaces.mjs",
+        "scripts/knip-workspaces.test.mjs",
         "scripts/cloud-build.test.mjs",
         "vercel.json",
         "apps/cloud/build-launcher.sh",
@@ -386,6 +399,8 @@
         "scripts/turbo-run-summary.test.mjs",
         "scripts/artifacts-failure-issue.mjs",
         "scripts/artifacts-failure-issue.test.mjs",
+        "scripts/codecov-upload.mjs",
+        "scripts/codecov-upload.test.mjs",
         "apps/api/api/openapi/endpoints/schemas/*.json",
         // The built-in schemas' renderer matches the server's default
         // namespace.
@@ -396,8 +411,8 @@
     },
     "//#check-typecheck": {
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/check-typecheck-programs.mjs",
         "scripts/check-typecheck-programs.test.mjs",
         "scripts/assert-file.mjs",
@@ -416,8 +431,8 @@
     },
     "//#check-openapi-rules": {
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/openapi-casing-rules.test.mjs",
         "scripts/openapi-list-conventions.test.mjs",
         "scripts/assert-file.mjs",
@@ -470,6 +485,11 @@
     },
     // @zitadel/design-tokens cleans the directory both packages share.
     "design-tokens#clean": { "command": ["node", "-e", "0"] },
+    // Their `go test` writes no report. In the shared directory, a coverage
+    // report left by @zitadel/design-tokens would otherwise be cached under
+    // the Go task and restored over the npm task's report.
+    "design-tokens#test": { "outputs": [] },
+    "defaults#test": { "outputs": [] },
     // go.work's package, the repository root: its own tests' output only
     // (the `clean` shape above says why).
     "go-workspace#clean": { "command": ["git", "clean", "-fdX", "--", ".vitest", "test-output"] },

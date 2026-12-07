@@ -22,7 +22,7 @@ export type EnvelopeMeta = {
  * Successful result envelope. `data` is the command-specific payload; optional
  * `warnings` surface non-fatal advisories without changing the success status.
  */
-export type OkEnvelope = EnvelopeMeta & {
+type OkEnvelope = EnvelopeMeta & {
   status: "ok";
   data: unknown;
   warnings: string[];
@@ -91,7 +91,9 @@ export type GlobalOptions = {
  * reads it declares it and reads it by `name`, and the CLI reference lists it
  * beside the flag (`FLAG_VARIABLES` in `./base`).
  */
-export type FlagVariable = EnvironmentVariable<keyof (typeof BaseCommand)["baseFlags"] | "server">;
+export type FlagVariable = EnvironmentVariable<
+  keyof (typeof BaseCommand)["baseFlags"] | "server" | "telemetry"
+>;
 
 /**
  * What a command body returns to {@link import("./base").BaseCommand.emit}: a

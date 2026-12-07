@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -11,6 +11,7 @@ import (
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
@@ -91,14 +92,13 @@ func TestPasswordLoginFlow(t *testing.T) {
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
 	// Step 1: submit identifier → password step.
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -107,14 +107,13 @@ func TestPasswordLoginFlow(t *testing.T) {
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
 	// Step 2: submit password → done + handoff token.
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
@@ -146,6 +145,41 @@ func TestPasswordLoginFlow(t *testing.T) {
 	}
 	for _, want := range []domain.EventType{domain.EventTypeSessionEstablished, domain.EventTypeAuthTokenIssued} {
 		require.True(t, inFlow[want], "%s must carry the flow's ID; the flow has %v", want, inFlow)
+	}
+
+	// The sign-in is one chain: the flow's three requests from the browser
+	// and the app's exchange, a call with another credential and no cookie.
+	// The flow state carries the chain from request to request, and the
+	// attempt hands it to the exchange.
+	require.NotEmpty(t, page.Items)
+	require.NotNil(t, page.Items[0].CorrelationID, "an event of the flow names no chain")
+	chain := *page.Items[0].CorrelationID
+	require.Regexp(t, `^corr_[0-9a-f]{32}$`, chain)
+	opts = events.ListOptions(project.ID, 100)
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldCorrelationID), chain))
+	page, err = harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	inChain := map[domain.EventType]bool{}
+	for _, ev := range page.Items {
+		inChain[ev.EventType] = true
+	}
+	for _, want := range []domain.EventType{
+		domain.EventTypeAuthAttemptCreated,
+		domain.EventTypeAuthCheckSucceeded,
+		domain.EventTypeAuthAttemptHandedOff,
+		domain.EventTypeSessionEstablished,
+		domain.EventTypeAuthTokenIssued,
+	} {
+		require.True(t, inChain[want], "%s must carry the sign-in's chain; the chain has %v", want, inChain)
+	}
+
+	// A session is no carrier: what it authenticates afterwards is in no chain.
+	all, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(project.ID, 100))
+	require.NoError(t, err)
+	for _, ev := range all.Items {
+		if ev.CorrelationID != nil {
+			require.Equal(t, chain, *ev.CorrelationID, "%s is in a second chain", ev.EventType)
+		}
 	}
 }
 
@@ -180,14 +214,13 @@ func TestPasswordLoginFlow_UnknownEmail(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"ghost-pwlogin@example.com"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -238,7 +271,7 @@ func TestPasswordRegisterFlow(t *testing.T) {
 		newPass  = "super-secret-password-1"
 	)
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -247,7 +280,6 @@ func TestPasswordRegisterFlow(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -308,7 +340,7 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
 	flowID := flowHeaders.Response.ID
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -317,7 +349,6 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, flowHeaders.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -330,7 +361,7 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 	_, hasToken := badStep.HandoffToken.Get()
 	require.False(t, hasToken, "no handoff token on a refused password")
 
-	retryResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	retryResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -339,7 +370,6 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, badResp.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))
@@ -394,7 +424,7 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 	flowID := flowHeaders.Response.ID
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
-	submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, flowHeaders.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -403,7 +433,6 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	// Without a user_already_exists transition the engine surfaces the error
@@ -414,13 +443,13 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 	require.Equal(t, "signup", badStep.Step.Name, "duplicate email must keep flow on signup step")
 	errVal, errSet := badStep.Step.Error.Get()
 	require.True(t, errSet, "expected an error on the step")
-	require.Equal(t, domain.FlowStepErrorUserAlreadyExists, errVal)
+	require.Equal(t, flowengine.StepErrorUserAlreadyExists, errVal)
 	require.False(t, badStep.Step.Complete.Set, "expected non-terminal step")
 	_, hasToken := badStep.HandoffToken.Get()
 	require.False(t, hasToken, "no handoff token on rejected registration")
 
 	// A corrected email continues the sign-up on the new attempt.
-	retryResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	retryResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -429,7 +458,6 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  mustExtractZflow(t, badResp.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))

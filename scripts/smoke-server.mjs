@@ -24,7 +24,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { isDirectRun, run, runCapture } from "./dev-process.mjs";
+import { isDirectRun, runCapture } from "./dev-process.mjs";
 import { SERVER_PLATFORM_PACKAGES } from "./release-manifest.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -41,17 +41,92 @@ export function hostReleaseBinary(platform = process.platform, arch = process.ar
 }
 
 /**
+ * Runs `npm <args>` and resolves with its output, within a deadline: npm has
+ * none of its own for a registry that takes a request and then sends nothing,
+ * and a stalled npm holds the task until the CI job's limit cancels it, which
+ * prints none of its output. An attempt that fails or runs out of time is
+ * tried again, up to `attempts`; the last one's error carries npm's output.
+ */
+export async function npmWithDeadline(
+  args,
+  { cwd, timeoutMs, attempts = 3, retryDelayMs = 5_000 },
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await npmOnce(args, cwd, timeoutMs);
+    } catch (error) {
+      if (attempt >= attempts) {
+        error.message = `${error.message}\n(attempt ${attempt} of ${attempts})`;
+        throw error;
+      }
+      process.stderr.write(
+        `[smoke] npm ${args.join(" ")}: attempt ${attempt} of ${attempts} failed, retrying: ${error.message.split("\n")[0]}\n`,
+      );
+      await delay(retryDelayMs);
+    }
+  }
+}
+
+function npmOnce(args, cwd, timeoutMs) {
+  return new Promise((done, fail) => {
+    const child = spawn("npm", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.once("close", (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0 && !timedOut) {
+        done({ stdout, stderr });
+        return;
+      }
+      const why = timedOut
+        ? `ran longer than ${timeoutMs / 1000}s`
+        : `failed with ${signal ? `signal ${signal}` : `exit ${code}`}`;
+      const error = new Error(
+        `npm ${args.join(" ")} ${why}\nSTDOUT:\n${stdout}\nSTDERR:\n${stderr}`,
+      );
+      error.stdout = stdout;
+      error.stderr = stderr;
+      error.timedOut = timedOut;
+      fail(error);
+    });
+  });
+}
+
+/**
  * Waits until npm serves `name@version`: a release's platform packages reach
  * the registry minutes after @zitadel/server, and npm installs a missing
- * optional dependency as nothing at all.
+ * optional dependency as nothing at all. Only an answer that the version is
+ * missing waits; npm failing to answer is no such answer and fails the smoke
+ * after npmWithDeadline's attempts, instead of being polled until the deadline.
  */
 async function waitForPublished(name, version, cwd, timeoutMs = 15 * 60_000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const found = await runCapture("npm", ["view", `${name}@${version}`, "version"], { cwd })
-      .then(({ stdout }) => stdout.trim() === version)
-      .catch(() => false);
-    if (found) return;
+    let published;
+    try {
+      const { stdout } = await npmWithDeadline(["view", `${name}@${version}`, "version"], {
+        cwd,
+        timeoutMs: 30_000,
+      });
+      published = stdout.trim() === version;
+    } catch (error) {
+      // A package npm has never seen answers E404; a missing version of a
+      // known one answers nothing, with exit 0.
+      if (!/\bE404\b/.test(error.stderr ?? "")) throw error;
+      published = false;
+    }
+    if (published) return;
     if (Date.now() > deadline) {
       throw new Error(`${name}@${version} is not on npm after ${timeoutMs / 60_000} minutes`);
     }
@@ -68,11 +143,14 @@ async function waitForPublished(name, version, cwd, timeoutMs = 15 * 60_000) {
 export async function installPublishedServer(version, dir) {
   await waitForPublished("@zitadel/server", version, dir);
   await waitForPublished(`@zitadel/server-${process.platform}-${process.arch}`, version, dir);
-  await run(
-    "npm",
+  // A few seconds normally; a tarball that stalls holds npm far longer. The
+  // limits here and on the lookups add up to under ten minutes at worst, so
+  // the smoke fails with its output before a 15-minute CI job is cancelled.
+  const installed = await npmWithDeadline(
     ["install", "--prefix", dir, "--no-audit", "--no-fund", `@zitadel/server@${version}`],
-    { cwd: dir },
+    { cwd: dir, timeoutMs: 120_000, attempts: 2 },
   );
+  process.stderr.write(installed.stdout + installed.stderr);
   // runCapture throws with the output when the resolution fails.
   const resolved = await runCapture(
     process.execPath,
@@ -170,7 +248,8 @@ export async function startServer({ binary, dataDir, env = {}, timeoutMs = 120_0
   const deadline = Date.now() + timeoutMs;
   let status = 0;
   while (Date.now() < deadline && !exited) {
-    status = await fetch(`${url}/readyz`)
+    // One request that hangs must not outlast the deadline.
+    status = await fetch(`${url}/readyz`, { signal: AbortSignal.timeout(5_000) })
       .then((response) => response.status)
       .catch(() => 0);
     if (status === 200) return { url, port, stop, output: () => output };

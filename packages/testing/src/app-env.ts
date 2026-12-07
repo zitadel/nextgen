@@ -41,6 +41,7 @@ export const viteAppEnv: AppEnvTemplate = {
   ZITADEL_URL: "baseUrl",
   ZITADEL_PROJECT_ID: "projectId",
   VITE_ZITADEL_PROJECT_ID: "projectId",
+  VITE_ZITADEL_PUBLISHABLE_KEY: "previewSecret",
   ZITADEL_PROJECT_SECRET: "projectSecret",
 };
 

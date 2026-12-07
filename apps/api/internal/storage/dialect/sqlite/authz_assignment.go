@@ -44,6 +44,18 @@ SELECT id, project_id, catalog_id,
        expires_at, revoked_at, created_at, updated_at
 FROM authz_assignments`
 
+	// Served by the principal index on authz_assignments.
+	listActiveAuthzAssignmentsByPrincipalStmt = `
+SELECT id, project_id, catalog_id,
+       principal_type, principal_id, object_type, relation,
+       scope_kind, scope_team_id, scope_resource_id,
+       grantor_type, grantor_id, delegation_id,
+       expires_at, revoked_at, created_at, updated_at
+FROM authz_assignments
+WHERE principal_type = ? AND principal_id = ?
+  AND revoked_at IS NULL
+ORDER BY project_id, created_at, id`
+
 	listActiveAuthzAssignmentsByRelationStmt = `
 SELECT id, project_id, catalog_id,
        principal_type, principal_id, object_type, relation,
@@ -169,6 +181,20 @@ func (s authzAssignmentStatements) ListAuthzAssignments(ctx context.Context, pro
 // ListActiveAuthzAssignmentsByRelation implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error) {
 	rows, err := s.client.Query(ctx, listActiveAuthzAssignmentsByRelationStmt, projectID, objectType, relation)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	assignments, err := collectRows(rows, scanAuthzAssignment)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return assignments, nil
+}
+
+// ListActiveAuthzAssignmentsByPrincipal implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	rows, err := s.client.Query(ctx, listActiveAuthzAssignmentsByPrincipalStmt, principalType.String(), principalID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -365,21 +391,21 @@ func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, proje
 }
 
 // ListProjectsOwnedThroughMember implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, false)
+func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, false)
 }
 
 // ListProjectsLosingLastOwner implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, true)
+func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, true)
 }
 
-func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID string, losing bool) ([]string, error) {
+func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID, teamID string, losing bool) ([]string, error) {
 	var c statementCompiler
 	if losing {
-		authz.WriteProjectsLosingLastOwner(&c, sqliteAuthzEnv(), userID)
+		authz.WriteProjectsLosingLastOwner(&c, sqliteAuthzEnv(), userID, teamID)
 	} else {
-		authz.WriteProjectsOwnedThroughMember(&c, sqliteAuthzEnv(), userID)
+		authz.WriteProjectsOwnedThroughMember(&c, sqliteAuthzEnv(), userID, teamID)
 	}
 	rows, err := s.client.Query(ctx, c.String(), c.args...)
 	if err != nil {

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -62,9 +64,18 @@ func TestPlatformConfigValidate(t *testing.T) {
 		assert.Contains(t, err.Error(), "proj_platform")
 	})
 
-	t.Run("pinned project id without bootstrap validates", func(t *testing.T) {
+	// A platform project's users can be granted any project, so an ordinary
+	// project, whose editors write its sign-in configuration, is never one.
+	t.Run("an ordinary project is not a platform project", func(t *testing.T) {
 		t.Parallel()
-		require.NoError(t, PlatformConfig{ProjectID: "proj_01H0000000000000000000000"}.Validate())
+		err := PlatformConfig{ProjectID: "proj_01H0000000000000000000000"}.Validate()
+		require.ErrorContains(t, err, "only the built-in platform project")
+		require.ErrorContains(t, err, "platform.bootstrap_project")
+	})
+
+	t.Run("the built-in id without bootstrap validates", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, PlatformConfig{ProjectID: "proj_platform"}.Validate())
 	})
 
 	t.Run("project id without the proj_ prefix errors", func(t *testing.T) {
@@ -87,7 +98,7 @@ func TestPlatformConfigValidate(t *testing.T) {
 	t.Run("operators with a platform project are valid", func(t *testing.T) {
 		t.Parallel()
 		require.NoError(t, PlatformConfig{BootstrapProject: true, Operators: []string{"user_platformadmin"}}.Validate())
-		require.NoError(t, PlatformConfig{ProjectID: "proj_setup", Operators: []string{"user_01H0000000000000000000000"}}.Validate())
+		require.NoError(t, PlatformConfig{ProjectID: "proj_platform", Operators: []string{"user_01H0000000000000000000000"}}.Validate())
 	})
 
 	t.Run("operators without a platform project error", func(t *testing.T) {
@@ -117,9 +128,9 @@ func TestPlatformConfigResolvedProjectID(t *testing.T) {
 		assert.Equal(t, "proj_platform", PlatformConfig{BootstrapProject: true, ProjectID: "proj_platform"}.ResolvedProjectID())
 	})
 
-	t.Run("no bootstrap returns the pin", func(t *testing.T) {
+	t.Run("no bootstrap returns the built-in id platform.project_id names", func(t *testing.T) {
 		t.Parallel()
-		assert.Equal(t, "proj_setup", PlatformConfig{ProjectID: "proj_setup"}.ResolvedProjectID())
+		assert.Equal(t, "proj_platform", PlatformConfig{ProjectID: "proj_platform"}.ResolvedProjectID())
 	})
 
 	t.Run("no bootstrap and no pin is empty", func(t *testing.T) {
@@ -135,12 +146,13 @@ func TestPlatformConfigProvisioningProjectID(t *testing.T) {
 		assert.Equal(t, "proj_platform", PlatformConfig{BootstrapProject: true}.ProvisioningProjectID())
 	})
 
-	// The doctrine under test: a standalone pin names the console's default
-	// project, it does not opt the deployment into the platform plane — its
-	// end-user registrations must never mint personal teams (#605, #736).
-	t.Run("a pin alone does NOT opt in", func(t *testing.T) {
+	// The doctrine under test: platform.project_id alone keeps a platform
+	// project that predates seeding as it was (#527); it does not opt the
+	// deployment into provisioning, so registrations mint no personal teams
+	// (#605, #736).
+	t.Run("platform.project_id alone does NOT opt in", func(t *testing.T) {
 		t.Parallel()
-		assert.Empty(t, PlatformConfig{ProjectID: "proj_setup"}.ProvisioningProjectID())
+		assert.Empty(t, PlatformConfig{ProjectID: "proj_platform"}.ProvisioningProjectID())
 	})
 
 	t.Run("no bootstrap and no pin is empty", func(t *testing.T) {
@@ -183,4 +195,37 @@ func TestServerConfigValidate(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.wantKey)
 		})
 	}
+}
+
+// Personal access tokens are off unless a deployment switches them on, as
+// the OAuth server is: off, no person's bearer reaches the API through one
+// (ADR 095).
+func TestLoadConfigPersonalAccessTokens(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.PersonalAccessTokens.Enabled, "off by default")
+
+	t.Setenv("NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED", "true")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.True(t, cfg.PersonalAccessTokens.Enabled)
+}
+
+func TestLoadConfigConsoleAnalyticsIsOnUnlessTurnedOff(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.True(t, cfg.Console.Analytics.Enabled)
+
+	t.Setenv("NEXTGEN_CONSOLE_ANALYTICS_ENABLED", "false")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.Console.Analytics.Enabled)
 }

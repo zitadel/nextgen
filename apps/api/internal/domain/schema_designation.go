@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/maputil"
@@ -24,6 +25,24 @@ func DesignatedIdentifier(document []byte) string {
 		return ""
 	}
 	return identifier
+}
+
+// IdentifierChanged reports whether a patch changes what a sign-in
+// identifies the user by (ADR 094 §4): the attribute the schema designates
+// with x-identifier, under the user's schema before and after the patch.
+// Moving to a schema that designates another property, or none, is a change.
+// A value that compares unequal by its decoded form counts as changed.
+func IdentifierChanged(currentSchema, targetSchema []byte, current, patched Attributes) bool {
+	before, after := DesignatedIdentifier(currentSchema), DesignatedIdentifier(targetSchema)
+	if before != after {
+		return true
+	}
+	if after == "" {
+		return false
+	}
+	was, had := current.Get(AttributeKey(after))
+	is, has := patched.Get(AttributeKey(after))
+	return had != has || !reflect.DeepEqual(was, is)
 }
 
 // DesignatedDisplay reads the root x-display designation from a raw schema
@@ -159,7 +178,7 @@ func isObjectShaped(prop map[string]any) bool {
 // values are non-null scalars via the `type` keyword: one scalar type name,
 // optionally in a union with "null" (the nullable idiom). Exactly one
 // non-null type is required, matching the flow resolver's reduction —
-// schemaReader.JSONType rejects multi-type unions, so accepting one here
+// SchemaReader.JSONType rejects multi-type unions, so accepting one here
 // would designate an identifier no flow could ever render as a field. JSON
 // Schema keywords are conjunctive, so a local scalar type cannot be widened
 // by `$ref`, `allOf`, or any other keyword the property carries; without

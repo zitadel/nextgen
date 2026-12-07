@@ -23,12 +23,15 @@ export type ProjectSecretData = {
   created_at: string;
   /**
    * When the project was attached to an owning team, recorded by
-   * `zitadel claim`. Absent until then. The durable record lives on the
-   * platform (the team's project grant); this is a local cache so commands can
-   * answer "is this already attached?" without a round trip.
+   * `zitadel claim` when the claim completes on this machine. Optional even
+   * once a team is recorded: a team learned from the server (`doctor --fix`,
+   * or `zitadel claim` on an already-claimed project) comes without it. The
+   * durable record lives on the platform (the team's project grant); this is a
+   * local cache so commands can answer "is this already attached?" without a
+   * round trip.
    */
   claimed_at?: string;
-  /** The team that owns the project, recorded alongside {@link ProjectSecretData.claimed_at}. */
+  /** The team that owns the project; on its own it marks the project as claimed. */
   team_id?: string;
 };
 

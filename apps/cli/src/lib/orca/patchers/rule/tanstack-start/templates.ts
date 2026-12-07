@@ -11,7 +11,7 @@ import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
  * `src/start.ts` — the TanStack Start server entry that the framework auto-loads
  * (`#tanstack-start-entry`). It must export a `startInstance` from `createStart`;
  * we wire a global request middleware via `requestMiddleware`. The middleware is
- * built from `createNextgenRequestMiddleware`, which on every request proxies
+ * built from `createZitadelRequestMiddleware`, which on every request proxies
  * `/__nextgen/*` to the auth backend (attaching the project service-key from
  * `ZITADEL_PROJECT_SECRET`), verifies the session JWT, and redirects
  * unauthenticated requests away from protected routes. `url` and `projectSecret`
@@ -27,14 +27,14 @@ import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
 export function startTemplate(): string {
   return `${ManagedFile.MARKER}
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
-import { createNextgenRequestMiddleware } from "@zitadel/sdk-tanstack-start/server";
+import { createZitadelRequestMiddleware } from "@zitadel/sdk-tanstack-start/server";
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
 const authMiddleware = createMiddleware({ type: "request" }).server(
-  createNextgenRequestMiddleware({
+  createZitadelRequestMiddleware({
     protectedRoutes: ["/profile"],
     loginPath: "/login",
   }),
@@ -83,7 +83,7 @@ function Home() {
  * A login/register route. Configures the SDK once at module scope with
  * `configureZitadel` from the `/client` entry and passes the returned project
  * handle straight to the typed `<ZitadelLogin>` React wrapper from
- * `@zitadel/sdk-tanstack-start/react` as its `project` prop. The public project
+ * `@zitadel/sdk-tanstack-start/components` as its `project` prop. The public project
  * id comes from Vite's `import.meta.env.VITE_ZITADEL_PROJECT_ID`; the backend URL
  * never reaches the browser (the widget talks to the same-origin `${PROXY_PATH}`
  * proxy). The wrapper mounts the widget on the client only, after hydration, so
@@ -108,7 +108,7 @@ function authRoute(purpose: "login" | "register", ctx: PatchContext): string {
   const localesAttr = business ? " locales={businessLocales}" : "";
   return `${ManagedFile.MARKER}
 import { createFileRoute } from "@tanstack/react-router";
-import { ${reactImports} } from "@zitadel/sdk-tanstack-start/react";
+import { ${reactImports} } from "@zitadel/sdk-tanstack-start/components";
 import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";${localesComment}
 
 const projectId = import.meta.env.VITE_ZITADEL_PROJECT_ID ?? "";
@@ -121,7 +121,7 @@ export const Route = createFileRoute("${path}")({
 
 function ${componentName}() {
   return (
-    <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0f0f11", colorScheme: "dark" }}>
+    <div style={{ position: "fixed", inset: 0, overflow: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px", boxSizing: "border-box", background: "#0f0f11", colorScheme: "dark" }}>
       <ZitadelLogin project={project}${localesAttr} purpose="${purpose}" postSignInUrl="/profile" />
     </div>
   );
@@ -145,13 +145,15 @@ export function registerRouteTemplate(ctx: PatchContext): string {
  * the route also guards itself in `beforeLoad` by calling a server function —
  * the call always goes to the server, where the request middleware has put the
  * session on the server function's context (a route's own `beforeLoad` context
- * does not carry it).
+ * does not carry it). The redirect's `next` is `location.publicHref`, the path the
+ * browser shows including the router basepath, the value the request middleware
+ * sends; `location.href` leaves the basepath out.
  */
 export function profileRouteTemplate(): string {
   return `${ManagedFile.MARKER}
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { ZitadelSession } from "@zitadel/sdk-tanstack-start/react";
+import { ZitadelSession } from "@zitadel/sdk-tanstack-start/components";
 import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
 import { getAuth } from "@zitadel/sdk-tanstack-start/server";
 
@@ -168,10 +170,10 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute("/profile")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
     if (!auth.isAuthenticated) {
-      throw redirect({ to: "/login" });
+      throw redirect({ to: "/login", search: { next: location.publicHref } });
     }
   },
   component: ProfilePage,
@@ -179,7 +181,7 @@ export const Route = createFileRoute("/profile")({
 
 function ProfilePage() {
   return (
-    <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0f0f11", colorScheme: "dark" }}>
+    <div style={{ position: "fixed", inset: 0, overflow: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px", boxSizing: "border-box", background: "#0f0f11", colorScheme: "dark" }}>
       <ZitadelSession project={project} postSignOutUrl="/login" />
     </div>
   );

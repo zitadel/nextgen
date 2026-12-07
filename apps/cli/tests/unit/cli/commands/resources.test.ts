@@ -9,6 +9,7 @@ import {
   type ListSchemas200,
   type ListSchemasParams,
   QueryGrantsBodyFilterItemOperation,
+  QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
@@ -44,8 +45,10 @@ import {
   update,
 } from "@/cli/commands/resources";
 import { COMMANDS, WORKFLOW_COMMANDS } from "@/index";
+import type { Facts } from "@/cli/core/base";
 import { idArg } from "@/cli/core/crud/shared";
 import { parseArg } from "@tests/helpers/inputs";
+import { aConfigAt } from "@tests/helpers/suggestions";
 import { tabulate } from "@tests/helpers/tabulate";
 import {
   definitionOf,
@@ -107,11 +110,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release` is the one topic that mixes generated reads (list/get) with
-      // hand-written verbs (create/revoke) under one singular topic, so the
-      // "a write command exists iff the registry declares it" invariant does
-      // not hold for it — the hand-written release create lives in src/index.ts.
-      if (topic === "release") {
+      // `release` and `application` mix generated reads (list/get) with
+      // hand-written create under one singular topic, so the "a write command
+      // exists iff the registry declares it" invariant does not hold — those
+      // creates live in src/index.ts.
+      if (topic === "release" || topic === "application") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));
@@ -119,6 +122,33 @@ describe("resource registry", () => {
       const deleteVerb = resource.delete?.verb ?? "delete";
       expect(Boolean(COMMANDS[`${topic}:${deleteVerb}`])).toBe(Boolean(resource.delete));
     }
+  });
+
+  it.each([
+    ["user:create", { action: "create", resource_type: "user" }],
+    ["user:update", { action: "update", resource_type: "user" }],
+    ["user:delete", { action: "delete", resource_type: "user" }],
+    ["team:create", { action: "create", resource_type: "team" }],
+    ["team:update", { action: "update", resource_type: "team" }],
+    ["team:deactivate", { action: "deactivate", resource_type: "team" }],
+    ["grant:create", { action: "create", resource_type: "grant" }],
+    ["grant:delete", { action: "delete", resource_type: "grant" }],
+    ["user:list", {}],
+    ["user:get", {}],
+    ["session:revoke", {}],
+    ["project:update", {}],
+  ])("reports %s as the action and resource it changes, if any", (id, expected) => {
+    const Command = COMMANDS[id] as unknown as new (
+      argv: string[],
+      config: ReturnType<typeof aConfigAt>,
+    ) => { describe(): Facts };
+    const facts = new Command([], aConfigAt("0.0.0-test")).describe();
+
+    expect({ action: facts.action, resource_type: facts.resource_type }).toEqual({
+      action: undefined,
+      resource_type: undefined,
+      ...expected,
+    });
   });
 
   it("gives every generated command --env and --env-file, and no --environment flag", () => {
@@ -232,7 +262,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(6);
+    expect(checked.length).toBe(7);
   });
 });
 
@@ -1988,6 +2018,8 @@ describe("other resources", () => {
       "status_class=4xx",
       "--filter",
       "status_class=5xx",
+      "--filter",
+      "correlation_id=corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c",
       "--limit",
       "5",
     ]);
@@ -1995,6 +2027,8 @@ describe("other resources", () => {
     const params = new URL(urls.at(-1) ?? "").searchParams;
     expect(params.get("project_id")).toBe("proj_test");
     expect(params.getAll("category")).toEqual(["entity", "auth"]);
+    // The chain one sign-in, invitation or claim took, by its events' ID.
+    expect(params.get("correlation_id")).toBe("corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c");
     expect(params.getAll("operation_id")).toEqual(["createUser"]);
     expect(params.getAll("status_class")).toEqual(["4xx", "5xx"]);
     expect(params.get("created_after")).toBe("2026-01-01T00:00:00Z");
@@ -2400,6 +2434,7 @@ describe("the query resources' filters", () => {
     ["session", QuerySessionsBodyFilterItemOperation],
     ["grant", QueryGrantsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
+    ["application", QueryApplicationsBodyFilterItemOperation],
     ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2846,6 +2881,7 @@ describe("the paged resources' lists", () => {
     ["event", pagedFunctions.listEvents],
     ["grant", pagedFunctions.queryGrants],
     ["idp", pagedFunctions.queryIdps],
+    ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.queryProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {

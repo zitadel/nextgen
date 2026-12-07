@@ -9,6 +9,7 @@ import { MESSAGE_MAX_LENGTH, messageTooLong, Publisher } from "@/lib/publish";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import { ChangeCommand } from "@/cli/commands/bases";
+import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /**
  * What `-m/--message` records. It refuses a blank message, which would record
@@ -36,7 +37,7 @@ const MESSAGE = {
 /**
  * `zitadel release create` — build a release from .zitadel/ without deploying it.
  */
-export default class ReleaseCreate extends ChangeCommand {
+export default class ReleaseCreate extends Telemetered(ChangeCommand) {
   static override description = "Build a release from .zitadel/ without deploying it.";
   static override group = CommandGroups.releases;
   static override groupOrder = 4;
@@ -143,10 +144,7 @@ export default class ReleaseCreate extends ChangeCommand {
     for (const warning of prepared.warnings) {
       warnings.report(warning);
     }
-    this.narrate(prepared.notices);
-    const diff = prepared.notices.flatMap((notice, at) => {
-      return [...(at === 0 ? [] : [""]), ...notice.replace(/\n+$/, "").split("\n")];
-    });
+    const diff = this.narrate(prepared.notices);
 
     return {
       publisher,

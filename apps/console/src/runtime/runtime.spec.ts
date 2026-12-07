@@ -5,6 +5,7 @@ import {
   _resetRuntimeForTesting,
   getConsoleProjectId,
   getPlatformProjectId,
+  isOAuthServerEnabled,
   getPublishableKey,
   getRuntime,
   initRuntime,
@@ -245,4 +246,88 @@ describe("getPlatformProjectId", () => {
     expect(result.ok).toBe(false);
     expect(getPlatformProjectId()).toBeUndefined();
   });
+});
+
+// The server's oauth.enabled (ADR 0004 §3, amendment 2026-11-30): kept as the
+// server sends it, off when an older server leaves it out.
+describe("isOAuthServerEnabled", () => {
+  it("keeps the switch the document carries", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ mode: "standalone", console_project_id: "proj_1", oauth_enabled: true }),
+    );
+    await initRuntime();
+
+    expect(isOAuthServerEnabled()).toBe(true);
+    expect(getRuntime()).toMatchObject({ oauth_enabled: true });
+  });
+
+  it("reads a document without the switch as off", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ mode: "standalone", console_project_id: "proj_1" }));
+    await initRuntime();
+
+    expect(isOAuthServerEnabled()).toBe(false);
+  });
+
+  it("reports a switch that is not a boolean as a failure", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ mode: "standalone", console_project_id: "proj_1", oauth_enabled: "yes" }),
+    );
+
+    expect((await initRuntime()).ok).toBe(false);
+  });
+});
+
+/** Console ADR 0008: the console sends analytics only when the document carries the field. */
+describe("analytics", () => {
+  it("reads the deployment's kind and environment when the server sends them", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        mode: "standalone",
+        analytics: {
+          server_kind: "self_hosted",
+          environment: "production",
+        },
+      }),
+    );
+    await initRuntime();
+
+    expect(getRuntime().analytics).toEqual({
+      server_kind: "self_hosted",
+      environment: "production",
+    });
+  });
+
+  it.each([undefined, "preview", "", 1])(
+    "reads the environment %j as development",
+    async (environment) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ mode: "standalone", analytics: { server_kind: "cloud", environment } }),
+      );
+      await initRuntime();
+
+      expect(getRuntime().analytics).toEqual({ server_kind: "cloud", environment: "development" });
+    },
+  );
+
+  it("is absent when the server sends none", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ mode: "standalone" }));
+    await initRuntime();
+
+    expect(getRuntime().analytics).toBeUndefined();
+  });
+
+  it.each([true, "on", {}, { server_kind: 1 }, { server_kind: "" }])(
+    "reads %j as off, and still boots",
+    async (analytics) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ mode: "standalone", console_project_id: "proj_1", analytics }),
+      );
+
+      const result = await initRuntime();
+
+      expect(result.ok).toBe(true);
+      expect(getRuntime().analytics).toBeUndefined();
+      expect(getConsoleProjectId()).toBe("proj_1");
+    },
+  );
 });

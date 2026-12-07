@@ -1627,6 +1627,46 @@ func TestValidator_ReservedActionNamesRejected(t *testing.T) {
 	}
 }
 
+// TestValidator_ReservedStepNamesRejected guards the names of the steps the
+// engine inserts into a flow that answers an authorization request
+// (ADR 081 §11): a definition that held one could pass its own screen off as
+// the consent the engine asks for.
+func TestValidator_ReservedStepNamesRejected(t *testing.T) {
+	schema := mustSchema(t, userSchemaIDAndPassword)
+	for _, name := range []string{domain.FlowStepNameConsent, domain.FlowStepNameAccountChoice} {
+		for position, steps := range map[string][]domain.FlowDefinitionStep{
+			"a step that collects": {
+				{
+					Name: name, Fields: []domain.Field{"email"},
+					Actions:     []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit}},
+					Transitions: map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
+				},
+				{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+			},
+			"a terminal step": {
+				{
+					Name: "step", Fields: []domain.Field{"email"},
+					Actions:     []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit}},
+					Transitions: map[string]domain.FlowStepTransition{"submit": {Target: name}},
+				},
+				{Name: name, Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+			},
+		} {
+			t.Run(name+" as "+position, func(t *testing.T) {
+				def := domain.FlowDefinition{
+					ProjectID: "p", Name: "f", SchemaVersion: "1",
+					UserSchema: "https://tenant.com/schemas/idpw-user.json",
+					Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: steps[0].Name},
+					Steps:      steps,
+				}
+				_, err := domain.ValidateFlowDefinition(schema, def)
+				require.Error(t, err)
+				assert.Contains(t, errorDetails(t, err), fmt.Sprintf("step name %q is reserved for a step the engine inserts", name))
+			})
+		}
+	}
+}
+
 func TestValidator_MissingRequiredUserSchemaFields(t *testing.T) {
 	schema := mustSchema(t, userSchemaRequiredProps)
 	def := domain.FlowDefinition{

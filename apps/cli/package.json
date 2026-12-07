@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Agent-friendly Zitadel CLI",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/apps/cli#readme",
   "bugs": {
@@ -91,11 +91,20 @@
       "auth-method:sso": {
         "description": "Add or remove identity providers."
       },
+      "settings": {
+        "description": "Change the project's protocol settings."
+      },
+      "settings:oauth": {
+        "description": "Turn the OAuth authorization server on."
+      },
       "origin": {
         "description": "Manage the project's allowed origins."
       },
       "invitation": {
         "description": "Invite people into the project with a link."
+      },
+      "personal-access-token": {
+        "description": "Create, list and revoke your personal access tokens."
       },
       "release": {
         "description": "Build and manage releases."
@@ -118,6 +127,9 @@
       "policy": {
         "description": "View and test policies."
       },
+      "application": {
+        "description": "Create and view applications."
+      },
       "env": {
         "description": "Show and bind environments."
       },
@@ -136,11 +148,11 @@
   "scripts": {
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "check-advisories": "vitest run --config vitest.advisories.config.ts",
     "readme": "oclif readme",
     "prepack": "publint --strict",
-    "lint": "biome check ."
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",
@@ -155,6 +167,7 @@
     "@zitadel/api": "workspace:*",
     "@zitadel/config": "workspace:*",
     "@zitadel/server": "workspace:*",
+    "agent-cli-detector": "^0.1.7",
     "ajv": "catalog:",
     "dot-prop": "catalog:",
     "escape-string-regexp": "catalog:",
@@ -187,7 +200,6 @@
     "@types/wrap-ansi": "^3.0.0",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api-mock": "workspace:*",
-    "@zitadel/sdk-next": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "memfs": "catalog:",
     "msw": "catalog:",

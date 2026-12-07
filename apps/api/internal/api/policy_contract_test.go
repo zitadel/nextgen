@@ -41,10 +41,19 @@ type policyBranch struct {
 type policyConfig struct {
 	AdditionalProperties *bool `yaml:"additionalProperties"`
 	Properties           map[string]struct {
-		Type    string   `yaml:"type"`
-		Minimum *int64   `yaml:"minimum"`
-		Maximum *int64   `yaml:"maximum"`
-		Enum    []string `yaml:"enum"`
+		Type     string   `yaml:"type"`
+		Minimum  *int64   `yaml:"minimum"`
+		Maximum  *int64   `yaml:"maximum"`
+		Enum     []string `yaml:"enum"`
+		MaxItems *int64   `yaml:"maxItems"`
+		// UniqueItems and Items describe a list setting.
+		UniqueItems bool `yaml:"uniqueItems"`
+		Items       struct {
+			Type      string `yaml:"type"`
+			MinLength *int64 `yaml:"minLength"`
+			MaxLength *int64 `yaml:"maxLength"`
+			Pattern   string `yaml:"pattern"`
+		} `yaml:"items"`
 	} `yaml:"properties"`
 }
 
@@ -95,11 +104,39 @@ func TestPolicySpec_MatchesTemplates(t *testing.T) {
 						assert.Equal(t, setting.Minimum, property.Minimum, "%s: minimum", name)
 						assert.Equal(t, setting.Maximum, property.Maximum, "%s: maximum", name)
 						assert.Equal(t, setting.Enum, property.Enum, "%s: enum", name)
+						// A list setting holds distinct, non-empty strings
+						// within the template's two bounds.
+						assert.Equal(t, setting.MaxItems, property.MaxItems, "%s: max_items", name)
+						assert.Equal(t, setting.MaxLength, property.Items.MaxLength, "%s: max_length", name)
+						if setting.Type == policy.SettingTypeArray {
+							assert.True(t, property.UniqueItems, "%s: the template refuses a repeated entry", name)
+							assert.Equal(t, "string", property.Items.Type, "%s: entries are strings", name)
+							if assert.NotNil(t, property.Items.MinLength, "%s: the template refuses an empty entry", name) {
+								assert.EqualValues(t, 1, *property.Items.MinLength, "%s: the template refuses an empty entry", name)
+							}
+						}
 					}
 				})
 			}
 		})
 	}
+}
+
+// The spec says what an entry of the admitted hosts must look like, and the
+// template's config rule checks it again for every other way a policy
+// arrives (a release build, the platform's own settings), so the two must
+// hold the same pattern.
+func TestPolicySpec_ClientAdmitHostsMatchTheTemplate(t *testing.T) {
+	engine, err := policy.New()
+	require.NoError(t, err)
+	template, err := engine.Template("auth.client.admit")
+	require.NoError(t, err)
+
+	config := readPolicySpec[policyConfig](t, "client-admit-config.yaml")
+	pattern := config.Properties["document_hosts"].Items.Pattern
+	require.NotEmpty(t, pattern)
+	require.Len(t, template.ConfigRules, 1)
+	assert.Contains(t, template.ConfigRules[0].Expression, "h.matches('"+pattern+"')")
 }
 
 // A sign-up dry run names the challenge it solved, which can only be one the

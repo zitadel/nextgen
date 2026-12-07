@@ -1,7 +1,6 @@
 import type { Interfaces } from "@oclif/core";
 import type { ZodType } from "zod";
 
-import type { Consent } from "@/lib/consent";
 import type { Connection } from "@/cli/core/environment-command";
 import type { Tabulate } from "@/cli/core/tabulatable";
 
@@ -221,6 +220,11 @@ export type WriteShape = Readonly<{
    * `team`, which no generated example can know.
    */
   example?: string;
+  /**
+   * What the write knows about its run from the body it sends: enums and
+   * counts only, never a value the developer typed.
+   */
+  facts?(body: Json): Readonly<Record<string, string | number | boolean | undefined>>;
 }>;
 export type DeleteSpec<Ctx> = Readonly<{
   /**
@@ -240,8 +244,11 @@ export type DeleteSpec<Ctx> = Readonly<{
    * to the verb's own past tense (`deleted`, `revoked`, `deactivated`).
    */
   outcome?: string;
-  /** The deletion, which reaches the client's destructive operations through `consent`. */
-  call: (ctx: Ctx, id: string, consent: Consent) => Promise<void>;
+  /**
+   * The deletion, which the factory runs only once the person agreed or passed
+   * `--force`.
+   */
+  call: (ctx: Ctx, id: string) => Promise<void>;
 }>;
 
 /** One CLI topic. The factory turns it into up to five command classes. */
@@ -254,6 +261,13 @@ export type ResourceDescriptor<Ctx> = Readonly<{
    * another way names it.
    */
   plural?: string;
+  /**
+   * What the resource is called when a run that changes it is reported
+   * (`user`, `team`): a short, stable name from a fixed vocabulary, never a
+   * name a person gave it. A resource that leaves it off is reported as
+   * changed by no one, and its commands name no action.
+   */
+  kind?: string;
   /**
    * Group the root help lists this resource's commands under. Generated
    * commands have no file to carry a `static group`, so the table says it.

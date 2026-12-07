@@ -83,7 +83,11 @@ export function ProjectInvitations({
   return (
     // Labelled so the section is a landmark assistive tech can jump to.
     <section aria-label="Invitations" className="flex flex-col">
-      {"error" in read ? (
+      {"denied" in read ? (
+        <ResourceEmpty icon={UserCog} title="Invitations are for admins">
+          Only project admins can see and create invitations.
+        </ResourceEmpty>
+      ) : "error" in read ? (
         <FormError message={read.error} />
       ) : (
         <InvitationsTable

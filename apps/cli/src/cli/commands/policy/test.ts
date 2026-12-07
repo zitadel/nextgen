@@ -9,11 +9,13 @@ import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import {
+  CLIENT_ADMIT_POLICY_OPERATION,
   CONFIG_DIRECTORIES,
   DiskStore,
   PASSWORD_POLICY_OPERATION,
   type PolicyCase,
   type PolicyCaseResult,
+  type PolicyConfig,
   type PolicyExpectation,
   type PolicyOperation,
   PolicyTest,
@@ -21,6 +23,7 @@ import {
   ZitadelConfig,
 } from "@/lib/zitadel";
 import { ProjectCommand } from "@/cli/commands/bases";
+import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /**
  * Where a tested config came from: a policy file, a release's revision, or
@@ -30,16 +33,17 @@ import { ProjectCommand } from "@/cli/commands/bases";
  * The shape is the `--json` output's, so each source is told apart by the key
  * it carries rather than by a `kind`.
  */
-export type PolicySource = { readonly file: string } | { readonly revision_id: string } | null;
+type PolicySource = { readonly file: string } | { readonly revision_id: string } | null;
 
 /**
  * The policy a test file is evaluated against, by operation.
  */
 export type PolicyUnderTest = {
   /**
-   * The rules evaluated.
+   * The rules evaluated, as a policy file or a release's revision holds
+   * them.
    */
-  readonly config: PolicyEvaluation["config"];
+  readonly config: PolicyConfig;
 
   /**
    * Where the rules came from.
@@ -121,7 +125,7 @@ const EVALUATE_CONCURRENCY = 8;
  * nothing is read from or written to the project's policies. A failing case
  * fails the command with `E_VALIDATION`, carrying the full results.
  */
-export default class PolicyTestCommand extends ProjectCommand {
+export default class PolicyTestCommand extends Telemetered(ProjectCommand) {
   static override description = `Run the test cases in .zitadel/policies/ against the policies.
 
 A policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
@@ -229,7 +233,7 @@ The server evaluates every case, so the command needs a connection to it. By def
       return !testCase.passed;
     }).length;
     const source = flags.release === undefined ? "files" : "release";
-    this.recordTelemetry({
+    this.annotate({
       policy_source: source,
       case_count: cases.length,
       failed_count: failed,
@@ -323,7 +327,8 @@ The server evaluates every case, so the command needs a connection to it. By def
    *
    * @remarks
    * A case without facts sends none: the key is dropped on the wire. The case
-   * holds its facts read-only, so the request takes its own copy of the list.
+   * holds its facts read-only, and the policy its hosts, so the request takes
+   * its own copy of each list.
    *
    * The rules were read for this operation, which the policies are keyed by,
    * so they hold this operation's settings, and the server checks them as a
@@ -334,13 +339,27 @@ The server evaluates every case, so the command needs a connection to it. By def
    * @param config - The rules of its operation's policy; `{}` when there is none.
    * @returns One run per case, in the file's order.
    */
-  private caseRuns(
-    test: PolicyTest,
-    suite: number,
-    config: PolicyEvaluation["config"],
-  ): readonly CaseRun[] {
+  private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
     const value = test.value;
     switch (value.operation) {
+      case CLIENT_ADMIT_POLICY_OPERATION: {
+        const operation = value.operation;
+        const settings = config as Readonly<EvaluationOf<typeof operation>["config"]>;
+        return value.cases.map((testCase): CaseRun => {
+          return {
+            suite,
+            testCase,
+            request: {
+              operation,
+              config: {
+                ...settings,
+                document_hosts: settings.document_hosts?.slice(),
+              },
+              input: testCase.input,
+            },
+          };
+        });
+      }
       case PASSWORD_POLICY_OPERATION: {
         const operation = value.operation;
         const settings = config as EvaluationOf<typeof operation>["config"];

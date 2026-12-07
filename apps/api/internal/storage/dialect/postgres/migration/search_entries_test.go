@@ -71,3 +71,51 @@ func TestSearchEntriesBackfill(t *testing.T) {
 		"idp_connection|c1|portal|false|Partner Portal|partner-sso",
 	}, got)
 }
+
+// The applications that exist when 000067 runs get their search entries from
+// it: the slug and the name of the newest revision, and their later words.
+func TestApplicationSearchEntriesBackfill(t *testing.T) {
+	ctx := t.Context()
+	db := roundTripDB(t)
+
+	require.NoError(t, createSchema(ctx, db, migrationSessionLocker{}))
+	p, err := newProvider(db)
+	require.NoError(t, err)
+	_, err = p.UpTo(ctx, 66)
+	require.NoError(t, err)
+
+	exec := func(query string, args ...any) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, query, args...)
+		require.NoError(t, err)
+	}
+	exec(`INSERT INTO zitadel_nextgen.projects (id, name) VALUES ('p', 'p')`)
+	exec(`INSERT INTO zitadel_nextgen.applications (project_id, id, slug, declared)
+		VALUES ('p', 'a1', 'web-shop', false), ('p', 'a2', 'billing', true)`)
+	exec(`INSERT INTO zitadel_nextgen.application_revisions (project_id, id, application_id, document, created_at)
+		VALUES ('p', 'r1', 'a1', '{"name":"Old"}', '2026-01-01'),
+		       ('p', 'r2', 'a1', '{"name":"Partner Portal"}', '2026-01-02'),
+		       ('p', 'r3', 'a2', '{"slug":"billing"}', '2026-01-01')`)
+
+	_, err = p.UpTo(ctx, 67)
+	require.NoError(t, err)
+
+	rows, err := db.QueryContext(ctx, `SELECT resource_kind || '|' || resource_id || '|' || search_text || '|' || name_start::text || '|' || title || '|' || subtitle
+		FROM zitadel_nextgen.search_entries WHERE project_id = 'p'`)
+	require.NoError(t, err)
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var entry string
+		require.NoError(t, rows.Scan(&entry))
+		got = append(got, entry)
+	}
+	require.NoError(t, rows.Err())
+	assert.ElementsMatch(t, []string{
+		"application|a1|web-shop|true|Partner Portal|web-shop",
+		"application|a1|shop|false|Partner Portal|web-shop",
+		"application|a1|partner portal|true|Partner Portal|web-shop",
+		"application|a1|portal|false|Partner Portal|web-shop",
+		"application|a2|billing|true|billing|",
+	}, got)
+}

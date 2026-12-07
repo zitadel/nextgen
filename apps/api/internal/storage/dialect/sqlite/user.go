@@ -402,13 +402,14 @@ func (us userStatements) DeactivateUser(ctx context.Context, projectID, userID s
 // DeleteUserByID implements [service.UserStatements].
 func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID string) error {
 	return withTransaction(ctx, us.client, func(ctx context.Context, tx queryExecutor) error {
+		// Memberships before edges, in the same order as the Postgres dialect.
+		if _, err := tx.Exec(ctx, deleteUserMembershipsStmt, projectID, userID); err != nil {
+			return wrapError(err)
+		}
 		rsi := newResourceScopeStatements(tx)
 		edges := newAuthzMembershipEdgeStatements(tx)
 		if err := authz.UserDeleted(ctx, &rsi, &edges, projectID, userID); err != nil {
 			return err
-		}
-		if _, err := tx.Exec(ctx, deleteUserMembershipsStmt, projectID, userID); err != nil {
-			return wrapError(err)
 		}
 		n, err := execAffected(ctx, tx, deleteUserStmt, projectID, userID)
 		if err != nil {

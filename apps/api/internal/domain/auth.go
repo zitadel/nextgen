@@ -13,3 +13,11 @@ func ErrAuthUnauthorized(err error) Error {
 func ErrAuthCSRFInvalid() Error {
 	return newError("auth.csrf_invalid", "The request failed cross-site request forgery validation.", nil, nil)
 }
+
+// ErrAuthScopeInsufficient is returned when a token issued for a person is
+// valid but was not given a scope the operation names (RFC 6750 §3.1). What
+// the person's own grants allow is a later question: the token is a ceiling
+// on them, never a grant.
+func ErrAuthScopeInsufficient() Error {
+	return newError("auth.scope_insufficient", "The token was not issued with a scope this operation needs.", nil, nil)
+}

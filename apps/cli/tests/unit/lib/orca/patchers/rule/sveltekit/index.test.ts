@@ -40,7 +40,7 @@ describe("SvelteKitPatcher.plan", () => {
 
     expect(writeContents(plan, "src/hooks.server.ts")).toContain(ManagedFile.MARKER);
     expect(writeContents(plan, "src/hooks.server.ts")).toContain("@zitadel/sdk-sveltekit/server");
-    expect(writeContents(plan, "src/hooks.server.ts")).toContain("createNextgenHandle");
+    expect(writeContents(plan, "src/hooks.server.ts")).toContain("createZitadelHandle");
     const envEdit = plan.ops.find(
       (op): op is Extract<FileOp, { kind: "edit" }> =>
         op.kind === "edit" && Array.isArray(op.path) && op.path[0] === "src/env.ts",
@@ -55,7 +55,12 @@ describe("SvelteKitPatcher.plan", () => {
     expect(writeContents(plan, "src/routes/register/+page.svelte")).toContain('purpose="register"');
     expect(writeContents(plan, "src/routes/profile/+page.svelte")).toContain("ZitadelSession");
     expect(writeContents(plan, "src/routes/login/+page.svelte")).toContain("background:#0f0f11");
-    expect(writeContents(plan, "src/routes/login/+page.svelte")).toContain("@zitadel/sdk-svelte");
+    expect(writeContents(plan, "src/routes/login/+page.svelte")).toContain(
+      "@zitadel/sdk-sveltekit/components",
+    );
+    expect(plan.summary.map((entry) => entry.detail).join(" ")).toContain(
+      "@zitadel/sdk-sveltekit/components",
+    );
     expect(writeContents(plan, "src/routes/login/+page.svelte")).toContain("ZitadelLogin");
   });
 
@@ -102,13 +107,14 @@ describe("SvelteKitPatcher.plan", () => {
         "VITE_ZITADEL_PROJECT_ID" in op.entries,
     );
     expect(envOp?.entries).toMatchObject({ VITE_ZITADEL_PROJECT_ID: "proj-1" });
-    // baseOps adds AGENTS.md/README.md guidance edits to every plan; beyond
+    // baseOps adds the AGENTS.md/README.md guidance and .mcp.json edits to every plan; beyond
     // those the config edits are the env declarations and the dev script's port.
     expect(
       plan.ops
         .filter(
           (op): op is Extract<FileOp, { kind: "edit" }> =>
-            op.kind === "edit" && !["AGENTS.md", "README.md"].includes(String(op.path)),
+            op.kind === "edit" &&
+            !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
         )
         .map((op) => op.path),
     ).toEqual([["src/env.ts", "src/env.js"], "package.json"]);
@@ -147,7 +153,7 @@ describe("SvelteKitPatcher.plan", () => {
       expect(
         writeContents(new SvelteKitPatcher().plan({ ...ctx(), useCase: "business" }), path),
       ).toContain(
-        'import { ZitadelLogin, businessLocales, configureZitadel } from "@zitadel/sdk-svelte";',
+        'import { ZitadelLogin, businessLocales, configureZitadel } from "@zitadel/sdk-sveltekit/components";',
       );
     },
   );

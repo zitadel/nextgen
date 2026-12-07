@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -20,8 +20,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	iapi "github.com/zitadel/nextgen/internal/api"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -167,7 +169,7 @@ func (f *ssoCallbackFixture) submitSSO(t *testing.T, flow ssoFlow) (authorize *u
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://login.example.test")
-	req.AddCookie(&http.Cookie{Name: "_zflow", Value: flow.zflow})
+	req.AddCookie(&http.Cookie{Name: internalapi.FlowCookieName(flow.id), Value: flow.zflow})
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
@@ -325,7 +327,7 @@ func TestSSOCallbackOnAnotherConnectionsPathIsRefused(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOFailed, step.Error.Value)
+	assert.Equal(t, flowengine.StepErrorSSOFailed, step.Error.Value)
 	assert.Equal(t, "identifier", step.Name, "the flow stays on the step the sign-in started from")
 }
 
@@ -347,7 +349,7 @@ func TestSSOCallbackChecksTheIssuerParameter(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOFailed, step.Error.Value)
+	assert.Equal(t, flowengine.StepErrorSSOFailed, step.Error.Value)
 
 	retry, retryCookie := f.submitSSO(t, flow)
 	resp = f.callback(t, f.returnPath(t), "state="+url.QueryEscape(retry.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape(f.provider.srv.URL), retryCookie)
@@ -401,7 +403,7 @@ func TestSSOCallbackProviderDeclineRendersCancelledAndAllowsARetry(t *testing.T)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOCancelled, step.Error.Value)
+	assert.Equal(t, flowengine.StepErrorSSOCancelled, step.Error.Value)
 	assert.Equal(t, "identifier", step.Name, "the flow stays on the step the sign-in started from")
 
 	retry, retryCookie := f.submitSSO(t, flow)

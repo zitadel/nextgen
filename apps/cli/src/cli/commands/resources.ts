@@ -4,6 +4,7 @@ import { isVariableReference } from "@zitadel/config/idp";
 import {
   BrandingService,
   FlowService,
+  type OperationName,
   PolicyService,
   pagedFunctions,
   SchemaService,
@@ -16,6 +17,7 @@ import {
   ListFlowDefinitionsRevisions,
   ListSchemasRevisions,
   QueryGrantsBodyFilterItemOperation,
+  QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
@@ -30,6 +32,7 @@ import {
   GetBrandingResponse,
   GetFlowDefinitionResponse,
   GetGrantResponse,
+  GetApplicationResponse,
   GetIdpResponse,
   GetPolicyResponse,
   GetProjectResponse,
@@ -52,6 +55,8 @@ import {
   PublishPolicyBody,
   QueryGrantsBody,
   QueryGrantsResponse,
+  QueryApplicationsBody,
+  QueryApplicationsResponse,
   QueryIdpsBody,
   QueryIdpsResponse,
   QueryProjectsBody,
@@ -84,6 +89,7 @@ import {
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Tabulate } from "@/cli/core/tabulatable";
 import { ServerCommand } from "@/cli/commands/server-command";
+import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
 const USER_UPDATE_BODY = UpdateUserBody.omit({ dry_run: true });
@@ -285,7 +291,7 @@ type GetList<B, T> = Readonly<{
 }>;
 
 /** What a `GET` list's call takes: the client function's query, less what the platform fills. */
-type Query<K extends keyof ZitadelClient> = Omit<
+type Query<K extends OperationName> = Omit<
   NonNullable<Parameters<ZitadelClient[K]>[0]>,
   "project_id"
 >;
@@ -385,6 +391,7 @@ const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const GRANT_OPERATIONS = general(QueryGrantsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
+const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
 const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
@@ -394,6 +401,7 @@ type Operation =
   | QuerySessionsBodyFilterItemOperation
   | QueryGrantsBodyFilterItemOperation
   | QueryIdpsBodyFilterItemOperation
+  | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
 
 /** Every filter operation the API knows, so `--filter` tells one from a value. */
@@ -404,6 +412,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QuerySessionsBodyFilterItemOperation),
     ...Object.values(QueryGrantsBodyFilterItemOperation),
     ...Object.values(QueryIdpsBodyFilterItemOperation),
+    ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
   ]),
 ];
@@ -473,6 +482,10 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * it cannot say that the protocol requires it, so the create example spells it
  * out.
  *
+ * Applications are only read here. A declared application is a file,
+ * `.zitadel/applications/<slug>.json`, that `deploy` ships (ADR 082 §3), so
+ * this entry declares no create.
+ *
  * A schema, a flow definition and a policy are addressed by a name as well as
  * by an id (object type, flow name, operation), so their argument is named for
  * the thing rather than for one of its spellings: the operation is what a
@@ -497,6 +510,7 @@ export const RESOURCES = {
     group: CommandGroups.usersAndAccess,
     groupOrder: 1,
     singular: "user",
+    kind: "user",
     idSchema: GetUserParams.shape.user_id,
     idField: "id",
     columns: ["id", "identifier", "metadata.status", "metadata.created_at"],
@@ -578,8 +592,8 @@ export const RESOURCES = {
       },
     ),
     delete: {
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).deleteUser(id);
+      call: ({ client }, id) => {
+        return client.deleteUser(id);
       },
     },
   }),
@@ -588,6 +602,7 @@ export const RESOURCES = {
     group: CommandGroups.usersAndAccess,
     groupOrder: 2,
     singular: "team",
+    kind: "team",
     idField: "id",
     columns: ["id", "name", "status", "created_at"],
     heading: "name",
@@ -630,8 +645,8 @@ export const RESOURCES = {
     }),
     delete: {
       verb: "deactivate",
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).deactivateTeam(id);
+      call: ({ client }, id) => {
+        return client.deactivateTeam(id);
       },
     },
   }),
@@ -681,8 +696,8 @@ export const RESOURCES = {
     }),
     delete: {
       verb: "revoke",
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).revokeSession(id);
+      call: ({ client }, id) => {
+        return client.revokeSession(id);
       },
     },
   }),
@@ -733,6 +748,10 @@ export const RESOURCES = {
         },
         {
           field: "flow_id",
+          operations: ["equals"],
+        },
+        {
+          field: "correlation_id",
           operations: ["equals"],
         },
         {
@@ -792,6 +811,7 @@ export const RESOURCES = {
     group: CommandGroups.usersAndAccess,
     groupOrder: 3,
     singular: "grant",
+    kind: "grant",
     idField: "id",
     columns: ["id", "user.user_id", "team.team_id", "relation", "created_at", "expires_at"],
     heading: "id",
@@ -841,11 +861,16 @@ export const RESOURCES = {
           return grant ?? undefined;
         });
       },
-      { example: "--relation viewer --user-identifier alice@acme.com" },
+      {
+        example: "--relation viewer --user-identifier alice@acme.com",
+        facts: (body) => {
+          return { access_level: typeof body.relation === "string" ? body.relation : undefined };
+        },
+      },
     ),
     delete: {
-      call: ({ client, projectId }, id, consent) => {
-        return consent.unlock(client).deleteGrant(id, { project_id: projectId });
+      call: ({ client, projectId }, id) => {
+        return client.deleteGrant(id, { project_id: projectId });
       },
     },
   }),
@@ -896,6 +921,42 @@ export const RESOURCES = {
           "--slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email",
       },
     ),
+  }),
+
+  application: resource({
+    group: CommandGroups.signIn,
+    groupOrder: 7,
+    singular: "application",
+    idField: "id",
+    columns: ["id", "slug", "definition.name", "declared", "created_at"],
+    heading: "slug",
+    detail: ["id", "revision_id", "slug", "declared", "created_at", "updated_at"],
+    list: list({
+      body: QueryApplicationsBody,
+      item: QueryApplicationsResponse.shape.applications.element,
+      filters: [
+        {
+          field: "slug",
+          operations: APPLICATION_OPERATIONS,
+        },
+        {
+          field: "created_at",
+          operations: APPLICATION_OPERATIONS,
+        },
+      ],
+      sorts: ["slug", "created_at"],
+      call: ({ client, projectId }, body) => {
+        return client.queryApplications(body, { project_id: projectId });
+      },
+      items: pagedFunctions.queryApplications.items,
+      next: pagedFunctions.queryApplications.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getApplication(id, { project_id: projectId });
+      },
+      response: GetApplicationResponse,
+    }),
   }),
 
   project: resource({
@@ -1182,7 +1243,10 @@ export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
       };
     },
   },
-  ServerCommand,
+  // Every generated command connects to a server and reports on its own run.
+  (Base) => {
+    return Telemetered(ServerCommand(Base));
+  },
 );
 
 /**

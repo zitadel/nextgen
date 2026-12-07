@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -66,17 +66,29 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		mux.Handle(api.IDPCallbackPattern, callback)
 		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
-			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(next))))
+			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
 		}, h.withServerLog, h.EnsureAPIServers(t))
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to
 		// that host is the server's own origin, which no customer project
 		// may claim as an issuer and the platform project's issuer sits on.
 		h.EnsureOAuthHandlers(t).Mount(mux, h.withServerLog)
-		// In front of every mount, as on the production server (withTracing).
-		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(mux))
+		// In front of every mount, as on the production server (withTracing),
+		// and each request with its correlation, which the request context
+		// middleware plants there: a carrier's chain reaches the events of a
+		// request only through it.
+		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(withCorrelation(mux)))
 	}
 	return h.testServer.value
+}
+
+// withCorrelation plants a request's correlation, as
+// middleware.WithRequestContextMiddleware does on the production server,
+// without the request ID that middleware also assigns.
+func withCorrelation(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(middleware.WithCorrelation(r.Context())))
+	})
 }
 
 // EnsureSpecValidator loads the bundled OpenAPI document every answer of the
@@ -179,7 +191,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 	defer h.handler.mutex.Unlock()
 
 	if h.handler.value == nil {
-		platform := h.EnsurePlatformProject(t)
+		platformID := h.platformProjectID(t)
 		db := h.EnsureServiceDB(t)
 		releaseService := h.EnsureReleaseService(t)
 		h.handler.value = api.NewHandler(
@@ -203,17 +215,19 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureEventService(t),
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
-			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platform.ID),
+			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
 			h.EnsureGrantService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
-			platform.ID,
+			platformID,
 		).
 			WithBuiltinSchemaBases(BuiltinSchemaBases()).
 			WithRuntimeResolver(h.EnsureRuntimeResolver(t)).
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
-			WithInvitationService(h.EnsureInvitationService(t))
+			WithInvitationService(h.EnsureInvitationService(t)).
+			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
+			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}
 	return h.handler.value
 }
@@ -224,9 +238,12 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 	defer h.securityHandler.mutex.Unlock()
 
 	if h.securityHandler.value == nil {
+		platformID := h.platformProjectID(t)
 		h.securityHandler.value = api.NewSecurityHandler(
 			h.EnsureTokenService(t),
-		).WithPlatformProject(h.EnsurePlatformProject(t).ID)
+		).WithPlatformProject(platformID).WithAccessTokens(
+			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
+			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
 	}
 	return h.securityHandler.value
 }

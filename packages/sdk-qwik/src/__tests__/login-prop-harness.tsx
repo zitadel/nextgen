@@ -1,55 +1,37 @@
-import { component$, useSignal, useVisibleTask$ } from "@qwik.dev/core";
+import { component$, type Signal } from "@qwik.dev/core";
 
 import { ZitadelLogin } from "../index";
 
-declare global {
-  interface Window {
-    __unsetSuppressPasswordToggle?: () => void;
-    __unsetResumeFlowId?: () => void;
-  }
-}
+const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
 /**
- * Harnesses that drive a `ZitadelLogin` prop from a value back to unset. They
- * live outside the spec because Qwik loads a component's QRL by importing its module, and
- * re-importing a spec file would re-run its `describe` calls. Each change is
- * exposed on `window` because this suite runs without the qwikloader, so a
- * DOM click never reaches an `onClick$` handler.
+ * Renders a `ZitadelLogin` whose `suppressPasswordToggle` is bound to a signal the spec owns, so
+ * the spec can drive the prop from `true` back to unset.
+ *
+ * It lives outside the spec because Qwik loads a component's QRL by importing its module, and
+ * re-importing a spec file would re-run that file's `describe` calls.
+ *
+ * @param props.suppress - The signal holding the prop's value; the spec writes `undefined` to it.
+ * @returns The login widget with `suppressPasswordToggle` bound to `suppress`.
  */
-export const PasswordToggleHarness = component$(() => {
-  const suppress = useSignal<boolean | undefined>(true);
-  // biome-ignore lint/correctness/noQwikUseVisibleTask: the test needs a hook into the signal from outside the component.
-  useVisibleTask$(
-    () => {
-      window.__unsetSuppressPasswordToggle = () => {
-        suppress.value = undefined;
-      };
-    },
-    { strategy: "document-ready" },
-  );
-  return (
-    <ZitadelLogin
-      project={{ projectId: "proj-test", proxyPath: "/__nextgen" }}
-      suppressPasswordToggle={suppress.value}
-    />
-  );
+export const PasswordToggleHarness = component$<{
+  suppress: Signal<boolean | undefined>;
+}>((props) => {
+  return <ZitadelLogin project={project} suppressPasswordToggle={props.suppress.value} />;
 });
 
-export const ResumeFlowIdHarness = component$(() => {
-  const handle = useSignal<string | undefined>("flow_123");
-  // biome-ignore lint/correctness/noQwikUseVisibleTask: the test needs a hook into the signal from outside the component.
-  useVisibleTask$(
-    () => {
-      window.__unsetResumeFlowId = () => {
-        handle.value = undefined;
-      };
-    },
-    { strategy: "document-ready" },
-  );
-  return (
-    <ZitadelLogin
-      project={{ projectId: "proj-test", proxyPath: "/__nextgen" }}
-      resumeFlowId={handle.value}
-    />
-  );
+/**
+ * Renders a `ZitadelLogin` whose `resumeFlowId` is bound to a signal the spec owns, so the spec
+ * can drive the handle from a flow id back to unset.
+ *
+ * It lives outside the spec because Qwik loads a component's QRL by importing its module, and
+ * re-importing a spec file would re-run that file's `describe` calls.
+ *
+ * @param props.handle - The signal holding the flow id; the spec writes `undefined` to it.
+ * @returns The login widget with `resumeFlowId` bound to `handle`.
+ */
+export const ResumeFlowIdHarness = component$<{
+  handle: Signal<string | undefined>;
+}>((props) => {
+  return <ZitadelLogin project={project} resumeFlowId={props.handle.value} />;
 });

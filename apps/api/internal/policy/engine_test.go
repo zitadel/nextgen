@@ -330,6 +330,195 @@ func TestStringSetting_ParsedFromAFile(t *testing.T) {
 	require.NoError(t, stringEngine(t, policy.DefaultLimits()).ValidateInstance(t.Context(), inst))
 }
 
+// arrayTemplate has one array setting, the shape of a setting that names the
+// hosts an operation is allowed for: things the server cannot list in
+// advance.
+const arrayTemplate = `{
+  "operation": "test.hosts",
+  "config": { "hosts": { "type": "array", "max_items": 3, "max_length": 16 } },
+  "context": { "host": "string" },
+  "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
+}`
+
+func arrayEngine(t *testing.T) *policy.Engine {
+	t.Helper()
+	e, err := policy.New(policy.WithTemplates(mustTemplate(t, arrayTemplate)))
+	require.NoError(t, err)
+	return e
+}
+
+func hostsInstance(hosts any) *policy.Instance {
+	return &policy.Instance{Kind: policy.KindPolicy, Operation: "test.hosts", Config: map[string]any{"hosts": hosts}}
+}
+
+func TestArraySetting_EvaluatesAndProjects(t *testing.T) {
+	e := arrayEngine(t)
+	// As a publish decodes it, and as Go code builds it.
+	for name, hosts := range map[string]any{"decoded": []any{"a.example", "b.example"}, "typed": []string{"a.example", "b.example"}} {
+		t.Run(name, func(t *testing.T) {
+			b, err := e.Bind(t.Context(), "test.hosts", hostsInstance(hosts))
+			require.NoError(t, err)
+
+			d, err := b.Evaluate(t.Context(), map[string]any{"host": "b.example"})
+			require.NoError(t, err)
+			assert.True(t, d.Allow)
+
+			d, err = b.Evaluate(t.Context(), map[string]any{"host": "c.example"})
+			require.NoError(t, err)
+			assert.False(t, d.Allow)
+			want := map[string]any{"hosts": []string{"a.example", "b.example"}}
+			assert.Equal(t, want, d.Violations, "the violation carries the list, in the order it was written")
+
+			c, err := b.Constraints()
+			require.NoError(t, err)
+			assert.Equal(t, want, c.Rules)
+			assert.Equal(t, want, b.Settings())
+		})
+	}
+}
+
+// What a caller is handed is a copy: changing it changes no decision.
+func TestArraySetting_ACallerCannotChangeTheList(t *testing.T) {
+	b, err := arrayEngine(t).Bind(t.Context(), "test.hosts", hostsInstance([]any{"a.example"}))
+	require.NoError(t, err)
+
+	b.Settings()["hosts"].([]string)[0] = "c.example"
+	c, err := b.Constraints()
+	require.NoError(t, err)
+	c.Rules["hosts"].([]string)[0] = "c.example"
+	d, err := b.Evaluate(t.Context(), map[string]any{"host": "c.example"})
+	require.NoError(t, err)
+	require.False(t, d.Allow)
+	d.Violations["hosts"].([]string)[0] = "c.example"
+
+	d, err = b.Evaluate(t.Context(), map[string]any{"host": "c.example"})
+	require.NoError(t, err)
+	assert.False(t, d.Allow)
+	assert.Equal(t, map[string]any{"hosts": []string{"a.example"}}, b.Settings())
+}
+
+// An empty list is a value, not an omitted setting: its rule is on, and
+// holds for nothing. Leaving the setting out switches the rule off.
+func TestArraySetting_EmptyListAllowsNothing(t *testing.T) {
+	e := arrayEngine(t)
+	b, err := e.Bind(t.Context(), "test.hosts", hostsInstance([]any{}))
+	require.NoError(t, err)
+	active, err := b.Active("hosts")
+	require.NoError(t, err)
+	assert.True(t, active)
+	d, err := b.Evaluate(t.Context(), map[string]any{"host": "a.example"})
+	require.NoError(t, err)
+	assert.False(t, d.Allow)
+	assert.Equal(t, map[string]any{"hosts": []string{}}, d.Violations)
+
+	off, err := e.Bind(t.Context(), "test.hosts", &policy.Instance{Kind: policy.KindPolicy, Operation: "test.hosts", Config: map[string]any{}})
+	require.NoError(t, err)
+	d, err = off.Evaluate(t.Context(), map[string]any{"host": "a.example"})
+	require.NoError(t, err)
+	assert.True(t, d.Allow)
+}
+
+// An entry is one token a rule compares with a derived value, and the list
+// no larger than its rule's cost was estimated for.
+func TestArraySetting_RejectsValues(t *testing.T) {
+	e := arrayEngine(t)
+	for name, value := range map[string]any{
+		"a string":                  "a.example",
+		"a number":                  1,
+		"null":                      nil,
+		"an entry that is a number": []any{"a.example", 1},
+		"an entry that is a list":   []any{[]any{"a.example"}},
+		"an empty entry":            []any{""},
+		"an entry that is too long": []any{"seventeen-bytes.x"},
+		"too many entries":          []any{"a.example", "b.example", "c.example", "d.example"},
+		"an entry twice":            []any{"a.example", "a.example"},
+		"an entry with a space":     []any{"a example"},
+		"an entry with a newline":   []any{"a.example\n"},
+		"an entry with a NUL":       []any{"a.exam\x00ple"},
+		"an entry that is no UTF-8": []any{"a.\xff"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := e.ValidateInstance(t.Context(), hostsInstance(value))
+			require.ErrorIs(t, err, policy.ErrInvalidInstance)
+			violations := policy.Violations(err)
+			require.Len(t, violations, 1)
+			assert.Equal(t, "hosts", violations[0].Setting)
+		})
+	}
+	// The bounds themselves hold.
+	require.NoError(t, e.ValidateInstance(t.Context(), hostsInstance([]any{"sixteen-bytes.xx", "b.example", "c.example"})))
+}
+
+func TestArraySetting_ParsedFromAFile(t *testing.T) {
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.hosts","config":{"hosts":["a.example","b.example"]}}`))
+	require.NoError(t, err)
+	require.NoError(t, arrayEngine(t).ValidateInstance(t.Context(), inst))
+}
+
+// An array's strings are free-form, so its two bounds are what keeps the
+// rule that reads it within its cost estimate: a template without them does
+// not parse, and one with larger bounds than the estimate assumes does not
+// compile.
+func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
+	hosts := func(setting string) string {
+		return `{
+  "operation": "test.hosts",
+  "config": { "hosts": ` + setting + ` },
+  "context": { "host": "string" },
+  "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
+}`
+	}
+	for name, tc := range map[string]struct{ setting, want string }{
+		"no bounds":          {setting: `{ "type": "array" }`, want: "needs max_items and max_length"},
+		"no max_length":      {setting: `{ "type": "array", "max_items": 3 }`, want: "needs max_items and max_length"},
+		"no max_items":       {setting: `{ "type": "array", "max_length": 16 }`, want: "needs max_items and max_length"},
+		"a bound of zero":    {setting: `{ "type": "array", "max_items": 0, "max_length": 16 }`, want: "must be at least 1"},
+		"an enum":            {setting: `{ "type": "array", "max_items": 3, "max_length": 16, "enum": ["a"] }`, want: "enum only applies to strings"},
+		"a misspelled bound": {setting: `{ "type": "array", "max_items": 3, "maxLength": 16 }`, want: `unknown field "maxLength"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := policy.ParseTemplate([]byte(hosts(tc.setting)))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+
+	// The bounds belong to arrays alone.
+	_, err := policy.ParseTemplate([]byte(`{
+  "operation": "test.op",
+  "config": { "min": { "type": "integer", "max_items": 3 } },
+  "context": { "value": "int" },
+  "rules": [ { "name": "min", "expression": "value >= config.min" } ]
+}`))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "max_items and max_length only apply to arrays")
+
+	limits := policy.DefaultLimits()
+	limits.MaxListSize = 8
+	for name, setting := range map[string]string{
+		"more entries than the estimate assumes":   `{ "type": "array", "max_items": 9, "max_length": 8 }`,
+		"longer entries than the estimate assumes": `{ "type": "array", "max_items": 8, "max_length": 9 }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := policy.New(policy.WithTemplates(mustTemplate(t, hosts(setting))), policy.WithLimits(limits))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "may not exceed the 8")
+		})
+	}
+	_, err = policy.New(policy.WithTemplates(mustTemplate(t, hosts(`{ "type": "array", "max_items": 8, "max_length": 8 }`))), policy.WithLimits(limits))
+	require.NoError(t, err, "bounds at the limit compile")
+}
+
+func TestEngine_TemplateReturnsACopyOfAnArraysBounds(t *testing.T) {
+	e := arrayEngine(t)
+	tpl, err := e.Template("test.hosts")
+	require.NoError(t, err)
+	*tpl.Config["hosts"].MaxItems = 100
+
+	err = e.ValidateInstance(t.Context(), hostsInstance([]any{"a.example", "b.example", "c.example", "d.example"}))
+	require.ErrorIs(t, err, policy.ErrInvalidInstance, "the engine must still apply its own bound")
+}
+
 // The estimator assumes no string is longer than MaxListSize, so an enum value
 // beyond it is refused rather than let a rule cost more than estimated.
 func TestNew_RejectsEnumValueLongerThanTheEstimate(t *testing.T) {

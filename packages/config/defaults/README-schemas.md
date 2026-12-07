@@ -69,6 +69,37 @@ A property's `format` is enforced for the standard JSON Schema formats, such as
 `email`, `uri`, `uuid`, `date` and `date-time`. Any other format, such as `phone`,
 is only a label: use `pattern` if the value must match it.
 
+### How a property shows in the login
+
+When a login flow step lists a property, the login component picks the input
+from the property's keywords:
+
+| Property | Shows as |
+| --- | --- |
+| `"type": "string"` | Text input |
+| `"format": "email"` | Email input |
+| `"format": "uri"` | URL input |
+| `"format": "date"` | Date picker |
+| `"format": "date-time"` | Date and time picker |
+| `"format": "uuid"` | Text input that only accepts a UUID |
+| `"enum": ["a", "b"]` | Dropdown with those values |
+| `"type": "boolean"` | Checkbox; unticked saves `false` |
+| `"type": "boolean", "const": true` | Checkbox marked `*` that must be ticked to continue, for accepting terms |
+
+-   A property listed in `required` is marked `*` and can't be left empty.
+    A plain checkbox is never marked: unticked is a valid answer.
+-   `minLength` and `maxLength` are checked before the step is sent.
+-   A property inside an object goes on a step by its path, such as
+    `address.street`. It's required only when every level lists it in
+    `required`. A step can't list the object itself. It has no readable
+    label: give it one with `locales`, or the login shows its key.
+-   The login can't collect `integer`, `number` or `array` properties yet.
+    Keep them off login steps and set them through the API.
+-   The label is the property name made readable, such as "First name" for
+    `first_name`. Change it with the login component's `locales`, under
+    `<step>.field.<property>`:
+    https://preview.zitadel.com/docs/guides/customize-copy
+
 ## `required`
 
 Lists which properties every user must provide.
@@ -122,6 +153,20 @@ Add it under `properties`.
 If every user must provide it, also add it to `required`.
 
 Finally, update the login flow if users should be able to enter it.
+
+## Ask users to accept your terms
+
+Add a boolean that must be `true`, and list it in `required` so every user
+has accepted:
+
+``` json
+"properties": {
+  "accept_terms": { "type": "boolean", "const": true }
+},
+"required": ["email", "accept_terms"]
+```
+
+Then add `accept_terms` to the sign-up step of your login flow.
 
 ## Make a field optional
 

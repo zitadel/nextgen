@@ -1,11 +1,15 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { trackEvent } from "@/addon/analytics";
-import { captureInvitationToken, readInvitationToken } from "@/features/invitations/token";
+import {
+  captureInvitationToken,
+  holdInvitationTokenFor,
+  readInvitationToken,
+} from "@/features/invitations/token";
 import { makeTestSession } from "@/test/session.fixture";
 import { server } from "@/test/msw";
 import { _setRuntimeForTesting } from "../../runtime/runtime";
@@ -17,10 +21,15 @@ import { createAppRouter } from "../../router";
  * checks the session itself, the widget because `/login` mounts it.
  */
 const fetchSession = vi.fn();
+const signOut = vi.fn();
 
 vi.mock("@/auth/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/auth/session")>();
-  return { ...actual, fetchSession: (...args: []) => fetchSession(...args) };
+  return {
+    ...actual,
+    fetchSession: (...args: []) => fetchSession(...args),
+    signOut: (...args: []) => signOut(...args),
+  };
 });
 
 vi.mock("@zitadel/sdk-react", () => ({
@@ -109,10 +118,22 @@ async function openLink(token: string | null = TOKEN) {
   return router;
 }
 
+/**
+ * The sign-in widget ends in a full navigation back to the page: a new
+ * document, with the tab's storage as it was left.
+ */
+async function signInAgain() {
+  cleanup();
+  return openLink(null);
+}
+
 beforeEach(() => {
   window.sessionStorage.clear();
   fetchSession.mockReset();
   fetchSession.mockResolvedValue(makeTestSession());
+  signOut.mockReset();
+  // Signing out ends the session the next guard reads.
+  signOut.mockImplementation(async () => fetchSession.mockResolvedValue(null));
   vi.mocked(trackEvent).mockClear();
   _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
 });
@@ -139,6 +160,105 @@ describe("invitation page", () => {
       await screen.findByRole("heading", { name: "You're invited to join acme-app" }),
     ).toBeInTheDocument();
     expect(screen.getByText("You'll join as an editor. Expires in 2 days.")).toBeInTheDocument();
+    expect(tokens).toEqual([TOKEN]);
+  });
+
+  it("names the account that would join", async () => {
+    stubLookup();
+    await openLink();
+    await screen.findByRole("heading", { name: "You're invited to join acme-app" });
+    expect(screen.getByText("test.user@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeInTheDocument();
+  });
+
+  it("signs out for another account and keeps the link for them", async () => {
+    const tokens = stubLookup();
+    const router = await openLink();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Use another account" }));
+
+    const widget = await screen.findByTestId("zitadel-login");
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(router.state.resolvedLocation?.search).toEqual({ next: "/invitations/accept" });
+    expect(widget.dataset.postSignInUrl).toBe("/invitations/accept");
+
+    // The other account signs in and comes back to the same invitation.
+    fetchSession.mockResolvedValue(
+      makeTestSession({
+        user_id: "user_other",
+        user: {
+          user_id: "user_other",
+          identifier: "other@example.com",
+          identifier_property: "email",
+        },
+      }),
+    );
+    await signInAgain();
+    expect(
+      await screen.findByRole("heading", { name: "You're invited to join acme-app" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("other@example.com")).toBeInTheDocument();
+    expect(tokens).toEqual([TOKEN, TOKEN]);
+  });
+
+  it("says so when the sign-out failed, and keeps the link with the account", async () => {
+    stubLookup();
+    // The revoke failed: `signOut` swallows that, and the session is still there.
+    signOut.mockImplementation(async () => undefined);
+    const router = await openLink();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Use another account" }));
+
+    expect(await screen.findByText("Could not sign out. Try again.")).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/invitations/accept");
+    expect(screen.getByRole("button", { name: "Join project" })).toBeEnabled();
+    // Still the first account's: another one arriving is not shown it.
+    expect(holdInvitationTokenFor("user_other")).toBeUndefined();
+  });
+
+  it("holds joining while the account is being switched, and the reverse", async () => {
+    stubLookup();
+    let finishSignOut: () => void = () => undefined;
+    signOut.mockImplementation(() => new Promise<void>((resolve) => (finishSignOut = resolve)));
+    await openLink();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Use another account" }));
+    expect(screen.getByRole("button", { name: "Join project" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Decline invitation" })).toBeDisabled();
+    finishSignOut();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Join project" })).toBeEnabled());
+
+    let finishAccept: () => void = () => undefined;
+    stubVerb("accept", () => NOT_FOUND());
+    server.use(
+      http.post(`${API}/invitations/accept`, async () => {
+        await new Promise<void>((resolve) => (finishAccept = resolve));
+        return NOT_FOUND();
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Join project" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Use another account" })).toBeDisabled(),
+    );
+    finishAccept();
+    await screen.findByRole("heading", { name: "Invitation unavailable" });
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeEnabled();
+  });
+
+  it("drops the link for someone who signs in after the session it was shown to ended", async () => {
+    const tokens = stubLookup();
+    await openLink();
+    await screen.findByRole("heading", { name: "You're invited to join acme-app" });
+
+    // The session expired; nobody pressed a button. Someone else signs in on
+    // the tab and is sent back to the page the first person left.
+    fetchSession.mockResolvedValue(makeTestSession({ user_id: "user_other" }));
+    await signInAgain();
+
+    expect(
+      await screen.findByRole("heading", { name: "Invitation unavailable" }),
+    ).toBeInTheDocument();
+    expect(readInvitationToken()).toBeUndefined();
     expect(tokens).toEqual([TOKEN]);
   });
 
@@ -280,6 +400,60 @@ describe("invitation page", () => {
     expect(readInvitationToken()).toBe(TOKEN);
     expect(trackEvent).not.toHaveBeenCalled();
   });
+
+  it("tells someone who already has access so, and offers neither answer", async () => {
+    // MSW fails the test if an accept or a decline goes out: none is stubbed.
+    stubLookup(() => HttpResponse.json(lookup({ membership: { relation: "admin" } })));
+    await openLink();
+
+    expect(
+      await screen.findByRole("heading", { name: "You already have access" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You already have admin access to acme-app. To change your role, ask a project admin.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Join project" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Decline invitation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to projects" })).toBeInTheDocument();
+    // The link is still good for the person it was meant for.
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeEnabled();
+    expect(readInvitationToken()).toBe(TOKEN);
+  });
+
+  it.each([
+    ["accept", "Join project"],
+    ["reject", "Decline invitation"],
+  ] as const)(
+    "says the same when the %s is refused for access given since",
+    async (verb, button) => {
+      stubLookup(() => HttpResponse.json(lookup({ membership: null })));
+      stubVerb(verb, () =>
+        HttpResponse.json(
+          {
+            code: "inv.already_member",
+            message: "you already have access to this project",
+            details: { details: { relation: "viewer" } },
+          },
+          { status: 409 },
+        ),
+      );
+      await openLink();
+
+      await userEvent.click(await screen.findByRole("button", { name: button }));
+
+      expect(
+        await screen.findByText(
+          "You already have viewer access to acme-app. To change your role, ask a project admin.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Join project" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Decline invitation" })).not.toBeInTheDocument();
+      expect(readInvitationToken()).toBe(TOKEN);
+      expect(trackEvent).not.toHaveBeenCalled();
+    },
+  );
 
   it("turns unavailable when the inviter no longer administers the project", async () => {
     stubLookup();

@@ -88,6 +88,55 @@ func TestPolicyService_Evaluate(t *testing.T) {
 	}
 }
 
+// A dry run of the client admission policy answers what the OAuth server
+// would for a client that presents the client ID, without fetching anything.
+func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
+	ctx := context.Background()
+	evaluate := func(config map[string]any, clientID string) service.EvaluatePolicyInput {
+		return service.EvaluatePolicyInput{
+			Operation:   service.OperationClientAdmit,
+			Config:      config,
+			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: clientID},
+		}
+	}
+	named := map[string]any{"document_hosts": []string{"client.example.com"}}
+	for name, tc := range map[string]struct {
+		in   service.EvaluatePolicyInput
+		want service.PolicyDecision
+	}{
+		"a host the policy names": {
+			in:   evaluate(named, "https://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a host the policy does not name": {
+			in:   evaluate(named, "https://other.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentNotAdmitted().Code},
+		},
+		"a policy that sets nothing": {
+			in:   evaluate(map[string]any{}, "https://other.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a policy that names no host": {
+			in:   evaluate(map[string]any{"document_hosts": []string{}}, "https://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentNotAdmitted().Code},
+		},
+		"a client ID that is no document URL": {
+			in:   evaluate(named, "http://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentInvalid("").Code},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := newEvaluateService(t).Evaluate(ctx, tc.in)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, *got)
+		})
+	}
+
+	// An entry that is no host is refused as a publish refuses it.
+	_, err := newEvaluateService(t).Evaluate(ctx, evaluate(map[string]any{"document_hosts": []string{"https://client.example.com"}}, "https://client.example.com/x"))
+	assert.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
+}
+
 // The config is checked as a publish checks it, so a dry run of an invalid
 // config is refused the same way, not evaluated.
 func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
@@ -118,6 +167,8 @@ func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 				in.PasswordSet = &service.PasswordSetEvaluation{Password: "x", SelfService: true}
 			case service.OperationUserCreate:
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
+			case service.OperationClientAdmit:
+				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)
 			}

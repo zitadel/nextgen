@@ -1,5 +1,7 @@
 import { ZitadelLogin } from "@zitadel/sdk-react";
 
+import { consentTexts } from "@/features/sign-in/consent-texts";
+
 import {
   NoProjectYet,
   STANDALONE_BODY,
@@ -72,6 +74,7 @@ export function SignInScreen({
           theme={theme}
           postSignInUrl={postSignInUrl}
           forcePostSignInUrl
+          locales={consentTexts}
         />
       ) : (
         <NoProjectSetupHint />

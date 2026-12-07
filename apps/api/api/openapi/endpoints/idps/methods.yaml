@@ -1,7 +1,7 @@
 post:
   operationId: publishIdp
   x-zitadel-cli: idp create
-  summary: Create or revise an identity provider
+  summary: Publish an identity provider
   description: |
     Creates or revises an identity provider, an external sign-in such as
     Google, from its connection document. If the slug does not already exist,

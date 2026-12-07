@@ -71,7 +71,13 @@ properties:
     description: |
       Unique step identifier within this flow. Used as transition targets
       and returned in the API response as `step.name`.
+
+      `consent` and `account_choice` are reserved: they name the steps the
+      server inserts into a flow that answers an OAuth authorization
+      request, which no definition can add, drop or reorder.
     pattern: "^[a-z][a-z0-9_-]*$"
+    not:
+      enum: [consent, account_choice]
     x-zitadel-pattern-message: "must start with a lowercase letter and use only lowercase letters, digits, _ and -"
     example: login
 

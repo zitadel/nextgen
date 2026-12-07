@@ -13,6 +13,9 @@
   },
   "oneOf": [
     {
+      "$ref": "#/$defs/PolicyTestClientAdmit"
+    },
+    {
       "$ref": "#/$defs/PolicyTestPasswordSet"
     },
     {
@@ -21,6 +24,122 @@
   ],
   "unevaluatedProperties": false,
   "$defs": {
+    "PolicyTestClientAdmit": {
+      "title": "ClientAdmitPolicyTest",
+      "type": "object",
+      "description": "Test cases for the client admission policy, checked before a client that\npresents a client ID metadata document is served.\n",
+      "required": [
+        "operation",
+        "cases"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "auth.client.admit"
+          ],
+          "description": "The operation whose policy the cases test."
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "input",
+              "expect"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the case shows, printed with its result."
+              },
+              "input": {
+                "$ref": "#/$defs/ClientAdmitEvaluateInput"
+              },
+              "expect": {
+                "$ref": "#/$defs/PolicyTestExpect"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ClientAdmitEvaluateInput": {
+      "title": "ClientAdmitEvaluateInput",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The client as it reaches the OAuth server: the client ID it presents. A\ndry run fetches nothing: it answers what the policy says of the client ID.\n",
+      "required": [
+        "client_id"
+      ],
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The client ID the client presents: the `https` URL of its client ID\nmetadata document, for example\n`https://client.example.com/oauth/client-metadata.json`.\n"
+        }
+      }
+    },
+    "PolicyTestExpect": {
+      "title": "PolicyTestExpect",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The decision a case expects. `code` and `violations` are checked only when\ngiven, and only a refusal carries them.\n",
+      "required": [
+        "allowed"
+      ],
+      "properties": {
+        "allowed": {
+          "type": "boolean",
+          "description": "Whether the operation should go ahead."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The error code the operation should refuse with, as the live operation\nanswers it, for example `user.password_empty`.\n"
+        },
+        "violations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The names of exactly the rules that should fail, for example\n`[\"min_length\"]`.\n"
+        }
+      },
+      "if": {
+        "properties": {
+          "allowed": {
+            "const": true
+          }
+        },
+        "required": [
+          "allowed"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "code"
+              ]
+            },
+            {
+              "required": [
+                "violations"
+              ]
+            }
+          ]
+        }
+      }
+    },
     "PolicyTestPasswordSet": {
       "title": "PasswordSetPolicyTest",
       "type": "object",
@@ -105,61 +224,6 @@
             "type": "boolean"
           },
           "description": "Whether the candidate matches each of the user's kept passwords,\ncurrent first, newest first. Only the first `history_depth` entries\ncount, so at most 4 matter: 4 is the highest `history_depth`.\n"
-        }
-      }
-    },
-    "PolicyTestExpect": {
-      "title": "PolicyTestExpect",
-      "type": "object",
-      "additionalProperties": false,
-      "description": "The decision a case expects. `code` and `violations` are checked only when\ngiven, and only a refusal carries them.\n",
-      "required": [
-        "allowed"
-      ],
-      "properties": {
-        "allowed": {
-          "type": "boolean",
-          "description": "Whether the operation should go ahead."
-        },
-        "code": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The error code the operation should refuse with, as the live operation\nanswers it, for example `user.password_empty`.\n"
-        },
-        "violations": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "description": "The names of exactly the rules that should fail, for example\n`[\"min_length\"]`.\n"
-        }
-      },
-      "if": {
-        "properties": {
-          "allowed": {
-            "const": true
-          }
-        },
-        "required": [
-          "allowed"
-        ]
-      },
-      "then": {
-        "not": {
-          "anyOf": [
-            {
-              "required": [
-                "code"
-              ]
-            },
-            {
-              "required": [
-                "violations"
-              ]
-            }
-          ]
         }
       }
     },

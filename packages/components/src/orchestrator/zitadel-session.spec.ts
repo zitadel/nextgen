@@ -185,6 +185,15 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("shows the error when the session cannot be read", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Could not load the session. Please try again.",
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
@@ -261,6 +270,28 @@ describe("<zitadel-session>", () => {
     expect(deleteLog[0]?.csrf).toBe(CSRF_TOKEN);
     expect(events).toHaveLength(1);
     expect(events[0]?.detail).toMatchObject({ display: "", identifier: "alice@acme.com" });
+  });
+
+  it.each([
+    ["javascript:alert(1)", false],
+    ["data:text/html,x", false],
+    ["//evil.example/login", true],
+    ["/home", true],
+    ["https://app.test/login", true],
+  ])("checks the scheme of post-sign-out-url %s before navigating", async (url, allowed) => {
+    const loc = stubLocation();
+    const element = mount();
+    element.postSignOutUrl = url;
+    await flush(element);
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+
+    expect(loc.current).toBe(allowed ? url : "");
+    expect(element.shadowRoot?.querySelector(".error")?.textContent ?? null).toBe(
+      allowed ? null : "Refused to navigate: the target URL must use http or https.",
+    );
   });
 
   // The token read names the project too, so a session of another project is
@@ -425,8 +456,8 @@ describe("<zitadel-session>", () => {
     await new Promise((resolve) => setTimeout(resolve, 32));
     await element.updateComplete;
 
-    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim().length).toBeGreaterThan(
-      0,
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Sign-out failed. Please try again.",
     );
     expect(loc.current).toBe("");
   });

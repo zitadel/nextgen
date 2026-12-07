@@ -27,7 +27,7 @@
  *                                       --SUBMIT(passkey)--> passkey-login
  *                                       --SUBMIT(sso)-----> sso-redirect
  *      \--START(register)--> register --SUBMIT--> register-password --SUBMIT--> done
- *                                     --SUBMIT(submit, user_already_exists)--> password
+ *                                     --SUBMIT(submit | passkey_register, user_already_exists)--> password
  *                                     --SUBMIT(sign_in)--> identifier
  *                                     --SUBMIT(sso)-----> sso-redirect
  *                                     --SUBMIT(passkey_register)--> register, carrying
@@ -47,6 +47,11 @@
  *   sso-redirect --PROVIDER_RETURN--> register-sso | sso-conflict | done
  *                --PROVIDER_RETURN(error)--> the step that chose the provider
  *   sso-conflict --SUBMIT(sso)-----> sso-redirect
+ *   done --(consent owed)--> consent --SUBMIT(accept | deny)--> done
+ *               a flow that answers an authorization request from a client
+ *               that is not the project's own passes through `consent` where
+ *               it would end; the engine inserts the step, no definition
+ *               holds it
  *   anything --RESET--> .idle  (root on: uses child-relative target syntax)
  */
 import type { CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
@@ -64,6 +69,7 @@ export type FlowStepName =
   | "sso-redirect"
   | "register-sso"
   | "sso-conflict"
+  | "consent"
   | "done";
 
 /**
@@ -107,10 +113,22 @@ export type FlowMachineContext = {
    * attestation that answers it creates the user.
    */
   passkeyRegistration: boolean;
+  /**
+   * Where the flow stands with the consent step the engine puts before its
+   * answer to an OAuth client that is not the project's own: `pending` until
+   * the visitor answers it, then what they answered. `none` for every other
+   * flow.
+   */
+  consent: "none" | "pending" | "accepted" | "denied";
 };
 
 export type FlowMachineEvent =
-  | { type: "START"; purpose: CreateFlowBodyPurpose }
+  | {
+      type: "START";
+      purpose: CreateFlowBodyPurpose;
+      /** The flow answers an authorization request that needs the visitor's consent. */
+      consent?: boolean;
+    }
   | {
       type: "SUBMIT";
       action: string;
@@ -139,6 +157,7 @@ const initialContext = {
   ssoOrigin: null,
   passwordFrom: "identifier",
   passkeyRegistration: false,
+  consent: "none",
 } satisfies FlowMachineContext;
 
 const rotateToken = assign<
@@ -221,6 +240,7 @@ const setPurpose = assign<
   never
 >({
   purpose: ({ event }) => event.purpose,
+  consent: ({ event }) => (event.consent ? "pending" : "none"),
 });
 
 const changePurpose = (purpose: CreateFlowBodyPurpose) =>
@@ -310,6 +330,19 @@ export const flowMachine = createMachine({
             actions: [captureFields, rotateToken],
           },
           {
+            // Before the ceremony: a taken email issues none, as on the server.
+            guard: ({ event }) =>
+              (event.action === "submit" || event.action === "passkey_register") &&
+              event.outcome === "user_already_exists",
+            target: "password",
+            actions: [
+              captureFields,
+              changePurpose("login"),
+              handOffToPassword("register"),
+              rotateToken,
+            ],
+          },
+          {
             // Asking for the ceremony stays on the step, which now carries it.
             guard: ({ event }) => event.action === "passkey_register",
             actions: [captureFields, assign({ passkeyRegistration: true }), rotateToken],
@@ -318,17 +351,6 @@ export const flowMachine = createMachine({
             guard: ({ event }) => event.action === "sign_in",
             target: "identifier",
             actions: [captureFields, changePurpose("login"), rotateToken],
-          },
-          {
-            guard: ({ event }) =>
-              event.action === "submit" && event.outcome === "user_already_exists",
-            target: "password",
-            actions: [
-              captureFields,
-              changePurpose("login"),
-              handOffToPassword("register"),
-              rotateToken,
-            ],
           },
           {
             target: "register-password",
@@ -506,7 +528,29 @@ export const flowMachine = createMachine({
         ],
       },
     },
-    done: { type: "final" },
+    // No flow definition holds this step: the engine inserts it where the
+    // flow would end, and either answer ends the flow.
+    consent: {
+      on: {
+        SUBMIT: [
+          {
+            guard: ({ event }) => event.action === "accept",
+            target: "done",
+            actions: [assign({ consent: "accepted" }), rotateToken],
+          },
+          {
+            guard: ({ event }) => event.action === "deny",
+            target: "done",
+            actions: [assign({ consent: "denied" }), rotateToken],
+          },
+        ],
+      },
+    },
+    // Terminal in all but type: no event leaves it but the consent step that
+    // is still owed, which every path to the end passes through here.
+    done: {
+      always: [{ guard: ({ context }) => context.consent === "pending", target: "consent" }],
+    },
   },
 });
 
@@ -518,8 +562,8 @@ export type FlowActor = Actor<typeof flowMachine>;
  *
  * The actor begins in the `idle` state with a fresh context. Callers in
  * `setupMockHandlers()` replace the actor reference on every `createFlow`
- * request rather than resetting it, because the `done` state is final and
- * cannot be exited via an event.
+ * request rather than resetting it, because no event leaves the `done`
+ * state.
  *
  * @returns A running actor ready to receive `START` and `SUBMIT` events.
  */

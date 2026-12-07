@@ -399,7 +399,7 @@ export type StartRequest = Readonly<{
 }>;
 
 /** What a start with Docker would do. */
-export type DockerStart = Readonly<{
+type DockerStart = Readonly<{
   backend: "docker";
   port: number;
   apiUrl: string;
@@ -409,7 +409,7 @@ export type DockerStart = Readonly<{
 }>;
 
 /** What a start with the CLI's own server binary would do; it has no image or container. */
-export type BinaryStart = Readonly<{
+type BinaryStart = Readonly<{
   backend: "binary";
   port: number;
   apiUrl: string;
@@ -1012,9 +1012,8 @@ export class LocalRuntime extends ZitadelRuntime {
    * opts out of the platform bootstrap (a test harness wanting a bare
    * single-project server) gets neither. The opt-out is read from the merged
    * environment the server receives, the project's env files over the shell, so
-   * a `false` in `.env.local` turns both off. A server pinned to a project of
-   * its own cannot also bootstrap the platform one (it refuses that combination
-   * at startup), so the pin wins and there is no admin.
+   * a `false` in `.env.local` turns both off. A server given any other project
+   * as its platform project refuses to start, so there is no admin for it.
    *
    * @param request - What the command was asked for.
    * @returns The server's record, and whether it was already running.

@@ -171,6 +171,17 @@ function brandingStep(app: { readonly path: string }): string {
 }
 
 /**
+ * An MCP client configuration a developer wrote before setup ran, which names
+ * the server setup would configure, pointed elsewhere.
+ */
+const HAND_WRITTEN_MCP_CONFIG = `{
+  "mcpServers": {
+    "zitadel": { "type": "http", "url": "https://zitadel.example.com/api/v1/mcp" }
+  }
+}
+`;
+
+/**
  * Every file setup writes into an app, in the order it reports them.
  */
 const FILES_WRITTEN = [
@@ -183,6 +194,7 @@ const FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -198,6 +210,8 @@ const FILES_WRITTEN = [
   ".zitadel/meta/sso-auth-method.json",
   ".zitadel/meta/idp-connection.json",
   ".zitadel/meta/branding.json",
+  ".zitadel/meta/application.json",
+  ".zitadel/meta/oauth-settings.json",
   ".zitadel/meta/policy.json",
   ".zitadel/meta/policy-test.json",
   ".zitadel/meta/project.json",
@@ -230,6 +244,7 @@ const FILES_WOULD_WRITE = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -245,6 +260,8 @@ const FILES_WOULD_WRITE = [
   ".zitadel/meta/sso-auth-method.json",
   ".zitadel/meta/idp-connection.json",
   ".zitadel/meta/branding.json",
+  ".zitadel/meta/application.json",
+  ".zitadel/meta/oauth-settings.json",
   ".zitadel/meta/policy.json",
   ".zitadel/meta/policy-test.json",
   ".zitadel/meta/project.json",
@@ -266,6 +283,7 @@ const FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
   { path: "app/profile/page.tsx", kind: "file", action: "create" },
@@ -282,6 +300,8 @@ const FILES = [
   { path: ".zitadel/meta/sso-auth-method.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/idp-connection.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/branding.json", kind: "file", action: "create" },
+  { path: ".zitadel/meta/application.json", kind: "file", action: "create" },
+  { path: ".zitadel/meta/oauth-settings.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/policy.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/policy-test.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/project.json", kind: "file", action: "create" },
@@ -300,6 +320,7 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/page.tsx",
   "app/login/page.tsx",
   "app/register/page.tsx",
@@ -319,6 +340,8 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/meta/sso-auth-method.json",
   ".zitadel/meta/idp-connection.json",
   ".zitadel/meta/branding.json",
+  ".zitadel/meta/application.json",
+  ".zitadel/meta/oauth-settings.json",
   ".zitadel/meta/policy.json",
   ".zitadel/meta/policy-test.json",
   ".zitadel/meta/project.json",
@@ -347,6 +370,7 @@ const NEW_APP_FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/page.tsx", kind: "file", action: "update" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
@@ -367,6 +391,8 @@ const NEW_APP_FILES = [
   { path: ".zitadel/meta/sso-auth-method.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/idp-connection.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/branding.json", kind: "file", action: "create" },
+  { path: ".zitadel/meta/application.json", kind: "file", action: "create" },
+  { path: ".zitadel/meta/oauth-settings.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/policy.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/policy-test.json", kind: "file", action: "create" },
   { path: ".zitadel/meta/project.json", kind: "file", action: "create" },
@@ -657,6 +683,35 @@ describe("setup", () => {
         const data = await app.deployDryRunData();
 
         expect(data.diff?.files).toEqual([]);
+      });
+
+      describe("for an MCP client", () => {
+        it("commits the configuration that connects one", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.trackedFiles()).toContain(".mcp.json");
+        });
+
+        it("keeps the project secret out of that configuration", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).not.toContain(
+            (await app.developmentValues()).ZITADEL_PROJECT_SECRET,
+          );
+        });
+
+        it("leaves a configuration the developer wrote as it was", async () => {
+          const app = await anApp();
+          await app.writeMcpConfig(HAND_WRITTEN_MCP_CONFIG);
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).toBe(HAND_WRITTEN_MCP_CONFIG);
+        });
       });
 
       it.each([SCHEMA_FILE, FLOW_FILE])("writes %s", async (file) => {
@@ -1854,6 +1909,8 @@ describe("setup", () => {
           const app = await anApp();
 
           const result = await provider.setUp(app);
+          // The connection is written after the schema and flow that offer it.
+          const afterFlow = FILES_WRITTEN.indexOf(".zitadel/flows/default-login.json") + 1;
 
           expect(app.envelopeOf(result)).toEqual({
             cli_version: cliVersion.version,
@@ -1866,9 +1923,9 @@ describe("setup", () => {
               framework: "next",
               server: MOCK_SERVER_URL,
               files_written: [
-                ...FILES_WRITTEN.slice(0, 29),
+                ...FILES_WRITTEN.slice(0, afterFlow),
                 `.zitadel/idps/${provider.slug}.json`,
-                ...FILES_WRITTEN.slice(29),
+                ...FILES_WRITTEN.slice(afterFlow),
               ],
               files: FILES,
               files_skipped: [],

@@ -1,4 +1,4 @@
-import type { ZitadelClient } from "@zitadel/api/client";
+import type { ZitadelApi } from "@zitadel/api/client";
 import type { CreateFlow201, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
 
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
@@ -89,12 +89,13 @@ export interface MintSessionOptions {
  * demanding more — a challenge, an unknown field — fails loudly by design.
  *
  * Flow calls use raw fetch instead of the typed client because the flow is
- * stateless through the sealed `_zflow` cookie (internal/api/flow.go): every
- * response re-seals the flow state into Set-Cookie, and submits are rejected
- * without it. Browsers round-trip it implicitly; here a one-cookie jar does.
+ * stateless through its sealed `_zflow_{flow_id}` cookie
+ * (internal/api/flow_cookie.go): every response re-seals the flow state into
+ * Set-Cookie, and submits are rejected without it. Browsers round-trip it
+ * implicitly; here a one-cookie jar does.
  */
 export async function mintSession(
-  client: ZitadelClient,
+  client: ZitadelApi,
   handle: Pick<InstanceHandle, "baseUrl" | "projectSecret">,
   context: SeedContext,
   user: SeededUser,
@@ -149,14 +150,18 @@ export async function mintSession(
   );
 }
 
-/** One-cookie jar for the sealed `_zflow` flow-state cookie. */
+/**
+ * One-cookie jar for the flow's sealed `_zflow_{flow_id}` cookie. A response
+ * that moves the flow to another id sets the new cookie and deletes the old
+ * one, so the jar keeps the cookie that still holds a value.
+ */
 class FlowCookieJar {
   private cookie: string | undefined;
 
   absorb(response: Response): void {
     for (const raw of response.headers.getSetCookie()) {
       const [pair] = raw.split(";", 1);
-      if (pair?.startsWith("_zflow=")) {
+      if (pair?.startsWith("_zflow_") && !pair.endsWith("=")) {
         this.cookie = pair;
       }
     }

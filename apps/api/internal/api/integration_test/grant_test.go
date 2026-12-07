@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -751,7 +751,9 @@ func TestGrantQueryExpand(t *testing.T) {
 	require.NoError(t, err)
 	revokedGrant, ok := revokedGrantResp.(*api.Grant)
 	require.True(t, ok, helpers.MustMarshal(t, revokedGrantResp))
-	delUser, err := platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(revokedUserID)})
+	// The user holds admin on the project, which the platform project's own
+	// secret does not: an operator deletes them (ADR 094 §4).
+	delUser, err := operatorSessionClient(t).DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(revokedUserID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.DeleteUserNoContent{}, delUser, helpers.MustMarshal(t, delUser))
 

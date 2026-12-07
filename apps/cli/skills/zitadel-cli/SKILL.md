@@ -56,7 +56,7 @@ passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
 The CLI requires Node.js 24+. When `setup` creates a new app it first checks the running Node.js against the `engines.node` of the framework CLI it is about to run (`@angular/cli`, `nuxi`, `create-vite`, `create-next-app`). Only the Angular CLI refuses a Node it does not accept, and that range can be newer than 24.0: if `setup` refuses with `E_VALIDATION` naming the Node versions Angular accepts, switch to one of them and run it again. The Angular CLI checks each major on its own, so only 22.22.3+ on 22, 24.15.0+ on 24 and 26.x are accepted (23 and 25 run with a warning), and Node 27 or later is refused even though the published range reads `>=26.0.0`. For the other frameworks the CLI carries on, so `setup` adds a warning to the envelope's `warnings` and continues.
 
 The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 17, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45. Newer major
+React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45. Newer major
 versions are not refused. `setup` and `doctor` refuse an app below its minimum,
 by declared range or installed release, with `E_UNSUPPORTED_PROJECT_SHAPE`
 (exit 3); `setup` refuses before it scaffolds or patches anything, while
@@ -84,7 +84,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
   `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
-  `api` call) asks a person first. Non-interactive and without `--force`, it fails with
+  `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
   or come from a pipe: rerun that call yourself, with its `-F` fields or
@@ -184,13 +184,17 @@ nothing; `data.skills` and `data.directories` say what it added where.
   in it).
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
-  **not** an OAuth or OIDC client id and secret: the CLI manages no OIDC
-  application, and a project `setup` made has none. When asked whether the
-  project has a client id or secret, answer **no**, say it has a project id and
-  project secret instead, and name where they live. The only `client_id` and
-  `client_secret` fields the CLI knows belong to an external sign-in provider's
-  connection (`idp`, `auth-method sso`), which exists only once someone adds
-  one.
+  **not** an OAuth or OIDC client id and secret, and a project `setup` made has
+  no OAuth client. When asked whether the project has a client id or secret,
+  say the project id and project secret are not one, name where they live, and
+  check `application list` for the project's OAuth clients. A `client_secret`
+  field the CLI knows belongs to an external sign-in provider's connection
+  (`idp`, `auth-method sso`), which exists only once someone adds one.
+- **Application list and get.** `zitadel application list` and
+  `application get <id>` read the project's applications and each OAuth
+  client's `client_id`. `declared: true` marks an application a release
+  declares from `.zitadel/applications/`; `declared: false` marks one registered
+  through the API. Neither command returns a client secret.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where
@@ -214,6 +218,32 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Applications.** `zitadel application create` declares a confidential **web**
+  Application under `.zitadel/applications/<slug>.json` (local project config;
+  not `POST /applications`). It takes `--env` / `--env-file` for
+  `ZITADEL_ISSUER` and `ZITADEL_PROJECT_ID`, not `--server`. Needs `--name`,
+  `--preset web`, and at least one `--redirect-uri` (repeat for more).
+  `--origin` is refused until `--preset spa` unlocks. `--preset spa` and
+  `--preset native` are **Coming soon** (listed disabled in the kind menu;
+  non-interactive they refuse with `E_VALIDATION`). Non-interactive, every
+  required flag must be present; missing ones are listed in one `E_VALIDATION`.
+  Interactively, the kind menu includes Help me choose (two questions); answers
+  that map to spa/native refuse Coming soon in place (never announce then
+  refuse). Redirect prompts offer web suggestions plus Custom…. The written
+  client is confidential (`web`), with an opaque `client_id` minted only on a
+  real write (dry-run omits `client_id` and `secret`) and
+  `secret: ${{ <SLUG>_WEB_CLIENT_SECRET }}`. If local OAuth/AS settings are off
+  or missing, create enables them in `.zitadel/oauth/` (takes effect on deploy).
+  Success shows the file path, OAuth issuer
+  (`<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`), Client ID, and callback.
+  `ZITADEL_ISSUER` stays the app origin (sdk-core / setup); create never
+  overwrites it and does not write a `.env` credentials file. Next steps (human
+  and `--json` `data.next_commands`) are in order: `variable set <NAME> --secret`,
+  `deploy --dry-run`, then `deploy -m "…"`. Test sign-in after deploy. Change a
+  callback later by editing the file and redeploying. Use authorization code with
+  PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
+  exists refuses (`E_VALIDATION`). The plural alias `applications create` works
+  the same way.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
@@ -237,7 +267,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
   it (`ZITADEL_TELEMETRY=0`, or the standard `DO_NOT_TRACK`, in their
   environment), but that is the user's environment choice, not a flag to attach
-  to every call.
+  to every call. The CLI prints a one-time notice about it only in an interactive
+  terminal, so a run you drive never shows it: when you first run the CLI for a
+  user, tell them it sends anonymous usage data (never project IDs,
+  never server URLs or file contents), that once they sign in it sends a hash of
+  their user ID, and that linking with the console's events is still pending, that it
+  records the coding agent it runs inside, and how to turn it off. Never turn it off for them without being asked.
 - **Flag conventions.** Flags follow what a model already expects from curl, ssh
   and wget: `--help`/`-h` (also `zitadel api help`), `--version`, `-v`/`--verbose`,
   kebab-case long flags, both `--flag value` and `--flag=value`, and
@@ -263,6 +298,15 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (a user attribute, a project's own password hash), so it asks first on a
   terminal and needs `--force` when non-interactive, as a deletion does.
   `user create` and `user update` refuse an attribute that fails its schema's `format` (`email`, `uri`, `uuid`, `date`, `date-time` and the other standard names). `user update` validates the whole merged user, so a stored value that fails must be corrected in the same request.
+  Setting a user's password, changing the attribute a sign-in identifies them by
+  (the schema's `x-identifier`, such as `email`) and `user delete` are refused
+  with `user.permission_denied` and `details.details.reason`
+  `target_holds_more` when the user belongs to the deployment's platform
+  project and holds a role on another project that the project secret does
+  not administer; a user of any other project is its own project's. Retrying with the same secret will not
+  help: the refusal does not say which project, and the change has to come
+  from someone who holds at least what the user holds, such as a platform
+  operator.
 - **Calling an operation no command covers.** `zitadel api <operation>` calls
   any operation of the API with the server, project and project secret every
   project command resolves (`--server`, `--env`, `--env-file`, the `.env`
@@ -285,7 +329,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. Prefer a resource
+  cookie authenticates is refused with `E_VALIDATION`, and so is one that reads
+  the person who calls it (`auth` `person` in `api ls`, such as `getMyUser`): a
+  project secret is no person. Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a
@@ -313,7 +359,7 @@ installed version. **Do not guess a command name.** Before running any command y
 are not certain of, look it up first and use the exact name the CLI prints:
 command and resource names and the exact verb are whatever the CLI shows, never
 what you would assume. A resource's noun is singular (`user list`,
-`policy get`, `flow-definition list`); `branding` has no other form. The
+`policy get`, `flow-definition list`); `branding` and `settings` have no other form. The
 plural runs the same command (`users list`), but nothing lists it, and every
 output names the singular. A wrong guess costs a failed call and a round of
 recovery; one cheap lookup up front avoids it. `zitadel --help` lists each
@@ -368,6 +414,29 @@ made to the user. Add `--filter category=auth` for the sign-ins alone.
 `--filter actor_id=<user-id>` is the other question, what that user did. Only
 events recorded by a server that has this filter carry `user_id`.
 
+To read everything one sign-in, invitation or project claim wrote, whoever
+sent each request: take the `correlation_id` of any of its events and run
+`event list --filter correlation_id=<id> --json`. A sign-in shares one ID
+from the OAuth authorization request, or the first step of its login flow, to
+the session and the token it ends with. An event whose request was the whole
+of its work has no `correlation_id`; its `request_id` joins what that request
+wrote. Only events recorded by a server that has this filter carry it.
+
+To find what the password policy or the sign-up policy refused, such as a
+password shorter than the policy's minimum: `event list --filter
+event_type=policy.evaluate.denied --json`. Each event's `payload` names the
+`operation`, the policy's `revision_id` and the `violations`: every rule that
+failed with the policy's setting for it. `user_id` is set only when the user
+exists, so a sign-up's refusal names none and is found by its
+`correlation_id`. `--filter category=policy` returns the same events, and the
+admitted operations too (`policy.evaluate.allowed`) on a server whose operator
+set `events.policy.decisions` to `all`; one set to `none` records neither.
+The list holds both policies' decisions, and `payload.operation` tells them
+apart (`auth.factor.password.set`, `user.create`); the client admission policy
+(`auth.client.admit`) records none. For one policy alone, take its `id` from
+`policy list --json` and add `--filter entity_id=<policy-id>` to the type
+filter.
+
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
 (such as `createUser`) for one operation. Only requests recorded by a server
@@ -389,7 +458,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject` and `branding eject` refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject`, `settings oauth enable`
+  and `application create` refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.
@@ -546,7 +616,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
-  It covers `schemas/`, `flows/`, `branding/` and `idps/` under `.zitadel/`,
+  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
   inlines. Review it before you deploy. `files` is `[]` when nothing changed
@@ -687,6 +758,7 @@ Ask about:
   those too. In an interactive `setup`, Space ticks a provider and Enter
   continues; pressing Enter with none ticked asks whether to continue without
   setting up SSO, where No goes back to the list, so nothing is skipped by accident.
+  Yes is preselected, so pressing Enter at every question finishes setup.
   A non-interactive run names the providers with `--sso` instead.
 - **Profile fields** — which attributes sign-up collects. The starting field
   set depends on the use-case you pick (see *Presets and use-cases* below) —
@@ -834,12 +906,37 @@ is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
 
+`setup` also writes `.mcp.json` at the app's root, the file Claude Code and
+the Copilot agent in VS Code read: the server `zitadel` at the server's MCP
+endpoint, `<server>/api/v1/mcp`, whose tools are the API's operations. The
+file is committed and holds no secret: its `headersHelper` reads the project
+secret from `.zitadel/secret` for Claude Code, and its `headers` name
+`${ZITADEL_PROJECT_SECRET}` for a client that fills it from its environment.
+Setup adds its server to a `.mcp.json` that names others, keeping their entries,
+and leaves alone one that already names `zitadel` or is not a JSON object, so
+`data.files_written` lists the file only when setup changed it. It writes
+none for `--server mock`. A session the developer starts in the app later
+sees the endpoint's tools once they approve the server. You have a shell, so
+keep using the CLI: `api <operationId>` calls the same operations and its
+output costs your context less.
+
 In an app that already exists, `setup` adds the sign-in, sign-up and profile
 pages and the protection for the pages it guards, and leaves the app's own
 pages as they are. Read the app's pages afterwards and add what the developer
 asked for to them: a link to sign in on the page that should offer it, and a
 sign-out control wherever they want one, copying how the generated profile page
 signs out. Do not leave that for the developer to do.
+
+To show who is signed in on the app's own pages, use the framework's session
+hook that the `AGENTS.md` section setup writes names (`useSession` or
+`injectSession`). The hook takes no
+arguments: it reads the project `configureZitadel()` set up in the page, so
+that section also says where the scaffold calls it. Next.js, TanStack Start,
+SvelteKit and Qwik Router scaffolds call it only on their widget pages, and
+SolidStart scaffolds on none; add the call where that section says, or the hook
+answers `error` with `session.no_project`. In Qwik Router the call goes inside a
+`useVisibleTask$` of the component that renders the header, because a resumed
+page never runs module-scope code in the browser.
 
 `setup` scaffolds into an empty directory, or patches an existing app project
 where it detects a framework. What `start` leaves in a directory —
@@ -858,6 +955,9 @@ terminal `setup` cannot ask which framework to scaffold, so pass `--framework`;
 the error lists the choices in `details.frameworks`. `setup --dry-run` creates
 no app: where it would scaffold one, it previews the project, and
 `data.files_written` is empty, because those files depend on the generated app.
+In an existing Nuxt app, `setup` replaces `app/app.vue` (or the root `app.vue`) only while it is missing
+or still Nuxt's unchanged starter, which renders `<NuxtWelcome />` and nothing else, so the pages it writes
+render. Any other `app.vue` is left as it is.
 `setup` also writes the password policy, which its first deploy publishes
 (`.zitadel/policies/auth.factor.password.set.json`), with a minimum length of
 15, NIST's minimum for password-only sign-in and the wizard's default. Pass
@@ -971,9 +1071,22 @@ holds the warnings and errors, and `--tail` counts only those lines. `logs
 errors red; it refuses `--json`. `start`, and `doctor` when it finds the server
 running, name it in `data.next_actions`.
 
-To move a set-up app to another dev port (setup's `warnings` say the port is
-already in use, the dev server exits with `EADDRINUSE`, or another app needs
-the port), run `setup --dev-port <port>` in the app; never change the port in
+Setup pins the app's dev script to its dev port and registers
+`http://localhost:<port>` as the origin and issuer. A process running in the
+app's folder that holds the port is the app's own dev server: setup keeps the
+port and says nothing, so leave a running dev server up while setup runs. When
+something else holds it, a run that asks nothing warns in `warnings`. A warning
+that names the holder (`node (pid 4242)`) found it running outside the app's
+folder: stop it, or run the `setup --dev-port` it gives. A warning that names
+none could not see the holder (no `lsof`, or another user's process). Either
+way, if the holder is this app's dev server after all (in a container it shows
+as Docker's process), ignore the warning and keep the port: moved off the port
+its own dev server serves, the app's origin and issuer no longer match the
+running app.
+
+To move a set-up app to another dev port (a setup warning names another process
+on it, the dev server exits with `EADDRINUSE`, or another app needs the port),
+run `setup --dev-port <port>` in the app; never change the port in
 one file by hand. In a directory with a
 `zitadel.json`, `setup` returns `status: "skipped"` with `reason:
 "already-initialized"`, unless `--dev-port` is given: then it moves the app.
@@ -1098,9 +1211,21 @@ generated by the CLI, not config: never edit them. `doctor` warns when one is
 missing or outdated (after an upgrade that changed a dialect), and
 `doctor --fix` writes the current ones, unless the project pins a newer
 `@zitadel/*` version (run that version's `doctor --fix`) or a symlink is on
-the path. `setup` and `branding eject` write a missing one and replace an
+the path. `setup`, `branding eject` and `settings oauth enable` write a missing one and replace an
 outdated one the same way, and never replace one when the project pins a newer
 `@zitadel/*` package. `deploy --dry-run` validates without them either way.
+The project's OAuth authorization server is a switch in the release:
+`settings oauth enable` writes `{"enabled": true}` into `.zitadel/oauth/oauth.json`
+(the one file under `.zitadel/oauth/`, like branding's descriptor; a second file
+there is refused with `E_VALIDATION`, as `deploy` refuses it) and uploads nothing, reporting the files in
+`data.files_written` (the meta-schema beside them when it was missing) and
+`deploy --dry-run` then `deploy` in `data.next_commands`. A run that finds the
+switch on still writes a missing or outdated meta-schema and answers `ok` with
+it in `data.files_written`; one with nothing to write is `skipped` with
+`reason: already-enabled`, and its dry run is `ok`. The next `deploy` pins the settings as
+the release's `oauth` resource, and a release without the file leaves the
+authorization server off. There is no `disable` command yet: remove the file,
+or set `enabled` to `false`, and deploy.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.
@@ -1125,6 +1250,33 @@ is in `next_commands`, not in the hint. Warnings in
 release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
 
+`deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
+release declares those applications, and `POST /applications` may not write
+one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
+it checks the shape only, not the two rules that follow. Each client sets its
+`client_id`, and each confidential client names its secret as
+`"secret": "${{ NAME }}"`, never the value (`contract/application`). Two files
+with one `slug` (`application/duplicate-slug`), two clients with one
+`client_id` (`application/duplicate-client-id`), and a secret variable that
+another client or a connection's `client_id` or `client_secret` names
+(`application/shared-variable`) are issues of the same `E_VALIDATION`. Before
+the release is built, a secret variable the project lacks fails with
+`E_CREDENTIAL_MISSING`, and one that is not a secret with `E_VALIDATION`; both
+name the file and client, with `variable set NAME --secret` in
+`next_commands`.
+
+Only the server, once the build is submitted, refuses these, as
+`application <slug>: …` lines in the `E_VALIDATION` hint:
+
+- a slug an application registered through `POST /applications` holds
+  (`app.registered`): pick another slug;
+- a changed `client_id` on a client a release deployed
+  (`app.field_immutable`): a client keeps its `client_id`;
+- a `client_id` another client of the project holds or once held
+  (`app.client_id_taken`). Renaming an application's slug declares a new
+  application, so keeping its old `client_id`s is refused too: rename the
+  slug and give its clients new `client_id`s, or keep the slug.
+
 A flow is matched to a local schema by the schema's `objectType`, its `$id`, an
 id `.zitadel/state.json` records for it, or, for a schema with no `$id`, the
 file name at the end of the flow's `user_schema` URL (a schema file that only
@@ -1139,36 +1291,25 @@ handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
 (naming one operation limits that to its own files).
+A third operation has a policy `setup` does not write: `auth.client.admit`,
+whose `document_hosts` lists the hosts an authorization server admits OAuth
+clients from by their client ID metadata document. A case of its test file
+names a `client_id` (`{"input": {"client_id": "https://client.example.com/oauth/client-metadata.json"}}`)
+and is refused with `clientdoc.not_admitted`, or `clientdoc.invalid` for a
+client ID that is no such URL. No project's own issuer admits such clients
+yet, so the file changes nothing when deployed; a self-hosted server sets it
+for its own API with `oauth.client_document_hosts`.
 
-An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) keeps the
-app's session in a cookie of its own project, `zitadel_session_<project id>`
-on `http://localhost` and `__Host-zitadel_session_<project id>` over https.
-`doctor` fails (`managed-files`, `outdated managed config wiring`) on the
-session-cookie hooks a CLI wrote before these names: the server no longer
-reads the cookies they keep. `doctor --fix` replaces hooks that are as the CLI
-wrote them; ones changed by hand must be updated by hand, which the failure
-says. Browsers signed in before the change sign in again.
-
-A Vite app's dev proxy (React, Vue, Solid, Svelte, Qwik) reaches the server
-at `ZITADEL_URL`, read with Vite's `loadEnv`: the process environment first,
-then `.env.development.local` (which `setup` writes it to, beside
-`.env.local`), `.env.development`, `.env.local` and `.env`, then the address
-`setup` ran against, which `vite.config.*` carries as the fallback. So a test
-run points the app at its own server through the environment, and an app
-without the variable keeps working. An empty value counts as unset and hides
-the sources below it: an empty `ZITADEL_URL` in the process environment skips
-the env files and lands on the fallback. A value that is no http(s) URL stops
-the config from loading, `vite build` included, naming the variable; one with a
-path is reduced to its origin. A proxy an older CLI wrote fixes the address in
-`vite.config.*`: it still works, and `doctor` warns (`managed-files`,
-`unapplied managed config edit(s)`). `doctor --fix`, which `upgrade` runs,
-turns it into the current target with that address as the fallback, moving
-nothing between files, so with the env files as they are the app reaches the
-same server; a `ZITADEL_URL` the shell or CI exports now takes effect. It leaves the proxy alone, with a warning naming both
-addresses and the file, while the env files set `ZITADEL_URL` to another
-server, and it warns about a proxy changed by hand or a target set on purpose
-without touching either. Angular's `proxy.conf.cjs` reads the process
-environment, then `.env.local`, and stops when neither sets `ZITADEL_URL`.
+An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
+rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
+credential: the browser sends the project's publishable key on sign-in, and the
+app passes it to the SDK. `setup` writes the key to `.env.local`, as
+`VITE_ZITADEL_PUBLISHABLE_KEY` for the Vite apps and `ZITADEL_PUBLISHABLE_KEY` for
+Angular. A Vite app reads `ZITADEL_URL` with `loadEnv`, from the process
+environment, then the env files, then the address `setup` ran against. A proxy
+an earlier CLI wrote is reported as outdated, and `doctor --fix` replaces it. A
+value that is no http(s) URL stops the config from loading, naming the variable.
+Angular's `proxy.conf.cjs` reads the process environment, then `.env.local`.
 
 The `src/app/app.ts` `setup` writes into an Angular app imports its project id
 from `src/app/zitadel-project.ts`, a git-ignored module setup writes once and
@@ -1235,14 +1376,67 @@ waits for the person to finish, returns `data.dashboard_url`, and records the
 owning team in `.zitadel/secret`. When the link expires, or `--challenge-id`
 names one the platform does not know (`E_NOT_FOUND`), `next_commands` starts a
 new `--no-wait` link. A project that already has a team is `skipped` with
-`reason: "already-claimed"` and carries `data.console_url`, the link to the
-project's console; one past its 14 days fails with `E_VALIDATION` and no
+`reason: "already-claimed"`, carries `data.console_url`, the link to the
+project's console, and records the owning team in the project's own
+`.zitadel/secret`; one past its 14 days fails with `E_VALIDATION` and no
 `next_commands`, since a new link cannot reopen it.
+For a project on the hosted cloud, `status` and `doctor` read the owning team
+from `.zitadel/secret` and ask the server when it names none, so a project
+claimed from another machine reads as claimed
+(`data.project.claim.kind: "attached"`) with `recorded: false`. `status` then
+suggests `claim`, and `doctor` warns (`details.recorded: false`) and suggests
+`doctor --fix`; either writes the team into the record. A team learned this way
+has no `claimed_at`. When the server cannot be reached they report the local
+record.
 
 To get a person to the console of a project on a hosted or self-hosted server,
 run `console --no-open --json`: with no local server started in the directory it
 returns `data.console_url` instead of a local sign-in link, and the person signs
 in there themselves.
+
+## Signing in as a person, and personal access tokens
+
+`zitadel login` signs a person in to a server as themselves, in their browser,
+through the server's own login and consent page. It is the person's step, and
+their browser must be on the machine the CLI runs on: the server returns to a
+loopback port there. Run it without `--json`, in the background if you need
+to keep working: it prints the link to open on stdout, opens a browser unless
+`--no-open`, and waits up to `--timeout` seconds (default 300) before failing
+with `E_AUTH`. Hand the person the link verbatim if no browser opened. With
+`--json` it prints no link, so use it only when the person is at this
+machine's browser. On success `data` names `user_id`, `scopes`, `issuer`,
+`client_id`, `access_token_expires_at` and `stored_at`, the file in the CLI's
+config directory (never a project) where the sign-in is kept, readable by its
+owner alone; no token is ever printed. The consent page ticks only reads: the
+person ticks each change, and `personal_access_token.create` to let the CLI
+create tokens.
+
+The `pat` commands act as the signed-in person, take no project, and refuse
+with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
+signed in at `--server`, or `E_AUTH` when the sign-in ended:
+
+- `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
+  creates a personal access token for a CI job or an agent with no person at
+  hand. It lives 30 days unless `--expires-in` says 1 to 90, and cannot be
+  extended. It holds no scope the sign-in lacks (refused with `E_VALIDATION`,
+  naming the scopes held) and never `personal_access_token.create`. `--json`
+  returns the token once as `data.token` (`zpat_…`); no later command returns
+  it. Treat it as a secret: put it straight into the CI's or the agent's
+  secret store, never into a file in the project, a commit or a log, and send
+  it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
+  After the person's password is set, their tokens stop working and `create`
+  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  `zitadel login`, then create the replacement tokens.
+- `personal-access-token list` shows the person's tokens, newest first, with their scopes,
+  expiry and the client that created each, never a token.
+- `personal-access-token revoke <tkn_…>` stops a token at once. It is destructive: ask the
+  person before you add `--force`.
+
+`zitadel logout` forgets the sign-in on this machine. The server cannot end
+the grant yet, so `data.revoked` is `false` and the refresh token lives until
+it expires. Personal access tokens are untouched: revoke them with
+`personal-access-token revoke`. An agent with no person to sign in uses a token the person
+created for it.
 
 ## Reference files
 

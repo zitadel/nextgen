@@ -2,12 +2,17 @@ package service
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
@@ -19,26 +24,74 @@ type FlowService interface {
 	// Resolve returns the [domain.FlowDefinition] to run. Direct lookup
 	// when Name is set; audience match otherwise.
 	Resolve(ctx context.Context, req ResolveFlowRequest) (*domain.FlowDefinition, error)
-	// Start mints a fresh flow on the resolved definition.
-	Start(ctx context.Context, req StartFlowRequest) (domain.FlowStepResult, error)
-	// Submit advances the state machine. Re-fetches the definition
-	// from FlowState.DefinitionID.
-	Submit(ctx context.Context, req SubmitFlowRequest) (domain.FlowStepResult, error)
+	// AdmitAuthRequest returns the authorization request a flow may be
+	// started for, and puts the asking request into the authorization
+	// request's chain. The handle is no capability (ADR 081 §8): only a
+	// request of the project that is still open, bound to the browser that
+	// asks, sent to the origin it asks from, and resolved by the deployment
+	// that serves it is returned. Any other is
+	// [domain.ErrFlowAuthRequestInvalid], so a caller learns nothing about a
+	// request it does not hold, and so is one whose client is gone.
+	AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (*AdmittedAuthRequest, error)
+	// Start mints a fresh flow on the resolved definition. Without one, it
+	// refuses an authorization request that says `prompt=none` at the
+	// client's redirect URI, and starts nothing.
+	Start(ctx context.Context, req StartFlowRequest) (flowengine.StepResult, error)
+	// Submit advances the flow; the engine reads the definition the state
+	// names.
+	Submit(ctx context.Context, req SubmitFlowRequest) (flowengine.StepResult, error)
 	// GetStep re-emits the current step without advancing.
-	GetStep(ctx context.Context, req GetFlowStepRequest) (domain.FlowStepResult, error)
+	GetStep(ctx context.Context, req GetFlowStepRequest) (flowengine.StepResult, error)
+}
+
+// AdmittedAuthRequest is an authorization request a flow may answer, and the
+// client that sent it.
+type AdmittedAuthRequest struct {
+	*domain.AuthRequest
+	Client flowengine.RequestingClient
+	// ClientIdentityAssured is whether only the client can receive the
+	// answer ([clientIdentityAssured]). A request of any other client is
+	// never answered without a page (RFC 8252 §8.6).
+	ClientIdentityAssured bool
+}
+
+// AdmitAuthRequestInput names an authorization request a flow is to be
+// started for, with what the browser that asks sent.
+type AdmitAuthRequestInput struct {
+	ProjectID string
+	ID        string
+	// Binding is the nonce of the cookie that binds the request to the
+	// browser, and Origin the origin the browser sent the request from.
+	Binding string
+	Origin  string
 }
 
 type StartFlowRequest struct {
-	Definition    *domain.FlowDefinition
-	Purpose       domain.FlowDefinitionPurpose
-	RedirectURI   *string
-	AuthRequestID *string
-	SessionID     *string
-	UserAgent     *domain.UserAgent
+	Definition  *domain.FlowDefinition
+	Purpose     domain.FlowDefinitionPurpose
+	RedirectURI *string
+	// AuthRequest is the request AdmitAuthRequest returned, which the flow
+	// answers. Nil for a flow of its own.
+	AuthRequest *AdmittedAuthRequest
+	// LoginHint is the identifier the flow pre-fills, empty for none.
+	LoginHint string
+	// BrowserSession is the session the browser's session cookie holds, nil
+	// for none. Read only with AuthRequest: when it may answer the request,
+	// the flow ends at once.
+	BrowserSession *BrowserSession
+	SessionID      *string
+	UserAgent      *domain.UserAgent
+}
+
+// BrowserSession is the session a browser's session cookie proves, and the
+// user it is signed in to.
+type BrowserSession struct {
+	ID     string
+	UserID string
 }
 
 type SubmitFlowRequest struct {
-	State         *domain.FlowState
+	State         *flowengine.State
 	Action        string
 	Fields        map[string]any
 	GateProofs    map[string]string
@@ -48,14 +101,14 @@ type SubmitFlowRequest struct {
 	SSOReturn *domain.FlowSSOReturn
 	// ChallengeResponse carries the client's answer to a pending ceremony
 	// (e.g. a passkey assertion). Nil unless the step issued a challenge.
-	ChallengeResponse *domain.FlowChallengeResponse
+	ChallengeResponse *flowengine.ChallengeResponse
 	// PasskeyRP carries the WebAuthn relying-party params derived from the
 	// request, needed when issuing a passkey challenge.
-	PasskeyRP *domain.FlowPasskeyRP
+	PasskeyRP *flowengine.PasskeyRP
 }
 
 type GetFlowStepRequest struct {
-	State *domain.FlowState
+	State *flowengine.State
 }
 
 type ResolveFlowRequest struct {
@@ -63,36 +116,33 @@ type ResolveFlowRequest struct {
 	Purpose       domain.FlowDefinitionPurpose
 	Name          *string // direct-lookup slug
 	SchemaVersion *string // nil = the revision the release pins
-	AuthRequestID *string
 	// Hint scopes audience resolution (ignored when Name is set); see
-	// flowAudienceScore.
-	Hint ResolveFlowHint
-}
-
-type ResolveFlowHint struct {
-	AppID        *string
-	TeamID       *string
-	UserSchemaID *string
+	// [flowengine.EntryByAudience].
+	Hint flowengine.EntryHint
 }
 
 func NewFlowService(
 	v2Pool *DB,
-	stateMachine domain.FlowStateMachine,
+	stateMachine flowengine.StateMachine,
 	builtinBases domain.BuiltinSchemaBases,
 	protection SignupProtection,
+	clients RequestClients,
 ) FlowService {
 	return &flowService{
 		protection:   protection,
 		v2Pool:       v2Pool,
 		stateMachine: stateMachine,
 		builtinBases: builtinBases,
+		clients:      clients,
 	}
 }
 
 type flowService struct {
-	protection   SignupProtection
+	protection SignupProtection
+	// clients finds the client of an authorization request a flow answers.
+	clients      RequestClients
 	v2Pool       *DB
-	stateMachine domain.FlowStateMachine
+	stateMachine flowengine.StateMachine
 	// builtinBases resolves a definition's user schema given as a built-in
 	// schema's `$id` under whichever base the project stores it.
 	builtinBases domain.BuiltinSchemaBases
@@ -100,9 +150,9 @@ type flowService struct {
 
 var _ FlowService = (*flowService)(nil)
 
-// Resolve picks the definition from the revisions the request's release
-// pins: by name, the one under that handle; by audience, the set scored by
-// flowAudienceScore.
+// Resolve reads the revisions the request's release pins and lets the flow
+// engine choose among them: by name, the one under that handle; by audience,
+// all of them.
 func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *domain.FlowDefinition, err error) {
 	ctx, end := startSpan(ctx, "FlowService.Resolve")
 	defer end(&err)
@@ -117,6 +167,7 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 		return nil, domain.ErrFlowDefinitionNotFound().
 			WithMessage("flow definition: the deployed release pins none; deploy a release with a flow")
 	}
+	criteria := flowengine.EntryCriteria{Purpose: req.Purpose, SchemaVersion: req.SchemaVersion, Hint: req.Hint}
 	if req.Name != nil {
 		pin, ok := pinned[*req.Name]
 		if !ok {
@@ -129,13 +180,7 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 			}
 			return nil, err
 		}
-		if req.SchemaVersion != nil && def.SchemaVersion != *req.SchemaVersion {
-			return nil, domain.ErrFlowDefinitionNotFound()
-		}
-		if !flowServesPurpose(def, req.Purpose) {
-			return nil, domain.ErrFlowDefinitionPurposeMismatch()
-		}
-		return def, nil
+		return flowengine.EntryByName(def, criteria)
 	}
 
 	revisionIDs := make([]string, 0, len(pinned))
@@ -148,54 +193,7 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 	if err != nil {
 		return nil, err
 	}
-
-	var best *domain.FlowDefinition
-	bestScore := -1
-	for _, def := range result.Items {
-		if req.SchemaVersion != nil && def.SchemaVersion != *req.SchemaVersion {
-			continue
-		}
-		if !flowServesPurpose(def, req.Purpose) {
-			continue
-		}
-		if req.Hint.UserSchemaID != nil && def.UserSchema != *req.Hint.UserSchemaID {
-			continue
-		}
-		score := flowAudienceScore(def, req.Hint)
-		if score > bestScore || (score == bestScore && flowCreatedAfter(def, best)) {
-			best, bestScore = def, score
-		}
-	}
-	if best == nil {
-		return nil, domain.ErrFlowDefinitionNotFound()
-	}
-	return best, nil
-}
-
-// flowAudienceScore ranks def for the hinted request: 3 for a hinted-app
-// match, 2 for a hinted-team match, 1 for an unscoped (project-wide)
-// definition, 0 for a definition scoped to apps/teams the hint does not
-// identify.
-func flowAudienceScore(def *domain.FlowDefinition, hint ResolveFlowHint) int {
-	switch {
-	case hint.AppID != nil && slices.Contains(def.Audience.AppIDs, *hint.AppID):
-		return 3
-	case hint.TeamID != nil && slices.Contains(def.Audience.TeamIDs, *hint.TeamID):
-		return 2
-	case len(def.Audience.AppIDs) == 0 && len(def.Audience.TeamIDs) == 0:
-		return 1
-	default:
-		return 0
-	}
-}
-
-// flowCreatedAfter reports whether the flow definition `a` was created after `b` (id as the
-// timestamp tie-break).
-func flowCreatedAfter(a, b *domain.FlowDefinition) bool {
-	if !a.CreatedAt.Equal(b.CreatedAt) {
-		return a.CreatedAt.After(b.CreatedAt)
-	}
-	return a.ID > b.ID
+	return flowengine.EntryByAudience(result.Items, criteria)
 }
 
 // resolveFlowSession returns the id of the session the flow runs against:
@@ -219,7 +217,7 @@ func (s *flowService) resolveFlowSession(ctx context.Context, req StartFlowReque
 	return session.ID, nil
 }
 
-func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res domain.FlowStepResult, err error) {
+func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flowengine.StepResult, err error) {
 	ctx, end := startSpan(ctx, "FlowService.Start")
 	defer end(&err)
 	// Where the flow was left, never which step: step names are defined per
@@ -227,12 +225,29 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res doma
 	defer func() { metrics.RecordFlowTransition(ctx, metrics.FlowStart, flowResult(res, err)) }()
 
 	if req.Definition == nil {
-		return domain.FlowStepResult{}, fmt.Errorf("flow service: start without definition")
+		// No definition serves the request: one that forbids a page gets
+		// its refusal (ADR 081 §8).
+		if req.AuthRequest == nil || !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone) {
+			return flowengine.StepResult{}, fmt.Errorf("flow service: start without definition")
+		}
+		result, answered, err := s.stateMachine.AnswerWithoutSignIn(ctx, flowengine.StartInput{
+			Purpose: req.Purpose,
+			AuthRequest: &flowengine.AuthRequestRef{
+				ID:        req.AuthRequest.ID,
+				ProjectID: req.AuthRequest.ProjectID,
+				Client:    req.AuthRequest.Client,
+				None:      true,
+			},
+		})
+		if err == nil && !answered {
+			return flowengine.StepResult{}, fmt.Errorf("flow service: a request without a definition was not refused")
+		}
+		return result, err
 	}
 	// A supplied session id must name a real session; reject an empty value up
 	// front so it maps to 400 rather than silently producing an unlinked flow.
 	if req.SessionID != nil && *req.SessionID == "" {
-		return domain.FlowStepResult{}, domain.ErrRequestInvalid().WithMessage("session_id must not be empty")
+		return flowengine.StepResult{}, domain.ErrRequestInvalid().WithMessage("session_id must not be empty")
 	}
 
 	// The definition names its schema by objectType or id, but the flow and
@@ -240,79 +255,215 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res doma
 	// start.
 	userSchema, schemaErr := resolveUserSchema(ctx, s.v2Pool.Statements(), s.builtinBases, req.Definition.ProjectID, req.Definition.UserSchema)
 	if schemaErr != nil {
-		return domain.FlowStepResult{}, domain.ErrInternal(schemaErr).WithMessage(
+		return flowengine.StepResult{}, domain.ErrInternal(schemaErr).WithMessage(
 			fmt.Sprintf("failed to resolve user schema %q of flow definition %s", req.Definition.UserSchema, req.Definition.ID))
-	}
-
-	sessionID, err := s.resolveFlowSession(ctx, req)
-	if err != nil {
-		return domain.FlowStepResult{}, err
 	}
 
 	// Mint and stamp before the state machine so Path B emits during Start
 	// (auth.attempt.created) share flow_id / session_id with Path A request.api.
 	flowID, err := s.v2Pool.Statements().NewManagedID(string(domain.PrefixFlow))
 	if err != nil {
-		return domain.FlowStepResult{}, fmt.Errorf("flow service: mint flow id: %w", err)
+		return flowengine.StepResult{}, fmt.Errorf("flow service: mint flow id: %w", err)
 	}
-	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
+	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, "")
+	// The flow is a carrier, and so is the attempt the state machine creates
+	// for it: both store the chain this request is in from here on. A flow
+	// created for an authorization request is in that request's chain, which
+	// AdmitAuthRequest joined.
+	correlationID, err := audit.EnsureCorrelation(ctx)
+	if err != nil {
+		return flowengine.StepResult{}, err
+	}
 
-	in := domain.FlowStartInput{
+	in := flowengine.StartInput{
 		ID:            flowID,
 		Definition:    req.Definition,
 		Purpose:       req.Purpose,
-		Session:       domain.FlowSessionRef{ID: sessionID},
 		RedirectURI:   req.RedirectURI,
 		UserSchemaURL: userSchema.URL,
+		CorrelationID: correlationID,
+		LoginHint:     req.LoginHint,
 	}
-	if req.AuthRequestID != nil {
-		in.AuthRequest = &domain.FlowAuthRequestRef{ID: *req.AuthRequestID}
+	if req.AuthRequest != nil {
+		in.AuthRequest = &flowengine.AuthRequestRef{
+			ID:        req.AuthRequest.ID,
+			ProjectID: req.AuthRequest.ProjectID,
+			Client:    req.AuthRequest.Client,
+			None:      slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
+		}
+		// The session answers a sign-in only: a page that asks to register,
+		// to prove a credential afresh or for any other purpose gets its
+		// step. A client anyone could present gets the page, where the
+		// person sees what signs in. prompt=select_account asks for a page: the person picks the
+		// account by signing in, until account choice is a step (ADR 081
+		// §11). prompt=create asks for a new account, which no session holds.
+		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin && req.AuthRequest.ClientIdentityAssured &&
+			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
+			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
+			if err != nil {
+				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
+			}
+			if answers {
+				in.AuthRequest.LiveSession = &flowengine.LiveSession{ID: req.BrowserSession.ID, UserID: req.BrowserSession.UserID}
+			}
+		}
 	}
-
-	result, err := s.stateMachine.Start(ctx, in)
-	if err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	result.State.ID = flowID
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
 		if resolution.Deployment != nil {
-			result.State.DeploymentID = resolution.Deployment.ID
+			in.DeploymentID = resolution.Deployment.ID
 		}
 		if resolution.Release != nil {
-			result.State.ReleaseID = resolution.Release.ID
+			in.ReleaseID = resolution.Release.ID
 		}
 	}
 
-	if err := s.attachSignupGate(ctx, req.Definition, &result); err != nil {
-		return domain.FlowStepResult{}, err
+	// A flow that ends as it starts runs against no session of its own, so
+	// a client that renews silently leaves none behind.
+	result, answered, err := s.stateMachine.AnswerWithoutSignIn(ctx, in)
+	if err != nil || answered {
+		return result, err
 	}
-	return domain.FlowStepResult{State: result.State, Step: result.Step}, nil
+	sessionID, err := s.resolveFlowSession(ctx, req)
+	if err != nil {
+		return flowengine.StepResult{}, err
+	}
+	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
+	in.Session = flowengine.SessionRef{ID: sessionID}
+	return s.stateMachine.Start(ctx, in)
 }
 
-func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res domain.FlowStepResult, err error) {
+// sessionMayAnswer reports whether the browser's session may answer request
+// without a sign-in: it is active and signed in to an active user, who last
+// proved a credential within the request's max_age. `prompt=login` is a
+// max_age of 0, which no session meets. The user must be one the flow's
+// definition signs in, of its user schema (userSchemaURL), and the one the
+// request's login_hint names, when it names one.
+func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, browser BrowserSession, userSchemaURL string, now time.Time) (bool, error) {
+	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
+	if errors.Is(err, domain.ErrSessionNotFound()) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !sessionCarries(session, browser.UserID, now) {
+		return false, nil
+	}
+	// prompt=login: a new sign-in, whatever the clocks say about the last.
+	if request.MaxAge != nil && *request.MaxAge == 0 {
+		return false, nil
+	}
+	if request.MaxAge != nil {
+		var signedInAt time.Time
+		for _, factor := range session.Factors {
+			if factor.Type().IsCredential() && factor.GetLastVerifiedAt().After(signedInAt) {
+				signedInAt = factor.GetLastVerifiedAt()
+			}
+		}
+		if now.Sub(signedInAt) > *request.MaxAge {
+			return false, nil
+		}
+	}
+	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
+	if err != nil || user == nil {
+		return false, err
+	}
+	// A sign-in through the definition finds only users of its schema
+	// (ADR 058 §5): a session of anyone else's is no answer for it.
+	revisions, err := userSchemaRevisionURLs(ctx, stmts, request.ProjectID, userSchemaURL)
+	// The flow resolved this schema a moment ago.
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return false, domain.ErrInternal(err).WithMessage("user schema revision not found")
+	}
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(revisions, user.SchemaURL) {
+		return false, nil
+	}
+	if request.LoginHint == "" {
+		return true, nil
+	}
+	// The client says who signs in; a session of someone else, or a hint
+	// that names nobody, leaves the person to sign in.
+	hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
+	if errors.Is(err, errIdentifierUnresolved) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return hinted.ID == user.ID, nil
+}
+
+func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *AdmittedAuthRequest, err error) {
+	ctx, end := startSpan(ctx, "FlowService.AdmitAuthRequest")
+	defer end(&err)
+
+	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, in.ProjectID, in.ID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, domain.ErrFlowAuthRequestInvalid()
+		}
+		return nil, fmt.Errorf("flow service: read auth request: %w", err)
+	}
+	if !authRequestOpenFor(request, in, time.Now()) {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	// The flow reads the release the request resolved (ADR 081 §10).
+	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
+		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	client, err := requestingClient(ctx, s.clients, request)
+	if err != nil {
+		return nil, err
+	}
+	target, err := url.Parse(request.RedirectURI)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
+	}
+	return &AdmittedAuthRequest{AuthRequest: request, Client: flowengine.RequestingClient{
+		ID:            request.ClientID,
+		ApplicationID: client.ApplicationID,
+		Name:          client.Name,
+		RedirectHost:  target.Host,
+		DocumentHost:  client.DocumentHost,
+		FirstParty:    client.FirstParty,
+	}, ClientIdentityAssured: clientIdentityAssured(client, target)}, nil
+}
+
+// authRequestOpenFor reports whether request may still be answered by a flow
+// started for in: it has no code yet, has not expired, is bound to the
+// browser that sent in, and was sent to the origin in came from.
+func authRequestOpenFor(request *domain.AuthRequest, in AdmitAuthRequestInput, now time.Time) bool {
+	if request.CodeHash != "" || !now.Before(request.ExpiresAt) {
+		return false
+	}
+	if in.Binding == "" || request.BindingHash == "" ||
+		subtle.ConstantTimeCompare([]byte(domain.HashSecret(in.Binding)), []byte(request.BindingHash)) != 1 {
+		return false
+	}
+	issuer, err := url.Parse(request.Issuer)
+	if err != nil || in.Origin == "" {
+		return false
+	}
+	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, in.Origin)
+}
+
+func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res flowengine.StepResult, err error) {
 	ctx, end := startSpan(ctx, "FlowService.Submit")
 	defer end(&err)
 	defer func() { metrics.RecordFlowTransition(ctx, metrics.FlowSubmit, flowResult(res, err)) }()
 
 	if req.State == nil {
-		return domain.FlowStepResult{}, fmt.Errorf("flow service: submit without state")
+		return flowengine.StepResult{}, fmt.Errorf("flow service: submit without state")
 	}
+	defs := flowDefinitions{pool: s.v2Pool, projectID: req.State.ProjectID}
 	// todo: gracefully handle when the definition was updated (status, steps, etc.,) since the flow started
-	def, err := s.v2Pool.Statements().GetFlowDefinitionByID(ctx, req.State.ProjectID, req.State.DefinitionID)
-	if err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	// A dead attempt fails every submission that reaches it, so the flow
-	// restarts here, as a render does. A handoff racing this read still ends
-	// in att.already_handed_off.
-	attempt, err := s.v2Pool.Statements().GetAuthAttemptByID(ctx, req.State.ProjectID, req.State.AuthAttemptID)
-	if err != nil {
-		return domain.FlowStepResult{}, fmt.Errorf("flow service: read auth attempt: %w", err)
-	}
-	if attempt.IsExpired() || attempt.IsHandedOff() {
-		return domain.FlowStepResult{}, domain.ErrFlowRestartRequired()
-	}
-	in := domain.FlowSubmitInput{
+	in := flowengine.SubmitInput{
 		Action:            req.Action,
 		Fields:            req.Fields,
 		GateProofs:        req.GateProofs,
@@ -320,114 +471,45 @@ func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res do
 		PasskeyRP:         req.PasskeyRP,
 	}
 	if req.SSOProviderID != nil {
-		in.SSOProvider = &domain.FlowSSOProviderRef{ID: *req.SSOProviderID}
+		in.SSOProvider = &flowengine.SSOProviderRef{ID: *req.SSOProviderID}
 	}
 	in.SSOReturn = req.SSOReturn
-	result, err := s.stateMachine.Process(ctx, def, req.State, in)
-	if err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	if err := s.attachSignupGate(ctx, def, &result); err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	return domain.FlowStepResult{
-		State:                 result.State,
-		Step:                  result.Step,
-		HandoffToken:          result.HandoffToken,
-		HandoffTokenExpiresAt: result.HandoffTokenExpiresAt,
-		SSOBindingNonce:       result.SSOBindingNonce,
-	}, nil
+	return s.stateMachine.Process(ctx, defs, req.State, in)
 }
 
-func (s *flowService) GetStep(ctx context.Context, req GetFlowStepRequest) (res domain.FlowStepResult, err error) {
+func (s *flowService) GetStep(ctx context.Context, req GetFlowStepRequest) (res flowengine.StepResult, err error) {
 	ctx, end := startSpan(ctx, "FlowService.GetStep")
 	defer end(&err)
 	defer func() { metrics.RecordFlowTransition(ctx, metrics.FlowRender, flowResult(res, err)) }()
 
 	if req.State == nil {
-		return domain.FlowStepResult{}, fmt.Errorf("flow service: get step without state")
+		return flowengine.StepResult{}, fmt.Errorf("flow service: get step without state")
 	}
-	def, err := s.v2Pool.Statements().GetFlowDefinitionByID(ctx, req.State.ProjectID, req.State.DefinitionID)
+	result, err := s.stateMachine.Render(ctx, flowDefinitions{pool: s.v2Pool, projectID: req.State.ProjectID}, req.State)
 	if err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	result, err := s.stateMachine.Render(ctx, def, req.State)
-	if err != nil {
-		return domain.FlowStepResult{}, err
-	}
-	if err := s.attachSignupGate(ctx, def, &result); err != nil {
-		return domain.FlowStepResult{}, err
+		return flowengine.StepResult{}, err
 	}
 	// A render may resolve parked SSO state. Return its updated cookie before
 	// attempting issuance, just as Start and Submit do.
 	if result.Step != nil && result.Step.SignupRequired && !result.Reseal {
 		if s.protection == nil {
-			return domain.FlowStepResult{}, domain.ErrFlowIntegrity()
+			return flowengine.StepResult{}, domain.ErrFlowIntegrity()
 		}
 		result.Step.SignupChallenge, err = s.protection.Challenge(ctx, result.State)
 		if err != nil {
-			return domain.FlowStepResult{}, err
+			return flowengine.StepResult{}, err
 		}
 	}
-	return domain.FlowStepResult{
-		State:                 result.State,
-		Step:                  result.Step,
-		HandoffToken:          result.HandoffToken,
-		HandoffTokenExpiresAt: result.HandoffTokenExpiresAt,
-		Reseal:                result.Reseal,
-	}, nil
+	return result, nil
 }
 
-func flowServesPurpose(def *domain.FlowDefinition, purpose domain.FlowDefinitionPurpose) bool {
-	_, ok := def.Purposes[purpose]
-	return ok
+// flowDefinitions looks up a flow definition by id within the flow's
+// project.
+type flowDefinitions struct {
+	pool      *DB
+	projectID string
 }
 
-// attachSignupGate announces the sign-up gate on a step whose next submit
-// creates a user: one whose on_success is create_user, or one carrying a
-// passkey registration that creates its user. Runtime enforcement does not
-// depend on template markup or client-selected purpose.
-// def must be the definition result.State names: Process refuses cross-flow
-// transitions, so it always is today. Pivots must look the step up in theirs.
-func (s *flowService) attachSignupGate(ctx context.Context, def *domain.FlowDefinition, result *domain.FlowStepResult) error {
-	if result.Step == nil || result.State == nil {
-		return nil
-	}
-	step, ok := def.FindStep(result.Step.Name)
-	if ok && step.OnSuccess != nil && *step.OnSuccess == domain.FlowOnSuccessCreateUser {
-		result.Step.SignupRequired = true
-		return nil
-	}
-	creates, err := s.registrationCreatesUser(ctx, result)
-	if err != nil {
-		return err
-	}
-	result.Step.SignupRequired = creates
-	return nil
-}
-
-// registrationCreatesUser reports whether the step carries a passkey
-// registration that creates its user, which its attestation spends the
-// sign-up proof for. The attempt's stored challenge decides, as it does at
-// verification: the ceremony is provisional when no user was pinned at issue.
-func (s *flowService) registrationCreatesUser(ctx context.Context, result *domain.FlowStepResult) (bool, error) {
-	challenge := result.Step.Challenge
-	if challenge == nil || challenge.Method != domain.FlowChallengeMethodPasskeyRegister {
-		return false, nil
-	}
-	attempt, err := s.v2Pool.Statements().GetAuthAttemptByID(ctx, result.State.ProjectID, result.State.AuthAttemptID)
-	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
-		// Nothing to gate: the attestation is refused with the attempt.
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("flow service: read auth attempt: %w", err)
-	}
-	stored, ok := attempt.ChallengeByID(challenge.ChallengeID)
-	if !ok {
-		// A superseded ceremony fails as stale when its attestation arrives.
-		return false, nil
-	}
-	registration, ok := stored.(*domain.AuthChallengePasskeyRegistration)
-	return ok && registration.Provisional, nil
+func (d flowDefinitions) Definition(ctx context.Context, id string) (*domain.FlowDefinition, error) {
+	return d.pool.Statements().GetFlowDefinitionByID(ctx, d.projectID, id)
 }

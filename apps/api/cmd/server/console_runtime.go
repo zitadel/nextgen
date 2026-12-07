@@ -6,10 +6,12 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/serviceping"
 )
 
 // consoleRuntimePath is where the embedded console discovers its pre-session
@@ -23,9 +25,10 @@ const consoleRuntimePath = "/console/runtime.json"
 const ConsoleModeStandalone = "standalone"
 
 // consoleRuntime is the payload of GET /console/runtime.json. Every field is
-// public runtime metadata in the root ADR 005 sense — ids and an enum, never
-// secrets or feature inventories (per-surface gating rides effective
-// permissions, Console ADR 0004 §5).
+// public runtime metadata in the root ADR 005 sense — ids, an enum and the
+// one server switch the console cannot learn otherwise, never secrets or
+// feature inventories (per-surface gating rides effective permissions,
+// Console ADR 0004 §5).
 type consoleRuntime struct {
 	// Mode is "standalone" or, in the future, "platform".
 	Mode string `json:"mode"`
@@ -51,6 +54,77 @@ type consoleRuntime struct {
 	// first-created fallback leave it out, so a self-hoster's only project
 	// stays a project.
 	PlatformProjectID string `json:"platform_project_id,omitempty"`
+	// OAuthEnabled is the server's oauth.enabled (ADR 081): whether the OAuth
+	// authorization server's routes are mounted at all. Without them no
+	// issuer answers, whatever a release's OAuth settings say, so the console
+	// shows the server as off instead of issuer URLs that 404 (Console ADR
+	// 0004 §3, amendment 2026-11-30). Always sent: a console reads a missing
+	// field, from a server that predates it, as off. Anyone can probe the
+	// well-known metadata for the same answer.
+	OAuthEnabled bool `json:"oauth_enabled"`
+	// Analytics is present only while console.analytics.enabled is on
+	// (Console ADR 0008): the console sends product analytics only when it
+	// reads this, so a server that predates the field, and one whose operator
+	// turned it off, both read as off.
+	Analytics *consoleAnalytics `json:"analytics,omitempty"`
+}
+
+// consoleAnalytics is what the console needs for the header every analytics
+// event carries (docs/product-analytics-events.yaml): enums, never a host,
+// an id or the server's version. Anyone can read the document, and a version
+// tells them which known vulnerabilities to try.
+type consoleAnalytics struct {
+	// ServerKind is "cloud", "local" or "self_hosted".
+	ServerKind string `json:"server_kind"`
+	// Environment is "production" for a deployment whose traffic is
+	// customers', else "development": the console cannot tell a release from
+	// the version, which in the cloud is a commit on every deployment.
+	Environment string `json:"environment"`
+}
+
+// withConsoleAnalytics adds analytics to every document resolve produces. A
+// nil analytics, the operator's off switch, leaves the documents as they are.
+func withConsoleAnalytics(resolve runtimeResolver, analytics *consoleAnalytics) runtimeResolver {
+	if analytics == nil {
+		return resolve
+	}
+	return func(ctx context.Context) (consoleRuntime, error) {
+		meta, err := resolve(ctx)
+		if err != nil {
+			return consoleRuntime{}, err
+		}
+		meta.Analytics = analytics
+		return meta, nil
+	}
+}
+
+// consoleAnalyticsFor returns what the runtime document says about analytics:
+// nil while the operator has it off, otherwise the deployment's kind as the
+// service ping reports it, and its environment. vercelEnv is
+// Vercel's VERCEL_ENV, empty outside the cloud.
+func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts, vercelEnv string) *consoleAnalytics {
+	if !cfg.Enabled {
+		return nil
+	}
+	return &consoleAnalytics{
+		ServerKind:  facts.Kind(),
+		Environment: consoleAnalyticsEnvironment(facts, vercelEnv),
+	}
+}
+
+// consoleAnalyticsEnvironment is "production" for the cloud's production
+// deployment and for a released server anywhere else. A preview deployment of
+// the cloud and a server built outside a release, whose version is "dev" or
+// "dev+" and its commit, are "development", so our own work stays out of
+// customer data.
+func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) string {
+	switch {
+	case facts.OnVercel && vercelEnv == "production",
+		!facts.OnVercel && facts.Version != "dev" && !strings.HasPrefix(facts.Version, "dev+"):
+		return "production"
+	default:
+		return "development"
+	}
 }
 
 // runtimeResolver produces the current runtime document. Resolved per
@@ -60,19 +134,21 @@ type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
 
 // standaloneRuntimeResolver resolves the standalone runtime document from
 // the deployment's default project (configured pin or first-created),
-// including the project's publishable key derived from its token encryption key.
+// including the project's publishable key derived from its token encryption
+// key, and whether the server runs the OAuth authorization server.
 func standaloneRuntimeResolver(
 	projects service.ProjectService,
 	tokens service.TokenService,
 	keys service.KeyService,
 	cfgProjectID string,
+	oauthEnabled bool,
 ) runtimeResolver {
 	return func(ctx context.Context) (consoleRuntime, error) {
 		project, err := projects.DefaultProject(ctx, cfgProjectID)
 		if err != nil {
 			return consoleRuntime{}, err
 		}
-		meta := consoleRuntime{Mode: ConsoleModeStandalone}
+		meta := consoleRuntime{Mode: ConsoleModeStandalone, OAuthEnabled: oauthEnabled}
 		if project == nil {
 			return meta, nil
 		}

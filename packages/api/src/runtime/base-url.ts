@@ -4,15 +4,15 @@
  */
 export const API_PREFIX = "/api/v1";
 
-let proxyPath = "";
-
-export function getProxyPath(): string {
-  return proxyPath;
-}
-
-export function setProxyPath(path: string): void {
-  proxyPath = path;
-}
+/**
+ * The proxy path an app uses when it names none.
+ *
+ * @remarks
+ * It lives in this dependency-free module so that code which needs only the
+ * path, such as the edge middleware, does not import the configuration module
+ * and, through it, the generated API client.
+ */
+export const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
  * `base`, a server's origin or a same-origin proxy path, with
@@ -29,9 +29,4 @@ export function apiBaseUrl(base: string): string {
     trimmed = trimmed.slice(0, -API_PREFIX.length);
   }
   return `${trimmed}${API_PREFIX}`;
-}
-
-/** The base URL of the generated operations: the configured proxy path or server URL, then {@link API_PREFIX}. */
-export function getApiBaseUrl(): string {
-  return apiBaseUrl(proxyPath);
 }

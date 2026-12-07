@@ -7,6 +7,7 @@ description: |
     returns. The property is omitted when not requested. It is `null` when the
     referenced schema no longer resolves or the caller may not read it, so
     "did not ask" stays distinguishable from "cannot resolve". Requesting it
-    requires read access to schemas.
+    requires read access to schemas, and of an access token issued for a
+    person the scope `schema.read`.
 enum:
   - user_schema

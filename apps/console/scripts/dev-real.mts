@@ -247,10 +247,10 @@ if (!claimMode && devUser && !(await grantDevUserAdmin(devUser.id))) {
  * so they carry the properties the seeded users already validate against.
  * `Employees` adds an optional boolean and integer, and one employee is seeded
  * with both set, so the user page shows a switch and a number field. The
- * client id and secret are `${{ VAR }}` references: no variable backs them, so
- * the connection renders but cannot complete a sign-in — which nothing here
- * asks of it. Best-effort, like the grant: a failure costs the screen its
- * data, not the instance.
+ * client id and secret are `${{ VAR }}` references to placeholder variables
+ * (`seedVariables`), so the connection renders but cannot complete a sign-in,
+ * which nothing here asks of it. Best-effort, like the grant: a failure costs
+ * the screen its data, not the instance.
  */
 const EMPLOYEE_EMAIL = "employee@zitadel.local";
 /** The revision the seeded connection was created as; a release pins it. */
@@ -510,14 +510,90 @@ if (!claimMode && !(await seedNestedSchema())) {
 }
 
 /**
- * Two releases pinning the project's configuration, and their deployments, so
- * the release and deployment screens render against real data: one built from
- * a clean tree with a message, pinning the newest revision of every user
- * schema and login flow seeded above, the identity provider connection and a
+ * Two variables, so a project's Settings draw the Variables and Secrets table:
+ * a plain value that differs per kind and a secret, under the names the seeded
+ * connection references. Set before the releases are deployed: a deployment is
+ * refused when its release names a variable its kind has no value for.
+ * Best-effort, like the rest.
+ */
+async function seedVariables(): Promise<boolean> {
+  const set = (kind: "primary" | "preview", body: Record<string, unknown>) =>
+    fetch(`${api}/variables?${new URLSearchParams({ project_id: projectId, kind }).toString()}`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5_000),
+    }).then((response) => response.ok);
+  try {
+    // One kind at a time: both write the same project's variables.
+    const primary = await set("primary", {
+      GOOGLE_CLIENT_ID: "prod-client-123",
+      GOOGLE_CLIENT_SECRET: { value: "dev-real-primary", secret: true },
+    });
+    const preview = await set("preview", {
+      GOOGLE_CLIENT_ID: "preview-client-456",
+      GOOGLE_CLIENT_SECRET: { value: "dev-real-preview", secret: true },
+    });
+    return primary && preview;
+  } catch {
+    return false;
+  }
+}
+
+if (!claimMode && !(await seedVariables())) {
+  console.warn(
+    "[console-dev-real] could not seed variables; the project's Variables and Secrets card may miss values and a seeded release may not deploy.",
+  );
+}
+
+/**
+ * Two registered applications, so Applications lists rows: `shop` with seven
+ * clients, more than a row names before folding the rest into `+N`, and
+ * `partner-portal` with one. Best-effort, like the rest.
+ */
+async function seedApplications(): Promise<boolean> {
+  const register = (slug: string, clients: string[]) =>
+    fetch(`${api}/applications?${new URLSearchParams({ project_id: projectId }).toString()}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        application: {
+          slug,
+          name: slug,
+          clients: clients.map((client) => ({
+            slug: client,
+            type: "confidential",
+            grant_types: ["authorization_code"],
+            redirect_uris: [`https://${client}.${slug}.example/callback`],
+          })),
+        },
+      }),
+      signal: AbortSignal.timeout(5_000),
+    }).then((response) => response.ok);
+  try {
+    const shop = await register("shop", ["web", "ios", "android", "admin", "api", "worker", "mcp"]);
+    const portal = await register("partner-portal", ["web"]);
+    return shop && portal;
+  } catch {
+    return false;
+  }
+}
+
+if (!claimMode && !(await seedApplications())) {
+  console.warn("[console-dev-real] could not seed applications; Applications will list none.");
+}
+
+/**
+ * Releases pinning the project's configuration, and their deployments, so the
+ * release and deployment screens render against real data: one built from a
+ * clean tree with a message, pinning the newest revision of every user schema
+ * and login flow seeded above, the identity provider connection and a
  * branding revision; one from a dirty tree without a message, pinning the
- * flows and the schemas they sign into. Releases are otherwise only ever built
- * by the CLI from a repository. Best-effort, like the rest: a failure costs
- * the screens their rows, not the instance, and the warning says why.
+ * flows and the schemas they sign into; and that one again with OAuth on. The
+ * build that publishes the OAuth settings makes a release of its own too.
+ * Releases are otherwise only ever built by the CLI from a repository.
+ * Best-effort, like the rest: a failure costs the screens their rows, not the
+ * instance, and the warning says why.
  */
 async function seedReleases(): Promise<string | null> {
   const headers = { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" };
@@ -597,8 +673,29 @@ async function seedReleases(): Promise<string | null> {
     await post("/deployments", {
       release_id: first.id,
       targets: ["https://acme-k3x9v2-acmeinc.vercel.app"],
-      ttl: "168h",
+      ttl: "P7D",
     });
+    // The second release again with the OAuth authorization server on, live
+    // on the primary origins, so the origins show their issuer URLs and a
+    // deploy or rollback to the second release warns that OAuth goes off.
+    // OAuth settings are published only by a build. A primary origin added
+    // after it has no live deployment.
+    const built = await post<{ pointers: { kind: string; revision_id: string }[] }>(
+      "/releases/build",
+      { bundle: { oauth: { enabled: true } } },
+    );
+    const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
+    if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
+    const third = await post<{ id: string }>("/releases", {
+      pointers: [
+        ...flowSchemaPointers,
+        ...flowPointers,
+        { kind: "oauth", revision_id: oauth.revision_id },
+      ],
+      message: "Turn on the OAuth authorization server",
+    });
+    await post("/deployments", { release_id: third.id, targets: "primary" });
+    await post(origins, { pattern: "https://staging.acme.com", kind: "primary" });
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

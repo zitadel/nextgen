@@ -100,6 +100,18 @@ func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, para
 	return ok, nil
 }
 
+// CheckSessionUser implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	var c statementCompiler
+	authz.WriteCheckSessionUser(&c, postgresAuthzEnv(), params)
+	var ok bool
+	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return ok, nil
+}
+
 // ListAuthzObjectIDs implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error) {
 	var c statementCompiler

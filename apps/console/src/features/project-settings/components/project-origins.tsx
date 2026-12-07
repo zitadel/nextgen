@@ -1,30 +1,35 @@
-import { Plus } from "lucide-react";
+import { IdText } from "@/components/id-text";
+import { EllipsisVertical, ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
-import { CARD_ACTION_BUTTON, DetailRow, DetailRows, DetailSection } from "@/components/detail-page";
+import {
+  CARD_ACTION_BUTTON,
+  DETAIL_VALUE_EMPTY,
+  DetailRow,
+  DetailRows,
+  DetailSection,
+} from "@/components/detail-page";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FORM_DIALOG_BODY, FormDialog, FormDialogFooter } from "@/components/form-dialog";
-import { SHEET_CHOICE_CARD } from "@/components/form-sheet";
 import { OriginLink } from "@/components/origin-link";
-import { RowMenu } from "@/components/resource-list";
+import { RadioBox } from "@/components/radio-box";
+import { ROW_COPY, RowMenu } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
 import { describeError } from "@/lib/api-error";
 import { KIND_LABEL } from "@/features/deployments/deployment";
+import { IssuerLossAlert } from "@/features/deployments/components/issuer-loss-alert";
+import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
+import { type OAuthState, type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
+import type { OriginIssuersRead } from "@/features/project-settings/api";
+import { isOAuthServerEnabled } from "@/runtime/runtime";
 
 type Origin = Awaited<ReturnType<typeof api.getProject>>["origins"][number];
 type OriginKind = Origin["kind"];
@@ -32,7 +37,7 @@ type OriginKind = Origin["kind"];
 /** The kinds in the order the form offers them and the rows take. */
 const KINDS: OriginKind[] = ["primary", "preview"];
 
-/** What each kind is for, on its choice card. */
+/** What each kind is for, on its box. */
 const KIND_SUMMARY: Record<OriginKind, string> = {
   primary: "Your app's live URL",
   preview: "A pattern for preview deployments",
@@ -63,21 +68,50 @@ const KIND_HINT: Record<OriginKind, string> = {
  * the form sends what was typed and shows the refusal's own message inline
  * (ADR 030), so the console never forks the validation.
  *
+ * **OAuth is the live release's setting**, one for every primary origin, so
+ * it is a row of its own over them, and nothing here changes it. A primary
+ * origin shows the issuer URL the SDK proxy serves and its metadata while the
+ * live deployment serves it with OAuth on, or that it has no live deployment.
+ * An edit or a remove that ends an issuer says so before it is confirmed. A
+ * preview origin is never an issuer.
+ *
  * **An empty list is a state, not a gap.** The API admits only loopback origins
  * until the first pattern is added, so the line in place of the rows says so.
  */
 export function ProjectOrigins({
   projectId,
   origins,
+  issuers,
   onChanged,
 }: {
   projectId: string;
   origins: Origin[];
+  /** What the primary origins answer as issuers. */
+  issuers: OriginIssuersRead;
   /** Called after an origin was added, changed or removed, to reload the page's data. */
   onChanged: () => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const rows = sortOrigins(origins);
+  const oauth = oauthStatus(rows, issuers);
+  const list = (
+    <DetailRows as="ul">
+      {rows.map((origin) => (
+        <OriginRow
+          key={origin.pattern}
+          projectId={projectId}
+          origin={origin}
+          issuer={
+            origin.kind !== "primary" || typeof issuers === "string"
+              ? undefined
+              : originIssuer(issuers, origin.pattern)
+          }
+          last={rows.length === 1}
+          onChanged={onChanged}
+        />
+      ))}
+    </DetailRows>
+  );
   return (
     <DetailSection
       title="Origins"
@@ -90,16 +124,18 @@ export function ProjectOrigins({
           No origins yet. Only a loopback origin is admitted until the first pattern is added.
         </p>
       ) : (
-        <DetailRows as="ul">
-          {rows.map((origin) => (
-            <OriginRow
-              key={origin.pattern}
-              projectId={projectId}
-              origin={origin}
-              last={rows.length === 1}
-              onChanged={onChanged}
-            />
-          ))}
+        // The status leads the origins without being one: a row over their list.
+        <DetailRows>
+          {oauth && (
+            <DetailRow align="center" label={OAUTH_SERVER}>
+              {oauth === "server_off" ? (
+                <span className={DETAIL_VALUE_EMPTY}>Off on this server</span>
+              ) : (
+                <OAuthStatusBadge state={oauth} />
+              )}
+            </DetailRow>
+          )}
+          {list}
         </DetailRows>
       )}
       <div className="flex justify-end">
@@ -109,7 +145,7 @@ export function ProjectOrigins({
           onOpenChange={setAddOpen}
           onChanged={onChanged}
           trigger={
-            <Button variant="secondary" size="sm" className={CARD_ACTION_BUTTON}>
+            <Button variant="outline" size="sm" className={CARD_ACTION_BUTTON}>
               <Plus aria-hidden />
               Add origin
             </Button>
@@ -118,6 +154,24 @@ export function ProjectOrigins({
       </div>
     </DetailSection>
   );
+}
+
+/**
+ * The OAuth setting of the live primary release, while it serves a primary
+ * origin the project lists: a renamed or removed origin stays on the live
+ * deployment. `undefined` for a project with no primary origin, and for the
+ * platform project. While the server runs without OAuth, that stands in for it.
+ */
+function oauthStatus(
+  origins: Origin[],
+  issuers: OriginIssuersRead,
+): OAuthState | "server_off" | undefined {
+  const primary = origins.filter((origin) => origin.kind === "primary");
+  if (issuers === "platform" || primary.length === 0) return undefined;
+  if (!isOAuthServerEnabled()) return "server_off";
+  if (issuers === "unreadable") return "unknown";
+  const { live } = issuers;
+  return primary.some((origin) => live?.origins.includes(origin.pattern)) ? live?.oauth : undefined;
 }
 
 /** Primary patterns first, then by pattern, so a project's live origins lead. */
@@ -136,11 +190,14 @@ function sortOrigins(origins: Origin[]): Origin[] {
 function OriginRow({
   projectId,
   origin,
+  issuer,
   last,
   onChanged,
 }: {
   projectId: string;
   origin: Origin;
+  /** What a primary origin shows as an issuer (`originIssuer`); never for a preview. */
+  issuer: OriginIssuer | undefined;
   /** Whether this is the project's only origin. */
   last: boolean;
   onChanged: () => void;
@@ -150,36 +207,46 @@ function OriginRow({
   const isPattern = origin.pattern.includes("*");
 
   return (
-    <DetailRow align="center" label={KIND_LABEL[origin.kind]}>
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {isPattern ? (
-            // The link's icon and gap as a spacer, so the text keeps the
-            // linked rows' column.
-            <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-foreground">
-              <span aria-hidden className="size-3 shrink-0" />
-              <span className="truncate">{origin.pattern}</span>
-            </span>
-          ) : (
-            <OriginLink
-              origin={origin.pattern}
-              className="text-sm font-normal text-foreground"
-              iconClassName="text-muted-foreground"
-            />
-          )}
-          <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
+    // With an issuer line under it, the label sits on the URL's line.
+    <DetailRow align={issuer ? "control" : "center"} label={KIND_LABEL[origin.kind]}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {isPattern ? (
+              // The link's icon and gap as a spacer, so the text keeps the
+              // linked rows' column.
+              <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-foreground">
+                <span aria-hidden className="size-3 shrink-0" />
+                <span className="truncate">{origin.pattern}</span>
+              </span>
+            ) : (
+              <OriginLink
+                origin={origin.pattern}
+                className="text-sm font-normal text-foreground"
+                iconClassName="text-muted-foreground"
+              />
+            )}
+            <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
+          </div>
+          <RowMenu
+            name={origin.pattern}
+            icon={EllipsisVertical}
+            size="icon-xs"
+            contentClassName="w-50"
+          >
+            <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setRemoveOpen(true)}>
+              Remove
+            </DropdownMenuItem>
+          </RowMenu>
         </div>
-        <RowMenu name={origin.pattern} size="icon-xs" contentClassName="w-50">
-          <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setRemoveOpen(true)}>
-            Remove
-          </DropdownMenuItem>
-        </RowMenu>
+        {issuer && <IssuerLine origin={origin.pattern} issuer={issuer} />}
       </div>
       <OriginDialog
         projectId={projectId}
         current={origin}
+        issuer={issuer}
         open={editOpen}
         onOpenChange={setEditOpen}
         onChanged={onChanged}
@@ -187,6 +254,7 @@ function OriginRow({
       <RemoveOriginDialog
         projectId={projectId}
         origin={origin}
+        issuer={issuer}
         last={last}
         open={removeOpen}
         onOpenChange={setRemoveOpen}
@@ -198,12 +266,13 @@ function OriginRow({
 
 /**
  * Add a pattern to the project, or with `current` change that one. No
- * description under the title: the two choice cards say what each kind is
+ * description under the title: the two boxes say what each kind is
  * for.
  */
 function OriginDialog({
   projectId,
   current,
+  issuer,
   trigger,
   open,
   onOpenChange,
@@ -211,6 +280,7 @@ function OriginDialog({
 }: {
   projectId: string;
   current?: Origin;
+  issuer?: OriginIssuer;
   trigger?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -226,6 +296,7 @@ function OriginDialog({
       <OriginForm
         projectId={projectId}
         current={current}
+        issuer={issuer}
         onChanged={onChanged}
         onClose={() => onOpenChange(false)}
       />
@@ -234,18 +305,21 @@ function OriginDialog({
 }
 
 /**
- * The origin form: the kind as two choice cards, then the URL. With
+ * The origin form: the kind as two boxes, then the URL. With
  * `current` it edits that origin, otherwise it adds one. The kind decides
  * what the server accepts, so the field's placeholder and hint follow it.
  */
 function OriginForm({
   projectId,
   current,
+  issuer,
   onChanged,
   onClose,
 }: {
   projectId: string;
   current?: Origin;
+  /** What the origin being edited answers as an issuer now. */
+  issuer?: OriginIssuer;
   /** Called once the project's origins changed, to reload them. */
   onChanged: () => void;
   onClose: () => void;
@@ -292,22 +366,15 @@ function OriginForm({
             save.clearError();
           }}
         >
-          {KINDS.map((value) => {
-            const id = `${inputId}-${value}`;
-            return (
-              <FieldLabel key={value} htmlFor={id} className={SHEET_CHOICE_CARD}>
-                <Field orientation="horizontal" className="items-start">
-                  <RadioGroupItem value={value} id={id} />
-                  <FieldContent className="gap-1">
-                    <FieldTitle className="leading-none font-medium">
-                      {KIND_LABEL[value]}
-                    </FieldTitle>
-                    <FieldDescription className="leading-5">{KIND_SUMMARY[value]}</FieldDescription>
-                  </FieldContent>
-                </Field>
-              </FieldLabel>
-            );
-          })}
+          {KINDS.map((value) => (
+            <RadioBox
+              key={value}
+              value={value}
+              label={KIND_LABEL[value]}
+              description={KIND_SUMMARY[value]}
+              control="start"
+            />
+          ))}
         </RadioGroup>
         {/* A refusal makes the field invalid and takes the hint's place, and
           `aria-describedby` carries it: `Field` wires up no description of
@@ -337,6 +404,16 @@ function OriginForm({
             <FieldDescription id={hintId}>{KIND_HINT[kind]}</FieldDescription>
           )}
         </Field>
+        {issuer?.state === "on" && dirty && (
+          <IssuerLossAlert
+            issuer={issuer.issuer}
+            reason={
+              next.kind === "primary"
+                ? "the new URL has no live deployment until the next deploy."
+                : "a preview origin is not an issuer."
+            }
+          />
+        )}
       </div>
 
       <FormDialogFooter>
@@ -398,6 +475,7 @@ async function replaceOrigin(
 function RemoveOriginDialog({
   projectId,
   origin,
+  issuer,
   last,
   open,
   onOpenChange,
@@ -405,6 +483,7 @@ function RemoveOriginDialog({
 }: {
   projectId: string;
   origin: Origin;
+  issuer?: OriginIssuer;
   last: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -421,6 +500,15 @@ function RemoveOriginDialog({
           : origin.kind === "primary"
             ? `Sign-ins from this URL are rejected right away. Users on ${hostOf(origin.pattern)} can no longer log in.`
             : `Preview deploys can no longer register URLs under ${origin.pattern}. Live previews are untouched.`
+      }
+      notice={
+        issuer?.state === "on" && (
+          <IssuerLossAlert
+            className="mt-2"
+            issuer={issuer.issuer}
+            reason="a removed origin is not an issuer."
+          />
+        )
       }
       action="Remove origin"
       fallback="The origin could not be removed."
@@ -440,4 +528,45 @@ function hostOf(origin: string): string {
   } catch {
     return origin;
   }
+}
+
+/**
+ * A primary origin's issuer under its URL, with a copy that shows on hover and
+ * focus, and its metadata; or that nothing is deployed to the origin.
+ */
+function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }) {
+  if (issuer.state === "not_deployed") {
+    return <p className={DETAIL_VALUE_EMPTY}>No live deployment</p>;
+  }
+  return (
+    <dl className="flex min-w-0 flex-col gap-1 text-sm leading-5">
+      <dt className="font-medium text-muted-foreground">Issuer URL</dt>
+      {/* The copy glyph sits 2px inside its 16px button, so it lands 6px after the URL. */}
+      <dd className="group flex min-w-0 items-center gap-1">
+        {/* One line, as the design draws it, cut in the middle: the tail, the
+            project id, is what tells two projects' issuers apart. */}
+        <IdText id={issuer.issuer} title={issuer.issuer} className="text-foreground" />
+        <CopyButton
+          value={issuer.issuer}
+          label={`Copy ${issuer.issuer}`}
+          size="inline"
+          className={ROW_COPY}
+        />
+      </dd>
+      <dt className="sr-only">Metadata</dt>
+      <dd className="flex min-w-0">
+        <Button asChild variant="link" size="xs" className="h-6 max-w-full px-0!">
+          <a
+            href={issuer.metadata}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`OAuth metadata for ${origin}`}
+          >
+            <span className="truncate">OAuth metadata</span>
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
+      </dd>
+    </dl>
+  );
 }

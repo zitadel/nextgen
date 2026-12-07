@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -33,7 +33,7 @@ func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	builtAt := time.Now()
 	deploy := func() error {
 		return platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, builtAt,
-			helpers.ConsoleOrigin, false, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
+			helpers.ConsoleOrigin, platformbootstrap.OAuth{}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
 	}
 	served := func() []domain.OriginDeployment {
 		t.Helper()

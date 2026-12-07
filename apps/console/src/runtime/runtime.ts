@@ -58,6 +58,31 @@ export interface ConsoleRuntime {
    * first-created fallback, whose project is an ordinary one.
    */
   platform_project_id?: string;
+  /**
+   * Whether the server runs its OAuth authorization server (`oauth.enabled`,
+   * root ADR 081; ADR 0004 §3, amendment 2026-11-30). While it is off no
+   * issuer answers, whatever a release's OAuth settings say. Absent from a
+   * server that predates the field, which reads as off.
+   */
+  oauth_enabled?: boolean;
+  /**
+   * Present while the server lets the console send product analytics
+   * (`console.analytics.enabled`, Console ADR 0008), with what the header of
+   * every event needs. Absent when its operator turned that off and from a
+   * server that predates the field: both read as off.
+   */
+  analytics?: ConsoleAnalyticsRuntime;
+}
+
+/** The deployment, as analytics events name it: enums, never a host or a version. */
+export interface ConsoleAnalyticsRuntime {
+  /** `cloud`, `local` or `self_hosted`. */
+  server_kind: string;
+  /**
+   * Whether the deployment's traffic is customers': the cloud's production
+   * deployment or a released server.
+   */
+  environment: "production" | "development";
 }
 
 /** Why discovery produced no document — ADR 0004 §3's third state. */
@@ -152,6 +177,15 @@ export function getPlatformProjectId(): string | undefined {
 }
 
 /**
+ * Whether the server runs its OAuth authorization server. When it does not,
+ * no origin answers as an issuer, so the console shows no issuer URL and warns
+ * about none stopping.
+ */
+export function isOAuthServerEnabled(): boolean {
+  return getRuntime().oauth_enabled === true;
+}
+
+/**
  * The discovered publishable key, or `undefined` when the server does not
  * serve one (older servers, no project yet). The login widget's handoff
  * exchange requires it: without it every sign-in answers 401.
@@ -225,6 +259,8 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
     console_project_id: projectId,
     publishable_key: publishableKey,
     platform_project_id: platformProjectId,
+    oauth_enabled: oauthEnabled,
+    analytics,
   } = record;
 
   if (mode !== "standalone" && mode !== "platform") return undefined;
@@ -233,12 +269,34 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
   // The server marks only the project it signs the console in to; anything
   // else came from something that is not our server.
   if (platformProjectId !== undefined && platformProjectId !== projectId) return undefined;
+  // Our server always sends a boolean; absent is an older server, read as off.
+  if (oauthEnabled !== undefined && typeof oauthEnabled !== "boolean") return undefined;
 
   return {
     mode,
     console_project_id: projectId,
     publishable_key: publishableKey,
     ...(platformProjectId === undefined ? {} : { platform_project_id: platformProjectId }),
+    ...(oauthEnabled === undefined ? {} : { oauth_enabled: oauthEnabled }),
+    ...parseAnalytics(analytics),
+  };
+}
+
+/**
+ * Unlike the fields above, an `analytics` the console cannot read does not
+ * fail discovery: it reads as off. Nothing the console shows depends on it,
+ * so the worst a server of another version can do here is send no analytics.
+ */
+function parseAnalytics(value: unknown): Pick<ConsoleRuntime, "analytics"> {
+  if (typeof value !== "object" || value === null) return {};
+  const { server_kind: kind, environment } = value as Record<string, unknown>;
+  if (typeof kind !== "string" || kind === "") return {};
+  return {
+    analytics: {
+      server_kind: kind,
+      // Anything but a plain `production` stays out of customer data.
+      environment: environment === "production" ? "production" : "development",
+    },
   };
 }
 
