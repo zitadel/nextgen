@@ -65,7 +65,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
 - **Session card.** `<ZitadelSession {project} />` renders the signed-in user.
 - **Callbacks** are optional props; see Widget props and events.
 - For your own UI (navigation, account menus), read who is signed in with the
-  `zitadelSession()` store (it takes no arguments), and read it as `$session`. A
+  `useSession()` store (it takes no arguments), and read it as `$session`. A
   route guard or loader is not a component: there, await
   `sessionStore().settled()` in the browser. It reads in the browser only: on a
   server and during hydration it is `loading`, which is unknown, not signed out,
@@ -81,8 +81,8 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   stores a configuration for the first time. The README has the result fields
   and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
-  `zitadelUser()` store (it takes no arguments). It is the user view of the
-  session: it shares the read of `zitadelSession`, loads the same way and never
+  `useUser()` store (it takes no arguments). It is the user view of the
+  session: it shares the read of `useSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
 
 ## Widget props and events
@@ -140,7 +140,7 @@ here:
 
 The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`,
-`zitadelSession`, `sessionStore`, plus the `ZitadelConfig` /
+`useSession`, `sessionStore`, plus the `ZitadelConfig` /
 `ZitadelProject` and session types.
 
 ## Gotchas

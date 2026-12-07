@@ -26,7 +26,7 @@ import { teamStatusLabel } from "@/features/teams/status";
  * empty.
  */
 export const Route = createFileRoute("/_authed/teams/$teamId")({
-  staticData: { scope: "project", resource: "team" },
+  staticData: { view: "details", scope: "project", resource: "team" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);

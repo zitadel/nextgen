@@ -1,3 +1,5 @@
+# @zitadel/sdk-vue
+
 `@zitadel/sdk-vue` is the Vue 3 package for adding Zitadel sign-in to a client-side app (a Vite SPA, for example). It wraps the Zitadel web components in Vue components, so you place a login, logout or session card in a template and pass it props and event handlers the Vue way.
 
 ## Main components

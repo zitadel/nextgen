@@ -67,8 +67,10 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
  */
 function titleOf(root: ParentNode): string {
   return (
-    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -109,7 +111,7 @@ describe("ZitadelLogin", () => {
     const globalProject = configureZitadel(project);
     const { container } = render(() => <ZitadelLogin project={globalProject} purpose="login" />);
 
-    await waitFor(() => expect(titleOf(container)).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -307,7 +309,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+    await waitFor(() => expect(titleOf(container)).toBe("Sign in"));
   });
 });
 
