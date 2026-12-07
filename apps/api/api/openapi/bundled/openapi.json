@@ -27111,6 +27111,31 @@
           }
         ]
       },
+      "session-expired-event": {
+        "title": "SessionExpiredEvent",
+        "description": "An event of type session.expired, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "session.expired"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/empty-event-payload"
+              }
+            }
+          }
+        ]
+      },
       "team-payload": {
         "title": "TeamPayload",
         "type": "object",
@@ -27754,6 +27779,9 @@
             "$ref": "#/components/schemas/session-established-event"
           },
           {
+            "$ref": "#/components/schemas/session-expired-event"
+          },
+          {
             "$ref": "#/components/schemas/team-created-event"
           },
           {
@@ -27848,6 +27876,7 @@
             "schema.created": "#/components/schemas/schema-created-event",
             "session.deleted": "#/components/schemas/session-deleted-event",
             "session.established": "#/components/schemas/session-established-event",
+            "session.expired": "#/components/schemas/session-expired-event",
             "team.created": "#/components/schemas/team-created-event",
             "team.deactivated": "#/components/schemas/team-deactivated-event",
             "team.membership.updated": "#/components/schemas/team-membership-updated-event",
@@ -30464,6 +30493,31 @@
                   },
                   "data": {
                     "$ref": "#/components/schemas/session-established-payload"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "title": "session.expired",
+            "description": "A session expired and was reaped by the background sweeper. The actor\ntype is system.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/webhook-event-base"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "session.expired"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/empty-event-payload"
                   }
                 }
               }

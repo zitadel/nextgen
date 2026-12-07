@@ -2118,7 +2118,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       element.shadowRoot?.querySelector<ZlField>(`zl-field[name="${PASSWORD_FIELD}"]`)?.formValue;
 
     it.each([
-      ["flow.cookie_expired", 401, false, "test signup failure"],
+      ["flow.cookie_expired", 401, false, en["error.flow_restart_required"]!],
       ["flow.not_found", 404, false, "test signup failure"],
       ["internal", 500, true, en["error.signup_check_failed"]!],
       ["flow.rate_limited", 429, true, en["error.signup_rate_limited"]!],
