@@ -19,7 +19,7 @@
 //     project is authorized here and forwarded once to its cell.
 //   - NEXTGEN_CELL_HOP_SECRET signs the hop (HMAC-SHA256), shared by both sides.
 //   - NEXTGEN_CELL_BYPASS is the Vercel deployment-protection bypass a hop
-//     needs on a protected preview.
+//     needs on a protected preview (default VERCEL_AUTOMATION_BYPASS_SECRET).
 //   - NEXTGEN_CELL_BASE is the origin cells are reached at (default
 //     https://$VERCEL_URL, the same deployment).
 //   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
@@ -83,6 +83,11 @@ func Load() Config {
 			if c = strings.TrimSpace(c); c != "" {
 				loaded.Cells = append(loaded.Cells, c)
 			}
+		}
+		if loaded.Bypass == "" {
+			// Vercel sets this on every deployment of a project that has a
+			// "Protection Bypass for Automation" secret.
+			loaded.Bypass = strings.TrimSpace(os.Getenv("VERCEL_AUTOMATION_BYPASS_SECRET"))
 		}
 		if loaded.Base == "" {
 			if host := os.Getenv("VERCEL_URL"); host != "" {

@@ -43,7 +43,7 @@ func Wrap(next http.Handler) http.Handler {
 	switch {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
-		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self))
+		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if p, ok := strings.CutPrefix(r.URL.Path, prefix); ok && (p == "" || p[0] == '/') {
 				if p == "" {
@@ -59,7 +59,8 @@ func Wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	case cfg.IsControlPlane():
-		slog.Info("cell: serving as the control plane", slog.Any("cells", cfg.Cells))
+		slog.Info("cell: serving as the control plane", slog.Any("cells", cfg.Cells), slog.String("base", cfg.Base),
+			slog.Bool("bypass", cfg.Bypass != ""), slog.Bool("hop_secret", len(cfg.Secret) > 0))
 		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory()}
 	default:
 		return next
