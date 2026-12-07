@@ -3,8 +3,10 @@
 # stream; what Datadog refuses after the retry window lands in a small S3
 # bucket. No Lambda to patch, no agent.
 #
-# The Datadog API key is taken from the apply job's environment on first
-# create only (ignore_changes below), so plans without the key show no diff.
+# The Datadog API key never enters OpenTofu state, which the read-only plan
+# roles can read: this module makes an empty Secrets Manager secret, the
+# apply job writes {"api_key": ...} into it after `tofu apply`, and Firehose
+# reads it from there (refreshed every 10 minutes).
 
 terraform {
   required_providers {
@@ -48,9 +50,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "failed" {
   }
 }
 
+resource "aws_secretsmanager_secret" "datadog" {
+  name                    = "${var.name}/datadog-api-key"
+  description             = "{\"api_key\": \"<Datadog API key>\"}, written by the infra workflow's apply job."
+  recovery_window_in_days = 0
+  tags                    = var.tags
+}
+
 resource "aws_iam_role" "firehose" {
-  name = "${var.name}-firehose"
-  tags = var.tags
+  name                 = "${var.name}-firehose"
+  permissions_boundary = var.permissions_boundary
+  tags                 = var.tags
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -67,11 +77,18 @@ resource "aws_iam_role_policy" "firehose" {
   role = aws_iam_role.firehose.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["s3:AbortMultipartUpload", "s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:PutObject"]
-      Resource = [aws_s3_bucket.failed.arn, "${aws_s3_bucket.failed.arn}/*"]
-    }]
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:AbortMultipartUpload", "s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:PutObject"]
+        Resource = [aws_s3_bucket.failed.arn, "${aws_s3_bucket.failed.arn}/*"]
+      },
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = aws_secretsmanager_secret.datadog.arn
+      },
+    ]
   })
 }
 
@@ -83,12 +100,17 @@ resource "aws_kinesis_firehose_delivery_stream" "this" {
   http_endpoint_configuration {
     name               = "Datadog"
     url                = var.datadog_logs_url
-    access_key         = var.datadog_api_key
     role_arn           = aws_iam_role.firehose.arn
     buffering_size     = 2 # MiB, Datadog's recommendation
     buffering_interval = 60
     retry_duration     = 300
     s3_backup_mode     = "FailedDataOnly"
+
+    secrets_manager_configuration {
+      enabled    = true
+      secret_arn = aws_secretsmanager_secret.datadog.arn
+      role_arn   = aws_iam_role.firehose.arn
+    }
 
     s3_configuration {
       role_arn           = aws_iam_role.firehose.arn
@@ -110,17 +132,14 @@ resource "aws_kinesis_firehose_delivery_stream" "this" {
     }
   }
 
-  lifecycle {
-    ignore_changes = [http_endpoint_configuration[0].access_key]
-  }
-
   depends_on = [aws_iam_role_policy.firehose]
 }
 
 # CloudWatch Logs -> Firehose.
 resource "aws_iam_role" "subscription" {
-  name = "${var.name}-cwl"
-  tags = var.tags
+  name                 = "${var.name}-cwl"
+  permissions_boundary = var.permissions_boundary
+  tags                 = var.tags
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

@@ -10,7 +10,12 @@
 #   nextgen-org-tofu-plan   read-only, for pull requests and main
 #   nextgen-org-tofu-apply  only from the infra-org GitHub environment; may
 #                           change nothing but the trail, its bucket, log
-#                           group, Firehose stream and nextgen-org-* roles
+#                           group, Firehose stream, secret and nextgen-org-*
+#                           roles that carry the boundary below
+#
+# and the managed policy nextgen-org-boundary: every role the apply role
+# creates or changes must carry it as permissions boundary, so CI cannot
+# make a role (or itself) more powerful than this boundary allows.
 #
 # This is a script and not an OpenTofu root on purpose: the management account
 # should not get the AdministratorAccess apply role the member accounts have.
@@ -87,10 +92,40 @@ aws iam put-role-policy --role-name $NAME-tofu-plan --policy-name tofu-state --p
   }'
 )"
 
+# --- permissions boundary for the roles aws/org makes -------------------------------
+BOUNDARY=arn:aws:iam::$ACCT:policy/$NAME-boundary
+BOUNDARY_DOC=$(jq -n --arg a "$ACCT" --arg n "$NAME" '{
+  Version: "2012-10-17",
+  Statement: [
+    { Sid: "FailedLogsBucket", Effect: "Allow",
+      Action: ["s3:AbortMultipartUpload", "s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket",
+               "s3:ListBucketMultipartUploads", "s3:PutObject"],
+      Resource: ["arn:aws:s3:::\($n)-logs-failed-*", "arn:aws:s3:::\($n)-logs-failed-*/*"] },
+    { Sid: "Firehose", Effect: "Allow", Action: ["firehose:PutRecord", "firehose:PutRecordBatch"],
+      Resource: "arn:aws:firehose:*:\($a):deliverystream/\($n)-*" },
+    { Sid: "TrailLogGroup", Effect: "Allow", Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+      Resource: "arn:aws:logs:*:\($a):log-group:/aws/cloudtrail/\($n):*" },
+    { Sid: "DatadogKey", Effect: "Allow", Action: "secretsmanager:GetSecretValue",
+      Resource: "arn:aws:secretsmanager:*:\($a):secret:\($n)-*" }
+  ]
+}')
+if aws iam get-policy --policy-arn "$BOUNDARY" >/dev/null 2>&1; then
+  # Keep at most 5 versions: drop the oldest non-default one first.
+  old=$(aws iam list-policy-versions --policy-arn "$BOUNDARY" \
+    --query 'Versions[?!IsDefaultVersion].VersionId' --output text | awk '{print $NF}')
+  if [ "$(aws iam list-policy-versions --policy-arn "$BOUNDARY" --query 'length(Versions)')" -ge 5 ]; then
+    aws iam delete-policy-version --policy-arn "$BOUNDARY" --version-id "$old"
+  fi
+  aws iam create-policy-version --policy-arn "$BOUNDARY" --policy-document "$BOUNDARY_DOC" --set-as-default >/dev/null
+else
+  aws iam create-policy --policy-name $NAME-boundary --policy-document "$BOUNDARY_DOC" --tags $TAGS >/dev/null
+fi
+echo "boundary $NAME-boundary ok"
+
 # --- apply role: only what infra/aws/org manages ----------------------------------------
 role $NAME-tofu-apply "$(trust "[\"repo:$REPO:environment:infra-org\"]")"
 aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name org-root --policy-document "$(
-  jq -n --arg a "$ACCT" --arg n "$NAME" '{
+  jq -n --arg a "$ACCT" --arg n "$NAME" --arg boundary "$BOUNDARY" '{
     Version: "2012-10-17",
     Statement: [
       { Sid: "StateAndTrailBuckets", Effect: "Allow", Action: "s3:*",
@@ -110,10 +145,22 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name org-root --po
         Resource: ["arn:aws:logs:*:\($a):log-group:/aws/cloudtrail/\($n)", "arn:aws:logs:*:\($a):log-group:/aws/cloudtrail/\($n):*"] },
       { Sid: "Firehose", Effect: "Allow", Action: "firehose:*",
         Resource: "arn:aws:firehose:*:\($a):deliverystream/\($n)-*" },
+      { Sid: "DatadogKeySecret", Effect: "Allow", Action: "secretsmanager:*",
+        Resource: "arn:aws:secretsmanager:*:\($a):secret:\($n)-*" },
+      { Sid: "RolesOnlyWithBoundary", Effect: "Allow",
+        Action: ["iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy"],
+        Resource: "arn:aws:iam::\($a):role/\($n)-*",
+        Condition: { StringEquals: { "iam:PermissionsBoundary": $boundary } } },
       { Sid: "Roles", Effect: "Allow",
-        Action: ["iam:CreateRole", "iam:DeleteRole", "iam:TagRole", "iam:UntagRole", "iam:UpdateRole",
-                 "iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:PassRole"],
-        Resource: "arn:aws:iam::\($a):role/\($n)-*" }
+        Action: ["iam:DeleteRole", "iam:TagRole", "iam:UntagRole", "iam:UpdateRole",
+                 "iam:UpdateAssumeRolePolicy", "iam:PassRole"],
+        Resource: "arn:aws:iam::\($a):role/\($n)-*" },
+      { Sid: "NeverTheCIRoles", Effect: "Deny", Action: "iam:*",
+        Resource: "arn:aws:iam::\($a):role/\($n)-tofu-*" },
+      { Sid: "NeverTheBoundary", Effect: "Deny",
+        Action: ["iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion",
+                 "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:AttachRolePolicy"],
+        Resource: "*" }
     ]
   }'
 )"

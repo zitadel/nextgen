@@ -52,7 +52,6 @@ module "env" {
   cell_instance_count = 2
   cp_database         = var.cp_database
   allowed_cidrs       = var.vercel_egress_cidrs
-  datadog_api_key     = var.datadog_api_key
 }
 
 variable "account_id" {
@@ -63,13 +62,6 @@ variable "account_id" {
 variable "cp_database" {
   type    = string
   default = "zitadel"
-}
-
-variable "datadog_api_key" {
-  description = "DD_API_KEY of this environment; the log forwarders read it only when created."
-  type        = string
-  sensitive   = true
-  default     = ""
 }
 
 variable "vercel_egress_cidrs" {
@@ -87,4 +79,9 @@ output "endpoints" {
 
 output "cluster_ids" {
   value = module.env.cluster_ids
+}
+
+output "datadog_secret_arns" {
+  description = "The apply job writes the Datadog API key into these."
+  value       = module.env.datadog_secret_arns
 }

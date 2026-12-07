@@ -139,7 +139,8 @@ jobs:
             echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           elif [ -z "$DD_API_KEY" ]; then
-            # The log forwarders take the key only when they are created.
+            # The AWS roots' log forwarders read it from Secrets Manager; the
+            # step below writes it there after apply.
             echo "::error::${{ matrix.environment }} has no DD_API_KEY secret; set it before applying ${{ matrix.root }}."
             exit 1
           else
@@ -164,7 +165,6 @@ jobs:
           TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
           TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
-          TF_VAR_datadog_api_key: ${{ secrets.DD_API_KEY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
           DD_HOST: ${{ vars.DD_HOST }}
@@ -176,3 +176,23 @@ jobs:
             | sed -E 's/\[id=[^]]*\]//' || true
           rm -f apply.log
           exit "$rc"
+      # The Datadog API key goes into the log forwarders' Secrets Manager
+      # secrets here, never into OpenTofu state (the plan roles can read
+      # state). The version token is derived from the value, so a run with an
+      # unchanged key changes nothing.
+      - name: write the Datadog key for the log forwarders
+        if: steps.ready.outputs.ok == 'true' && startsWith(matrix.root, 'aws/')
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+        run: |
+          umask 077
+          body="$RUNNER_TEMP/dd-api-key.json"
+          jq -n --arg k "$DD_API_KEY" '{api_key: $k}' >"$body"
+          token=$(sha256sum "$body" | cut -c1-64)
+          tofu -chdir="infra/${{ matrix.root }}" output -json datadog_secret_arns | jq -r '.[]' |
+            while read -r arn; do
+              aws secretsmanager put-secret-value --region "$(cut -d: -f4 <<<"$arn")" --secret-id "$arn" \
+                --client-request-token "$token" --secret-string "file://$body" >/dev/null
+            done
+          rm -f "$body"
+          echo "Datadog key is in place for the log forwarders."

@@ -42,10 +42,3 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
-
-variable "datadog_api_key" {
-  description = "For the log forwarders; read only when a stream is created."
-  type        = string
-  sensitive   = true
-  default     = ""
-}

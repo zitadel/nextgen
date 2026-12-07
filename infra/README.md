@@ -48,7 +48,9 @@ What each environment holds today:
 
 Logs: every cluster exports its Postgres log to CloudWatch Logs (30 days),
 and a subscription filter per log group sends it through Firehose to Datadog
-EU, tagged `env:<environment>`. The organization trail (management events of every
+EU, tagged `env:<environment>`. Firehose reads the Datadog API key from a
+Secrets Manager secret that the apply job fills after `tofu apply`; the key
+is never in OpenTofu state, which the plan roles can read. The organization trail (management events of every
 account and region) goes to S3 for a year and the same way to Datadog.
 
 Regional resilience is added later by raising `cp_instance_count` and
@@ -95,9 +97,11 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
    deployments from `main` only, before any secret goes into it.
 2. As an admin of the management account, run
    [`org/bootstrap.sh`](aws/org/bootstrap.sh) in AWS CloudShell. It makes the
-   state bucket and a plan and an apply role. The apply role is not
-   `AdministratorAccess`: it can change only the trail, its buckets, its log
-   group, its Firehose stream and `nextgen-org-*` roles.
+   state bucket, a plan and an apply role, and the permissions boundary
+   `nextgen-org-boundary`. The apply role is not `AdministratorAccess`: it
+   can change only the trail, its buckets, log group, Firehose stream and
+   secret, and only `nextgen-org-*` roles that carry the boundary. It can
+   never touch the CI roles or the boundary itself.
 3. Put the values it prints into the secrets above, then rerun `infra` on
    `main` and approve `aws/org`.
 

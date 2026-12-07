@@ -39,13 +39,6 @@ variable "account_id" {
   type        = string
 }
 
-variable "datadog_api_key" {
-  description = "DD_API_KEY; the log forwarder reads it only when created."
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 # Declared so every AWS root takes the same TF_ variables in CI.
 variable "vercel_egress_cidrs" {
   type    = list(string)
@@ -54,11 +47,14 @@ variable "vercel_egress_cidrs" {
 
 data "aws_organizations_organization" "this" {}
 
+# boundary is made by bootstrap.sh. The apply role may only create or change
+# roles that carry it, so no role made here can hold more than it allows.
 locals {
   name      = "nextgen-org"
   trail     = "${local.name}-trail"
   trail_arn = "arn:aws:cloudtrail:eu-central-1:${var.account_id}:trail/${local.trail}"
   tags      = { "nextgen:environment" = "org" }
+  boundary  = "arn:aws:iam::${var.account_id}:policy/${local.name}-boundary"
 }
 
 # --- S3: the durable copy ------------------------------------------------------
@@ -143,8 +139,9 @@ resource "aws_cloudwatch_log_group" "trail" {
 }
 
 resource "aws_iam_role" "trail_to_logs" {
-  name = "${local.name}-cloudtrail-logs"
-  tags = local.tags
+  name                 = "${local.name}-cloudtrail-logs"
+  permissions_boundary = local.boundary
+  tags                 = local.tags
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -186,14 +183,19 @@ resource "aws_cloudtrail" "org" {
 }
 
 module "logs" {
-  source          = "../modules/log-forwarder"
-  name            = "${local.name}-logs"
-  log_group_names = [aws_cloudwatch_log_group.trail.name]
-  datadog_api_key = var.datadog_api_key
-  datadog_tags    = { env = "org" }
-  tags            = local.tags
+  source               = "../modules/log-forwarder"
+  name                 = "${local.name}-logs"
+  log_group_names      = [aws_cloudwatch_log_group.trail.name]
+  datadog_tags         = { env = "org" }
+  permissions_boundary = local.boundary
+  tags                 = local.tags
 }
 
 output "trail_bucket" {
   value = aws_s3_bucket.trail.bucket
+}
+
+output "datadog_secret_arns" {
+  description = "The apply job writes the Datadog API key into these."
+  value       = [module.logs.datadog_secret_arn]
 }

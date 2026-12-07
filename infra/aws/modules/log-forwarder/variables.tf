@@ -8,11 +8,10 @@ variable "log_group_names" {
   type        = list(string)
 }
 
-variable "datadog_api_key" {
-  description = "Datadog API key; used when the stream is created, ignored afterwards."
+variable "permissions_boundary" {
+  description = "Policy ARN set as permissions boundary on the module's roles (the management account requires one)."
   type        = string
-  sensitive   = true
-  default     = ""
+  default     = null
 }
 
 variable "datadog_logs_url" {
