@@ -118,7 +118,9 @@ the job is gone.
 
 Reap sessions with `expires_at` in the past; emit Path B `session.expired`
 (system actor); hard-delete after emit (unless a later PR changes that).
-Bounded batch per Perform. Read-time expiry stays.
+`session.gc.batch_size` bounds each delete txn; one Perform may page until a
+short batch or ctx cancel (ADR 065: N deletes belong in the handler). Read-time
+expiry stays.
 
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
