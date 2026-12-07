@@ -40,7 +40,9 @@ var cpOnly = map[string]bool{
 	"personal_access_tokens": true, "oauth_settings": true,
 }
 
-var client = &http.Client{Timeout: 25 * time.Second}
+// The hop only reaches this deployment's own origin (NEXTGEN_CELL_BASE or
+// VERCEL_URL), which the operator configures; no request picks it.
+var client = &http.Client{Timeout: 25 * time.Second} //egress:allow operator-configured cell origin, not user-injectable
 
 // Wrap puts the cell behaviour in front of a server's handler: a cell strips
 // its prefix, a control plane forwards what belongs to a cell. Anything else
