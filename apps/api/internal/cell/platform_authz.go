@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -128,6 +129,11 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 		answer = pr.primary
 	}
 	a, err := answer(ctx, q)
+	if err != nil && !src.Primary {
+		// The copy could not say (it is restarting, say): the primary can.
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
+		return pr.primary(ctx, q)
+	}
 	if err != nil || !confirm || src.Primary || ok(a) {
 		return a, err
 	}
@@ -138,8 +144,11 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 	confirmed, err := pr.primary(ctx, q)
 	if err != nil {
-		// The primary could not say: the copy's denial stands.
-		return a, nil
+		// The primary could not say: neither can we. A denial that may be
+		// the copy's lag answers 503, which clients retry, not 403.
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		slog.WarnContext(ctx, "cell: a denial the copy gave could not be confirmed on the primary", slog.Any("err", err))
+		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
 	if !ok(confirmed) {
 		pr.platform.ConfirmedNegative(key)

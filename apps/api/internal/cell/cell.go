@@ -49,6 +49,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -92,6 +93,34 @@ type Config struct {
 	PlatformLocal      bool
 	PlatformDSN        string
 	PlatformPrimaryDSN string
+	// PlatformFailClosedAfter is how far behind the copy may be, with the
+	// primary unreachable, before a request a platform credential
+	// authenticates fails closed (503): NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER,
+	// a Go duration, DefaultPlatformFailClosedAfter when unset. A global
+	// database's switchover leaves the copies it does not involve without new
+	// data for a minute or more.
+	PlatformFailClosedAfter time.Duration
+}
+
+// DefaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
+// the 47 to 93 s a planned Aurora Global Database switchover left the other
+// copies stale in our test.
+const DefaultPlatformFailClosedAfter = 120 * time.Second
+
+// platformFailClosedAfter reads NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER: a
+// positive Go duration, else the default.
+func platformFailClosedAfter(v string) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return DefaultPlatformFailClosedAfter
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		slog.Error("cell: NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER is not a positive duration; using the default",
+			slog.String("value", v), slog.Duration("default", DefaultPlatformFailClosedAfter))
+		return DefaultPlatformFailClosedAfter
+	}
+	return d
 }
 
 // CellBase is where a request for the cell (or ControlPlanePath) goes.
@@ -131,6 +160,8 @@ func Load() Config {
 			PlatformLocal:      isOn(os.Getenv("NEXTGEN_CELL_PLATFORM_LOCAL")),
 			PlatformDSN:        strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 			PlatformPrimaryDSN: strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
+
+			PlatformFailClosedAfter: platformFailClosedAfter(os.Getenv("NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER")),
 		}
 		for entry := range strings.SplitSeq(os.Getenv("NEXTGEN_CELL_BASES"), ",") {
 			id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")

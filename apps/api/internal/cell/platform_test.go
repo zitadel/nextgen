@@ -53,18 +53,23 @@ func TestPlatformLagComesFromTheDatabaseBeat(t *testing.T) {
 
 	old := &primaryProbe{probedAt: now.Add(-time.Minute), heartbeatRead: heartbeatRead{at: now}}
 	st = platformState{}
-	st.fold(heartbeatRead{dbBeat: true, ageMs: 50000}, old)
+	st.fold(heartbeatRead{dbBeat: true, ageMs: 130_000}, old)
 	assert.False(t, st.primaryOK, "a primary probe from before a freeze says nothing")
 	assert.True(t, platformAt(st).Source(context.Background()).FailClosed)
 
 	st = platformState{}
 	st.fold(heartbeatRead{err: assert.AnError}, up)
-	assert.True(t, platformAt(st).Source(context.Background()).Primary)
+	assert.Equal(t, int64(-1), st.staleMs, "an unreachable copy has no lag to tell")
+	src = platformAt(st).Source(context.Background())
+	assert.True(t, src.Primary, "an unreachable copy sends reads to the primary at once")
+	assert.False(t, src.CopyOK)
 }
 
 // TestPlatformSourceFollowsTheFuse: the copy while it keeps up, the primary
 // while the copy is behind or down, and closed only when neither can be
-// trusted.
+// trusted. A copy a switchover left without new data for 93 s (the third
+// region in an Aurora Global Database drill) is still used while the primary
+// moves; one past the bound is not.
 func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 	ctx := context.Background()
 	cases := map[string]struct {
@@ -73,10 +78,11 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 	}{
 		"copy keeps up":             {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
 		"copy behind":               {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
-		"copy down":                 {st: platformState{primaryOK: true, staleMs: 1 << 40}, primary: true},
+		"copy down":                 {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
 		"primary down, copy recent": {st: platformState{replicaOK: true, staleMs: 10_000}},
-		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 50_000}, failClosed: true},
-		"both down":                 {st: platformState{staleMs: 1 << 40}, failClosed: true},
+		"primary moving, copy 93 s": {st: platformState{replicaOK: true, staleMs: 93_000}},
+		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 121_000}, failClosed: true},
+		"both down":                 {st: platformState{staleMs: -1}, failClosed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -85,6 +91,20 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 			assert.Equal(t, c.failClosed, src.FailClosed, "fail closed")
 		})
 	}
+}
+
+// TestPlatformFailClosedAfterIsConfigurable: the bound comes from
+// NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER, and a value that is no positive
+// duration keeps the default.
+func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
+	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter(""))
+	assert.Equal(t, 3*time.Minute, platformFailClosedAfter(" 3m "))
+	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
+	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
+
+	st := platformState{replicaOK: true, staleMs: 61_000}
+	assert.True(t, st.source(time.Minute).FailClosed)
+	assert.False(t, st.source(2*time.Minute).FailClosed)
 }
 
 // TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused
@@ -145,6 +165,34 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, primaryCalls, "a platform operator's no is not confirmed")
 	assert.Equal(t, 4, readerCalls)
+
+	// A denial the primary cannot confirm (its writer moving) is no denial:
+	// 503, which clients retry, not 403.
+	failing := &PlatformRemote{
+		platform: platformAt(platformState{replicaOK: true, primaryOK: true}),
+		reader:   func(context.Context, CheckQuestion) (CheckAnswer, error) { return CheckAnswer{}, nil },
+		primary: func(context.Context, CheckQuestion) (CheckAnswer, error) {
+			return CheckAnswer{}, assert.AnError
+		},
+	}
+	params.PrincipalID = "usr_3"
+	_, _, err = failing.CheckAuthz(ctx, params)
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+
+	// A copy that cannot be read is skipped for the primary.
+	var asked int
+	restarting := &PlatformRemote{
+		platform: platformAt(platformState{replicaOK: true, primaryOK: true}),
+		reader:   func(context.Context, CheckQuestion) (CheckAnswer, error) { return CheckAnswer{}, assert.AnError },
+		primary: func(context.Context, CheckQuestion) (CheckAnswer, error) {
+			asked++
+			return CheckAnswer{Allowed: true}, nil
+		},
+	}
+	allowed, err = restarting.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	require.NoError(t, err)
+	assert.True(t, allowed)
+	assert.Equal(t, 1, asked)
 
 	pr.platform = platformAt(platformState{staleMs: 1 << 40})
 	_, _, err = pr.CheckAuthz(ctx, params)

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -103,6 +104,11 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 // check runs verify on the reader, then once on the primary when the reader
 // refused the credential and the primary may be asked (cell.Platform's
 // negative cache and rate). A refusal the primary repeats is remembered.
+//
+// Only an answer refuses. A copy that could not be read is read on the
+// primary instead; a refusal the primary could not confirm (it failed, the
+// writer moving in a switchover) answers 503, which clients retry, never 401:
+// a false 401 signs the console out.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(CellPlatformSide) (T, error)) (T, error) {
 	src := cp.platform.Source(ctx)
 	span := serverSpanOf(ctx)
@@ -111,28 +117,38 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 	if src.FailClosed {
 		return zero, cell.ErrPlatformUnavailable()
 	}
-	side := cp.reader
 	if src.Primary {
-		side = cp.primary
+		return verify(cp.primary)
 	}
-	got, err := verify(side)
-	if err == nil || !isRejectedToken(err) || src.Primary {
-		return got, err
+	got, err := verify(cp.reader)
+	if err == nil {
+		return got, nil
+	}
+	if !isRejectedToken(err) {
+		// The copy could not say (it is restarting, say): the primary can.
+		span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
+		return verify(cp.primary)
 	}
 	key := "credential:" + credentialKey(credential)
 	if !cp.platform.ConfirmAllowed(key) {
+		// Confirmed a moment ago, or past the instance's rate of second
+		// looks (a flood of made-up credentials): the copy's refusal stands.
 		return got, err
 	}
 	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
 	confirmed, cerr := verify(cp.primary)
-	if cerr != nil && isRejectedToken(cerr) {
+	switch {
+	case cerr == nil:
+		return confirmed, nil
+	case isRejectedToken(cerr):
 		cp.platform.ConfirmedNegative(key)
+		return confirmed, cerr
+	default:
+		// The primary could not say: neither can we.
+		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
+		slog.WarnContext(ctx, "cell: a platform credential the copy refused could not be confirmed on the primary", slog.Any("err", cerr))
+		return zero, cell.ErrPlatformUnavailable()
 	}
-	if cerr != nil && !isRejectedToken(cerr) {
-		// The primary could not say: the copy's refusal stands.
-		return got, err
-	}
-	return confirmed, cerr
 }
 
 // negativeKeySecret keys the negative cache's entries: an entry names a

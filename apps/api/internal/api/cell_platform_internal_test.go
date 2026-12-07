@@ -27,8 +27,8 @@ func (f *fakePlatformData) EpochAt(context.Context) time.Time          { return 
 
 // A credential the copy refuses is looked at once more on the primary; the
 // primary's answer wins, its refusal is remembered, and a primary that cannot
-// answer leaves the copy's refusal standing. Past the fail-closed line no
-// side is asked.
+// answer makes it 503, never 401. A copy that cannot be read is skipped.
+// Past the fail-closed line no side is asked.
 func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	ctx := context.Background()
 	pf := &fakePlatformData{neg: map[string]bool{}}
@@ -59,8 +59,15 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	assert.Equal(t, []string{"replica", "primary", "replica"}, asked)
 
 	asked = nil
-	_, err = cellPlatformCheck(ctx, cp, "down", verify(domain.ErrInvalidToken(), errors.New("primary unreachable")))
-	assert.True(t, errors.Is(err, domain.ErrInvalidToken()), "the copy's refusal stands")
+	_, err = cellPlatformCheck(ctx, cp, "moving", verify(domain.ErrInvalidToken(), errors.New("primary unreachable")))
+	assert.False(t, isRejectedToken(err), "a refusal the primary could not confirm is no refusal (a false 401 signs the console out)")
+	assert.True(t, errors.Is(err, domain.ErrUnavailable()), "it answers 503, which clients retry")
+
+	asked = nil
+	got, err = cellPlatformCheck(ctx, cp, "restarting", verify(domain.ErrUnavailable(), nil))
+	assert.NoError(t, err, "a copy that cannot be read is read on the primary")
+	assert.Equal(t, "primary", got)
+	assert.Equal(t, []string{"replica", "primary"}, asked)
 
 	pf.src = cell.PlatformSource{FailClosed: true}
 	asked = nil

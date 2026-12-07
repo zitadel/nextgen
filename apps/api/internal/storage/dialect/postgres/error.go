@@ -25,6 +25,11 @@ func wrapError(err error) error {
 		return database.NewMultipleRowsFoundError(err)
 	}
 
+	// The writer moving (a failover, a switchover) or a connection lost:
+	// the caller may retry, and a client is told 503, not 500.
+	if isWriterChange(err) {
+		return database.NewUnavailableError(err)
+	}
 	if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		return wrapPgError(pgxErr)
 	}

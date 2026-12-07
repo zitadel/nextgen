@@ -41,10 +41,16 @@ import (
 //     nor clock skew between servers fakes one. Where the app writes the
 //     heartbeat (it stops while the control plane is idle), the lag is the
 //     primary's row minus the copy's, the primary read in the background.
-//     More than staleSwitch behind, the reader uses the
-//     primary. With the primary unreachable and the copy more than
-//     staleFailClosed old, requests a platform credential authenticates fail
-//     closed (503); everything else, customer sign-ins included, goes on.
+//     More than staleSwitch behind, or unreachable, the reader uses the
+//     primary. With the primary unreachable too, or the copy more than
+//     PlatformFailClosedAfter old, requests a platform credential
+//     authenticates fail closed (503, retried by clients); everything else,
+//     customer sign-ins included, goes on.
+//
+// A refusal is only ever an answer: a database that could not be read (the
+// writer moving in a switchover, a copy restarting) makes a platform
+// credential or Check answer 503, never 401 or 403, which would sign the
+// console out.
 //
 // The control plane's own writes stay where they are: a platform write that
 // enters a cell is relayed to the control plane, as before.
@@ -59,9 +65,8 @@ const (
 	primaryProbeTimeout = 5 * time.Second
 	// primaryFresh is how long a primary probe counts: an instance frozen
 	// longer knows nothing about the primary until the next one.
-	primaryFresh    = 10 * time.Second
-	staleSwitch     = 5 * time.Second
-	staleFailClosed = 45 * time.Second
+	primaryFresh = 10 * time.Second
+	staleSwitch  = 5 * time.Second
 	// platformConnLifetime is how long a connection to either database
 	// lives: a new one resolves the endpoint's name again, so a writer that
 	// moved region (a global database switchover) is found within it.
@@ -178,7 +183,8 @@ type platformState struct {
 	primaryOK bool
 	// staleMs is how far the copy is behind: the copy's own heartbeat age
 	// where the database writes it, else the primary's row minus the copy's;
-	// -1 when that cannot be told (app heartbeat, primary not known).
+	// -1 when that cannot be told (copy unreachable, app heartbeat with the
+	// primary not known).
 	staleMs int64
 	// dbBeat says the database writes the heartbeat (pg_cron).
 	dbBeat bool
@@ -310,7 +316,11 @@ type PlatformSource struct {
 	// reached: a request a platform credential authenticates is refused
 	// (503) rather than answered from data that old.
 	FailClosed bool
-	// StaleMs is how far the copy is behind, as the last probe measured.
+	// CopyOK says the copy answered the last probe; PrimaryOK the same of
+	// the primary's last probe (in the background, within primaryFresh).
+	CopyOK, PrimaryOK bool
+	// StaleMs is how far the copy is behind, as the last probe measured; -1
+	// when unknown (the copy unreachable included).
 	StaleMs int64
 }
 
@@ -327,14 +337,28 @@ func (s PlatformSource) Name() string {
 // again before answering.
 func (p *Platform) Source(ctx context.Context) PlatformSource {
 	st := p.current(ctx)
-	src := PlatformSource{StaleMs: st.staleMs}
-	// An unknown lag (-1) is not a lag: without a database heartbeat and
-	// with the primary unknown, the copy is used and nothing fails closed.
-	if st.primaryOK && (!st.replicaOK || st.staleMs > staleSwitch.Milliseconds()) {
-		src.Primary = true
+	return st.source(p.cfg.PlatformFailClosedAfter)
+}
+
+// source decides where to read from a probed state. An unreachable copy
+// is not a stale one: the reader goes to the primary at once, and fails
+// closed only when the primary is unreachable too. A copy that answers but
+// is behind is used up to failClosedAfter while the primary is unreachable.
+// An unknown lag (-1) is not a lag: without a database heartbeat and with
+// the primary unknown, the copy is used and nothing fails closed.
+func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
+	if failClosedAfter <= 0 {
+		failClosedAfter = DefaultPlatformFailClosedAfter
 	}
-	if !st.primaryOK && (!st.replicaOK || st.staleMs > staleFailClosed.Milliseconds()) {
-		src.FailClosed = true
+	src := PlatformSource{StaleMs: st.staleMs, CopyOK: st.replicaOK, PrimaryOK: st.primaryOK}
+	switch {
+	case !st.replicaOK:
+		src.Primary = st.primaryOK
+		src.FailClosed = !st.primaryOK
+	case st.primaryOK:
+		src.Primary = st.staleMs > staleSwitch.Milliseconds()
+	default:
+		src.FailClosed = st.staleMs > failClosedAfter.Milliseconds()
 	}
 	return src
 }
@@ -347,6 +371,11 @@ const (
 	AttrPlatformStalenessMs = "zitadel.platform.staleness_ms"
 	AttrPlatformFailClosed  = "zitadel.platform.fail_closed"
 	AttrPlatformConfirmed   = "zitadel.platform.confirmed"
+	AttrPlatformCopyOK      = "zitadel.platform.copy_ok"
+	AttrPlatformPrimaryOK   = "zitadel.platform.primary_ok"
+	// AttrPlatformUnconfirmed marks a refusal the primary could not confirm,
+	// answered 503 instead.
+	AttrPlatformUnconfirmed = "zitadel.platform.unconfirmed"
 )
 
 // RequestSpan is the span a request's attributes go on: its server span
@@ -360,6 +389,8 @@ func (src PlatformSource) Annotate(span trace.Span) {
 		attribute.String(AttrPlatformSource, src.Name()),
 		attribute.Int64(AttrPlatformStalenessMs, src.StaleMs),
 		attribute.Bool(AttrPlatformFailClosed, src.FailClosed),
+		attribute.Bool(AttrPlatformCopyOK, src.CopyOK),
+		attribute.Bool(AttrPlatformPrimaryOK, src.PrimaryOK),
 	)
 }
 
@@ -494,7 +525,7 @@ func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 	st.primaryOK = primaryKnown && primary.err == nil
 	switch {
 	case !st.replicaOK:
-		st.staleMs = staleFailClosed.Milliseconds() + 1
+		st.staleMs = -1
 	case replica.dbBeat:
 		// The database beats every second: the copy's age of its row is
 		// its lag (plus up to a second), by its own clock.

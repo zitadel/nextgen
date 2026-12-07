@@ -446,7 +446,7 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 			// The error can carry what the caller sent; the span keeps it.
 			trace.SpanFromContext(r.Context()).RecordError(err)
 			slog.InfoContext(r.Context(), "cell: create without a person")
-			writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
+			writeSessionError(w, err)
 			return
 		}
 		ctx = WithCreator(ctx, userID)
@@ -494,13 +494,17 @@ func cellProjectOf(rest string, q url.Values) (string, bool) {
 // project: its stub carries the owning team, so the platform's own authz
 // decides. A state-changing request must come from the page's own origin
 // (the CSRF token stays in the control plane, which never reads it here).
-func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
+//
+// A sub-request the control plane could not answer (a server error, its
+// database moving during a switchover) is an error, not a "no": the caller
+// answers 503, which a client retries, and never a refusal.
+func (c *controlPlane) authorized(r *http.Request, projectID string) (bool, error) {
 	if !safeOrigin(r) {
-		return false
+		return false, nil
 	}
 	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+url.PathEscape(projectID), nil)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	sub.Host = r.Host
 	for _, h := range []string{"Cookie", "Authorization", "User-Agent", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto"} {
@@ -510,7 +514,45 @@ func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
 	}
 	rec := httptest.NewRecorder()
 	c.serveSub(rec, sub)
-	return rec.Code == http.StatusOK
+	if subFailed(rec.Code) {
+		return false, subStatusError{what: "projects/" + projectID, code: rec.Code}
+	}
+	return rec.Code == http.StatusOK, nil
+}
+
+// subStatusError is a sub-request that answered other than OK: a refusal
+// (401, 403, 404) or a failure (subFailed).
+type subStatusError struct {
+	what string
+	code int
+}
+
+func (e subStatusError) Error() string {
+	return fmt.Sprintf("%s answered %d", e.what, e.code)
+}
+
+// subFailed says a sub-request's status means the control plane could not
+// tell, not that it refused: a server error or a rate limit.
+func subFailed(code int) bool {
+	return code >= 500 || code == http.StatusTooManyRequests
+}
+
+// writeSessionError answers a request whose session's person could not be
+// named: 401 when the session was refused, 503 (retried by clients, keeping
+// the console's cookies) when the control plane could not tell. A false 401
+// signs the console out.
+func writeSessionError(w http.ResponseWriter, err error) {
+	if e, ok := errors.AsType[subStatusError](err); ok && subFailed(e.code) {
+		writeUnavailable(w, "cell.session_unavailable", "the session could not be checked right now; try again shortly")
+		return
+	}
+	writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
+}
+
+// writeUnavailable answers 503 with a short Retry-After.
+func writeUnavailable(w http.ResponseWriter, code, message string) {
+	w.Header().Set("Retry-After", "1")
+	writeError(w, http.StatusServiceUnavailable, code, message)
 }
 
 // sessionPerson is the person the request's session cookie signs in, as the
@@ -529,7 +571,7 @@ func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
 	rec := httptest.NewRecorder()
 	c.serveSub(rec, sub)
 	if rec.Code != http.StatusOK {
-		return "", fmt.Errorf("the session does not sign a person in (users/me answered %d)", rec.Code)
+		return "", subStatusError{what: "users/me", code: rec.Code}
 	}
 	var me struct {
 		ID string `json:"id"`
@@ -925,14 +967,20 @@ func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID 
 	// The same check a hop makes: the person may read the project here. The
 	// ticket carries no more than who they are; each request the cell gets
 	// with it asks the control plane's Check (cached briefly) what they may.
-	if !c.authorized(r, projectID) {
+	ok, err := c.authorized(r, projectID)
+	if err != nil {
+		span.RecordError(err)
+		writeUnavailable(w, "cell.ticket_unavailable", "the session could not be checked right now; try again shortly")
+		return
+	}
+	if !ok {
 		writeError(w, http.StatusForbidden, "cell.ticket_denied", "the session may not read this project")
 		return
 	}
 	userID, err := c.sessionPerson(r)
 	if err != nil {
 		span.RecordError(err)
-		writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
+		writeSessionError(w, err)
 		return
 	}
 	// A console session is a session of the platform project: its person is

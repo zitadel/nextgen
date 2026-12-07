@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -14,6 +15,9 @@ import (
 type Pool struct {
 	pool       *pgxpool.Pool
 	isMigrated bool
+	// writerChange drops the pool's connections after a writer-change error
+	// (writer_change.go).
+	writerChange *writerChangeReset
 	// stopMetrics stops reporting the pool's connections.
 	stopMetrics func() error
 	statements
@@ -28,16 +32,41 @@ func newPool(pool *pgxpool.Pool) *Pool {
 			Max:  int(stat.MaxConns()),
 		}
 	})
-	return &Pool{
-		pool:        pool,
-		stopMetrics: stopMetrics,
-		statements:  newStatements(pool),
+	p := &Pool{
+		pool:         pool,
+		stopMetrics:  stopMetrics,
+		writerChange: &writerChangeReset{pool: pool},
 	}
+	p.statements = newStatements(p.client())
+	return p
+}
+
+// client is the pool as statements run on it: a statement the database's
+// writer moving refused runs once more on a fresh connection.
+func (p *Pool) client() queryExecutor {
+	return writerChangeExecutor{pool: p.pool, reset: p.writerChange.reset}
 }
 
 // Transaction implements [database.Pool].
+// A transaction the database's writer moving broke before it committed runs
+// once more, on a fresh connection (writer_change.go); fn is replayable, as
+// every transaction callback must be.
 func (p *Pool) Transaction(ctx context.Context, fn func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) error {
-	return executeTransaction(ctx, p.pool, fn)
+	var committing bool
+	err := executeTransaction(ctx, p.pool, &committing, fn)
+	if err != nil && transactionAgain(ctx, err, committing) {
+		p.writerChange.reset()
+		t := time.NewTimer(writerChangeRetryDelay)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
+			return err
+		case <-t.C:
+		}
+		committing = false
+		return executeTransaction(ctx, p.pool, &committing, fn)
+	}
+	return err
 }
 
 // Close implements [database.Pool].
@@ -67,7 +96,7 @@ func (p *Pool) Migrate(ctx context.Context) error {
 }
 
 func (p *Pool) Statements() service.AllStatements {
-	return newStatements(p.pool)
+	return newStatements(p.client())
 }
 
 var (
