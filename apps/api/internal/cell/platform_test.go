@@ -21,7 +21,45 @@ func platformAt(st platformState) *Platform {
 	st.probedAt = time.Now()
 	p.state.Store(&st)
 	p.probeLoop.Do(func() {}) // no background probe in a unit test
+	p.primaryState.Store(&primaryProbe{probedAt: time.Now().Add(time.Hour)})
 	return p
+}
+
+// TestPlatformLagComesFromTheDatabaseBeat: with the database writing the
+// heartbeat, the copy's own age of it is the lag; with the app writing it
+// (it stops while the control plane sleeps), the primary's row minus the
+// copy's; without the primary that is unknown, which neither switches nor
+// fails closed.
+func TestPlatformLagComesFromTheDatabaseBeat(t *testing.T) {
+	now := time.Now()
+	up := &primaryProbe{probedAt: now, heartbeatRead: heartbeatRead{at: now}}
+
+	var st platformState
+	st.fold(heartbeatRead{dbBeat: true, ageMs: 8000, at: now.Add(-8 * time.Second)}, nil)
+	assert.Equal(t, int64(8000), st.staleMs, "a database beat needs no primary")
+	assert.False(t, st.primaryOK)
+
+	st = platformState{}
+	st.fold(heartbeatRead{ageMs: 218000, at: now.Add(-200 * time.Millisecond)}, up)
+	assert.Equal(t, int64(200), st.staleMs, "an idle control plane's old app beat is no lag")
+	assert.True(t, st.primaryOK)
+
+	st = platformState{}
+	st.fold(heartbeatRead{ageMs: 90000, at: now.Add(-90 * time.Second)}, nil)
+	assert.Equal(t, int64(-1), st.staleMs)
+	src := platformAt(st).Source(context.Background())
+	assert.False(t, src.Primary)
+	assert.False(t, src.FailClosed, "an unknown lag does not fail closed")
+
+	old := &primaryProbe{probedAt: now.Add(-time.Minute), heartbeatRead: heartbeatRead{at: now}}
+	st = platformState{}
+	st.fold(heartbeatRead{dbBeat: true, ageMs: 50000}, old)
+	assert.False(t, st.primaryOK, "a primary probe from before a freeze says nothing")
+	assert.True(t, platformAt(st).Source(context.Background()).FailClosed)
+
+	st = platformState{}
+	st.fold(heartbeatRead{err: assert.AnError}, up)
+	assert.True(t, platformAt(st).Source(context.Background()).Primary)
 }
 
 // TestPlatformSourceFollowsTheFuse: the copy while it keeps up, the primary
@@ -205,6 +243,22 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
 	assert.Equal(t, "US", pl.Jurisdiction)
+
+	// Without pg_cron the control plane beats; a row the database beats is
+	// left to it, and the copy's age of that row is the lag.
+	var source string
+	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
+	assert.Equal(t, "app", source)
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '8 seconds'`)
+	require.NoError(t, err)
+	require.NoError(t, dir.beat(ctx))
+	st = p.probeReplica(ctx)
+	assert.True(t, st.dbBeat)
+	assert.InDelta(t, 8000, st.staleMs, 1500, "the app writer leaves a database beat alone")
+	assert.True(t, p.Source(ctx).Primary)
+	require.NoError(t, migrate(ctx, cp))
+	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
+	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")
 
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
 	require.NoError(t, err)

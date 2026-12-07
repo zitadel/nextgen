@@ -33,9 +33,15 @@ import (
 //     answer about a credential, a grant or a placement is read once more on
 //     the primary (ConfirmAllowed), behind a short negative cache and a rate
 //     limit. A false 401 would make the console drop every cookie of ours.
-//   - The staleness fuse. The control plane writes a heartbeat row every
-//     second; a background probe on each cell compares the copy's heartbeat
-//     with the primary's. More than staleSwitch behind, the reader uses the
+//   - The staleness fuse. The control plane's database writes a heartbeat
+//     row every second (pg_cron; the control plane's own writer where the
+//     database has no pg_cron). A cell reads the copy's row in the request
+//     path at most once per probeFresh, and the copy computes its own lag
+//     (clock_timestamp() minus the row's time), so neither a frozen instance
+//     nor clock skew between servers fakes one. Where the app writes the
+//     heartbeat (it stops while the control plane is idle), the lag is the
+//     primary's row minus the copy's, the primary read in the background.
+//     More than staleSwitch behind, the reader uses the
 //     primary. With the primary unreachable and the copy more than
 //     staleFailClosed old, requests a platform credential authenticates fail
 //     closed (503); everything else, customer sign-ins included, goes on.
@@ -44,10 +50,16 @@ import (
 // enters a cell is relayed to the control plane, as before.
 
 const (
-	heartbeatEvery  = time.Second
-	probeEvery      = time.Second
-	probeTimeout    = 1500 * time.Millisecond
-	probeFresh      = 3 * time.Second
+	heartbeatEvery = time.Second
+	probeEvery     = time.Second
+	probeTimeout   = 1500 * time.Millisecond
+	probeFresh     = time.Second
+	// primaryProbeTimeout allows a new connection across regions (TLS from
+	// Singapore to Virginia takes several round trips).
+	primaryProbeTimeout = 5 * time.Second
+	// primaryFresh is how long a primary probe counts: an instance frozen
+	// longer knows nothing about the primary until the next one.
+	primaryFresh    = 10 * time.Second
 	staleSwitch     = 5 * time.Second
 	staleFailClosed = 45 * time.Second
 	// platformConnLifetime is how long a connection to either database
@@ -78,10 +90,30 @@ const PlatformRouteCookie = "zitadel_cells"
 // is raised by an operator after an unplanned promotion of a copy (writes the
 // old writer took may be lost, revocations among them): every platform
 // credential issued before it is refused, so the console signs in again.
+//
+// The heartbeat is written by the database where it has pg_cron in this
+// database (cron.database_name), as source 'db': it then beats while the
+// control plane sleeps (Vercel freezes idle instances). Otherwise the control
+// plane writes it (source 'app'), and its writer leaves a 'db' row alone.
 const heartbeatDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_platform_heartbeat (
 	id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
 	at TIMESTAMPTZ NOT NULL
 );
+ALTER TABLE zitadel_nextgen.cell_platform_heartbeat ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'app';
+DO $hb$
+BEGIN
+	IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+		BEGIN
+			PERFORM cron.schedule_in_database('zitadel-cell-heartbeat', '1 seconds',
+				$job$INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'db') ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at, source = 'db'$job$,
+				current_database());
+			RETURN;
+		EXCEPTION WHEN OTHERS THEN
+			RAISE NOTICE 'cell heartbeat: pg_cron job not scheduled: %', SQLERRM;
+		END;
+	END IF;
+	UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'app';
+END $hb$;
 CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_platform_epoch (
 	id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
 	epoch BIGINT NOT NULL DEFAULT 0,
@@ -117,6 +149,10 @@ type Platform struct {
 	probeMu   sync.Mutex
 	probeLoop sync.Once
 	state     atomic.Pointer[platformState]
+	// primaryState is the last probe of the primary, taken in the
+	// background: a request never waits for a read across regions.
+	primaryState   atomic.Pointer[primaryProbe]
+	primaryProbing atomic.Bool
 
 	confirm confirmer
 
@@ -128,9 +164,12 @@ type platformState struct {
 	probedAt  time.Time
 	replicaOK bool
 	primaryOK bool
-	// staleMs is how far the copy is behind the primary; with the primary
-	// unreachable, how old the copy's heartbeat is.
+	// staleMs is how far the copy is behind: the copy's own heartbeat age
+	// where the database writes it, else the primary's row minus the copy's;
+	// -1 when that cannot be told (app heartbeat, primary not known).
 	staleMs int64
+	// dbBeat says the database writes the heartbeat (pg_cron).
+	dbBeat bool
 	// epochAt is when the platform epoch was last raised.
 	epochAt time.Time
 }
@@ -277,6 +316,8 @@ func (s PlatformSource) Name() string {
 func (p *Platform) Source(ctx context.Context) PlatformSource {
 	st := p.current(ctx)
 	src := PlatformSource{StaleMs: st.staleMs}
+	// An unknown lag (-1) is not a lag: without a database heartbeat and
+	// with the primary unknown, the copy is used and nothing fails closed.
 	if st.primaryOK && (!st.replicaOK || st.staleMs > staleSwitch.Milliseconds()) {
 		src.Primary = true
 	}
@@ -318,90 +359,143 @@ func (p *Platform) EpochAt(ctx context.Context) time.Time {
 
 func (p *Platform) current(ctx context.Context) platformState {
 	p.probeLoop.Do(func() { go p.loop() })
+	p.refreshPrimary()
 	if st := p.state.Load(); st != nil && time.Since(st.probedAt) < probeFresh {
 		return *st
 	}
-	// Stale or never probed: one caller probes, the others wait for it.
+	// Stale or never probed (an instance that was frozen): one caller reads
+	// the copy, the others wait for it. The copy is near; the primary is
+	// read in the background.
 	p.probeMu.Lock()
 	defer p.probeMu.Unlock()
 	if st := p.state.Load(); st != nil && time.Since(st.probedAt) < probeFresh {
 		return *st
 	}
-	st := p.probe(context.WithoutCancel(ctx))
-	return st
+	return p.probeReplica(context.WithoutCancel(ctx))
 }
 
 func (p *Platform) loop() {
 	t := time.NewTicker(probeEvery)
 	defer t.Stop()
 	for range t.C {
+		p.refreshPrimary()
 		if p.probeMu.TryLock() {
-			p.probe(context.Background())
+			p.probeReplica(context.Background())
 			p.probeMu.Unlock()
 		}
 	}
 }
 
-// probe reads the heartbeat on both databases and the epoch on the copy.
-// Called with probeMu held.
+// probe reads the primary, then the copy: the state both give. Called with
+// probeMu held (the tests, a first read).
 func (p *Platform) probe(ctx context.Context) platformState {
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
-	defer cancel()
-	type beat struct {
-		at, epochAt time.Time
-		ageMs       int64
-		err         error
-	}
-	read := func(open func(context.Context) (*pgxpool.Pool, error), out *beat) {
-		pool, err := open(ctx)
-		if err != nil {
-			out.err = err
-			return
-		}
-		var at, epochAt *time.Time
-		var age *int64
-		out.err = pool.QueryRow(ctx, `SELECT
-			(SELECT at FROM zitadel_nextgen.cell_platform_heartbeat WHERE id),
-			(SELECT (extract(epoch FROM clock_timestamp() - at) * 1000)::bigint FROM zitadel_nextgen.cell_platform_heartbeat WHERE id),
-			(SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id)`).Scan(&at, &age, &epochAt)
-		if at != nil {
-			out.at = *at
-		}
-		if age != nil {
-			out.ageMs = *age
-		}
-		if epochAt != nil {
-			out.epochAt = *epochAt
-		}
-	}
-	var replica, primary beat
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); read(p.replicaPool, &replica) }()
-	go func() { defer wg.Done(); read(p.primaryPool, &primary) }()
-	wg.Wait()
+	p.storePrimary(p.readBeat(ctx, p.primaryPool, primaryProbeTimeout))
+	return p.probeReplica(ctx)
+}
 
-	st := platformState{probedAt: time.Now(), replicaOK: replica.err == nil, primaryOK: primary.err == nil}
-	switch {
-	case st.replicaOK && st.primaryOK:
-		if d := primary.at.Sub(replica.at).Milliseconds(); d > 0 {
-			st.staleMs = d
-		}
-	case st.replicaOK:
-		st.staleMs = max(replica.ageMs, 0)
-	default:
-		st.staleMs = staleFailClosed.Milliseconds() + 1
+// refreshPrimary starts a read of the primary when the last is older than
+// probeEvery and none runs.
+func (p *Platform) refreshPrimary() {
+	if pr := p.primaryState.Load(); pr != nil && time.Since(pr.probedAt) < probeEvery {
+		return
 	}
-	st.epochAt = replica.epochAt
-	if primary.epochAt.After(st.epochAt) {
-		st.epochAt = primary.epochAt
+	if !p.primaryProbing.CompareAndSwap(false, true) {
+		return
 	}
-	if prev := p.state.Load(); prev == nil || prev.replicaOK != st.replicaOK || prev.primaryOK != st.primaryOK {
-		slog.Info("cell: platform databases", slog.Bool("copy_ok", st.replicaOK), slog.Bool("primary_ok", st.primaryOK),
-			slog.Int64("stale_ms", st.staleMs), slog.Any("copy_err", replica.err), slog.Any("primary_err", primary.err))
+	go func() {
+		defer p.primaryProbing.Store(false)
+		p.storePrimary(p.readBeat(context.Background(), p.primaryPool, primaryProbeTimeout))
+	}()
+}
+
+func (p *Platform) storePrimary(b heartbeatRead) {
+	pr := &primaryProbe{probedAt: time.Now(), heartbeatRead: b}
+	if prev := p.primaryState.Load(); prev == nil || (prev.err == nil) != (b.err == nil) {
+		slog.Info("cell: platform primary", slog.Bool("primary_ok", b.err == nil), slog.Any("primary_err", b.err))
+	}
+	p.primaryState.Store(pr)
+}
+
+// heartbeatRead is one database's heartbeat row and epoch.
+type heartbeatRead struct {
+	at, epochAt time.Time
+	// ageMs is the row's age by that database's own clock.
+	ageMs  int64
+	dbBeat bool
+	err    error
+}
+
+type primaryProbe struct {
+	probedAt time.Time
+	heartbeatRead
+}
+
+func (p *Platform) readBeat(ctx context.Context, open func(context.Context) (*pgxpool.Pool, error), timeout time.Duration) heartbeatRead {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var out heartbeatRead
+	pool, err := open(ctx)
+	if err != nil {
+		out.err = err
+		return out
+	}
+	var at, epochAt *time.Time
+	var age *int64
+	var source *string
+	out.err = pool.QueryRow(ctx, `SELECT h.at, (extract(epoch FROM clock_timestamp() - h.at) * 1000)::bigint, h.source,
+			(SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id)
+		FROM (SELECT true AS id) one LEFT JOIN zitadel_nextgen.cell_platform_heartbeat h ON h.id`).Scan(&at, &age, &source, &epochAt)
+	if at != nil {
+		out.at = *at
+	}
+	if age != nil {
+		out.ageMs = *age
+	}
+	if source != nil {
+		out.dbBeat = *source == "db"
+	}
+	if epochAt != nil {
+		out.epochAt = *epochAt
+	}
+	return out
+}
+
+// probeReplica reads the copy and stores the state it and the last primary
+// probe give. Called with probeMu held.
+func (p *Platform) probeReplica(ctx context.Context) platformState {
+	replica := p.readBeat(ctx, p.replicaPool, probeTimeout)
+	st := platformState{probedAt: time.Now()}
+	st.fold(replica, p.primaryState.Load())
+	if prev := p.state.Load(); prev == nil || prev.replicaOK != st.replicaOK || prev.dbBeat != st.dbBeat {
+		slog.Info("cell: platform copy", slog.Bool("copy_ok", st.replicaOK), slog.Bool("db_heartbeat", st.dbBeat),
+			slog.Int64("stale_ms", st.staleMs), slog.Any("copy_err", replica.err))
 	}
 	p.state.Store(&st)
 	return st
+}
+
+// fold sets the state from the copy's read and the last primary probe.
+func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
+	st.replicaOK = replica.err == nil
+	st.dbBeat = replica.dbBeat
+	primaryKnown := primary != nil && time.Since(primary.probedAt) < primaryFresh
+	st.primaryOK = primaryKnown && primary.err == nil
+	switch {
+	case !st.replicaOK:
+		st.staleMs = staleFailClosed.Milliseconds() + 1
+	case replica.dbBeat:
+		// The database beats every second: the copy's age of its row is
+		// its lag (plus up to a second), by its own clock.
+		st.staleMs = max(replica.ageMs, 0)
+	case st.primaryOK && !primary.at.IsZero():
+		st.staleMs = max(primary.at.Sub(replica.at).Milliseconds(), 0)
+	default:
+		st.staleMs = -1
+	}
+	st.epochAt = replica.epochAt
+	if st.primaryOK && primary.epochAt.After(st.epochAt) {
+		st.epochAt = primary.epochAt
+	}
 }
 
 // ConfirmAllowed says whether a negative answer about key (a hash of the
@@ -552,8 +646,9 @@ func (d *Directory) beat(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at) VALUES (true, clock_timestamp())
-		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at`)
+	// A row the database beats (pg_cron, source 'db') is left alone.
+	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'app')
+		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at WHERE cell_platform_heartbeat.source = 'app'`)
 	return err
 }
 
