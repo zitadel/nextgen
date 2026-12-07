@@ -50,18 +50,17 @@ jobs:
       matrix:
         # The control plane's cluster, then each cell's (Aurora: the
         # cluster's writer endpoint, database `postgres`).
-        secret:
-          - CLOUD_PREVIEW_MIGRATOR_DATABASE_URL
-          - CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL
-          - CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL
+        cluster: [cp, eu1, us1]
     env:
       # The role the cluster's preview builds migrate with, database
       # `postgres`, port 5432, as Vercel's Preview
       # CLOUD_MIGRATOR_DATABASE_URL (or CLOUD_<CELL>_MIGRATOR_DATABASE_URL)
       # is. It may drop the databases it created. Never production's: the
       # launcher refuses a database that holds the server's schema, which
-      # production's does.
-      CLOUD_MIGRATOR_DATABASE_URL: ${{ secrets[matrix.secret] }}
+      # production's does. Each secret is named, so the runner gets only
+      # the one its cluster needs: CLOUD_PREVIEW_MIGRATOR_DATABASE_URL (cp),
+      # CLOUD_PREVIEW_<CELL>_MIGRATOR_DATABASE_URL (cells).
+      CLOUD_MIGRATOR_DATABASE_URL: ${{ matrix.cluster == 'cp' && secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL || matrix.cluster == 'eu1' && secrets.CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL || matrix.cluster == 'us1' && secrets.CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL || '' }}
     steps:
       - name: Skip a cluster without a secret
         id: cluster
