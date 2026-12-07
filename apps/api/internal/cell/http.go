@@ -65,7 +65,10 @@ var client = &http.Client{Timeout: 25 * time.Second} //egress:allow operator-con
 // its prefix, a control plane forwards what belongs to a cell. Anything else
 // gets next as it is.
 func Wrap(next http.Handler) http.Handler {
-	cfg := Load()
+	return wrap(Load(), next)
+}
+
+func wrap(cfg Config, next http.Handler) http.Handler {
 	region := servingRegion()
 	switch {
 	case cfg.IsCell():
@@ -98,12 +101,19 @@ func Wrap(next http.Handler) http.Handler {
 				route = "relay"
 			}
 			r = cfg.trustClientIP(r, cfg.Self, time.Now())
+			// signed is a request the control plane addressed to this cell
+			// itself (a signed create, a hop): it is served here, whatever
+			// the path, and never routed again. Without the cell prefix (a
+			// direct base, NEXTGEN_CELL_BASES) it would otherwise look like
+			// one that entered here and go back to the control plane.
+			signed := false
 			// Only the control plane places a project in a cell.
 			if isProjectCreate(r) {
 				var ok bool
 				if r, ok = admitCreate(w, r, cfg); !ok {
 					return
 				}
+				signed = true
 			}
 			span := trace.SpanFromContext(r.Context())
 			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
@@ -117,6 +127,7 @@ func Wrap(next http.Handler) http.Handler {
 					if r, ok = admitHop(w, r, h); !ok {
 						return
 					}
+					signed = true
 					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
 					if rev := requestRevision(r, time.Now()); rev > 0 {
 						r = r.WithContext(WithMinRevision(r.Context(), rev))
@@ -175,7 +186,7 @@ func Wrap(next http.Handler) http.Handler {
 			// authenticates it. A secret this cell issued stays here whatever
 			// the path names: this cell authenticates it and refuses a path
 			// project that is not the secret's, so a mismatch never costs a hop.
-			if route == "edge" && !hasSecret {
+			if route == "edge" && !hasSecret && !signed {
 				projectID, flowCell := publicRoute(r)
 				if flowCell != "" && flowCell != cfg.Self && cfg.Knows(flowCell) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "flow_relay"))
