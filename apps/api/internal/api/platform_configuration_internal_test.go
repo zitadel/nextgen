@@ -32,6 +32,7 @@ var platformConfigurationAccess = map[string]resourceAccess{
 	"deploymentAccess":     deploymentAccess,
 	"flowDefinitionAccess": flowDefinitionAccess,
 	"idpAccess":            idpAccess,
+	"loginAccess":          loginAccess,
 	"oauthSettingsAccess":  oauthSettingsAccess,
 	"originAccess":         originAccess,
 	"policyAccess":         policyAccess,
@@ -76,6 +77,7 @@ var platformAdminOnlyOperations = []string{
 	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
 	"PublishFlowDefinition",
 	"PublishIdp",
+	"PublishLogin", "RollbackLogin",
 	"PublishPolicy",
 	"AddProjectOrigin",
 	"CreateRelease", "BuildRelease", "RevokeRelease",
@@ -315,7 +317,7 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 			assert.False(t, askedOperator)
 		})
 	}
-	assert.ElementsMatch(t, []string{"applicationAccess", "brandingAccess", "flowDefinitionAccess", "idpAccess", "policyAccess", "releaseAccess", "schemaAccess", "variableAccess"},
+	assert.ElementsMatch(t, []string{"applicationAccess", "brandingAccess", "flowDefinitionAccess", "idpAccess", "loginAccess", "policyAccess", "releaseAccess", "schemaAccess", "variableAccess"},
 		slices.Collect(func(yield func(string) bool) {
 			for name, res := range platformConfigurationAccess {
 				if res.signsIn && !yield(name) {

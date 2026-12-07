@@ -378,18 +378,43 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}
+	stmts := s.v2Pool.Statements()
+	// A release compiled from a login pins the login revision; its policy
+	// for the operation tightens the floor (POC: logins instead of releases).
+	login, tighten, err := loginPolicy(ctx, stmts, projectID, operation)
+	if err != nil {
+		return ResolvedPolicy{}, err
+	}
 	pin, ok := pins[operation]
 	if !ok {
-		return ResolvedPolicy{}, nil
+		if tighten == nil {
+			return ResolvedPolicy{}, nil
+		}
+		merged, err := domain.MergeLoginPolicy(operation, nil, tighten.Config)
+		if err != nil {
+			return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage("failed to merge the login's policy")
+		}
+		inst, err := policyInstance(operation, merged)
+		if err != nil {
+			return ResolvedPolicy{}, err
+		}
+		return ResolvedPolicy{Instance: inst, PolicyID: login.ID, RevisionID: login.RevisionID}, nil
 	}
-	entity, err := s.v2Pool.Statements().GetPolicyRevision(ctx, projectID, pin.RevisionID)
+	entity, err := stmts.GetPolicyRevision(ctx, projectID, pin.RevisionID)
 	if isNoRowFound(err) {
 		return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", operation))
 	}
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}
-	inst, err := policyInstance(entity.Operation, entity.Config)
+	config := entity.Config
+	if tighten != nil {
+		config, err = domain.MergeLoginPolicy(operation, entity.Config, tighten.Config)
+		if err != nil {
+			return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage("failed to merge the login's policy")
+		}
+	}
+	inst, err := policyInstance(entity.Operation, config)
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}

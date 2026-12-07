@@ -116,10 +116,17 @@ func (s *releaseService) Create(ctx context.Context, input CreateReleaseInput) (
 	if err != nil {
 		return nil, err
 	}
+	return s.createFromContent(ctx, input.ProjectID, content, releaseMetadataFromCreate(input))
+}
+
+// createFromContent is Create once the revisions are loaded: the release that
+// pins content, created or the existing one with the same content hash. A
+// login save compiles its release through here too.
+func (s *releaseService) createFromContent(ctx context.Context, projectID string, content domain.ReleaseContent, meta domain.ReleaseMetadata) (*CreateReleaseOutput, error) {
 
 	// NewRelease first: it rejects duplicate handles and unpinnable revisions
 	// before ValidateRelease walks documents that may be incomplete for that case.
-	entity, err := s.newReleaseEntity(ctx, input.ProjectID, content, releaseMetadataFromCreate(input))
+	entity, err := s.newReleaseEntity(ctx, projectID, content, meta)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +135,7 @@ func (s *releaseService) Create(ctx context.Context, input CreateReleaseInput) (
 	// id. The unique index on (project_id, content_hash) is what makes this
 	// correct under concurrency; the read only spares the round trip.
 	// A set already released answers with that release; validation is skipped.
-	existing, err := s.getByContentHash(ctx, input.ProjectID, entity.ContentHash)
+	existing, err := s.getByContentHash(ctx, projectID, entity.ContentHash)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +150,7 @@ func (s *releaseService) Create(ctx context.Context, input CreateReleaseInput) (
 		return insertRelease(ctx, tx.Statements(), entity)
 	})
 	if err != nil {
-		if out, mapped, mapErr := s.mapReleasePersistError(ctx, input.ProjectID, entity.ContentHash, err); mapErr != nil {
+		if out, mapped, mapErr := s.mapReleasePersistError(ctx, projectID, entity.ContentHash, err); mapErr != nil {
 			return nil, mapErr
 		} else if mapped {
 			return out, nil
@@ -418,6 +425,16 @@ func (s *releaseService) loadContent(ctx context.Context, projectID string, requ
 					domain.ReleasePointerKindOauth, domain.ReleaseOAuthHandle), nil)
 			}
 			content.OAuth = settings
+
+		case domain.ReleasePointerKindLogin:
+			login, err := stmts.GetLoginRevision(ctx, projectID, pointer.RevisionID)
+			if err != nil {
+				return content, mapRevisionLookupError(err, pointer)
+			}
+			if content.Login != nil {
+				return content, domain.ErrReleaseInvalid(fmt.Sprintf("%s is referenced twice", domain.ReleasePointerKindLogin), nil)
+			}
+			content.Login = login
 
 		default:
 			// Unreachable over HTTP: the wire enum admits only the kinds above.

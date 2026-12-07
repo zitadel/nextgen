@@ -93,6 +93,9 @@ func (h *Handler) SetVariables(ctx context.Context, req api.UpdateVariablesReque
 	if err := h.variableService.SetVariables(ctx, owner, kind, writes); err != nil {
 		return nil, err
 	}
+	// A deployment freezes the variables it serves, so a login goes live
+	// with the new values on its next compile.
+	h.relinkLogins(ctx, string(params.ProjectID))
 
 	// The response is the read the request's kind would get, so a caller
 	// writing one kind sees that kind alone.

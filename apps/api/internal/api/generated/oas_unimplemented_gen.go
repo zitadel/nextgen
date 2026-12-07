@@ -1006,6 +1006,15 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 	return r, ht.ErrNotImplemented
 }
 
+// GetLogin implements getLogin operation.
+//
+// Returns a login at its newest revision, and whether that revision is live.
+//
+// GET /logins/{login_slug}
+func (UnimplementedHandler) GetLogin(ctx context.Context, params GetLoginParams) (r GetLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMyPasswordState implements getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -1438,6 +1447,29 @@ func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvi
 	return r, ht.ErrNotImplemented
 }
 
+// ListLoginRevisions implements listLoginRevisions operation.
+//
+// Lists the login's revisions, newest first, at most 100: what changed, who saved it (a person, a
+// service such as `zitadel apply` from git, or an agent through MCP) and when.
+//
+// GET /logins/{login_slug}/revisions
+func (UnimplementedHandler) ListLoginRevisions(ctx context.Context, params ListLoginRevisionsParams) (r ListLoginRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListLogins implements listLogins operation.
+//
+// Lists every login of the project at its newest revision, by slug.
+//
+// A login is the sign-in experience some URLs of a project serve: the flow definitions it runs, its
+// branding, the connections it offers and the policies it tightens. Every publish is a revision and
+// goes live at once; there is no release or deployment to manage.
+//
+// GET /logins
+func (UnimplementedHandler) ListLogins(ctx context.Context, params ListLoginsParams) (r ListLoginsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMyConsents implements listMyConsents operation.
 //
 // Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
@@ -1860,6 +1892,24 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 	return r, ht.ErrNotImplemented
 }
 
+// PublishLogin implements publishLogin operation.
+//
+// Publishes the whole content of a login as its newest revision and makes it live on its targets in
+// the same call, creating the login on its first publish. A sign-in already running stays on the
+// revision it started on.
+//
+// Nothing is stored when a check fails: a target another login serves (`lgn.target_taken`), a
+// connection the project does not have (`lgn.connection_not_found`), or a policy weaker than the
+// project's floor (`lgn.loosens_floor`).
+//
+// To try a change safely, publish a second login on a preview URL, then publish the same content on
+// the primary login once it works.
+//
+// POST /logins
+func (UnimplementedHandler) PublishLogin(ctx context.Context, req *PublishLoginRequest, params PublishLoginParams) (r PublishLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PublishPolicy implements publishPolicy operation.
 //
 // Publishes the project's policy for an operation as a new immutable revision, creating the policy on
@@ -2251,6 +2301,18 @@ func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params Revok
 //
 // POST /deployments/{deployment_id}/rollback
 func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (r RollbackDeploymentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RollbackLogin implements rollbackLogin operation.
+//
+// Publishes the content of an earlier revision as the login's newest revision and makes it live. The
+// history keeps every revision in between. The earlier revision's flow definitions and branding come
+// back as it pinned them; its connections and the project's floor apply at their newest, as for any
+// publish.
+//
+// POST /logins/{login_slug}/rollback
+func (UnimplementedHandler) RollbackLogin(ctx context.Context, req *RollbackLoginRequest, params RollbackLoginParams) (r RollbackLoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

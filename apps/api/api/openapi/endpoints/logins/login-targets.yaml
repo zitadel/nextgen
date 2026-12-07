@@ -1,0 +1,25 @@
+title: LoginTargets
+type: object
+additionalProperties: false
+description: |
+  Where the login is live: the project's primary origins, which also serve
+  callers that send no `Origin`, or a list of preview URLs. Exactly one of
+  the two. One login per project serves the primary origins, and a URL
+  belongs to one login at most.
+properties:
+  primary:
+    type: boolean
+    description: The login serves every primary origin of the project.
+  preview_urls:
+    type: array
+    minItems: 1
+    maxItems: 50
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+      maxLength: 2048
+    description: |
+      The preview URLs the login serves, each matching one of the project's
+      preview origin patterns. A login on preview URLs stays live there
+      until it is saved elsewhere or the preview is removed.

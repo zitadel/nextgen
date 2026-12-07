@@ -129,6 +129,7 @@ var (
 	sessionCodes     = gateCodes{domain.ErrSessionPermissionDenied().Code, domain.ErrSessionNotFound().Code, domain.ErrSessionNotFound().Code}
 	teamCodes        = gateCodes{domain.ErrTeamPermissionDenied().Code, domain.ErrTeamNotFound().Code, domain.ErrTeamProjectNotFound().Code}
 	userCodes        = gateCodes{domain.ErrUserPermissionDenied().Code, domain.ErrUserNotFound().Code, domain.ErrUserInvalid().Code}
+	loginCodes       = gateCodes{domain.ErrLoginPermissionDenied().Code, domain.ErrLoginNotFound().Code, domain.ErrLoginNotFound().Code}
 	variableCodes    = gateCodes{domain.ErrVariablePermissionDenied().Code, domain.ErrVariableNotFound().Code, domain.ErrVariableNotFound().Code}
 	oauthSetCodes    = gateCodes{domain.ErrOAuthSettingsPermissionDenied().Code, domain.ErrOAuthSettingsNotFound().Code, domain.ErrOAuthSettingsNotFound().Code}
 )
@@ -240,6 +241,12 @@ var gateRows = []gateRow{
 	// Operation policies.
 	{op: "ListPolicies", cookie: true, relation: viewer, target: onProject, list: true, miss: policyCodes.readMiss},
 	{op: "PublishPolicy", relation: editor, target: onProject, denied: policyCodes.denied, miss: policyCodes.writeMiss},
+	// Logins (POC: logins instead of releases).
+	{op: "ListLogins", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},
+	{op: "GetLogin", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},
+	{op: "ListLoginRevisions", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},
+	{op: "PublishLogin", relation: editor, target: onProject, denied: loginCodes.denied, miss: loginCodes.writeMiss},
+	{op: "RollbackLogin", relation: editor, target: onProject, denied: loginCodes.denied, miss: loginCodes.writeMiss},
 	{op: "EvaluatePolicy", cookie: true, relation: viewer, why: whyEvaluate, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicyRevision", cookie: true, relation: viewer, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicy", cookie: true, relation: viewer, target: onResource, idField: "PolicyID", kind: domain.ResourceKindPolicy, denied: policyCodes.denied, miss: policyCodes.readMiss},

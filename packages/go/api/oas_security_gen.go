@@ -149,6 +149,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetInvitationOperation: []string{
 		"grant.read",
 	},
+	GetLoginOperation: []string{
+		"release.read",
+	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
 	},
@@ -215,6 +218,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListInvitationsOperation: []string{
 		"grant.read",
+	},
+	ListLoginRevisionsOperation: []string{
+		"release.read",
+	},
+	ListLoginsOperation: []string{
+		"release.read",
 	},
 	ListMyConsentsOperation: []string{
 		"user.read",
@@ -283,6 +292,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishIdpOperation: []string{
 		"idp.write",
 	},
+	PublishLoginOperation: []string{
+		"release.write",
+	},
 	PublishPolicyOperation: []string{
 		"policy.write",
 	},
@@ -333,6 +345,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
+	},
+	RollbackLoginOperation: []string{
+		"release.write",
 	},
 	RotateApplicationClientSecretOperation: []string{
 		"application.write",
@@ -412,6 +427,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetIdpOperation:                      []string{},
 	GetIdpRevisionOperation:              []string{},
 	GetInvitationOperation:               []string{},
+	GetLoginOperation:                    []string{},
 	GetMyPasswordStateOperation:          []string{},
 	GetMySessionOperation:                []string{},
 	GetMySessionCsrfTokenOperation:       []string{},
@@ -432,6 +448,8 @@ var operationRolesSessionCookie = map[string][]string{
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},
+	ListLoginRevisionsOperation:          []string{},
+	ListLoginsOperation:                  []string{},
 	ListMyConsentsOperation:              []string{},
 	ListMyIdentityLinksOperation:         []string{},
 	ListMyPasskeysOperation:              []string{},

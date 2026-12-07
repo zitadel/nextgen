@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _ReleasePointerKindName = "schemaflow_definitionbrandingidppolicyoauthapplication"
+const _ReleasePointerKindName = "schemaflow_definitionbrandingidppolicyoauthapplicationlogin"
 
-var _ReleasePointerKindIndex = [...]uint8{0, 6, 21, 29, 32, 38, 43, 54}
+var _ReleasePointerKindIndex = [...]uint8{0, 6, 21, 29, 32, 38, 43, 54, 59}
 
-const _ReleasePointerKindLowerName = "schemaflow_definitionbrandingidppolicyoauthapplication"
+const _ReleasePointerKindLowerName = "schemaflow_definitionbrandingidppolicyoauthapplicationlogin"
 
 func (i ReleasePointerKind) String() string {
 	if i >= ReleasePointerKind(len(_ReleasePointerKindIndex)-1) {
@@ -32,9 +32,10 @@ func _ReleasePointerKindNoOp() {
 	_ = x[ReleasePointerKindPolicy-(4)]
 	_ = x[ReleasePointerKindOauth-(5)]
 	_ = x[ReleasePointerKindApplication-(6)]
+	_ = x[ReleasePointerKindLogin-(7)]
 }
 
-var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindFlowDefinition, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication}
+var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindFlowDefinition, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication, ReleasePointerKindLogin}
 
 var _ReleasePointerKindNameToValueMap = map[string]ReleasePointerKind{
 	_ReleasePointerKindName[0:6]:        ReleasePointerKindSchema,
@@ -51,6 +52,8 @@ var _ReleasePointerKindNameToValueMap = map[string]ReleasePointerKind{
 	_ReleasePointerKindLowerName[38:43]: ReleasePointerKindOauth,
 	_ReleasePointerKindName[43:54]:      ReleasePointerKindApplication,
 	_ReleasePointerKindLowerName[43:54]: ReleasePointerKindApplication,
+	_ReleasePointerKindName[54:59]:      ReleasePointerKindLogin,
+	_ReleasePointerKindLowerName[54:59]: ReleasePointerKindLogin,
 }
 
 var _ReleasePointerKindNames = []string{
@@ -61,6 +64,7 @@ var _ReleasePointerKindNames = []string{
 	_ReleasePointerKindName[32:38],
 	_ReleasePointerKindName[38:43],
 	_ReleasePointerKindName[43:54],
+	_ReleasePointerKindName[54:59],
 }
 
 // ReleasePointerKindString retrieves an enum value from the enum constants string name.

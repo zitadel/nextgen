@@ -1,0 +1,79 @@
+get:
+  operationId: listLogins
+  summary: List logins
+  description: |
+    Lists every login of the project at its newest revision, by slug.
+
+    A login is the sign-in experience some URLs of a project serve: the flow
+    definitions it runs, its branding, the connections it offers and the
+    policies it tightens. Every publish is a revision and goes live at once;
+    there is no release or deployment to manage.
+  tags:
+    - Logins
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  security:
+    - oauth2:
+        - release.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The project's logins.
+      content:
+        application/json:
+          schema:
+            $ref: list-logins-response.yaml
+    default:
+      $ref: listLogins-error-response.yaml
+post:
+  operationId: publishLogin
+  summary: Publish a login
+  description: |
+    Publishes the whole content of a login as its newest revision and makes
+    it live on its targets in the same call, creating the login on its first
+    publish. A sign-in already running stays on the revision it started on.
+
+    Nothing is stored when a check fails: a target another login serves
+    (`lgn.target_taken`), a connection the project does not have
+    (`lgn.connection_not_found`), or a policy weaker than the project's floor
+    (`lgn.loosens_floor`).
+
+    To try a change safely, publish a second login on a preview URL, then
+    publish the same content on the primary login once it works.
+  tags:
+    - Logins
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  security:
+    - oauth2:
+        - release.write
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: publish-login-request.yaml
+        examples:
+          web:
+            summary: The login on the primary origins
+            value:
+              slug: web
+              targets:
+                primary: true
+              flow_definitions:
+                - name: default-login
+              connections: [google, github]
+              policies:
+                - operation: auth.factor.password.set
+                  config:
+                    min_length: 12
+              message: Offer GitHub
+  responses:
+    '201':
+      description: The published login revision, live on its targets.
+      content:
+        application/json:
+          schema:
+            $ref: login.yaml
+    default:
+      $ref: publishLogin-error-response.yaml

@@ -1,0 +1,20 @@
+title: LoginFlowRef
+type: object
+additionalProperties: false
+required:
+  - name
+description: |
+  A flow definition the login runs, by name. Without `revision_id`, the save
+  pins the definition's newest revision; a later publish of the definition
+  goes live on the next save of the login.
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: The flow definition's `name`, such as `default-login`.
+  revision_id:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: The flow definition revision to pin, its `id`.

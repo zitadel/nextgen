@@ -26,6 +26,7 @@ type Handler struct {
 	oauthSettingsService  *service.OAuthSettingsService
 	policyService         *service.PolicyService
 	releaseService        service.ReleaseService
+	loginService          *service.LoginService
 	deploymentService     *service.DeploymentService
 	idpConnectionService  service.IDPConnectionService
 	applicationService    service.ApplicationService

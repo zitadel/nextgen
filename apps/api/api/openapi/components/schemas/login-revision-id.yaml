@@ -1,0 +1,6 @@
+title: LoginRevisionId
+type: string
+pattern: '^lgnrev_[a-zA-Z0-9_-]+$'
+x-zitadel-pattern-message: "must be a login revision ID: lgnrev_ followed by letters, digits, _ or -"
+description: The identifier of one immutable revision of a login.
+example: lgnrev_01KXB7C2M4N7F0N9WD3P2E4YM7

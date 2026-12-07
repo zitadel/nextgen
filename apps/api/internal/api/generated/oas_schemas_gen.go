@@ -46711,6 +46711,267 @@ func (s GetLiveOK) Read(p []byte) (n int, err error) {
 
 func (*GetLiveOK) getLiveRes() {}
 
+// GetLoginErrorResponse represents sum type.
+type GetLoginErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetLoginErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	LgnNotFound           LgnNotFound
+	LgnPermissionDenied   LgnPermissionDenied
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// GetLoginErrorResponseType is oneOf type of GetLoginErrorResponse.
+type GetLoginErrorResponseType string
+
+// Possible values for GetLoginErrorResponseType.
+const (
+	AuthScopeInsufficientGetLoginErrorResponse GetLoginErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetLoginErrorResponse      GetLoginErrorResponseType = "auth.unauthorized"
+	InternalGetLoginErrorResponse              GetLoginErrorResponseType = "internal"
+	LgnNotFoundGetLoginErrorResponse           GetLoginErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedGetLoginErrorResponse   GetLoginErrorResponseType = "lgn.permission_denied"
+	NotImplementedGetLoginErrorResponse        GetLoginErrorResponseType = "not_implemented"
+	ReqInvalidGetLoginErrorResponse            GetLoginErrorResponseType = "req.invalid"
+	UnavailableGetLoginErrorResponse           GetLoginErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether GetLoginErrorResponse is AuthScopeInsufficient.
+func (s GetLoginErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetLoginErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetLoginErrorResponse is AuthUnauthorized.
+func (s GetLoginErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetLoginErrorResponse
+}
+
+// IsInternal reports whether GetLoginErrorResponse is Internal.
+func (s GetLoginErrorResponse) IsInternal() bool { return s.Type == InternalGetLoginErrorResponse }
+
+// IsLgnNotFound reports whether GetLoginErrorResponse is LgnNotFound.
+func (s GetLoginErrorResponse) IsLgnNotFound() bool {
+	return s.Type == LgnNotFoundGetLoginErrorResponse
+}
+
+// IsLgnPermissionDenied reports whether GetLoginErrorResponse is LgnPermissionDenied.
+func (s GetLoginErrorResponse) IsLgnPermissionDenied() bool {
+	return s.Type == LgnPermissionDeniedGetLoginErrorResponse
+}
+
+// IsNotImplemented reports whether GetLoginErrorResponse is NotImplemented.
+func (s GetLoginErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetLoginErrorResponse
+}
+
+// IsReqInvalid reports whether GetLoginErrorResponse is ReqInvalid.
+func (s GetLoginErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidGetLoginErrorResponse }
+
+// IsUnavailable reports whether GetLoginErrorResponse is Unavailable.
+func (s GetLoginErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetLoginErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetLoginErrorResponse to AuthScopeInsufficient.
+func (s *GetLoginErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetLoginErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetLoginErrorResponse is AuthScopeInsufficient.
+func (s GetLoginErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetLoginErrorResponse returns new GetLoginErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetLoginErrorResponse(v AuthScopeInsufficient) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetLoginErrorResponse to AuthUnauthorized.
+func (s *GetLoginErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetLoginErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetLoginErrorResponse is AuthUnauthorized.
+func (s GetLoginErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetLoginErrorResponse returns new GetLoginErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetLoginErrorResponse(v AuthUnauthorized) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets GetLoginErrorResponse to Internal.
+func (s *GetLoginErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetLoginErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetLoginErrorResponse is Internal.
+func (s GetLoginErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetLoginErrorResponse returns new GetLoginErrorResponse from Internal.
+func NewInternalGetLoginErrorResponse(v Internal) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetLgnNotFound sets GetLoginErrorResponse to LgnNotFound.
+func (s *GetLoginErrorResponse) SetLgnNotFound(v LgnNotFound) {
+	s.Type = LgnNotFoundGetLoginErrorResponse
+	s.LgnNotFound = v
+}
+
+// GetLgnNotFound returns LgnNotFound and true boolean if GetLoginErrorResponse is LgnNotFound.
+func (s GetLoginErrorResponse) GetLgnNotFound() (v LgnNotFound, ok bool) {
+	if !s.IsLgnNotFound() {
+		return v, false
+	}
+	return s.LgnNotFound, true
+}
+
+// NewLgnNotFoundGetLoginErrorResponse returns new GetLoginErrorResponse from LgnNotFound.
+func NewLgnNotFoundGetLoginErrorResponse(v LgnNotFound) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetLgnNotFound(v)
+	return s
+}
+
+// SetLgnPermissionDenied sets GetLoginErrorResponse to LgnPermissionDenied.
+func (s *GetLoginErrorResponse) SetLgnPermissionDenied(v LgnPermissionDenied) {
+	s.Type = LgnPermissionDeniedGetLoginErrorResponse
+	s.LgnPermissionDenied = v
+}
+
+// GetLgnPermissionDenied returns LgnPermissionDenied and true boolean if GetLoginErrorResponse is LgnPermissionDenied.
+func (s GetLoginErrorResponse) GetLgnPermissionDenied() (v LgnPermissionDenied, ok bool) {
+	if !s.IsLgnPermissionDenied() {
+		return v, false
+	}
+	return s.LgnPermissionDenied, true
+}
+
+// NewLgnPermissionDeniedGetLoginErrorResponse returns new GetLoginErrorResponse from LgnPermissionDenied.
+func NewLgnPermissionDeniedGetLoginErrorResponse(v LgnPermissionDenied) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetLgnPermissionDenied(v)
+	return s
+}
+
+// SetNotImplemented sets GetLoginErrorResponse to NotImplemented.
+func (s *GetLoginErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetLoginErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetLoginErrorResponse is NotImplemented.
+func (s GetLoginErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetLoginErrorResponse returns new GetLoginErrorResponse from NotImplemented.
+func NewNotImplementedGetLoginErrorResponse(v NotImplemented) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetLoginErrorResponse to ReqInvalid.
+func (s *GetLoginErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetLoginErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetLoginErrorResponse is ReqInvalid.
+func (s GetLoginErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetLoginErrorResponse returns new GetLoginErrorResponse from ReqInvalid.
+func NewReqInvalidGetLoginErrorResponse(v ReqInvalid) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetLoginErrorResponse to Unavailable.
+func (s *GetLoginErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetLoginErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetLoginErrorResponse is Unavailable.
+func (s GetLoginErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetLoginErrorResponse returns new GetLoginErrorResponse from Unavailable.
+func NewUnavailableGetLoginErrorResponse(v Unavailable) GetLoginErrorResponse {
+	var s GetLoginErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetLoginErrorResponseStatusCode wraps GetLoginErrorResponse with StatusCode.
+type GetLoginErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetLoginErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetLoginErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetLoginErrorResponseStatusCode) GetResponse() GetLoginErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetLoginErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetLoginErrorResponseStatusCode) SetResponse(val GetLoginErrorResponse) {
+	s.Response = val
+}
+
+func (*GetLoginErrorResponseStatusCode) getLoginRes() {}
+
 // GetMyPasswordStateErrorResponse represents sum type.
 type GetMyPasswordStateErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -60095,6 +60356,377 @@ func (s *IssueChallengeRequestPasskeyOptionsUserVerification) UnmarshalText(data
 	}
 }
 
+// Merged schema.
+// Ref: #
+type LgnConnectionNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnConnectionNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnConnectionNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnConnectionNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnConnectionNotFound) GetDetails() OptLgnConnectionNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnConnectionNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnConnectionNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnConnectionNotFound) SetDetails(val OptLgnConnectionNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnConnectionNotFoundDetails map[string]jx.Raw
+
+func (s *LgnConnectionNotFoundDetails) init() LgnConnectionNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnInvalid) GetDetails() OptLgnInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnInvalid) SetDetails(val OptLgnInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnInvalidDetails map[string]jx.Raw
+
+func (s *LgnInvalidDetails) init() LgnInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnLoosensFloor struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnLoosensFloorDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnLoosensFloor) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnLoosensFloor) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnLoosensFloor) GetDetails() OptLgnLoosensFloorDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnLoosensFloor) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnLoosensFloor) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnLoosensFloor) SetDetails(val OptLgnLoosensFloorDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnLoosensFloorDetails map[string]jx.Raw
+
+func (s *LgnLoosensFloorDetails) init() LgnLoosensFloorDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnNotFound) GetDetails() OptLgnNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnNotFound) SetDetails(val OptLgnNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnNotFoundDetails map[string]jx.Raw
+
+func (s *LgnNotFoundDetails) init() LgnNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnPermissionDenied) GetDetails() OptLgnPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnPermissionDenied) SetDetails(val OptLgnPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnPermissionDeniedDetails map[string]jx.Raw
+
+func (s *LgnPermissionDeniedDetails) init() LgnPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnRevisionConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnRevisionConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnRevisionConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnRevisionConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnRevisionConflict) GetDetails() OptLgnRevisionConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnRevisionConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnRevisionConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnRevisionConflict) SetDetails(val OptLgnRevisionConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnRevisionConflictDetails map[string]jx.Raw
+
+func (s *LgnRevisionConflictDetails) init() LgnRevisionConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type LgnTargetTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptLgnTargetTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *LgnTargetTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *LgnTargetTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *LgnTargetTaken) GetDetails() OptLgnTargetTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *LgnTargetTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LgnTargetTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *LgnTargetTaken) SetDetails(val OptLgnTargetTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type LgnTargetTakenDetails map[string]jx.Raw
+
+func (s *LgnTargetTakenDetails) init() LgnTargetTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type Limit int
 
 // ListBrandingErrorResponse represents sum type.
@@ -62673,6 +63305,552 @@ func (s *ListInvitationsType) UnmarshalText(data []byte) error {
 type ListInvitationsUnauthorized ErrorDetails
 
 func (*ListInvitationsUnauthorized) listInvitationsRes() {}
+
+// ListLoginRevisionsErrorResponse represents sum type.
+type ListLoginRevisionsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListLoginRevisionsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	LgnNotFound           LgnNotFound
+	LgnPermissionDenied   LgnPermissionDenied
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// ListLoginRevisionsErrorResponseType is oneOf type of ListLoginRevisionsErrorResponse.
+type ListLoginRevisionsErrorResponseType string
+
+// Possible values for ListLoginRevisionsErrorResponseType.
+const (
+	AuthScopeInsufficientListLoginRevisionsErrorResponse ListLoginRevisionsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListLoginRevisionsErrorResponse      ListLoginRevisionsErrorResponseType = "auth.unauthorized"
+	InternalListLoginRevisionsErrorResponse              ListLoginRevisionsErrorResponseType = "internal"
+	LgnNotFoundListLoginRevisionsErrorResponse           ListLoginRevisionsErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedListLoginRevisionsErrorResponse   ListLoginRevisionsErrorResponseType = "lgn.permission_denied"
+	NotImplementedListLoginRevisionsErrorResponse        ListLoginRevisionsErrorResponseType = "not_implemented"
+	ReqInvalidListLoginRevisionsErrorResponse            ListLoginRevisionsErrorResponseType = "req.invalid"
+	UnavailableListLoginRevisionsErrorResponse           ListLoginRevisionsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListLoginRevisionsErrorResponse is AuthScopeInsufficient.
+func (s ListLoginRevisionsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListLoginRevisionsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListLoginRevisionsErrorResponse is AuthUnauthorized.
+func (s ListLoginRevisionsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListLoginRevisionsErrorResponse
+}
+
+// IsInternal reports whether ListLoginRevisionsErrorResponse is Internal.
+func (s ListLoginRevisionsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListLoginRevisionsErrorResponse
+}
+
+// IsLgnNotFound reports whether ListLoginRevisionsErrorResponse is LgnNotFound.
+func (s ListLoginRevisionsErrorResponse) IsLgnNotFound() bool {
+	return s.Type == LgnNotFoundListLoginRevisionsErrorResponse
+}
+
+// IsLgnPermissionDenied reports whether ListLoginRevisionsErrorResponse is LgnPermissionDenied.
+func (s ListLoginRevisionsErrorResponse) IsLgnPermissionDenied() bool {
+	return s.Type == LgnPermissionDeniedListLoginRevisionsErrorResponse
+}
+
+// IsNotImplemented reports whether ListLoginRevisionsErrorResponse is NotImplemented.
+func (s ListLoginRevisionsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListLoginRevisionsErrorResponse
+}
+
+// IsReqInvalid reports whether ListLoginRevisionsErrorResponse is ReqInvalid.
+func (s ListLoginRevisionsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListLoginRevisionsErrorResponse
+}
+
+// IsUnavailable reports whether ListLoginRevisionsErrorResponse is Unavailable.
+func (s ListLoginRevisionsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListLoginRevisionsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListLoginRevisionsErrorResponse to AuthScopeInsufficient.
+func (s *ListLoginRevisionsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListLoginRevisionsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListLoginRevisionsErrorResponse is AuthScopeInsufficient.
+func (s ListLoginRevisionsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListLoginRevisionsErrorResponse(v AuthScopeInsufficient) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListLoginRevisionsErrorResponse to AuthUnauthorized.
+func (s *ListLoginRevisionsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListLoginRevisionsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListLoginRevisionsErrorResponse is AuthUnauthorized.
+func (s ListLoginRevisionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListLoginRevisionsErrorResponse(v AuthUnauthorized) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListLoginRevisionsErrorResponse to Internal.
+func (s *ListLoginRevisionsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListLoginRevisionsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListLoginRevisionsErrorResponse is Internal.
+func (s ListLoginRevisionsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from Internal.
+func NewInternalListLoginRevisionsErrorResponse(v Internal) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetLgnNotFound sets ListLoginRevisionsErrorResponse to LgnNotFound.
+func (s *ListLoginRevisionsErrorResponse) SetLgnNotFound(v LgnNotFound) {
+	s.Type = LgnNotFoundListLoginRevisionsErrorResponse
+	s.LgnNotFound = v
+}
+
+// GetLgnNotFound returns LgnNotFound and true boolean if ListLoginRevisionsErrorResponse is LgnNotFound.
+func (s ListLoginRevisionsErrorResponse) GetLgnNotFound() (v LgnNotFound, ok bool) {
+	if !s.IsLgnNotFound() {
+		return v, false
+	}
+	return s.LgnNotFound, true
+}
+
+// NewLgnNotFoundListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from LgnNotFound.
+func NewLgnNotFoundListLoginRevisionsErrorResponse(v LgnNotFound) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetLgnNotFound(v)
+	return s
+}
+
+// SetLgnPermissionDenied sets ListLoginRevisionsErrorResponse to LgnPermissionDenied.
+func (s *ListLoginRevisionsErrorResponse) SetLgnPermissionDenied(v LgnPermissionDenied) {
+	s.Type = LgnPermissionDeniedListLoginRevisionsErrorResponse
+	s.LgnPermissionDenied = v
+}
+
+// GetLgnPermissionDenied returns LgnPermissionDenied and true boolean if ListLoginRevisionsErrorResponse is LgnPermissionDenied.
+func (s ListLoginRevisionsErrorResponse) GetLgnPermissionDenied() (v LgnPermissionDenied, ok bool) {
+	if !s.IsLgnPermissionDenied() {
+		return v, false
+	}
+	return s.LgnPermissionDenied, true
+}
+
+// NewLgnPermissionDeniedListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from LgnPermissionDenied.
+func NewLgnPermissionDeniedListLoginRevisionsErrorResponse(v LgnPermissionDenied) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetLgnPermissionDenied(v)
+	return s
+}
+
+// SetNotImplemented sets ListLoginRevisionsErrorResponse to NotImplemented.
+func (s *ListLoginRevisionsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListLoginRevisionsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListLoginRevisionsErrorResponse is NotImplemented.
+func (s ListLoginRevisionsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from NotImplemented.
+func NewNotImplementedListLoginRevisionsErrorResponse(v NotImplemented) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListLoginRevisionsErrorResponse to ReqInvalid.
+func (s *ListLoginRevisionsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListLoginRevisionsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListLoginRevisionsErrorResponse is ReqInvalid.
+func (s ListLoginRevisionsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from ReqInvalid.
+func NewReqInvalidListLoginRevisionsErrorResponse(v ReqInvalid) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ListLoginRevisionsErrorResponse to Unavailable.
+func (s *ListLoginRevisionsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListLoginRevisionsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListLoginRevisionsErrorResponse is Unavailable.
+func (s ListLoginRevisionsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListLoginRevisionsErrorResponse returns new ListLoginRevisionsErrorResponse from Unavailable.
+func NewUnavailableListLoginRevisionsErrorResponse(v Unavailable) ListLoginRevisionsErrorResponse {
+	var s ListLoginRevisionsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListLoginRevisionsErrorResponseStatusCode wraps ListLoginRevisionsErrorResponse with StatusCode.
+type ListLoginRevisionsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListLoginRevisionsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListLoginRevisionsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListLoginRevisionsErrorResponseStatusCode) GetResponse() ListLoginRevisionsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListLoginRevisionsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListLoginRevisionsErrorResponseStatusCode) SetResponse(val ListLoginRevisionsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListLoginRevisionsErrorResponseStatusCode) listLoginRevisionsRes() {}
+
+// ListLoginsErrorResponse represents sum type.
+type ListLoginsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListLoginsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	LgnNotFound           LgnNotFound
+	LgnPermissionDenied   LgnPermissionDenied
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// ListLoginsErrorResponseType is oneOf type of ListLoginsErrorResponse.
+type ListLoginsErrorResponseType string
+
+// Possible values for ListLoginsErrorResponseType.
+const (
+	AuthScopeInsufficientListLoginsErrorResponse ListLoginsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListLoginsErrorResponse      ListLoginsErrorResponseType = "auth.unauthorized"
+	InternalListLoginsErrorResponse              ListLoginsErrorResponseType = "internal"
+	LgnNotFoundListLoginsErrorResponse           ListLoginsErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedListLoginsErrorResponse   ListLoginsErrorResponseType = "lgn.permission_denied"
+	NotImplementedListLoginsErrorResponse        ListLoginsErrorResponseType = "not_implemented"
+	ReqInvalidListLoginsErrorResponse            ListLoginsErrorResponseType = "req.invalid"
+	UnavailableListLoginsErrorResponse           ListLoginsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListLoginsErrorResponse is AuthScopeInsufficient.
+func (s ListLoginsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListLoginsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListLoginsErrorResponse is AuthUnauthorized.
+func (s ListLoginsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListLoginsErrorResponse
+}
+
+// IsInternal reports whether ListLoginsErrorResponse is Internal.
+func (s ListLoginsErrorResponse) IsInternal() bool { return s.Type == InternalListLoginsErrorResponse }
+
+// IsLgnNotFound reports whether ListLoginsErrorResponse is LgnNotFound.
+func (s ListLoginsErrorResponse) IsLgnNotFound() bool {
+	return s.Type == LgnNotFoundListLoginsErrorResponse
+}
+
+// IsLgnPermissionDenied reports whether ListLoginsErrorResponse is LgnPermissionDenied.
+func (s ListLoginsErrorResponse) IsLgnPermissionDenied() bool {
+	return s.Type == LgnPermissionDeniedListLoginsErrorResponse
+}
+
+// IsNotImplemented reports whether ListLoginsErrorResponse is NotImplemented.
+func (s ListLoginsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListLoginsErrorResponse
+}
+
+// IsReqInvalid reports whether ListLoginsErrorResponse is ReqInvalid.
+func (s ListLoginsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListLoginsErrorResponse
+}
+
+// IsUnavailable reports whether ListLoginsErrorResponse is Unavailable.
+func (s ListLoginsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListLoginsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListLoginsErrorResponse to AuthScopeInsufficient.
+func (s *ListLoginsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListLoginsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListLoginsErrorResponse is AuthScopeInsufficient.
+func (s ListLoginsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListLoginsErrorResponse returns new ListLoginsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListLoginsErrorResponse(v AuthScopeInsufficient) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListLoginsErrorResponse to AuthUnauthorized.
+func (s *ListLoginsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListLoginsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListLoginsErrorResponse is AuthUnauthorized.
+func (s ListLoginsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListLoginsErrorResponse returns new ListLoginsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListLoginsErrorResponse(v AuthUnauthorized) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListLoginsErrorResponse to Internal.
+func (s *ListLoginsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListLoginsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListLoginsErrorResponse is Internal.
+func (s ListLoginsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListLoginsErrorResponse returns new ListLoginsErrorResponse from Internal.
+func NewInternalListLoginsErrorResponse(v Internal) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetLgnNotFound sets ListLoginsErrorResponse to LgnNotFound.
+func (s *ListLoginsErrorResponse) SetLgnNotFound(v LgnNotFound) {
+	s.Type = LgnNotFoundListLoginsErrorResponse
+	s.LgnNotFound = v
+}
+
+// GetLgnNotFound returns LgnNotFound and true boolean if ListLoginsErrorResponse is LgnNotFound.
+func (s ListLoginsErrorResponse) GetLgnNotFound() (v LgnNotFound, ok bool) {
+	if !s.IsLgnNotFound() {
+		return v, false
+	}
+	return s.LgnNotFound, true
+}
+
+// NewLgnNotFoundListLoginsErrorResponse returns new ListLoginsErrorResponse from LgnNotFound.
+func NewLgnNotFoundListLoginsErrorResponse(v LgnNotFound) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetLgnNotFound(v)
+	return s
+}
+
+// SetLgnPermissionDenied sets ListLoginsErrorResponse to LgnPermissionDenied.
+func (s *ListLoginsErrorResponse) SetLgnPermissionDenied(v LgnPermissionDenied) {
+	s.Type = LgnPermissionDeniedListLoginsErrorResponse
+	s.LgnPermissionDenied = v
+}
+
+// GetLgnPermissionDenied returns LgnPermissionDenied and true boolean if ListLoginsErrorResponse is LgnPermissionDenied.
+func (s ListLoginsErrorResponse) GetLgnPermissionDenied() (v LgnPermissionDenied, ok bool) {
+	if !s.IsLgnPermissionDenied() {
+		return v, false
+	}
+	return s.LgnPermissionDenied, true
+}
+
+// NewLgnPermissionDeniedListLoginsErrorResponse returns new ListLoginsErrorResponse from LgnPermissionDenied.
+func NewLgnPermissionDeniedListLoginsErrorResponse(v LgnPermissionDenied) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetLgnPermissionDenied(v)
+	return s
+}
+
+// SetNotImplemented sets ListLoginsErrorResponse to NotImplemented.
+func (s *ListLoginsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListLoginsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListLoginsErrorResponse is NotImplemented.
+func (s ListLoginsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListLoginsErrorResponse returns new ListLoginsErrorResponse from NotImplemented.
+func NewNotImplementedListLoginsErrorResponse(v NotImplemented) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListLoginsErrorResponse to ReqInvalid.
+func (s *ListLoginsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListLoginsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListLoginsErrorResponse is ReqInvalid.
+func (s ListLoginsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListLoginsErrorResponse returns new ListLoginsErrorResponse from ReqInvalid.
+func NewReqInvalidListLoginsErrorResponse(v ReqInvalid) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ListLoginsErrorResponse to Unavailable.
+func (s *ListLoginsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListLoginsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListLoginsErrorResponse is Unavailable.
+func (s ListLoginsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListLoginsErrorResponse returns new ListLoginsErrorResponse from Unavailable.
+func NewUnavailableListLoginsErrorResponse(v Unavailable) ListLoginsErrorResponse {
+	var s ListLoginsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListLoginsErrorResponseStatusCode wraps ListLoginsErrorResponse with StatusCode.
+type ListLoginsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListLoginsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListLoginsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListLoginsErrorResponseStatusCode) GetResponse() ListLoginsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListLoginsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListLoginsErrorResponseStatusCode) SetResponse(val ListLoginsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListLoginsErrorResponseStatusCode) listLoginsRes() {}
+
+// Ref: #
+type ListLoginsResponse struct {
+	Items []Login `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *ListLoginsResponse) GetItems() []Login {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *ListLoginsResponse) SetItems(val []Login) {
+	s.Items = val
+}
+
+func (*ListLoginsResponse) listLoginRevisionsRes() {}
+func (*ListLoginsResponse) listLoginsRes()         {}
 
 type ListMyConsentsBadRequest ErrorDetails
 
@@ -67986,6 +69164,351 @@ func (s *ListVariablesErrorResponseStatusCode) SetResponse(val ListVariablesErro
 }
 
 func (*ListVariablesErrorResponseStatusCode) listVariablesRes() {}
+
+// One revision of a login: the sign-in experience its targets serve. `id` is shared by every revision;
+// `revision_id` names this one.
+// Ref: #
+type Login struct {
+	// The login's identifier, shared by all of its revisions.
+	ID         string          `json:"id"`
+	RevisionID LoginRevisionID `json:"revision_id"`
+	ProjectID  ProjectID       `json:"project_id"`
+	Slug       LoginSlug       `json:"slug"`
+	Targets    LoginTargets    `json:"targets"`
+	// The flow definition revisions this login revision pins.
+	FlowDefinitions []LoginFlowDefinitionsItem `json:"flow_definitions"`
+	// The branding revision this login revision pins; absent for the built-in branding.
+	BrandingRevisionID OptString `json:"branding_revision_id"`
+	// The slugs of the connections the login offers, read live.
+	Connections []string `json:"connections"`
+	// The policies the login tightens, on top of the project's floor.
+	Policies []PublishPolicyRequest `json:"policies"`
+	// Why the login changed.
+	Message        OptString          `json:"message"`
+	RolledBackFrom OptLoginRevisionID `json:"rolled_back_from"`
+	// The user who saved this revision, absent for a project secret.
+	CreatedBy OptString `json:"created_by"`
+	// Who saved this revision - a person, a service (CI, zitadel apply), the system or an agent.
+	CreatedByType OptLoginCreatedByType `json:"created_by_type"`
+	// Whether this revision is what the login's targets serve now. Always false for an older revision in
+	// the history.
+	Live OptBool `json:"live"`
+	// When the login was first saved.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was saved.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Login) GetID() string {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *Login) GetRevisionID() LoginRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *Login) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetSlug returns the value of Slug.
+func (s *Login) GetSlug() LoginSlug {
+	return s.Slug
+}
+
+// GetTargets returns the value of Targets.
+func (s *Login) GetTargets() LoginTargets {
+	return s.Targets
+}
+
+// GetFlowDefinitions returns the value of FlowDefinitions.
+func (s *Login) GetFlowDefinitions() []LoginFlowDefinitionsItem {
+	return s.FlowDefinitions
+}
+
+// GetBrandingRevisionID returns the value of BrandingRevisionID.
+func (s *Login) GetBrandingRevisionID() OptString {
+	return s.BrandingRevisionID
+}
+
+// GetConnections returns the value of Connections.
+func (s *Login) GetConnections() []string {
+	return s.Connections
+}
+
+// GetPolicies returns the value of Policies.
+func (s *Login) GetPolicies() []PublishPolicyRequest {
+	return s.Policies
+}
+
+// GetMessage returns the value of Message.
+func (s *Login) GetMessage() OptString {
+	return s.Message
+}
+
+// GetRolledBackFrom returns the value of RolledBackFrom.
+func (s *Login) GetRolledBackFrom() OptLoginRevisionID {
+	return s.RolledBackFrom
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *Login) GetCreatedBy() OptString {
+	return s.CreatedBy
+}
+
+// GetCreatedByType returns the value of CreatedByType.
+func (s *Login) GetCreatedByType() OptLoginCreatedByType {
+	return s.CreatedByType
+}
+
+// GetLive returns the value of Live.
+func (s *Login) GetLive() OptBool {
+	return s.Live
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Login) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Login) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Login) SetID(val string) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *Login) SetRevisionID(val LoginRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *Login) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *Login) SetSlug(val LoginSlug) {
+	s.Slug = val
+}
+
+// SetTargets sets the value of Targets.
+func (s *Login) SetTargets(val LoginTargets) {
+	s.Targets = val
+}
+
+// SetFlowDefinitions sets the value of FlowDefinitions.
+func (s *Login) SetFlowDefinitions(val []LoginFlowDefinitionsItem) {
+	s.FlowDefinitions = val
+}
+
+// SetBrandingRevisionID sets the value of BrandingRevisionID.
+func (s *Login) SetBrandingRevisionID(val OptString) {
+	s.BrandingRevisionID = val
+}
+
+// SetConnections sets the value of Connections.
+func (s *Login) SetConnections(val []string) {
+	s.Connections = val
+}
+
+// SetPolicies sets the value of Policies.
+func (s *Login) SetPolicies(val []PublishPolicyRequest) {
+	s.Policies = val
+}
+
+// SetMessage sets the value of Message.
+func (s *Login) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetRolledBackFrom sets the value of RolledBackFrom.
+func (s *Login) SetRolledBackFrom(val OptLoginRevisionID) {
+	s.RolledBackFrom = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *Login) SetCreatedBy(val OptString) {
+	s.CreatedBy = val
+}
+
+// SetCreatedByType sets the value of CreatedByType.
+func (s *Login) SetCreatedByType(val OptLoginCreatedByType) {
+	s.CreatedByType = val
+}
+
+// SetLive sets the value of Live.
+func (s *Login) SetLive(val OptBool) {
+	s.Live = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Login) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Login) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+func (*Login) getLoginRes()      {}
+func (*Login) publishLoginRes()  {}
+func (*Login) rollbackLoginRes() {}
+
+// Who saved this revision - a person, a service (CI, zitadel apply), the system or an agent.
+type LoginCreatedByType string
+
+const (
+	LoginCreatedByTypeHuman   LoginCreatedByType = "human"
+	LoginCreatedByTypeService LoginCreatedByType = "service"
+	LoginCreatedByTypeSystem  LoginCreatedByType = "system"
+	LoginCreatedByTypeAgent   LoginCreatedByType = "agent"
+)
+
+// AllValues returns all LoginCreatedByType values.
+func (LoginCreatedByType) AllValues() []LoginCreatedByType {
+	return []LoginCreatedByType{
+		LoginCreatedByTypeHuman,
+		LoginCreatedByTypeService,
+		LoginCreatedByTypeSystem,
+		LoginCreatedByTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LoginCreatedByType) MarshalText() ([]byte, error) {
+	switch s {
+	case LoginCreatedByTypeHuman:
+		return []byte(s), nil
+	case LoginCreatedByTypeService:
+		return []byte(s), nil
+	case LoginCreatedByTypeSystem:
+		return []byte(s), nil
+	case LoginCreatedByTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LoginCreatedByType) UnmarshalText(data []byte) error {
+	switch LoginCreatedByType(data) {
+	case LoginCreatedByTypeHuman:
+		*s = LoginCreatedByTypeHuman
+		return nil
+	case LoginCreatedByTypeService:
+		*s = LoginCreatedByTypeService
+		return nil
+	case LoginCreatedByTypeSystem:
+		*s = LoginCreatedByTypeSystem
+		return nil
+	case LoginCreatedByTypeAgent:
+		*s = LoginCreatedByTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LoginFlowDefinitionsItem struct {
+	Name       string `json:"name"`
+	RevisionID string `json:"revision_id"`
+}
+
+// GetName returns the value of Name.
+func (s *LoginFlowDefinitionsItem) GetName() string {
+	return s.Name
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *LoginFlowDefinitionsItem) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// SetName sets the value of Name.
+func (s *LoginFlowDefinitionsItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *LoginFlowDefinitionsItem) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// A flow definition the login runs, by name. Without `revision_id`, the save pins the definition's
+// newest revision; a later publish of the definition goes live on the next save of the login.
+// Ref: #
+type LoginFlowRef struct {
+	// The flow definition's `name`, such as `default-login`.
+	Name string `json:"name"`
+	// The flow definition revision to pin, its `id`.
+	RevisionID OptString `json:"revision_id"`
+}
+
+// GetName returns the value of Name.
+func (s *LoginFlowRef) GetName() string {
+	return s.Name
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *LoginFlowRef) GetRevisionID() OptString {
+	return s.RevisionID
+}
+
+// SetName sets the value of Name.
+func (s *LoginFlowRef) SetName(val string) {
+	s.Name = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *LoginFlowRef) SetRevisionID(val OptString) {
+	s.RevisionID = val
+}
+
+type LoginRevisionID string
+
+type LoginSlug string
+
+// Where the login is live: the project's primary origins, which also serve callers that send no
+// `Origin`, or a list of preview URLs. Exactly one of the two. One login per project serves the
+// primary origins, and a URL belongs to one login at most.
+// Ref: #
+type LoginTargets struct {
+	// The login serves every primary origin of the project.
+	Primary OptBool `json:"primary"`
+	// The preview URLs the login serves, each matching one of the project's preview origin patterns. A
+	// login on preview URLs stays live there until it is saved elsewhere or the preview is removed.
+	PreviewUrls []string `json:"preview_urls"`
+}
+
+// GetPrimary returns the value of Primary.
+func (s *LoginTargets) GetPrimary() OptBool {
+	return s.Primary
+}
+
+// GetPreviewUrls returns the value of PreviewUrls.
+func (s *LoginTargets) GetPreviewUrls() []string {
+	return s.PreviewUrls
+}
+
+// SetPrimary sets the value of Primary.
+func (s *LoginTargets) SetPrimary(val OptBool) {
+	s.Primary = val
+}
+
+// SetPreviewUrls sets the value of PreviewUrls.
+func (s *LoginTargets) SetPreviewUrls(val []string) {
+	s.PreviewUrls = val
+}
 
 type LookupInvitationBadRequest ErrorDetails
 
@@ -78323,6 +79846,328 @@ func (o OptIssueChallengeRequestPasskeyOptionsUserVerification) Or(d IssueChalle
 	return d
 }
 
+// NewOptLgnConnectionNotFoundDetails returns new OptLgnConnectionNotFoundDetails with value set to v.
+func NewOptLgnConnectionNotFoundDetails(v LgnConnectionNotFoundDetails) OptLgnConnectionNotFoundDetails {
+	return OptLgnConnectionNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnConnectionNotFoundDetails is optional LgnConnectionNotFoundDetails.
+type OptLgnConnectionNotFoundDetails struct {
+	Value LgnConnectionNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnConnectionNotFoundDetails was set.
+func (o OptLgnConnectionNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnConnectionNotFoundDetails) Reset() {
+	var v LgnConnectionNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnConnectionNotFoundDetails) SetTo(v LgnConnectionNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnConnectionNotFoundDetails) Get() (v LgnConnectionNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnConnectionNotFoundDetails) Or(d LgnConnectionNotFoundDetails) LgnConnectionNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnInvalidDetails returns new OptLgnInvalidDetails with value set to v.
+func NewOptLgnInvalidDetails(v LgnInvalidDetails) OptLgnInvalidDetails {
+	return OptLgnInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnInvalidDetails is optional LgnInvalidDetails.
+type OptLgnInvalidDetails struct {
+	Value LgnInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnInvalidDetails was set.
+func (o OptLgnInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnInvalidDetails) Reset() {
+	var v LgnInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnInvalidDetails) SetTo(v LgnInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnInvalidDetails) Get() (v LgnInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnInvalidDetails) Or(d LgnInvalidDetails) LgnInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnLoosensFloorDetails returns new OptLgnLoosensFloorDetails with value set to v.
+func NewOptLgnLoosensFloorDetails(v LgnLoosensFloorDetails) OptLgnLoosensFloorDetails {
+	return OptLgnLoosensFloorDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnLoosensFloorDetails is optional LgnLoosensFloorDetails.
+type OptLgnLoosensFloorDetails struct {
+	Value LgnLoosensFloorDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnLoosensFloorDetails was set.
+func (o OptLgnLoosensFloorDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnLoosensFloorDetails) Reset() {
+	var v LgnLoosensFloorDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnLoosensFloorDetails) SetTo(v LgnLoosensFloorDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnLoosensFloorDetails) Get() (v LgnLoosensFloorDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnLoosensFloorDetails) Or(d LgnLoosensFloorDetails) LgnLoosensFloorDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnNotFoundDetails returns new OptLgnNotFoundDetails with value set to v.
+func NewOptLgnNotFoundDetails(v LgnNotFoundDetails) OptLgnNotFoundDetails {
+	return OptLgnNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnNotFoundDetails is optional LgnNotFoundDetails.
+type OptLgnNotFoundDetails struct {
+	Value LgnNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnNotFoundDetails was set.
+func (o OptLgnNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnNotFoundDetails) Reset() {
+	var v LgnNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnNotFoundDetails) SetTo(v LgnNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnNotFoundDetails) Get() (v LgnNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnNotFoundDetails) Or(d LgnNotFoundDetails) LgnNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnPermissionDeniedDetails returns new OptLgnPermissionDeniedDetails with value set to v.
+func NewOptLgnPermissionDeniedDetails(v LgnPermissionDeniedDetails) OptLgnPermissionDeniedDetails {
+	return OptLgnPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnPermissionDeniedDetails is optional LgnPermissionDeniedDetails.
+type OptLgnPermissionDeniedDetails struct {
+	Value LgnPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnPermissionDeniedDetails was set.
+func (o OptLgnPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnPermissionDeniedDetails) Reset() {
+	var v LgnPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnPermissionDeniedDetails) SetTo(v LgnPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnPermissionDeniedDetails) Get() (v LgnPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnPermissionDeniedDetails) Or(d LgnPermissionDeniedDetails) LgnPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnRevisionConflictDetails returns new OptLgnRevisionConflictDetails with value set to v.
+func NewOptLgnRevisionConflictDetails(v LgnRevisionConflictDetails) OptLgnRevisionConflictDetails {
+	return OptLgnRevisionConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnRevisionConflictDetails is optional LgnRevisionConflictDetails.
+type OptLgnRevisionConflictDetails struct {
+	Value LgnRevisionConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnRevisionConflictDetails was set.
+func (o OptLgnRevisionConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnRevisionConflictDetails) Reset() {
+	var v LgnRevisionConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnRevisionConflictDetails) SetTo(v LgnRevisionConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnRevisionConflictDetails) Get() (v LgnRevisionConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnRevisionConflictDetails) Or(d LgnRevisionConflictDetails) LgnRevisionConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLgnTargetTakenDetails returns new OptLgnTargetTakenDetails with value set to v.
+func NewOptLgnTargetTakenDetails(v LgnTargetTakenDetails) OptLgnTargetTakenDetails {
+	return OptLgnTargetTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLgnTargetTakenDetails is optional LgnTargetTakenDetails.
+type OptLgnTargetTakenDetails struct {
+	Value LgnTargetTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptLgnTargetTakenDetails was set.
+func (o OptLgnTargetTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLgnTargetTakenDetails) Reset() {
+	var v LgnTargetTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLgnTargetTakenDetails) SetTo(v LgnTargetTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLgnTargetTakenDetails) Get() (v LgnTargetTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLgnTargetTakenDetails) Or(d LgnTargetTakenDetails) LgnTargetTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptLimit returns new OptLimit with value set to v.
 func NewOptLimit(v Limit) OptLimit {
 	return OptLimit{
@@ -78685,6 +80530,98 @@ func (o OptListSchemasRevisions) Get() (v ListSchemasRevisions, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListSchemasRevisions) Or(d ListSchemasRevisions) ListSchemasRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLoginCreatedByType returns new OptLoginCreatedByType with value set to v.
+func NewOptLoginCreatedByType(v LoginCreatedByType) OptLoginCreatedByType {
+	return OptLoginCreatedByType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLoginCreatedByType is optional LoginCreatedByType.
+type OptLoginCreatedByType struct {
+	Value LoginCreatedByType
+	Set   bool
+}
+
+// IsSet returns true if OptLoginCreatedByType was set.
+func (o OptLoginCreatedByType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLoginCreatedByType) Reset() {
+	var v LoginCreatedByType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLoginCreatedByType) SetTo(v LoginCreatedByType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLoginCreatedByType) Get() (v LoginCreatedByType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLoginCreatedByType) Or(d LoginCreatedByType) LoginCreatedByType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLoginRevisionID returns new OptLoginRevisionID with value set to v.
+func NewOptLoginRevisionID(v LoginRevisionID) OptLoginRevisionID {
+	return OptLoginRevisionID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLoginRevisionID is optional LoginRevisionID.
+type OptLoginRevisionID struct {
+	Value LoginRevisionID
+	Set   bool
+}
+
+// IsSet returns true if OptLoginRevisionID was set.
+func (o OptLoginRevisionID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLoginRevisionID) Reset() {
+	var v LoginRevisionID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLoginRevisionID) SetTo(v LoginRevisionID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLoginRevisionID) Get() (v LoginRevisionID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLoginRevisionID) Or(d LoginRevisionID) LoginRevisionID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -101955,6 +103892,980 @@ type PublishIdpUnauthorized ErrorDetails
 
 func (*PublishIdpUnauthorized) publishIdpRes() {}
 
+// PublishLoginErrorResponse represents sum type.
+type PublishLoginErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   PublishLoginErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	DepConflict            DepConflict
+	DepInvalid             DepInvalid
+	DepNotFound            DepNotFound
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
+	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	LgnConnectionNotFound  LgnConnectionNotFound
+	LgnInvalid             LgnInvalid
+	LgnLoosensFloor        LgnLoosensFloor
+	LgnNotFound            LgnNotFound
+	LgnPermissionDenied    LgnPermissionDenied
+	LgnRevisionConflict    LgnRevisionConflict
+	LgnTargetTaken         LgnTargetTaken
+	NotImplemented         NotImplemented
+	PolInvalid             PolInvalid
+	ProjNotFound           ProjNotFound
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	RelInvalid             RelInvalid
+	RelNotFound            RelNotFound
+	RelProjectNotFound     RelProjectNotFound
+	RelRevisionUnpinnable  RelRevisionUnpinnable
+	RelRevoked             RelRevoked
+	RelUnresolvedReference RelUnresolvedReference
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
+	VarDocumentTooDeep     VarDocumentTooDeep
+}
+
+// PublishLoginErrorResponseType is oneOf type of PublishLoginErrorResponse.
+type PublishLoginErrorResponseType string
+
+// Possible values for PublishLoginErrorResponseType.
+const (
+	AuthScopeInsufficientPublishLoginErrorResponse  PublishLoginErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishLoginErrorResponse       PublishLoginErrorResponseType = "auth.unauthorized"
+	DepConflictPublishLoginErrorResponse            PublishLoginErrorResponseType = "dep.conflict"
+	DepInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "dep.invalid"
+	DepNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "dep.not_found"
+	DepVariablesMissingPublishLoginErrorResponse    PublishLoginErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretPublishLoginErrorResponse  PublishLoginErrorResponseType = "dep.variables_not_secret"
+	EvtInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "evt.invalid"
+	VarDecryptionFailedPublishLoginErrorResponse    PublishLoginErrorResponseType = "var.decryption_failed"
+	InternalPublishLoginErrorResponse               PublishLoginErrorResponseType = "internal"
+	LgnConnectionNotFoundPublishLoginErrorResponse  PublishLoginErrorResponseType = "lgn.connection_not_found"
+	LgnInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "lgn.invalid"
+	LgnLoosensFloorPublishLoginErrorResponse        PublishLoginErrorResponseType = "lgn.loosens_floor"
+	LgnNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedPublishLoginErrorResponse    PublishLoginErrorResponseType = "lgn.permission_denied"
+	LgnRevisionConflictPublishLoginErrorResponse    PublishLoginErrorResponseType = "lgn.revision_conflict"
+	LgnTargetTakenPublishLoginErrorResponse         PublishLoginErrorResponseType = "lgn.target_taken"
+	NotImplementedPublishLoginErrorResponse         PublishLoginErrorResponseType = "not_implemented"
+	PolInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "pol.invalid"
+	ProjNotFoundPublishLoginErrorResponse           PublishLoginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedPublishLoginErrorResponse   PublishLoginErrorResponseType = "proj.origin_not_allowed"
+	RelInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "rel.invalid"
+	RelNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "rel.not_found"
+	RelProjectNotFoundPublishLoginErrorResponse     PublishLoginErrorResponseType = "rel.project_not_found"
+	RelRevisionUnpinnablePublishLoginErrorResponse  PublishLoginErrorResponseType = "rel.revision_unpinnable"
+	RelRevokedPublishLoginErrorResponse             PublishLoginErrorResponseType = "rel.revoked"
+	RelUnresolvedReferencePublishLoginErrorResponse PublishLoginErrorResponseType = "rel.unresolved_reference"
+	ReqInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "req.invalid"
+	UnavailablePublishLoginErrorResponse            PublishLoginErrorResponseType = "unavailable"
+	VarDocumentTooDeepPublishLoginErrorResponse     PublishLoginErrorResponseType = "var.document_too_deep"
+)
+
+// IsAuthScopeInsufficient reports whether PublishLoginErrorResponse is AuthScopeInsufficient.
+func (s PublishLoginErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishLoginErrorResponse
+}
+
+// IsAuthUnauthorized reports whether PublishLoginErrorResponse is AuthUnauthorized.
+func (s PublishLoginErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedPublishLoginErrorResponse
+}
+
+// IsDepConflict reports whether PublishLoginErrorResponse is DepConflict.
+func (s PublishLoginErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictPublishLoginErrorResponse
+}
+
+// IsDepInvalid reports whether PublishLoginErrorResponse is DepInvalid.
+func (s PublishLoginErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishLoginErrorResponse
+}
+
+// IsDepNotFound reports whether PublishLoginErrorResponse is DepNotFound.
+func (s PublishLoginErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishLoginErrorResponse
+}
+
+// IsDepVariablesMissing reports whether PublishLoginErrorResponse is DepVariablesMissing.
+func (s PublishLoginErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishLoginErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether PublishLoginErrorResponse is DepVariablesNotSecret.
+func (s PublishLoginErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishLoginErrorResponse
+}
+
+// IsEvtInvalid reports whether PublishLoginErrorResponse is EvtInvalid.
+func (s PublishLoginErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidPublishLoginErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether PublishLoginErrorResponse is VarDecryptionFailed.
+func (s PublishLoginErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishLoginErrorResponse
+}
+
+// IsInternal reports whether PublishLoginErrorResponse is Internal.
+func (s PublishLoginErrorResponse) IsInternal() bool {
+	return s.Type == InternalPublishLoginErrorResponse
+}
+
+// IsLgnConnectionNotFound reports whether PublishLoginErrorResponse is LgnConnectionNotFound.
+func (s PublishLoginErrorResponse) IsLgnConnectionNotFound() bool {
+	return s.Type == LgnConnectionNotFoundPublishLoginErrorResponse
+}
+
+// IsLgnInvalid reports whether PublishLoginErrorResponse is LgnInvalid.
+func (s PublishLoginErrorResponse) IsLgnInvalid() bool {
+	return s.Type == LgnInvalidPublishLoginErrorResponse
+}
+
+// IsLgnLoosensFloor reports whether PublishLoginErrorResponse is LgnLoosensFloor.
+func (s PublishLoginErrorResponse) IsLgnLoosensFloor() bool {
+	return s.Type == LgnLoosensFloorPublishLoginErrorResponse
+}
+
+// IsLgnNotFound reports whether PublishLoginErrorResponse is LgnNotFound.
+func (s PublishLoginErrorResponse) IsLgnNotFound() bool {
+	return s.Type == LgnNotFoundPublishLoginErrorResponse
+}
+
+// IsLgnPermissionDenied reports whether PublishLoginErrorResponse is LgnPermissionDenied.
+func (s PublishLoginErrorResponse) IsLgnPermissionDenied() bool {
+	return s.Type == LgnPermissionDeniedPublishLoginErrorResponse
+}
+
+// IsLgnRevisionConflict reports whether PublishLoginErrorResponse is LgnRevisionConflict.
+func (s PublishLoginErrorResponse) IsLgnRevisionConflict() bool {
+	return s.Type == LgnRevisionConflictPublishLoginErrorResponse
+}
+
+// IsLgnTargetTaken reports whether PublishLoginErrorResponse is LgnTargetTaken.
+func (s PublishLoginErrorResponse) IsLgnTargetTaken() bool {
+	return s.Type == LgnTargetTakenPublishLoginErrorResponse
+}
+
+// IsNotImplemented reports whether PublishLoginErrorResponse is NotImplemented.
+func (s PublishLoginErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedPublishLoginErrorResponse
+}
+
+// IsPolInvalid reports whether PublishLoginErrorResponse is PolInvalid.
+func (s PublishLoginErrorResponse) IsPolInvalid() bool {
+	return s.Type == PolInvalidPublishLoginErrorResponse
+}
+
+// IsProjNotFound reports whether PublishLoginErrorResponse is ProjNotFound.
+func (s PublishLoginErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishLoginErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether PublishLoginErrorResponse is ProjOriginNotAllowed.
+func (s PublishLoginErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedPublishLoginErrorResponse
+}
+
+// IsRelInvalid reports whether PublishLoginErrorResponse is RelInvalid.
+func (s PublishLoginErrorResponse) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishLoginErrorResponse
+}
+
+// IsRelNotFound reports whether PublishLoginErrorResponse is RelNotFound.
+func (s PublishLoginErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishLoginErrorResponse
+}
+
+// IsRelProjectNotFound reports whether PublishLoginErrorResponse is RelProjectNotFound.
+func (s PublishLoginErrorResponse) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishLoginErrorResponse
+}
+
+// IsRelRevisionUnpinnable reports whether PublishLoginErrorResponse is RelRevisionUnpinnable.
+func (s PublishLoginErrorResponse) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishLoginErrorResponse
+}
+
+// IsRelRevoked reports whether PublishLoginErrorResponse is RelRevoked.
+func (s PublishLoginErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedPublishLoginErrorResponse
+}
+
+// IsRelUnresolvedReference reports whether PublishLoginErrorResponse is RelUnresolvedReference.
+func (s PublishLoginErrorResponse) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishLoginErrorResponse
+}
+
+// IsReqInvalid reports whether PublishLoginErrorResponse is ReqInvalid.
+func (s PublishLoginErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidPublishLoginErrorResponse
+}
+
+// IsUnavailable reports whether PublishLoginErrorResponse is Unavailable.
+func (s PublishLoginErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailablePublishLoginErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether PublishLoginErrorResponse is VarDocumentTooDeep.
+func (s PublishLoginErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishLoginErrorResponse
+}
+
+// SetAuthScopeInsufficient sets PublishLoginErrorResponse to AuthScopeInsufficient.
+func (s *PublishLoginErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishLoginErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishLoginErrorResponse is AuthScopeInsufficient.
+func (s PublishLoginErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishLoginErrorResponse returns new PublishLoginErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishLoginErrorResponse(v AuthScopeInsufficient) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets PublishLoginErrorResponse to AuthUnauthorized.
+func (s *PublishLoginErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedPublishLoginErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishLoginErrorResponse is AuthUnauthorized.
+func (s PublishLoginErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedPublishLoginErrorResponse returns new PublishLoginErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedPublishLoginErrorResponse(v AuthUnauthorized) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDepConflict sets PublishLoginErrorResponse to DepConflict.
+func (s *PublishLoginErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishLoginErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishLoginErrorResponse is DepConflict.
+func (s PublishLoginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepConflict.
+func NewDepConflictPublishLoginErrorResponse(v DepConflict) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets PublishLoginErrorResponse to DepInvalid.
+func (s *PublishLoginErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishLoginErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishLoginErrorResponse is DepInvalid.
+func (s PublishLoginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepInvalid.
+func NewDepInvalidPublishLoginErrorResponse(v DepInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets PublishLoginErrorResponse to DepNotFound.
+func (s *PublishLoginErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishLoginErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishLoginErrorResponse is DepNotFound.
+func (s PublishLoginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepNotFound.
+func NewDepNotFoundPublishLoginErrorResponse(v DepNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishLoginErrorResponse to DepVariablesMissing.
+func (s *PublishLoginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishLoginErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishLoginErrorResponse is DepVariablesMissing.
+func (s PublishLoginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingPublishLoginErrorResponse(v DepVariablesMissing) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishLoginErrorResponse to DepVariablesNotSecret.
+func (s *PublishLoginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishLoginErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishLoginErrorResponse is DepVariablesNotSecret.
+func (s PublishLoginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishLoginErrorResponse(v DepVariablesNotSecret) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets PublishLoginErrorResponse to EvtInvalid.
+func (s *PublishLoginErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidPublishLoginErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if PublishLoginErrorResponse is EvtInvalid.
+func (s PublishLoginErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from EvtInvalid.
+func NewEvtInvalidPublishLoginErrorResponse(v EvtInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets PublishLoginErrorResponse to VarDecryptionFailed.
+func (s *PublishLoginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishLoginErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishLoginErrorResponse is VarDecryptionFailed.
+func (s PublishLoginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishLoginErrorResponse returns new PublishLoginErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishLoginErrorResponse(v VarDecryptionFailed) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishLoginErrorResponse to Internal.
+func (s *PublishLoginErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalPublishLoginErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishLoginErrorResponse is Internal.
+func (s PublishLoginErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishLoginErrorResponse returns new PublishLoginErrorResponse from Internal.
+func NewInternalPublishLoginErrorResponse(v Internal) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetLgnConnectionNotFound sets PublishLoginErrorResponse to LgnConnectionNotFound.
+func (s *PublishLoginErrorResponse) SetLgnConnectionNotFound(v LgnConnectionNotFound) {
+	s.Type = LgnConnectionNotFoundPublishLoginErrorResponse
+	s.LgnConnectionNotFound = v
+}
+
+// GetLgnConnectionNotFound returns LgnConnectionNotFound and true boolean if PublishLoginErrorResponse is LgnConnectionNotFound.
+func (s PublishLoginErrorResponse) GetLgnConnectionNotFound() (v LgnConnectionNotFound, ok bool) {
+	if !s.IsLgnConnectionNotFound() {
+		return v, false
+	}
+	return s.LgnConnectionNotFound, true
+}
+
+// NewLgnConnectionNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnConnectionNotFound.
+func NewLgnConnectionNotFoundPublishLoginErrorResponse(v LgnConnectionNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnConnectionNotFound(v)
+	return s
+}
+
+// SetLgnInvalid sets PublishLoginErrorResponse to LgnInvalid.
+func (s *PublishLoginErrorResponse) SetLgnInvalid(v LgnInvalid) {
+	s.Type = LgnInvalidPublishLoginErrorResponse
+	s.LgnInvalid = v
+}
+
+// GetLgnInvalid returns LgnInvalid and true boolean if PublishLoginErrorResponse is LgnInvalid.
+func (s PublishLoginErrorResponse) GetLgnInvalid() (v LgnInvalid, ok bool) {
+	if !s.IsLgnInvalid() {
+		return v, false
+	}
+	return s.LgnInvalid, true
+}
+
+// NewLgnInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnInvalid.
+func NewLgnInvalidPublishLoginErrorResponse(v LgnInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnInvalid(v)
+	return s
+}
+
+// SetLgnLoosensFloor sets PublishLoginErrorResponse to LgnLoosensFloor.
+func (s *PublishLoginErrorResponse) SetLgnLoosensFloor(v LgnLoosensFloor) {
+	s.Type = LgnLoosensFloorPublishLoginErrorResponse
+	s.LgnLoosensFloor = v
+}
+
+// GetLgnLoosensFloor returns LgnLoosensFloor and true boolean if PublishLoginErrorResponse is LgnLoosensFloor.
+func (s PublishLoginErrorResponse) GetLgnLoosensFloor() (v LgnLoosensFloor, ok bool) {
+	if !s.IsLgnLoosensFloor() {
+		return v, false
+	}
+	return s.LgnLoosensFloor, true
+}
+
+// NewLgnLoosensFloorPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnLoosensFloor.
+func NewLgnLoosensFloorPublishLoginErrorResponse(v LgnLoosensFloor) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnLoosensFloor(v)
+	return s
+}
+
+// SetLgnNotFound sets PublishLoginErrorResponse to LgnNotFound.
+func (s *PublishLoginErrorResponse) SetLgnNotFound(v LgnNotFound) {
+	s.Type = LgnNotFoundPublishLoginErrorResponse
+	s.LgnNotFound = v
+}
+
+// GetLgnNotFound returns LgnNotFound and true boolean if PublishLoginErrorResponse is LgnNotFound.
+func (s PublishLoginErrorResponse) GetLgnNotFound() (v LgnNotFound, ok bool) {
+	if !s.IsLgnNotFound() {
+		return v, false
+	}
+	return s.LgnNotFound, true
+}
+
+// NewLgnNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnNotFound.
+func NewLgnNotFoundPublishLoginErrorResponse(v LgnNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnNotFound(v)
+	return s
+}
+
+// SetLgnPermissionDenied sets PublishLoginErrorResponse to LgnPermissionDenied.
+func (s *PublishLoginErrorResponse) SetLgnPermissionDenied(v LgnPermissionDenied) {
+	s.Type = LgnPermissionDeniedPublishLoginErrorResponse
+	s.LgnPermissionDenied = v
+}
+
+// GetLgnPermissionDenied returns LgnPermissionDenied and true boolean if PublishLoginErrorResponse is LgnPermissionDenied.
+func (s PublishLoginErrorResponse) GetLgnPermissionDenied() (v LgnPermissionDenied, ok bool) {
+	if !s.IsLgnPermissionDenied() {
+		return v, false
+	}
+	return s.LgnPermissionDenied, true
+}
+
+// NewLgnPermissionDeniedPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnPermissionDenied.
+func NewLgnPermissionDeniedPublishLoginErrorResponse(v LgnPermissionDenied) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnPermissionDenied(v)
+	return s
+}
+
+// SetLgnRevisionConflict sets PublishLoginErrorResponse to LgnRevisionConflict.
+func (s *PublishLoginErrorResponse) SetLgnRevisionConflict(v LgnRevisionConflict) {
+	s.Type = LgnRevisionConflictPublishLoginErrorResponse
+	s.LgnRevisionConflict = v
+}
+
+// GetLgnRevisionConflict returns LgnRevisionConflict and true boolean if PublishLoginErrorResponse is LgnRevisionConflict.
+func (s PublishLoginErrorResponse) GetLgnRevisionConflict() (v LgnRevisionConflict, ok bool) {
+	if !s.IsLgnRevisionConflict() {
+		return v, false
+	}
+	return s.LgnRevisionConflict, true
+}
+
+// NewLgnRevisionConflictPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnRevisionConflict.
+func NewLgnRevisionConflictPublishLoginErrorResponse(v LgnRevisionConflict) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnRevisionConflict(v)
+	return s
+}
+
+// SetLgnTargetTaken sets PublishLoginErrorResponse to LgnTargetTaken.
+func (s *PublishLoginErrorResponse) SetLgnTargetTaken(v LgnTargetTaken) {
+	s.Type = LgnTargetTakenPublishLoginErrorResponse
+	s.LgnTargetTaken = v
+}
+
+// GetLgnTargetTaken returns LgnTargetTaken and true boolean if PublishLoginErrorResponse is LgnTargetTaken.
+func (s PublishLoginErrorResponse) GetLgnTargetTaken() (v LgnTargetTaken, ok bool) {
+	if !s.IsLgnTargetTaken() {
+		return v, false
+	}
+	return s.LgnTargetTaken, true
+}
+
+// NewLgnTargetTakenPublishLoginErrorResponse returns new PublishLoginErrorResponse from LgnTargetTaken.
+func NewLgnTargetTakenPublishLoginErrorResponse(v LgnTargetTaken) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetLgnTargetTaken(v)
+	return s
+}
+
+// SetNotImplemented sets PublishLoginErrorResponse to NotImplemented.
+func (s *PublishLoginErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedPublishLoginErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if PublishLoginErrorResponse is NotImplemented.
+func (s PublishLoginErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedPublishLoginErrorResponse returns new PublishLoginErrorResponse from NotImplemented.
+func NewNotImplementedPublishLoginErrorResponse(v NotImplemented) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetPolInvalid sets PublishLoginErrorResponse to PolInvalid.
+func (s *PublishLoginErrorResponse) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidPublishLoginErrorResponse
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if PublishLoginErrorResponse is PolInvalid.
+func (s PublishLoginErrorResponse) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from PolInvalid.
+func NewPolInvalidPublishLoginErrorResponse(v PolInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetProjNotFound sets PublishLoginErrorResponse to ProjNotFound.
+func (s *PublishLoginErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishLoginErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishLoginErrorResponse is ProjNotFound.
+func (s PublishLoginErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from ProjNotFound.
+func NewProjNotFoundPublishLoginErrorResponse(v ProjNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets PublishLoginErrorResponse to ProjOriginNotAllowed.
+func (s *PublishLoginErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedPublishLoginErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if PublishLoginErrorResponse is ProjOriginNotAllowed.
+func (s PublishLoginErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedPublishLoginErrorResponse returns new PublishLoginErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedPublishLoginErrorResponse(v ProjOriginNotAllowed) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelInvalid sets PublishLoginErrorResponse to RelInvalid.
+func (s *PublishLoginErrorResponse) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishLoginErrorResponse
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishLoginErrorResponse is RelInvalid.
+func (s PublishLoginErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelInvalid.
+func NewRelInvalidPublishLoginErrorResponse(v RelInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelNotFound sets PublishLoginErrorResponse to RelNotFound.
+func (s *PublishLoginErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishLoginErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishLoginErrorResponse is RelNotFound.
+func (s PublishLoginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelNotFound.
+func NewRelNotFoundPublishLoginErrorResponse(v RelNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishLoginErrorResponse to RelProjectNotFound.
+func (s *PublishLoginErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishLoginErrorResponse
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishLoginErrorResponse is RelProjectNotFound.
+func (s PublishLoginErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelProjectNotFound.
+func NewRelProjectNotFoundPublishLoginErrorResponse(v RelProjectNotFound) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishLoginErrorResponse to RelRevisionUnpinnable.
+func (s *PublishLoginErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishLoginErrorResponse
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishLoginErrorResponse is RelRevisionUnpinnable.
+func (s PublishLoginErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishLoginErrorResponse returns new PublishLoginErrorResponse from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishLoginErrorResponse(v RelRevisionUnpinnable) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelRevoked sets PublishLoginErrorResponse to RelRevoked.
+func (s *PublishLoginErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishLoginErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishLoginErrorResponse is RelRevoked.
+func (s PublishLoginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelRevoked.
+func NewRelRevokedPublishLoginErrorResponse(v RelRevoked) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishLoginErrorResponse to RelUnresolvedReference.
+func (s *PublishLoginErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishLoginErrorResponse
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishLoginErrorResponse is RelUnresolvedReference.
+func (s PublishLoginErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishLoginErrorResponse returns new PublishLoginErrorResponse from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishLoginErrorResponse(v RelUnresolvedReference) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
+// SetReqInvalid sets PublishLoginErrorResponse to ReqInvalid.
+func (s *PublishLoginErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidPublishLoginErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if PublishLoginErrorResponse is ReqInvalid.
+func (s PublishLoginErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from ReqInvalid.
+func NewReqInvalidPublishLoginErrorResponse(v ReqInvalid) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets PublishLoginErrorResponse to Unavailable.
+func (s *PublishLoginErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailablePublishLoginErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if PublishLoginErrorResponse is Unavailable.
+func (s PublishLoginErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailablePublishLoginErrorResponse returns new PublishLoginErrorResponse from Unavailable.
+func NewUnavailablePublishLoginErrorResponse(v Unavailable) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets PublishLoginErrorResponse to VarDocumentTooDeep.
+func (s *PublishLoginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishLoginErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishLoginErrorResponse is VarDocumentTooDeep.
+func (s PublishLoginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishLoginErrorResponse returns new PublishLoginErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishLoginErrorResponse(v VarDocumentTooDeep) PublishLoginErrorResponse {
+	var s PublishLoginErrorResponse
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+// PublishLoginErrorResponseStatusCode wraps PublishLoginErrorResponse with StatusCode.
+type PublishLoginErrorResponseStatusCode struct {
+	StatusCode int
+	Response   PublishLoginErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *PublishLoginErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *PublishLoginErrorResponseStatusCode) GetResponse() PublishLoginErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *PublishLoginErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *PublishLoginErrorResponseStatusCode) SetResponse(val PublishLoginErrorResponse) {
+	s.Response = val
+}
+
+func (*PublishLoginErrorResponseStatusCode) publishLoginRes() {}
+
+// The whole content of a login. Publishing it appends the login's newest revision and makes it live on
+// its targets in the same call.
+// Ref: #
+type PublishLoginRequest struct {
+	Slug    LoginSlug    `json:"slug"`
+	Targets LoginTargets `json:"targets"`
+	// The flow definitions the login runs.
+	FlowDefinitions []LoginFlowRef `json:"flow_definitions"`
+	// The branding revision the login renders. Left out, the save pins the project's newest branding
+	// revision; an empty string uses the built-in branding.
+	BrandingRevisionID OptString `json:"branding_revision_id"`
+	// The slugs of the project's connections the login offers, such as `google` and `github`. A connection
+	// is read live: publishing a new revision of it applies to every login that offers it, with no save of
+	// the login. Connections the login's flows or user schema name are offered as well.
+	Connections []string `json:"connections"`
+	// Policies the login tightens. The project's policy for the operation is the floor and always applies:
+	// a setting the login leaves out inherits the floor's, and a setting weaker than the floor's answers
+	// `lgn.loosens_floor`. If the floor later rises above the login, the floor wins.
+	Policies []PublishPolicyRequest `json:"policies"`
+	// Why the login changed, shown in its history.
+	Message OptString `json:"message"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *PublishLoginRequest) GetSlug() LoginSlug {
+	return s.Slug
+}
+
+// GetTargets returns the value of Targets.
+func (s *PublishLoginRequest) GetTargets() LoginTargets {
+	return s.Targets
+}
+
+// GetFlowDefinitions returns the value of FlowDefinitions.
+func (s *PublishLoginRequest) GetFlowDefinitions() []LoginFlowRef {
+	return s.FlowDefinitions
+}
+
+// GetBrandingRevisionID returns the value of BrandingRevisionID.
+func (s *PublishLoginRequest) GetBrandingRevisionID() OptString {
+	return s.BrandingRevisionID
+}
+
+// GetConnections returns the value of Connections.
+func (s *PublishLoginRequest) GetConnections() []string {
+	return s.Connections
+}
+
+// GetPolicies returns the value of Policies.
+func (s *PublishLoginRequest) GetPolicies() []PublishPolicyRequest {
+	return s.Policies
+}
+
+// GetMessage returns the value of Message.
+func (s *PublishLoginRequest) GetMessage() OptString {
+	return s.Message
+}
+
+// SetSlug sets the value of Slug.
+func (s *PublishLoginRequest) SetSlug(val LoginSlug) {
+	s.Slug = val
+}
+
+// SetTargets sets the value of Targets.
+func (s *PublishLoginRequest) SetTargets(val LoginTargets) {
+	s.Targets = val
+}
+
+// SetFlowDefinitions sets the value of FlowDefinitions.
+func (s *PublishLoginRequest) SetFlowDefinitions(val []LoginFlowRef) {
+	s.FlowDefinitions = val
+}
+
+// SetBrandingRevisionID sets the value of BrandingRevisionID.
+func (s *PublishLoginRequest) SetBrandingRevisionID(val OptString) {
+	s.BrandingRevisionID = val
+}
+
+// SetConnections sets the value of Connections.
+func (s *PublishLoginRequest) SetConnections(val []string) {
+	s.Connections = val
+}
+
+// SetPolicies sets the value of Policies.
+func (s *PublishLoginRequest) SetPolicies(val []PublishPolicyRequest) {
+	s.Policies = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PublishLoginRequest) SetMessage(val OptString) {
+	s.Message = val
+}
+
 // PublishPolicyErrorResponse represents sum type.
 type PublishPolicyErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -108141,6 +111052,7 @@ const (
 	ReleasePointerKindPolicy         ReleasePointerKind = "policy"
 	ReleasePointerKindOAuth          ReleasePointerKind = "oauth"
 	ReleasePointerKindApplication    ReleasePointerKind = "application"
+	ReleasePointerKindLogin          ReleasePointerKind = "login"
 )
 
 // AllValues returns all ReleasePointerKind values.
@@ -108153,6 +111065,7 @@ func (ReleasePointerKind) AllValues() []ReleasePointerKind {
 		ReleasePointerKindPolicy,
 		ReleasePointerKindOAuth,
 		ReleasePointerKindApplication,
+		ReleasePointerKindLogin,
 	}
 }
 
@@ -108172,6 +111085,8 @@ func (s ReleasePointerKind) MarshalText() ([]byte, error) {
 	case ReleasePointerKindOAuth:
 		return []byte(s), nil
 	case ReleasePointerKindApplication:
+		return []byte(s), nil
+	case ReleasePointerKindLogin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -108201,6 +111116,9 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 		return nil
 	case ReleasePointerKindApplication:
 		*s = ReleasePointerKindApplication
+		return nil
+	case ReleasePointerKindLogin:
+		*s = ReleasePointerKindLogin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -113168,6 +116086,886 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 // SetExpectedDeploymentID sets the value of ExpectedDeploymentID.
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
+}
+
+// RollbackLoginErrorResponse represents sum type.
+type RollbackLoginErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   RollbackLoginErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	DepConflict            DepConflict
+	DepInvalid             DepInvalid
+	DepNotFound            DepNotFound
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
+	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	LgnConnectionNotFound  LgnConnectionNotFound
+	LgnInvalid             LgnInvalid
+	LgnLoosensFloor        LgnLoosensFloor
+	LgnNotFound            LgnNotFound
+	LgnPermissionDenied    LgnPermissionDenied
+	LgnRevisionConflict    LgnRevisionConflict
+	LgnTargetTaken         LgnTargetTaken
+	NotImplemented         NotImplemented
+	ProjNotFound           ProjNotFound
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	RelInvalid             RelInvalid
+	RelNotFound            RelNotFound
+	RelProjectNotFound     RelProjectNotFound
+	RelRevisionUnpinnable  RelRevisionUnpinnable
+	RelRevoked             RelRevoked
+	RelUnresolvedReference RelUnresolvedReference
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
+	VarDocumentTooDeep     VarDocumentTooDeep
+}
+
+// RollbackLoginErrorResponseType is oneOf type of RollbackLoginErrorResponse.
+type RollbackLoginErrorResponseType string
+
+// Possible values for RollbackLoginErrorResponseType.
+const (
+	AuthScopeInsufficientRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRollbackLoginErrorResponse       RollbackLoginErrorResponseType = "auth.unauthorized"
+	DepConflictRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "dep.conflict"
+	DepInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "dep.invalid"
+	DepNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "dep.not_found"
+	DepVariablesMissingRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "dep.variables_not_secret"
+	EvtInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "evt.invalid"
+	VarDecryptionFailedRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "var.decryption_failed"
+	InternalRollbackLoginErrorResponse               RollbackLoginErrorResponseType = "internal"
+	LgnConnectionNotFoundRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "lgn.connection_not_found"
+	LgnInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "lgn.invalid"
+	LgnLoosensFloorRollbackLoginErrorResponse        RollbackLoginErrorResponseType = "lgn.loosens_floor"
+	LgnNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "lgn.permission_denied"
+	LgnRevisionConflictRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "lgn.revision_conflict"
+	LgnTargetTakenRollbackLoginErrorResponse         RollbackLoginErrorResponseType = "lgn.target_taken"
+	NotImplementedRollbackLoginErrorResponse         RollbackLoginErrorResponseType = "not_implemented"
+	ProjNotFoundRollbackLoginErrorResponse           RollbackLoginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedRollbackLoginErrorResponse   RollbackLoginErrorResponseType = "proj.origin_not_allowed"
+	RelInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "rel.invalid"
+	RelNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "rel.not_found"
+	RelProjectNotFoundRollbackLoginErrorResponse     RollbackLoginErrorResponseType = "rel.project_not_found"
+	RelRevisionUnpinnableRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "rel.revision_unpinnable"
+	RelRevokedRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "rel.revoked"
+	RelUnresolvedReferenceRollbackLoginErrorResponse RollbackLoginErrorResponseType = "rel.unresolved_reference"
+	ReqInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "req.invalid"
+	UnavailableRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "unavailable"
+	VarDocumentTooDeepRollbackLoginErrorResponse     RollbackLoginErrorResponseType = "var.document_too_deep"
+)
+
+// IsAuthScopeInsufficient reports whether RollbackLoginErrorResponse is AuthScopeInsufficient.
+func (s RollbackLoginErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRollbackLoginErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RollbackLoginErrorResponse is AuthUnauthorized.
+func (s RollbackLoginErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRollbackLoginErrorResponse
+}
+
+// IsDepConflict reports whether RollbackLoginErrorResponse is DepConflict.
+func (s RollbackLoginErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictRollbackLoginErrorResponse
+}
+
+// IsDepInvalid reports whether RollbackLoginErrorResponse is DepInvalid.
+func (s RollbackLoginErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidRollbackLoginErrorResponse
+}
+
+// IsDepNotFound reports whether RollbackLoginErrorResponse is DepNotFound.
+func (s RollbackLoginErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundRollbackLoginErrorResponse
+}
+
+// IsDepVariablesMissing reports whether RollbackLoginErrorResponse is DepVariablesMissing.
+func (s RollbackLoginErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingRollbackLoginErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether RollbackLoginErrorResponse is DepVariablesNotSecret.
+func (s RollbackLoginErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretRollbackLoginErrorResponse
+}
+
+// IsEvtInvalid reports whether RollbackLoginErrorResponse is EvtInvalid.
+func (s RollbackLoginErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRollbackLoginErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether RollbackLoginErrorResponse is VarDecryptionFailed.
+func (s RollbackLoginErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedRollbackLoginErrorResponse
+}
+
+// IsInternal reports whether RollbackLoginErrorResponse is Internal.
+func (s RollbackLoginErrorResponse) IsInternal() bool {
+	return s.Type == InternalRollbackLoginErrorResponse
+}
+
+// IsLgnConnectionNotFound reports whether RollbackLoginErrorResponse is LgnConnectionNotFound.
+func (s RollbackLoginErrorResponse) IsLgnConnectionNotFound() bool {
+	return s.Type == LgnConnectionNotFoundRollbackLoginErrorResponse
+}
+
+// IsLgnInvalid reports whether RollbackLoginErrorResponse is LgnInvalid.
+func (s RollbackLoginErrorResponse) IsLgnInvalid() bool {
+	return s.Type == LgnInvalidRollbackLoginErrorResponse
+}
+
+// IsLgnLoosensFloor reports whether RollbackLoginErrorResponse is LgnLoosensFloor.
+func (s RollbackLoginErrorResponse) IsLgnLoosensFloor() bool {
+	return s.Type == LgnLoosensFloorRollbackLoginErrorResponse
+}
+
+// IsLgnNotFound reports whether RollbackLoginErrorResponse is LgnNotFound.
+func (s RollbackLoginErrorResponse) IsLgnNotFound() bool {
+	return s.Type == LgnNotFoundRollbackLoginErrorResponse
+}
+
+// IsLgnPermissionDenied reports whether RollbackLoginErrorResponse is LgnPermissionDenied.
+func (s RollbackLoginErrorResponse) IsLgnPermissionDenied() bool {
+	return s.Type == LgnPermissionDeniedRollbackLoginErrorResponse
+}
+
+// IsLgnRevisionConflict reports whether RollbackLoginErrorResponse is LgnRevisionConflict.
+func (s RollbackLoginErrorResponse) IsLgnRevisionConflict() bool {
+	return s.Type == LgnRevisionConflictRollbackLoginErrorResponse
+}
+
+// IsLgnTargetTaken reports whether RollbackLoginErrorResponse is LgnTargetTaken.
+func (s RollbackLoginErrorResponse) IsLgnTargetTaken() bool {
+	return s.Type == LgnTargetTakenRollbackLoginErrorResponse
+}
+
+// IsNotImplemented reports whether RollbackLoginErrorResponse is NotImplemented.
+func (s RollbackLoginErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRollbackLoginErrorResponse
+}
+
+// IsProjNotFound reports whether RollbackLoginErrorResponse is ProjNotFound.
+func (s RollbackLoginErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundRollbackLoginErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether RollbackLoginErrorResponse is ProjOriginNotAllowed.
+func (s RollbackLoginErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedRollbackLoginErrorResponse
+}
+
+// IsRelInvalid reports whether RollbackLoginErrorResponse is RelInvalid.
+func (s RollbackLoginErrorResponse) IsRelInvalid() bool {
+	return s.Type == RelInvalidRollbackLoginErrorResponse
+}
+
+// IsRelNotFound reports whether RollbackLoginErrorResponse is RelNotFound.
+func (s RollbackLoginErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundRollbackLoginErrorResponse
+}
+
+// IsRelProjectNotFound reports whether RollbackLoginErrorResponse is RelProjectNotFound.
+func (s RollbackLoginErrorResponse) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundRollbackLoginErrorResponse
+}
+
+// IsRelRevisionUnpinnable reports whether RollbackLoginErrorResponse is RelRevisionUnpinnable.
+func (s RollbackLoginErrorResponse) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnableRollbackLoginErrorResponse
+}
+
+// IsRelRevoked reports whether RollbackLoginErrorResponse is RelRevoked.
+func (s RollbackLoginErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedRollbackLoginErrorResponse
+}
+
+// IsRelUnresolvedReference reports whether RollbackLoginErrorResponse is RelUnresolvedReference.
+func (s RollbackLoginErrorResponse) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferenceRollbackLoginErrorResponse
+}
+
+// IsReqInvalid reports whether RollbackLoginErrorResponse is ReqInvalid.
+func (s RollbackLoginErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRollbackLoginErrorResponse
+}
+
+// IsUnavailable reports whether RollbackLoginErrorResponse is Unavailable.
+func (s RollbackLoginErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRollbackLoginErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether RollbackLoginErrorResponse is VarDocumentTooDeep.
+func (s RollbackLoginErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepRollbackLoginErrorResponse
+}
+
+// SetAuthScopeInsufficient sets RollbackLoginErrorResponse to AuthScopeInsufficient.
+func (s *RollbackLoginErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRollbackLoginErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RollbackLoginErrorResponse is AuthScopeInsufficient.
+func (s RollbackLoginErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRollbackLoginErrorResponse(v AuthScopeInsufficient) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RollbackLoginErrorResponse to AuthUnauthorized.
+func (s *RollbackLoginErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRollbackLoginErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RollbackLoginErrorResponse is AuthUnauthorized.
+func (s RollbackLoginErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRollbackLoginErrorResponse(v AuthUnauthorized) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDepConflict sets RollbackLoginErrorResponse to DepConflict.
+func (s *RollbackLoginErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictRollbackLoginErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if RollbackLoginErrorResponse is DepConflict.
+func (s RollbackLoginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepConflict.
+func NewDepConflictRollbackLoginErrorResponse(v DepConflict) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets RollbackLoginErrorResponse to DepInvalid.
+func (s *RollbackLoginErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidRollbackLoginErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if RollbackLoginErrorResponse is DepInvalid.
+func (s RollbackLoginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepInvalid.
+func NewDepInvalidRollbackLoginErrorResponse(v DepInvalid) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets RollbackLoginErrorResponse to DepNotFound.
+func (s *RollbackLoginErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundRollbackLoginErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if RollbackLoginErrorResponse is DepNotFound.
+func (s RollbackLoginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepNotFound.
+func NewDepNotFoundRollbackLoginErrorResponse(v DepNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets RollbackLoginErrorResponse to DepVariablesMissing.
+func (s *RollbackLoginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingRollbackLoginErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if RollbackLoginErrorResponse is DepVariablesMissing.
+func (s RollbackLoginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingRollbackLoginErrorResponse(v DepVariablesMissing) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets RollbackLoginErrorResponse to DepVariablesNotSecret.
+func (s *RollbackLoginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretRollbackLoginErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if RollbackLoginErrorResponse is DepVariablesNotSecret.
+func (s RollbackLoginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretRollbackLoginErrorResponse(v DepVariablesNotSecret) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets RollbackLoginErrorResponse to EvtInvalid.
+func (s *RollbackLoginErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRollbackLoginErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RollbackLoginErrorResponse is EvtInvalid.
+func (s RollbackLoginErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from EvtInvalid.
+func NewEvtInvalidRollbackLoginErrorResponse(v EvtInvalid) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets RollbackLoginErrorResponse to VarDecryptionFailed.
+func (s *RollbackLoginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedRollbackLoginErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if RollbackLoginErrorResponse is VarDecryptionFailed.
+func (s RollbackLoginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedRollbackLoginErrorResponse(v VarDecryptionFailed) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets RollbackLoginErrorResponse to Internal.
+func (s *RollbackLoginErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRollbackLoginErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RollbackLoginErrorResponse is Internal.
+func (s RollbackLoginErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from Internal.
+func NewInternalRollbackLoginErrorResponse(v Internal) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetLgnConnectionNotFound sets RollbackLoginErrorResponse to LgnConnectionNotFound.
+func (s *RollbackLoginErrorResponse) SetLgnConnectionNotFound(v LgnConnectionNotFound) {
+	s.Type = LgnConnectionNotFoundRollbackLoginErrorResponse
+	s.LgnConnectionNotFound = v
+}
+
+// GetLgnConnectionNotFound returns LgnConnectionNotFound and true boolean if RollbackLoginErrorResponse is LgnConnectionNotFound.
+func (s RollbackLoginErrorResponse) GetLgnConnectionNotFound() (v LgnConnectionNotFound, ok bool) {
+	if !s.IsLgnConnectionNotFound() {
+		return v, false
+	}
+	return s.LgnConnectionNotFound, true
+}
+
+// NewLgnConnectionNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnConnectionNotFound.
+func NewLgnConnectionNotFoundRollbackLoginErrorResponse(v LgnConnectionNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnConnectionNotFound(v)
+	return s
+}
+
+// SetLgnInvalid sets RollbackLoginErrorResponse to LgnInvalid.
+func (s *RollbackLoginErrorResponse) SetLgnInvalid(v LgnInvalid) {
+	s.Type = LgnInvalidRollbackLoginErrorResponse
+	s.LgnInvalid = v
+}
+
+// GetLgnInvalid returns LgnInvalid and true boolean if RollbackLoginErrorResponse is LgnInvalid.
+func (s RollbackLoginErrorResponse) GetLgnInvalid() (v LgnInvalid, ok bool) {
+	if !s.IsLgnInvalid() {
+		return v, false
+	}
+	return s.LgnInvalid, true
+}
+
+// NewLgnInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnInvalid.
+func NewLgnInvalidRollbackLoginErrorResponse(v LgnInvalid) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnInvalid(v)
+	return s
+}
+
+// SetLgnLoosensFloor sets RollbackLoginErrorResponse to LgnLoosensFloor.
+func (s *RollbackLoginErrorResponse) SetLgnLoosensFloor(v LgnLoosensFloor) {
+	s.Type = LgnLoosensFloorRollbackLoginErrorResponse
+	s.LgnLoosensFloor = v
+}
+
+// GetLgnLoosensFloor returns LgnLoosensFloor and true boolean if RollbackLoginErrorResponse is LgnLoosensFloor.
+func (s RollbackLoginErrorResponse) GetLgnLoosensFloor() (v LgnLoosensFloor, ok bool) {
+	if !s.IsLgnLoosensFloor() {
+		return v, false
+	}
+	return s.LgnLoosensFloor, true
+}
+
+// NewLgnLoosensFloorRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnLoosensFloor.
+func NewLgnLoosensFloorRollbackLoginErrorResponse(v LgnLoosensFloor) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnLoosensFloor(v)
+	return s
+}
+
+// SetLgnNotFound sets RollbackLoginErrorResponse to LgnNotFound.
+func (s *RollbackLoginErrorResponse) SetLgnNotFound(v LgnNotFound) {
+	s.Type = LgnNotFoundRollbackLoginErrorResponse
+	s.LgnNotFound = v
+}
+
+// GetLgnNotFound returns LgnNotFound and true boolean if RollbackLoginErrorResponse is LgnNotFound.
+func (s RollbackLoginErrorResponse) GetLgnNotFound() (v LgnNotFound, ok bool) {
+	if !s.IsLgnNotFound() {
+		return v, false
+	}
+	return s.LgnNotFound, true
+}
+
+// NewLgnNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnNotFound.
+func NewLgnNotFoundRollbackLoginErrorResponse(v LgnNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnNotFound(v)
+	return s
+}
+
+// SetLgnPermissionDenied sets RollbackLoginErrorResponse to LgnPermissionDenied.
+func (s *RollbackLoginErrorResponse) SetLgnPermissionDenied(v LgnPermissionDenied) {
+	s.Type = LgnPermissionDeniedRollbackLoginErrorResponse
+	s.LgnPermissionDenied = v
+}
+
+// GetLgnPermissionDenied returns LgnPermissionDenied and true boolean if RollbackLoginErrorResponse is LgnPermissionDenied.
+func (s RollbackLoginErrorResponse) GetLgnPermissionDenied() (v LgnPermissionDenied, ok bool) {
+	if !s.IsLgnPermissionDenied() {
+		return v, false
+	}
+	return s.LgnPermissionDenied, true
+}
+
+// NewLgnPermissionDeniedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnPermissionDenied.
+func NewLgnPermissionDeniedRollbackLoginErrorResponse(v LgnPermissionDenied) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnPermissionDenied(v)
+	return s
+}
+
+// SetLgnRevisionConflict sets RollbackLoginErrorResponse to LgnRevisionConflict.
+func (s *RollbackLoginErrorResponse) SetLgnRevisionConflict(v LgnRevisionConflict) {
+	s.Type = LgnRevisionConflictRollbackLoginErrorResponse
+	s.LgnRevisionConflict = v
+}
+
+// GetLgnRevisionConflict returns LgnRevisionConflict and true boolean if RollbackLoginErrorResponse is LgnRevisionConflict.
+func (s RollbackLoginErrorResponse) GetLgnRevisionConflict() (v LgnRevisionConflict, ok bool) {
+	if !s.IsLgnRevisionConflict() {
+		return v, false
+	}
+	return s.LgnRevisionConflict, true
+}
+
+// NewLgnRevisionConflictRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnRevisionConflict.
+func NewLgnRevisionConflictRollbackLoginErrorResponse(v LgnRevisionConflict) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnRevisionConflict(v)
+	return s
+}
+
+// SetLgnTargetTaken sets RollbackLoginErrorResponse to LgnTargetTaken.
+func (s *RollbackLoginErrorResponse) SetLgnTargetTaken(v LgnTargetTaken) {
+	s.Type = LgnTargetTakenRollbackLoginErrorResponse
+	s.LgnTargetTaken = v
+}
+
+// GetLgnTargetTaken returns LgnTargetTaken and true boolean if RollbackLoginErrorResponse is LgnTargetTaken.
+func (s RollbackLoginErrorResponse) GetLgnTargetTaken() (v LgnTargetTaken, ok bool) {
+	if !s.IsLgnTargetTaken() {
+		return v, false
+	}
+	return s.LgnTargetTaken, true
+}
+
+// NewLgnTargetTakenRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from LgnTargetTaken.
+func NewLgnTargetTakenRollbackLoginErrorResponse(v LgnTargetTaken) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetLgnTargetTaken(v)
+	return s
+}
+
+// SetNotImplemented sets RollbackLoginErrorResponse to NotImplemented.
+func (s *RollbackLoginErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRollbackLoginErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RollbackLoginErrorResponse is NotImplemented.
+func (s RollbackLoginErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from NotImplemented.
+func NewNotImplementedRollbackLoginErrorResponse(v NotImplemented) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjNotFound sets RollbackLoginErrorResponse to ProjNotFound.
+func (s *RollbackLoginErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundRollbackLoginErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if RollbackLoginErrorResponse is ProjNotFound.
+func (s RollbackLoginErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from ProjNotFound.
+func NewProjNotFoundRollbackLoginErrorResponse(v ProjNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets RollbackLoginErrorResponse to ProjOriginNotAllowed.
+func (s *RollbackLoginErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedRollbackLoginErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if RollbackLoginErrorResponse is ProjOriginNotAllowed.
+func (s RollbackLoginErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedRollbackLoginErrorResponse(v ProjOriginNotAllowed) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelInvalid sets RollbackLoginErrorResponse to RelInvalid.
+func (s *RollbackLoginErrorResponse) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidRollbackLoginErrorResponse
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if RollbackLoginErrorResponse is RelInvalid.
+func (s RollbackLoginErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelInvalid.
+func NewRelInvalidRollbackLoginErrorResponse(v RelInvalid) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelNotFound sets RollbackLoginErrorResponse to RelNotFound.
+func (s *RollbackLoginErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundRollbackLoginErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if RollbackLoginErrorResponse is RelNotFound.
+func (s RollbackLoginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelNotFound.
+func NewRelNotFoundRollbackLoginErrorResponse(v RelNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets RollbackLoginErrorResponse to RelProjectNotFound.
+func (s *RollbackLoginErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundRollbackLoginErrorResponse
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if RollbackLoginErrorResponse is RelProjectNotFound.
+func (s RollbackLoginErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelProjectNotFound.
+func NewRelProjectNotFoundRollbackLoginErrorResponse(v RelProjectNotFound) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets RollbackLoginErrorResponse to RelRevisionUnpinnable.
+func (s *RollbackLoginErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnableRollbackLoginErrorResponse
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if RollbackLoginErrorResponse is RelRevisionUnpinnable.
+func (s RollbackLoginErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnableRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnableRollbackLoginErrorResponse(v RelRevisionUnpinnable) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelRevoked sets RollbackLoginErrorResponse to RelRevoked.
+func (s *RollbackLoginErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedRollbackLoginErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if RollbackLoginErrorResponse is RelRevoked.
+func (s RollbackLoginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelRevoked.
+func NewRelRevokedRollbackLoginErrorResponse(v RelRevoked) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets RollbackLoginErrorResponse to RelUnresolvedReference.
+func (s *RollbackLoginErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferenceRollbackLoginErrorResponse
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if RollbackLoginErrorResponse is RelUnresolvedReference.
+func (s RollbackLoginErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferenceRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelUnresolvedReference.
+func NewRelUnresolvedReferenceRollbackLoginErrorResponse(v RelUnresolvedReference) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
+// SetReqInvalid sets RollbackLoginErrorResponse to ReqInvalid.
+func (s *RollbackLoginErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRollbackLoginErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RollbackLoginErrorResponse is ReqInvalid.
+func (s RollbackLoginErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from ReqInvalid.
+func NewReqInvalidRollbackLoginErrorResponse(v ReqInvalid) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets RollbackLoginErrorResponse to Unavailable.
+func (s *RollbackLoginErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRollbackLoginErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RollbackLoginErrorResponse is Unavailable.
+func (s RollbackLoginErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from Unavailable.
+func NewUnavailableRollbackLoginErrorResponse(v Unavailable) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets RollbackLoginErrorResponse to VarDocumentTooDeep.
+func (s *RollbackLoginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepRollbackLoginErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if RollbackLoginErrorResponse is VarDocumentTooDeep.
+func (s RollbackLoginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepRollbackLoginErrorResponse(v VarDocumentTooDeep) RollbackLoginErrorResponse {
+	var s RollbackLoginErrorResponse
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+// RollbackLoginErrorResponseStatusCode wraps RollbackLoginErrorResponse with StatusCode.
+type RollbackLoginErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RollbackLoginErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RollbackLoginErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RollbackLoginErrorResponseStatusCode) GetResponse() RollbackLoginErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RollbackLoginErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RollbackLoginErrorResponseStatusCode) SetResponse(val RollbackLoginErrorResponse) {
+	s.Response = val
+}
+
+func (*RollbackLoginErrorResponseStatusCode) rollbackLoginRes() {}
+
+// Ref: #
+type RollbackLoginRequest struct {
+	RevisionID LoginRevisionID `json:"revision_id"`
+	// Why the login was rolled back, shown in its history.
+	Message OptString `json:"message"`
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *RollbackLoginRequest) GetRevisionID() LoginRevisionID {
+	return s.RevisionID
+}
+
+// GetMessage returns the value of Message.
+func (s *RollbackLoginRequest) GetMessage() OptString {
+	return s.Message
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *RollbackLoginRequest) SetRevisionID(val LoginRevisionID) {
+	s.RevisionID = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RollbackLoginRequest) SetMessage(val OptString) {
+	s.Message = val
 }
 
 type RotateApplicationClientSecretBadRequest ErrorDetails

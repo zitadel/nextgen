@@ -400,6 +400,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		oauthSettingsService,
 		builtinBases,
 	)
+	// POC: logins instead of releases. A login save compiles to a release
+	// and deploys it, so it rides on the two services above.
+	loginService := service.NewLoginService(serviceDBPool, releaseService, deploymentService, policyService)
 	// Everything above only wires services, and nothing below writes what a
 	// seeding does: the seeding is this one call, for the seed command and for
 	// a server that seeds as it starts.
@@ -648,6 +651,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithPolicyService(policyService).
+			WithLoginService(loginService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).

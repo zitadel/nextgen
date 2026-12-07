@@ -36,6 +36,7 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 	if err != nil {
 		return nil, err
 	}
+	h.relinkLogins(ctx, string(params.ProjectID))
 	resp, err := toAPIIdpResponse(result.Connection)
 	if err != nil {
 		return nil, err

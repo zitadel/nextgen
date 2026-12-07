@@ -133,6 +133,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return policyErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixEnvironment.ErrorCodePrefix("")):
 		return environmentErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixLogin.ErrorCodePrefix("")):
+		return loginErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixRelease.ErrorCodePrefix("")):
 		return releaseErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixIDPConnection.ErrorCodePrefix("")):

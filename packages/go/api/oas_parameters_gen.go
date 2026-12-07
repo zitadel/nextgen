@@ -334,6 +334,16 @@ type GetInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// GetLoginParams is parameters of getLogin operation.
+type GetLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The slug of the login, its handle in the project, shared by all of its revisions.
+	LoginSlug LoginSlug
+}
+
 // GetMyPasswordStateParams is parameters of getMyPasswordState operation.
 type GetMyPasswordStateParams struct {
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
@@ -720,6 +730,24 @@ type ListInvitationsParams struct {
 	Expand []InvitationExpand `json:",omitempty"`
 }
 
+// ListLoginRevisionsParams is parameters of listLoginRevisions operation.
+type ListLoginRevisionsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The slug of the login, its handle in the project, shared by all of its revisions.
+	LoginSlug LoginSlug
+}
+
+// ListLoginsParams is parameters of listLogins operation.
+type ListLoginsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // ListMyConsentsParams is parameters of listMyConsents operation.
 type ListMyConsentsParams struct {
 	// Maximum number of items to return.
@@ -1060,6 +1088,14 @@ type PublishIdpParams struct {
 	ProjectID ProjectID
 }
 
+// PublishLoginParams is parameters of publishLogin operation.
+type PublishLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // PublishPolicyParams is parameters of publishPolicy operation.
 type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1228,6 +1264,16 @@ type RollbackDeploymentParams struct {
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
 	// `listDeployments` (`GET /deployments`) lists.
 	DeploymentID DeploymentID
+}
+
+// RollbackLoginParams is parameters of rollbackLogin operation.
+type RollbackLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The slug of the login, its handle in the project, shared by all of its revisions.
+	LoginSlug LoginSlug
 }
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.

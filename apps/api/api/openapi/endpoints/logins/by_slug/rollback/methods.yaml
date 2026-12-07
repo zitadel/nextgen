@@ -1,0 +1,32 @@
+post:
+  operationId: rollbackLogin
+  summary: Roll a login back
+  description: |
+    Publishes the content of an earlier revision as the login's newest
+    revision and makes it live. The history keeps every revision in between.
+    The earlier revision's flow definitions and branding come back as it
+    pinned them; its connections and the project's floor apply at their
+    newest, as for any publish.
+  tags:
+    - Logins
+  parameters:
+    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/login-slug.yaml
+  security:
+    - oauth2:
+        - release.write
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../rollback-login-request.yaml
+  responses:
+    '201':
+      description: The new revision, live on the login's targets.
+      content:
+        application/json:
+          schema:
+            $ref: ../../login.yaml
+    default:
+      $ref: rollbackLogin-error-response.yaml

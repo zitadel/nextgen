@@ -37,6 +37,7 @@ type AllStatements interface {
 	IDPConnectionStatements
 	ApplicationStatements
 	PolicyStatements
+	LoginStatements
 	IDPIdentityLinkStatements
 	DeploymentStatements
 	PreviewStatements
@@ -223,6 +224,37 @@ type ReleaseStatements interface {
 	// RevokeRelease stamps revoked_at once; revoking again returns the first
 	// stamp.
 	RevokeRelease(ctx context.Context, projectID, id string) (*domain.Release, error)
+}
+
+// LoginStatements persists logins and their revisions (POC: logins instead
+// of releases). Every method reads or writes within one project.
+type LoginStatements interface {
+	Statements
+	// CreateLogin writes the login and its first revision in one
+	// transaction, and sets the ids and timestamps on entity. A slug already
+	// used in the project returns *database.UniqueError.
+	CreateLogin(ctx context.Context, entity *domain.Login) error
+	// ReviseLogin appends a revision holding entity.Body and sets RevisionID
+	// and UpdatedAt on entity. An unknown login returns
+	// *database.NoRowFoundError; a second revision of one login in the same
+	// instant returns *database.UniqueError.
+	ReviseLogin(ctx context.Context, entity *domain.Login) error
+	// LockLogin takes the login row's write lock for the rest of the
+	// transaction, so concurrent saves of one login serialize. An unknown id
+	// returns *database.NoRowFoundError.
+	LockLogin(ctx context.Context, projectID, id string) error
+	// GetLogin returns the login with slug at its newest revision, or
+	// *database.NoRowFoundError.
+	GetLogin(ctx context.Context, projectID, slug string) (*domain.Login, error)
+	// GetLoginRevision returns the login at revisionID, newest or not, or
+	// *database.NoRowFoundError.
+	GetLoginRevision(ctx context.Context, projectID, revisionID string) (*domain.Login, error)
+	// ListLogins returns every login of the project at its newest revision,
+	// by slug.
+	ListLogins(ctx context.Context, projectID string) ([]*domain.Login, error)
+	// ListLoginRevisions returns at most limit revisions of one login, newest
+	// first. An unknown login returns none.
+	ListLoginRevisions(ctx context.Context, projectID, loginID string, limit uint32) ([]*domain.Login, error)
 }
 
 // PolicyStatements persists operation policies and their revisions (ADR 066,

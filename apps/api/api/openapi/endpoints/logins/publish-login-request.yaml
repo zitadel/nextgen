@@ -1,0 +1,58 @@
+title: PublishLoginRequest
+type: object
+additionalProperties: false
+description: |
+  The whole content of a login. Publishing it appends the login's newest
+  revision and makes it live on its targets in the same call.
+required:
+  - slug
+  - targets
+  - flow_definitions
+properties:
+  slug:
+    $ref: ../../components/schemas/login-slug.yaml
+  targets:
+    $ref: login-targets.yaml
+  flow_definitions:
+    type: array
+    minItems: 1
+    maxItems: 20
+    items:
+      $ref: login-flow-ref.yaml
+    description: The flow definitions the login runs.
+  branding_revision_id:
+    type: string
+    maxLength: 256
+    description: |
+      The branding revision the login renders. Left out, the save pins the
+      project's newest branding revision; an empty string uses the built-in
+      branding.
+  connections:
+    type: array
+    maxItems: 50
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+      maxLength: 256
+    description: |
+      The slugs of the project's connections the login offers, such as
+      `google` and `github`. A connection is read live: publishing a new
+      revision of it applies to every login that offers it, with no save of
+      the login. Connections the login's flows or user schema name are
+      offered as well.
+  policies:
+    type: array
+    maxItems: 10
+    items:
+      $ref: ../policies/publish-policy-request.yaml
+    description: |
+      Policies the login tightens. The project's policy for the operation is
+      the floor and always applies: a setting the login leaves out inherits
+      the floor's, and a setting weaker than the floor's answers
+      `lgn.loosens_floor`. If the floor later rises above the login, the
+      floor wins.
+  message:
+    type: string
+    maxLength: 1024
+    description: Why the login changed, shown in its history.

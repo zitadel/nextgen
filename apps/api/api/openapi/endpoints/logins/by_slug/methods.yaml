@@ -1,0 +1,22 @@
+get:
+  operationId: getLogin
+  summary: Get a login
+  description: Returns a login at its newest revision, and whether that revision is live.
+  tags:
+    - Logins
+  parameters:
+    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/login-slug.yaml
+  security:
+    - oauth2:
+        - release.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The login, as its newest revision.
+      content:
+        application/json:
+          schema:
+            $ref: ../login.yaml
+    default:
+      $ref: getLogin-error-response.yaml

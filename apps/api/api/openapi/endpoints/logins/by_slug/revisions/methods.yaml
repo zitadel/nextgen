@@ -1,0 +1,25 @@
+get:
+  operationId: listLoginRevisions
+  summary: List the revisions of a login
+  description: |
+    Lists the login's revisions, newest first, at most 100: what changed,
+    who saved it (a person, a service such as `zitadel apply` from git, or an
+    agent through MCP) and when.
+  tags:
+    - Logins
+  parameters:
+    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/login-slug.yaml
+  security:
+    - oauth2:
+        - release.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The login's revisions, newest first.
+      content:
+        application/json:
+          schema:
+            $ref: ../../list-logins-response.yaml
+    default:
+      $ref: listLoginRevisions-error-response.yaml

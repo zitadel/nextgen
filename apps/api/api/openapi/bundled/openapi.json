@@ -78,6 +78,10 @@
       "description": "A policy holds the settings an operation is checked against, such as a\npassword policy's minimum length. A project publishes them per guarded\noperation, and every publish is an immutable revision.\n"
     },
     {
+      "name": "Logins",
+      "description": "A login is the sign-in experience some URLs of a project serve: the\nflow definitions it runs, its branding, the connections it offers and\nthe policies it tightens. Every publish is an immutable revision and\ngoes live on the login's targets at once. A preview is a second login\non a preview URL, and a rollback publishes an earlier revision again.\nUsers, the user schema and the security floor stay on the project,\nshared by every login. (Proof of concept: logins instead of releases.)\n"
+    },
+    {
       "name": "Releases",
       "description": "A release is a snapshot of a project's configuration: one revision of\neach resource, plus who made it, when, and from which commit. It points\nat those revisions and never copies their content, which stays with\neach resource's own endpoints.\n\nCreate a release from the files in your `.zitadel/` directory, or from\nrevision ids you already have. Creating a release doesn't deploy it,\nand you can deploy the same release to any number of origins.\n\nEvery release carries a digest of its content, so you can check\nwhether the files you have are already released.\n\nA release's content never changes. If it must never be served again,\nrevoke it. A release can't be revoked while any origin still serves\nit.\n"
     },
@@ -9100,6 +9104,256 @@
           },
           "default": {
             "$ref": "#/components/responses/getPolicyRevision-error-response"
+          }
+        }
+      }
+    },
+    "/logins": {
+      "get": {
+        "operationId": "listLogins",
+        "summary": "List logins",
+        "description": "Lists every login of the project at its newest revision, by slug.\n\nA login is the sign-in experience some URLs of a project serve: the flow\ndefinitions it runs, its branding, the connections it offers and the\npolicies it tightens. Every publish is a revision and goes live at once;\nthere is no release or deployment to manage.\n",
+        "tags": [
+          "Logins"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project's logins.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-logins-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listLogins-error-response"
+          }
+        }
+      },
+      "post": {
+        "operationId": "publishLogin",
+        "summary": "Publish a login",
+        "description": "Publishes the whole content of a login as its newest revision and makes\nit live on its targets in the same call, creating the login on its first\npublish. A sign-in already running stays on the revision it started on.\n\nNothing is stored when a check fails: a target another login serves\n(`lgn.target_taken`), a connection the project does not have\n(`lgn.connection_not_found`), or a policy weaker than the project's floor\n(`lgn.loosens_floor`).\n\nTo try a change safely, publish a second login on a preview URL, then\npublish the same content on the primary login once it works.\n",
+        "tags": [
+          "Logins"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/publish-login-request"
+              },
+              "examples": {
+                "web": {
+                  "summary": "The login on the primary origins",
+                  "value": {
+                    "slug": "web",
+                    "targets": {
+                      "primary": true
+                    },
+                    "flow_definitions": [
+                      {
+                        "name": "default-login"
+                      }
+                    ],
+                    "connections": [
+                      "google",
+                      "github"
+                    ],
+                    "policies": [
+                      {
+                        "operation": "auth.factor.password.set",
+                        "config": {
+                          "min_length": 12
+                        }
+                      }
+                    ],
+                    "message": "Offer GitHub"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The published login revision, live on its targets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/publishLogin-error-response"
+          }
+        }
+      }
+    },
+    "/logins/{login_slug}": {
+      "get": {
+        "operationId": "getLogin",
+        "summary": "Get a login",
+        "description": "Returns a login at its newest revision, and whether that revision is live.",
+        "tags": [
+          "Logins"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The login, as its newest revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getLogin-error-response"
+          }
+        }
+      }
+    },
+    "/logins/{login_slug}/revisions": {
+      "get": {
+        "operationId": "listLoginRevisions",
+        "summary": "List the revisions of a login",
+        "description": "Lists the login's revisions, newest first, at most 100: what changed,\nwho saved it (a person, a service such as `zitadel apply` from git, or an\nagent through MCP) and when.\n",
+        "tags": [
+          "Logins"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The login's revisions, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-logins-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listLoginRevisions-error-response"
+          }
+        }
+      }
+    },
+    "/logins/{login_slug}/rollback": {
+      "post": {
+        "operationId": "rollbackLogin",
+        "summary": "Roll a login back",
+        "description": "Publishes the content of an earlier revision as the login's newest\nrevision and makes it live. The history keeps every revision in between.\nThe earlier revision's flow definitions and branding come back as it\npinned them; its connections and the project's floor apply at their\nnewest, as for any publish.\n",
+        "tags": [
+          "Logins"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rollback-login-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new revision, live on the login's targets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/rollbackLogin-error-response"
           }
         }
       }
@@ -23808,6 +24062,609 @@
           }
         }
       },
+      "lgn-not_found": {
+        "description": "Login: not found\n\nError code: lgn.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-permission_denied": {
+        "description": "Login: the caller's project role does not allow this operation\n\nError code: lgn.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "login-revision-id": {
+        "title": "LoginRevisionId",
+        "type": "string",
+        "pattern": "^lgnrev_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be a login revision ID: lgnrev_ followed by letters, digits, _ or -",
+        "description": "The identifier of one immutable revision of a login.",
+        "example": "lgnrev_01KXB7C2M4N7F0N9WD3P2E4YM7"
+      },
+      "login-slug": {
+        "title": "LoginSlug",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+        "x-zitadel-pattern-message": "must be a login slug: lower case letters, digits and dashes, with no dash at either end",
+        "description": "The login's handle in the project, such as `web` or `pr-7`.",
+        "example": "web"
+      },
+      "login-targets": {
+        "title": "LoginTargets",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Where the login is live: the project's primary origins, which also serve\ncallers that send no `Origin`, or a list of preview URLs. Exactly one of\nthe two. One login per project serves the primary origins, and a URL\nbelongs to one login at most.\n",
+        "properties": {
+          "primary": {
+            "type": "boolean",
+            "description": "The login serves every primary origin of the project."
+          },
+          "preview_urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "description": "The preview URLs the login serves, each matching one of the project's\npreview origin patterns. A login on preview URLs stays live there\nuntil it is saved elsewhere or the preview is removed.\n"
+          }
+        }
+      },
+      "login": {
+        "title": "Login",
+        "type": "object",
+        "description": "One revision of a login: the sign-in experience its targets serve. `id` is\nshared by every revision; `revision_id` names this one.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "slug",
+          "targets",
+          "flow_definitions",
+          "connections",
+          "policies",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The login's identifier, shared by all of its revisions.",
+            "example": "lgn_01KXA4F3Q8R7F0N9WD3P2E4YM5"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/login-revision-id"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/project-id"
+          },
+          "slug": {
+            "$ref": "#/components/schemas/login-slug"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/login-targets"
+          },
+          "flow_definitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "revision_id"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "revision_id": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The flow definition revisions this login revision pins."
+          },
+          "branding_revision_id": {
+            "type": "string",
+            "description": "The branding revision this login revision pins; absent for the built-in branding."
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The slugs of the connections the login offers, read live."
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/publish-policy-request"
+            },
+            "description": "The policies the login tightens, on top of the project's floor."
+          },
+          "message": {
+            "type": "string",
+            "description": "Why the login changed."
+          },
+          "rolled_back_from": {
+            "$ref": "#/components/schemas/login-revision-id"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "The user who saved this revision, absent for a project secret."
+          },
+          "created_by_type": {
+            "type": "string",
+            "enum": [
+              "human",
+              "service",
+              "system",
+              "agent"
+            ],
+            "description": "Who saved this revision - a person, a service (CI, zitadel apply), the system or an agent."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether this revision is what the login's targets serve now. Always\nfalse for an older revision in the history.\n"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the login was first saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this revision was saved."
+          }
+        }
+      },
+      "list-logins-response": {
+        "title": "ListLoginsResponse",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/login"
+            }
+          }
+        }
+      },
+      "login-flow-ref": {
+        "title": "LoginFlowRef",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "A flow definition the login runs, by name. Without `revision_id`, the save\npins the definition's newest revision; a later publish of the definition\ngoes live on the next save of the login.\n",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The flow definition's `name`, such as `default-login`."
+          },
+          "revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The flow definition revision to pin, its `id`."
+          }
+        }
+      },
+      "publish-login-request": {
+        "title": "PublishLoginRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The whole content of a login. Publishing it appends the login's newest\nrevision and makes it live on its targets in the same call.\n",
+        "required": [
+          "slug",
+          "targets",
+          "flow_definitions"
+        ],
+        "properties": {
+          "slug": {
+            "$ref": "#/components/schemas/login-slug"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/login-targets"
+          },
+          "flow_definitions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/login-flow-ref"
+            },
+            "description": "The flow definitions the login runs."
+          },
+          "branding_revision_id": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "The branding revision the login renders. Left out, the save pins the\nproject's newest branding revision; an empty string uses the built-in\nbranding.\n"
+          },
+          "connections": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "description": "The slugs of the project's connections the login offers, such as\n`google` and `github`. A connection is read live: publishing a new\nrevision of it applies to every login that offers it, with no save of\nthe login. Connections the login's flows or user schema name are\noffered as well.\n"
+          },
+          "policies": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/publish-policy-request"
+            },
+            "description": "Policies the login tightens. The project's policy for the operation is\nthe floor and always applies: a setting the login leaves out inherits\nthe floor's, and a setting weaker than the floor's answers\n`lgn.loosens_floor`. If the floor later rises above the login, the\nfloor wins.\n"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Why the login changed, shown in its history."
+          }
+        }
+      },
+      "dep-conflict": {
+        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-invalid": {
+        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_missing": {
+        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_missing"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_not_secret": {
+        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_not_secret"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-connection_not_found": {
+        "description": "Login: the project has no connection with this slug\n\nError code: lgn.connection_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.connection_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-invalid": {
+        "description": "Login: invalid\n\nError code: lgn.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-loosens_floor": {
+        "description": "Login: a policy may tighten the project's floor, never loosen it\n\nError code: lgn.loosens_floor\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.loosens_floor"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-revision_conflict": {
+        "description": "Login: another revision of the same login was saved at the same instant; retry\n\nError code: lgn.revision_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "lgn-target_taken": {
+        "description": "Login: another login already serves this target\n\nError code: lgn.target_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "lgn.target_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-invalid": {
+        "description": "Release: invalid\n\nError code: rel.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-project_not_found": {
+        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.project_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_unpinnable": {
+        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_unpinnable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-unresolved_reference": {
+        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.unresolved_reference"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rollback-login-request": {
+        "title": "RollbackLoginRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision_id"
+        ],
+        "properties": {
+          "revision_id": {
+            "$ref": "#/components/schemas/login-revision-id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Why the login was rolled back, shown in its history."
+          }
+        }
+      },
       "release-content-hash": {
         "title": "ReleaseContentHash",
         "type": "string",
@@ -24007,7 +24864,8 @@
           "idp",
           "policy",
           "oauth",
-          "application"
+          "application",
+          "login"
         ],
         "example": "schema"
       },
@@ -24086,46 +24944,6 @@
           }
         ]
       },
-      "rel-invalid": {
-        "description": "Release: invalid\n\nError code: rel.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-project_not_found": {
-        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.project_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rel-revision_not_found": {
         "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
         "allOf": [
@@ -24138,46 +24956,6 @@
               "code": {
                 "type": "string",
                 "const": "rel.revision_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_unpinnable": {
-        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_unpinnable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-unresolved_reference": {
-        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.unresolved_reference"
               }
             },
             "required": [
@@ -29365,126 +30143,6 @@
           }
         }
       },
-      "dep-conflict": {
-        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-invalid": {
-        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_missing": {
-        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_missing"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_not_secret": {
-        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "deployment-variables-missing": {
         "title": "DeploymentVariablesMissing",
         "type": "object",
@@ -30703,18 +31361,88 @@
           "message": "policy: another revision of the same policy was published at the same instant; retry"
         }
       },
-      "rel-permission_denied": {
-        "summary": "rel.permission_denied",
+      "lgn-not_found": {
+        "summary": "lgn.not_found",
         "value": {
-          "code": "rel.permission_denied",
-          "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
+          "code": "lgn.not_found",
+          "message": "login: not found"
         }
       },
-      "app-registered": {
-        "summary": "app.registered",
+      "lgn-permission_denied": {
+        "summary": "lgn.permission_denied",
         "value": {
-          "code": "app.registered",
-          "message": "application: registered through the API, so a release may not declare it"
+          "code": "lgn.permission_denied",
+          "message": "login: the caller's project role does not allow this operation"
+        }
+      },
+      "dep-conflict": {
+        "summary": "dep.conflict",
+        "value": {
+          "code": "dep.conflict",
+          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
+        }
+      },
+      "dep-invalid": {
+        "summary": "dep.invalid",
+        "value": {
+          "code": "dep.invalid",
+          "message": "deployment: invalid"
+        }
+      },
+      "dep-variables_missing": {
+        "summary": "dep.variables_missing",
+        "value": {
+          "code": "dep.variables_missing",
+          "message": "deployment: the release references variables its kind has no value for"
+        }
+      },
+      "dep-variables_not_secret": {
+        "summary": "dep.variables_not_secret",
+        "value": {
+          "code": "dep.variables_not_secret",
+          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
+      "lgn-connection_not_found": {
+        "summary": "lgn.connection_not_found",
+        "value": {
+          "code": "lgn.connection_not_found",
+          "message": "login: the project has no connection with this slug"
+        }
+      },
+      "lgn-invalid": {
+        "summary": "lgn.invalid",
+        "value": {
+          "code": "lgn.invalid",
+          "message": "login: invalid"
+        }
+      },
+      "lgn-loosens_floor": {
+        "summary": "lgn.loosens_floor",
+        "value": {
+          "code": "lgn.loosens_floor",
+          "message": "login: a policy may tighten the project's floor, never loosen it"
+        }
+      },
+      "lgn-revision_conflict": {
+        "summary": "lgn.revision_conflict",
+        "value": {
+          "code": "lgn.revision_conflict",
+          "message": "login: another revision of the same login was saved at the same instant; retry"
+        }
+      },
+      "lgn-target_taken": {
+        "summary": "lgn.target_taken",
+        "value": {
+          "code": "lgn.target_taken",
+          "message": "login: another login already serves this target"
         }
       },
       "rel-invalid": {
@@ -30731,13 +31459,6 @@
           "message": "release: project not found"
         }
       },
-      "rel-revision_not_found": {
-        "summary": "rel.revision_not_found",
-        "value": {
-          "code": "rel.revision_not_found",
-          "message": "release: pinned revision does not exist"
-        }
-      },
       "rel-revision_unpinnable": {
         "summary": "rel.revision_unpinnable",
         "value": {
@@ -30750,6 +31471,34 @@
         "value": {
           "code": "rel.unresolved_reference",
           "message": "release: handle is not in the release"
+        }
+      },
+      "var-document_too_deep": {
+        "summary": "var.document_too_deep",
+        "value": {
+          "code": "var.document_too_deep",
+          "message": "variable: document nests too deeply"
+        }
+      },
+      "rel-permission_denied": {
+        "summary": "rel.permission_denied",
+        "value": {
+          "code": "rel.permission_denied",
+          "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
+        }
+      },
+      "app-registered": {
+        "summary": "app.registered",
+        "value": {
+          "code": "app.registered",
+          "message": "application: registered through the API, so a release may not declare it"
+        }
+      },
+      "rel-revision_not_found": {
+        "summary": "rel.revision_not_found",
+        "value": {
+          "code": "rel.revision_not_found",
+          "message": "release: pinned revision does not exist"
         }
       },
       "rel-in_use": {
@@ -30925,48 +31674,6 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
-        }
-      },
-      "dep-conflict": {
-        "summary": "dep.conflict",
-        "value": {
-          "code": "dep.conflict",
-          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
-        }
-      },
-      "dep-invalid": {
-        "summary": "dep.invalid",
-        "value": {
-          "code": "dep.invalid",
-          "message": "deployment: invalid"
-        }
-      },
-      "dep-variables_missing": {
-        "summary": "dep.variables_missing",
-        "value": {
-          "code": "dep.variables_missing",
-          "message": "deployment: the release references variables its kind has no value for"
-        }
-      },
-      "dep-variables_not_secret": {
-        "summary": "dep.variables_not_secret",
-        "value": {
-          "code": "dep.variables_not_secret",
-          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
-        }
-      },
-      "var-document_too_deep": {
-        "summary": "var.document_too_deep",
-        "value": {
-          "code": "var.document_too_deep",
-          "message": "variable: document nests too deeply"
         }
       }
     },
@@ -39981,6 +40688,677 @@
           }
         }
       },
+      "listLogins-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "lgn.not_found": "#/components/schemas/lgn-not_found",
+                  "lgn.permission_denied": "#/components/schemas/lgn-permission_denied",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "lgn.not_found": {
+                "$ref": "#/components/examples/lgn-not_found"
+              },
+              "lgn.permission_denied": {
+                "$ref": "#/components/examples/lgn-permission_denied"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "publishLogin-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-connection_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-loosens_floor"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-target_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "lgn.connection_not_found": "#/components/schemas/lgn-connection_not_found",
+                  "lgn.invalid": "#/components/schemas/lgn-invalid",
+                  "lgn.loosens_floor": "#/components/schemas/lgn-loosens_floor",
+                  "lgn.not_found": "#/components/schemas/lgn-not_found",
+                  "lgn.permission_denied": "#/components/schemas/lgn-permission_denied",
+                  "lgn.revision_conflict": "#/components/schemas/lgn-revision_conflict",
+                  "lgn.target_taken": "#/components/schemas/lgn-target_taken",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "pol.invalid": "#/components/schemas/pol-invalid",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "lgn.connection_not_found": {
+                "$ref": "#/components/examples/lgn-connection_not_found"
+              },
+              "lgn.invalid": {
+                "$ref": "#/components/examples/lgn-invalid"
+              },
+              "lgn.loosens_floor": {
+                "$ref": "#/components/examples/lgn-loosens_floor"
+              },
+              "lgn.not_found": {
+                "$ref": "#/components/examples/lgn-not_found"
+              },
+              "lgn.permission_denied": {
+                "$ref": "#/components/examples/lgn-permission_denied"
+              },
+              "lgn.revision_conflict": {
+                "$ref": "#/components/examples/lgn-revision_conflict"
+              },
+              "lgn.target_taken": {
+                "$ref": "#/components/examples/lgn-target_taken"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "pol.invalid": {
+                "$ref": "#/components/examples/pol-invalid"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
+      "getLogin-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "lgn.not_found": "#/components/schemas/lgn-not_found",
+                  "lgn.permission_denied": "#/components/schemas/lgn-permission_denied",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "lgn.not_found": {
+                "$ref": "#/components/examples/lgn-not_found"
+              },
+              "lgn.permission_denied": {
+                "$ref": "#/components/examples/lgn-permission_denied"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "listLoginRevisions-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "lgn.not_found": "#/components/schemas/lgn-not_found",
+                  "lgn.permission_denied": "#/components/schemas/lgn-permission_denied",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "lgn.not_found": {
+                "$ref": "#/components/examples/lgn-not_found"
+              },
+              "lgn.permission_denied": {
+                "$ref": "#/components/examples/lgn-permission_denied"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-connection_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-loosens_floor"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/lgn-target_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "lgn.connection_not_found": "#/components/schemas/lgn-connection_not_found",
+                  "lgn.invalid": "#/components/schemas/lgn-invalid",
+                  "lgn.loosens_floor": "#/components/schemas/lgn-loosens_floor",
+                  "lgn.not_found": "#/components/schemas/lgn-not_found",
+                  "lgn.permission_denied": "#/components/schemas/lgn-permission_denied",
+                  "lgn.revision_conflict": "#/components/schemas/lgn-revision_conflict",
+                  "lgn.target_taken": "#/components/schemas/lgn-target_taken",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "lgn.connection_not_found": {
+                "$ref": "#/components/examples/lgn-connection_not_found"
+              },
+              "lgn.invalid": {
+                "$ref": "#/components/examples/lgn-invalid"
+              },
+              "lgn.loosens_floor": {
+                "$ref": "#/components/examples/lgn-loosens_floor"
+              },
+              "lgn.not_found": {
+                "$ref": "#/components/examples/lgn-not_found"
+              },
+              "lgn.permission_denied": {
+                "$ref": "#/components/examples/lgn-permission_denied"
+              },
+              "lgn.revision_conflict": {
+                "$ref": "#/components/examples/lgn-revision_conflict"
+              },
+              "lgn.target_taken": {
+                "$ref": "#/components/examples/lgn-target_taken"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
       "listReleases-error-response": {
         "description": "Error response",
         "content": {
@@ -43001,6 +44379,15 @@
         "description": "The identifier of the policy revision.",
         "schema": {
           "$ref": "#/components/schemas/policy-revision-id"
+        }
+      },
+      "login-slug": {
+        "name": "login_slug",
+        "in": "path",
+        "required": true,
+        "description": "The slug of the login, its handle in the project, shared by all of its revisions.",
+        "schema": {
+          "$ref": "#/components/schemas/login-slug"
         }
       },
       "release-content-hash-filter": {

@@ -875,6 +875,12 @@ type Handler interface {
 	//
 	// GET /livez
 	GetLive(ctx context.Context) (GetLiveRes, error)
+	// GetLogin implements getLogin operation.
+	//
+	// Returns a login at its newest revision, and whether that revision is live.
+	//
+	// GET /logins/{login_slug}
+	GetLogin(ctx context.Context, params GetLoginParams) (GetLoginRes, error)
 	// GetMyPasswordState implements getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -1229,6 +1235,23 @@ type Handler interface {
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListLoginRevisions implements listLoginRevisions operation.
+	//
+	// Lists the login's revisions, newest first, at most 100: what changed, who saved it (a person, a
+	// service such as `zitadel apply` from git, or an agent through MCP) and when.
+	//
+	// GET /logins/{login_slug}/revisions
+	ListLoginRevisions(ctx context.Context, params ListLoginRevisionsParams) (ListLoginRevisionsRes, error)
+	// ListLogins implements listLogins operation.
+	//
+	// Lists every login of the project at its newest revision, by slug.
+	//
+	// A login is the sign-in experience some URLs of a project serve: the flow definitions it runs, its
+	// branding, the connections it offers and the policies it tightens. Every publish is a revision and
+	// goes live at once; there is no release or deployment to manage.
+	//
+	// GET /logins
+	ListLogins(ctx context.Context, params ListLoginsParams) (ListLoginsRes, error)
 	// ListMyConsents implements listMyConsents operation.
 	//
 	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
@@ -1585,6 +1608,21 @@ type Handler interface {
 	//
 	// POST /idps
 	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
+	// PublishLogin implements publishLogin operation.
+	//
+	// Publishes the whole content of a login as its newest revision and makes it live on its targets in
+	// the same call, creating the login on its first publish. A sign-in already running stays on the
+	// revision it started on.
+	//
+	// Nothing is stored when a check fails: a target another login serves (`lgn.target_taken`), a
+	// connection the project does not have (`lgn.connection_not_found`), or a policy weaker than the
+	// project's floor (`lgn.loosens_floor`).
+	//
+	// To try a change safely, publish a second login on a preview URL, then publish the same content on
+	// the primary login once it works.
+	//
+	// POST /logins
+	PublishLogin(ctx context.Context, req *PublishLoginRequest, params PublishLoginParams) (PublishLoginRes, error)
 	// PublishPolicy implements publishPolicy operation.
 	//
 	// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
@@ -1919,6 +1957,15 @@ type Handler interface {
 	//
 	// POST /deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RollbackLogin implements rollbackLogin operation.
+	//
+	// Publishes the content of an earlier revision as the login's newest revision and makes it live. The
+	// history keeps every revision in between. The earlier revision's flow definitions and branding come
+	// back as it pinned them; its connections and the project's floor apply at their newest, as for any
+	// publish.
+	//
+	// POST /logins/{login_slug}/rollback
+	RollbackLogin(ctx context.Context, req *RollbackLoginRequest, params RollbackLoginParams) (RollbackLoginRes, error)
 	// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
 	//
 	// Replaces the secret of one confidential client of an application and returns the new secret once.

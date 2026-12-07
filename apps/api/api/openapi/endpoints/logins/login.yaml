@@ -1,0 +1,84 @@
+title: Login
+type: object
+description: |
+  One revision of a login: the sign-in experience its targets serve. `id` is
+  shared by every revision; `revision_id` names this one.
+required:
+  - id
+  - revision_id
+  - project_id
+  - slug
+  - targets
+  - flow_definitions
+  - connections
+  - policies
+  - created_at
+  - updated_at
+properties:
+  id:
+    type: string
+    description: The login's identifier, shared by all of its revisions.
+    example: lgn_01KXA4F3Q8R7F0N9WD3P2E4YM5
+  revision_id:
+    $ref: ../../components/schemas/login-revision-id.yaml
+  project_id:
+    $ref: ../../components/schemas/project-id.yaml
+  slug:
+    $ref: ../../components/schemas/login-slug.yaml
+  targets:
+    $ref: login-targets.yaml
+  flow_definitions:
+    type: array
+    items:
+      type: object
+      required:
+        - name
+        - revision_id
+      properties:
+        name:
+          type: string
+        revision_id:
+          type: string
+    description: The flow definition revisions this login revision pins.
+  branding_revision_id:
+    type: string
+    description: The branding revision this login revision pins; absent for the built-in branding.
+  connections:
+    type: array
+    items:
+      type: string
+    description: The slugs of the connections the login offers, read live.
+  policies:
+    type: array
+    items:
+      $ref: ../policies/publish-policy-request.yaml
+    description: The policies the login tightens, on top of the project's floor.
+  message:
+    type: string
+    description: Why the login changed.
+  rolled_back_from:
+    $ref: ../../components/schemas/login-revision-id.yaml
+  created_by:
+    type: string
+    description: The user who saved this revision, absent for a project secret.
+  created_by_type:
+    type: string
+    enum:
+      - human
+      - service
+      - system
+      - agent
+    description: Who saved this revision - a person, a service (CI, zitadel apply), the system or an agent.
+  live:
+    type: boolean
+    description: |
+      Whether this revision is what the login's targets serve now. Always
+      false for an older revision in the history.
+  created_at:
+    type: string
+    format: date-time
+    description: When the login was first saved.
+  updated_at:
+    type: string
+    format: date-time
+    description: When this revision was saved.

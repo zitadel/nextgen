@@ -25,6 +25,7 @@ type statements struct {
 	idpConnectionStatements
 	applicationStatements
 	policyStatements
+	loginStatements
 	idpIdentityLinkStatements
 	deploymentStatements
 	previewStatements
@@ -77,6 +78,7 @@ func newStatements(client queryExecutor) statements {
 		idpConnectionStatements:       newIDPConnectionStatements(client),
 		applicationStatements:         newApplicationStatements(client),
 		policyStatements:              newPolicyStatements(client),
+		loginStatements:               newLoginStatements(client),
 		idpIdentityLinkStatements:     newIDPIdentityLinkStatements(client),
 		deploymentStatements:          newDeploymentStatements(client),
 		previewStatements:             newPreviewStatements(client),

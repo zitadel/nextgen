@@ -17,4 +17,5 @@ enum:
   - policy
   - oauth
   - application
+  - login
 example: schema

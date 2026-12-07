@@ -1,0 +1,12 @@
+title: RollbackLoginRequest
+type: object
+additionalProperties: false
+required:
+  - revision_id
+properties:
+  revision_id:
+    $ref: ../../components/schemas/login-revision-id.yaml
+  message:
+    type: string
+    maxLength: 1024
+    description: Why the login was rolled back, shown in its history.

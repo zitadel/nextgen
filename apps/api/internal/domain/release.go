@@ -33,6 +33,11 @@ const (
 	// wire value oauth rather than o_auth.
 	ReleasePointerKindOauth
 	ReleasePointerKindApplication
+	// ReleasePointerKindLogin pins the login revision a release was compiled
+	// from (POC: logins instead of releases). The login's policies tighten
+	// the floor the release pins, so a sign-in reads them from the revision
+	// its release pinned.
+	ReleasePointerKindLogin
 )
 
 // ReleaseBrandingHandle is the handle every branding pointer carries. Branding
@@ -197,6 +202,9 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
+	// Login is the login revision a compiled release pins, nil for a release
+	// built from files or revision ids.
+	Login *Login
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -237,6 +245,9 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 	}
 	if c.OAuth != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})
+	}
+	if c.Login != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindLogin, Handle: c.Login.Slug, RevisionID: c.Login.RevisionID})
 	}
 
 	for _, pointer := range pointers {

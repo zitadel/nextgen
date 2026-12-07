@@ -1,0 +1,6 @@
+name: login_slug
+in: path
+required: true
+description: The slug of the login, its handle in the project, shared by all of its revisions.
+schema:
+  $ref: '../schemas/login-slug.yaml'

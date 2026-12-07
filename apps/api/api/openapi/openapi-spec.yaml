@@ -102,6 +102,15 @@ tags:
       A policy holds the settings an operation is checked against, such as a
       password policy's minimum length. A project publishes them per guarded
       operation, and every publish is an immutable revision.
+  - name: Logins
+    description: |
+      A login is the sign-in experience some URLs of a project serve: the
+      flow definitions it runs, its branding, the connections it offers and
+      the policies it tightens. Every publish is an immutable revision and
+      goes live on the login's targets at once. A preview is a second login
+      on a preview URL, and a rollback publishes an earlier revision again.
+      Users, the user schema and the security floor stay on the project,
+      shared by every login. (Proof of concept: logins instead of releases.)
   - name: Releases
     description: |
       A release is a snapshot of a project's configuration: one revision of
@@ -325,6 +334,14 @@ paths:
     $ref: endpoints/policies/by_id/revisions/methods.yaml
   /policies/revisions/{revision_id}:
     $ref: endpoints/policies/revisions/by_id/methods.yaml
+  /logins:
+    $ref: endpoints/logins/methods.yaml
+  /logins/{login_slug}:
+    $ref: endpoints/logins/by_slug/methods.yaml
+  /logins/{login_slug}/revisions:
+    $ref: endpoints/logins/by_slug/revisions/methods.yaml
+  /logins/{login_slug}/rollback:
+    $ref: endpoints/logins/by_slug/rollback/methods.yaml
   /releases:
     $ref: endpoints/releases/methods.yaml
   /releases/build:

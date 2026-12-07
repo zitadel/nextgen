@@ -1,0 +1,8 @@
+title: LoginSlug
+type: string
+minLength: 1
+maxLength: 64
+pattern: '^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'
+x-zitadel-pattern-message: "must be a login slug: lower case letters, digits and dashes, with no dash at either end"
+description: The login's handle in the project, such as `web` or `pr-7`.
+example: web

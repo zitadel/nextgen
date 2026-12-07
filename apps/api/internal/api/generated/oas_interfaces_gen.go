@@ -269,6 +269,10 @@ type GetLiveRes interface {
 	getLiveRes()
 }
 
+type GetLoginRes interface {
+	getLoginRes()
+}
+
 type GetMyPasswordStateRes interface {
 	getMyPasswordStateRes()
 }
@@ -399,6 +403,14 @@ type ListIdpRevisionsRes interface {
 
 type ListInvitationsRes interface {
 	listInvitationsRes()
+}
+
+type ListLoginRevisionsRes interface {
+	listLoginRevisionsRes()
+}
+
+type ListLoginsRes interface {
+	listLoginsRes()
 }
 
 type ListMyConsentsRes interface {
@@ -533,6 +545,10 @@ type PublishIdpRes interface {
 	publishIdpRes()
 }
 
+type PublishLoginRes interface {
+	publishLoginRes()
+}
+
 type PublishPolicyRes interface {
 	publishPolicyRes()
 }
@@ -623,6 +639,10 @@ type RevokeUserConsentsRes interface {
 
 type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
+}
+
+type RollbackLoginRes interface {
+	rollbackLoginRes()
 }
 
 type RotateApplicationClientSecretRes interface {
