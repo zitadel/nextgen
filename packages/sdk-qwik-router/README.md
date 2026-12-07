@@ -54,6 +54,11 @@ The handler runs on every request and does three things in one pass:
    result on `requestEvent.sharedMap`.
 3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
 
+Qwik Router serves a page at its path with a trailing slash by default
+(`trailingSlash: true`), and answers `/login` with a 301 redirect to `/login/`
+that keeps the query string. Set `loginPath: '/login/'`, and end
+`postSignOutUrl` in a slash too, to skip that extra redirect.
+
 To run alongside your own `onRequest`, export an array — Qwik Router runs them in
 order:
 
@@ -76,9 +81,10 @@ export const useAuthLoader = routeLoader$((ev) => {
 
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 handler redirects before anything renders. Do not rely on it for client-side
-`<Link>` navigation, which does not load the page from the server. There the
-`ZitadelSession` card is the guard: when it finds no session it navigates to its
-`postSignOutUrl`, so a signed-out visitor still ends at `/login`.
+`<Link>` navigation, which does not load the page from the server. Nothing else
+redirects there: the `ZitadelSession` card shows no one signed in and stays on
+the page, and it goes to its `postSignOutUrl` only after its sign-out button is
+pressed.
 
 To keep a route from rendering at all without a session, export a loader like
 the one above from the route itself. Qwik Router runs a route's `routeLoader$` on
