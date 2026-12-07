@@ -39,7 +39,7 @@
     "@zitadel/sdk-core": "workspace:*"
   },
   "peerDependencies": {
-    "solid-js": ">=1.6"
+    "solid-js": "^1.6"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
