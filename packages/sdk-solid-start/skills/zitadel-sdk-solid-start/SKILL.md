@@ -146,7 +146,7 @@ names and defaults against the installed version rather than assuming.
 - **Client-side navigation skips the middleware.** Without a preloaded server
   query, only the `ZitadelSession` card sends a signed-out visitor away.
 
-- Reading who is signed in from components: `createSession` from
+- Reading who is signed in from components: `useSession` from
   `@zitadel/sdk-solid-start/components` (it takes no arguments). It needs the
   project from `configureZitadel()`, which the widget routes never call: call
   `configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID ?? "",
@@ -166,7 +166,7 @@ names and defaults against the installed version rather than assuming.
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
 
-- Reading only the signed-in user from components: `createUser` from
+- Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-solid-start/components` (it takes no arguments). It is the user
-  view of the session: it shares the read of `createSession`, loads the same way
+  view of the session: it shares the read of `useSession`, loads the same way
   and never carries a token. The README has the result fields and the statuses.

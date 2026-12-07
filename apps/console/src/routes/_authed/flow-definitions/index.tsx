@@ -36,7 +36,11 @@ import { Page } from "@/components/layout";
 
 export const Route = createFileRoute("/_authed/flow-definitions/")({
   // Order 6: Users sits at 4, User schemas at 5.
-  staticData: { scope: "project", nav: { label: "Login flows", order: 6, icon: Workflow } },
+  staticData: {
+    view: "list",
+    scope: "project",
+    nav: { label: "Login flows", order: 6, icon: Workflow },
+  },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     // Without the embed the row has only the schema's objectType.

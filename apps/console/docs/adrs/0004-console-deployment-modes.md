@@ -349,6 +349,13 @@ it does not choose a different Console login project and does not grant access.
 > too. This is not a precedent for a feature inventory: a server switch
 > belongs here only when the Console would otherwise show something false.
 
+> **Amendment (2026-12-02) — [Console ADR 0008](0008-console-product-analytics.md):**
+> while the server's `console.analytics.enabled` is on, the document also
+> carries `analytics`, the deployment's kind and version for the header of
+> the console's page-view events. Absent, the console sends none. Unlike the
+> fields above, an `analytics` the console cannot read does not fail
+> discovery: it reads as off.
+
 ### 4. The embedded Console uses a first-party session credential
 
 The Console performs same-origin API calls with its HttpOnly

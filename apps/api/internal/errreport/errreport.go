@@ -5,7 +5,9 @@ package errreport
 
 import (
 	"errors"
-	"runtime/debug"
+	"fmt"
+	"runtime"
+	"sync"
 	"sync/atomic"
 
 	"github.com/zitadel/sloggcp"
@@ -45,8 +47,71 @@ func GCPReportingEnabled() bool {
 // Embed it in layer-specific error types and implement sloggcp interfaces via
 // the promoted methods.
 type Origin struct {
+	// This field keeps an error that embeds Origin incomparable, as the stack
+	// bytes it once held did. errors.Is compares a comparable error with ==
+	// before calling its Is method, which panics on an incomparable Details
+	// value and would never match a sentinel with another stack. First, as a
+	// zero-size last field would pad the struct.
+	_        [0]func()
 	location *sloggcp.ReportLocation
-	stack    []byte
+	stack    *stack
+}
+
+// stack is where an error was raised. Capture records only the call's
+// program counters, about a microsecond; the text a log line carries is
+// built the first time it is asked for. Most errors never are: a client
+// error is logged without its stack, and an error built only to compare
+// against with errors.Is is never logged at all.
+type stack struct {
+	pcs  []uintptr
+	once sync.Once
+	text []byte
+}
+
+// maxStackDepth bounds the frames a stack records.
+const maxStackDepth = 64
+
+func (s *stack) bytes() []byte {
+	s.once.Do(func() {
+		if s.text == nil {
+			s.text = formatStack(s.pcs)
+		}
+	})
+	return s.text
+}
+
+// formatStack writes pcs in the shape of a Go traceback, the shape
+// runtime/debug.Stack prints and error trackers parse: a goroutine header,
+// then each frame's function and its file and line. The goroutine number is
+// not this goroutine's: reading it would cost what this avoids.
+func formatStack(pcs []uintptr) []byte {
+	if len(pcs) == 0 {
+		return nil
+	}
+	buf := make([]byte, 0, 128*len(pcs))
+	buf = append(buf, "goroutine 1 [running]:\n"...)
+	frames := runtime.CallersFrames(pcs)
+	for {
+		frame, more := frames.Next()
+		buf = fmt.Appendf(buf, "%s(...)\n\t%s:%d", frame.Function, frame.File, frame.Line)
+		if frame.Entry != 0 && frame.PC >= frame.Entry {
+			buf = fmt.Appendf(buf, " +0x%x", frame.PC-frame.Entry)
+		}
+		buf = append(buf, '\n')
+		if !more {
+			return buf
+		}
+	}
+}
+
+// stackSource is met by every error that embeds an [Origin], so a wrapping
+// error takes over its cause's stack without formatting it.
+type stackSource interface {
+	originStack() *stack
+}
+
+func (o Origin) originStack() *stack {
+	return o.stack
 }
 
 // ReportLocation implements [sloggcp.ReportLocationError].
@@ -56,10 +121,11 @@ func (o Origin) ReportLocation() *sloggcp.ReportLocation {
 
 // StackTrace implements [sloggcp.StackTraceError].
 func (o Origin) StackTrace() ([]byte, bool) {
-	if len(o.stack) == 0 {
+	if o.stack == nil {
 		return nil, false
 	}
-	return o.stack, true
+	text := o.stack.bytes()
+	return text, len(text) > 0
 }
 
 // Capture records diagnostic origin metadata for a newly constructed error.
@@ -81,10 +147,13 @@ func Capture(parent error, callerSkip int) Origin {
 		origin.location = sloggcp.NewReportLocation(callerSkip + captureFrames)
 	}
 
-	if trace, ok := deepestStackTrace(parent); ok {
+	if trace := deepestStack(parent); trace != nil {
 		origin.stack = trace
 	} else if enableStack.Load() {
-		origin.stack = debug.Stack()
+		pcs := make([]uintptr, maxStackDepth)
+		// Skip runtime.Callers and Capture: the text starts at the code that
+		// constructed the error.
+		origin.stack = &stack{pcs: pcs[:runtime.Callers(2, pcs)]}
 	}
 
 	return origin
@@ -106,20 +175,19 @@ func deepestReportLocation(err error) *sloggcp.ReportLocation {
 	return deepest
 }
 
-func deepestStackTrace(err error) ([]byte, bool) {
-	var (
-		deepest []byte
-		ok      bool
-	)
+func deepestStack(err error) *stack {
+	var deepest *stack
 	for err != nil {
+		var src stackSource
 		var ste sloggcp.StackTraceError
-		if errors.As(err, &ste) {
-			if trace, traceOK := ste.StackTrace(); traceOK {
-				deepest = trace
-				ok = true
+		if errors.As(err, &src) && src.originStack() != nil {
+			deepest = src.originStack()
+		} else if errors.As(err, &ste) {
+			if trace, ok := ste.StackTrace(); ok && len(trace) > 0 {
+				deepest = &stack{text: trace}
 			}
 		}
 		err = errors.Unwrap(err)
 	}
-	return deepest, ok
+	return deepest
 }
