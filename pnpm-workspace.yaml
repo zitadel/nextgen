@@ -184,6 +184,7 @@ catalog:
   xstate: ^5.33.4
   yaml: ^2.9.1
   zod: ^4.6.6
+  '@openclaw/fs-safe': ^0.29.0
 
 catalogMode: strict
 

@@ -1,9 +1,7 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
-import fse from "fs-extra";
-
-import { entryExists, readDirIfExists } from "@/lib/fs";
+import { Fs, entryExists } from "@/lib/fs";
 
 /**
  * Where a scaffold into a project that already holds files runs. The scaffolders
@@ -30,25 +28,30 @@ export class ScaffoldWorkspace {
     }
     const dir = join(
       dirname(cwd),
-      `.${basename(cwd).slice(0, 100)}.scaffold-workspace-${String(process.pid)}-${String(Date.now())}`,
+      `.${basename(cwd).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
     );
     const work = join(dir, "work", basename(cwd));
-    await mkdir(work, { recursive: true, mode: 0o700 });
+    await new Fs(dirname(cwd)).mkdir(join(basename(dir), "work", basename(cwd)), { private: true });
     return new ScaffoldWorkspace(dir, work);
   }
 
   /** The empty directory the scaffold runs in, named as the project is. */
   readonly work: string;
 
-  private readonly dir: string;
+  /** The folder beside the project that holds the workspace, the only root this class uses. */
+  private readonly parent: Fs;
+
+  /** The workspace's own folder name, inside the parent. */
+  private readonly name: string;
 
   /**
    * @param dir - The folder that holds the work directory and the backup.
    * @param work - The empty directory the scaffold runs in.
    */
   private constructor(dir: string, work: string) {
-    this.dir = dir;
     this.work = work;
+    this.parent = new Fs(dirname(dir));
+    this.name = basename(dir);
   }
 
   /**
@@ -62,17 +65,18 @@ export class ScaffoldWorkspace {
    * @param cwd - The project directory.
    */
   async moveInto(cwd: string): Promise<void> {
-    await mkdir(this.backup, { recursive: true, mode: 0o700 });
-    for (const name of await readdir(this.work)) {
-      const dest = join(cwd, name);
-      const replaces = await entryExists(dest);
+    const project = basename(cwd);
+    await this.parent.mkdir(join(this.name, "backup"), { private: true });
+    for (const name of await this.parent.list(join(this.name, "work", project))) {
+      const dest = join(project, name);
+      const replaces = await entryExists(join(cwd, name));
       if (replaces && name === ".git") {
         continue;
       }
       if (replaces) {
-        await fse.move(dest, join(this.backup, name));
+        await this.parent.move(dest, join(this.name, "backup", name));
       }
-      await fse.move(join(this.work, name), dest);
+      await this.parent.move(join(this.name, "work", project, name), dest);
       if (replaces && name === ".gitignore") {
         await this.mergeGitignore(dest);
       }
@@ -85,7 +89,7 @@ export class ScaffoldWorkspace {
    * @returns The backed-up entry names.
    */
   replaced(): Promise<string[]> {
-    return readDirIfExists(this.backup);
+    return this.parent.listIfExists(join(this.name, "backup"));
   }
 
   /**
@@ -94,8 +98,10 @@ export class ScaffoldWorkspace {
    * @param cwd - The project directory.
    */
   async restoreInto(cwd: string): Promise<void> {
+    const project = basename(cwd);
     for (const name of await this.replaced()) {
-      await fse.move(join(this.backup, name), join(cwd, name), { overwrite: true });
+      await this.parent.remove(join(project, name), { recursive: true, force: true });
+      await this.parent.move(join(this.name, "backup", name), join(project, name));
     }
   }
 
@@ -105,28 +111,17 @@ export class ScaffoldWorkspace {
    * @returns Once both are removed.
    */
   async drop(): Promise<void> {
-    await rm(this.dir, { recursive: true, force: true });
-  }
-
-  /**
-   * Where what the scaffold replaces is kept.
-   *
-   * @returns The backup directory, which exists once something is moved in.
-   */
-  private get backup(): string {
-    return join(this.dir, "backup");
+    await this.parent.remove(this.name, { recursive: true, force: true });
   }
 
   /**
    * Appends any lines from the backed-up `.gitignore` that the scaffold's own one lacks.
    *
-   * @param dest - The scaffold's `.gitignore` in the project, which is written.
+   * @param dest - The scaffold's `.gitignore` in the project, relative to the parent folder, which is written.
    */
   private async mergeGitignore(dest: string): Promise<void> {
-    const [from, into] = await Promise.all([
-      readFile(join(this.backup, ".gitignore"), "utf8"),
-      readFile(dest, "utf8"),
-    ]);
+    const from = (await this.parent.readIfExists(join(this.name, "backup", ".gitignore"))) ?? "";
+    const into = (await this.parent.readIfExists(dest)) ?? "";
     const present = new Set(
       into.split("\n").map((line) => {
         return line.trim();
@@ -138,6 +133,9 @@ export class ScaffoldWorkspace {
     if (missing.length === 0) {
       return;
     }
-    await writeFile(dest, `${into}${into.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`);
+    await this.parent.writeText(
+      dest,
+      `${into}${into.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+    );
   }
 }

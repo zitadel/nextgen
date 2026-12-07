@@ -164,6 +164,7 @@
     "@oclif/plugin-version": "catalog:",
     "@oclif/plugin-which": "catalog:",
     "@oclif/table": "catalog:",
+    "@openclaw/fs-safe": "catalog:",
     "@zitadel/api": "workspace:*",
     "@zitadel/config": "workspace:*",
     "@zitadel/server": "workspace:*",

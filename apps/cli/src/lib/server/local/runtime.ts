@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, stat, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 import { isErrno } from "@/lib/errno";
 
-import { readIfExists } from "@/lib/fs";
+import { Fs, readIfExists } from "@/lib/fs";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -370,17 +370,19 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-  const paths = localRuntimePaths(cwd);
-  await mkdir(paths.runtimeDir, { recursive: true, mode: 0o700 });
-  await writeFile(paths.runtimeFile, `${JSON.stringify(metadata, null, 2)}\n`, { mode: 0o600 });
+  const folder = new Fs(cwd);
+  await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
+  await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
+    mode: 0o600,
+  });
 }
 
 export async function removeRuntimeMetadata(cwd: string): Promise<void> {
-  await rm(localRuntimePaths(cwd).runtimeFile, { force: true });
+  await new Fs(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
 }
 
 export async function removeLocalData(cwd: string): Promise<void> {
-  await rm(localRuntimePaths(cwd).dataDir, { recursive: true, force: true });
+  await new Fs(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
 }
 
 /**

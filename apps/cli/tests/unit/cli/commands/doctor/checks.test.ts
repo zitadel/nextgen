@@ -654,6 +654,24 @@ describe("GitignoreCheck", () => {
       expect((await new GitignoreCheck().run(aCheckContext(dir))).status).toBe("pass");
     });
 
+    it.skipIf(process.platform === "win32")(
+      "does not follow a .gitignore that is a link, and writes nothing through it",
+      async ({ dir }) => {
+        await aNextProject(dir);
+        await rm(join(dir, ".gitignore"));
+        await write(dir, { "elsewhere.txt": `${SECRET_FILE}\n` });
+        await symlink(join(dir, "elsewhere.txt"), join(dir, ".gitignore"));
+
+        const check = await new GitignoreCheck().run(aCheckContext(dir));
+
+        await expect(new GitignoreCheck().fix(aCheckContext(dir))).rejects.toThrow(
+          "symlink not allowed",
+        );
+        expect(check.status).toBe("fail");
+        expect(await readFile(join(dir, "elsewhere.txt"), "utf8")).toBe(`${SECRET_FILE}\n`);
+      },
+    );
+
     it("writes nothing on a dry run", async ({ dir }) => {
       await aNextProject(dir);
       await write(dir, { ".gitignore": `${SECRET_FILE}\n` });

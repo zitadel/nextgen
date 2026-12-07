@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { cp, readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import * as rosie from "rosie-skills";
 
 import { isCI } from "@/lib/ci";
+import { Fs } from "@/lib/fs";
 import type { BoxAction } from "@/lib/ui";
 import { log } from "@/lib/ui";
 import { style } from "@/lib/ui";
@@ -91,11 +92,11 @@ export class Skills {
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
+    const project = new Fs(options.projectDir);
+    const bundle = new Fs(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
       for (const skill of options.skills) {
-        const target = join(options.projectDir, dir, skill);
-        await rm(target, { recursive: true, force: true });
-        await cp(join(Skills.bundleDir(options.packageRoot), skill), target, { recursive: true });
+        await project.copyTreeFrom(bundle, skill, join(dir, skill));
       }
     }
   }

@@ -1,6 +1,7 @@
-import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { FsSafeError } from "@openclaw/fs-safe";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
@@ -48,10 +49,36 @@ describe("Workspace", () => {
     expect(await workspaceIn(dir).inspect(join(dir, "missing"))).toBeUndefined();
     expect(
       await rejectionOf(() => workspaceIn(dir).inspect(join(dir, "f", "below"))),
-    ).toMatchObject({
-      code: "ENOTDIR",
+    ).toBeInstanceOf(FsSafeError);
+  });
+
+  it.skipIf(process.platform === "win32")("refuses to inspect a link", async ({ dir }) => {
+    await writeFile(join(dir, "secret.txt"), "x");
+    await symlink(join(dir, "secret.txt"), join(dir, "link"));
+
+    await expect(workspaceIn(dir).inspect(join(dir, "link"))).rejects.toMatchObject({
+      message: "symlink not allowed",
     });
   });
+
+  for (const atomic of [false, true]) {
+    it(`keeps the mode of a file a plain edit rewrites (atomic: ${String(atomic)})`, async ({
+      dir,
+    }) => {
+      await writeFile(join(dir, "run.sh"), "old");
+      await chmod(join(dir, "run.sh"), 0o755);
+
+      await workspaceIn(dir).commit({
+        kind: "file",
+        path: join(dir, "run.sh"),
+        before: "old",
+        next: "new",
+        atomic,
+      });
+
+      expect((await stat(join(dir, "run.sh"))).mode & 0o777).toBe(0o755);
+    });
+  }
 
   it("locates the first candidate that exists, in order", async ({ dir }) => {
     await writeFile(join(dir, "second"), "x");

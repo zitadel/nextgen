@@ -62,15 +62,45 @@ describe("ScaffoldWorkspace", () => {
     expect(await readFile(join(cwd, ".gitignore"), "utf8")).toBe("node_modules\n.zitadel/local/\n");
   });
 
-  it("backs up a link whose target is missing instead of overwriting it", async ({ dir }) => {
+  it("refuses to back up a link the scaffold would replace, and replaces nothing", async ({
+    dir,
+  }) => {
     const cwd = await aProjectHolding(dir, {});
     await symlink(join(dir, "missing"), join(cwd, ".env"));
     const workspace = await ScaffoldWorkspace.open(cwd, [".env"]);
     await writeFile(join(workspace?.work ?? "", ".env"), "theirs");
 
+    await expect(workspace?.moveInto(cwd)).rejects.toMatchObject({
+      message: "symlink not allowed",
+    });
+
+    expect(await workspace?.replaced()).toEqual([]);
+  });
+
+  it("puts back what the scaffold replaced", async ({ dir }) => {
+    const cwd = await aProjectHolding(dir, { "a.txt": "original" });
+    const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
+    await writeFile(join(workspace?.work ?? "", "a.txt"), "scaffolded");
     await workspace?.moveInto(cwd);
 
-    expect(await workspace?.replaced()).toEqual([".env"]);
+    await workspace?.restoreInto(cwd);
+
+    expect(await readFile(join(cwd, "a.txt"), "utf8")).toBe("original");
+  });
+
+  it("puts back a folder the scaffold replaced", async ({ dir }) => {
+    const cwd = await aProjectHolding(dir, {});
+    await mkdir(join(cwd, "src"));
+    await writeFile(join(cwd, "src", "old.txt"), "original");
+    const workspace = await ScaffoldWorkspace.open(cwd, ["src"]);
+    await mkdir(join(workspace?.work ?? "", "src"));
+    await writeFile(join(workspace?.work ?? "", "src", "new.txt"), "scaffolded");
+    await workspace?.moveInto(cwd);
+
+    await workspace?.restoreInto(cwd);
+
+    expect(await readFile(join(cwd, "src", "old.txt"), "utf8")).toBe("original");
+    expect(await readdir(join(cwd, "src"))).toEqual(["old.txt"]);
   });
 
   it("never replaces a .git the project holds", async ({ dir }) => {
@@ -92,7 +122,7 @@ describe("ScaffoldWorkspace", () => {
     const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
     await rm(workspace?.work ?? "", { recursive: true });
 
-    await expect(workspace?.moveInto(cwd)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(workspace?.moveInto(cwd)).rejects.toMatchObject({ code: "not-found" });
   });
 
   it.skipIf(process.platform === "win32")("keeps the backup to its owner", async ({ dir }) => {
