@@ -14,7 +14,7 @@
         }
       }
     },
-    "server-eu1": {
+    "cell-eu": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -27,7 +27,7 @@
         }
       }
     },
-    "server-us1": {
+    "cell-us": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
@@ -211,13 +211,13 @@
     {
       "source": "/eu1/(.*)",
       "destination": {
-        "service": "server-eu1"
+        "service": "cell-eu"
       }
     },
     {
       "source": "/us1/(.*)",
       "destination": {
-        "service": "server-us1"
+        "service": "cell-us"
       }
     },
     {
