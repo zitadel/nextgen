@@ -218,22 +218,27 @@ one framework reads it the same way in another. The required names are `sessionS
 The shared read is `sessionStore` in `@zitadel/sdk-core/session`; each framework binds its reactivity to
 it and adds nothing of its own, so a fork of the read cannot pass the contract spec.
 
-Each SDK names its hook after its framework, and declares it in its `public-api.json` as `session` with
-the reason, which the contract spec checks against the export:
+The hook is `useSession` in every UI SDK except Angular, whose hook is `injectSession`, and each SDK declares it in
+its `public-api.json` as `session` with the reason, which the contract spec checks against the export. A hook that
+reads state shared across the page is named `use*` in React, Vue, Qwik, Solid and Svelte libraries (Clerk's
+`useSession` and `useUser` in React, Vue and Solid, `useSonner` in Svelte and Solid, `useWindowSize` in Solid
+Primitives), and `inject*` in Angular ones (`injectQuery` in TanStack Query). `create*` is for code that makes new
+state on every call, such as Solid's `createSignal` or TanStack's `createQuery`, which the session hook is not:
+every component that calls it gets the one shared store.
 
 | SDK | Hook | Reactive form of the snapshot fields |
 | --- | --- | --- |
 | `sdk-react` | `useSession` | plain fields, updated through `useSyncExternalStore` |
 | `sdk-vue` | `useSession` | refs typed read-only (`toRefs` of a `shallowReactive` state) |
-| `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result, with `refresh` also on the store |
-| `sdk-solid` | `createSession` | a Solid store read by property access, which must not be destructured |
+| `sdk-svelte` | `useSession` | a readable Svelte store of the result, with `refresh` also on the store |
+| `sdk-solid` | `useSession` | a Solid store read by property access, which must not be destructured |
 | `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
 | `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
 
 The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
 `sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
 re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
-re-exports `zitadelSession` from `sdk-svelte`, `sdk-solid-start` re-exports `createSession` from `sdk-solid`
+re-exports `useSession` from `sdk-svelte`, `sdk-solid-start` re-exports `useSession` from `sdk-solid`
 and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
 
 Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
@@ -289,7 +294,7 @@ cannot capture a function.
 
 ## Reading the signed-in user
 
-Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
 
 ## Adding a resource
 

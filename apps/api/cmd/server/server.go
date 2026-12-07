@@ -283,6 +283,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build egress http client: %w", err)
 	}
+	// A client span for every fetch, so a trace shows the time another host
+	// took (an identity provider, a schema's host).
+	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
 	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
@@ -483,6 +486,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
+	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -591,13 +595,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	defer shipper.Close()
 
-	pinger := serviceping.New(cfg.ServicePing, serviceping.Facts{
+	facts := serviceping.Facts{
 		Version:    build.Version(),
 		Commit:     build.Commit(),
 		Dialect:    databaseDialectName(cfg),
 		OnVercel:   os.Getenv("VERCEL") == "1",
 		PublicBase: cfg.Server.PublicBase,
-	})
+	}
+	pinger := serviceping.New(cfg.ServicePing, facts)
 	pinger.Start()
 	defer pinger.Close()
 
@@ -736,7 +741,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+		withConsoleAnalytics(
+			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+			consoleAnalyticsFor(cfg.Console.Analytics, facts, os.Getenv("VERCEL_ENV")),
+		),
 		requestEventBuf,
 		retentionJob.Trigger(),
 		oauthHandlers,
@@ -745,9 +753,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build http mux: %w", err)
 	}
 
+	// The idle flush wraps the server span, so the span it flushes has ended.
+	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
+		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
-		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -1122,6 +1133,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
 	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
+	// On: the console sends its page views unless an operator turns it off
+	// (Console ADR 0008).
+	v.SetDefault("console.analytics.enabled", true)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)
@@ -1146,6 +1160,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("instrumentation.trace.fraction", 1.0)
 	// Off: an incoming traceparent is not used. See ADR 080.
 	v.SetDefault("instrumentation.trace.trust_remote_spans", false)
+	// Zero: no request waits for an export. The cloud launcher sets it on
+	// Vercel, which pauses an idle instance.
+	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).

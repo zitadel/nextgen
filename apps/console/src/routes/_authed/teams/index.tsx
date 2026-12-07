@@ -40,7 +40,7 @@ import { LIST_PAGE_SIZE } from "@/lib/paging";
 type TeamsSearch = { status: TeamStatus };
 
 export const Route = createFileRoute("/_authed/teams/")({
-  staticData: { scope: "project", nav: { label: "Teams", order: 2, icon: Box } },
+  staticData: { view: "list", scope: "project", nav: { label: "Teams", order: 2, icon: Box } },
   // The tab lives in the URL: it is a server-side filter, so it belongs to the
   // request the loader makes rather than to component state. A filtered list
   // is then linkable, survives a reload, and moves with the back button — and

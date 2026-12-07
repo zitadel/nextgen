@@ -43,7 +43,7 @@ import { UserProfileCard } from "@/features/users/components/user-profile-card";
  * team and access relate).
  */
 export const Route = createFileRoute("/_authed/users/$userId")({
-  staticData: { scope: "project", resource: "user" },
+  staticData: { view: "details", scope: "project", resource: "user" },
   loaderDeps: projectScopeDeps,
   loader: ({ params, deps }) => fetchUserDetail(params.userId, requireProjectScope(deps.project)),
   component: UserDetail,

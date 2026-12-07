@@ -20,6 +20,12 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 
+## Console
+
+| YAML key                    | Environment                          | Default | Description |
+| --------------------------- | ------------------------------------ | ------- | ----------- |
+| `console.analytics.enabled` | `NEXTGEN_CONSOLE_ANALYTICS_ENABLED`  | `true`  | Lets the console send its page views to Zitadel's product analytics. Off, the console sends nothing and stores no ID. [What it sends](../../apps/docs/content/docs/reference/cli/telemetry.mdx#the-console). |
+
 ## Platform
 
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
@@ -251,6 +257,34 @@ The hosted cloud calls it from a Vercel Cron Job
 - A binary built with a commit stamped in also names it and the repository,
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.
+
+## Telemetry on a paused host
+
+| YAML key                     | Environment                          | Default | Description                                                           |
+| ---------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | Bound of the export started by the request after the server went idle |
+
+- A host that pauses an instance once no request is in flight, such as a
+  Vercel function, pauses it in the middle of an export, and what that
+  export carried is lost. With `idle_flush` set, to `1m` for example, the
+  request that follows one that left the server idle starts an export of
+  the spans and metric points the server holds, in the background, so it
+  runs while that request holds the instance. No response waits for
+  telemetry.
+- `idle_flush` bounds that export. One that fails, or outlasts the
+  bound because the host paused it, logs `telemetry flush failed`, and
+  what it carried is lost. The spans of the request that left the server
+  idle wait for the next request, or for the flush on SIGTERM when the
+  host shuts the instance down. The OTLP exporters and the span batcher
+  bound each export on their own (`OTEL_EXPORTER_OTLP_TIMEOUT`, 10 s, and
+  `OTEL_BSP_EXPORT_TIMEOUT`, 30 s): raise them to `idle_flush` too, or a
+  shorter pause still drops the export.
+- What a handler still waits for after writing its response (the
+  request's audit write, `events.request.flush_wait`) still runs before
+  the response ends. A response with a declared `Content-Length` could
+  otherwise reach the client whole before that, so its last byte waits
+  until the handler has returned. Headers and the rest of the body stream
+  as usual.
 
 ## Logging
 
