@@ -54,6 +54,7 @@ type statements struct {
 	authzCatalogStatements
 	authzResolverStatements
 	eventStatements
+	jobStatements
 }
 
 func (s statements) Statements() service.AllStatements {
@@ -105,6 +106,7 @@ func newStatements(client queryExecutor) statements {
 		authzCatalogStatements:        newAuthzCatalogStatements(client),
 		authzResolverStatements:       newAuthzResolverStatements(client),
 		eventStatements:               newEventStatements(client),
+		jobStatements:                 newJobStatements(client),
 	}
 }
 
