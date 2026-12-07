@@ -1490,6 +1490,13 @@ func TestChangeMyPassword(t *testing.T) {
 	}))
 	deployPrimary(t, project.ID)
 
+	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+		ProjectID: project.ID,
+		Name:      helpers.TeamName(),
+	})
+	require.NoError(t, err)
+	harness.SeedOwningTeam(t, project.ID, team.ID)
+
 	userService := harness.EnsureUserService(t)
 	user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
 		ProjectID:  project.ID,
@@ -1538,11 +1545,37 @@ func TestChangeMyPassword(t *testing.T) {
 		return resp
 	}
 
+	passwordSetEvents := func(t *testing.T) int {
+		t.Helper()
+		params := api.ListEventsParams{
+			ProjectID: api.ProjectID(project.ID),
+			EventType: []string{"auth.factor.password.set"},
+			UserID:    api.NewOptString(user.ID),
+			Limit:     api.NewOptLimit(5),
+		}
+		count := 0
+		for pages := 0; pages < 10; pages++ {
+			events, err := admin.ListEvents(t.Context(), params)
+			require.NoError(t, err)
+			page, ok := events.(*api.ListEventsResponse)
+			require.True(t, ok, helpers.MustMarshal(t, events))
+			count += len(page.Events)
+			token, more := page.NextPageToken.Get()
+			if !more {
+				break
+			}
+			params.PageToken = api.NewOptPageToken(token)
+		}
+		return count
+	}
+
 	t.Run("a wrong current password changes nothing", func(t *testing.T) {
+		before := passwordSetEvents(t)
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.ChangeMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(resp.(*api.ChangeMyPasswordBadRequest).Code))
 		assert.NoError(t, signIn(first))
+		assert.Equal(t, before, passwordSetEvents(t), "no password.set event")
 	})
 
 	t.Run("a new password the policy refuses changes nothing", func(t *testing.T) {
@@ -1554,10 +1587,46 @@ func TestChangeMyPassword(t *testing.T) {
 
 	t.Run("the current password is replaced", func(t *testing.T) {
 		const second = "the-second-password"
+		before := passwordSetEvents(t)
 		resp := change(first, second)
 		assert.IsType(t, &api.ChangeMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
 		assert.Error(t, signIn(first))
 		assert.NoError(t, signIn(second))
+		assert.Equal(t, before+1, passwordSetEvents(t), "one password.set event")
+	})
+
+	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
+		noCSRF, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		noCSRF.SetSessionToken(sessionToken)
+		noCSRF.SetOmitCSRF(true)
+		resp, err := noCSRF.ChangeMyPassword(t.Context(),
+			&api.ChangeMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-fourth-password"},
+			api.ChangeMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.ChangeMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), resp.(*api.ChangeMyPasswordForbidden).Code)
+		assert.NoError(t, signIn("the-second-password"))
+	})
+
+	t.Run("a user with no password has nothing to match", func(t *testing.T) {
+		passwordless, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  project.ID,
+			SchemaURL:  test_data.UserSchemaURL,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword.none@example.com"),
+		})
+		require.NoError(t, err)
+		other, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		other.SetSessionToken(sessionCookieIn(t, project, passwordless.ID).Value)
+		resp, err := other.ChangeMyPassword(t.Context(),
+			&api.ChangeMyPasswordRequest{CurrentPassword: "anything", NewPassword: "the-first-password"},
+			api.ChangeMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.ChangeMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(resp.(*api.ChangeMyPasswordBadRequest).Code))
 	})
 
 	t.Run("a password used before is refused by the history", func(t *testing.T) {
