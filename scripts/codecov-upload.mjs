@@ -20,7 +20,7 @@ const CLI_URL = `https://github.com/codecov/codecov-cli/releases/download/${CLI_
 const CLI_SHA256 = "a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7f23f";
 
 const LCOV = join("test-output", "vitest", "coverage", "lcov.info");
-const GO_PROFILE = join("apps", "server", "test-output", "go", "unit.out");
+const GO_PROFILES = join("apps", "server", "test-output", "go");
 const SKIP = new Set(["node_modules", ".git"]);
 // Each upload spends about 7 s on Codecov's API calls, mostly waiting: one at a
 // time, a full run's reports took 3.5 of the step's 4 minutes.
@@ -75,16 +75,18 @@ export function goRepoPaths(profile) {
  */
 export async function uploadCoverage({ root, tmp, cli, warn }) {
   const uploads = await findReports(root);
-  let profile;
+  // Each server lane's profile (unit, sqlite, postgres) is the flag `server-<lane>`.
+  let profiles = [];
   try {
-    profile = await readFile(join(root, GO_PROFILE), "utf8");
+    profiles = (await readdir(join(root, GO_PROFILES))).filter((name) => name.endsWith(".out"));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  if (profile !== undefined) {
-    const file = join(tmp, "server-unit.out");
-    await writeFile(file, goRepoPaths(profile));
-    uploads.push({ flag: "server-unit", file });
+  for (const name of profiles.sort()) {
+    const flag = `server-${name.slice(0, -".out".length)}`;
+    const file = join(tmp, `${flag}.out`);
+    await writeFile(file, goRepoPaths(await readFile(join(root, GO_PROFILES, name), "utf8")));
+    uploads.push({ flag, file });
   }
   const failed = [];
   const queue = [...uploads];
