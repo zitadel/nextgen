@@ -6,6 +6,11 @@
 //
 //   node apps/cloud/admin-document.mjs --email admin@example.com --out DIR
 //
+// With --password-stdin the password is read from standard input (one line)
+// instead of generated, for an admin whose password is already chosen:
+//
+//   printf '%s' "$PW" | node apps/cloud/admin-document.mjs --email ADDR --out DIR --password-stdin
+//
 // Writes, owner-only and never over an existing file:
 //
 //   DIR/admin.json       email, password, ids: the password manager's login item
@@ -21,7 +26,7 @@
 // Node only; install the workspace dependencies first. The shared builder
 // ships directly, so setup needs no package build.
 import { randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -31,6 +36,7 @@ const { values } = parseArgs({
   options: {
     email: { type: "string" },
     out: { type: "string" },
+    "password-stdin": { type: "boolean", default: false },
     project: { type: "string", default: "proj_platform" },
     "user-id": { type: "string", default: "user_platformadmin" },
     "team-id": { type: "string", default: "team_platformadmin" },
@@ -43,14 +49,26 @@ const { values } = parseArgs({
 
 if (!values.email || !values.out) {
   console.error(
-    "usage: admin-document.mjs --email ADDR --out DIR [--project ID] [--user-id ID] [--team-id ID] [--schema-url URL]",
+    "usage: admin-document.mjs --email ADDR --out DIR [--project ID] [--user-id ID] [--team-id ID] [--schema-url URL] [--password-stdin]",
   );
   process.exit(64);
 }
 
+let password = randomBytes(24).toString("base64url");
+if (values["password-stdin"]) {
+  // Only the trailing line break goes; any other whitespace is the password's.
+  password = readFileSync(0, "utf8").replace(/\r?\n$/, "");
+  if (password.length < 12) {
+    console.error(
+      "admin-document.mjs: --password-stdin needs a password of at least 12 characters",
+    );
+    process.exit(65);
+  }
+}
+
 const admin = {
   email: values.email,
-  password: randomBytes(24).toString("base64url"),
+  password,
   user_id: values["user-id"],
   team_id: values["team-id"],
 };
