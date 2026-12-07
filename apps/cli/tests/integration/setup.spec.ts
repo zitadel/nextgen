@@ -6,6 +6,7 @@ import {
   aCommittedApp,
   aMissingAppDirectory,
   aNewAppDirectory,
+  aNuxtApp,
   anApp,
   type CliResult,
   type Credentials,
@@ -52,6 +53,22 @@ const SOCIAL_CREDENTIALS: Credentials = {
  * The pages setup scaffolds into a Next.js app.
  */
 const SCAFFOLDED_PAGES = ["app/login/page.tsx", "app/register/page.tsx", "app/profile/page.tsx"];
+
+/**
+ * The `app.vue` of a Nuxt app, as `nuxt/starter` writes it.
+ */
+const NUXT_APP_VUE = "app/app.vue";
+
+/**
+ * What `nuxt/starter` writes as `app.vue`.
+ */
+const NUXT_STARTER_APP_VUE = `<template>
+  <div>
+    <NuxtRouteAnnouncer />
+    <NuxtWelcome />
+  </div>
+</template>
+`;
 
 /**
  * A connection the catalog does not list, described by the developer.
@@ -1590,6 +1607,40 @@ describe("setup", () => {
           await app.setup();
 
           expect(await before.changes()).toMatchObject(NO_CHANGES);
+        });
+      });
+
+      describe("in an existing Nuxt app", () => {
+        it("replaces Nuxt's starter app.vue", async () => {
+          const app = await aNuxtApp({ appVue: NUXT_STARTER_APP_VUE });
+          const before = await app.snapshot();
+
+          await app.setup();
+
+          expect((await before.changes()).modified).toContain(NUXT_APP_VUE);
+        });
+
+        it("leaves an app.vue that renders its own page as it is", async () => {
+          const app = await aNuxtApp({
+            appVue: "<template><main><NuxtPage /></main></template>\n",
+          });
+          const before = await app.snapshot();
+
+          await app.setup();
+
+          expect((await before.changes()).modified).not.toContain(NUXT_APP_VUE);
+        });
+
+        it("warns when app.vue does not render a page, and leaves it as it is", async () => {
+          const app = await aNuxtApp({ appVue: "<template><header>Acme</header></template>\n" });
+          const before = await app.snapshot();
+
+          const result = await app.setup();
+
+          expect(app.envelopeOf(result).warnings).toContainEqual(
+            expect.stringContaining(NUXT_APP_VUE),
+          );
+          expect((await before.changes()).modified).not.toContain(NUXT_APP_VUE);
         });
       });
 

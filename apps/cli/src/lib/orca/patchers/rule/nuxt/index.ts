@@ -1,11 +1,14 @@
 import { join } from "node:path";
 
+import { readIfReadable } from "@/lib/fs";
 import { configCandidates } from "@/lib/orca/patchers/rule/config-paths";
-import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
-import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
+import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
+import type { PatchContext, PatchExecOptions, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
 import { devScriptPortOp } from "@/lib/orca/patchers/rule/dev-script-port";
 import { PUBLIC_PROJECT_ID_VARIABLE } from "@/lib/orca/patchers/rule/public-project-id";
+import { warnings } from "@/lib/ui";
+import { isNuxtStarterAppVue, rendersNuxtPage } from "./app-vue";
 import { nuxtConfigEdit } from "./nuxt-config";
 import {
   appVueTemplate,
@@ -42,6 +45,55 @@ export class NuxtPatcher extends AbstractRulePatcher {
 
   protected devPortOps(ctx: PatchContext): FileOp[] {
     return [devScriptPortOp(ctx.issuer)];
+  }
+
+  /**
+   * Decides `app.vue` of a pre-existing app against the file on disk (ADR 044). Nuxt's own
+   * starter is replaced with the CLI's shell, as a fresh scaffold would have it, since the
+   * starter renders no `pages/` at all. Any other `app.vue` is left as the user wrote it. One
+   * that does not render `<NuxtPage />` gets a warning, because the pages setup wrote will not
+   * render until it does. A missing `app.vue` stays missing: Nuxt renders `pages/` by itself
+   * then. A dry run reports nothing, since the real run that follows it does.
+   *
+   * @param ctx - What the integration is applied with.
+   * @param opts - Where the run applies, and whether it only reports.
+   * @returns The plan, with the shell replacement added when the starter is found.
+   */
+  protected override async planOn(
+    ctx: PatchContext,
+    opts: PatchExecOptions,
+  ): Promise<ScaffoldPlan> {
+    const plan = this.plan(ctx);
+    if (ctx.scaffoldedFramework) {
+      return plan;
+    }
+    const path = join(ctx.framework.appDir, "app.vue");
+    const current = await readIfReadable(join(opts.cwd, path));
+    if (current === undefined) {
+      return plan;
+    }
+    if (isNuxtStarterAppVue(current)) {
+      return {
+        ...plan,
+        ops: [
+          ...plan.ops,
+          {
+            kind: "edit",
+            path,
+            edit: () => {
+              return appVueTemplate();
+            },
+            overwrites: true,
+          },
+        ],
+      };
+    }
+    if (!rendersNuxtPage(current) && !opts.dryRun) {
+      warnings.report(
+        `${path} does not render <NuxtPage />, so the pages setup wrote will not render until it does. Setup left ${path} unchanged; add <NuxtPage /> to it.`,
+      );
+    }
+    return plan;
   }
 
   protected routeOps(ctx: PatchContext): FileOp[] {
