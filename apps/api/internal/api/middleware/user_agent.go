@@ -2,11 +2,10 @@ package middleware
 
 import (
 	"context"
-	"net"
 	"net/http"
-	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 type userAgentKey struct{}
@@ -41,21 +40,13 @@ func userAgentFromRequest(r *http.Request) *domain.UserAgent {
 	return ua
 }
 
-// clientIP is the first valid hop of X-Forwarded-For when set (the proxy is
-// trusted, as for X-Forwarded-Host), else RemoteAddr without its port.
+// clientIP is the caller's address (httputil.ClientIP): a relay's verified
+// one, else the X-Forwarded-For entry the trusted proxies added, else
+// RemoteAddr without its port.
 //
 // TODO: Expand logic with configurable list of additional headers to obtain
 // the client IP from, for example: CF-Connecting-IP (Cloudflare).
 // Relates to: https://github.com/zitadel/nextgen/issues/802
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		if ip := strings.TrimSpace(first); net.ParseIP(ip) != nil {
-			return ip
-		}
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
+	return httputil.ClientIP(r)
 }

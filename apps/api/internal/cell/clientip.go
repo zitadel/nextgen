@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 // ClientIPHeader carries the caller's address across a relay. A relay goes
@@ -54,20 +56,11 @@ func (c Config) trustClientIP(r *http.Request, self string, now time.Time) *http
 		return r
 	}
 	r.Header.Set("X-Forwarded-For", parts[0])
-	return r
+	return r.WithContext(httputil.WithVerifiedClientIP(r.Context(), parts[0]))
 }
 
-// requestClientIP is the caller's address as the server reads it: the first
-// X-Forwarded-For hop, else the peer.
+// requestClientIP is the caller's address as the server reads it
+// (httputil.ClientIP).
 func requestClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		if ip := strings.TrimSpace(first); net.ParseIP(ip) != nil {
-			return ip
-		}
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return ""
+	return httputil.ClientIP(r)
 }
