@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { CANVAS_CARD_WIDTH, edgeId, highlightStep, layoutFlowCanvas, stepSketch } from "./canvas";
+import {
+  CANVAS_CARD_WIDTH,
+  type FlowCanvasLayout,
+  edgeId,
+  highlightStep,
+  layoutFlowCanvas,
+  stepSketch,
+} from "./canvas";
 import type { FlowDefinition, FlowStep } from "./model";
 
 /** The shipped `default-login`, as `packages/config/defaults/default-login.json` writes it. */
@@ -52,6 +59,33 @@ const DEFAULT_LOGIN: FlowDefinition = {
   ],
 };
 
+/** A flow whose later steps lead back to its entry step. */
+const LOOPING: FlowDefinition = {
+  name: "looping",
+  user_schema: "human-user",
+  purposes: { login: "start" },
+  steps: [
+    button("start", { next: "check" }),
+    button("check", { next: "verify" }),
+    button("verify", { next: "review", retry: "start" }),
+    button("recover", { next: "review", skip: "done", restart: "start" }),
+    { ...button("review", { skip: "done" }), fields: ["given_name", "family_name", "email"] },
+    button("consent", { next: "done" }),
+    button("done", {}),
+  ],
+};
+
+/** A step with a button for each transition, by the step it leads to. */
+function button(name: string, targets: Record<string, string>): FlowStep {
+  return {
+    name,
+    actions: Object.keys(targets).map((action) => ({ name: action, kind: "submit" })),
+    transitions: Object.fromEntries(
+      Object.entries(targets).map(([action, target]) => [action, { target }]),
+    ),
+  };
+}
+
 /** The first point of an SVG path. */
 function start(path: string) {
   const [x, y] = (path.match(/^M([\d.-]+),([\d.-]+)/) ?? []).slice(1).map(Number);
@@ -74,6 +108,30 @@ function corners(path: string) {
     else points.push(coords[0] ?? { x: 0, y: 0 });
   }
   return points;
+}
+
+/** Every run of a connector that passes over a card it does not join. */
+function crossings(canvas: FlowCanvasLayout) {
+  const found: string[] = [];
+  for (const entry of canvas.edges) {
+    const turns = corners(entry.path);
+    const others = canvas.cards.filter(
+      (item) => item.name !== entry.from && item.name !== entry.to,
+    );
+    for (let index = 1; index < turns.length; index++) {
+      const [a, b] = [turns[index - 1], turns[index]];
+      if (!a || !b) continue;
+      for (const other of others) {
+        const crosses =
+          Math.max(a.x, b.x) > other.x &&
+          Math.min(a.x, b.x) < other.x + CANVAS_CARD_WIDTH &&
+          Math.max(a.y, b.y) > other.y &&
+          Math.min(a.y, b.y) < other.y + other.height;
+        if (crosses) found.push(`${entry.id} through ${other.name}`);
+      }
+    }
+  }
+  return found;
 }
 
 describe("stepSketch", () => {
@@ -214,24 +272,16 @@ describe("layoutFlowCanvas", () => {
   });
 
   it("keeps every connector out of the cards it does not join", () => {
-    for (const entry of canvas.edges) {
-      const turns = corners(entry.path);
-      const others = canvas.cards.filter(
-        (item) => item.name !== entry.from && item.name !== entry.to,
-      );
-      for (let index = 1; index < turns.length; index++) {
-        const [a, b] = [turns[index - 1], turns[index]];
-        if (!a || !b) continue;
-        for (const other of others) {
-          const crosses =
-            Math.max(a.x, b.x) > other.x &&
-            Math.min(a.x, b.x) < other.x + CANVAS_CARD_WIDTH &&
-            Math.max(a.y, b.y) > other.y &&
-            Math.min(a.y, b.y) < other.y + other.height;
-          expect(crosses, `${entry.id} through ${other.name}`).toBe(false);
-        }
-      }
-    }
+    expect(crossings(canvas)).toEqual([]);
+  });
+
+  it("turns a purpose's arrow clear of the cards that share its column", () => {
+    // `retry` and `restart` lead back to the entry step, which puts the purpose
+    // in a column of cards wider than it is.
+    const looping = layoutFlowCanvas(LOOPING);
+    const purpose = looping.pills.find((pill) => pill.purpose === "login");
+    expect(looping.cards.some((card) => card.x < (purpose?.x ?? 0))).toBe(true);
+    expect(crossings(looping)).toEqual([]);
   });
 
   it("sets each label on a level run of its connector", () => {

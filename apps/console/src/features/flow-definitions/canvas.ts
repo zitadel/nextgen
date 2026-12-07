@@ -242,6 +242,13 @@ export function layoutFlowCanvas(
     const { x = 0, y = 0, width, height } = graph.node(name);
     return { x, y, width, height };
   };
+  // Half the width of the widest node in each column, by the column's centre.
+  const columns = new Map<number, number>();
+  for (const name of graph.nodes()) {
+    const { x, width } = node(name);
+    columns.set(Math.round(x), Math.max(columns.get(Math.round(x)) ?? 0, width / 2));
+  }
+  const columnHalf = (x: number) => columns.get(Math.round(x)) ?? 0;
   const routes: Route[] = graph.edges().map((ref) => {
     const id = ref.name ?? `${ref.v}->${ref.w}`;
     const { kind, label } = meta.get(id) ?? { kind: "purpose" as const };
@@ -263,15 +270,19 @@ export function layoutFlowCanvas(
             undefined,
           );
     if (labelPoint && label !== undefined) labelPoint.half = badgeWidth(label) / 2;
+    // Passing through a column, it keeps its turns out from between the cards.
+    for (const point of inner) point.half = Math.max(point.half ?? 0, columnHalf(point.x));
 
     // An action's connector leaves from its control, on the side it heads to;
     // any other leaves level with where it is going, as far as the card reaches.
     const first = inner[0] ?? to;
     const out = first.x >= from.x ? 1 : -1;
     const port = kind === "action" && label !== undefined ? sizeOf(ref.v)?.ports[label] : undefined;
+    // A node narrower than its column, as a purpose among cards, turns past the column too.
     const start: Waypoint = {
       x: from.x + (out * from.width) / 2,
       y: port === undefined ? within(first.y, from) : from.y - from.height / 2 + port,
+      half: columnHalf(from.x) - from.width / 2,
     };
     let before = start;
     for (const point of inner) {
@@ -279,7 +290,11 @@ export function layoutFlowCanvas(
       before = point;
     }
     const side = to.x >= before.x ? -1 : 1;
-    const end: Waypoint = { x: to.x + (side * to.width) / 2, y: within(before.y, to) };
+    const end: Waypoint = {
+      x: to.x + (side * to.width) / 2,
+      y: within(before.y, to),
+      half: columnHalf(to.x) - to.width / 2,
+    };
     return { id, kind, from: ref.v, to: ref.w, label, points: [start, ...inner, end], labelPoint };
   });
 
@@ -392,7 +407,6 @@ export function highlightStep(canvas: FlowCanvasLayout, step: string): CanvasHig
   return { nodes, edges };
 }
 
-/** Whether two measurements agree to the pixel, so a re-measure that changes nothing re-lays nothing. */
 /** Whether two measurements agree to the pixel, so a re-measure that changes nothing re-lays nothing. */
 export function sameCardSizes(
   current: Readonly<Record<string, CardSize>>,

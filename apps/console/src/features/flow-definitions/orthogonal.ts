@@ -7,7 +7,7 @@ export interface CanvasPoint {
 /** The corner radius of a connector's turn, where both of its runs are long enough. */
 const CORNER = 8;
 
-/** A point the connector must pass through, level: `half` is the room its label takes either side. */
+/** A point the connector must pass through, level: `half` is how far either side it stays level, for its label or the column it is in. */
 export interface Waypoint extends CanvasPoint {
   half?: number;
 }

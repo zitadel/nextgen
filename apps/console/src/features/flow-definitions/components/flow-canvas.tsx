@@ -532,6 +532,9 @@ function ControlsHelp() {
   const [hovered, setHovered] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaving.current), []);
+  // Only a click moves focus to the help; a pointer passing over it leaves
+  // focus where it is, so the canvas keeps its zoom keys.
+  const tookFocus = useRef(false);
 
   const hover = {
     onPointerEnter: (event: ReactPointerEvent) => {
@@ -566,6 +569,7 @@ function ControlsHelp() {
             event.preventDefault();
             setPinned(!pinned);
             if (pinned) setHovered(false);
+            else tookFocus.current = true;
           }}
           {...hover}
         >
@@ -579,13 +583,21 @@ function ControlsHelp() {
         collisionPadding={16}
         aria-label="Controls"
         className="flex w-72 flex-col gap-3 rounded-lg text-xs"
+        onOpenAutoFocus={(event) => {
+          if (pinned) tookFocus.current = true;
+          else event.preventDefault();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!tookFocus.current) event.preventDefault();
+          tookFocus.current = false;
+        }}
         {...hover}
       >
         <h3 className="leading-none">Controls</h3>
         {/* `border` and `muted` are the popover's own fill in dark mode. */}
         <Separator className="bg-foreground/10" />
         <dl className="flex flex-col gap-2 **:data-[slot=kbd]:bg-foreground/10 **:data-[slot=kbd]:text-foreground">
-          <ControlRow label="Highlight transitions">Click step</ControlRow>
+          <ControlRow label="Highlight transitions">Hover or focus a step</ControlRow>
           <ControlRow label="Zoom">
             <Kbd>⌘</Kbd>/<Kbd>Ctrl</Kbd>+ Scroll
           </ControlRow>

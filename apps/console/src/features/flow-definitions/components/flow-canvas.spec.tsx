@@ -166,6 +166,24 @@ describe("FlowCanvas", () => {
     expect(controls()).not.toBeInTheDocument();
   });
 
+  it("leaves focus on the canvas when the pointer passes over the help", async () => {
+    const user = userEvent.setup();
+    render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
+    const region = screen.getByRole("region", { name: "Flow diagram" });
+    const help = screen.getByRole("button", { name: "Canvas controls" });
+    region.focus();
+
+    await user.hover(help);
+    expect(screen.getByRole("dialog", { name: "Controls" })).toBeInTheDocument();
+    expect(region).toHaveFocus();
+    await user.unhover(help);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(screen.queryByRole("dialog", { name: "Controls" })).not.toBeInTheDocument();
+    expect(region).toHaveFocus();
+    await user.keyboard("-");
+    expect(screen.getByRole("status", { name: "Zoom" })).toHaveTextContent("90%");
+  });
+
   it("opens full screen fitted and leaves it by Escape or by its button", async () => {
     const user = userEvent.setup();
     render(<FlowCanvas definition={DEFINITION} name="Sign in" />);
