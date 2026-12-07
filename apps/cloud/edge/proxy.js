@@ -5,7 +5,9 @@
 //
 // It uses the middleware wire protocol directly (x-middleware-rewrite,
 // x-middleware-next), which is what @vercel/functions' rewrite() and next()
-// return, so the probe adds no dependency.
+// return, so the probe adds no dependency, and its build installs nothing
+// (vercel.json `functions`): an install of its own would race the services'
+// install of the same root node_modules and break their builds.
 
 const cells = new Set(["eu1", "us1"]);
 

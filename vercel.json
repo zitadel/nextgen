@@ -156,6 +156,11 @@
       "/__edge/:path*"
     ]
   },
+  "functions": {
+    "apps/cloud/edge/proxy.js": {
+      "installCommand": ""
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
