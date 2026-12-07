@@ -806,6 +806,22 @@ oneOf:
             const: session.established
           data:
             $ref: payloads/session-established-payload.yaml
+  - title: session.expired
+    description: |
+      A session expired and was reaped by the background sweeper. The actor
+      type is system.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: session.expired
+          data:
+            $ref: payloads/empty-event-payload.yaml
   - title: team.created
     description: |
       A team was created.

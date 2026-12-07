@@ -292,6 +292,18 @@ Each run's summary page shows the turbo run's totals, critical path and
 slowest tasks ([`turbo-run-summary.mjs`](scripts/turbo-run-summary.mjs));
 the raw `--summarize` JSON is the run's `turbo-run-summary` artifact.
 
+A run that is not a fork's then uploads each tested package's coverage to
+Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
+the flags combine). Only the `test` scripts collect coverage (`vitest run
+--coverage`, the server's `-coverprofile`): the dev lanes that share a
+package's directory with `test` do not. A local `turbo run test` collects it
+too, so each package prints a coverage summary and writes its report under
+`test-output/`. The sunburst shows the coverage of
+`main` by directory; the innermost ring is the repository, and each ring out
+is one level deeper:
+
+[![Codecov sunburst of the coverage of main by directory](https://codecov.io/gh/zitadel/nextgen/graphs/sunburst.svg?token=PzTbkDryfs)](https://codecov.io/gh/zitadel/nextgen)
+
 The released artifacts (the server on macOS and Linux, the container, an
 upgrade from an older release) run in the separate `artifacts` workflow,
 which is not a required check; its header says when and what
