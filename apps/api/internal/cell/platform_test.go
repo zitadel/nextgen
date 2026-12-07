@@ -211,3 +211,11 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	st = p.probe(ctx)
 	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
 }
+
+// The start log names the platform databases by host, never with their
+// credentials.
+func TestDSNHostKeepsCredentialsOut(t *testing.T) {
+	assert.Equal(t, "db.example:5432", dsnHost("postgres://cell_reader:s3cret@db.example:5432/postgres?sslmode=require"))
+	assert.Equal(t, "", dsnHost(""))
+	assert.NotContains(t, dsnHost("host=db.example user=u password=s3cret"), "s3cret")
+}

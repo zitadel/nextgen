@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -104,7 +105,8 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 // negative cache and rate). A refusal the primary repeats is remembered.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(CellPlatformSide) (T, error)) (T, error) {
 	src := cp.platform.Source(ctx)
-	src.Annotate(ctx)
+	span := serverSpanOf(ctx)
+	src.Annotate(span)
 	var zero T
 	if src.FailClosed {
 		return zero, cell.ErrPlatformUnavailable()
@@ -121,7 +123,7 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 	if !cp.platform.ConfirmAllowed(key) {
 		return got, err
 	}
-	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("zitadel.cell.platform_confirmed", true))
+	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
 	confirmed, cerr := verify(cp.primary)
 	if cerr != nil && isRejectedToken(cerr) {
 		cp.platform.ConfirmedNegative(key)
@@ -232,4 +234,15 @@ func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*se
 	return cellPlatformCheck(ctx, a.cp, token, func(side CellPlatformSide) (*service.AccessToken, error) {
 		return side.AccessTokens.Verify(ctx, token)
 	})
+}
+
+func init() { cell.RequestSpan = serverSpanOf }
+
+// serverSpanOf is the request's server span, where its attributes are kept
+// (only server spans are indexed), else the span of ctx.
+func serverSpanOf(ctx context.Context) trace.Span {
+	if span, ok := middleware.ServerSpan(ctx); ok {
+		return span
+	}
+	return trace.SpanFromContext(ctx)
 }

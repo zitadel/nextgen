@@ -161,6 +161,43 @@ func DefaultPlatform() *Platform {
 	return platform
 }
 
+// LogPlatformMode says at start whether this server runs the global control
+// plane mode and with which databases (hosts only), so a deployment shows
+// whether the flag took.
+func LogPlatformMode() {
+	cfg := Load()
+	if !cfg.PlatformLocal {
+		return
+	}
+	role := "control plane"
+	if cfg.IsCell() {
+		role = "cell " + cfg.Self
+	}
+	slog.Info("cell: global control plane mode",
+		slog.String("role", role),
+		slog.Bool("platform_local", true),
+		slog.Bool("reads_locally", cfg.ReadsPlatformLocally()),
+		slog.String("replica_host", dsnHost(cfg.PlatformDSN)),
+		slog.String("primary_host", dsnHost(cfg.PlatformPrimaryDSN)),
+	)
+	if cfg.IsCell() {
+		DefaultPlatform()
+	}
+}
+
+// dsnHost is the host:port of a Postgres URL or keyword DSN, never its
+// credentials; "" when unset or unreadable.
+func dsnHost(dsn string) string {
+	if dsn == "" {
+		return ""
+	}
+	pc, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return "(unparsable)"
+	}
+	return fmt.Sprintf("%s:%d", pc.ConnConfig.Host, pc.ConnConfig.Port)
+}
+
 func newPlatform(cfg Config) *Platform {
 	return &Platform{cfg: cfg, pl: map[string]placementEntry{}}
 }
@@ -249,12 +286,27 @@ func (p *Platform) Source(ctx context.Context) PlatformSource {
 	return src
 }
 
-// Annotate puts src on the request's span.
-func (src PlatformSource) Annotate(ctx context.Context) {
-	trace.SpanFromContext(ctx).SetAttributes(
-		attribute.String("zitadel.cell.platform_source", src.Name()),
-		attribute.Int64("zitadel.cell.platform_staleness_ms", src.StaleMs),
-		attribute.Bool("zitadel.cell.platform_fail_closed", src.FailClosed),
+// The span attributes of the global control plane mode. They are not under
+// zitadel.cell: that is a string attribute itself, and Datadog drops a key
+// nested under one.
+const (
+	AttrPlatformSource      = "zitadel.platform.source"
+	AttrPlatformStalenessMs = "zitadel.platform.staleness_ms"
+	AttrPlatformFailClosed  = "zitadel.platform.fail_closed"
+	AttrPlatformConfirmed   = "zitadel.platform.confirmed"
+)
+
+// RequestSpan is the span a request's attributes go on: its server span
+// where the API sets this (only server spans are indexed), else the span of
+// ctx.
+var RequestSpan = trace.SpanFromContext
+
+// Annotate puts src on span, the request's server span.
+func (src PlatformSource) Annotate(span trace.Span) {
+	span.SetAttributes(
+		attribute.String(AttrPlatformSource, src.Name()),
+		attribute.Int64(AttrPlatformStalenessMs, src.StaleMs),
+		attribute.Bool(AttrPlatformFailClosed, src.FailClosed),
 	)
 }
 
@@ -428,7 +480,7 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 		if err != nil {
 			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", err))
 		}
-		trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("zitadel.cell.platform_confirmed", true))
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 		if !found && err == nil {
 			p.ConfirmedNegative("placement:" + projectID)
 		}

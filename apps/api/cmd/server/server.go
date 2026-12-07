@@ -672,6 +672,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
 	}
+	// Whether the global control plane mode took, in the start's logs.
+	cell.LogPlatformMode()
 	// A control plane answers its cells' Checks from its own grants (cell POC).
 	if cell.Load().IsControlPlane() {
 		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool, cfg.Platform.ResolvedProjectID()))

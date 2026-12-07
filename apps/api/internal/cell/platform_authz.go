@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -136,7 +135,7 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 	if !pr.platform.ConfirmAllowed(key) {
 		return a, nil
 	}
-	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("zitadel.cell.platform_confirmed", true))
+	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 	confirmed, err := pr.primary(ctx, q)
 	if err != nil {
 		// The primary could not say: the copy's denial stands.
