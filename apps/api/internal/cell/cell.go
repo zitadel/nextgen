@@ -245,7 +245,13 @@ func (c Config) VerifyFeed(bearer string, now time.Time) (string, error) {
 	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-feed:"+cellID+"."+ts))) {
 		return "", errors.New("cell: feed signature does not hold")
 	}
-	return cellID, nil
+	// Answer with the configured name, not the caller's copy of it.
+	for _, known := range c.Cells {
+		if known == cellID {
+			return known, nil
+		}
+	}
+	return "", errors.New("cell: feed bearer names no known cell")
 }
 
 func sign(key []byte, body string) string {

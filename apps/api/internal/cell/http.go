@@ -218,7 +218,9 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 		}
 		userID, err := c.sessionPerson(r)
 		if err != nil {
-			slog.InfoContext(r.Context(), "cell: create without a person", slog.Any("err", err))
+			// The error can carry what the caller sent; the span keeps it.
+			trace.SpanFromContext(r.Context()).RecordError(err)
+			slog.InfoContext(r.Context(), "cell: create without a person")
 			writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
 			return
 		}
