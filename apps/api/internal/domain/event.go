@@ -109,6 +109,7 @@ const (
 
 	EventTypeSessionEstablished EventType = "session.established"
 	EventTypeSessionDeleted     EventType = "session.deleted"
+	EventTypeSessionExpired     EventType = "session.expired"
 
 	EventTypeSignupChallengeIssued   EventType = "flow.signup_challenge.issued"
 	EventTypeSignupChallengeConsumed EventType = "flow.signup_challenge.consumed"
@@ -202,7 +203,7 @@ func WrittenEventTypes() []EventType {
 		EventTypeUserCreated, EventTypeUserCreateFailed, EventTypeUserUpdated, EventTypeUserDeleted,
 		EventTypeTeamCreated, EventTypeTeamUpdated, EventTypeTeamDeactivated, EventTypeTeamMembershipUpdated,
 		EventTypeAuthTokenIssued, EventTypeAuthTokenRevoked,
-		EventTypeSessionEstablished, EventTypeSessionDeleted,
+		EventTypeSessionEstablished, EventTypeSessionDeleted, EventTypeSessionExpired,
 		EventTypeSignupChallengeIssued, EventTypeSignupChallengeConsumed,
 		EventTypeAuthAttemptCreated, EventTypeAuthAttemptHandedOff,
 		EventTypeAuthCheckFailed, EventTypeAuthCheckSucceeded,

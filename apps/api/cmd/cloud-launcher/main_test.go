@@ -27,6 +27,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -332,9 +333,13 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 				TriggerSecret string `yaml:"trigger_secret"`
 			} `yaml:"retention"`
 		} `yaml:"events"`
+		Jobs struct {
+			TriggerSecret string `yaml:"trigger_secret"`
+		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &config))
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
+	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
@@ -711,13 +716,15 @@ func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
+	require.Len(t, config.Crons, 3)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
 	assert.Equal(t, audit.WebhookTriggerPath, config.Crons[1].Path, "no query: the round is every project's")
 	assert.Equal(t, "47 * * * *", config.Crons[1].Schedule, "hourly, away from the purge")
+	assert.Equal(t, jobs.TriggerPath, config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute for sessions.gc")
 
-	for _, trigger := range []string{audit.RetentionTriggerPath, audit.WebhookTriggerPath} {
+	for _, trigger := range []string{audit.RetentionTriggerPath, audit.WebhookTriggerPath, jobs.TriggerPath} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, trigger), "%s is redirected by %s", trigger, redirect.Source)
 		}
@@ -786,6 +793,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
 		audit.WebhookTriggerPath,
+		jobs.TriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
 		api.IDPCallbackUpstreamPath("github"),
@@ -1631,7 +1639,7 @@ func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
 		`launcher: unknown database error: ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`)))
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
-		`launcher: unknown database error: ERROR: relation "webhooks" already exists (SQLSTATE 42P07)`)))
+		`launcher: unknown database error: ERROR: relation "jobs" already exists (SQLSTATE 42P07)`)))
 }
 
 func TestRunMigrateRecreatesPreviewOnOutOfOrder(t *testing.T) {

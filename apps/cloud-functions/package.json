@@ -15,7 +15,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@vercel/queue": "catalog:",

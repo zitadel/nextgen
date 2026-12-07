@@ -185,9 +185,10 @@ var executeServer = func(args []string) error {
 
 // runMigrate prepares and runs deploy-time migrations. On a preview, when the
 // sticky branch database cannot remigrate after a version renumber (goose
-// out-of-order, or ADD COLUMN colliding with columns left under the old
-// version number), drop the preview database once, recreate it, and remigrate
-// from empty. Production is never dropped.
+// out-of-order, ADD COLUMN colliding with columns left under the old version
+// number, or CREATE TABLE colliding with tables left under the old version
+// number), drop the preview database once, recreate it, and remigrate from
+// empty. Production is never dropped.
 func runMigrate(extra []string) error {
 	args, err := prepareMigration(extra)
 	if err != nil {
@@ -395,9 +396,9 @@ func idlePreviewDatabases(databases []previewDatabase, cutoff time.Time) (idle [
 
 // shouldRecreatePreviewOnMigrateError reports migrate failures that a fresh
 // empty preview database would clear after a migration renumber on the branch:
-// goose out-of-order versions, or Postgres duplicate_column (42701) or
-// duplicate_table (42P07) when the sticky DB still has the columns or the
-// table of the migration under its previous number.
+// goose out-of-order versions, Postgres duplicate_column (42701), or
+// duplicate_table (42P07) when the sticky DB still has objects from the
+// migration under its previous number.
 func shouldRecreatePreviewOnMigrateError(err error) bool {
 	if err == nil {
 		return false
@@ -604,11 +605,11 @@ func parseServing(env string) (*serving, error) {
 		s.adminID = admin.Header.ID
 	}
 
-	// Without it a deployment would never purge: the cron job is the only
-	// caller of the purge, and the server refuses a call without the secret.
+	// Without it a deployment would never purge or drain jobs: the cron jobs
+	// are the only callers, and the server refuses a call without the secret.
 	s.cronSecret = os.Getenv("CRON_SECRET")
 	if s.cronSecret == "" && deployed(env) {
-		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron job that purges expired audit events authenticates with it", env)
+		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
 		if err := audit.CheckTriggerSecret(s.cronSecret); err != nil {
@@ -1154,6 +1155,7 @@ func renderConfig(s *serving) ([]byte, error) {
 			"retention": map[string]any{"trigger_secret": s.cronSecret},
 			"webhooks":  webhooks,
 		}
+		config["jobs"] = map[string]any{"trigger_secret": s.cronSecret}
 	}
 	return yaml.Marshal(config)
 }

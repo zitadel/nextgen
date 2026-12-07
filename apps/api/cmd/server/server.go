@@ -55,6 +55,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
@@ -341,10 +342,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		projectHashers,
 		passwordHasher,
 	)
-	sessionService := service.NewSessionService(serviceDBPool, userRefs, service.SessionConfig{
-		DefaultTTL: cfg.Session.DefaultTTL,
-		MaxTTL:     cfg.Session.MaxTTL,
-	})
+	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
 		cfg.Schema.BuiltinPublicBase,
@@ -435,7 +433,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
+	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
+	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
 	if err != nil {
 		return err
 	}
@@ -473,7 +472,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Flow engine ──────────────────
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
 		return err
 	}
@@ -586,6 +585,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	retentionJob := audit.NewRetentionJob(exportAdapter, cfg.Events.Retention)
 	retentionJob.Start()
 	defer retentionJob.Close()
+
+	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	if err != nil {
+		return fmt.Errorf("start jobs engine: %w", err)
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = jobsEngine.Close(closeCtx)
+	}()
 
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {
@@ -766,6 +775,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		map[string]http.Handler{
 			audit.RetentionTriggerPath: retentionJob.Trigger(),
 			audit.WebhookTriggerPath:   webhookShipper.Trigger(),
+			jobs.TriggerPath:           jobsEngine.Trigger(),
 		},
 		oauthHandlers,
 		mounts...)
@@ -820,6 +830,80 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return nil
 	case err := <-serverErr:
 		return err
+	}
+}
+
+// startJobsEngine builds the shared jobs.Engine, optionally registers
+// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
+// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
+	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	if gcCfg.Enabled {
+		reaper := service.NewSessionsGC(pool, gcCfg)
+		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
+			return reaper.Perform(ctx)
+		}, jobs.WorkerOpts{}); err != nil {
+			return nil, err
+		}
+		if err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		}); err != nil {
+			// Soft-fail: a background sweeper must not stop sign-in. Retry the
+			// idempotent upsert until it lands or the server ctx ends.
+			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
+			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
+		}
+	}
+	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
+	if jobsCfg.TriggerSecret != "" {
+		return engine, nil
+	}
+	if err := engine.Start(ctx); err != nil {
+		return nil, err
+	}
+	return engine, nil
+}
+
+// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
+// with bounded exponential backoff until success or ctx ends (server shutdown).
+func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
+	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		})
+	})
+}
+
+// retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]
+// until set returns nil or ctx ends.
+func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, set func(context.Context) error) {
+	backoff := initial
+	for {
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		err := set(ctx)
+		if err == nil {
+			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		if backoff < maxBackoff {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
 	}
 }
 
@@ -1063,6 +1147,21 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)
 	v.SetDefault("session.max_ttl", 720*time.Hour)
+	jobsDef := jobs.DefaultConfig()
+	v.SetDefault("jobs.concurrency", jobsDef.Concurrency)
+	v.SetDefault("jobs.poll_interval", jobsDef.PollInterval)
+	v.SetDefault("jobs.take_batch_size", jobsDef.TakeBatchSize)
+	v.SetDefault("jobs.lease_duration", jobsDef.LeaseDuration)
+	v.SetDefault("jobs.heartbeat_interval", jobsDef.HeartbeatInterval)
+	v.SetDefault("jobs.max_attempts", jobsDef.MaxAttempts)
+	v.SetDefault("jobs.backoff_cap", jobsDef.BackoffCap)
+	v.SetDefault("jobs.retain", jobsDef.Retain)
+	v.SetDefault("jobs.trigger_secret", "")
+	v.SetDefault("jobs.lease_by", jobsDef.LeaseBy)
+	sessionsGCDef := service.DefaultSessionsGCConfig()
+	v.SetDefault("session.gc.enabled", sessionsGCDef.Enabled)
+	v.SetDefault("session.gc.period", sessionsGCDef.Period)
+	v.SetDefault("session.gc.batch_size", sessionsGCDef.BatchSize)
 	// Empty means "no platform project unless bootstrap_project opts in"; the
 	// Console then signs in to the deployment's first-created non-platform
 	// project (Console ADR 0004 §2). The only other value is the built-in
@@ -1385,8 +1484,9 @@ func buildHTTPMux(
 	}
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
-	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 097). They are
+	// (events.retention.trigger_secret, ADR 049), delivery to the projects'
+	// webhooks (events.webhooks.trigger_secret, ADR 097) and the jobs drain
+	// (jobs.trigger_secret, ADR 065). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {
