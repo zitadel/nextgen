@@ -773,3 +773,83 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-07): a policy is named after what it configures
+
+A policy is named after what it configures, such as `password`, and more than
+one operation can evaluate it. Until now a policy belonged to one operation
+and carried the operation's name.
+
+The change comes from the MFA requirements of
+[#3166](https://github.com/zitadel/nextgen/issues/3166). They add an
+`authentication` policy with four settings: `mfa`, `phishing_resistant`,
+`max_age_seconds` and `recent_check_seconds`. The server compares all four
+when a sign-in attempt is handed off, and only `mfa` and
+`phishing_resistant` on a token refresh and on a session read. With one
+policy per operation, a project would repeat `mfa` and `phishing_resistant`
+in three policy files.
+
+The `operation` key of a policy file and of its template becomes `policy`,
+and the policy file is `.zitadel/policies/<policy>.json`. The policy name is
+also the discriminator on the wire and the handle that a release pins. A
+policy name is a noun for what the settings govern, written in `snake_case`
+and without dots, so it cannot be mistaken for an operation name. The
+existing policies get these names.
+
+| Policy until now           | Policy name        |
+| -------------------------- | ------------------ |
+| `auth.factor.password.set` | `password`         |
+| `user.create`              | `sign_up`          |
+| `auth.client.admit`        | `client_admission` |
+
+Operation names keep the grammar of
+[Naming an operation](#naming-an-operation), and an operation name now says
+where a policy is evaluated. The template lists the operations of its policy
+under `operations`, each with the rules that the operation evaluates. This is
+the `operations` key of the `authentication` template.
+
+```json
+{
+  "policy": "authentication",
+  "operations": {
+    "auth.attempt.hand_off": [
+      "mfa",
+      "phishing_resistant",
+      "max_age_seconds",
+      "recent_check_seconds"
+    ],
+    "token.refresh": ["mfa", "phishing_resistant"],
+    "session.read": ["mfa", "phishing_resistant"]
+  }
+}
+```
+
+An operation evaluates only the rules listed for it, and its request context
+needs only the fields that those rules read. A template of an existing
+policy lists its one operation with every rule, so the three existing
+policies behave as before. `policy.New()` checks the lists when the server
+starts, so every listed name must be a rule of the template and every rule
+must be listed for at least one operation.
+
+Each gate looks up its operation in the template when the server starts, and
+the server does not start if the template does not list the operation. An
+evaluation therefore always runs a known list of rules, and the engine does
+not fall back to all rules or to none.
+
+The rest of the model stays as it is. A rule reads exactly the setting it is
+named after, an omitted setting switches its rule off, and a project has one
+policy of each name, pinned by a release. The `constraints` projection still
+covers the whole policy, and the path segment of the `constraints` endpoint
+is the policy name. A decision event
+([ADR 093](093-policy-decision-events.md)) records the policy name and the
+operation in which the policy was evaluated.
+
+This ADR rejected a policy grouped by subject. The concern was that one
+`password` policy for setting, verifying and expiring a password would mix
+settings that need different context. The `operations` key removes the
+concern, because each operation evaluates only its own rules and supplies
+only the context for those rules.
+
+This ADR also lists "Duplication across operations" as a risk. The risk no
+longer applies, because a control that two operations need is one setting in
+one policy.
