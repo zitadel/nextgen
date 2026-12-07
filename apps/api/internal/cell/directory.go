@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,7 +43,10 @@ const directoryDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory 
 CREATE SEQUENCE IF NOT EXISTS zitadel_nextgen.cell_directory_seq;
 ALTER TABLE zitadel_nextgen.cell_directory
 	ADD COLUMN IF NOT EXISTS seq BIGINT NOT NULL DEFAULT nextval('zitadel_nextgen.cell_directory_seq');
-CREATE INDEX IF NOT EXISTS cell_directory_seq_idx ON zitadel_nextgen.cell_directory (seq)`
+CREATE INDEX IF NOT EXISTS cell_directory_seq_idx ON zitadel_nextgen.cell_directory (seq);
+ALTER TABLE zitadel_nextgen.cell_directory
+	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
 
 var (
 	dirOnce sync.Once
@@ -84,9 +88,10 @@ func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
 		return err
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell) VALUES ($1, $2)
+		`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, jurisdiction) VALUES ($1, $2, $3)
 		 ON CONFLICT (project_id) DO UPDATE
-		 SET cell = EXCLUDED.cell, seq = nextval('zitadel_nextgen.cell_directory_seq')`, projectID, cell); err != nil {
+		 SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction,
+		     seq = nextval('zitadel_nextgen.cell_directory_seq')`, projectID, cell, Jurisdiction(cell)); err != nil {
 		return fmt.Errorf("cell directory: put: %w", err)
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
@@ -120,11 +125,25 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	return cell, nil
 }
 
-// Placement is one project's cell, as the feed hands it out.
+// Placement is one project's cell, as the feed hands it out, with the policy
+// every cell applies to the project's data.
 type Placement struct {
 	ProjectID string `json:"project_id"`
 	Cell      string `json:"cell"`
+	// Jurisdiction is the legal area the project's cell is in ("EU", "US").
+	Jurisdiction string `json:"jurisdiction"`
+	// EdgeCache is where the project's answers may be cached:
+	// "none", "jurisdiction" (only by cells and edges in its jurisdiction,
+	// the default) or "global". A cell outside the jurisdiction of a
+	// "jurisdiction" project relays and keeps nothing.
+	EdgeCache string `json:"edge_cache"`
 	Seq       int64  `json:"seq"`
+}
+
+// Jurisdiction is the legal area a cell is in, by its code's letters
+// ("eu1" -> "EU"). The POC has no registry of cells beyond their codes.
+func Jurisdiction(cell string) string {
+	return strings.ToUpper(strings.TrimRight(cell, "0123456789"))
 }
 
 // Since returns up to limit placements written after seq, oldest first.
@@ -134,13 +153,17 @@ func (d *Directory) Since(ctx context.Context, seq int64, limit int) ([]Placemen
 		return nil, err
 	}
 	rows, err := pool.Query(ctx,
-		`SELECT project_id, cell, seq FROM zitadel_nextgen.cell_directory WHERE seq > $1 ORDER BY seq LIMIT $2`, seq, limit)
+		`SELECT project_id, cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_directory
+		 WHERE seq > $1 ORDER BY seq LIMIT $2`, seq, limit)
 	if err != nil {
 		return nil, fmt.Errorf("cell directory: since: %w", err)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Placement, error) {
 		var p Placement
-		err := row.Scan(&p.ProjectID, &p.Cell, &p.Seq)
+		err := row.Scan(&p.ProjectID, &p.Cell, &p.Jurisdiction, &p.EdgeCache, &p.Seq)
+		if p.Jurisdiction == "" {
+			p.Jurisdiction = Jurisdiction(p.Cell)
+		}
 		return p, err
 	})
 	if err != nil {

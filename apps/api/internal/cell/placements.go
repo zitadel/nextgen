@@ -44,7 +44,7 @@ type Placements struct {
 	err  error
 
 	mu       sync.RWMutex
-	cells    map[string]string
+	cells    map[string]Placement
 	seq      int64
 	synced   time.Time
 	missSync time.Time
@@ -56,7 +56,10 @@ const placementsDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_placement
 	project_id TEXT PRIMARY KEY,
 	cell TEXT NOT NULL,
 	seq BIGINT NOT NULL
-)`
+);
+ALTER TABLE zitadel_nextgen.cell_placements
+	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
 
 var (
 	placementsOnce sync.Once
@@ -68,7 +71,7 @@ func DefaultPlacements() *Placements {
 	placementsOnce.Do(func() {
 		cfg := Load()
 		if cfg.IsCell() && cfg.Directory != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
-			placements = &Placements{cfg: cfg, dsn: cfg.Directory, cells: map[string]string{}}
+			placements = &Placements{cfg: cfg, dsn: cfg.Directory, cells: map[string]Placement{}}
 		}
 	})
 	return placements
@@ -86,7 +89,7 @@ func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
 			p.err = fmt.Errorf("cell placements: create table: %w", err)
 			return
 		}
-		rows, err := pool.Query(ctx, `SELECT project_id, cell, seq FROM zitadel_nextgen.cell_placements`)
+		rows, err := pool.Query(ctx, `SELECT project_id, cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_placements`)
 		if err != nil {
 			pool.Close()
 			p.err = fmt.Errorf("cell placements: load: %w", err)
@@ -94,7 +97,7 @@ func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
 		}
 		all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Placement, error) {
 			var pl Placement
-			err := row.Scan(&pl.ProjectID, &pl.Cell, &pl.Seq)
+			err := row.Scan(&pl.ProjectID, &pl.Cell, &pl.Jurisdiction, &pl.EdgeCache, &pl.Seq)
 			return pl, err
 		})
 		if err != nil {
@@ -112,23 +115,23 @@ func (p *Placements) apply(batch []Placement) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, pl := range batch {
-		p.cells[pl.ProjectID] = pl.Cell
+		p.cells[pl.ProjectID] = pl
 		if pl.Seq > p.seq {
 			p.seq = pl.Seq
 		}
 	}
 }
 
-// Lookup returns the cell that holds projectID, if the copy knows it. A stale
+// Lookup returns the placement of projectID, if the copy knows it. A stale
 // copy is refreshed in the background; an unknown project waits for one
 // refresh at most every missRefresh.
-func (p *Placements) Lookup(ctx context.Context, projectID string) (string, bool) {
+func (p *Placements) Lookup(ctx context.Context, projectID string) (Placement, bool) {
 	if _, err := p.open(ctx); err != nil {
 		slog.ErrorContext(ctx, "cell: placements unavailable", slog.Any("err", err))
-		return "", false
+		return Placement{}, false
 	}
 	p.mu.RLock()
-	cellID, ok := p.cells[projectID]
+	pl, ok := p.cells[projectID]
 	synced, missSync := p.synced, p.missSync
 	p.mu.RUnlock()
 	now := time.Now()
@@ -136,19 +139,19 @@ func (p *Placements) Lookup(ctx context.Context, projectID string) (string, bool
 		if now.Sub(synced) > placementsFresh {
 			go p.refresh(context.WithoutCancel(ctx))
 		}
-		return cellID, true
+		return pl, true
 	}
 	if now.Sub(missSync) < missRefresh {
-		return "", false
+		return Placement{}, false
 	}
 	p.mu.Lock()
 	p.missSync = now
 	p.mu.Unlock()
 	p.refresh(ctx)
 	p.mu.RLock()
-	cellID, ok = p.cells[projectID]
+	pl, ok = p.cells[projectID]
 	p.mu.RUnlock()
-	return cellID, ok
+	return pl, ok
 }
 
 // refresh pulls what changed since the copy's seq from the control plane's
@@ -226,14 +229,17 @@ func (p *Placements) store(ctx context.Context, batch []Placement) error {
 	}
 	ids := make([]string, len(batch))
 	cells := make([]string, len(batch))
+	jurisdictions := make([]string, len(batch))
+	edgeCaches := make([]string, len(batch))
 	seqs := make([]int64, len(batch))
 	for i, pl := range batch {
-		ids[i], cells[i], seqs[i] = pl.ProjectID, pl.Cell, pl.Seq
+		ids[i], cells[i], jurisdictions[i], edgeCaches[i], seqs[i] = pl.ProjectID, pl.Cell, pl.Jurisdiction, pl.EdgeCache, pl.Seq
 	}
-	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_placements (project_id, cell, seq)
-		SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[])
-		ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell, seq = EXCLUDED.seq
-		WHERE cell_placements.seq < EXCLUDED.seq`, ids, cells, seqs)
+	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_placements (project_id, cell, jurisdiction, edge_cache, seq)
+		SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::bigint[])
+		ON CONFLICT (project_id) DO UPDATE
+		SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction, edge_cache = EXCLUDED.edge_cache, seq = EXCLUDED.seq
+		WHERE cell_placements.seq < EXCLUDED.seq`, ids, cells, jurisdictions, edgeCaches, seqs)
 	return err
 }
 

@@ -104,9 +104,17 @@ func Wrap(next http.Handler) http.Handler {
 			if route == "edge" {
 				if projectID, ok := requestProject(r.URL.Path, r.URL.Query()); ok {
 					if p := DefaultPlacements(); p != nil {
-						if home, ok := p.Lookup(r.Context(), projectID); ok && home != cfg.Self {
-							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID))
-							relay(w, r, cfg, home, r.Header.Get("Authorization"), true)
+						if pl, ok := p.Lookup(r.Context(), projectID); ok && pl.Cell != cfg.Self {
+							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
+								attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
+							relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
+							// Nothing in between keeps the answer unless the
+							// project allows it outside its jurisdiction.
+							if pl.EdgeCache != "global" && pl.Jurisdiction != Jurisdiction(cfg.Self) {
+								// relay copied the home cell's headers; the
+								// response is written, so this is recorded only.
+								span.SetAttributes(attribute.Bool("zitadel.cell.cache_forbidden_here", true))
+							}
 							return
 						}
 					}
