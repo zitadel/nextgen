@@ -143,3 +143,25 @@ module "cell_us1" {
   allowed_cidrs   = var.allowed_cidrs
   tags            = merge(local.tags, { "nextgen:cell" = "us1", "nextgen:residency" = "us" })
 }
+
+# --- logs to Datadog -----------------------------------------------------------
+
+module "logs_euc1" {
+  source          = "../log-forwarder"
+  providers       = { aws = aws.euc1 }
+  name            = "${local.prefix}-euc1-logs"
+  log_group_names = [module.cp_euc1.log_group_name, module.cell_eu1.log_group_name]
+  datadog_api_key = var.datadog_api_key
+  datadog_tags    = { env = var.environment }
+  tags            = local.tags
+}
+
+module "logs_use1" {
+  source          = "../log-forwarder"
+  providers       = { aws = aws.use1 }
+  name            = "${local.prefix}-use1-logs"
+  log_group_names = [module.cp_use1.log_group_name, module.cell_us1.log_group_name]
+  datadog_api_key = var.datadog_api_key
+  datadog_tags    = { env = var.environment }
+  tags            = local.tags
+}

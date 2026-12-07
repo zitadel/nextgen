@@ -44,11 +44,12 @@ provider "aws" {
 }
 
 module "env" {
-  source        = "../modules/environment"
-  providers     = { aws.euc1 = aws.euc1, aws.use1 = aws.use1 }
-  environment   = "preview"
-  cp_database   = var.cp_database
-  allowed_cidrs = var.vercel_egress_cidrs
+  source          = "../modules/environment"
+  providers       = { aws.euc1 = aws.euc1, aws.use1 = aws.use1 }
+  environment     = "preview"
+  cp_database     = var.cp_database
+  allowed_cidrs   = var.vercel_egress_cidrs
+  datadog_api_key = var.datadog_api_key
 }
 
 variable "account_id" {
@@ -59,6 +60,13 @@ variable "account_id" {
 variable "cp_database" {
   type    = string
   default = "zitadel"
+}
+
+variable "datadog_api_key" {
+  description = "DD_API_KEY of this environment; the log forwarders read it only when created."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "vercel_egress_cidrs" {

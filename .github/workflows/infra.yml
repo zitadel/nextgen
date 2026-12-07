@@ -41,7 +41,7 @@ jobs:
       - run: tofu fmt -check -recursive infra
       - name: validate every root
         run: |
-          for root in infra/aws/bootstrap infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/prod; do
+          for root in infra/aws/bootstrap infra/aws/org infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/prod; do
             tofu -chdir="$root" init -backend=false -input=false >/dev/null
             tofu -chdir="$root" validate
           done
@@ -58,7 +58,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        root: [aws/preview, aws/prod]
+        include:
+          - root: aws/preview
+            role: AWS_PREVIEW_PLAN_ROLE_ARN
+            account: AWS_PREVIEW_ACCOUNT_ID
+          - root: aws/prod
+            role: AWS_PROD_PLAN_ROLE_ARN
+            account: AWS_PROD_ACCOUNT_ID
+          - root: aws/org
+            role: AWS_ORG_PLAN_ROLE_ARN
+            account: AWS_ORG_ACCOUNT_ID
     # Datadog roots are applied on main only: their plan needs the Datadog
     # keys, which pull requests do not get.
     steps:
@@ -66,7 +75,7 @@ jobs:
       # secret is empty; skip instead of failing every pull request.
       - id: ready
         env:
-          ROLE: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          ROLE: ${{ secrets[matrix.role] }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role secret unset); skipping plan."
@@ -84,13 +93,13 @@ jobs:
       - if: steps.ready.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          role-to-assume: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ secrets[matrix.role] }}
           aws-region: eu-central-1
           mask-aws-account-id: true
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
-          TF_VAR_account_id: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || secrets.AWS_PREVIEW_ACCOUNT_ID }}
+          TF_VAR_account_id: ${{ secrets[matrix.account] }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
@@ -117,6 +126,8 @@ jobs:
             environment: infra-preview
           - root: datadog/preview
             environment: infra-preview
+          - root: aws/org
+            environment: infra-org
           - root: aws/prod
             environment: infra-prod
           - root: datadog/prod
@@ -128,10 +139,15 @@ jobs:
       - id: ready
         env:
           ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
             echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DD_API_KEY" ]; then
+            # The log forwarders take the key only when they are created.
+            echo "::error::${{ matrix.environment }} has no DD_API_KEY secret; set it before applying ${{ matrix.root }}."
+            exit 1
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
@@ -154,6 +170,7 @@ jobs:
           TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
           TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
+          TF_VAR_datadog_api_key: ${{ secrets.DD_API_KEY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
           DD_HOST: ${{ vars.DD_HOST }}
