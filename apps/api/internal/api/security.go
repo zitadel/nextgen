@@ -109,6 +109,11 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
+	// A secret acts in its own project only: a scoped path naming another is
+	// refused, never served from the secret's project.
+	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The secret belongs to another project than the path names.")
+	}
 
 	scope := ScopeContext{
 		ProjectID:     payload.ProjectID,
@@ -134,6 +139,9 @@ func handleCellHop(ctx context.Context, bearer string) (context.Context, error) 
 	projectID, err := cell.Load().VerifyHop(bearer)
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if pathProject, ok := PathProject(ctx); ok && pathProject != projectID {
+		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
 	}
 	ctx = WithScopeContext(ctx, ScopeContext{
 		ProjectID:     projectID,

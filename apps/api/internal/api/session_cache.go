@@ -31,6 +31,11 @@ func WithSessionStateNoStore(next http.Handler) http.Handler {
 }
 
 func isNoStoreOperation(method, path string) bool {
+	// A scoped path (/api/v1/projects/{id}/sessions/me, ...) is today's
+	// operation under a prefix that says its scope.
+	if target, _, ok := scopedPath(path); ok {
+		path = target
+	}
 	if rest, ok := strings.CutPrefix(path, client.PathPrefix); ok && strings.HasPrefix(rest, "/") {
 		path = rest
 	}

@@ -351,6 +351,10 @@ func (h *Handler) requireResourceAccessInProject(ctx context.Context, projectHin
 // own project, or not at all.
 func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess) (*domain.ResourceScope, error) {
 	cred, _ := GetScopeContext(ctx)
+	// A scoped path names the project a person's lookup by id stays in.
+	if pathProject, ok := PathProject(ctx); ok && projectHint == "" {
+		projectHint = pathProject
+	}
 	if cred.PrincipalType != domain.AuthzPrincipalTypeUser {
 		projectHint = ""
 	}

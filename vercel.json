@@ -216,7 +216,7 @@
       }
     },
     {
-      "source": "/api/(.*)",
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
       "has": [
         {
           "type": "header",
@@ -229,7 +229,7 @@
       }
     },
     {
-      "source": "/api/(.*)",
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
       "has": [
         {
           "type": "header",

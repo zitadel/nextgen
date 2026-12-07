@@ -53,6 +53,7 @@ func FlowCell(id string) (string, bool) {
 //   - POST /api/v1/flows (project_id in the body)
 //   - /api/v1/flows/{flow_<cell>_...}[/submit]
 //   - /idp/{slug}/callback?state=<project>.<random> (and under /__nextgen)
+//   - /api/v1/projects/{project}/{sessions,flows,auth_attempts,users/me}/...
 //
 // Reading the body of POST /flows leaves r.Body readable again.
 func publicRoute(r *http.Request) (projectID, cellID string) {
@@ -82,6 +83,16 @@ func publicRoute(r *http.Request) (projectID, cellID string) {
 	if !ok {
 		return "", ""
 	}
+	// A scoped project path that a browser or an SDK proxy calls as it is
+	// (its end user's session, flows and own account): relayed as it came,
+	// never on a hop, so the home cell sees the end user's own cookie.
+	if tail, ok := strings.CutPrefix(rest, "projects/"); ok {
+		id, sub, _ := strings.Cut(tail, "/")
+		if endUserPath(sub) {
+			return validProject(id), ""
+		}
+		return "", ""
+	}
 	if rest == "sessions/me" || strings.HasPrefix(rest, "sessions/me/") {
 		return validProject(r.URL.Query().Get("project_id")), ""
 	}
@@ -98,6 +109,19 @@ func publicRoute(r *http.Request) (projectID, cellID string) {
 		}
 	}
 	return "", ""
+}
+
+// endUserPath is a path below /projects/{id} that a project's end user calls
+// with the project's own cookie, or without a credential.
+func endUserPath(sub string) bool {
+	res, below, _ := strings.Cut(sub, "/")
+	switch res {
+	case "sessions", "flows", "auth_attempts":
+		return true
+	case "users":
+		return below == "me" || strings.HasPrefix(below, "me/")
+	}
+	return false
 }
 
 func validProject(id string) string {

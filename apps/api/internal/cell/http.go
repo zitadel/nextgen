@@ -168,7 +168,9 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A cell-issued secret the edge did not route (no prefix rule matched):
 	// relay it once to its cell, unchanged. The miss is on the span, so
 	// Datadog counts what the edge should have taken.
-	if other, ok := secretCell(r); ok && r.Header.Get(RelayedHeader) == "" && c.cfg.Knows(other) {
+	// A platform call is the control plane's own, whatever the credential:
+	// a project secret on one is refused here, never relayed to its cell.
+	if other, ok := secretCell(r); ok && !isPlatformPath(r.URL.Path) && r.Header.Get(RelayedHeader) == "" && c.cfg.Knows(other) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
 		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
@@ -271,7 +273,7 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 // a project's sub-resources by path, or anything scoped by ?project_id=.
 func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
-	if len(segs) == 0 || segs[0] == "" || cpOnly[segs[0]] {
+	if len(segs) == 0 || segs[0] == "" || segs[0] == "platform" || cpOnly[segs[0]] {
 		return "", false
 	}
 	if segs[0] == "users" && len(segs) > 1 && segs[1] == "me" {
@@ -524,4 +526,11 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+}
+
+// isPlatformPath reports whether path is under /api/v1/platform, the
+// control plane's own surface.
+func isPlatformPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, apiPrefix+"/platform")
+	return ok && (rest == "" || rest[0] == '/')
 }
