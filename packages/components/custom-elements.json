@@ -8760,6 +8760,32 @@
             }
           },
           "description": "The path the page's `next` query parameter names, when it is a safe one to\nreturn to (safeReturnPath)."
+        },
+        {
+          "kind": "function",
+          "name": "signedOutDestination",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "target",
+              "type": {
+                "text": "string"
+              },
+              "description": "The app's `postSignOutUrl`."
+            },
+            {
+              "name": "current",
+              "type": {
+                "text": "string"
+              },
+              "description": "The page's own URL."
+            }
+          ],
+          "description": "Where a tab goes once another tab ended its session: `target` with the page the visitor was on\nas its `next` parameter, so signing in again returns to that page.\n\nA target on another origin is returned as it is, without the page's path, so the path never\nleaves the site. `undefined` means stay: the page already is the target, and going there again\nwould only reload it."
         }
       ],
       "exports": [
@@ -8776,6 +8802,14 @@
           "name": "returnPathFromLocation",
           "declaration": {
             "name": "returnPathFromLocation",
+            "module": "src/orchestrator/return-path.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "signedOutDestination",
+          "declaration": {
+            "name": "signedOutDestination",
             "module": "src/orchestrator/return-path.ts"
           }
         }
@@ -9352,6 +9386,10 @@
                 {
                   "description": "Runs after the identity fetch resolves or fails.",
                   "name": "onIdentitySettled"
+                },
+                {
+                  "description": "Runs when a read that another tab's change started finds no\nsession where this tab showed one.",
+                  "name": "onEndedElsewhere"
                 }
               ],
               "default": "host"
@@ -9375,6 +9413,16 @@
               "privacy": "private",
               "readonly": true,
               "default": "onIdentitySettled"
+            },
+            {
+              "kind": "field",
+              "name": "onEndedElsewhere",
+              "type": {
+                "text": "() => void | undefined"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "onEndedElsewhere"
             },
             {
               "kind": "method",
@@ -9458,7 +9506,13 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "parameters": [
+                {
+                  "name": "fromOtherTab",
+                  "default": "false"
+                }
+              ]
             },
             {
               "kind": "method",
@@ -9474,6 +9528,12 @@
                   "name": "{ client, project }",
                   "type": {
                     "text": "Resolved"
+                  }
+                },
+                {
+                  "name": "fromOtherTab",
+                  "type": {
+                    "text": "boolean"
                   }
                 }
               ]
@@ -11829,7 +11889,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -11890,7 +11950,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), () => this.leaveForSignIn(), )"
             },
             {
               "kind": "field",
@@ -11950,6 +12010,17 @@
                 }
               },
               "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
+            },
+            {
+              "kind": "method",
+              "name": "leaveForSignIn",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as\n`next` so signing in again returns here. Without a `postSignOutUrl` the control only hides."
             },
             {
               "kind": "method",
@@ -12095,7 +12166,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
               "fieldName": "postSignOutUrl"
             },
             {
@@ -12203,7 +12274,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -12231,7 +12302,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController(this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), undefined, () => this.leaveForSignIn(), )"
             },
             {
               "kind": "method",
@@ -12243,6 +12314,17 @@
                 }
               },
               "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put."
+            },
+            {
+              "kind": "method",
+              "name": "leaveForSignIn",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as\n`next` so signing in again returns here. Without a `postSignOutUrl` the card only updates."
             },
             {
               "kind": "method",
@@ -12466,7 +12548,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
               "fieldName": "postSignOutUrl"
             },
             {

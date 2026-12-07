@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { returnPathFromLocation, safeReturnPath } from "./return-path.js";
+import { returnPathFromLocation, safeReturnPath, signedOutDestination } from "./return-path.js";
 
 const PAGE = "https://app.example.com/login?next=%2Fdashboard";
 
@@ -63,5 +63,32 @@ describe("returnPathFromLocation", () => {
     history.replaceState(null, "", "/login?flow=flow_123");
 
     expect(returnPathFromLocation()).toBeUndefined();
+  });
+});
+
+describe("signedOutDestination", () => {
+  it.each([
+    ["/login", "https://app.example.com/app/settings", "/login?next=%2Fapp%2Fsettings"],
+    [
+      "/login",
+      "https://app.example.com/app/reports?tab=open#top",
+      "/login?next=%2Fapp%2Freports%3Ftab%3Dopen%23top",
+    ],
+    ["/login?lang=de", "https://app.example.com/app", "/login?lang=de&next=%2Fapp"],
+    ["/login?next=%2Fold", "https://app.example.com/app", "/login?next=%2Fapp"],
+  ])("sends %j from %j to %j", (target, page, expected) => {
+    expect(signedOutDestination(target, page)).toBe(expected);
+  });
+
+  it("keeps the page's path out of a target on another origin", () => {
+    expect(
+      signedOutDestination("https://id.example.com/login", "https://app.example.com/app"),
+    ).toBe("https://id.example.com/login");
+  });
+
+  it("stays when the page already is the target", () => {
+    expect(signedOutDestination("/login", "https://app.example.com/login?next=%2Fapp")).toBe(
+      undefined,
+    );
   });
 });

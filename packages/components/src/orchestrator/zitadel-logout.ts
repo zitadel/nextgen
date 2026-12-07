@@ -4,6 +4,7 @@ import { property } from "../internal/property.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
+import { signedOutDestination } from "./return-path.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
@@ -175,7 +176,13 @@ export class ZitadelLogout extends ZitadelConfigured {
     `,
   ];
 
-  /** URL to navigate to after a successful sign-out. */
+  /**
+   * URL to navigate to after a successful sign-out, and once another tab ends the session.
+   *
+   * In the second case the page's own path and query go along as `next`, so signing in again
+   * returns here. Unset, the control only stops rendering. Set it on a page that only makes
+   * sense signed in.
+   */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
   /**
@@ -208,6 +215,7 @@ export class ZitadelLogout extends ZitadelConfigured {
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
     () => this.projectTemplate(),
+    () => this.leaveForSignIn(),
   );
 
   override connectedCallback(): void {
@@ -336,6 +344,22 @@ export class ZitadelLogout extends ZitadelConfigured {
     }
     this.session.clearIdentity();
     this.projectTemplate();
+  }
+
+  /**
+   * Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as
+   * `next` so signing in again returns here. Without a `postSignOutUrl` the control only hides.
+   */
+  private leaveForSignIn(): void {
+    if (!this.postSignOutUrl || typeof window === "undefined") {
+      return;
+    }
+    const destination = signedOutDestination(this.postSignOutUrl, window.location.href);
+    if (destination !== undefined) {
+      this.navigateTo(destination, (url) => {
+        window.location.href = url;
+      });
+    }
   }
 
   /**

@@ -55,6 +55,12 @@ const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, async ({ request }
       { status: 403 },
     );
   }
+  if (sessionStatus === 401) {
+    return HttpResponse.json(
+      { code: "auth.unauthorized", message: "Missing or invalid session token." },
+      { status: 401 },
+    );
+  }
   if (sessionStatus !== 200) {
     return new HttpResponse(null, { status: sessionStatus });
   }
@@ -239,6 +245,48 @@ describe("<zitadel-session>", () => {
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
       "carol@acme.com",
     );
+  });
+
+  describe("when another tab ends the session", () => {
+    afterEach(() => {
+      history.replaceState(null, "", "/");
+    });
+
+    async function endElsewhere(markup: string): Promise<{ current: string }> {
+      history.replaceState(null, "", "/app/settings?tab=profile");
+      const element = mount(markup);
+      await flush(element);
+      const loc = stubLocation();
+      sessionStatus = 401;
+      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+      await flush(element);
+      return loc;
+    }
+
+    it("goes to the post-sign-out URL with this page as next", async () => {
+      const loc = await endElsewhere(
+        '<zitadel-session post-sign-out-url="/login"></zitadel-session>',
+      );
+
+      expect(loc.current).toBe("/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile");
+    });
+
+    it("stays on the page without a post-sign-out URL", async () => {
+      const loc = await endElsewhere("<zitadel-session></zitadel-session>");
+
+      expect(loc.current).toBe("");
+    });
+
+    it("stays on the page when the session is still there", async () => {
+      history.replaceState(null, "", "/app/settings");
+      const element = mount('<zitadel-session post-sign-out-url="/login"></zitadel-session>');
+      await flush(element);
+      const loc = stubLocation();
+      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+      await flush(element);
+
+      expect(loc.current).toBe("");
+    });
   });
 
   it("asks for the session in its own project", async () => {

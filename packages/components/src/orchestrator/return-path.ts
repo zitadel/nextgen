@@ -43,3 +43,34 @@ export function returnPathFromLocation(): string | undefined {
   const value = new URLSearchParams(window.location.search).get(RETURN_PATH_PARAM);
   return safeReturnPath(value, window.location.href);
 }
+
+/**
+ * Where a tab goes once another tab ended its session: `target` with the page the visitor was on
+ * as its `next` parameter, so signing in again returns to that page.
+ *
+ * A target on another origin is returned as it is, without the page's path, so the path never
+ * leaves the site. `undefined` means stay: the page already is the target, and going there again
+ * would only reload it.
+ *
+ * @param target - The app's `postSignOutUrl`.
+ * @param current - The page's own URL.
+ * @returns The URL to navigate to, or `undefined` when the page already is the target.
+ */
+export function signedOutDestination(target: string, current: string): string | undefined {
+  let destination: URL;
+  let page: URL;
+  try {
+    destination = new URL(target, current);
+    page = new URL(current);
+  } catch {
+    return target;
+  }
+  if (destination.origin !== page.origin) {
+    return target;
+  }
+  if (destination.pathname === page.pathname) {
+    return undefined;
+  }
+  destination.searchParams.set(RETURN_PATH_PARAM, `${page.pathname}${page.search}${page.hash}`);
+  return `${destination.pathname}${destination.search}${destination.hash}`;
+}

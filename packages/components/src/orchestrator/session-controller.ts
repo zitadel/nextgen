@@ -92,26 +92,31 @@ export class SessionController implements ReactiveController {
    */
   private readonly onSessionChanged = (): void => {
     this.identityRequested = false;
-    this.maybeLoadIdentity();
+    this.maybeLoadIdentity(true);
   };
 
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
    * @param onIdentitySettled Runs after the identity fetch resolves or fails.
+   * @param onEndedElsewhere Runs when a read that another tab's change started finds no
+   *   session where this tab showed one.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
   private readonly onIdentitySettled?: () => void;
+  private readonly onEndedElsewhere?: () => void;
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,
     onIdentitySettled?: () => void,
+    onEndedElsewhere?: () => void,
   ) {
     this.host = host;
     this.resolve = resolve;
     this.onIdentitySettled = onIdentitySettled;
+    this.onEndedElsewhere = onEndedElsewhere;
     host.addController(this);
   }
 
@@ -190,7 +195,7 @@ export class SessionController implements ReactiveController {
     return true;
   }
 
-  private maybeLoadIdentity(): void {
+  private maybeLoadIdentity(fromOtherTab = false): void {
     if (this.identityRequested) return;
     let resolved: Resolved;
     try {
@@ -199,10 +204,10 @@ export class SessionController implements ReactiveController {
       return;
     }
     this.identityRequested = true;
-    void this.loadIdentity(resolved);
+    void this.loadIdentity(resolved, fromOtherTab);
   }
 
-  private async loadIdentity({ client, project }: Resolved): Promise<void> {
+  private async loadIdentity({ client, project }: Resolved, fromOtherTab: boolean): Promise<void> {
     const read = ++this.identityReads;
     try {
       const session = await getSession(client, project.projectId).catch((error: unknown) => {
@@ -217,7 +222,11 @@ export class SessionController implements ReactiveController {
       }
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
+        const wasSignedIn = this.userId !== "";
         this.clearIdentity();
+        if (fromOtherTab && wasSignedIn) {
+          this.onEndedElsewhere?.();
+        }
         return;
       }
       this.display = session.user?.display ?? "";

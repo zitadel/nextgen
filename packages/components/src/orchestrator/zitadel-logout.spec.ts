@@ -217,6 +217,25 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
+  it("goes to the post-sign-out url with this page as next once another tab signs out", async () => {
+    signIn({ display: "Alice Liddell" });
+    window.history.replaceState(null, "", "/app/settings?tab=profile");
+    const element = mount('<zitadel-logout post-sign-out-url="/login"></zitadel-logout>');
+    await flush(element);
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location },
+      writable: true,
+    });
+    clearSession();
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+
+    await vi.waitFor(() =>
+      expect(window.location.href).toBe("/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile"),
+    );
+    window.history.replaceState(null, "", "/");
+  });
+
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     Object.defineProperty(window, "location", {
