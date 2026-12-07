@@ -331,10 +331,19 @@ func requestRevision(r *http.Request, now time.Time) int64 {
 type Remote struct {
 	cfg  Config
 	http *http.Client
+	// shared is the cell's shared cache (DefaultStore), the second level
+	// behind cache: every instance of the cell reads what one of them asked.
+	// Nil keeps answers in memory only.
+	shared Store
 
 	mu    sync.Mutex
 	cache map[string]cachedCheck
 }
+
+// authzCacheKind names the Check answers in the shared cache, with the
+// answer's format version: a deployment that changes CheckAnswer bumps it,
+// so two versions never read each other's rows.
+const authzCacheKind = "authz_check/v1"
 
 type cachedCheck struct {
 	answer CheckAnswer
@@ -351,7 +360,7 @@ func DefaultRemote() *Remote {
 	remoteOnce.Do(func() {
 		cfg := Load()
 		if cfg.IsCell() && cfg.Base != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
-			remote = &Remote{cfg: cfg, http: client, cache: map[string]cachedCheck{}}
+			remote = &Remote{cfg: cfg, http: client, shared: DefaultStore(), cache: map[string]cachedCheck{}}
 		}
 	})
 	return remote
@@ -435,6 +444,18 @@ func (rm *Remote) ask(ctx context.Context, q CheckQuestion, keep func(CheckAnswe
 	}
 	rm.mu.Unlock()
 
+	ttlFor := func(a CheckAnswer) time.Duration {
+		if keep(a) {
+			return authzCacheTTL
+		}
+		return authzDenyTTL
+	}
+	if a, until, ok := rm.sharedGet(ctx, key, now, minRev, ttlFor); ok {
+		span.AddEvent("cell.authz_check", trace.WithAttributes(attribute.String("zitadel.authz.cache", "hit_shared"), attribute.String("zitadel.authz.kind", q.Kind)))
+		rm.remember(key, a, until)
+		return a, nil
+	}
+
 	a, err := rm.call(ctx, raw)
 	if err != nil {
 		return CheckAnswer{}, err
@@ -445,20 +466,79 @@ func (rm *Remote) ask(ctx context.Context, q CheckQuestion, keep func(CheckAnswe
 	}
 	span.AddEvent("cell.authz_check", trace.WithAttributes(attribute.String("zitadel.authz.cache", reason), attribute.String("zitadel.authz.kind", q.Kind),
 		attribute.Bool("zitadel.authz.allowed", keep(a))))
-	ttl := authzDenyTTL
-	if keep(a) {
-		ttl = authzCacheTTL
-	}
+	ttl := ttlFor(a)
+	rm.remember(key, a, now.Add(ttl))
+	rm.sharedPut(ctx, key, a, ttl)
+	return a, nil
+}
+
+// remember puts a in the instance's memory until until, unless a newer
+// answer is there: a slower, older answer never replaces a newer one.
+func (rm *Remote) remember(key string, a CheckAnswer, until time.Time) {
 	rm.mu.Lock()
+	defer rm.mu.Unlock()
 	if len(rm.cache) >= authzCacheMax {
 		rm.cache = map[string]cachedCheck{}
 	}
-	// A slower, older answer never replaces a newer one.
 	if e, ok := rm.cache[key]; !ok || e.answer.Revision <= a.Revision {
-		rm.cache[key] = cachedCheck{answer: a, until: now.Add(ttl)}
+		rm.cache[key] = cachedCheck{answer: a, until: until}
 	}
-	rm.mu.Unlock()
-	return a, nil
+}
+
+// sharedGet reads key from the shared cache: an answer at least as fresh as
+// minRev. However long the store says the entry lives, it is used no longer
+// than its own TTL counted from the revision (the control plane's clock when
+// it answered), so a row cannot outlive the answer it holds. A shared cache
+// that fails, is slow or holds something odd counts as a miss: the control
+// plane still answers.
+func (rm *Remote) sharedGet(ctx context.Context, key string, now time.Time, minRev int64, ttlFor func(CheckAnswer) time.Duration) (CheckAnswer, time.Time, bool) {
+	if rm.shared == nil {
+		return CheckAnswer{}, time.Time{}, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, cacheTimeout)
+	defer cancel()
+	e, ok, err := rm.shared.Get(ctx, authzCacheKind, key)
+	if err != nil {
+		slog.WarnContext(ctx, "cell: shared cache read failed", slog.Any("err", err))
+		return CheckAnswer{}, time.Time{}, false
+	}
+	if !ok || e.Revision < minRev {
+		return CheckAnswer{}, time.Time{}, false
+	}
+	var a CheckAnswer
+	if err := json.Unmarshal(e.Value, &a); err != nil || a.Revision != e.Revision {
+		return CheckAnswer{}, time.Time{}, false
+	}
+	ttl := ttlFor(a)
+	answered := time.UnixMilli(a.Revision)
+	if answered.After(now.Add(revisionSlack)) {
+		return CheckAnswer{}, time.Time{}, false
+	}
+	until := now.Add(min(e.Remaining, ttl))
+	if bound := answered.Add(ttl + revisionSlack); until.After(bound) {
+		until = bound
+	}
+	if !until.After(now) {
+		return CheckAnswer{}, time.Time{}, false
+	}
+	return a, until, true
+}
+
+// sharedPut writes a to the shared cache for ttl. A failed write only costs
+// the other instances a control-plane round trip.
+func (rm *Remote) sharedPut(ctx context.Context, key string, a CheckAnswer, ttl time.Duration) {
+	if rm.shared == nil {
+		return
+	}
+	raw, err := json.Marshal(a)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheTimeout)
+	defer cancel()
+	if err := rm.shared.Put(ctx, authzCacheKind, key, raw, a.Revision, ttl); err != nil {
+		slog.WarnContext(ctx, "cell: shared cache write failed", slog.Any("err", err))
+	}
 }
 
 func (rm *Remote) call(ctx context.Context, body []byte) (CheckAnswer, error) {
