@@ -92,9 +92,10 @@ policy later.
   got in, and a PAT created in the meantime must not outlive that.
   - Every password set for a user who exists goes through one action
     (`SetPasswordUserAction`), and that action ends them. The person's own
-    change and the reset through a login flow are not built; they will set
-    the password through the same action and so end PATs without further
-    work.
+    change is built (`PUT /users/me/password`, on the session cookie, with
+    the current password) and sets the password through the same action, so
+    it ends PATs. The reset through a login flow is not built; it will do
+    the same.
   - **On a default deployment nothing triggers it yet.** `setUserPassword`
     is the only operation that replaces a password, and it takes a project
     secret only: no session, no person's token and no PAT. The reserved
@@ -310,7 +311,7 @@ policy only if PATs are opened to customer projects.
 
 | Open point | Today's default |
 | --- | --- |
-| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions and OAuth grants are not ended. |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). A password set through the service, by `setUserPassword` or the person's own change, also ends the user's client grants. Sessions are not ended. |
 | How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
 | Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
 | Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |

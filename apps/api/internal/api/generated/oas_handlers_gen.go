@@ -937,8 +937,16 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
 // A refusal answers `user.password_policy_violation`.
 //
-// Setting it emits `auth.factor.password.set` and ends the user's personal access tokens, as
-// `setUserPassword` does.
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. The user's other sessions stay open.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+// through an administrator or a reset. A wrong current password is not counted against any limit, as
+// at sign-in, so the session cookie is the only thing that guards it.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
 //
 // The policy is the one in the release that serves the caller's `Origin`.
 //
@@ -23328,11 +23336,15 @@ func (s *Server) handleRevokeReleaseRequest(args [1]string, argsEscaped bool, w 
 //
 // It requires the `session.delete` scope, or the session cookie of the session's own user, and is
 // allowed to that user, to an admin of the session's project and to the deployment's operators. A
-// person signs out another device with the cookie of the one they are on. Signing out the session the
-// cookie belongs to is `DELETE /sessions/me`.
+// person signs out another device with the cookie of the one they are on, and the request carries the
+// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
+// with `DELETE /sessions/me`: revoking it here deletes the session but leaves the cookie in the
+// browser, now dead.
 //
-// A session that does not exist, or was already revoked, answers `404` `sess.not_found`. After
-// revocation, any tokens derived from the session are invalidated.
+// A person who names a session that does not exist, was already revoked or is another user's gets
+// `404` `sess.not_found`. A project secret or an operator gets `204` for a session that does not
+// exist, so a repeated revoke is safe. After revocation, any tokens derived from the session are
+// invalidated.
 //
 // DELETE /sessions/{session_id}
 func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
