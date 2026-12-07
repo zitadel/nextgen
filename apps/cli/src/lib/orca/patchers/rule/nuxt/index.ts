@@ -28,6 +28,12 @@ const RETIRED_COMPONENTS_PLUGIN = "plugins/zitadel-components.client.ts";
 const NUXT_CONFIG_PATHS = configCandidates("nuxt.config");
 
 /**
+ * The `app.vue` that `npm create nuxt` writes, without whitespace. It renders
+ * `<NuxtWelcome />` and no `<NuxtPage />`, so the pages setup writes never show.
+ */
+const NUXT_STARTER_APP_VUE = "<template><div><NuxtRouteAnnouncer/><NuxtWelcome/></div></template>";
+
+/**
  * Rule-based patcher for a Nuxt app. Like Next.js, Nuxt proxies the backend and
  * verifies the session through server middleware — here the `@zitadel/sdk-nuxt`
  * module, registered via a non-destructive `nuxt.config.*` edit. Contributes
@@ -53,13 +59,26 @@ export class NuxtPatcher extends AbstractRulePatcher {
       // env, and the dep stay at the project root.
       // The app shell and homepage redirect are written only when setup created
       // the skeleton itself — a pre-existing app keeps its own shell, theme,
-      // and landing page (ADR 044), same as the Next homepage.
+      // and landing page (ADR 044), same as the Next homepage. Only Nuxt's
+      // starter app.vue is replaced there, since it renders no pages.
       ...(ctx.scaffoldedFramework
         ? ([
             { kind: "write", path: src("app.vue"), contents: appVueTemplate() },
             { kind: "write", path: src("pages/index.vue"), contents: indexPageTemplate() },
           ] satisfies FileOp[])
-        : []),
+        : ([
+            {
+              kind: "edit",
+              path: src("app.vue"),
+              edit: (source) => {
+                return source === undefined || source.replace(/\s+/g, "") === NUXT_STARTER_APP_VUE
+                  ? appVueTemplate()
+                  : source;
+              },
+              // The missing-only repair path must not replay it over user content.
+              overwrites: true,
+            },
+          ] satisfies FileOp[])),
       { kind: "write", path: src("pages/login.vue"), contents: loginPageTemplate(ctx) },
       { kind: "write", path: src("pages/register.vue"), contents: registerPageTemplate(ctx) },
       { kind: "write", path: src("pages/profile.vue"), contents: profilePageTemplate(ctx) },
