@@ -10,4 +10,4 @@ Angular hooks read the signed-in session in your own UI, without rendering the s
 | [`injectSession`](/docs/sdks/angular/hooks/inject-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
 | [`injectUser`](/docs/sdks/angular/hooks/inject-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
 
-Import them from `@zitadel/sdk-angular`. The package also exports `sessionStore` for code outside components, such as a route guard that awaits `sessionStore().settled()` in the browser.
+Import them from `@zitadel/sdk-angular`. The package also exports `sessionStore` for code outside components. `sessionStore().settled()` resolves with the newest answer, which can be a cached one, so it is not a fresh check that a session is still valid. Enforce access on the server as well.
