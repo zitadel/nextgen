@@ -38,15 +38,19 @@ The hook reads the project from `configureZitadel()`, which you call once, in co
 A resumed server-rendered Qwik page runs no module-scope code in the browser, so a call at module scope can be skipped and the hook reports `session.no_project`. Call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }`, in the component that renders the header. The hook reads again once that call runs.
 
 ```tsx
-import { useVisibleTask$ } from "@qwik.dev/core";
+import { component$, useVisibleTask$ } from "@qwik.dev/core";
 import { configureZitadel } from "@zitadel/sdk-qwik";
 
-useVisibleTask$(
-  () => {
-    configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
-  },
-  { strategy: "document-ready" },
-);
+export const Header = component$(() => {
+  useVisibleTask$(
+    () => {
+      configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+    },
+    { strategy: "document-ready" },
+  );
+
+  return <header>{/* Your header, which uses the hook. */}</header>;
+});
 ```
 
 ## Result
