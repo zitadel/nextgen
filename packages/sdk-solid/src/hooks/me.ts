@@ -9,8 +9,8 @@ import { bindResource } from "./bind-resource.js";
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
-  return bindResource("createMyProfile", bindableResource(selfStores.getMyUser(params)));
+export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
+  return bindResource("useMyProfile", bindableResource(selfStores.getMyUser(params)));
 }
 
 /**
@@ -20,8 +20,8 @@ export function createMyProfile(params?: Parameters<typeof selfStores.getMyUser>
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
-  return bindResource("createMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
+export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
+  return bindResource("useMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
 }
 
 /**
@@ -31,8 +31,8 @@ export function createMyUserSchema(params?: Parameters<typeof selfStores.getMyUs
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
-  return bindResource("createMySessionDetails", bindableResource(selfStores.getMySession(params)));
+export function useMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
+  return bindResource("useMySessionDetails", bindableResource(selfStores.getMySession(params)));
 }
 
 /**
@@ -42,8 +42,8 @@ export function createMySessionDetails(params?: Parameters<typeof selfStores.get
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
-  return bindResource("createMySessions", bindableResource(selfStores.listMySessions(params)));
+export function useMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
+  return bindResource("useMySessions", bindableResource(selfStores.listMySessions(params)));
 }
 
 /**
@@ -53,8 +53,8 @@ export function createMySessions(params?: Parameters<typeof selfStores.listMySes
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
-  return bindResource("createMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
+export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
+  return bindResource("useMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
 }
 
 /**
@@ -64,11 +64,11 @@ export function createMyPasskeys(params?: Parameters<typeof selfStores.listMyPas
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyIdentityLinks(
+export function useMyIdentityLinks(
   params?: Parameters<typeof selfStores.listMyIdentityLinks>[0],
 ) {
   return bindResource(
-    "createMyIdentityLinks",
+    "useMyIdentityLinks",
     bindableResource(selfStores.listMyIdentityLinks(params)),
   );
 }
@@ -80,8 +80,8 @@ export function createMyIdentityLinks(
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
-  return bindResource("createMyConsents", bindableResource(selfStores.listMyConsents(params)));
+export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
+  return bindResource("useMyConsents", bindableResource(selfStores.listMyConsents(params)));
 }
 
 /**
@@ -91,11 +91,11 @@ export function createMyConsents(params?: Parameters<typeof selfStores.listMyCon
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyPasswordState(
+export function useMyPasswordState(
   params?: Parameters<typeof selfStores.getMyPasswordState>[0],
 ) {
   return bindResource(
-    "createMyPasswordState",
+    "useMyPasswordState",
     bindableResource(selfStores.getMyPasswordState(params)),
   );
 }
@@ -107,11 +107,11 @@ export function createMyPasswordState(
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyAccessTokens(
+export function useMyAccessTokens(
   params?: Parameters<typeof selfStores.listMyPersonalAccessTokens>[0],
 ) {
   return bindResource(
-    "createMyAccessTokens",
+    "useMyAccessTokens",
     bindableResource(selfStores.listMyPersonalAccessTokens(params)),
   );
 }
@@ -123,8 +123,8 @@ export function createMyAccessTokens(
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
-  return bindResource("createMyTeams", bindableResource(selfStores.listMyTeams(params)));
+export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
+  return bindResource("useMyTeams", bindableResource(selfStores.listMyTeams(params)));
 }
 
 /**
@@ -134,6 +134,6 @@ export function createMyTeams(params?: Parameters<typeof selfStores.listMyTeams>
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function createMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
-  return bindResource("createMyProjects", bindableResource(selfStores.listMyProjects(params)));
+export function useMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
+  return bindResource("useMyProjects", bindableResource(selfStores.listMyProjects(params)));
 }

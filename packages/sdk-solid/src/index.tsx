@@ -434,17 +434,17 @@ export type {
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export {
-  createMyProfile,
-  createMyUserSchema,
-  createMySessionDetails,
-  createMySessions,
-  createMyPasskeys,
-  createMyIdentityLinks,
-  createMyConsents,
-  createMyPasswordState,
-  createMyAccessTokens,
-  createMyTeams,
-  createMyProjects,
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
 } from "./hooks/me.js";
 export { useUser } from "./hooks/user.js";
 export type { ZitadelUserResult } from "./hooks/types.js";

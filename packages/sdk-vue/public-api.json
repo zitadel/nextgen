@@ -11,51 +11,19 @@
         "name": "useUser",
         "why": "Vue composables are named use*, and useUser returns the signed-in user as refs from the same shared store as useSession."
       },
-      "profile": {
-        "name": "useMyProfile",
-        "why": "Vue composables are named use*, and useMyProfile returns the signed-in user's own profile as refs so destructuring keeps them reactive."
-      },
-      "userSchema": {
-        "name": "useMyUserSchema",
-        "why": "Vue composables are named use*, and useMyUserSchema returns the schema describing the signed-in user's own fields as refs so destructuring keeps them reactive."
-      },
-      "sessionDetails": {
-        "name": "useMySessionDetails",
-        "why": "Vue composables are named use*, and useMySessionDetails returns the details of the signed-in user's current session as refs so destructuring keeps them reactive."
-      },
-      "sessions": {
-        "name": "useMySessions",
-        "why": "Vue composables are named use*, and useMySessions returns the signed-in user's own sessions as refs so destructuring keeps them reactive."
-      },
-      "passkeys": {
-        "name": "useMyPasskeys",
-        "why": "Vue composables are named use*, and useMyPasskeys returns the signed-in user's own passkeys as refs so destructuring keeps them reactive."
-      },
-      "identityLinks": {
-        "name": "useMyIdentityLinks",
-        "why": "Vue composables are named use*, and useMyIdentityLinks returns the signed-in user's linked external identities as refs so destructuring keeps them reactive."
-      },
-      "consents": {
-        "name": "useMyConsents",
-        "why": "Vue composables are named use*, and useMyConsents returns the consents the signed-in user has given as refs so destructuring keeps them reactive."
-      },
-      "passwordState": {
-        "name": "useMyPasswordState",
-        "why": "Vue composables are named use*, and useMyPasswordState returns whether the signed-in user has a password and its state as refs so destructuring keeps them reactive."
-      },
-      "accessTokens": {
-        "name": "useMyAccessTokens",
-        "why": "Vue composables are named use*, and useMyAccessTokens returns the signed-in user's own personal access tokens as refs so destructuring keeps them reactive."
-      },
-      "teams": {
-        "name": "useMyTeams",
-        "why": "Vue composables are named use*, and useMyTeams returns the teams the signed-in user belongs to as refs so destructuring keeps them reactive."
-      },
-      "projects": {
-        "name": "useMyProjects",
-        "why": "Vue composables are named use*, and useMyProjects returns the projects the signed-in user can reach as refs so destructuring keeps them reactive."
-      },
-      "extras": []
+      "extras": [
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
+      ]
     }
   }
 }

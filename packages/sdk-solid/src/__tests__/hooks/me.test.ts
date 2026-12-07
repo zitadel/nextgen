@@ -4,17 +4,17 @@ import * as sdk from "../../index";
 
 describe("self-scoped resource hooks", () => {
   it.each([
-    "createMyProfile",
-    "createMyUserSchema",
-    "createMySessionDetails",
-    "createMySessions",
-    "createMyPasskeys",
-    "createMyIdentityLinks",
-    "createMyConsents",
-    "createMyPasswordState",
-    "createMyAccessTokens",
-    "createMyTeams",
-    "createMyProjects",
+    "useMyProfile",
+    "useMyUserSchema",
+    "useMySessionDetails",
+    "useMySessions",
+    "useMyPasskeys",
+    "useMyIdentityLinks",
+    "useMyConsents",
+    "useMyPasswordState",
+    "useMyAccessTokens",
+    "useMyTeams",
+    "useMyProjects",
   ])("exports %s as a function", (name) => {
     expect(typeof sdk[name as keyof typeof sdk]).toBe("function");
   });

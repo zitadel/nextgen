@@ -163,9 +163,8 @@ shared cases once" above).
 
 ### Naming hooks and reads
 
-A browser hook inside a component is `use<Resource>` in React, Vue and Qwik,
-`zitadel<Resource>` in Svelte, `create<Resource>` in Solid and
-`inject<Resource>` in Angular, with the same resource word everywhere.
+A browser hook inside a component is `use<Resource>` in React, Vue, Qwik, Solid and Svelte,
+and `inject<Resource>` in Angular, with the same resource word everywhere.
 
 - Outside a component, browser code uses `<resource>Store`, which every UI SDK
   exports.

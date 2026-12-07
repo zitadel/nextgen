@@ -4,17 +4,17 @@ import * as sdk from "../../../lib/index.js";
 
 describe("self-scoped resource hooks", () => {
   it.each([
-    "zitadelProfile",
-    "zitadelUserSchema",
-    "zitadelSessionDetails",
-    "zitadelSessions",
-    "zitadelPasskeys",
-    "zitadelIdentityLinks",
-    "zitadelConsents",
-    "zitadelPasswordState",
-    "zitadelAccessTokens",
-    "zitadelTeams",
-    "zitadelProjects",
+    "useMyProfile",
+    "useMyUserSchema",
+    "useMySessionDetails",
+    "useMySessions",
+    "useMyPasskeys",
+    "useMyIdentityLinks",
+    "useMyConsents",
+    "useMyPasswordState",
+    "useMyAccessTokens",
+    "useMyTeams",
+    "useMyProjects",
   ])("exports %s as a function", (name) => {
     expect(typeof (sdk as Record<string, unknown>)[name]).toBe("function");
   });

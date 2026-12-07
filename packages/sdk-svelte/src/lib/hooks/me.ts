@@ -11,8 +11,8 @@ import { bindResource } from "./bind-resource.js";
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
-  return bindResource("zitadelProfile", bindableResource(selfStores.getMyUser(params)));
+export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
+  return bindResource("useMyProfile", bindableResource(selfStores.getMyUser(params)));
 }
 
 /**
@@ -24,8 +24,8 @@ export function zitadelProfile(params?: Parameters<typeof selfStores.getMyUser>[
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
-  return bindResource("zitadelUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
+export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
+  return bindResource("useMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
 }
 
 /**
@@ -37,8 +37,8 @@ export function zitadelUserSchema(params?: Parameters<typeof selfStores.getMyUse
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelSessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
-  return bindResource("zitadelSessionDetails", bindableResource(selfStores.getMySession(params)));
+export function useMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
+  return bindResource("useMySessionDetails", bindableResource(selfStores.getMySession(params)));
 }
 
 /**
@@ -50,8 +50,8 @@ export function zitadelSessionDetails(params?: Parameters<typeof selfStores.getM
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelSessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
-  return bindResource("zitadelSessions", bindableResource(selfStores.listMySessions(params)));
+export function useMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
+  return bindResource("useMySessions", bindableResource(selfStores.listMySessions(params)));
 }
 
 /**
@@ -63,8 +63,8 @@ export function zitadelSessions(params?: Parameters<typeof selfStores.listMySess
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
-  return bindResource("zitadelPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
+export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
+  return bindResource("useMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
 }
 
 /**
@@ -76,11 +76,11 @@ export function zitadelPasskeys(params?: Parameters<typeof selfStores.listMyPass
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelIdentityLinks(
+export function useMyIdentityLinks(
   params?: Parameters<typeof selfStores.listMyIdentityLinks>[0],
 ) {
   return bindResource(
-    "zitadelIdentityLinks",
+    "useMyIdentityLinks",
     bindableResource(selfStores.listMyIdentityLinks(params)),
   );
 }
@@ -94,8 +94,8 @@ export function zitadelIdentityLinks(
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
-  return bindResource("zitadelConsents", bindableResource(selfStores.listMyConsents(params)));
+export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
+  return bindResource("useMyConsents", bindableResource(selfStores.listMyConsents(params)));
 }
 
 /**
@@ -107,9 +107,9 @@ export function zitadelConsents(params?: Parameters<typeof selfStores.listMyCons
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelPasswordState(params?: Parameters<typeof selfStores.getMyPasswordState>[0]) {
+export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPasswordState>[0]) {
   return bindResource(
-    "zitadelPasswordState",
+    "useMyPasswordState",
     bindableResource(selfStores.getMyPasswordState(params)),
   );
 }
@@ -123,11 +123,11 @@ export function zitadelPasswordState(params?: Parameters<typeof selfStores.getMy
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelAccessTokens(
+export function useMyAccessTokens(
   params?: Parameters<typeof selfStores.listMyPersonalAccessTokens>[0],
 ) {
   return bindResource(
-    "zitadelAccessTokens",
+    "useMyAccessTokens",
     bindableResource(selfStores.listMyPersonalAccessTokens(params)),
   );
 }
@@ -141,8 +141,8 @@ export function zitadelAccessTokens(
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
-  return bindResource("zitadelTeams", bindableResource(selfStores.listMyTeams(params)));
+export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
+  return bindResource("useMyTeams", bindableResource(selfStores.listMyTeams(params)));
 }
 
 /**
@@ -154,6 +154,6 @@ export function zitadelTeams(params?: Parameters<typeof selfStores.listMyTeams>[
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function zitadelProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
-  return bindResource("zitadelProjects", bindableResource(selfStores.listMyProjects(params)));
+export function useMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
+  return bindResource("useMyProjects", bindableResource(selfStores.listMyProjects(params)));
 }
