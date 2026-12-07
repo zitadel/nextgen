@@ -1,0 +1,135 @@
+name: infra
+
+# OpenTofu for the AWS accounts and Datadog (infra/). This repository is
+# public, so the job logs are too: plans print only which resources change,
+# never attribute values, and no plan file is uploaded.
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TOFU_VERSION: "1.10.7"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  check:
+    name: fmt and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - run: tofu fmt -check -recursive infra
+      - name: validate every root
+        run: |
+          for root in infra/aws/bootstrap infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/prod; do
+            tofu -chdir="$root" init -backend=false -input=false >/dev/null
+            tofu -chdir="$root" validate
+          done
+
+  plan:
+    name: plan ${{ matrix.root }}
+    needs: check
+    # Forks get no OIDC token; only branches of this repository plan.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        root: [aws/preview, aws/prod]
+    # Datadog roots are applied on main only: their plan needs the Datadog
+    # keys, which pull requests do not get.
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_PLAN_ROLE_ARN || vars.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: plan (summary only)
+        env:
+          TF_VAR_account_id: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_ACCOUNT_ID || vars.AWS_PREVIEW_ACCOUNT_ID }}
+          TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+        run: |
+          tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
+          tofu -chdir="infra/${{ matrix.root }}" plan -lock=false -out=plan.bin >/dev/null
+          tofu -chdir="infra/${{ matrix.root }}" show -json plan.bin \
+            | jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "\(.change.actions | join(",")) \(.address)"' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "infra/${{ matrix.root }}/plan.bin"
+
+  apply:
+    name: apply ${{ matrix.root }}
+    needs: check
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        include:
+          - root: aws/preview
+            environment: infra-preview
+          - root: datadog/preview
+            environment: infra-preview
+          - root: aws/prod
+            environment: infra-prod
+          - root: datadog/prod
+            environment: infra-prod
+    # Each environment has required reviewers; the AWS apply role trusts
+    # only tokens issued for its environment.
+    environment: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: apply (summary only)
+        env:
+          TF_VAR_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+          TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+          TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
+          DD_HOST: ${{ vars.DD_HOST }}
+        run: |
+          rc=0
+          tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
+          tofu -chdir="infra/${{ matrix.root }}" apply -auto-approve -no-color >apply.log 2>&1 || rc=$?
+          grep -E '^(Apply complete|Error|│ Error)|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)' apply.log \
+            | sed -E 's/\[id=[^]]*\]//' || true
+          rm -f apply.log
+          exit "$rc"
