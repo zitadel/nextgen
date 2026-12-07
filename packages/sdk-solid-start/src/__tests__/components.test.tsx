@@ -22,9 +22,9 @@ describe("@zitadel/sdk-solid-start/components", () => {
   });
 
   it("re-exports the session helpers @zitadel/sdk-solid ships", () => {
-    expect(entry.createSession).toBe(ui.createSession);
+    expect(entry.useSession).toBe(ui.useSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
-    expect(entry.createUser).toBe(ui.createUser);
+    expect(entry.useUser).toBe(ui.useUser);
     expect(entry.userStore).toBe(ui.userStore);
   });
 
@@ -35,9 +35,9 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
-      "createSession",
-      "createUser",
       "sessionStore",
+      "useSession",
+      "useUser",
       "userStore",
     ]);
   });

@@ -211,13 +211,13 @@ describe("guidance content", () => {
   const hookFrameworks: ReadonlyArray<readonly [string, string, string]> = [
     ["react", "useSession", "@zitadel/sdk-react"],
     ["vue", "useSession", "@zitadel/sdk-vue"],
-    ["svelte", "zitadelSession", "@zitadel/sdk-svelte"],
-    ["solid", "createSession", "@zitadel/sdk-solid"],
+    ["svelte", "useSession", "@zitadel/sdk-svelte"],
+    ["solid", "useSession", "@zitadel/sdk-solid"],
     ["angular", "injectSession", "@zitadel/sdk-angular"],
     ["qwik", "useSession", "@zitadel/sdk-qwik"],
     ["tanstack-start", "useSession", "@zitadel/sdk-tanstack-start/components"],
-    ["sveltekit", "zitadelSession", "@zitadel/sdk-sveltekit/components"],
-    ["solid-start", "createSession", "@zitadel/sdk-solid-start/components"],
+    ["sveltekit", "useSession", "@zitadel/sdk-sveltekit/components"],
+    ["solid-start", "useSession", "@zitadel/sdk-solid-start/components"],
     ["qwik-router", "useSession", "@zitadel/sdk-qwik-router/components"],
     ["next", "useSession", "@zitadel/sdk-next/components"],
   ];
@@ -308,7 +308,7 @@ describe("guidance content", () => {
 
   it("tells solid-start to load the hook's component client-only", () => {
     expect(agentsFor("solid-start")).toContain(
-      "Load the component that calls `createSession()` with `clientOnly`",
+      "Load the component that calls `useSession()` with `clientOnly`",
     );
   });
 

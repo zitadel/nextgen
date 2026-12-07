@@ -5,7 +5,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
 import { describe, expect } from "vitest";
 
-import { createUser } from "../../index";
+import { useUser } from "../../index";
 
 const PROJECT_ID = "solid-user";
 
@@ -18,16 +18,16 @@ const SIGNED_IN = {
 };
 
 function Status() {
-  const user = createUser();
+  const user = useUser();
   return <span>{user.status}</span>;
 }
 
 function Name() {
-  const user = createUser();
+  const user = useUser();
   return <span>{user.user?.display ?? "…"}</span>;
 }
 
-describe("createUser()", () => {
+describe("useUser()", () => {
   it("renders the signed-out status the mock answers", async () => {
     applySession(null);
     await sessionStore().refresh();
@@ -54,8 +54,8 @@ describe("createUser()", () => {
   it("refresh() updates every component and resolves with the new snapshot", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const first = renderHook(() => createUser());
-    const second = renderHook(() => createUser());
+    const first = renderHook(() => useUser());
+    const second = renderHook(() => useUser());
     await waitFor(() => {
       expect(second.result.status).toBe("unauthenticated");
     });
@@ -78,7 +78,7 @@ describe("createUser()", () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    const { result, cleanup } = renderHook(() => createUser());
+    const { result, cleanup } = renderHook(() => useUser());
 
     await waitFor(() => {
       expect(result.status).toBe("authenticated");

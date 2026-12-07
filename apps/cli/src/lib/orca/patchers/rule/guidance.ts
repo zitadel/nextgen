@@ -104,12 +104,12 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
       configure: scaffoldConfigures("`src/App.vue` calls it in its `<script setup>`"),
     },
     svelte: {
-      hook: "zitadelSession",
+      hook: "useSession",
       pkg: "@zitadel/sdk-svelte",
       configure: scaffoldConfigures("`src/App.svelte` calls it in its `<script>`"),
     },
     solid: {
-      hook: "createSession",
+      hook: "useSession",
       pkg: "@zitadel/sdk-solid",
       configure: scaffoldConfigures("`src/App.tsx` calls it at module scope"),
     },
@@ -133,7 +133,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
       ),
     },
     sveltekit: {
-      hook: "zitadelSession",
+      hook: "useSession",
       pkg: "@zitadel/sdk-sveltekit/components",
       configure: configureOnEveryPage(
         "only in its login, register and profile pages",
@@ -142,13 +142,13 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
       ),
     },
     "solid-start": {
-      hook: "createSession",
+      hook: "useSession",
       pkg: "@zitadel/sdk-solid-start/components",
       configure: `${configureOnEveryPage(
         "in none of its routes (its widget routes pass `projectId` and `proxyPath` as props instead)",
         "import.meta.env.VITE_ZITADEL_PROJECT_ID",
         "@zitadel/sdk-solid-start/client",
-      )} Load the component that calls \`createSession()\` with \`clientOnly\`, as the scaffolded routes load the widgets, because \`@zitadel/sdk-solid-start/components\` registers custom elements when it is imported.`,
+      )} Load the component that calls \`useSession()\` with \`clientOnly\`, as the scaffolded routes load the widgets, because \`@zitadel/sdk-solid-start/components\` registers custom elements when it is imported.`,
     },
     "qwik-router": {
       hook: "useSession",
