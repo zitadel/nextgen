@@ -5,9 +5,10 @@
 //
 // It uses the middleware wire protocol directly (x-middleware-rewrite,
 // x-middleware-next), which is what @vercel/functions' rewrite() and next()
-// return, so the probe adds no dependency, and its build installs nothing
-// (vercel.json `functions`): an install of its own would race the services'
-// install of the same root node_modules and break their builds.
+// return, so the probe adds no dependency. It is a package of its own outside
+// the pnpm workspace (package.json, .npmrc ignore-workspace): the install its
+// build runs must stay in this directory, as one in the repository root
+// races the services' install of the same node_modules and breaks them.
 
 const cells = new Set(["eu1", "us1"]);
 
