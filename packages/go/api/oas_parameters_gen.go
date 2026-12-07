@@ -28,24 +28,6 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
-// ChangeMyPasswordParams is parameters of changeMyPassword operation.
-type ChangeMyPasswordParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
-	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
-	// send it automatically.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
 type CompleteProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -184,6 +166,24 @@ type DeleteGrantParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// DeleteMyIdentityLinkParams is parameters of deleteMyIdentityLink operation.
+type DeleteMyIdentityLinkParams struct {
+	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
+	// returns.
+	LinkID string
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
 // DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
@@ -1301,11 +1301,8 @@ type SubmitFlowStepParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
-// UnlinkMyIdentityParams is parameters of unlinkMyIdentity operation.
-type UnlinkMyIdentityParams struct {
-	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
-	// returns.
-	LinkID string
+// UpdateMyPasswordParams is parameters of updateMyPassword operation.
+type UpdateMyPasswordParams struct {
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -1317,6 +1314,9 @@ type UnlinkMyIdentityParams struct {
 	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
 	// its cookie.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
+	// send it automatically.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 // UpdateMyUserParams is parameters of updateMyUser operation.

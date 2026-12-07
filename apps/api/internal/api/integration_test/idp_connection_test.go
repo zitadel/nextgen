@@ -579,9 +579,9 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, f.project.ID, user.ID)))
 		return client
 	}
-	unlink := func(t *testing.T, client *helpers.ApiClient, id string) api.UnlinkMyIdentityRes {
+	unlink := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyIdentityLinkRes {
 		t.Helper()
-		resp, err := client.UnlinkMyIdentity(t.Context(), api.UnlinkMyIdentityParams{LinkID: id})
+		resp, err := client.DeleteMyIdentityLink(t.Context(), api.DeleteMyIdentityLinkParams{LinkID: id})
 		require.NoError(t, err)
 		return resp
 	}
@@ -596,12 +596,12 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		}
 		return ids
 	}
-	refusal := func(t *testing.T, resp api.UnlinkMyIdentityRes) (int, string) {
+	refusal := func(t *testing.T, resp api.DeleteMyIdentityLinkRes) (int, string) {
 		t.Helper()
 		switch refused := resp.(type) {
-		case *api.UnlinkMyIdentityConflict:
+		case *api.DeleteMyIdentityLinkConflict:
 			return http.StatusConflict, string(refused.Code)
-		case *api.UnlinkMyIdentityNotFound:
+		case *api.DeleteMyIdentityLinkNotFound:
 			return http.StatusNotFound, string(refused.Code)
 		}
 		require.Fail(t, "not a refusal", helpers.MustMarshal(t, resp))
@@ -616,7 +616,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		only := link(t, google.ID, user, "subject-password")
 		client := signedIn(t, user)
 
-		assert.IsType(t, &api.UnlinkMyIdentityNoContent{}, unlink(t, client, only.ID))
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, only.ID))
 		assert.Empty(t, remaining(t, client))
 	})
 
@@ -626,7 +626,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		second := link(t, githubConnection.ID, user, "subject-last-2")
 		client := signedIn(t, user)
 
-		assert.IsType(t, &api.UnlinkMyIdentityNoContent{}, unlink(t, client, first.ID))
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, first.ID))
 		assert.Equal(t, []string{second.ID}, remaining(t, client))
 
 		status, code := refusal(t, unlink(t, client, second.ID))
@@ -668,8 +668,8 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		noCSRF.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, f.project.ID, user.ID)))
 		noCSRF.SetOmitCSRF(true)
 		refused := unlink(t, noCSRF, mine.ID)
-		require.IsType(t, &api.UnlinkMyIdentityForbidden{}, refused, helpers.MustMarshal(t, refused))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), refused.(*api.UnlinkMyIdentityForbidden).Code)
+		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), refused.(*api.DeleteMyIdentityLinkForbidden).Code)
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
 	})
 
@@ -686,7 +686,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		link(t, githubConnection.ID, user, "subject-event-2")
 		client := signedIn(t, user)
 
-		require.IsType(t, &api.UnlinkMyIdentityNoContent{}, unlink(t, client, gone.ID))
+		require.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, gone.ID))
 
 		params := api.ListEventsParams{
 			ProjectID: f.projectID(),

@@ -928,230 +928,6 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 	}
 }
 
-// handleChangeMyPasswordRequest handles changeMyPassword operation.
-//
-// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-// answers `user.password_invalid` without changing anything.
-//
-// The new password goes through the same password policy as every other way of setting one, and
-// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-// A refusal answers `user.password_policy_violation`.
-//
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. The user's other sessions stay open.
-//
-// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-// through an administrator or a reset. A wrong current password is not counted against any limit, as
-// at sign-in, so the session cookie is the only thing that guards it.
-//
-// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-// `GET /sessions/me/csrf` returns.
-//
-// The policy is the one in the release that serves the caller's `Origin`.
-//
-// PUT /users/me/password
-func (s *Server) handleChangeMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("changeMyPassword"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/users/me/password"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ChangeMyPasswordOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: ChangeMyPasswordOperation,
-			ID:   "changeMyPassword",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, ChangeMyPasswordOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeChangeMyPasswordParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeChangeMyPasswordRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response ChangeMyPasswordRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    ChangeMyPasswordOperation,
-			OperationSummary: "Change my password",
-			OperationID:      "changeMyPassword",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "query",
-				}: params.ProjectID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *ChangeMyPasswordRequest
-			Params   = ChangeMyPasswordParams
-			Response = ChangeMyPasswordRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackChangeMyPasswordParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ChangeMyPassword(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.ChangeMyPassword(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeChangeMyPasswordResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleCompleteProjectClaimRequest handles completeProjectClaim operation.
 //
 // Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -3179,7 +2955,7 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
 // (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
-// (`unlinkMyIdentity`), while its owner is not active, and when its owner is deleted.
+// (`deleteMyIdentityLink`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -5571,6 +5347,211 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 	}
 
 	if err := encodeDeleteGrantResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDeleteMyIdentityLinkRequest handles deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. The
+// user's schema is read just before the removal, not under its lock. A link that does not exist, or
+// belongs to another user, answers `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me/identity_links/{link_id}
+func (s *Server) handleDeleteMyIdentityLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyIdentityLink"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/users/me/identity_links/{link_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), DeleteMyIdentityLinkOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteMyIdentityLinkOperation,
+			ID:   "deleteMyIdentityLink",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, DeleteMyIdentityLinkOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeDeleteMyIdentityLinkParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteMyIdentityLinkRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteMyIdentityLinkOperation,
+			OperationSummary: "Unlink a provider account from me",
+			OperationID:      "deleteMyIdentityLink",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "link_id",
+					In:   "path",
+				}: params.LinkID,
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteMyIdentityLinkParams
+			Response = DeleteMyIdentityLinkRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteMyIdentityLinkParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteMyIdentityLink(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteMyIdentityLink(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteMyIdentityLinkResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -25193,38 +25174,42 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 	}
 }
 
-// handleUnlinkMyIdentityRequest handles unlinkMyIdentity operation.
+// handleUpdateMyPasswordRequest handles updateMyPassword operation.
 //
-// Removes one provider account from the signed-in user, so signing in through it no longer reaches
-// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+// answers `user.password_invalid` without changing anything.
 //
-// The last way to sign in cannot be removed: when the account is the only one the user has, with no
-// password the project lets them use, no passkey and no other linked account, the request answers
-// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
-// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. The
-// user's schema is read just before the removal, not under its lock. A link that does not exist, or
-// belongs to another user, answers `404` `user.identity_link_not_found`.
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `idp.identity_link.deleted`. Their other sessions stay open.
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. The user's other sessions stay open.
 //
-// With `project_id`, the link is removed only when the session belongs to that project. The request
-// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+// through an administrator or a reset. A wrong current password is not counted against any limit, as
+// at sign-in, so the session cookie is the only thing that guards it.
 //
-// DELETE /users/me/identity_links/{link_id}
-func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (s *Server) handleUpdateMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("unlinkMyIdentity"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/me/identity_links/{link_id}"),
+		otelogen.OperationID("updateMyPassword"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.HTTPRouteKey.String("/users/me/password"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
 	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), UnlinkMyIdentityOperation,
+	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateMyPasswordOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
@@ -25279,15 +25264,15 @@ func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool,
 		}
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: UnlinkMyIdentityOperation,
-			ID:   "unlinkMyIdentity",
+			Name: UpdateMyPasswordOperation,
+			ID:   "updateMyPassword",
 		}
 	)
 	{
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
-			sctx, ok, err := s.securitySessionCookie(ctx, UnlinkMyIdentityOperation, r)
+			sctx, ok, err := s.securitySessionCookie(ctx, UpdateMyPasswordOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
 					OperationContext: opErrContext,
@@ -25327,7 +25312,7 @@ func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool,
 			return
 		}
 	}
-	params, err := decodeUnlinkMyIdentityParams(args, argsEscaped, r)
+	params, err := decodeUpdateMyPasswordParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -25339,33 +25324,48 @@ func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool,
 	}
 
 	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateMyPasswordRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
 
-	var response UnlinkMyIdentityRes
+	var response UpdateMyPasswordRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    UnlinkMyIdentityOperation,
-			OperationSummary: "Unlink a provider account from me",
-			OperationID:      "unlinkMyIdentity",
-			Body:             nil,
+			OperationName:    UpdateMyPasswordOperation,
+			OperationSummary: "Change my password",
+			OperationID:      "updateMyPassword",
+			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
-				{
-					Name: "link_id",
-					In:   "path",
-				}: params.LinkID,
 				{
 					Name: "project_id",
 					In:   "query",
 				}: params.ProjectID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
 			},
 			Raw: r,
 		}
 
 		type (
-			Request  = struct{}
-			Params   = UnlinkMyIdentityParams
-			Response = UnlinkMyIdentityRes
+			Request  = *UpdateMyPasswordRequest
+			Params   = UpdateMyPasswordParams
+			Response = UpdateMyPasswordRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -25374,14 +25374,14 @@ func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool,
 		](
 			m,
 			mreq,
-			unpackUnlinkMyIdentityParams,
+			unpackUpdateMyPasswordParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.UnlinkMyIdentity(ctx, params)
+				response, err = s.h.UpdateMyPassword(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.UnlinkMyIdentity(ctx, params)
+		response, err = s.h.UpdateMyPassword(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -25389,7 +25389,7 @@ func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool,
 		return
 	}
 
-	if err := encodeUnlinkMyIdentityResponse(response, w, span); err != nil {
+	if err := encodeUpdateMyPasswordResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

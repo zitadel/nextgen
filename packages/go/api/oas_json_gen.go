@@ -24836,845 +24836,6 @@ func (s *ChallengeResponseState) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ChangeMyPasswordBadRequest as json.
-func (s *ChangeMyPasswordBadRequest) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorDetails)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes ChangeMyPasswordBadRequest from json.
-func (s *ChangeMyPasswordBadRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordBadRequest to nil")
-	}
-	var unwrapped ErrorDetails
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = ChangeMyPasswordBadRequest(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ChangeMyPasswordBadRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ChangeMyPasswordErrorResponse as json.
-func (s ChangeMyPasswordErrorResponse) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s ChangeMyPasswordErrorResponse) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case AuthCsrfInvalidChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.csrf_invalid")
-		{
-			s := s.AuthCsrfInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthUnauthorizedChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("auth.unauthorized")
-		{
-			s := s.AuthUnauthorized
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EvtInvalidChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("evt.invalid")
-		{
-			s := s.EvtInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case InternalChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("internal")
-		{
-			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case NotImplementedChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("not_implemented")
-		{
-			s := s.NotImplemented
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjNotFoundChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("proj.not_found")
-		{
-			s := s.ProjNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjOriginNotAllowedChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNoDefaultChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.no_default")
-		{
-			s := s.RelNoDefault
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotDeployedChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.not_deployed")
-		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ReqInvalidChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("req.invalid")
-		{
-			s := s.ReqInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case SessProjectMismatchChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("sess.project_mismatch")
-		{
-			s := s.SessProjectMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UnavailableChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("unavailable")
-		{
-			s := s.Unavailable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserConflictChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.conflict")
-		{
-			s := s.UserConflict
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserNotFoundChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.not_found")
-		{
-			s := s.UserNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordEmptyChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.password_empty")
-		{
-			s := s.UserPasswordEmpty
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordHashingBusyChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.password_hashing_busy")
-		{
-			s := s.UserPasswordHashingBusy
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordInvalidChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.password_invalid")
-		{
-			s := s.UserPasswordInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordPolicyViolationChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.password_policy_violation")
-		{
-			s := s.UserPasswordPolicyViolation
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordTooLongChangeMyPasswordErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.password_too_long")
-		{
-			s := s.UserPasswordTooLong
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes ChangeMyPasswordErrorResponse from json.
-func (s *ChangeMyPasswordErrorResponse) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordErrorResponse to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "auth.csrf_invalid":
-					s.Type = AuthCsrfInvalidChangeMyPasswordErrorResponse
-					found = true
-				case "auth.unauthorized":
-					s.Type = AuthUnauthorizedChangeMyPasswordErrorResponse
-					found = true
-				case "evt.invalid":
-					s.Type = EvtInvalidChangeMyPasswordErrorResponse
-					found = true
-				case "internal":
-					s.Type = InternalChangeMyPasswordErrorResponse
-					found = true
-				case "not_implemented":
-					s.Type = NotImplementedChangeMyPasswordErrorResponse
-					found = true
-				case "proj.not_found":
-					s.Type = ProjNotFoundChangeMyPasswordErrorResponse
-					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedChangeMyPasswordErrorResponse
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveChangeMyPasswordErrorResponse
-					found = true
-				case "rel.no_default":
-					s.Type = RelNoDefaultChangeMyPasswordErrorResponse
-					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedChangeMyPasswordErrorResponse
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundChangeMyPasswordErrorResponse
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedChangeMyPasswordErrorResponse
-					found = true
-				case "req.invalid":
-					s.Type = ReqInvalidChangeMyPasswordErrorResponse
-					found = true
-				case "sess.project_mismatch":
-					s.Type = SessProjectMismatchChangeMyPasswordErrorResponse
-					found = true
-				case "unavailable":
-					s.Type = UnavailableChangeMyPasswordErrorResponse
-					found = true
-				case "user.conflict":
-					s.Type = UserConflictChangeMyPasswordErrorResponse
-					found = true
-				case "user.not_found":
-					s.Type = UserNotFoundChangeMyPasswordErrorResponse
-					found = true
-				case "user.password_empty":
-					s.Type = UserPasswordEmptyChangeMyPasswordErrorResponse
-					found = true
-				case "user.password_hashing_busy":
-					s.Type = UserPasswordHashingBusyChangeMyPasswordErrorResponse
-					found = true
-				case "user.password_invalid":
-					s.Type = UserPasswordInvalidChangeMyPasswordErrorResponse
-					found = true
-				case "user.password_policy_violation":
-					s.Type = UserPasswordPolicyViolationChangeMyPasswordErrorResponse
-					found = true
-				case "user.password_too_long":
-					s.Type = UserPasswordTooLongChangeMyPasswordErrorResponse
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case AuthCsrfInvalidChangeMyPasswordErrorResponse:
-		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
-			return err
-		}
-	case AuthUnauthorizedChangeMyPasswordErrorResponse:
-		if err := s.AuthUnauthorized.Decode(d); err != nil {
-			return err
-		}
-	case EvtInvalidChangeMyPasswordErrorResponse:
-		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case InternalChangeMyPasswordErrorResponse:
-		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case NotImplementedChangeMyPasswordErrorResponse:
-		if err := s.NotImplemented.Decode(d); err != nil {
-			return err
-		}
-	case ProjNotFoundChangeMyPasswordErrorResponse:
-		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case ProjOriginNotAllowedChangeMyPasswordErrorResponse:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveChangeMyPasswordErrorResponse:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
-			return err
-		}
-	case RelNoDefaultChangeMyPasswordErrorResponse:
-		if err := s.RelNoDefault.Decode(d); err != nil {
-			return err
-		}
-	case RelNotDeployedChangeMyPasswordErrorResponse:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundChangeMyPasswordErrorResponse:
-		if err := s.RelNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedChangeMyPasswordErrorResponse:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	case ReqInvalidChangeMyPasswordErrorResponse:
-		if err := s.ReqInvalid.Decode(d); err != nil {
-			return err
-		}
-	case SessProjectMismatchChangeMyPasswordErrorResponse:
-		if err := s.SessProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case UnavailableChangeMyPasswordErrorResponse:
-		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case UserConflictChangeMyPasswordErrorResponse:
-		if err := s.UserConflict.Decode(d); err != nil {
-			return err
-		}
-	case UserNotFoundChangeMyPasswordErrorResponse:
-		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordEmptyChangeMyPasswordErrorResponse:
-		if err := s.UserPasswordEmpty.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordHashingBusyChangeMyPasswordErrorResponse:
-		if err := s.UserPasswordHashingBusy.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordInvalidChangeMyPasswordErrorResponse:
-		if err := s.UserPasswordInvalid.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordPolicyViolationChangeMyPasswordErrorResponse:
-		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordTooLongChangeMyPasswordErrorResponse:
-		if err := s.UserPasswordTooLong.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ChangeMyPasswordErrorResponse) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordErrorResponse) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ChangeMyPasswordForbidden as json.
-func (s *ChangeMyPasswordForbidden) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorDetails)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes ChangeMyPasswordForbidden from json.
-func (s *ChangeMyPasswordForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordForbidden to nil")
-	}
-	var unwrapped ErrorDetails
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = ChangeMyPasswordForbidden(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ChangeMyPasswordForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ChangeMyPasswordInternalServerError as json.
-func (s *ChangeMyPasswordInternalServerError) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorDetails)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes ChangeMyPasswordInternalServerError from json.
-func (s *ChangeMyPasswordInternalServerError) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordInternalServerError to nil")
-	}
-	var unwrapped ErrorDetails
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = ChangeMyPasswordInternalServerError(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ChangeMyPasswordInternalServerError) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordInternalServerError) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *ChangeMyPasswordRequest) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ChangeMyPasswordRequest) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("current_password")
-		e.Str(s.CurrentPassword)
-	}
-	{
-		e.FieldStart("new_password")
-		e.Str(s.NewPassword)
-	}
-}
-
-var jsonFieldsNameOfChangeMyPasswordRequest = [2]string{
-	0: "current_password",
-	1: "new_password",
-}
-
-// Decode decodes ChangeMyPasswordRequest from json.
-func (s *ChangeMyPasswordRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordRequest to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "current_password":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.CurrentPassword = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"current_password\"")
-			}
-		case "new_password":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.NewPassword = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"new_password\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ChangeMyPasswordRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfChangeMyPasswordRequest) {
-					name = jsonFieldsNameOfChangeMyPasswordRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ChangeMyPasswordRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ChangeMyPasswordUnauthorized as json.
-func (s *ChangeMyPasswordUnauthorized) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorDetails)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes ChangeMyPasswordUnauthorized from json.
-func (s *ChangeMyPasswordUnauthorized) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeMyPasswordUnauthorized to nil")
-	}
-	var unwrapped ErrorDetails
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = ChangeMyPasswordUnauthorized(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ChangeMyPasswordUnauthorized) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeMyPasswordUnauthorized) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *ClaimChallengeInvalid) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -44998,6 +44159,517 @@ func (s *DeleteGrantUnauthorized) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *DeleteGrantUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkConflict as json.
+func (s *DeleteMyIdentityLinkConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes DeleteMyIdentityLinkConflict from json.
+func (s *DeleteMyIdentityLinkConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkConflict to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = DeleteMyIdentityLinkConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeleteMyIdentityLinkConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkErrorResponse as json.
+func (s DeleteMyIdentityLinkErrorResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s DeleteMyIdentityLinkErrorResponse) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthCsrfInvalidDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthUnauthorizedDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.unauthorized")
+		{
+			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EvtInvalidDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case NotImplementedDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("not_implemented")
+		{
+			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SessProjectMismatchDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.project_mismatch")
+		{
+			s := s.SessProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UnavailableDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("unavailable")
+		{
+			s := s.Unavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserIdentityLinkNotFoundDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.identity_link_not_found")
+		{
+			s := s.UserIdentityLinkNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserLastSignInMethodDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.last_sign_in_method")
+		{
+			s := s.UserLastSignInMethod
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserNotFoundDeleteMyIdentityLinkErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.not_found")
+		{
+			s := s.UserNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes DeleteMyIdentityLinkErrorResponse from json.
+func (s *DeleteMyIdentityLinkErrorResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkErrorResponse to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "auth.unauthorized":
+					s.Type = AuthUnauthorizedDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "internal":
+					s.Type = InternalDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "not_implemented":
+					s.Type = NotImplementedDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "sess.project_mismatch":
+					s.Type = SessProjectMismatchDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "unavailable":
+					s.Type = UnavailableDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "user.identity_link_not_found":
+					s.Type = UserIdentityLinkNotFoundDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "user.last_sign_in_method":
+					s.Type = UserLastSignInMethodDeleteMyIdentityLinkErrorResponse
+					found = true
+				case "user.not_found":
+					s.Type = UserNotFoundDeleteMyIdentityLinkErrorResponse
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthCsrfInvalidDeleteMyIdentityLinkErrorResponse:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthUnauthorizedDeleteMyIdentityLinkErrorResponse:
+		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidDeleteMyIdentityLinkErrorResponse:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InternalDeleteMyIdentityLinkErrorResponse:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case NotImplementedDeleteMyIdentityLinkErrorResponse:
+		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidDeleteMyIdentityLinkErrorResponse:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessProjectMismatchDeleteMyIdentityLinkErrorResponse:
+		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UnavailableDeleteMyIdentityLinkErrorResponse:
+		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	case UserIdentityLinkNotFoundDeleteMyIdentityLinkErrorResponse:
+		if err := s.UserIdentityLinkNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserLastSignInMethodDeleteMyIdentityLinkErrorResponse:
+		if err := s.UserLastSignInMethod.Decode(d); err != nil {
+			return err
+		}
+	case UserNotFoundDeleteMyIdentityLinkErrorResponse:
+		if err := s.UserNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DeleteMyIdentityLinkErrorResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkForbidden as json.
+func (s *DeleteMyIdentityLinkForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes DeleteMyIdentityLinkForbidden from json.
+func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = DeleteMyIdentityLinkForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeleteMyIdentityLinkForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkInternalServerError as json.
+func (s *DeleteMyIdentityLinkInternalServerError) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes DeleteMyIdentityLinkInternalServerError from json.
+func (s *DeleteMyIdentityLinkInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkInternalServerError to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = DeleteMyIdentityLinkInternalServerError(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeleteMyIdentityLinkInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkNotFound as json.
+func (s *DeleteMyIdentityLinkNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes DeleteMyIdentityLinkNotFound from json.
+func (s *DeleteMyIdentityLinkNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkNotFound to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = DeleteMyIdentityLinkNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeleteMyIdentityLinkNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeleteMyIdentityLinkUnauthorized as json.
+func (s *DeleteMyIdentityLinkUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes DeleteMyIdentityLinkUnauthorized from json.
+func (s *DeleteMyIdentityLinkUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeleteMyIdentityLinkUnauthorized to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = DeleteMyIdentityLinkUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeleteMyIdentityLinkUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeleteMyIdentityLinkUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -184310,17 +183982,17 @@ func (s *UnavailableDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes UnlinkMyIdentityConflict as json.
-func (s *UnlinkMyIdentityConflict) Encode(e *jx.Encoder) {
+// Encode encodes UpdateMyPasswordBadRequest as json.
+func (s *UpdateMyPasswordBadRequest) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
 
 	unwrapped.Encode(e)
 }
 
-// Decode decodes UnlinkMyIdentityConflict from json.
-func (s *UnlinkMyIdentityConflict) Decode(d *jx.Decoder) error {
+// Decode decodes UpdateMyPasswordBadRequest from json.
+func (s *UpdateMyPasswordBadRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityConflict to nil")
+		return errors.New("invalid: unable to decode UpdateMyPasswordBadRequest to nil")
 	}
 	var unwrapped ErrorDetails
 	if err := func() error {
@@ -184331,33 +184003,33 @@ func (s *UnlinkMyIdentityConflict) Decode(d *jx.Decoder) error {
 	}(); err != nil {
 		return errors.Wrap(err, "alias")
 	}
-	*s = UnlinkMyIdentityConflict(unwrapped)
+	*s = UpdateMyPasswordBadRequest(unwrapped)
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *UnlinkMyIdentityConflict) MarshalJSON() ([]byte, error) {
+func (s *UpdateMyPasswordBadRequest) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityConflict) UnmarshalJSON(data []byte) error {
+func (s *UpdateMyPasswordBadRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes UnlinkMyIdentityErrorResponse as json.
-func (s UnlinkMyIdentityErrorResponse) Encode(e *jx.Encoder) {
+// Encode encodes UpdateMyPasswordErrorResponse as json.
+func (s UpdateMyPasswordErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
+func (s UpdateMyPasswordErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthCsrfInvalidUnlinkMyIdentityErrorResponse:
+	case AuthCsrfInvalidUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.csrf_invalid")
 		{
@@ -184373,7 +184045,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthUnauthorizedUnlinkMyIdentityErrorResponse:
+	case AuthUnauthorizedUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
 		{
@@ -184389,7 +184061,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EvtInvalidUnlinkMyIdentityErrorResponse:
+	case EvtInvalidUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
@@ -184405,7 +184077,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InternalUnlinkMyIdentityErrorResponse:
+	case InternalUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
@@ -184421,7 +184093,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case NotImplementedUnlinkMyIdentityErrorResponse:
+	case NotImplementedUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
 		{
@@ -184437,7 +184109,119 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ReqInvalidUnlinkMyIdentityErrorResponse:
+	case ProjNotFoundUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNoDefaultUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
@@ -184453,7 +184237,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SessProjectMismatchUnlinkMyIdentityErrorResponse:
+	case SessProjectMismatchUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("sess.project_mismatch")
 		{
@@ -184469,7 +184253,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UnavailableUnlinkMyIdentityErrorResponse:
+	case UnavailableUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
 		{
@@ -184485,11 +184269,11 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserIdentityLinkNotFoundUnlinkMyIdentityErrorResponse:
+	case UserConflictUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
-		e.Str("user.identity_link_not_found")
+		e.Str("user.conflict")
 		{
-			s := s.UserIdentityLinkNotFound
+			s := s.UserConflict
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -184501,23 +184285,7 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserLastSignInMethodUnlinkMyIdentityErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.last_sign_in_method")
-		{
-			s := s.UserLastSignInMethod
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserNotFoundUnlinkMyIdentityErrorResponse:
+	case UserNotFoundUpdateMyPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("user.not_found")
 		{
@@ -184533,13 +184301,93 @@ func (s UnlinkMyIdentityErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPasswordEmptyUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.password_empty")
+		{
+			s := s.UserPasswordEmpty
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordHashingBusyUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.password_hashing_busy")
+		{
+			s := s.UserPasswordHashingBusy
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordInvalidUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.password_invalid")
+		{
+			s := s.UserPasswordInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordPolicyViolationUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.password_policy_violation")
+		{
+			s := s.UserPasswordPolicyViolation
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordTooLongUpdateMyPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.password_too_long")
+		{
+			s := s.UserPasswordTooLong
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
-// Decode decodes UnlinkMyIdentityErrorResponse from json.
-func (s *UnlinkMyIdentityErrorResponse) Decode(d *jx.Decoder) error {
+// Decode decodes UpdateMyPasswordErrorResponse from json.
+func (s *UpdateMyPasswordErrorResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityErrorResponse to nil")
+		return errors.New("invalid: unable to decode UpdateMyPasswordErrorResponse to nil")
 	}
 	// Sum type discriminator.
 	if typ := d.Next(); typ != jx.Object {
@@ -184560,37 +184408,70 @@ func (s *UnlinkMyIdentityErrorResponse) Decode(d *jx.Decoder) error {
 				}
 				switch typ {
 				case "auth.csrf_invalid":
-					s.Type = AuthCsrfInvalidUnlinkMyIdentityErrorResponse
+					s.Type = AuthCsrfInvalidUpdateMyPasswordErrorResponse
 					found = true
 				case "auth.unauthorized":
-					s.Type = AuthUnauthorizedUnlinkMyIdentityErrorResponse
+					s.Type = AuthUnauthorizedUpdateMyPasswordErrorResponse
 					found = true
 				case "evt.invalid":
-					s.Type = EvtInvalidUnlinkMyIdentityErrorResponse
+					s.Type = EvtInvalidUpdateMyPasswordErrorResponse
 					found = true
 				case "internal":
-					s.Type = InternalUnlinkMyIdentityErrorResponse
+					s.Type = InternalUpdateMyPasswordErrorResponse
 					found = true
 				case "not_implemented":
-					s.Type = NotImplementedUnlinkMyIdentityErrorResponse
+					s.Type = NotImplementedUpdateMyPasswordErrorResponse
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundUpdateMyPasswordErrorResponse
+					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedUpdateMyPasswordErrorResponse
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveUpdateMyPasswordErrorResponse
+					found = true
+				case "rel.no_default":
+					s.Type = RelNoDefaultUpdateMyPasswordErrorResponse
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedUpdateMyPasswordErrorResponse
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundUpdateMyPasswordErrorResponse
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedUpdateMyPasswordErrorResponse
 					found = true
 				case "req.invalid":
-					s.Type = ReqInvalidUnlinkMyIdentityErrorResponse
+					s.Type = ReqInvalidUpdateMyPasswordErrorResponse
 					found = true
 				case "sess.project_mismatch":
-					s.Type = SessProjectMismatchUnlinkMyIdentityErrorResponse
+					s.Type = SessProjectMismatchUpdateMyPasswordErrorResponse
 					found = true
 				case "unavailable":
-					s.Type = UnavailableUnlinkMyIdentityErrorResponse
+					s.Type = UnavailableUpdateMyPasswordErrorResponse
 					found = true
-				case "user.identity_link_not_found":
-					s.Type = UserIdentityLinkNotFoundUnlinkMyIdentityErrorResponse
-					found = true
-				case "user.last_sign_in_method":
-					s.Type = UserLastSignInMethodUnlinkMyIdentityErrorResponse
+				case "user.conflict":
+					s.Type = UserConflictUpdateMyPasswordErrorResponse
 					found = true
 				case "user.not_found":
-					s.Type = UserNotFoundUnlinkMyIdentityErrorResponse
+					s.Type = UserNotFoundUpdateMyPasswordErrorResponse
+					found = true
+				case "user.password_empty":
+					s.Type = UserPasswordEmptyUpdateMyPasswordErrorResponse
+					found = true
+				case "user.password_hashing_busy":
+					s.Type = UserPasswordHashingBusyUpdateMyPasswordErrorResponse
+					found = true
+				case "user.password_invalid":
+					s.Type = UserPasswordInvalidUpdateMyPasswordErrorResponse
+					found = true
+				case "user.password_policy_violation":
+					s.Type = UserPasswordPolicyViolationUpdateMyPasswordErrorResponse
+					found = true
+				case "user.password_too_long":
+					s.Type = UserPasswordTooLongUpdateMyPasswordErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -184606,48 +184487,92 @@ func (s *UnlinkMyIdentityErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthCsrfInvalidUnlinkMyIdentityErrorResponse:
+	case AuthCsrfInvalidUpdateMyPasswordErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
 		}
-	case AuthUnauthorizedUnlinkMyIdentityErrorResponse:
+	case AuthUnauthorizedUpdateMyPasswordErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
-	case EvtInvalidUnlinkMyIdentityErrorResponse:
+	case EvtInvalidUpdateMyPasswordErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
-	case InternalUnlinkMyIdentityErrorResponse:
+	case InternalUpdateMyPasswordErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
-	case NotImplementedUnlinkMyIdentityErrorResponse:
+	case NotImplementedUpdateMyPasswordErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
 			return err
 		}
-	case ReqInvalidUnlinkMyIdentityErrorResponse:
+	case ProjNotFoundUpdateMyPasswordErrorResponse:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedUpdateMyPasswordErrorResponse:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveUpdateMyPasswordErrorResponse:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
+			return err
+		}
+	case RelNoDefaultUpdateMyPasswordErrorResponse:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedUpdateMyPasswordErrorResponse:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundUpdateMyPasswordErrorResponse:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedUpdateMyPasswordErrorResponse:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidUpdateMyPasswordErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
 			return err
 		}
-	case SessProjectMismatchUnlinkMyIdentityErrorResponse:
+	case SessProjectMismatchUpdateMyPasswordErrorResponse:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
 			return err
 		}
-	case UnavailableUnlinkMyIdentityErrorResponse:
+	case UnavailableUpdateMyPasswordErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
 			return err
 		}
-	case UserIdentityLinkNotFoundUnlinkMyIdentityErrorResponse:
-		if err := s.UserIdentityLinkNotFound.Decode(d); err != nil {
+	case UserConflictUpdateMyPasswordErrorResponse:
+		if err := s.UserConflict.Decode(d); err != nil {
 			return err
 		}
-	case UserLastSignInMethodUnlinkMyIdentityErrorResponse:
-		if err := s.UserLastSignInMethod.Decode(d); err != nil {
-			return err
-		}
-	case UserNotFoundUnlinkMyIdentityErrorResponse:
+	case UserNotFoundUpdateMyPasswordErrorResponse:
 		if err := s.UserNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordEmptyUpdateMyPasswordErrorResponse:
+		if err := s.UserPasswordEmpty.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordHashingBusyUpdateMyPasswordErrorResponse:
+		if err := s.UserPasswordHashingBusy.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordInvalidUpdateMyPasswordErrorResponse:
+		if err := s.UserPasswordInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordPolicyViolationUpdateMyPasswordErrorResponse:
+		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordTooLongUpdateMyPasswordErrorResponse:
+		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -184657,29 +184582,29 @@ func (s *UnlinkMyIdentityErrorResponse) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s UnlinkMyIdentityErrorResponse) MarshalJSON() ([]byte, error) {
+func (s UpdateMyPasswordErrorResponse) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityErrorResponse) UnmarshalJSON(data []byte) error {
+func (s *UpdateMyPasswordErrorResponse) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes UnlinkMyIdentityForbidden as json.
-func (s *UnlinkMyIdentityForbidden) Encode(e *jx.Encoder) {
+// Encode encodes UpdateMyPasswordForbidden as json.
+func (s *UpdateMyPasswordForbidden) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
 
 	unwrapped.Encode(e)
 }
 
-// Decode decodes UnlinkMyIdentityForbidden from json.
-func (s *UnlinkMyIdentityForbidden) Decode(d *jx.Decoder) error {
+// Decode decodes UpdateMyPasswordForbidden from json.
+func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityForbidden to nil")
+		return errors.New("invalid: unable to decode UpdateMyPasswordForbidden to nil")
 	}
 	var unwrapped ErrorDetails
 	if err := func() error {
@@ -184690,34 +184615,34 @@ func (s *UnlinkMyIdentityForbidden) Decode(d *jx.Decoder) error {
 	}(); err != nil {
 		return errors.Wrap(err, "alias")
 	}
-	*s = UnlinkMyIdentityForbidden(unwrapped)
+	*s = UpdateMyPasswordForbidden(unwrapped)
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *UnlinkMyIdentityForbidden) MarshalJSON() ([]byte, error) {
+func (s *UpdateMyPasswordForbidden) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityForbidden) UnmarshalJSON(data []byte) error {
+func (s *UpdateMyPasswordForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes UnlinkMyIdentityInternalServerError as json.
-func (s *UnlinkMyIdentityInternalServerError) Encode(e *jx.Encoder) {
+// Encode encodes UpdateMyPasswordInternalServerError as json.
+func (s *UpdateMyPasswordInternalServerError) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
 
 	unwrapped.Encode(e)
 }
 
-// Decode decodes UnlinkMyIdentityInternalServerError from json.
-func (s *UnlinkMyIdentityInternalServerError) Decode(d *jx.Decoder) error {
+// Decode decodes UpdateMyPasswordInternalServerError from json.
+func (s *UpdateMyPasswordInternalServerError) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityInternalServerError to nil")
+		return errors.New("invalid: unable to decode UpdateMyPasswordInternalServerError to nil")
 	}
 	var unwrapped ErrorDetails
 	if err := func() error {
@@ -184728,34 +184653,147 @@ func (s *UnlinkMyIdentityInternalServerError) Decode(d *jx.Decoder) error {
 	}(); err != nil {
 		return errors.Wrap(err, "alias")
 	}
-	*s = UnlinkMyIdentityInternalServerError(unwrapped)
+	*s = UpdateMyPasswordInternalServerError(unwrapped)
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *UnlinkMyIdentityInternalServerError) MarshalJSON() ([]byte, error) {
+func (s *UpdateMyPasswordInternalServerError) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityInternalServerError) UnmarshalJSON(data []byte) error {
+func (s *UpdateMyPasswordInternalServerError) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes UnlinkMyIdentityNotFound as json.
-func (s *UnlinkMyIdentityNotFound) Encode(e *jx.Encoder) {
+// Encode implements json.Marshaler.
+func (s *UpdateMyPasswordRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UpdateMyPasswordRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("current_password")
+		e.Str(s.CurrentPassword)
+	}
+	{
+		e.FieldStart("new_password")
+		e.Str(s.NewPassword)
+	}
+}
+
+var jsonFieldsNameOfUpdateMyPasswordRequest = [2]string{
+	0: "current_password",
+	1: "new_password",
+}
+
+// Decode decodes UpdateMyPasswordRequest from json.
+func (s *UpdateMyPasswordRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateMyPasswordRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "current_password":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.CurrentPassword = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"current_password\"")
+			}
+		case "new_password":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.NewPassword = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"new_password\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UpdateMyPasswordRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUpdateMyPasswordRequest) {
+					name = jsonFieldsNameOfUpdateMyPasswordRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UpdateMyPasswordRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateMyPasswordRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateMyPasswordUnauthorized as json.
+func (s *UpdateMyPasswordUnauthorized) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
 
 	unwrapped.Encode(e)
 }
 
-// Decode decodes UnlinkMyIdentityNotFound from json.
-func (s *UnlinkMyIdentityNotFound) Decode(d *jx.Decoder) error {
+// Decode decodes UpdateMyPasswordUnauthorized from json.
+func (s *UpdateMyPasswordUnauthorized) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityNotFound to nil")
+		return errors.New("invalid: unable to decode UpdateMyPasswordUnauthorized to nil")
 	}
 	var unwrapped ErrorDetails
 	if err := func() error {
@@ -184766,57 +184804,19 @@ func (s *UnlinkMyIdentityNotFound) Decode(d *jx.Decoder) error {
 	}(); err != nil {
 		return errors.Wrap(err, "alias")
 	}
-	*s = UnlinkMyIdentityNotFound(unwrapped)
+	*s = UpdateMyPasswordUnauthorized(unwrapped)
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *UnlinkMyIdentityNotFound) MarshalJSON() ([]byte, error) {
+func (s *UpdateMyPasswordUnauthorized) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UnlinkMyIdentityUnauthorized as json.
-func (s *UnlinkMyIdentityUnauthorized) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorDetails)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes UnlinkMyIdentityUnauthorized from json.
-func (s *UnlinkMyIdentityUnauthorized) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UnlinkMyIdentityUnauthorized to nil")
-	}
-	var unwrapped ErrorDetails
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = UnlinkMyIdentityUnauthorized(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *UnlinkMyIdentityUnauthorized) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UnlinkMyIdentityUnauthorized) UnmarshalJSON(data []byte) error {
+func (s *UpdateMyPasswordUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

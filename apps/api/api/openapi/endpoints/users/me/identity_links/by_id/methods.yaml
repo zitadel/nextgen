@@ -1,5 +1,5 @@
 delete:
-  operationId: unlinkMyIdentity
+  operationId: deleteMyIdentityLink
   x-zitadel-self: true
   x-zitadel-destructive: true
   summary: Unlink a provider account from me
@@ -66,4 +66,4 @@ delete:
           schema:
             $ref: ../../../../../components/error-details.yaml
     default:
-      $ref: unlinkMyIdentity-error-response.yaml
+      $ref: deleteMyIdentityLink-error-response.yaml

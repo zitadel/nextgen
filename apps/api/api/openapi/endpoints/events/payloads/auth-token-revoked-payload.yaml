@@ -18,7 +18,7 @@ properties:
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
       personal access tokens. `identity_unlinked`: the person unlinked a
-      provider account (`unlinkMyIdentity`), which ended their personal access
+      provider account (`deleteMyIdentityLink`), which ended their personal access
       tokens. `apps_disconnected`: the person disconnected every app
       (`revokeMyConsents`). `admin_revoked`: an administrator
       disconnected every app of the person (`revokeUserConsents`).

@@ -1822,7 +1822,7 @@
     },
     "/users/me/identity_links/{link_id}": {
       "delete": {
-        "operationId": "unlinkMyIdentity",
+        "operationId": "deleteMyIdentityLink",
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "summary": "Unlink a provider account from me",
@@ -1898,7 +1898,7 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/unlinkMyIdentity-error-response"
+            "$ref": "#/components/responses/deleteMyIdentityLink-error-response"
           }
         }
       }
@@ -2051,7 +2051,7 @@
         }
       },
       "put": {
-        "operationId": "changeMyPassword",
+        "operationId": "updateMyPassword",
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
@@ -2086,7 +2086,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/change-my-password-request"
+                "$ref": "#/components/schemas/update-my-password-request"
               }
             }
           }
@@ -2151,7 +2151,7 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/changeMyPassword-error-response"
+            "$ref": "#/components/responses/updateMyPassword-error-response"
           }
         }
       }
@@ -2165,7 +2165,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword` or `changeMyPassword`), when its owner unlinks a\nprovider account (`unlinkMyIdentity`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword` or `changeMyPassword`), when its owner unlinks a\nprovider account (`deleteMyIdentityLink`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -16100,7 +16100,7 @@
           }
         ]
       },
-      "change-my-password-request": {
+      "update-my-password-request": {
         "type": "object",
         "description": "The request body for changing the signed-in user's own password.",
         "required": [
@@ -26894,7 +26894,7 @@
               "admin_revoked",
               "client_revoked"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `identity_unlinked`: the person unlinked a\nprovider account (`unlinkMyIdentity`), which ended their personal access\ntokens. `apps_disconnected`: the person disconnected every app\n(`revokeMyConsents`). `admin_revoked`: an administrator\ndisconnected every app of the person (`revokeUserConsents`).\n`client_revoked`: the client revoked its refresh token at the\nrevocation endpoint (RFC 7009), which ended its grant. Absent for a\ntoken that ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `identity_unlinked`: the person unlinked a\nprovider account (`deleteMyIdentityLink`), which ended their personal access\ntokens. `apps_disconnected`: the person disconnected every app\n(`revokeMyConsents`). `admin_revoked`: an administrator\ndisconnected every app of the person (`revokeUserConsents`).\n`client_revoked`: the client revoked its refresh token at the\nrevocation endpoint (RFC 7009), which ended its grant. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -33094,7 +33094,7 @@
           }
         }
       },
-      "unlinkMyIdentity-error-response": {
+      "deleteMyIdentityLink-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -33337,7 +33337,7 @@
           }
         }
       },
-      "changeMyPassword-error-response": {
+      "updateMyPassword-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -43425,7 +43425,9 @@
         "required": true,
         "description": "The ID of an identity link: the `id` that `listMyIdentityLinks`\n(`GET /users/me/identity_links`) returns.\n",
         "schema": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^idplink_[a-zA-Z0-9_-]+$",
+          "x-zitadel-pattern-message": "must be an identity link ID: idplink_ followed by letters, digits, _ or -"
         },
         "example": "idplink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },

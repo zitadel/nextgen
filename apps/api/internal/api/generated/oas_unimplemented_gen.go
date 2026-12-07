@@ -108,33 +108,6 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
-// ChangeMyPassword implements changeMyPassword operation.
-//
-// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-// answers `user.password_invalid` without changing anything.
-//
-// The new password goes through the same password policy as every other way of setting one, and
-// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-// A refusal answers `user.password_policy_violation`.
-//
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. The user's other sessions stay open.
-//
-// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-// through an administrator or a reset. A wrong current password is not counted against any limit, as
-// at sign-in, so the session cookie is the only thing that guards it.
-//
-// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-// `GET /sessions/me/csrf` returns.
-//
-// The policy is the one in the release that serves the caller's `Origin`.
-//
-// PUT /users/me/password
-func (UnimplementedHandler) ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (r ChangeMyPasswordRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CompleteProjectClaim implements completeProjectClaim operation.
 //
 // Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -437,7 +410,7 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
 // (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
-// (`unlinkMyIdentity`), while its owner is not active, and when its owner is deleted.
+// (`deleteMyIdentityLink`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -702,6 +675,29 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 //
 // DELETE /grants/{grant_id}
 func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantParams) (r DeleteGrantRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyIdentityLink implements deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. The
+// user's schema is read just before the removal, not under its lock. A link that does not exist, or
+// belongs to another user, answers `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me/identity_links/{link_id}
+func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2512,26 +2508,30 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 	return r, ht.ErrNotImplemented
 }
 
-// UnlinkMyIdentity implements unlinkMyIdentity operation.
+// UpdateMyPassword implements updateMyPassword operation.
 //
-// Removes one provider account from the signed-in user, so signing in through it no longer reaches
-// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+// answers `user.password_invalid` without changing anything.
 //
-// The last way to sign in cannot be removed: when the account is the only one the user has, with no
-// password the project lets them use, no passkey and no other linked account, the request answers
-// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
-// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. The
-// user's schema is read just before the removal, not under its lock. A link that does not exist, or
-// belongs to another user, answers `404` `user.identity_link_not_found`.
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `idp.identity_link.deleted`. Their other sessions stay open.
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. The user's other sessions stay open.
 //
-// With `project_id`, the link is removed only when the session belongs to that project. The request
-// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+// through an administrator or a reset. A wrong current password is not counted against any limit, as
+// at sign-in, so the session cookie is the only thing that guards it.
 //
-// DELETE /users/me/identity_links/{link_id}
-func (UnimplementedHandler) UnlinkMyIdentity(ctx context.Context, params UnlinkMyIdentityParams) (r UnlinkMyIdentityRes, _ error) {
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (UnimplementedHandler) UpdateMyPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (r UpdateMyPasswordRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

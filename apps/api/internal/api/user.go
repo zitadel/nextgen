@@ -459,9 +459,9 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 	return &api.SetUserPasswordNoContent{}, nil
 }
 
-// ChangeMyPassword changes the password of the cookie's session, which the
+// UpdateMyPassword changes the password of the cookie's session, which the
 // request proves with the one they have now.
-func (h *Handler) ChangeMyPassword(ctx context.Context, req *api.ChangeMyPasswordRequest, params api.ChangeMyPasswordParams) (api.ChangeMyPasswordRes, error) {
+func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
@@ -482,7 +482,7 @@ func (h *Handler) ChangeMyPassword(ctx context.Context, req *api.ChangeMyPasswor
 	if err != nil {
 		return nil, err
 	}
-	return &api.ChangeMyPasswordNoContent{}, nil
+	return &api.UpdateMyPasswordNoContent{}, nil
 }
 
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
@@ -522,9 +522,9 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	}, nil
 }
 
-// UnlinkMyIdentity removes a provider account from the signed-in user, unless
+// DeleteMyIdentityLink removes a provider account from the signed-in user, unless
 // it is the only way they can sign in.
-func (h *Handler) UnlinkMyIdentity(ctx context.Context, params api.UnlinkMyIdentityParams) (api.UnlinkMyIdentityRes, error) {
+func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyIdentityLinkParams) (api.DeleteMyIdentityLinkRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
@@ -536,7 +536,7 @@ func (h *Handler) UnlinkMyIdentity(ctx context.Context, params api.UnlinkMyIdent
 	if err != nil {
 		return nil, err
 	}
-	return &api.UnlinkMyIdentityNoContent{}, nil
+	return &api.DeleteMyIdentityLinkNoContent{}, nil
 }
 
 func userPasswordState(setAt *time.Time) api.UserPasswordState {
@@ -689,7 +689,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
-		// A wrong current password on changeMyPassword: 400 rather than 401,
+		// A wrong current password on updateMyPassword: 400 rather than 401,
 		// which a client reads as an ended session.
 		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
