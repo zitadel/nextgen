@@ -356,7 +356,7 @@ const NO_PROGRESS = (): void => {
  */
 export type DockerEngine = Pick<
   typeof DockerLauncher,
-  "available" | "followLogs" | "inspect" | "readLogs" | "remove"
+  "available" | "followLogs" | "inspect" | "readLogs" | "remove" | "running"
 >;
 
 /**
@@ -758,17 +758,52 @@ export class LocalRuntime extends ZitadelRuntime {
    * There is no fallback to a default port, for the same reason.
    *
    * The record is looked up from `cwd` upwards because `start` may have run in a
-   * parent of the app directory.
+   * parent of the app directory. With no record there, a server another folder
+   * started is named in the error, never used: the reader picks it with
+   * `--server`, or starts one here.
    *
    * @param cwd - The directory the run addresses.
    * @param fetcher - What asks whether the server answers (`fetch` by default).
+   * @param machine - What lists the servers other folders started (`ps` and Docker by default).
    * @returns The address of the server running there.
    * @throws {LocalServerError} `not-running` when no server was started there, or `not-responding` when the recorded one is not running.
    */
-  static async resolveUrl(cwd: string, fetcher: typeof fetch = fetch): Promise<string> {
+  static async resolveUrl(
+    cwd: string,
+    fetcher: typeof fetch = fetch,
+    machine: Pick<LocalDirectory, "docker" | "servers"> = {
+      docker: DockerLauncher,
+      servers: new PsLocalServers(),
+    },
+  ): Promise<string> {
     const nearest = await readNearestRuntimeMetadata(cwd);
     if (!nearest) {
-      throw localServerNotRunning();
+      const [discovery, containers] = await Promise.all([
+        machine.servers.current(),
+        machine.docker.running(),
+      ]);
+      const dataDirs = [
+        ...discovery.processes.flatMap((found) => {
+          return found.data_dir === undefined ? [] : [found.data_dir];
+        }),
+        ...containers,
+      ];
+      // A data folder sits at `<folder>/.zitadel/local/nextgen-data`, and the
+      // folder's own record says where its server answers.
+      const records = await Promise.all(
+        dataDirs.map(async (dataDir) => {
+          const directory = resolve(dataDir, "..", "..", "..");
+          const record = await peekRuntimeMetadata(directory);
+          return record && { directory, server_url: record.server_url };
+        }),
+      );
+      throw localServerNotRunning(
+        undefined,
+        undefined,
+        records.find((record) => {
+          return record !== undefined;
+        }),
+      );
     }
     // A record counts only for a server that runs, by identity and not by pid alone (see the
     // launchers), and answers.
@@ -925,7 +960,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @throws {LocalServerError} `not-running` when no folder from here up started a server, or `not-responding` when the recorded one is not running.
    */
   runningUrl(): Promise<string> {
-    return LocalRuntime.resolveUrl(this.cwd, this.directory.fetcher);
+    return LocalRuntime.resolveUrl(this.cwd, this.directory.fetcher, this.directory);
   }
 
   /**

@@ -27,6 +27,8 @@ const LOCAL_SERVER_LOG_FILE = ".zitadel/local/server.log";
 const LOCAL_CONTAINER_PASSWD_FILE = ".zitadel/local/container-passwd";
 const LOCAL_CONTAINER_GROUP_FILE = ".zitadel/local/container-group";
 export const CONTAINER_DATA_DIR = "/var/lib/zitadel/nextgen-data";
+/** What every local server container's name starts with. */
+export const LOCAL_CONTAINER_PREFIX = "zitadel-server-";
 export const CONTAINER_HTTP_PORT = 8080;
 
 /**
@@ -179,7 +181,7 @@ export function localRuntimePaths(cwd: string): LocalRuntimePaths {
 
 export function localContainerName(cwd: string): string {
   const hash = createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12);
-  return `zitadel-server-${hash}`;
+  return `${LOCAL_CONTAINER_PREFIX}${hash}`;
 }
 
 export function localServerUrl(port: number): string {
@@ -413,13 +415,19 @@ export async function checkLocalServerHealth(
  * `serverUrl` there is a record whose server is not running, and `directory`
  * is the folder that holds the record (a parent, when `start` ran there);
  * without one there is no record in the directory or a parent. Nothing falls
- * back to another directory's server on its own.
+ * back to another directory's server on its own: a server another folder
+ * started is only named, as `running`, so the reader can choose it.
  *
  * @param serverUrl - The address the record names, when there is a record.
  * @param directory - The folder that holds the record.
+ * @param running - A server another folder started that is running, when there is no record.
  * @returns The error.
  */
-export function localServerNotRunning(serverUrl?: string, directory?: string): LocalServerError {
+export function localServerNotRunning(
+  serverUrl?: string,
+  directory?: string,
+  running?: Readonly<{ directory: string; server_url: string }>,
+): LocalServerError {
   if (serverUrl) {
     return new LocalServerError(
       "not-responding",
@@ -432,7 +440,13 @@ export function localServerNotRunning(serverUrl?: string, directory?: string): L
       "not-running",
       "E_LOCAL_SERVER_NOT_RUNNING",
       "Local Zitadel server is not running",
-      { server_url: serverUrl },
+      {
+        server_url: serverUrl,
+        ...(running && {
+          running_directory: running.directory,
+          running_url: running.server_url,
+        }),
+      },
     );
   }
 }

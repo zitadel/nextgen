@@ -1,9 +1,8 @@
 import { isObject } from "@/lib/json";
-import { interpolate, type Refusal, refusalError } from "@/cli/core/refusal";
+import { Failure } from "@/cli/core/failure";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { isDirectoryOrMissing } from "@/lib/orca";
 import { LocalServerError, ZitadelRuntime } from "@/lib/server";
-import { LOCAL_SERVER_ADVICE, type LocalServerAdvice } from "@/lib/suggestion/local-server-advice";
-import { Cmd } from "@/lib/cmd";
 import { resolve } from "node:path";
 import { WizardStep } from "@/lib/wizard";
 
@@ -134,7 +133,6 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
       if (!(error instanceof LocalServerError) || error.code !== "E_LOCAL_SERVER_NOT_RUNNING") {
         throw error;
       }
-      const advice: LocalServerAdvice = LOCAL_SERVER_ADVICE[error.kind];
       const details = isObject(error.details) ? error.details : {};
       const { directory } = details;
       const elsewhere = typeof directory === "string" && resolve(directory) !== resolve(meta.cwd);
@@ -142,13 +140,7 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
       if (elsewhere) {
         startFlags.cwd = directory;
       }
-      const text = [elsewhere && advice.elsewhere, advice.hint].find((candidate) => {
-        return typeof candidate === "string";
-      });
-      const hint = interpolate(text ?? advice.hint, {
-        ...details,
-        ...(elsewhere && { directory: Cmd.quote(directory) }),
-      });
+      const { hint } = Failure.advised(error, meta.cwd);
       const retry = retryOptionsFromFlags(flags);
       const recovery = ssoRecovery(retry, suggest);
       throw refusalError(

@@ -261,6 +261,20 @@ describe("DockerLauncher", () => {
       ]);
     });
 
+    it("lists the data folders of the local server containers that run", async () => {
+      fakeDocker({ running: ["/tmp/app/.zitadel/local/nextgen-data"] });
+
+      await expect(DockerLauncher.running()).resolves.toEqual([
+        "/tmp/app/.zitadel/local/nextgen-data",
+      ]);
+    });
+
+    it("lists no containers where Docker is not installed", async () => {
+      dockerIsNotInstalled();
+
+      await expect(DockerLauncher.running()).resolves.toEqual([]);
+    });
+
     it("reports a container that is already gone as stale", async () => {
       const calls = fakeDocker({});
 
@@ -366,6 +380,7 @@ type DockerCall = { command: string; args: string[]; env: NodeJS.ProcessEnv };
 function fakeDocker(options: {
   existing?: { running: boolean };
   runFails?: boolean;
+  running?: string[];
 }): DockerCall[] {
   const calls: DockerCall[] = [];
   vi.mocked(execa).mockImplementation(((
@@ -375,6 +390,28 @@ function fakeDocker(options: {
   ) => {
     calls.push({ command, args, env: execaOptions.env });
     const verb = args[0];
+    if (verb === "ps") {
+      return Promise.resolve(
+        dockerResult(
+          (options.running ?? [])
+            .map((_dataDir, index) => {
+              return `cid-${String(index)}\n`;
+            })
+            .join(""),
+        ),
+      );
+    }
+    if (verb === "inspect" && args[2]?.includes(".Mounts")) {
+      return Promise.resolve(
+        dockerResult(
+          (options.running ?? [])
+            .map((dataDir) => {
+              return `${dataDir}\n`;
+            })
+            .join(""),
+        ),
+      );
+    }
     if (verb === "inspect" && args[1] !== undefined && args[1] !== "--format") {
       return Promise.resolve(dockerResult("", 1));
     }

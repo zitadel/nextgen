@@ -14,6 +14,7 @@ import {
   CONTAINER_DATA_DIR,
   CONTAINER_HTTP_PORT,
   type ContainerIdentity,
+  LOCAL_CONTAINER_PREFIX,
   type DockerRuntimeMetadata,
 } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -273,6 +274,35 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
     }
     const [id, running, ...imageParts] = result.stdout.trim().split(/\s+/);
     return { exists: true, running: running === "true", id, image: imageParts.join(" ") };
+  }
+
+  /**
+   * The data folders of the local server containers that are running, whichever
+   * folder started them. Empty where Docker is not installed or does not answer:
+   * it then runs no container anyone can use.
+   */
+  static async running(): Promise<string[]> {
+    const listed = await runDocker([
+      "ps",
+      "--quiet",
+      "--filter",
+      `name=^${LOCAL_CONTAINER_PREFIX}`,
+    ]).catch(() => {
+      return undefined;
+    });
+    const ids = listed?.status === 0 ? listed.stdout.split(/\s+/).filter(Boolean) : [];
+    if (ids.length === 0) {
+      return [];
+    }
+    const mounts = await runDocker([
+      "inspect",
+      "--format",
+      `{{range .Mounts}}{{if eq .Destination "${CONTAINER_DATA_DIR}"}}{{.Source}}{{end}}{{end}}`,
+      ...ids,
+    ]).catch(() => {
+      return undefined;
+    });
+    return mounts?.status === 0 ? mounts.stdout.split("\n").filter(Boolean) : [];
   }
 
   /**
