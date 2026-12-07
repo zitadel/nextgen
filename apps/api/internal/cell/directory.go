@@ -17,11 +17,23 @@ import (
 // table only exists where a control plane runs).
 type Directory struct {
 	dsn   string
-	once  sync.Once
-	pool  *pgxpool.Pool
-	err   error
+	db    lazyPool
 	cache sync.Map // project id -> dirEntry
+
+	// missing holds project ids the directory did not have, briefly: a
+	// public path names any proj_ id a caller makes up, and each must not
+	// cost a query. Bounded; it starts over when full.
+	missMu  sync.Mutex
+	missing map[string]time.Time
 }
+
+const (
+	// dirMissTTL is how long an unknown project stays unknown. Ids are
+	// minted, not chosen, so nobody asks for one before it exists; a project
+	// created on another instance is found once this passes.
+	dirMissTTL = 10 * time.Second
+	dirMissMax = 10000
+)
 
 // dirTTL bounds how long a server keeps a project's cell: a project moved to
 // another cell is found within it.
@@ -81,20 +93,17 @@ func DefaultDirectory() *Directory {
 }
 
 func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
-	d.once.Do(func() {
+	return d.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
 		pool, err := openPool(ctx, d.dsn)
 		if err != nil {
-			d.err = fmt.Errorf("cell directory: %w", err)
-			return
+			return nil, fmt.Errorf("cell directory: %w", err)
 		}
 		if _, err := pool.Exec(ctx, directoryDDL); err != nil {
 			pool.Close()
-			d.err = fmt.Errorf("cell directory: create table: %w", err)
-			return
+			return nil, fmt.Errorf("cell directory: create table: %w", err)
 		}
-		d.pool = pool
+		return pool, nil
 	})
-	return d.pool, d.err
 }
 
 // Put records that projectID lives in cell.
@@ -121,6 +130,9 @@ func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
 		return fmt.Errorf("cell directory: put: %w", err)
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
+	d.missMu.Lock()
+	delete(d.missing, projectID)
+	d.missMu.Unlock()
 	return nil
 }
 
@@ -133,6 +145,12 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 		}
 		d.cache.Delete(projectID)
 	}
+	d.missMu.Lock()
+	until, miss := d.missing[projectID]
+	d.missMu.Unlock()
+	if miss && time.Now().Before(until) {
+		return "", nil
+	}
 	pool, err := d.open(ctx)
 	if err != nil {
 		return "", err
@@ -140,8 +158,12 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	var cell string
 	err = pool.QueryRow(ctx, `SELECT cell FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).Scan(&cell)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// Not cached: a project created a moment ago on another instance
-		// must still be found.
+		d.missMu.Lock()
+		if d.missing == nil || len(d.missing) >= dirMissMax {
+			d.missing = map[string]time.Time{}
+		}
+		d.missing[projectID] = time.Now().Add(dirMissTTL)
+		d.missMu.Unlock()
 		return "", nil
 	}
 	if err != nil {

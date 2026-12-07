@@ -92,6 +92,7 @@ type PGStore struct {
 	mu       sync.Mutex
 	pool     *pgxpool.Pool
 	opening  bool
+	opened   chan struct{} // closed when the open in flight ends
 	retryAt  time.Time
 	failures int
 	purgeAt  time.Time
@@ -124,36 +125,77 @@ func DefaultStore() Store {
 		}
 		m := hmac.New(sha256.New, key)
 		m.Write([]byte("cell-cache"))
-		store = NewPGStore(cfg.Directory, m.Sum(nil))
+		pg := NewPGStore(cfg.Directory, m.Sum(nil))
+		pg.Warm()
+		store = pg
 	})
 	return store
 }
 
+// cacheOpenWait is how long a read waits for the store to open on a cold
+// instance. Opening the pool to the cell's own database in its region costs
+// a connect and a TLS handshake; the alternative, a miss, asks the control
+// plane across a region (about 225 ms from iad1).
+const cacheOpenWait = 150 * time.Millisecond
+
 // ready returns the pool when the store is open and not resting after
 // failures. Otherwise it starts opening in the background, at most once per
-// cacheRetry, and the caller misses.
-func (s *PGStore) ready() *pgxpool.Pool {
+// cacheRetry, and waits up to wait for it; a caller that gets nil misses.
+func (s *PGStore) ready(wait time.Duration) *pgxpool.Pool {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := time.Now()
-	if now.Before(s.retryAt) {
+	if time.Now().Before(s.retryAt) {
+		s.mu.Unlock()
 		return nil
 	}
 	if s.pool != nil {
-		return s.pool
+		pool := s.pool
+		s.mu.Unlock()
+		return pool
 	}
-	if !s.opening {
-		s.opening = true
-		go s.open()
+	s.startOpen()
+	opened := s.opened
+	s.mu.Unlock()
+	if wait <= 0 {
+		return nil
 	}
-	return nil
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-opened:
+	case <-t.C:
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pool
+}
+
+// startOpen starts opening the pool unless an open is in flight. s.mu held.
+func (s *PGStore) startOpen() {
+	if s.opening {
+		return
+	}
+	s.opening = true
+	s.opened = make(chan struct{})
+	go s.open()
+}
+
+// Warm starts opening the store, so it is likely open by the first read.
+func (s *PGStore) Warm() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pool == nil && time.Now().After(s.retryAt) {
+		s.startOpen()
+	}
 }
 
 func (s *PGStore) open() {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), cacheOpenTimeout)
 	defer cancel()
 	pool, err := openPool(ctx, s.dsn)
 	if err == nil {
+		// openPool connects lazily; this is the first round trip.
 		err = ensureCacheTable(ctx, pool)
 		if err != nil {
 			pool.Close()
@@ -162,11 +204,13 @@ func (s *PGStore) open() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.opening = false
+	defer close(s.opened)
 	if err != nil {
 		s.retryAt = time.Now().Add(cacheRetry)
 		slog.Warn("cell cache: not available", slog.Any("err", err))
 		return
 	}
+	slog.Info("cell cache: open", slog.Duration("took", time.Since(start)))
 	s.pool = pool
 }
 
@@ -221,7 +265,7 @@ func (s *PGStore) mac(kind, key string, revision int64, value []byte) []byte {
 
 // Get implements Store.
 func (s *PGStore) Get(ctx context.Context, kind, key string) (Entry, bool, error) {
-	pool := s.ready()
+	pool := s.ready(cacheOpenWait)
 	if pool == nil {
 		return Entry{}, false, nil
 	}
@@ -253,7 +297,7 @@ func (s *PGStore) Get(ctx context.Context, kind, key string) (Entry, bool, error
 // Put implements Store. A live entry with a newer revision stays; an
 // expired one, or one with the same revision, is replaced.
 func (s *PGStore) Put(ctx context.Context, kind, key string, value []byte, revision int64, ttl time.Duration) error {
-	pool := s.ready()
+	pool := s.ready(0)
 	if pool == nil {
 		return nil
 	}

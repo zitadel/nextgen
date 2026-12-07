@@ -44,11 +44,9 @@ const (
 // a control-plane outage) and in memory. A cell reads it to send a request for
 // a project another cell holds there, once.
 type Placements struct {
-	cfg  Config
-	dsn  string
-	once sync.Once
-	pool *pgxpool.Pool
-	err  error
+	cfg Config
+	dsn string
+	db  lazyPool
 
 	mu       sync.RWMutex
 	cells    map[string]Placement
@@ -94,22 +92,21 @@ func DefaultPlacements() *Placements {
 }
 
 func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
-	p.once.Do(func() {
+	return p.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
 		pool, err := openPool(ctx, p.dsn)
 		if err != nil {
-			p.err = fmt.Errorf("cell placements: %w", err)
-			return
+			return nil, fmt.Errorf("cell placements: %w", err)
+		}
+		fail := func(what string, err error) (*pgxpool.Pool, error) {
+			pool.Close()
+			return nil, fmt.Errorf("cell placements: %s: %w", what, err)
 		}
 		if _, err := pool.Exec(ctx, placementsDDL); err != nil {
-			pool.Close()
-			p.err = fmt.Errorf("cell placements: create table: %w", err)
-			return
+			return fail("create table", err)
 		}
 		rows, err := pool.Query(ctx, `SELECT project_id, cell, jurisdiction, edge_cache, seq FROM zitadel_nextgen.cell_placements`)
 		if err != nil {
-			pool.Close()
-			p.err = fmt.Errorf("cell placements: load: %w", err)
-			return
+			return fail("load", err)
 		}
 		all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Placement, error) {
 			var pl Placement
@@ -117,19 +114,18 @@ func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
 			return pl, err
 		})
 		if err != nil {
-			pool.Close()
-			p.err = fmt.Errorf("cell placements: load: %w", err)
-			return
+			return fail("load", err)
 		}
-		if err := pool.QueryRow(ctx, `SELECT epoch FROM zitadel_nextgen.cell_placements_epoch WHERE id`).Scan(&p.epoch); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			pool.Close()
-			p.err = fmt.Errorf("cell placements: load epoch: %w", err)
-			return
+		var epoch string
+		if err := pool.QueryRow(ctx, `SELECT epoch FROM zitadel_nextgen.cell_placements_epoch WHERE id`).Scan(&epoch); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fail("load epoch", err)
 		}
+		p.mu.Lock()
+		p.epoch = epoch
+		p.mu.Unlock()
 		p.apply(all)
-		p.pool = pool
+		return pool, nil
 	})
-	return p.pool, p.err
 }
 
 func (p *Placements) apply(batch []Placement) {

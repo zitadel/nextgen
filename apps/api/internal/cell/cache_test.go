@@ -201,11 +201,11 @@ func TestPGStore(t *testing.T) {
 	stores := make([]*PGStore, 8)
 	for i := range stores {
 		stores[i] = NewPGStore(dsn, []byte("mac-key"))
-		stores[i].ready()
+		stores[i].ready(0)
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for _, s := range stores {
-		for s.ready() == nil {
+		for s.ready(0) == nil {
 			if time.Now().After(deadline) {
 				t.Fatal("a store did not open")
 			}
@@ -251,7 +251,7 @@ func TestPGStore(t *testing.T) {
 		t.Fatalf("served a forged row: %v %v", ok, err)
 	}
 	other := NewPGStore(dsn, []byte("another-cell"))
-	for other.ready() == nil {
+	for other.ready(0) == nil {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if err := other.Put(ctx, "k", "q2", []byte("x"), 1, time.Minute); err != nil {
@@ -259,5 +259,26 @@ func TestPGStore(t *testing.T) {
 	}
 	if _, ok, _ := s.Get(ctx, "k", "q2"); ok {
 		t.Fatal("served a row another key signed")
+	}
+}
+
+// TestPGStoreFirstReadWaitsForTheOpen: a cold instance's first read waits
+// for the store to open instead of missing.
+func TestPGStoreFirstReadWaitsForTheOpen(t *testing.T) {
+	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
+	if dsn == "" {
+		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
+	}
+	s := NewPGStore(dsn, []byte("k"))
+	if s.ready(5*time.Second) == nil {
+		t.Fatal("the first read did not get the store")
+	}
+	cold := NewPGStore("postgres://nobody@127.0.0.1:1/none?connect_timeout=1", []byte("k"))
+	start := time.Now()
+	if cold.ready(50*time.Millisecond) != nil {
+		t.Fatal("an unreachable store answered")
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("a read waited past its bound")
 	}
 }

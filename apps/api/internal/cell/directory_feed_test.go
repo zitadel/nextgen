@@ -35,6 +35,20 @@ func TestPlacementFeedSkipsNoLateCommit(t *testing.T) {
 	dir := &Directory{dsn: dsn}
 	require.NoError(t, dir.Put(ctx, "proj_a", "eu1"))
 
+	// An unknown project is remembered as unknown, briefly, until written.
+	got0, err := dir.Get(ctx, "proj_x")
+	require.NoError(t, err)
+	assert.Empty(t, got0)
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, seq) VALUES ('proj_x', 'us1', 0)`)
+	require.NoError(t, err)
+	got0, _ = dir.Get(ctx, "proj_x")
+	assert.Empty(t, got0, "a miss is not asked again within dirMissTTL")
+	require.NoError(t, dir.Put(ctx, "proj_x", "eu1"))
+	got0, _ = dir.Get(ctx, "proj_x")
+	assert.Equal(t, "eu1", got0, "a write on this instance ends the miss")
+	_, err = admin.Exec(ctx, `DELETE FROM zitadel_nextgen.cell_directory WHERE project_id = 'proj_x'`)
+	require.NoError(t, err)
+
 	// A writer that took its seq but has not committed yet, as Put does.
 	tx, err := admin.Begin(ctx)
 	require.NoError(t, err)
