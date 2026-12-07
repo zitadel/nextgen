@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open as openNode } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { FsSafeError, root, type Root } from "@openclaw/fs-safe";
 
@@ -23,6 +23,7 @@ export class Folder {
   /** The folder every path is relative to. */
   readonly rootDir: string;
 
+  /** The library handle for the folder, opened on first use. */
   private confined: Promise<Root> | undefined;
 
   /**
@@ -41,14 +42,9 @@ export class Folder {
    */
   async readIfExists(path: string): Promise<string | undefined> {
     await this.refuseLinks(path);
-    try {
-      return await (await this.handle()).readText(path);
-    } catch (error) {
-      if (isNotFound(error)) {
-        return undefined;
-      }
-      throw error;
-    }
+    return this.orMissing(async () => {
+      return (await this.handle()).readText(path);
+    });
   }
 
   /**
@@ -56,11 +52,11 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @param text - What to write.
-   * @param options - The file's mode, when it is set.
+   * @param options - The file's mode. Without one, the file's mode is kept, or the default for a new file.
    */
   async writeText(path: string, text: string, options: { mode?: number } = {}): Promise<void> {
     await this.refuseLinks(path);
-    const mode = options.mode ?? (await this.stat(path))?.mode ?? defaultFileMode();
+    const mode = options.mode ?? (await this.stat(path))?.mode ?? 0o666 & ~process.umask();
     await (await this.handle()).write(path, text, {
       mkdir: true,
       overwrite: true,
@@ -88,14 +84,10 @@ export class Folder {
    */
   async listIfExists(path: string): Promise<string[]> {
     await this.refuseLinks(path);
-    try {
-      return await (await this.handle()).list(path);
-    } catch (error) {
-      if (isNotFound(error)) {
-        return [];
-      }
-      throw error;
-    }
+    const names = await this.orMissing(async () => {
+      return (await this.handle()).list(path);
+    });
+    return names ?? [];
   }
 
   /**
@@ -107,19 +99,17 @@ export class Folder {
    */
   async stat(path: string): Promise<FolderEntry | undefined> {
     await this.refuseLinks(path);
-    try {
-      const entry = await (await this.handle()).stat(path);
-      return {
-        isDirectory: entry.isDirectory,
-        isFile: entry.isFile,
-        mode: entry.mode & 0o777,
-      };
-    } catch (error) {
-      if (isNotFound(error)) {
-        return undefined;
-      }
-      throw error;
+    const entry = await this.orMissing(async () => {
+      return (await this.handle()).stat(path);
+    });
+    if (entry === undefined) {
+      return undefined;
     }
+    return {
+      isDirectory: entry.isDirectory,
+      isFile: entry.isFile,
+      mode: entry.mode & 0o777,
+    };
   }
 
   /**
@@ -156,15 +146,12 @@ export class Folder {
    */
   async mkdir(path: string, options: { private?: boolean } = {}): Promise<void> {
     await this.refuseLinks(path);
-    const handle = await this.handle();
     const existing = await this.stat(path);
-    if (existing !== undefined) {
-      if (existing.isDirectory) {
-        return;
-      }
+    if (existing === undefined) {
+      await (await this.handle()).mkdir(path, options);
+    } else if (!existing.isDirectory) {
       throw new Error(`${path} exists and is not a folder`);
     }
-    await handle.mkdir(path, options);
   }
 
   /**
@@ -178,7 +165,7 @@ export class Folder {
    */
   async replaceText(path: string, text: string, options: { mode?: number } = {}): Promise<void> {
     const existing = await this.stat(path);
-    const mode = options.mode ?? existing?.mode ?? defaultFileMode();
+    const mode = options.mode ?? existing?.mode;
     const temporary = `${path}.tmp-${randomUUID()}`;
     try {
       await this.writeText(temporary, text, { mode });
@@ -219,6 +206,7 @@ export class Folder {
   /**
    * Copies a folder tree from another `Folder` into this one, replacing whatever is at `to`.
    * A link anywhere in the source is an error, so the copy holds only files and folders.
+   * The whole source is read and checked before the target is touched.
    *
    * @param source - The folder to copy from.
    * @param from - The folder inside `source` to copy.
@@ -229,126 +217,92 @@ export class Folder {
     await source.refuseLinks(from);
     await this.refuseLinks(to, { includeLast: false });
     const origin = await source.handle();
-    await checkTree(origin, from);
+    const found: Array<{ path: string; isDirectory: boolean }> = [];
+    const queue = [from];
+    for (const folder of queue) {
+      for await (const entry of origin.entries(folder)) {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory) {
+          found.push({ path, isDirectory: true });
+          queue.push(path);
+        } else if (entry.isFile) {
+          found.push({ path, isDirectory: false });
+        } else {
+          throw new Error(`${path} is a link, and linked files are not copied`);
+        }
+      }
+    }
     const target = await this.handle();
     await target.remove(to, { recursive: true, force: true });
     await target.mkdir(to);
-    await copyFolder(origin, from, target, to);
+    for (const entry of found) {
+      const destination = join(to, relative(from, entry.path));
+      if (entry.isDirectory) {
+        await target.mkdir(destination);
+      } else {
+        await target.copyIn(
+          destination,
+          { root: origin, relativePath: entry.path },
+          { mkdir: true },
+        );
+      }
+    }
   }
 
   /**
    * Refuses a path that passes through a link inside the folder, so a folder the
-   * path names is never created or read through one. The library refuses a path
-   * that leaves the folder, so this stops at a `..` segment.
+   * path names is never created or read through one. The folder itself is checked
+   * too. The library refuses a path that leaves the folder, so this stops at a `..` segment.
    *
    * @param path - A path relative to the folder.
    * @param options - Whether the final segment is checked too.
-   * @throws When a segment on the path is a link.
+   * @throws When the folder or a segment on the path is a link.
    */
   private async refuseLinks(path: string, options: { includeLast?: boolean } = {}): Promise<void> {
-    if (await isLink(this.rootDir)) {
-      throw new Error("symlink not allowed");
-    }
     const segments = path.split(/[\\/]+/).filter((segment) => {
       return segment !== "" && segment !== ".";
     });
     const checked = options.includeLast === false ? segments.slice(0, -1) : segments;
-    if (checked.includes("..")) {
-      return;
-    }
-    const prefixes = checked.map((_, index) => {
-      return join(this.rootDir, ...checked.slice(0, index + 1));
-    });
-    for (const prefix of prefixes) {
-      if (await isLink(prefix)) {
+    const prefixes = checked.includes("..")
+      ? []
+      : checked.map((_, index) => {
+          return join(this.rootDir, ...checked.slice(0, index + 1));
+        });
+    for (const candidate of [this.rootDir, ...prefixes]) {
+      const stats = await lstat(candidate).catch(() => {
+        return undefined;
+      });
+      if (stats?.isSymbolicLink()) {
         throw new Error("symlink not allowed");
       }
     }
   }
 
   /**
-   * Opens the confined handle once, on first use.
+   * Runs a read, and reads `undefined` when the library reports the path as missing.
+   *
+   * @param read - The call to make.
+   * @returns What the call returns, or `undefined` when the path is missing.
+   * @throws Any failure other than a missing path.
+   */
+  private async orMissing<T>(read: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await read();
+    } catch (error) {
+      if (error instanceof FsSafeError && error.code === "not-found") {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Opens the library handle once, on first use.
    *
    * @returns The handle every call goes through.
    */
   private async handle(): Promise<Root> {
     this.confined ??= root(this.rootDir);
     return this.confined;
-  }
-}
-
-/**
- * Whether the entry at `path` is a symbolic link. A path that is missing, including
- * a dangling link's target, reads as not a link.
- *
- * @param path - The path on disk, not relative to the folder.
- * @returns Whether the entry itself is a link.
- */
-async function isLink(path: string): Promise<boolean> {
-  try {
-    return (await lstat(path)).isSymbolicLink();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The mode a new file gets when none is given: the usual `0666` less the umask.
- *
- * @returns The permission bits.
- */
-function defaultFileMode(): number {
-  return 0o666 & ~process.umask();
-}
-
-/**
- * Whether an error is the library reporting a path that does not exist.
- *
- * @param error - The error a call threw.
- * @returns Whether the path is missing.
- */
-function isNotFound(error: unknown): boolean {
-  return error instanceof FsSafeError && error.code === "not-found";
-}
-
-/**
- * Walks a folder tree and refuses it when it holds a link, before anything is copied.
- *
- * @param origin - The folder's handle.
- * @param from - The folder inside it to walk.
- * @throws When the tree holds a link.
- */
-async function checkTree(origin: Root, from: string): Promise<void> {
-  for await (const entry of origin.entries(from)) {
-    const path = join(from, entry.name);
-    if (entry.isDirectory) {
-      await checkTree(origin, path);
-    } else if (!entry.isFile) {
-      throw new Error(`${path} is a link, and linked files are not copied`);
-    }
-  }
-}
-
-/**
- * Copies the entries of one folder into another, folder by folder.
- *
- * @param origin - The source folder's handle.
- * @param from - The folder inside the source to copy.
- * @param target - The destination folder's handle.
- * @param to - The folder inside the destination to copy into.
- * @throws When the source holds a link.
- */
-async function copyFolder(origin: Root, from: string, target: Root, to: string): Promise<void> {
-  for await (const entry of origin.entries(from)) {
-    const sourcePath = join(from, entry.name);
-    const targetPath = join(to, entry.name);
-    if (entry.isDirectory) {
-      await target.mkdir(targetPath);
-      await copyFolder(origin, sourcePath, target, targetPath);
-    } else if (entry.isFile) {
-      await target.copyIn(targetPath, { root: origin, relativePath: sourcePath }, { mkdir: true });
-    } else {
-      throw new Error(`${sourcePath} is a link, and linked files are not copied`);
-    }
   }
 }
