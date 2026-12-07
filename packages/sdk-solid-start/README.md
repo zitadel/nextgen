@@ -91,9 +91,9 @@ export function requireUser() {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 middleware redirects before anything renders. Client-side navigation, such as
 following an `<A>` link to `/profile`, does not request the page from the
-server, so the middleware does not run. There the `ZitadelSession` card is the
-guard: when it finds no session it navigates to its `postSignOutUrl`, so a
-signed-out visitor still ends at `/login`.
+server, so the middleware does not run, and nothing else redirects: the
+`ZitadelSession` card shows no one signed in and stays on the page, and it goes
+to its `postSignOutUrl` only after its sign-out button is pressed.
 
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side

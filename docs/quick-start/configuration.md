@@ -522,6 +522,13 @@ is `zitadel_auth_attempt_outcomes_total`.
 | `zitadel.webhook.deliveries` | counter | `{delivery}` | `result`: `delivered`, `failed` | Attempts to deliver an event to a project's webhook, by how they ended. A retry is an attempt of its own. Events sent to the sinks of `events.export` are not counted. |
 | `zitadel.mcp.tool.calls` | counter | `{call}` | `result`: `success`, `failed`, `invalid`, `outside`, `held`; `mcp.revision`: `can_ask`, `cannot_ask` | Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them. |
 | `zitadel.mcp.confirmations` | counter | `{call}` | `result`: `asked`, `accepted`, `declined`, `cannot_ask`, `unasked` | MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again. |
+| `zitadel.jobs.taken` | counter | `{job}` | `name`: fixed in code | Jobs leased for Perform by the Engine, by handler name. DeadOnTake expiries are not counted here. |
+| `zitadel.jobs.completed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform succeeded and Complete matched the lease token, by handler name. |
+| `zitadel.jobs.failed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform returned an error and Fail was applied, by handler name. |
+| `zitadel.jobs.dead` | counter | `{job}` | `name`: fixed in code | Queued jobs that Fail moved to dead (max_attempts reached), by handler name. |
+| `zitadel.jobs.expired` | counter | `{job}` | `name`: fixed in code | Queued jobs Take marked dead for past not_after without Perform (DeadOnTake), by handler name. |
+| `zitadel.jobs.perform.duration` | histogram | `s` | `name`: fixed in code | Duration of one handler Perform, by handler name. |
+| `zitadel.jobs.take.lag` | histogram | `s` | `name`: fixed in code | Wall time from the job's run_at until Take leased it for Perform, by handler name. |
 | `zitadel.cache.lookups` | counter | - | `cache`: fixed in code; `result`: `hit`, `miss` | Cache lookups, split into hits and misses. |
 | `zitadel.cache.evictions` | counter | - | `cache`: fixed in code | Entries dropped from a cache because it was full. |
 | `zitadel.cache.entries` | gauge | - | `cache`: fixed in code | Entries currently held in a cache. |

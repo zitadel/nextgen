@@ -24,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -408,13 +409,14 @@ func TestBuildHTTPMuxServesRuntimeDocumentWithTheConsoleOff(t *testing.T) {
 	assert.Equal(t, "root", get(t, mux, "/ui/console/").Header().Get("X-Test-Handler"))
 }
 
-// A trigger, the event retention purge's or webhook delivery's, is a mount
+// A trigger, the event retention purge's, webhook delivery's or the jobs
+// drain's, is a mount
 // only when a scheduler outside the process runs its job; otherwise its path
 // is the API's like any other. It takes the request ID the proxy sent, so
 // the scheduler's log and the server's lines name the same run.
 func TestBuildHTTPMuxMountsATriggerOnlyWhenGiven(t *testing.T) {
 	cfg := ServerConfig{RequestIDHeader: "x-vercel-id"}
-	for _, path := range []string{audit.RetentionTriggerPath, audit.WebhookTriggerPath} {
+	for _, path := range []string{audit.RetentionTriggerPath, audit.WebhookTriggerPath, jobs.TriggerPath} {
 		t.Run(path, func(t *testing.T) {
 			trigger := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("X-Test-Handler", "trigger")
