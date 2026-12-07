@@ -221,7 +221,7 @@
         {
           "type": "header",
           "key": "authorization",
-          "value": "Bearer zsk_eu1_.+"
+          "value": "Bearer z(?:sk|ct)_eu1_.+"
         }
       ],
       "destination": {
@@ -234,7 +234,7 @@
         {
           "type": "header",
           "key": "authorization",
-          "value": "Bearer zsk_us1_.+"
+          "value": "Bearer z(?:sk|ct)_us1_.+"
         }
       ],
       "destination": {

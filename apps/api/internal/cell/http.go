@@ -92,6 +92,20 @@ func Wrap(next http.Handler) http.Handler {
 			// the prefix rules, or a stale route): send it on once, as it
 			// came. The other cell authenticates it; this one cannot.
 			other, hasSecret := secretCell(r)
+			if hasSecret && other == cfg.Self && strings.HasPrefix(bearerOf(r), TicketPrefix) {
+				// A ticket reads one project: no write, no other project.
+				if !TicketReads(r) {
+					writeError(w, http.StatusForbidden, "cell.ticket_read_only", "a cell ticket only reads; send writes through the control plane")
+					return
+				}
+				if t, err := cfg.VerifyTicket(bearerOf(r), time.Now()); err == nil {
+					if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != t.Project {
+						writeError(w, http.StatusForbidden, "cell.ticket_project", "the ticket is for another project")
+						return
+					}
+					span.SetAttributes(attribute.String("zitadel.cell.credential", "ticket"))
+				}
+			}
 			if hasSecret && other != cfg.Self {
 				if route == "relay" {
 					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
@@ -168,6 +182,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
+	if projectID, ok := ticketPath(r); ok {
+		c.ticket(w, r, projectID)
+		return
+	}
 	// A cell-issued secret the edge did not route (no prefix rule matched):
 	// relay it once to its cell, unchanged. The miss is on the span, so
 	// Datadog counts what the edge should have taken.
@@ -485,12 +503,16 @@ func requestProject(path string, q url.Values) (string, bool) {
 
 // secretCell is the cell a request's bearer names, when it is a cell-issued
 // project secret (zsk_<cell>_...).
+// A cell ticket (zct_<cell>_...) names its cell the same way.
 func secretCell(r *http.Request) (string, bool) {
-	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
+	bearer := bearerOf(r)
+	if bearer == "" {
 		return "", false
 	}
-	secret, ok := domain.SplitCellSecret(strings.TrimSpace(bearer))
+	if id, ok := TicketCell(bearer); ok {
+		return id, true
+	}
+	secret, ok := domain.SplitCellSecret(bearer)
 	return secret.Cell, ok
 }
 
@@ -537,4 +559,74 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 func isPlatformPath(path string) bool {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/platform")
 	return ok && (rest == "" || rest[0] == '/')
+}
+
+// ticketSuffix ends the control plane's ticket path:
+// GET /api/v1/platform/projects/{project_id}/cell_ticket.
+const ticketSuffix = "/cell_ticket"
+
+// ticketPath is the project a ticket request names.
+func ticketPath(r *http.Request) (string, bool) {
+	if r.Method != http.MethodGet {
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix+"/platform/projects/")
+	if !ok {
+		return "", false
+	}
+	id, ok := strings.CutSuffix(rest, ticketSuffix)
+	if !ok || !strings.HasPrefix(id, "proj_") || strings.Contains(id, "/") {
+		return "", false
+	}
+	return id, true
+}
+
+// ticket hands a console person a cell ticket for a project they may read,
+// so the console reads it from its cell directly. Only a session cookie gets
+// one: a credential that is not a browser's has its own way to the cell.
+func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID string) {
+	w.Header().Set("Cache-Control", "no-store")
+	span := trace.SpanFromContext(r.Context())
+	span.SetAttributes(attribute.String("zitadel.cell.route", "ticket"), attribute.String("zitadel.project_id", projectID))
+	if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") == "" {
+		writeError(w, http.StatusUnauthorized, "cell.ticket_session", "a cell ticket is for a console session")
+		return
+	}
+	if c.dir == nil {
+		writeError(w, http.StatusNotFound, "cell.not_in_cell", "the project is not in a cell")
+		return
+	}
+	cellID, err := c.dir.Get(r.Context(), projectID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
+		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+		return
+	}
+	if cellID == "" || !c.cfg.Knows(cellID) {
+		writeError(w, http.StatusNotFound, "cell.not_in_cell", "the project is not in a cell")
+		return
+	}
+	// The same check a hop makes: the person may read the project here.
+	if !c.authorized(r, projectID) {
+		writeError(w, http.StatusForbidden, "cell.ticket_denied", "the session may not read this project")
+		return
+	}
+	userID, err := c.sessionPerson(r)
+	if err != nil {
+		span.RecordError(err)
+		writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
+		return
+	}
+	ticket, exp, err := c.cfg.SignTicket(projectID, cellID, userID, time.Now())
+	if err != nil {
+		span.RecordError(err)
+		writeError(w, http.StatusServiceUnavailable, "cell.ticket_unavailable", "no cell ticket can be signed here")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(struct {
+		Ticket    string `json:"ticket"`
+		Cell      string `json:"cell"`
+		ExpiresAt int64  `json:"expires_at"`
+	}{ticket, cellID, exp.Unix()})
 }

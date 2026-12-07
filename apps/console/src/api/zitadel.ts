@@ -2,6 +2,9 @@ import { createZitadelApi } from "@zitadel/api/client";
 import { configureZitadel, getClient } from "@zitadel/api/config";
 
 import { SessionCsrf } from "@/auth/csrf";
+import { getConsoleProjectId } from "@/runtime/runtime";
+
+import { withCellTickets } from "./cell-ticket";
 
 /**
  * Console SDK configuration (Console ADR 0002).
@@ -73,4 +76,14 @@ export const csrf = new SessionCsrf(apiOrigin);
  * Typed Zitadel API client: the project's client (base URL, no client-held
  * token), sending through {@link csrf}.
  */
-export const api = createZitadelApi(getClient(project).with({ fetch: csrf.fetch }));
+export const api = createZitadelApi(
+  getClient(project).with({
+    fetch: withCellTickets(csrf.fetch, apiBase, apiOrigin, () => {
+      try {
+        return getConsoleProjectId();
+      } catch {
+        return "";
+      }
+    }),
+  }),
+);

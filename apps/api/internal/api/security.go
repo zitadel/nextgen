@@ -91,6 +91,9 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if strings.HasPrefix(t.Token, cell.HopPrefix) && cell.Load().IsCell() {
 		return handleCellHop(ctx, t.Token)
 	}
+	if strings.HasPrefix(t.Token, cell.TicketPrefix) && cell.Load().IsCell() {
+		return handleCellTicket(ctx, t.Token)
+	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
@@ -150,6 +153,28 @@ func handleCellHop(ctx context.Context, bearer string) (context.Context, error) 
 		PrincipalID:   projectID,
 	})
 	return withActorFromToken(ctx, &domain.Token{ProjectID: projectID, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
+}
+
+// handleCellTicket takes a cell ticket (cell POC): the control plane checked
+// that the person may read the project and signed that for this cell. The
+// cell lets the request read as the control plane's hop would, in the
+// ticket's project only, and the events name the person. The cell's HTTP
+// layer (cell.Wrap) refuses a ticket on anything but a read.
+func handleCellTicket(ctx context.Context, bearer string) (context.Context, error) {
+	ticket, err := cell.Load().VerifyTicket(bearer, time.Now())
+	if err != nil {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if pathProject, ok := PathProject(ctx); ok && pathProject != ticket.Project {
+		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The ticket names another project than the path.")
+	}
+	ctx = WithScopeContext(ctx, ScopeContext{
+		ProjectID:     ticket.Project,
+		Scope:         cell.HopScope,
+		PrincipalType: domain.AuthzPrincipalTypeSKProj,
+		PrincipalID:   ticket.Project,
+	})
+	return withActorFromToken(ctx, &domain.Token{ProjectID: ticket.Project, UserID: ticket.User, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token
