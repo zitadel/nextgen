@@ -89,9 +89,9 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute('/admin')({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
-    if (!auth.isAuthenticated) throw redirect({ to: '/login' });
+    if (!auth.isAuthenticated) throw redirect({ to: '/login', search: { next: location.publicHref } });
     return { userId: auth.userId };
   },
 });

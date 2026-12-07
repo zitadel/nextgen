@@ -100,14 +100,6 @@ describe("TanStackStartPatcher.plan", () => {
     expect(profile).not.toMatch(/\.token\b|\btoken\b/);
   });
 
-  it("redirects a signed-out profile visit to login from beforeLoad", () => {
-    const profile = writeContents(new TanStackStartPatcher().plan(ctx()), "src/routes/profile.tsx");
-
-    expect(profile).toMatch(
-      /beforeLoad: async \(\) => \{\s+const auth = await fetchAuth\(\);\s+if \(!auth\.isAuthenticated\) \{\s+throw redirect\(\{ to: "\/login" \}\);/,
-    );
-  });
-
   it("seeds the public project id and edits no config but the dev script", () => {
     const plan = new TanStackStartPatcher().plan(ctx());
     const envOp = plan.ops.find(

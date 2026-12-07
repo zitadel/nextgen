@@ -595,6 +595,39 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
+  it.each(["flow.cookie_expired", "flow.cookie_invalid"])(
+    "starts a fresh flow and tells the user why when a submit answers %s",
+    async (code) => {
+      const element = await mountLogin();
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      server.use(
+        http.post(
+          "*/flows/:id/submit",
+          () => HttpResponse.json({ code, message: "the flow cookie is gone" }, { status: 401 }),
+          { once: true },
+        ),
+      );
+
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+          ? true
+          : null,
+      );
+
+      expect(element.shadowRoot?.textContent).toContain(
+        "Your sign-in could not be continued. Please start again.",
+      );
+    },
+  );
+
   // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };
 
