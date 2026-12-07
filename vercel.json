@@ -248,6 +248,24 @@
           "type": "header",
           "key": "authorization",
           "value": "Bearer zsk_.+"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
+          "value": "Bearer zsk_.+"
         }
       ],
       "destination": {
@@ -275,8 +293,34 @@
     {
       "source": "/oauth/:project(proj_[^/]+)",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)",
+      "destination": {
         "service": "cell-eu"
       }
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)/:path(.*)",
+      "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
     },
     {
       "source": "/oauth/:project(proj_[^/]+)/:path(.*)",
@@ -287,8 +331,34 @@
     {
       "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*oauth/proj_[^/]+)",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*oauth/proj_[^/]+)",
+      "destination": {
         "service": "cell-eu"
       }
+    },
+    {
+      "source": "/api/v1/flows",
+      "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
     },
     {
       "source": "/api/v1/flows",
@@ -299,8 +369,34 @@
     {
       "source": "/api/v1/flows/:path(.*)",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/flows/:path(.*)",
+      "destination": {
         "service": "cell-eu"
       }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)",
+      "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
     },
     {
       "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)",
@@ -311,14 +407,53 @@
     {
       "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)/:path(.*)",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)/:path(.*)",
+      "destination": {
         "service": "cell-eu"
       }
     },
     {
       "source": "/api/v1/projects/:project(proj_[^/]+)/users/me",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me",
+      "destination": {
         "service": "cell-eu"
       }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me/:path(.*)",
+      "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
     },
     {
       "source": "/api/v1/projects/:project(proj_[^/]+)/users/me/:path(.*)",
@@ -332,10 +467,44 @@
         {
           "type": "query",
           "key": "project_id"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
         }
       ],
       "destination": {
         "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me/:path(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
       }
     },
     {
@@ -437,8 +606,34 @@
     {
       "source": "/idp/:slug/callback",
       "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/idp/:slug/callback",
+      "destination": {
         "service": "cell-eu"
       }
+    },
+    {
+      "source": "/__nextgen/idp/:slug/callback",
+      "destination": {
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
     },
     {
       "source": "/__nextgen/idp/:slug/callback",

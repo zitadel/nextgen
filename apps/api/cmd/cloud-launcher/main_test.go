@@ -648,11 +648,14 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		} `json:"rewrites"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
-	serviceFor := func(path string) string {
+	// serviceForFrom routes path for a caller on continent ("" for one the
+	// rules do not name): a rule on the caller's continent applies, any other
+	// header rule does not.
+	serviceForFrom := func(continent, path string) string {
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) || !routeMatches(rewrite.Source, path) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) && !onContinent(rewrite.Has, continent) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -663,6 +666,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		}
 		return "(none)"
 	}
+	serviceFor := func(path string) string { return serviceForFrom("", path) }
 
 	server := []string{
 		client.PathPrefix,
@@ -712,6 +716,10 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		client.PathPrefix + "/projects/proj_1/users/me",
 	} {
 		assert.Equal(t, "cell-eu", serviceFor(path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("EU", path), path)
+		// The Americas enter at the US cell, the nearest one.
+		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
+		assert.Equal(t, "cell-us", serviceForFrom("SA", path), path)
 	}
 	// A project's management stays on the control plane.
 	for _, path := range []string{
@@ -766,6 +774,26 @@ type hasCondition struct {
 // alone never reaches it, so the path tables below skip it.
 func onlyWithHeader(has []hasCondition) bool {
 	return slices.ContainsFunc(has, func(c hasCondition) bool { return c.Type == "header" })
+}
+
+// onContinent reports whether a rule's only header condition is the caller's
+// continent and it names continent (as the alternation "(NA|SA)").
+func onContinent(has []hasCondition, continent string) bool {
+	if continent == "" {
+		return false
+	}
+	for _, c := range has {
+		if c.Type != "header" {
+			continue
+		}
+		if c.Key != "x-vercel-ip-continent" {
+			return false
+		}
+		if !slices.Contains(strings.Split(strings.Trim(c.Value, "()"), "|"), continent) {
+			return false
+		}
+	}
+	return true
 }
 
 // forGoImportHost reports whether a rule applies only on goImportHost, never

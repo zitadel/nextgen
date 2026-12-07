@@ -70,6 +70,12 @@ func Wrap(next http.Handler) http.Handler {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
+		// Open the cell's own database while the first request is still on
+		// its way: the shared cache and the placement copy are read by it.
+		DefaultStore()
+		if p := DefaultPlacements(); p != nil {
+			go func() { _, _ = p.open(context.Background()) }()
+		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// A path under the cell's own prefix was sent to this cell by
 			// name; anything else entered here as the deployment's entry
@@ -185,14 +191,9 @@ func Wrap(next http.Handler) http.Handler {
 						if found && pl.Cell != cfg.Self {
 							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
 								attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
+							// relay holds the answer to the policy the home
+							// cell stamps on it (limitEdgeCaching).
 							relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
-							// Nothing in between keeps the answer unless the
-							// project allows it outside its jurisdiction.
-							if pl.EdgeCache != "global" && pl.Jurisdiction != Jurisdiction(cfg.Self) {
-								// relay copied the home cell's headers; the
-								// response is written, so this is recorded only.
-								span.SetAttributes(attribute.Bool("zitadel.cell.cache_forbidden_here", true))
-							}
 							return
 						}
 					}
@@ -210,6 +211,18 @@ func Wrap(next http.Handler) http.Handler {
 				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.route", route))
+			// The answer carries the project's cache policy, and no shared
+			// cache keeps it unless the project allows that everywhere.
+			policy, jurisdiction := EdgeCacheNone, ""
+			if projectID := servedProject(r, secretProject); projectID != "" {
+				if p := DefaultPlacements(); p != nil {
+					if pl, found := p.Lookup(r.Context(), projectID); found && pl.Cell == cfg.Self {
+						policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
+					}
+				}
+			}
+			span.SetAttributes(attribute.String("zitadel.cell.edge_cache", policy))
+			w = &policyWriter{ResponseWriter: w, r: r, policy: policy, jurisdiction: jurisdiction}
 			w.Header().Set(ServedByHeader, cfg.Self)
 			w.Header().Set(RegionHeader, region)
 			w.Header().Set(RouteHeader, route)
@@ -643,10 +656,27 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		}
 		w.Header()[k] = v
 	}
+	// Nothing past the home cell keeps the answer unless its project allows
+	// it, by the policy the home cell stamped on it ("none" without one).
+	policy, jurisdiction := policyFromAnswer(resp.Header)
+	limitEdgeCaching(r, w.Header(), policy, jurisdiction)
 	w.Header().Set(ServedByHeader, cellID)
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// servedProject is the project a request a cell serves itself is about:
+// its secret's, or the one its path or query names.
+func servedProject(r *http.Request, secretProject string) string {
+	if secretProject != "" {
+		return secretProject
+	}
+	if p, _ := publicRoute(r); p != "" {
+		return p
+	}
+	p, _ := requestProject(r.URL.Path, r.URL.Query())
+	return p
 }
 
 // requestProject is the project a request to a cell names: a project's
