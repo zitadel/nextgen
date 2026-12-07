@@ -79,6 +79,19 @@ func (c client) BufferWrite(ctx context.Context, ms []*spanner.Mutation) (time.T
 	return commitTS, wrapError(err)
 }
 
+// applyAtLeastOnce writes ms with one single-use commit, without beginning a
+// transaction first. A retried commit may apply ms twice, so ms must be
+// idempotent.
+func (c client) applyAtLeastOnce(ctx context.Context, ms []*spanner.Mutation) (time.Time, error) {
+	ctx, end := database.StartStatement(ctx, dbSystem)
+	ctx, cancel := boundRetry(ctx)
+	defer cancel()
+	commitTS, err := c.client.Apply(ctx, ms, spanner.ApplyAtLeastOnce())
+	err = wrapError(err)
+	end(err)
+	return commitTS, err
+}
+
 func (c client) ReadRow(ctx context.Context, table string, key spanner.Key, columns []string) (*spanner.Row, error) {
 	tx := c.client.Single()
 	defer tx.Close()

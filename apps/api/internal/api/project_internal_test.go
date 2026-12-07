@@ -134,8 +134,14 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	tokens := servicemocks.NewMockTokenService(ctrl)
-	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_proj", nil)
-	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_prev", nil)
+	// The two secrets are minted side by side, so they answer by kind, not
+	// by order.
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Times(2).DoAndReturn(func(_ context.Context, token *domain.Token) (string, error) {
+		if token.Type == domain.TokenTypeProjectPreview {
+			return "jwe_prev", nil
+		}
+		return "jwe_proj", nil
+	})
 
 	var owned [2]string
 	h := Handler{

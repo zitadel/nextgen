@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"golang.org/x/sync/errgroup"
+
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -36,12 +38,20 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		audit.BindPublicRequest(ctx, project.ID, "", "")
 	}
 
-	projectSecret, err := h.tokenService.GenerateJWE(ctx, project.Token())
-	if err != nil {
-		return nil, err
-	}
-	previewSecret, err := h.tokenService.GenerateJWE(ctx, project.PreviewToken())
-	if err != nil {
+	// The two secrets are independent writes, so they are minted side by
+	// side: on a store far from the server each is a transaction and a key
+	// read of round trips.
+	var projectSecret, previewSecret string
+	secrets, secretsCtx := errgroup.WithContext(ctx)
+	secrets.Go(func() (err error) {
+		projectSecret, err = h.tokenService.GenerateJWE(secretsCtx, project.Token())
+		return err
+	})
+	secrets.Go(func() (err error) {
+		previewSecret, err = h.tokenService.GenerateJWE(secretsCtx, project.PreviewToken())
+		return err
+	})
+	if err := secrets.Wait(); err != nil {
 		return nil, err
 	}
 

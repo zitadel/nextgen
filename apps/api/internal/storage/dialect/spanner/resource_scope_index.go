@@ -2,6 +2,7 @@ package spanner
 
 import (
 	"context"
+	"time"
 
 	"cloud.google.com/go/spanner"
 
@@ -55,6 +56,23 @@ func newResourceScopeStatements(db queryExecutor) resourceScopeStatements {
 
 // UpsertResourceScope implements [service.ResourceScopeStatements].
 func (s resourceScopeStatements) UpsertResourceScope(ctx context.Context, scope *domain.ResourceScope) error {
+	if canBuffer(ctx, s.db) {
+		// created_at is left out so that its default applies to a new row and
+		// an existing row keeps its own.
+		now := time.Now().UTC()
+		_, err := s.db.BufferWrite(ctx, []*spanner.Mutation{spanner.InsertOrUpdate(resourceScopeIndexTable,
+			[]string{"resource_id", "resource_kind", "project_id", "team_id", "updated_at"},
+			[]any{scope.ResourceID, scope.ResourceKind.String(), scope.ProjectID, spannerNullString(scope.TeamID), now},
+		)})
+		if err != nil {
+			return err
+		}
+		if scope.CreatedAt.IsZero() {
+			scope.CreatedAt = now
+		}
+		scope.UpdatedAt = now
+		return nil
+	}
 	stmt := buildStatement(upsertResourceScopeStmt,
 		scope.ResourceID, scope.ResourceKind.String(), scope.ProjectID, spannerNullString(scope.TeamID),
 	).statement()

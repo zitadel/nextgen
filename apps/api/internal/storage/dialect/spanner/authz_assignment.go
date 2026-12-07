@@ -139,6 +139,27 @@ func (s authzAssignmentStatements) CreateAuthzAssignment(ctx context.Context, a 
 	if err := ensureManagedID(&a.ID, domain.PrefixAuthzAssignment); err != nil {
 		return err
 	}
+	if canBuffer(ctx, s.db) {
+		now, err := bufferInsert(ctx, s.db, authzAssignmentsTable, []string{
+			"id", "project_id", "catalog_id",
+			"principal_type", "principal_id", "object_type", "relation",
+			"scope_kind", "scope_team_id", "scope_resource_id",
+			"grantor_type", "grantor_id", "delegation_id",
+			"expires_at", "revoked_at", "active_unique_key", "owning_team_key",
+		}, []any{
+			a.ID, a.ProjectID, a.CatalogID,
+			a.PrincipalType.String(), a.PrincipalID, a.ObjectType, a.Relation,
+			a.ScopeKind.String(), spannerNullString(a.ScopeTeamID), spannerNullString(a.ScopeResourceID),
+			spannerNullString(a.GrantorType), spannerNullString(a.GrantorID), spannerNullString(a.DelegationID),
+			spannerNullTime(a.ExpiresAt), spannerNullTime(a.RevokedAt), spannerNullString(activeUniqueKey(a)),
+			spannerNullString(owningTeamKey(a)),
+		}, true)
+		if err != nil {
+			return err
+		}
+		a.CreatedAt, a.UpdatedAt = now, now
+		return nil
+	}
 	stmt := buildStatement(createAuthzAssignmentStmt,
 		a.ID, a.ProjectID, a.CatalogID,
 		a.PrincipalType.String(), a.PrincipalID, a.ObjectType, a.Relation,

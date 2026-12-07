@@ -158,6 +158,9 @@ func (s searchEntryStatements) SearchEntriesInProjects(ctx context.Context, proj
 // transaction that writes the resource: one delete and one upsert of all its
 // texts.
 func writeSearchEntry(ctx context.Context, tx queryExecutor, entry domain.SearchEntry) error {
+	if canBuffer(ctx, tx) {
+		return bufferSearchEntry(ctx, tx, entry)
+	}
 	if err := deleteSearchEntry(ctx, tx, entry.ProjectID, entry.Kind, entry.Key); err != nil {
 		return err
 	}
@@ -182,6 +185,25 @@ func writeSearchEntry(ctx context.Context, tx queryExecutor, entry domain.Search
 	}
 	_, err := tx.Update(ctx, compiler.statement())
 	return wrapError(err)
+}
+
+// bufferSearchEntry queues the texts of entry as upsert mutations. A
+// transaction marked for buffered writes only creates resources, so no older
+// entry of the key exists to delete first.
+func bufferSearchEntry(ctx context.Context, tx queryExecutor, entry domain.SearchEntry) error {
+	texts := entry.Texts()
+	if len(texts) == 0 {
+		return nil
+	}
+	cols := []string{"project_id", "resource_kind", "search_text", "resource_key", "resource_id", "name_start", "title", "subtitle"}
+	ms := make([]*spanner.Mutation, 0, len(texts))
+	for _, text := range texts {
+		ms = append(ms, spanner.InsertOrUpdate(searchEntriesTable, cols, []any{
+			entry.ProjectID, entry.Kind.String(), text.Text, entry.Key, entry.ResourceID, text.NameStart, entry.Title, entry.Subtitle,
+		}))
+	}
+	_, err := tx.BufferWrite(ctx, ms)
+	return err
 }
 
 // deleteSearchEntry removes the entry of a key, for a resource search no

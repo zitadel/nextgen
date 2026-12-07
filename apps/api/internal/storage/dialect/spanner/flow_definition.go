@@ -72,16 +72,27 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	}
 	purposes := flowdefinition.PurposeStrings(entity)
 	return withTransaction(ctx, f.db, func(ctx context.Context, tx queryExecutor) error {
-		stmt := buildStatement(createFlowDefinitionStmt,
-			entity.ProjectID,
-			entity.ID,
-			entity.Name,
-			entity.SchemaVersion,
-			purposes,
-			definition,
-		).statement()
-		if err := tx.Write(ctx, stmt, scanFlowDefinitionTimestamps(entity)); err != nil {
-			return err
+		if canBuffer(ctx, tx) {
+			now, err := bufferInsert(ctx, tx, flowDefinitionsTable,
+				[]string{"project_id", "id", "name", "schema_version", "purposes", "definition"},
+				[]any{entity.ProjectID, entity.ID, entity.Name, entity.SchemaVersion, purposes, definition},
+				true)
+			if err != nil {
+				return err
+			}
+			entity.CreatedAt, entity.UpdatedAt = now, now
+		} else {
+			stmt := buildStatement(createFlowDefinitionStmt,
+				entity.ProjectID,
+				entity.ID,
+				entity.Name,
+				entity.SchemaVersion,
+				purposes,
+				definition,
+			).statement()
+			if err := tx.Write(ctx, stmt, scanFlowDefinitionTimestamps(entity)); err != nil {
+				return err
+			}
 		}
 		rsi := newResourceScopeStatements(tx)
 		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindFlowDefinition, entity.ProjectID, entity.ID)); err != nil {

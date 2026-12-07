@@ -211,6 +211,9 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		// Everything below creates new rows and reads none of them back, so the
+		// writes after the project row may be queued and sent with the commit.
+		ctx = database.WithBufferedWrites(ctx)
 		if err := tx.Statements().CreateProject(ctx, project); err != nil {
 			if mapped := mapStorageError(err); mapped != err {
 				return mapped

@@ -120,7 +120,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	}
 	occurredAt := time.Now().UTC().Add(-wait)
 
-	m := spanner.InsertMap(eventsTable, map[string]any{
+	row := map[string]any{
 		"project_id":       event.ProjectID,
 		"id":               event.ID,
 		"event_type":       string(event.EventType),
@@ -147,8 +147,16 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		"status_class":     nullStatusClass(event.StatusClass),
 		"payload":          payload,
 		"metadata":         metadata,
-	})
-	createdAt, err := e.db.BufferWrite(ctx, []*spanner.Mutation{m})
+	}
+	var createdAt time.Time
+	if c, ok := untraced(e.db).(client); ok {
+		// On its own the event is one single-use commit rather than a
+		// transaction begun and then committed. A commit that is retried may
+		// apply twice, so it is an upsert of the same row.
+		createdAt, err = c.applyAtLeastOnce(ctx, []*spanner.Mutation{spanner.InsertOrUpdateMap(eventsTable, row)})
+	} else {
+		createdAt, err = e.db.BufferWrite(ctx, []*spanner.Mutation{spanner.InsertMap(eventsTable, row)})
+	}
 	if err != nil {
 		return err
 	}

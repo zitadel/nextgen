@@ -70,18 +70,16 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 		return err
 	}
 	return withTransaction(ctx, js.db, func(ctx context.Context, tx queryExecutor) error {
-		stmt := buildStatement(createJSONSchemaStmt, schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), encodeJSONSchemaPayload(schema.Schema)).statement()
-		if err := tx.Write(ctx, stmt, func(iter *spanner.RowIterator) error {
-			_, err := collectOneRow(iter, func(row *spanner.Row) (struct{}, error) {
-				scanned, err := jsonSchemaScanner(false)(row)
-				if err != nil {
-					return struct{}{}, err
-				}
-				*schema = *scanned
-				return struct{}{}, nil
-			})
-			return err
-		}); err != nil {
+		if canBuffer(ctx, tx) {
+			createdAt, err := bufferInsert(ctx, tx, jsonSchemasTable,
+				[]string{"project_id", "url", "object_type", "kind", "payload"},
+				[]any{schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), encodeJSONSchemaPayload(schema.Schema)},
+				false)
+			if err != nil {
+				return err
+			}
+			schema.CreatedAt = createdAt
+		} else if err := js.insertJSONSchema(ctx, tx, schema); err != nil {
 			return err
 		}
 		rsi := newResourceScopeStatements(tx)
@@ -94,6 +92,23 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 			return writeSearchEntry(ctx, tx, entry)
 		}
 		return nil
+	})
+}
+
+// insertJSONSchema inserts schema with one DML round trip and reads the stored
+// row back into it.
+func (js jsonSchemaStatements) insertJSONSchema(ctx context.Context, tx queryExecutor, schema *domain.JSONSchema) error {
+	stmt := buildStatement(createJSONSchemaStmt, schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), encodeJSONSchemaPayload(schema.Schema)).statement()
+	return tx.Write(ctx, stmt, func(iter *spanner.RowIterator) error {
+		_, err := collectOneRow(iter, func(row *spanner.Row) (struct{}, error) {
+			scanned, err := jsonSchemaScanner(false)(row)
+			if err != nil {
+				return struct{}{}, err
+			}
+			*schema = *scanned
+			return struct{}{}, nil
+		})
+		return err
 	})
 }
 

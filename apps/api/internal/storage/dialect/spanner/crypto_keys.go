@@ -32,6 +32,10 @@ const (
 	updateEncryptionKeyStmt = `UPDATE encryption_keys SET key = @p2 WHERE id = @p1`
 )
 
+// keyColumns are the columns both key tables insert, in the order of the
+// create statements' parameters.
+var keyColumns = []string{"id", "project_id", "key", "algorithm", "state", "activated_at", "retired_at", "purpose"}
+
 type cryptoKeyStatements struct{ statement }
 
 func newCryptoKeyStatements(db queryExecutor) cryptoKeyStatements {
@@ -46,6 +50,16 @@ func newCryptoKeyStatements(db queryExecutor) cryptoKeyStatements {
 func (s cryptoKeyStatements) CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error {
 	if err := ensureManagedID(&key.ID, domain.PrefixEncryptionKey); err != nil {
 		return err
+	}
+	if canBuffer(ctx, s.db) {
+		createdAt, err := bufferInsert(ctx, s.db, "encryption_keys", keyColumns, []any{
+			key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose,
+		}, false)
+		if err != nil {
+			return err
+		}
+		key.CreatedAt = createdAt
+		return nil
 	}
 	stmt := buildStatement(createEncryptionKeyStmt,
 		key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose,
@@ -146,6 +160,16 @@ func (s cryptoKeyStatements) scanEncryptionKey(row *spanner.Row) (*domain.Encryp
 func (s cryptoKeyStatements) CreateSigningKey(ctx context.Context, key *domain.SigningKey) error {
 	if err := ensureManagedID(&key.ID, domain.PrefixSigningKey); err != nil {
 		return err
+	}
+	if canBuffer(ctx, s.db) {
+		createdAt, err := bufferInsert(ctx, s.db, "signing_keys", keyColumns, []any{
+			key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose,
+		}, false)
+		if err != nil {
+			return err
+		}
+		key.CreatedAt = createdAt
+		return nil
 	}
 	stmt := buildStatement(createSigningKeyStmt,
 		key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose,
