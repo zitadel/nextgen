@@ -58,24 +58,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - root: aws/preview
-            role: AWS_PREVIEW_PLAN_ROLE_ARN
-            account: AWS_PREVIEW_ACCOUNT_ID
-          - root: aws/prod
-            role: AWS_PROD_PLAN_ROLE_ARN
-            account: AWS_PROD_ACCOUNT_ID
-          - root: aws/org
-            role: AWS_ORG_PLAN_ROLE_ARN
-            account: AWS_ORG_ACCOUNT_ID
+        root: [aws/preview, aws/prod, aws/org]
     # Datadog roots are applied on main only: their plan needs the Datadog
     # keys, which pull requests do not get.
     steps:
       # Until the account is bootstrapped (infra/aws/bootstrap) the plan role
-      # secret is empty; skip instead of failing every pull request.
+      # secret is empty; skip instead of failing every pull request. Each
+      # secret is named outright (no secrets[...] lookup, which would hand
+      # every secret to the runner), and each guard names its own root, so an
+      # unset secret never falls through to another account's role.
       - id: ready
         env:
-          ROLE: ${{ secrets[matrix.role] }}
+          ROLE: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role secret unset); skipping plan."
@@ -93,13 +87,13 @@ jobs:
       - if: steps.ready.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          role-to-assume: ${{ secrets[matrix.role] }}
+          role-to-assume: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
           aws-region: eu-central-1
           mask-aws-account-id: true
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
-          TF_VAR_account_id: ${{ secrets[matrix.account] }}
+          TF_VAR_account_id: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_ACCOUNT_ID || matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || matrix.root == 'aws/org' && secrets.AWS_ORG_ACCOUNT_ID || '' }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
