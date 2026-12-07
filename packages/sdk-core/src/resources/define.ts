@@ -40,6 +40,25 @@ export interface ResourceStore<T> {
    * Reads the resource again and resolves with the newest snapshot. It never rejects.
    */
   readonly refresh: () => Promise<ResourceSnapshot<T>>;
+  /**
+   * Returns the newest snapshot without starting a read. Reading it never starts the first read.
+   */
+  readonly get: () => ResourceSnapshot<T>;
+}
+
+/**
+ * A resource factory: returns the store for a set of parameters, and reads every store it has built
+ * again at once.
+ *
+ * @typeParam P - The parameters of the read.
+ * @typeParam T - The data the read returns.
+ */
+export interface ResourceFactory<P, T> {
+  (params?: P): ResourceStore<T>;
+  /**
+   * Reads every store this factory has built again. It never rejects.
+   */
+  readonly refreshCached: () => Promise<unknown>;
 }
 
 /**
@@ -54,36 +73,47 @@ export interface ResourceStore<T> {
  * @param read - Runs the read for the given parameters and resolves with its data.
  * @returns A function that returns the store for the parameters it receives.
  */
-export function defineResource<P, T>(
-  read: (params: P) => Promise<T>,
-): (params?: P) => ResourceStore<T> {
+export function defineResource<P, T>(read: (params: P) => Promise<T>): ResourceFactory<P, T> {
   const stores = new Map<string, ResourceStore<T>>();
 
-  return (params?: P): ResourceStore<T> => {
+  const factory = (params?: P): ResourceStore<T> => {
     const key = JSON.stringify(params ?? null);
     const existing = stores.get(key);
     if (existing) {
       return existing;
     }
 
-    const $state = atom<ResourceSnapshot<T>>({ status: "loading", data: null, error: null });
+    // `current` is read without `$state.get()`: nanostores starts the mount hook on a bare read,
+    // which would start a second read on every first access.
+    let current: ResourceSnapshot<T> = { status: "loading", data: null, error: null };
+    const $state = atom<ResourceSnapshot<T>>(current);
+
+    const publish = (next: ResourceSnapshot<T>): ResourceSnapshot<T> => {
+      current = next;
+      $state.set(next);
+      return next;
+    };
 
     const refresh = async (): Promise<ResourceSnapshot<T>> => {
       try {
         const data = await read(params as P);
-        $state.set({ status: "ready", data, error: null });
+        return publish({ status: "ready", data, error: null });
       } catch (error) {
-        $state.set({ status: "error", data: $state.get().data, error });
+        return publish({ status: "error", data: current.data, error });
       }
-      return $state.get();
     };
 
     onMount($state, () => {
       void refresh();
     });
 
-    const store: ResourceStore<T> = { $state, refresh };
+    const store: ResourceStore<T> = { $state, refresh, get: () => current };
     stores.set(key, store);
     return store;
   };
+
+  factory.refreshCached = (): Promise<unknown> =>
+    Promise.all([...stores.values()].map((store) => store.refresh()));
+
+  return factory;
 }

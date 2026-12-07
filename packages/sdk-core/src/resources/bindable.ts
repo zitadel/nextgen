@@ -24,7 +24,7 @@ export function bindableResource<T>(
 ): ZitadelBindableStore<ResourceSnapshot<T>> {
   const loading: ResourceSnapshot<T> = { status: "loading", data: null, error: null };
   return {
-    getSnapshot: () => store.$state.get(),
+    getSnapshot: () => store.get(),
     getServerSnapshot: () => loading,
     subscribe: (listener) => store.$state.listen(() => listener()),
     refresh: () => store.refresh(),

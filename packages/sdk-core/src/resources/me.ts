@@ -1,7 +1,7 @@
 import { operations } from "@zitadel/api/generated/operations";
 
-import { getApi, getZitadelConfig, type ZitadelApi } from "../config.js";
-import { defineResource, type ResourceStore } from "./define.js";
+import { getApi, getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelApi } from "../config.js";
+import { defineResource, type ResourceFactory } from "./define.js";
 
 /**
  * The operation names of the API that the caller's own session may read, with a store for each.
@@ -80,7 +80,7 @@ function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
  *
  * @param op - The operation name.
  */
-function selfResource<K extends SelfRead>(op: K): (params?: Params<K>) => ResourceStore<Data<K>> {
+function selfResource<K extends SelfRead>(op: K): ResourceFactory<Params<K>, Data<K>> {
   return defineResource<Params<K>, Data<K>>(
     (params) => callOperation(op, params) as Promise<Data<K>>,
   );
@@ -102,3 +102,25 @@ export const selfStores = {
   listMyTeams: selfResource("listMyTeams"),
   listMyProjects: selfResource("listMyProjects"),
 } satisfies Record<SelfRead, unknown>;
+
+/**
+ * The events that make every self-scoped answer stale: a sign-out, and the project configuration
+ * arriving on the page.
+ */
+const STALE_EVENTS = ["zitadel-signout", ZITADEL_CONFIGURED_EVENT] as const;
+
+/**
+ * Reads every self-scoped store built so far again, when the session changes. The session store
+ * listens for the same events on `document`, so both stores agree.
+ */
+function refreshSelfStores(): void {
+  for (const factory of Object.values(selfStores)) {
+    void factory.refreshCached();
+  }
+}
+
+if (typeof document !== "undefined") {
+  for (const event of STALE_EVENTS) {
+    document.addEventListener(event, refreshSelfStores);
+  }
+}
