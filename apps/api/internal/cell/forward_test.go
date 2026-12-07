@@ -74,3 +74,51 @@ func TestForwardPersonsOffTheControlPlaneIsNext(t *testing.T) {
 		t.Fatal("ForwardPersons wrapped off the control plane")
 	}
 }
+
+// TestControlPlaneTakesWhatACellRelaysOnItsPath: a cell relays what its
+// placement copy does not name to the control plane's explicit path (/cp);
+// the control plane strips it, passes a cell project on to its cell once
+// more, and serves the rest (its own projects, the platform) itself.
+func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
+	var gotPath, gotRelayed string
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotRelayed = r.URL.Path, r.Header.Get(RelayedHeader)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(cellSrv.Close)
+	far := time.Now().Add(time.Hour)
+	dir := &Directory{}
+	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: far})
+	dir.cache.Store("proj_platform", dirEntry{cell: "", until: far})
+	var localPath string
+	cp := &controlPlane{cfg: Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
+		next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			localPath = r.URL.Path
+			w.WriteHeader(http.StatusTeapot)
+		})}
+
+	// A cell project the relaying cell's copy did not have yet.
+	req := httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_eu/jwks", nil)
+	req.Header.Set(RelayedHeader, "1")
+	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || gotPath != "/eu1/oauth/proj_eu/jwks" || gotRelayed == "" {
+		t.Fatalf("cell project: code %d, cell saw %q relayed %q", rec.Code, gotPath, gotRelayed)
+	}
+
+	// The platform's own login is the control plane's.
+	req = httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_platform/jwks", nil)
+	req.Header.Set(RelayedHeader, "1")
+	rec = httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTeapot || localPath != "/oauth/proj_platform/jwks" {
+		t.Fatalf("platform: code %d, served %q", rec.Code, localPath)
+	}
+
+	// The prefix stays a local path.
+	rec = httptest.NewRecorder()
+	cp.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/cp//evil.example/x", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("double slash: code %d", rec.Code)
+	}
+}

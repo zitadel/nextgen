@@ -33,6 +33,10 @@ const (
 	// RelayedHeader marks a request one server already relayed to a cell, so
 	// it is never relayed a second time.
 	RelayedHeader = "X-Zitadel-Cell-Relayed"
+	// ControlPlanePath is the control plane's explicit path prefix: a cell
+	// relays what belongs to the platform to Base + "/cp" + path, since the
+	// plain path may enter at a cell again.
+	ControlPlanePath = "cp"
 	// RouteHeader says how a request reached the cell that answered it:
 	// "edge" (the edge routed it), "relay" (another server relayed it).
 	RouteHeader  = "X-Zitadel-Cell-Route"
@@ -67,7 +71,12 @@ func Wrap(next http.Handler) http.Handler {
 		prefix := "/" + cfg.Self
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// A path under the cell's own prefix was sent to this cell by
+			// name; anything else entered here as the deployment's entry
+			// cell and is routed by its project.
+			prefixed := false
 			if p, ok := strings.CutPrefix(r.URL.Path, prefix); ok && (p == "" || p[0] == '/') {
+				prefixed = true
 				if p == "" {
 					p = "/"
 				}
@@ -151,9 +160,12 @@ func Wrap(next http.Handler) http.Handler {
 				if !ok {
 					projectID, ok = requestProject(r.URL.Path, r.URL.Query())
 				}
+				known := false
 				if ok {
 					if p := DefaultPlacements(); p != nil {
-						if pl, ok := p.Lookup(r.Context(), projectID); ok && pl.Cell != cfg.Self {
+						pl, found := p.Lookup(r.Context(), projectID)
+						known = found
+						if found && pl.Cell != cfg.Self {
 							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
 								attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
 							relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
@@ -167,6 +179,17 @@ func Wrap(next http.Handler) http.Handler {
 							return
 						}
 					}
+				}
+				// What entered here and no cell holds (the platform's own
+				// login, a project the control plane serves, one created
+				// before this cell's copy caught up, a flow the control plane
+				// started) is the control plane's: it goes there once, on its
+				// explicit path, and the control plane passes it on if its
+				// directory names a cell.
+				if !prefixed && !known {
+					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", projectID))
+					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
+					return
 				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.route", route))
@@ -208,6 +231,20 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
+	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
+		if p == "" {
+			p = "/"
+		}
+		if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+			writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
+			return
+		}
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = p
+		r2.URL.RawPath = ""
+		r2.RequestURI = r2.URL.RequestURI()
+		r = r2
+	}
 	if r.URL.Path == FeedPath && r.Method == http.MethodGet {
 		c.serveFeed(w, r)
 		return
@@ -242,7 +279,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// project (its OAuth server, its end-user session, its flows): the
 	// control plane holds none of it, so it goes on once, as it came, to the
 	// project's cell, which answers as if it had been called directly.
-	if r.Header.Get(RelayedHeader) == "" {
+	// A cell relays here what its copy of the placements did not name, so a
+	// relayed request is routed too: the cell it reaches serves it, whatever
+	// it is, and never relays it again.
+	{
 		if projectID, cellID := publicRoute(r); projectID != "" || cellID != "" {
 			if projectID != "" && c.dir != nil {
 				got, err := c.dir.Get(r.Context(), projectID)

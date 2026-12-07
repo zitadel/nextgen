@@ -665,15 +665,12 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		audit.RetentionTriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
-		api.IDPCallbackUpstreamPath("github"),
-		api.IDPCallbackPath("github"),
-		// The platform project's issuer and a project's.
+		// The platform project's issuer.
 		oauth.Prefix + "/authorize",
 		oauth.Prefix + "/token",
-		oauth.Prefix + "/proj_1/token",
-		oauth.Prefix + "/proj_1/jwks",
 		"/.well-known/oauth-authorization-server" + oauth.Prefix,
-		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
+		// A cell's explicit path to the control plane (cell POC).
+		"/cp/oauth/proj_1/jwks",
 	}
 	for _, name := range []string{
 		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
@@ -683,6 +680,36 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		server = append(server, "/"+name, "/"+name+"/x_1/y")
 	}
 	for _, path := range server {
+		assert.Equal(t, "server", serviceFor(path), path)
+	}
+
+	// What an end user's browser or an SDK proxy calls about a project,
+	// without a platform credential, enters at the deployment's entry cell
+	// (cell POC), which routes it by its copy of the placements and sends
+	// the platform's own to the control plane.
+	for _, path := range []string{
+		api.IDPCallbackUpstreamPath("github"),
+		api.IDPCallbackPath("github"),
+		oauth.Prefix + "/proj_1",
+		oauth.Prefix + "/proj_1/token",
+		oauth.Prefix + "/proj_1/jwks",
+		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
+		"/.well-known/oauth-authorization-server/sdk" + oauth.Prefix + "/proj_1",
+		client.PathPrefix + "/flows",
+		client.PathPrefix + "/flows/flow_1/submit",
+		client.PathPrefix + "/projects/proj_1/sessions/me",
+		client.PathPrefix + "/projects/proj_1/auth_attempts",
+		client.PathPrefix + "/projects/proj_1/users/me",
+	} {
+		assert.Equal(t, "cell-eu", serviceFor(path), path)
+	}
+	// A project's management stays on the control plane.
+	for _, path := range []string{
+		client.PathPrefix + "/projects/proj_1",
+		client.PathPrefix + "/projects/proj_1/deployments",
+		client.PathPrefix + "/projects/proj_1/users/usr_1",
+		client.PathPrefix + "/platform/projects",
+	} {
 		assert.Equal(t, "server", serviceFor(path), path)
 	}
 

@@ -254,6 +254,90 @@
       }
     },
     {
+      "source": "/cp/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*oauth/proj_[^/]+)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/flows",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/flows/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me/:path(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"
@@ -334,13 +418,13 @@
     {
       "source": "/idp/:slug/callback",
       "destination": {
-        "service": "server"
+        "service": "cell-eu"
       }
     },
     {
       "source": "/__nextgen/idp/:slug/callback",
       "destination": {
-        "service": "server"
+        "service": "cell-eu"
       }
     },
     {
