@@ -14,19 +14,24 @@ import (
 // TicketPrefix starts a cell ticket: the short-lived bearer the control plane
 // hands a console person for one project in one cell, so the console's reads
 // of that project go to the cell directly instead of through the control
-// plane's hop. zct_<cell>_<payload>.<signature>: the cell is in clear so the
+// plane's hop. A ticket says who the person is, nothing about what they may
+// do: the cell asks the control plane's Check for that (Remote), as it would
+// ask its own grants. zct_<cell>_<payload>.<signature>: the cell is in clear so the
 // edge routes the ticket by prefix, as it does a zsk_ secret.
 const TicketPrefix = "zct_"
 
 // TicketTTL is how long a ticket is good for. The console asks for a new one
-// before it runs out; a person whose access is revoked keeps reading the
-// project at most this long.
-const TicketTTL = 5 * time.Minute
+// before it runs out. A revoked grant is the Check's to stop (authzCacheTTL);
+// a session that signs out keeps its ticket at most this long.
+const TicketTTL = time.Minute
 
 type ticketClaims struct {
 	Project string `json:"p"`
 	Cell    string `json:"c"`
 	User    string `json:"u"`
+	// Home is the project the person is a user of (the platform project for
+	// a console person): where their grants and membership edges start.
+	Home    string `json:"h"`
 	Expires int64  `json:"e"`
 }
 
@@ -34,21 +39,22 @@ type ticketClaims struct {
 type Ticket struct {
 	Project string
 	User    string
+	Home    string
 	Expires time.Time
 }
 
-// SignTicket returns a ticket that lets userID read projectID in cellID until
-// it expires. It is signed with the cell's hop key under its own label, so a
+// SignTicket returns a ticket that names userID, a user of homeProjectID, to
+// cellID for reads of projectID until it expires. It is signed with the cell's hop key under its own label, so a
 // ticket is never a hop and a hop never a ticket.
-func (c Config) SignTicket(projectID, cellID, userID string, now time.Time) (string, time.Time, error) {
+func (c Config) SignTicket(projectID, cellID, userID, homeProjectID string, now time.Time) (string, time.Time, error) {
 	if len(c.Secret) == 0 {
 		return "", time.Time{}, errors.New("cell: NEXTGEN_CELL_HOP_SECRET is not set")
 	}
-	if projectID == "" || cellID == "" || userID == "" {
-		return "", time.Time{}, errors.New("cell: a ticket names a project, a cell and a person")
+	if projectID == "" || cellID == "" || userID == "" || homeProjectID == "" {
+		return "", time.Time{}, errors.New("cell: a ticket names a project, a cell, a person and their home")
 	}
 	exp := now.Add(TicketTTL)
-	payload, err := json.Marshal(ticketClaims{Project: projectID, Cell: cellID, User: userID, Expires: exp.Unix()})
+	payload, err := json.Marshal(ticketClaims{Project: projectID, Cell: cellID, User: userID, Home: homeProjectID, Expires: exp.Unix()})
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -99,15 +105,16 @@ func (c Config) VerifyTicket(bearer string, now time.Time) (Ticket, error) {
 	if now.Unix() > claims.Expires {
 		return Ticket{}, errors.New("cell: ticket expired")
 	}
-	if claims.Project == "" || claims.User == "" {
-		return Ticket{}, errors.New("cell: the ticket names no project or person")
+	if claims.Project == "" || claims.User == "" || claims.Home == "" {
+		return Ticket{}, errors.New("cell: the ticket names no project, person or home")
 	}
-	return Ticket{Project: claims.Project, User: claims.User, Expires: time.Unix(claims.Expires, 0)}, nil
+	return Ticket{Project: claims.Project, User: claims.User, Home: claims.Home, Expires: time.Unix(claims.Expires, 0)}, nil
 }
 
 // TicketReads reports whether a request is one a ticket may make: a read.
-// Writes keep going through the control plane, which authorizes the person
-// for them; a ticket only says the person may read the project.
+// Writes keep going through the control plane for now: the POC's cells hold
+// no CSRF state, and a write's events and effects on the control plane's own
+// rows (grants, teams) are the control plane's.
 func TicketReads(r *http.Request) bool {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:

@@ -104,6 +104,10 @@ func Wrap(next http.Handler) http.Handler {
 						return
 					}
 					span.SetAttributes(attribute.String("zitadel.cell.credential", "ticket"))
+					if rev := requestRevision(r, time.Now()); rev > 0 {
+						r = r.WithContext(WithMinRevision(r.Context(), rev))
+						span.SetAttributes(attribute.Int64("zitadel.authz.min_revision", rev))
+					}
 				}
 			}
 			if hasSecret && other != cfg.Self {
@@ -179,6 +183,16 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == FeedPath && r.Method == http.MethodGet {
 		c.serveFeed(w, r)
 		return
+	}
+	if r.URL.Path == AuthzCheckPath && r.Method == http.MethodPost {
+		c.serveCheck(w, r)
+		return
+	}
+	// Every write the control plane answers carries the authz revision it
+	// committed at, so a console can ask a cell for Checks at least that
+	// fresh (a write that changed no grant only costs a cache miss).
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w = &revisionWriter{ResponseWriter: w}
 	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
@@ -606,7 +620,9 @@ func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusNotFound, "cell.not_in_cell", "the project is not in a cell")
 		return
 	}
-	// The same check a hop makes: the person may read the project here.
+	// The same check a hop makes: the person may read the project here. The
+	// ticket carries no more than who they are; each request the cell gets
+	// with it asks the control plane's Check (cached briefly) what they may.
 	if !c.authorized(r, projectID) {
 		writeError(w, http.StatusForbidden, "cell.ticket_denied", "the session may not read this project")
 		return
@@ -617,7 +633,9 @@ func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
 		return
 	}
-	ticket, exp, err := c.cfg.SignTicket(projectID, cellID, userID, time.Now())
+	// A console session is a session of the platform project: its person is
+	// a user there, which is where the cell's Check starts from.
+	ticket, exp, err := c.cfg.SignTicket(projectID, cellID, userID, domain.PlatformProjectID, time.Now())
 	if err != nil {
 		span.RecordError(err)
 		writeError(w, http.StatusServiceUnavailable, "cell.ticket_unavailable", "no cell ticket can be signed here")

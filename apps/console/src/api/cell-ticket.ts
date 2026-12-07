@@ -11,7 +11,17 @@
  * keeps going through the control plane, which authorizes the person for it.
  * A ticket the cell refuses (expired, revoked placement) is dropped and the
  * request sent once more the usual way.
+ *
+ * A ticket only says who the person is; the cell asks the control plane what
+ * they may do and keeps an allow for a short while. A write the control plane
+ * answers carries the authz revision it committed at
+ * (`X-Zitadel-Authz-Revision`); the console sends the newest one it has seen
+ * on every ticket read, so the cell does not answer from an allow older than
+ * the person's own grant change (a zookie).
  */
+
+/** The header that carries an authz revision both ways. */
+export const AUTHZ_REVISION_HEADER = "X-Zitadel-Authz-Revision";
 
 /** The prefix a project id starts with. */
 const PROJECT_PREFIX = "proj_";
@@ -64,6 +74,14 @@ export function withCellTickets(
 ): typeof fetch {
   const held = new Map<string, Held>();
   const pending = new Map<string, Promise<string | undefined>>();
+  let revision = 0;
+
+  /** Remembers the newest revision an answer carries. */
+  const track = (res: Response): Response => {
+    const value = Number(res.headers.get(AUTHZ_REVISION_HEADER));
+    if (Number.isSafeInteger(value) && value > revision) revision = value;
+    return res;
+  };
 
   const ticketFor = (project: string): Promise<string | undefined> => {
     const now = Date.now();
@@ -102,26 +120,23 @@ export function withCellTickets(
     const url = new URL(request?.url ?? String(input), window.location.href);
     // A Request whose body only it holds cannot be sent twice.
     const oneShotBody = request !== undefined && request.body !== null && init.body === undefined;
-    if (
-      url.origin !== apiOrigin ||
-      oneShotBody ||
-      init.body instanceof ReadableStream ||
-      !ticketable(method, url)
-    ) {
-      return next(input, init);
+    if (url.origin !== apiOrigin) return next(input, init);
+    if (oneShotBody || init.body instanceof ReadableStream || !ticketable(method, url)) {
+      return track(await next(input, init));
     }
     const headers = new Headers(init.headers ?? request?.headers);
     const project = requestProject(url);
     if (!project || headers.has("Authorization") || project === ownProject()) {
-      return next(input, init);
+      return track(await next(input, init));
     }
     const ticket = await ticketFor(project);
-    if (!ticket) return next(input, init);
+    if (!ticket) return track(await next(input, init));
     headers.set("Authorization", `Bearer ${ticket}`);
+    if (revision > 0) headers.set(AUTHZ_REVISION_HEADER, String(revision));
     const res = await next(input, { ...init, headers });
     if (res.status !== 401) return res;
     // The cell refused the ticket: forget it and go the usual way once.
     held.delete(project);
-    return next(input, init);
+    return track(await next(input, init));
   };
 }

@@ -653,6 +653,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
 	}
+	// A control plane answers its cells' Checks from its own grants (cell POC).
+	if cell.Load().IsControlPlane() {
+		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool))
+	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
 	// project's primary origins are its issuers, and the release deployed to

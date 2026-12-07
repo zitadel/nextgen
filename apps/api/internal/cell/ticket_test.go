@@ -10,7 +10,7 @@ import (
 func TestTicketIsBoundToCellAndTime(t *testing.T) {
 	cp := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1", "us1"}}
 	now := time.Unix(1_800_000_000, 0)
-	ticket, exp, err := cp.SignTicket("proj_A", "eu1", "user_1", now)
+	ticket, exp, err := cp.SignTicket("proj_A", "eu1", "user_1", "proj_platform", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,8 +21,8 @@ func TestTicketIsBoundToCellAndTime(t *testing.T) {
 		t.Fatalf("TicketCell = %q %v", id, ok)
 	}
 	eu := Config{Secret: []byte("hop-secret"), Self: "eu1"}
-	got, err := eu.VerifyTicket(ticket, now.Add(time.Minute))
-	if err != nil || got.Project != "proj_A" || got.User != "user_1" {
+	got, err := eu.VerifyTicket(ticket, now.Add(30*time.Second))
+	if err != nil || got.Project != "proj_A" || got.User != "user_1" || got.Home != "proj_platform" {
 		t.Fatalf("verify = %+v %v", got, err)
 	}
 	if _, err := eu.VerifyTicket(ticket, now.Add(TicketTTL+time.Second)); err == nil {

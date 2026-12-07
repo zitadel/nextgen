@@ -14,6 +14,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -92,7 +93,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return handleCellHop(ctx, t.Token)
 	}
 	if strings.HasPrefix(t.Token, cell.TicketPrefix) && cell.Load().IsCell() {
-		return handleCellTicket(ctx, t.Token)
+		return s.handleCellTicket(ctx, t.Token)
 	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
@@ -155,12 +156,14 @@ func handleCellHop(ctx context.Context, bearer string) (context.Context, error) 
 	return withActorFromToken(ctx, &domain.Token{ProjectID: projectID, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
 }
 
-// handleCellTicket takes a cell ticket (cell POC): the control plane checked
-// that the person may read the project and signed that for this cell. The
-// cell lets the request read as the control plane's hop would, in the
-// ticket's project only, and the events name the person. The cell's HTTP
-// layer (cell.Wrap) refuses a ticket on anything but a read.
-func handleCellTicket(ctx context.Context, bearer string) (context.Context, error) {
+// handleCellTicket takes a cell ticket (cell POC): the control plane signed
+// for this cell who the person is, as their console session would say it.
+// The request then runs as that person's session would: every Check asks the
+// control plane's grants (resolver.WithRemote over cell.Remote, cached
+// briefly), so a viewer gets what a viewer gets and resource relations count.
+// The cell's HTTP layer (cell.Wrap) refuses a ticket on anything but a read
+// of the ticket's project.
+func (s SecurityHandler) handleCellTicket(ctx context.Context, bearer string) (context.Context, error) {
 	ticket, err := cell.Load().VerifyTicket(bearer, time.Now())
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -168,13 +171,21 @@ func handleCellTicket(ctx context.Context, bearer string) (context.Context, erro
 	if pathProject, ok := PathProject(ctx); ok && pathProject != ticket.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The ticket names another project than the path.")
 	}
-	ctx = WithScopeContext(ctx, ScopeContext{
-		ProjectID:     ticket.Project,
-		Scope:         cell.HopScope,
-		PrincipalType: domain.AuthzPrincipalTypeSKProj,
-		PrincipalID:   ticket.Project,
-	})
-	return withActorFromToken(ctx, &domain.Token{ProjectID: ticket.Project, UserID: ticket.User, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
+	remote := cell.DefaultRemote()
+	if remote == nil {
+		return nil, domain.ErrInternal(errors.New("cell: no way to the control plane's check")).WithMessage("this cell cannot authorize a ticket")
+	}
+	scope := ScopeContext{
+		ProjectID:     ticket.Home,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   ticket.User,
+	}
+	if s.platformProjectID != "" && ticket.Home == s.platformProjectID {
+		scope.PlatformProjectID = s.platformProjectID
+	}
+	ctx = resolver.WithRemote(ctx, remote)
+	ctx = WithScopeContext(ctx, scope)
+	return withActorFromToken(ctx, &domain.Token{ProjectID: ticket.Home, UserID: ticket.User, Type: domain.TokenTypeSessionToken}), nil
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

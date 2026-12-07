@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requestProject, ticketable, withCellTickets } from "./cell-ticket";
+import { AUTHZ_REVISION_HEADER, requestProject, ticketable, withCellTickets } from "./cell-ticket";
 
 const origin = window.location.origin;
 
@@ -79,5 +79,31 @@ describe("withCellTickets", () => {
     expect(res.status).toBe(200);
     expect(next).toHaveBeenCalledTimes(2);
     expect(new Headers(next.mock.calls[1]?.[1]?.headers).has("Authorization")).toBe(false);
+  });
+
+  it("sends the newest authz revision a write answered with each ticket read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ ticket: "zct_eu1_x.y", cell: "eu1", expires_at: Date.now() / 1000 + 300 }),
+      ),
+    );
+    const next = vi.fn(async (_i: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST" && !String(_i).endsWith("/query")) {
+        return new Response("{}", {
+          status: 201,
+          headers: { [AUTHZ_REVISION_HEADER]: "1800000000123" },
+        });
+      }
+      return json({});
+    });
+    const f = withCellTickets(next as unknown as typeof fetch, "", origin, () => "");
+    await f(`${origin}/api/v1/events?project_id=proj_A`);
+    expect(new Headers(next.mock.calls[0]?.[1]?.headers).has(AUTHZ_REVISION_HEADER)).toBe(false);
+    await f(`${origin}/api/v1/grants`, { method: "POST", body: "{}" });
+    await f(`${origin}/api/v1/events?project_id=proj_A`);
+    expect(new Headers(next.mock.calls[2]?.[1]?.headers).get(AUTHZ_REVISION_HEADER)).toBe(
+      "1800000000123",
+    );
   });
 });
