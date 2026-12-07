@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 1 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 097](../../adrs/097-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
@@ -209,7 +211,7 @@ non-breaking changes.
 | `is_linking_allowed`, `auto_linking` | When the deferred account-linking journey is designed and implemented. |
 | `creation: auto_only` | When the engine has the error branch for incomplete claims ([Provisioning](#provisioning)). Additive enum value. |
 | `is_auto_update` | When per-property verification state exists |
-| `enabled` | **Not planned.** An unlisted connection is already inert. Furthermore, a config flag is a poor mechanism for an emergency disable (due to release latency, and rollbacks would inadvertently re-enable it). Imperative runtime disabling remains an open point. |
+| `enabled` | **Team connections only** ([ADR 097 §2](../../adrs/097-team-connections.md#2-enabled-switches-a-team-connection-off)). It switches one team connection off. It is not valid on a project connection: an unlisted connection is already inert. It is not the emergency switch either, because a config flag is a poor mechanism for an emergency disable (due to release latency, and rollbacks would inadvertently re-enable it). Imperative runtime disabling remains an open point. |
 | `kind`, `audience`, `default_schema` | **Cut completely.** No identified use case or need. |
 
 ## Claim Mapping
@@ -685,7 +687,10 @@ Behaviors this design relies on but does not implement.
   This mechanism must be per-environment, execute in seconds, and remain immune
   to config rollbacks.
   Because of these requirements, it must be specified as part of the runtime
-  surface, never as a configuration field.
+  surface, not as a configuration field.
+  The `enabled` field of a team connection is not this mechanism: it retires
+  or replaces the provider of one Team through a deployment
+  ([ADR 097 §2](../../adrs/097-team-connections.md#2-enabled-switches-a-team-connection-off)).
   Attempts pin a revision at start
   ([Immutability and Revisions](#immutability-and-revisions)), so the disable is
   checked again at callback; otherwise it takes effect only for new attempts.

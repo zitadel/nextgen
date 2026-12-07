@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 4 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 097](../../adrs/097-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This CLI journey turns a selected provider (e.g., "Google") into configuration
 files.

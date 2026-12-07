@@ -69,6 +69,9 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 | **client** | A technical integration of an application: its credentials and at most one OAuth config. A confidential client can be a principal, acting as itself or for a user. |
 | **app_group** | A bundle of related apps that share a role/grant container. **LOCKED rename** from today's "project" (the authz container — not the tenant). |
 | **idp** | External identity provider the project federates **to**. Zitadel acts as OIDC/SAML client downstream. |
+| **team connection** | An **idp** connection that belongs to exactly one **team**. A connection without a team is a **project connection** and serves the whole **project**. Avoid: "Enterprise SSO connection", "organization IdP". |
+| **team context** | The **team** an app names when it starts a sign-in. Avoid: "workspace", which is the app's own word for what it maps to a team. |
+| **Enterprise SSO** | The feature name for sign-in through **team connections**. A product term only: no resource or field carries it. |
 | **user** | See §1. Identity inside a project. |
 | **session** | Durable post-auth container, carries verified factors and every currently satisfied `assurance_levels[]` value. Produced by a completed auth_attempt. Detail in [`flowengine/session-api.md`](flowengine/session-api.md). |
 | **grant** | Explicit access record binding a principal to a permission/relation at a scope (user ↔ app, team ↔ project, member ↔ role, or a raw permission/relation assignment). Long-form in [ADR 032](../adrs/032-permission-catalogs.md). |

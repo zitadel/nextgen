@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 2 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 097](../../adrs/097-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This document defines how a user schema declares which external identity
 providers (like Google or a company's own OIDC provider) its users are permitted to sign in with, and
@@ -130,6 +132,13 @@ offers it in a step.
 | Listed and offered in a flow step | The button, on that page. | the cross-checks below |
 | Removed from `sso.providers`, or `sso.enabled: false` | This user type no longer uses the provider. Every flow that still offers it is an error until its step drops it. | Flow enables SSO, Provider ID validity, errors |
 
+These four states describe a project connection. A team connection is not
+listed by a schema, so "Inert Connection" does not apply to it. Its states are
+in ADR 097
+([§2](../../adrs/097-team-connections.md#2-enabled-switches-a-team-connection-off),
+[§6](../../adrs/097-team-connections.md#6-the-team-context-is-hintteam_id-kept-for-the-whole-flow),
+[§7](../../adrs/097-team-connections.md#7-a-team-connection-follows-the-release)).
+
 A disabled authentication slot must be written exactly as `{"enabled": false}`
 and must drop its `providers` array.
 If a disabled slot attempts to retain its array, the schema will explicitly
@@ -193,7 +202,9 @@ Same split as `user-property.json` / `property-name.json`.
 
 ### `providers` and `enabled` Must Agree
 
-The `providers` array is required and non-empty when SSO is enabled.
+When SSO is enabled, the slot has a non-empty `providers` array, or
+`team_connections: true`, or both
+([ADR 097 §4](../../adrs/097-team-connections.md#4-one-switch-in-the-user-schema-and-one-on-the-sso-step)).
 
 - **Avoiding the "Absent-Means-All" Footgun:** If an omitted array defaulted to
   "allow all," adding a new company SSO connection for one specific schema would
