@@ -76,3 +76,40 @@ func TestWithForwardedNoStore(t *testing.T) {
 		})
 	}
 }
+
+// TestRequestOrigin pins which forwarded hosts the server believes on its
+// own: none sent, one that repeats Host, or a configured origin. Any other
+// is a claim, and DirectOrigin is what the request itself says. Not
+// parallel: the known origins are the process's.
+func TestRequestOrigin(t *testing.T) {
+	httputil.SetKnownOrigins([]string{"https://cloud.example.com/"})
+	t.Cleanup(func() { httputil.SetKnownOrigins(nil) })
+
+	for _, tt := range []struct {
+		name        string
+		host        string
+		fwd         string
+		wantOrigin  string
+		wantVouched bool
+		wantDirect  string
+	}{
+		{name: "no forwarded host", host: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://cloud.example.com"},
+		{name: "forwarded host repeats host", host: "Cloud.example.com", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://Cloud.example.com"},
+		{name: "configured origin behind an internal host", host: "api-eu1.run.app", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://api-eu1.run.app"},
+		{name: "any other forwarded host is a claim", host: "api-eu1.run.app", fwd: "app.example.com", wantOrigin: "https://app.example.com", wantDirect: "https://api-eu1.run.app"},
+		{name: "a loopback claim is a claim", host: "api-eu1.run.app", fwd: "localhost:3000", wantOrigin: "https://localhost:3000", wantDirect: "https://api-eu1.run.app"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Host = tt.host
+			r.Header.Set("X-Forwarded-Proto", "https")
+			if tt.fwd != "" {
+				r.Header.Set("X-Forwarded-Host", tt.fwd)
+			}
+			origin, vouched := httputil.RequestOrigin(r)
+			assert.Equal(t, tt.wantOrigin, origin)
+			assert.Equal(t, tt.wantVouched, vouched)
+			assert.Equal(t, tt.wantDirect, httputil.DirectOrigin(r))
+		})
+	}
+}
