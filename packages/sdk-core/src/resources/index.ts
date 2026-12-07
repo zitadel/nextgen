@@ -1,10 +1,10 @@
 export { bindableResource } from "./bindable.js";
 export {
   defineResource,
-  type ResourceFactory,
-  type ResourceSnapshot,
-  type ResourceStatus,
-  type ResourceStore,
+  type ZitadelResourceFactory,
+  type ZitadelResourceSnapshot,
+  type ZitadelResourceStatus,
+  type ZitadelResourceStore,
 } from "./define.js";
 export {
   excludedOperations,

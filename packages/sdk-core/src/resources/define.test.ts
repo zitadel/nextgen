@@ -15,6 +15,11 @@ describe("defineResource", () => {
     expect(reads).toBe(2);
   });
 
+  it("shares one store for parameters whose keys are in a different order", () => {
+    const factory = defineResource(async (params: { a: number; b: number }) => params.a + params.b);
+    expect(factory({ a: 1, b: 2 })).toBe(factory({ b: 2, a: 1 }));
+  });
+
   it("builds nothing on refreshCached before a store exists", async () => {
     let reads = 0;
     const factory = defineResource(async () => {

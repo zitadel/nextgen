@@ -1,7 +1,7 @@
 import { operations } from "@zitadel/api/generated/operations";
 
 import { getApi, getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelApi } from "../config.js";
-import { defineResource, type ResourceFactory } from "./define.js";
+import { defineResource, type ZitadelResourceFactory } from "./define.js";
 
 /**
  * The operation names of the API that the caller's own session may read, with a store for each.
@@ -80,7 +80,7 @@ function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
  *
  * @param op - The operation name.
  */
-function selfResource<K extends SelfRead>(op: K): ResourceFactory<Params<K>, Data<K>> {
+function selfResource<K extends SelfRead>(op: K): ZitadelResourceFactory<Params<K>, Data<K>> {
   return defineResource<Params<K>, Data<K>>(
     (params) => callOperation(op, params) as Promise<Data<K>>,
   );

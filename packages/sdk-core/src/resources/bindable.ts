@@ -1,5 +1,5 @@
 import type { ZitadelBindableStore } from "../hooks/resource-binding.js";
-import type { ResourceSnapshot, ResourceStore } from "./define.js";
+import type { ZitadelResourceSnapshot, ZitadelResourceStore } from "./define.js";
 
 /**
  * Adapts a resource store to the store shape every framework binding reads.
@@ -20,9 +20,9 @@ import type { ResourceSnapshot, ResourceStore } from "./define.js";
  * ```
  */
 export function bindableResource<T>(
-  store: ResourceStore<T>,
-): ZitadelBindableStore<ResourceSnapshot<T>> {
-  const loading: ResourceSnapshot<T> = { status: "loading", data: null, error: null };
+  store: ZitadelResourceStore<T>,
+): ZitadelBindableStore<ZitadelResourceSnapshot<T>> {
+  const loading: ZitadelResourceSnapshot<T> = { status: "loading", data: null, error: null };
   return {
     getSnapshot: () => store.get(),
     getServerSnapshot: () => loading,
