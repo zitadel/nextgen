@@ -1,43 +1,43 @@
 ---
-title: createSession
-description: Read whether a user is signed in, and who, from Solid components.
+title: useSession
+description: Read whether a user is signed in, and who, from Svelte components.
 ---
 
-`createSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
 
 The first component that uses the hook asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs. Every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer lasts for the page's life, so a component that mounts later reuses it.
 
 ## Import
 
-```tsx
-import { createSession } from "@zitadel/sdk-solid";
+```ts
+import { useSession } from "@zitadel/sdk-svelte";
 ```
 
 ## Usage
 
-```tsx
-import { createSession } from "@zitadel/sdk-solid";
-import { Show } from "solid-js";
+```svelte
+<script lang="ts">
+  import { useSession } from "@zitadel/sdk-svelte";
 
-export default function AccountMenu() {
-  const session = createSession();
-  return (
-    <Show when={session.status !== "loading"}>
-      <Show when={session.status !== "error"} fallback={<span role="alert">Session unavailable</span>}>
-        <Show when={session.status === "authenticated"} fallback={<a href="/login">Sign in</a>}>
-          <a href="/profile">{session.session?.display ?? session.session?.identifier ?? "Account"}</a>
-        </Show>
-      </Show>
-    </Show>
-  );
-}
+  const session = useSession();
+</script>
+
+{#if $session.status === "loading"}
+  <span></span>
+{:else if $session.status === "error"}
+  <span role="alert">Session unavailable</span>
+{:else if $session.status === "authenticated"}
+  <a href="/profile">{$session.session?.display ?? $session.session?.identifier ?? "Account"}</a>
+{:else}
+  <a href="/login">Sign in</a>
+{/if}
 ```
 
-Read the result by property access, as in `session.status`, so that it stays reactive in JSX. Do not destructure it, because that reads the value once.
+It returns a readable Svelte store of the result, so you read it as `$session`. `refresh` is also on the store itself, as `session.refresh()`.
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/solid#wire-the-sdk-into-your-app).
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/svelte#wire-the-sdk-into-your-app).
 
 ## Result
 
@@ -82,6 +82,6 @@ A route guard or loader is not a component. In the browser, `sessionStore().sett
 
 ## See also
 
-- [`createUser`](/docs/sdks/solid/hooks/create-user): the user view of the same read.
-- [Solid hooks](/docs/sdks/solid/hooks): every hook in this SDK.
-- [Solid SDK](/docs/sdks/solid): install and wire up the SDK.
+- [`useUser`](/docs/sdks/svelte/hooks/use-user): the user view of the same read.
+- [Svelte hooks](/docs/sdks/svelte/hooks): every hook in this SDK.
+- [Svelte SDK](/docs/sdks/svelte): install and wire up the SDK.

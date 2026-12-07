@@ -1,43 +1,57 @@
 ---
-title: zitadelSession
-description: Read whether a user is signed in, and who, from Svelte components.
+title: useUser
+description: Read who is signed in from SvelteKit components.
 ---
 
-`zitadelSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+`useUser()` reads who is signed in, for your own UI that needs only the user. It is the user view of `useSession()`: it shares the same read, so a page that uses both causes one request.
 
-The first component that uses the hook asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs. Every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer lasts for the page's life, so a component that mounts later reuses it.
+It keeps its answer for the page's life, as `useSession()` does, and it reads again whenever `useSession()` does.
+
+`useUser` is the hook that `@zitadel/sdk-svelte` exports. `@zitadel/sdk-sveltekit` re-exports it by name, together with `sessionStore` and the `ZitadelSession*` types.
 
 ## Import
 
 ```ts
-import { zitadelSession } from "@zitadel/sdk-svelte";
+import { useUser } from "@zitadel/sdk-sveltekit/components";
 ```
 
 ## Usage
 
 ```svelte
 <script lang="ts">
-  import { zitadelSession } from "@zitadel/sdk-svelte";
+  import { useUser } from "@zitadel/sdk-sveltekit/components";
 
-  const session = zitadelSession();
+  const user = useUser();
 </script>
 
-{#if $session.status === "loading"}
-  <span></span>
-{:else if $session.status === "error"}
-  <span role="alert">Session unavailable</span>
-{:else if $session.status === "authenticated"}
-  <a href="/profile">{$session.session?.display ?? $session.session?.identifier ?? "Account"}</a>
-{:else}
-  <a href="/login">Sign in</a>
+{#if $user.status === "authenticated"}
+  <p>Hello, {$user.user?.display ?? $user.user?.identifier}</p>
 {/if}
 ```
 
-It returns a readable Svelte store of the result, so you read it as `$session`. `refresh` is also on the store itself, as `session.refresh()`.
+It returns a readable Svelte store of the result, so you read it as `$user`. `refresh` is also on the store itself, as `user.refresh()`.
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/svelte#wire-the-sdk-into-your-app).
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
+
+The manual setup calls `configureZitadel()` only inside the login component, and server middleware does not initialize the browser store. Without a call in the root layout, opening any other page directly leaves the hook at `session.no_project`:
+
+```svelte
+<!-- src/routes/+layout.svelte -->
+<script lang="ts">
+  import { browser } from "$app/environment";
+  import { configureZitadel } from "@zitadel/sdk-sveltekit/components";
+
+  let { children } = $props();
+
+  if (browser) {
+    configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+  }
+</script>
+
+{@render children()}
+```
 
 ## Result
 
@@ -46,7 +60,7 @@ The hook takes no arguments. It reads the project and proxy path from `configure
 | Field | Meaning |
 | --- | --- |
 | `status` | `loading`, `authenticated`, `unauthenticated` or `error`. See [Status values](#status-values). |
-| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `user` | The signed-in user, as the client-safe identity: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token. |
 | `error` | `null`, or `{ code, message }` for the latest failed read. It can be set while `status` is still `authenticated` or `unauthenticated`, when a refresh fails. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
 | `isRefreshing` | Whether a read is running while the last answer stays visible. |
 | `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
@@ -78,10 +92,10 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), so the next p
 
 On a server, and during hydration, the hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
 
-A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing.  Enforce access on the server as well.
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.
 
 ## See also
 
-- [`zitadelUser`](/docs/sdks/svelte/hooks/zitadel-user): the user view of the same read.
-- [Svelte hooks](/docs/sdks/svelte/hooks): every hook in this SDK.
-- [Svelte SDK](/docs/sdks/svelte): install and wire up the SDK.
+- [`useSession`](/docs/sdks/sveltekit/hooks/use-session): the session view of the same read.
+- [SvelteKit hooks](/docs/sdks/sveltekit/hooks): every hook in this SDK.
+- [SvelteKit SDK](/docs/sdks/sveltekit): install and wire up the SDK.
