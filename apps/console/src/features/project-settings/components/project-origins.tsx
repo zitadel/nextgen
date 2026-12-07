@@ -1,3 +1,4 @@
+import { IdText } from "@/components/id-text";
 import { EllipsisVertical, ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
@@ -542,9 +543,9 @@ function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }
       <dt className="font-medium text-muted-foreground">Issuer URL</dt>
       {/* The copy glyph sits 2px inside its 16px button, so it lands 6px after the URL. */}
       <dd className="group flex min-w-0 items-center gap-1">
-        <span className="truncate text-foreground" title={issuer.issuer}>
-          {issuer.issuer}
-        </span>
+        {/* One line, as the design draws it, cut in the middle: the tail, the
+            project id, is what tells two projects' issuers apart. */}
+        <IdText id={issuer.issuer} title={issuer.issuer} className="text-foreground" />
         <CopyButton
           value={issuer.issuer}
           label={`Copy ${issuer.issuer}`}

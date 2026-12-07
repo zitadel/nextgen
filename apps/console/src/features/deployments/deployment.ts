@@ -140,7 +140,7 @@ export function rollbackChangesNothing(deployment: Deployment, live?: Deployment
 }
 
 /**
- * What the Rollback drawer offers: the primary deployment that is live, and
+ * What the Roll back drawer offers: the primary deployment that is live, and
  * the superseded primary deployments it can go back to, newest first. One
  * that would change nothing is left out; so is one of a revoked release,
  * which the server refuses.

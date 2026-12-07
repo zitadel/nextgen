@@ -137,7 +137,7 @@ test("rolls the primary origins back to a superseded deployment", async ({
   const superseded = page.getByRole("row").filter({ hasText: first.id }).first();
   await expect(superseded.getByText("inactive")).toBeVisible();
   await superseded.getByRole("button", { name: /^Actions for / }).click();
-  await page.getByRole("menuitem", { name: "Rollback" }).click();
+  await page.getByRole("menuitem", { name: "Roll back" }).click();
 
   const drawer = page.getByRole("dialog", { name: "Roll back deployment" });
   await expect(drawer).toBeVisible();
@@ -235,7 +235,7 @@ test("reads a deployed release's OAuth switch and gives its origin an issuer URL
     .getByRole("region", { name: "Origins" })
     .getByRole("listitem")
     .filter({ hasText: origin });
-  await expect(row.getByText(`${origin}/__nextgen/oauth/${projectId}`)).toBeVisible();
+  await expect(row).toContainText(`${origin}/__nextgen/oauth/${projectId}`);
   await expect(row.getByRole("link", { name: `OAuth metadata for ${origin}` })).toHaveAttribute(
     "href",
     `${origin}/.well-known/oauth-authorization-server/__nextgen/oauth/${projectId}`,

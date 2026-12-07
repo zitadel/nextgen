@@ -533,7 +533,7 @@ describe("release actions", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for rel_1" }));
     expect(await screen.findByRole("menuitem", { name: "Deploy" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: "Deploy" }));
     expect(await screen.findByRole("dialog", { name: "Deploy release" })).toBeInTheDocument();
   });
@@ -566,7 +566,7 @@ describe("release actions", () => {
     );
     await renderAt("/releases/rel_1");
 
-    await pick("Rollback");
+    await pick("Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     // What the origins serve now, and this release's own deployment chosen.

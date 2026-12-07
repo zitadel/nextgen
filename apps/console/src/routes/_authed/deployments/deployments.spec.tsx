@@ -402,7 +402,7 @@ describe("rollback from a row", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_same" }));
     expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
   });
 
   it("rolls back to a superseded deployment, naming the live one", async () => {
@@ -435,10 +435,10 @@ describe("rollback from a row", () => {
     // The live release's own earlier deployment offers no rollback.
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_same" }));
     expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
 
-    await pick("dep_old", "Rollback");
+    await pick("dep_old", "Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     expect(
@@ -477,7 +477,7 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_narrow", "Rollback");
+    await pick("dep_narrow", "Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
@@ -501,7 +501,7 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_old", "Rollback");
+    await pick("dep_old", "Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
@@ -528,7 +528,7 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_old", "Rollback");
+    await pick("dep_old", "Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
@@ -544,7 +544,7 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_live", "Rollback");
+    await pick("dep_live", "Roll back");
     const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     expect(
@@ -568,7 +568,7 @@ describe("rollback from a row", () => {
     for (const id of ["dep_preview", "dep_revoked"]) {
       await userEvent.click(await screen.findByRole("button", { name: `Actions for ${id}` }));
       expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-      expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
       await userEvent.keyboard("{Escape}");
     }
   });
@@ -862,7 +862,7 @@ describe("OAuth in the drawers", () => {
     );
     await renderAt("/deployments");
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     const submit = drawer.getByRole("button", { name: "Roll back deployment" });
     await waitFor(() => expect(answer[OAUTH_OFF] && answer[OAUTH_ON]).toBeDefined());
@@ -907,7 +907,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     expect(await drawer.findByText("Disabled")).toBeInTheDocument();
     const alert = within(await drawer.findByRole("alert"));
@@ -939,7 +939,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     const alert = within(await drawer.findByRole("alert"));
     expect(
@@ -973,7 +973,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     const alert = within(await drawer.findByRole("alert"));
     const [off, dropped] = alert.getAllByRole("list");
@@ -999,7 +999,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const alert = within(await screen.findByRole("alert"));
     expect(
       alert.getByText(
@@ -1021,7 +1021,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     const choice = (await drawer.findByRole("radio", { name: /rel_off/ })).closest("label");
     expect(choice).toHaveTextContent("Superseded");
@@ -1040,7 +1040,7 @@ describe("OAuth in the drawers", () => {
     await renderAt("/deployments");
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rollback" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
     const alert = within(await drawer.findByRole("alert"));
     expect(alert.getByText("https://app.acme.com")).toBeInTheDocument();
