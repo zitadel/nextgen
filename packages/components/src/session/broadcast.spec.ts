@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   SESSION_CHANGED_EVENT,
-  SessionBroadcast,
   SESSION_CHANNEL_NAME,
+  SessionBroadcast,
   type SessionBroadcastTarget,
   type SessionChangeDetail,
-} from "./session-broadcast.js";
+} from "./broadcast.js";
 
 /**
  * Builds a target that behaves like a page: a real event target with a visibility state.
@@ -34,17 +34,34 @@ function heardOn(target: EventTarget): (SessionChangeDetail | undefined)[] {
   return heard;
 }
 
-/**
- * Waits for the channel's message queue to deliver.
- *
- * @returns A promise that settles after a macrotask.
- */
-async function delivered(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 20));
-}
-
 const open: SessionBroadcast[] = [];
 const outside: BroadcastChannel[] = [];
+
+/**
+ * Starts a broadcast on a real channel, and closes it after the test.
+ *
+ * @param target - The target the broadcast fires on.
+ * @returns The broadcast.
+ */
+function listening(target: SessionBroadcastTarget): SessionBroadcast {
+  const broadcast = new SessionBroadcast({
+    channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
+    target,
+  });
+  open.push(broadcast);
+  return broadcast;
+}
+
+/**
+ * Opens a channel the way another tab does, and closes it after the test.
+ *
+ * @returns The channel.
+ */
+function otherTab(): BroadcastChannel {
+  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+  outside.push(channel);
+  return channel;
+}
 
 afterEach(() => {
   for (const broadcast of open.splice(0)) {
@@ -59,50 +76,39 @@ describe("SessionBroadcast", () => {
   it("fires the changed event with the kind when another tab announces", async () => {
     const target = page();
     const heard = heardOn(target);
-    open.push(
-      new SessionBroadcast({ channel: new BroadcastChannel(SESSION_CHANNEL_NAME), target }),
-    );
+    listening(target);
 
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    outside.push(otherTab);
-    otherTab.postMessage({ change: "signed-out" });
-    await delivered();
+    otherTab().postMessage({ change: "signed-out" });
 
-    expect(heard).toEqual([{ change: "signed-out" }]);
+    await vi.waitFor(() => {
+      expect(heard).toEqual([{ change: "signed-out" }]);
+    });
   });
 
   it("ignores a message that is not a session change", async () => {
     const target = page();
     const heard = heardOn(target);
-    open.push(
-      new SessionBroadcast({ channel: new BroadcastChannel(SESSION_CHANNEL_NAME), target }),
-    );
+    listening(target);
 
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    outside.push(otherTab);
-    otherTab.postMessage(null);
-    otherTab.postMessage({ change: "signed-sideways" });
-    otherTab.postMessage("signed-in");
-    await delivered();
+    const sender = otherTab();
+    sender.postMessage(null);
+    sender.postMessage({ change: "signed-sideways" });
+    sender.postMessage("signed-in");
+    sender.postMessage({ change: "signed-out" });
 
-    expect(heard).toEqual([]);
+    await vi.waitFor(() => {
+      expect(heard).toEqual([{ change: "signed-out" }]);
+    });
   });
 
   it("posts the kind and nothing else for the other tabs", async () => {
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    outside.push(otherTab);
     const posted = new Promise<unknown>((resolve) => {
-      otherTab.addEventListener("message", (message) => {
+      otherTab().addEventListener("message", (message) => {
         resolve(message.data);
       });
     });
-    const broadcast = new SessionBroadcast({
-      channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
-      target: page(),
-    });
-    open.push(broadcast);
 
-    broadcast.announce("signed-in");
+    listening(page()).announce("signed-in");
 
     expect(await posted).toEqual({ change: "signed-in" });
   });
@@ -110,33 +116,30 @@ describe("SessionBroadcast", () => {
   it("does not fire the changed event in the tab that announced", async () => {
     const target = page();
     const heard = heardOn(target);
-    const broadcast = new SessionBroadcast({
-      channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
-      target,
-    });
-    open.push(broadcast);
+    const broadcast = listening(target);
 
     broadcast.announce("signed-in");
-    await delivered();
+    otherTab().postMessage({ change: "signed-out" });
 
-    expect(heard).toEqual([]);
+    await vi.waitFor(() => {
+      expect(heard).toEqual([{ change: "signed-out" }]);
+    });
   });
 
   it("stops firing once closed", async () => {
-    const target = page();
-    const heard = heardOn(target);
-    const broadcast = new SessionBroadcast({
-      channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
-      target,
+    const closedTarget = page();
+    const closedHeard = heardOn(closedTarget);
+    listening(closedTarget).close();
+    const liveTarget = page();
+    const liveHeard = heardOn(liveTarget);
+    listening(liveTarget);
+
+    otherTab().postMessage({ change: "signed-in" });
+
+    await vi.waitFor(() => {
+      expect(liveHeard).toEqual([{ change: "signed-in" }]);
     });
-    broadcast.close();
-
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    outside.push(otherTab);
-    otherTab.postMessage({ change: "signed-in" });
-    await delivered();
-
-    expect(heard).toEqual([]);
+    expect(closedHeard).toEqual([]);
   });
 
   it("fires the changed event with no kind when the tab becomes visible and there is no channel", () => {
@@ -170,5 +173,17 @@ describe("SessionBroadcast", () => {
 
   it("shares one broadcast per page", () => {
     expect(SessionBroadcast.shared()).toBe(SessionBroadcast.shared());
+  });
+
+  it("makes a new shared broadcast once the shared one is closed", () => {
+    const first = SessionBroadcast.shared();
+    first?.close();
+
+    const second = SessionBroadcast.shared();
+
+    expect(second).not.toBe(first);
+    expect(() => {
+      second?.announce("signed-in");
+    }).not.toThrow();
   });
 });

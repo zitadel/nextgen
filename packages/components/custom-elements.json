@@ -11643,7 +11643,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
+              "default": "new SessionController({ host: this, resolve: () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), onSettled: () => this.projectTemplate(), })"
             },
             {
               "kind": "field",
@@ -11984,7 +11984,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController(this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), )"
+              "default": "new SessionController({ host: this, resolve: () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), })"
             },
             {
               "kind": "method",
@@ -12648,7 +12648,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/session/session-broadcast.ts",
+      "path": "src/session/broadcast.ts",
       "declarations": [
         {
           "kind": "variable",
@@ -12680,7 +12680,8 @@
                 "text": "BroadcastChannel | null"
               },
               "privacy": "private",
-              "readonly": true
+              "readonly": true,
+              "description": "The channel to post on and listen to, or `null` where the browser has none."
             },
             {
               "kind": "field",
@@ -12689,7 +12690,8 @@
                 "text": "SessionBroadcastTarget"
               },
               "privacy": "private",
-              "readonly": true
+              "readonly": true,
+              "description": "Where the changed event fires and, without a channel, visibility is watched."
             },
             {
               "kind": "method",
@@ -12729,19 +12731,27 @@
                   "text": "void"
                 }
               },
-              "description": "Stops listening and closes the channel."
+              "description": "Stops listening and closes the channel. The page's shared broadcast is forgotten too, so the\nnext SessionBroadcast.shared makes a new one instead of handing out a closed channel."
             },
             {
               "kind": "field",
               "name": "onMessage",
               "privacy": "private",
-              "readonly": true
+              "readonly": true,
+              "description": "Turns a message from another tab into the changed event, and ignores anything that is not a\nSessionChangeDetail.",
+              "parameters": [
+                {
+                  "description": "The message the channel delivered.",
+                  "name": "message"
+                }
+              ]
             },
             {
               "kind": "field",
               "name": "onVisibility",
               "privacy": "private",
-              "readonly": true
+              "readonly": true,
+              "description": "Fires the changed event, with no detail, when the tab becomes visible again."
             }
           ]
         }
@@ -12752,7 +12762,7 @@
           "name": "SESSION_CHANNEL_NAME",
           "declaration": {
             "name": "SESSION_CHANNEL_NAME",
-            "module": "src/session/session-broadcast.ts"
+            "module": "src/session/broadcast.ts"
           }
         },
         {
@@ -12760,7 +12770,7 @@
           "name": "SESSION_CHANGED_EVENT",
           "declaration": {
             "name": "SESSION_CHANGED_EVENT",
-            "module": "src/session/session-broadcast.ts"
+            "module": "src/session/broadcast.ts"
           }
         },
         {
@@ -12768,93 +12778,20 @@
           "name": "SessionBroadcast",
           "declaration": {
             "name": "SessionBroadcast",
-            "module": "src/session/session-broadcast.ts"
+            "module": "src/session/broadcast.ts"
           }
         }
       ]
     },
     {
       "kind": "javascript-module",
-      "path": "src/session/session-controller.ts",
+      "path": "src/session/controller.ts",
       "declarations": [
         {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
+          "description": "The signed-in visitor and the sign-out call shared by `<zitadel-session>` and\n`<zitadel-logout>`.",
           "name": "SessionController",
           "members": [
-            {
-              "kind": "field",
-              "name": "display",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "identifier",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "userId",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "loading",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "errorMessage",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "identityRequested",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "identityReads",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "field",
-              "name": "loadFailed",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "onSessionChanged",
-              "privacy": "private",
-              "readonly": true
-            },
             {
               "kind": "field",
               "name": "host",
@@ -12863,37 +12800,151 @@
               },
               "privacy": "private",
               "readonly": true,
-              "parameters": [
-                {
-                  "description": "Returns the host's project and API handle, throwing while no\nproject is resolvable.",
-                  "name": "resolve"
-                },
-                {
-                  "description": "Runs after the identity fetch resolves or fails.",
-                  "name": "onIdentitySettled"
-                }
-              ],
-              "default": "host"
+              "description": "The element the controller belongs to."
             },
             {
               "kind": "field",
               "name": "resolve",
               "type": {
-                "text": "() => Resolved"
+                "text": "() => ResolvedApi"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "resolve"
+              "description": "Returns the host's project and API handle, and throws while no project is resolvable."
             },
             {
               "kind": "field",
-              "name": "onIdentitySettled",
+              "name": "onSettled",
               "type": {
-                "text": "() => void | undefined"
+                "text": "(() => void) | undefined"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "onIdentitySettled"
+              "description": "Runs after a read of the session settles."
+            },
+            {
+              "kind": "field",
+              "name": "broadcast",
+              "type": {
+                "text": "Pick<SessionBroadcast, \"announce\"> | null"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "Where a sign-out is announced to the other tabs, or `null` where there is none."
+            },
+            {
+              "kind": "field",
+              "name": "snapshot",
+              "type": {
+                "text": "SessionSnapshot"
+              },
+              "privacy": "private",
+              "default": "{ visitor: null, signingOut: false, failure: null }",
+              "description": "What the controller knows now. It is replaced, never changed, so a render sees one consistent\nstate."
+            },
+            {
+              "kind": "field",
+              "name": "connection",
+              "type": {
+                "text": "AbortController | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "Ends the listener for other tabs' changes while the host is attached; `null` while detached."
+            },
+            {
+              "kind": "field",
+              "name": "reading",
+              "type": {
+                "text": "AbortController | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The read that may still answer. Aborting it makes its answer dropped; `null` before the first\nread of an attachment."
+            },
+            {
+              "kind": "field",
+              "name": "display",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visitor's human-readable name, empty while nobody is shown.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "identifier",
+              "type": {
+                "text": "string"
+              },
+              "description": "The identifier the visitor signed in with, empty while nobody is shown.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "userId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visitor's user ID, empty while nobody is shown. A host that renders only for a signed-in\nvisitor checks it.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The single identity line: the name, else the identifier, else the user ID.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether a sign-out is in flight.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text of the error to show, empty when there is none.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
             },
             {
               "kind": "method",
@@ -12902,7 +12953,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Reads the session, and starts listening for changes other tabs announce."
             },
             {
               "kind": "method",
@@ -12911,7 +12963,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Stops listening and drops a read in flight, so a host that is attached again reads afresh."
             },
             {
               "kind": "method",
@@ -12920,16 +12973,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
-            },
-            {
-              "kind": "field",
-              "name": "label",
-              "type": {
-                "text": "string"
               },
-              "description": "Single identity line: human-readable name, then identifier, then user id.",
-              "readonly": true
+              "description": "Reads the session once a framework has assigned the project after the host mounted."
             },
             {
               "kind": "method",
@@ -12938,7 +12983,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Hides the current error."
             },
             {
               "kind": "method",
@@ -12948,14 +12994,33 @@
                   "text": "void"
                 }
               },
-              "description": "Forgets the identity the last read named, so a host that renders only for\na signed-in visitor stops rendering once the session is revoked."
+              "description": "Forgets the visitor the last read named, so a host that renders only for a signed-in visitor\nstops rendering once the session is revoked."
+            },
+            {
+              "kind": "method",
+              "name": "refuseNavigation",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The text to show."
+                }
+              ],
+              "description": "Shows the error of an app-supplied URL the host refused to follow."
             },
             {
               "kind": "method",
               "name": "signOut",
               "return": {
                 "type": {
-                  "text": "Promise<boolean>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -12964,72 +13029,55 @@
                   "optional": true,
                   "type": {
                     "text": "() => void"
-                  }
+                  },
+                  "description": "Runs once the session is revoked, before the event fires."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project, with credentials; the server clears the cookie."
             },
             {
               "kind": "method",
-              "name": "maybeLoadIdentity",
+              "name": "replace",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "reloadIdentity",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Reads the identity again after another tab changed the session, so this\nhost shows the new signed-in visitor, or nobody once that tab signed out."
-            },
-            {
-              "kind": "method",
-              "name": "clearLoadError",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "loadIdentity",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
                 }
               },
               "parameters": [
                 {
-                  "name": "{ client, project }",
+                  "name": "change",
                   "type": {
-                    "text": "Resolved"
-                  }
+                    "text": "Partial<SessionSnapshot>"
+                  },
+                  "description": "The parts of the snapshot that differ."
                 }
-              ]
+              ],
+              "description": "Replaces the snapshot with itself changed by `change`, and asks the host to render."
+            },
+            {
+              "kind": "method",
+              "name": "read",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Reads the session and shows who it names, or nobody. A failed read keeps the visitor shown and\nshows the error; a read that succeeds drops an earlier read's error but keeps a sign-out's.\nDoes nothing while no project is resolvable."
             }
           ],
           "events": [
             {
               "type": {
-                "text": "CustomEvent<ZitadelSignoutDetail>"
+                "text": "CustomEvent<SessionSignoutDetail>"
               },
               "description": "The session was revoked; carries the display and identifier.",
               "name": "zitadel-signout"
             },
             {
               "type": {
-                "text": "CustomEvent<ZitadelSessionErrorDetail>"
+                "text": "CustomEvent<SessionErrorDetail>"
               },
               "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
               "name": "zitadel-session-error"
@@ -13043,7 +13091,152 @@
           "name": "SessionController",
           "declaration": {
             "name": "SessionController",
-            "module": "src/session/session-controller.ts"
+            "module": "src/session/controller.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/errors.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SESSION_FAILURE_MESSAGE",
+          "type": {
+            "text": "Readonly<Record<SessionPhase, string>>"
+          },
+          "default": "{ load: \"Could not load the session. Please try again.\", signout: \"Sign-out failed. Please try again.\", }",
+          "description": "The fixed message each failed SessionPhase shows."
+        },
+        {
+          "kind": "function",
+          "name": "isNoSession",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "error",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What the session request rejected with."
+            }
+          ],
+          "description": "Tells whether a rejected session request is the backend's own \"no live session\" answer."
+        },
+        {
+          "kind": "function",
+          "name": "describeSessionFailure",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "error",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What the request rejected with."
+            },
+            {
+              "name": "phase",
+              "type": {
+                "text": "SessionPhase"
+              },
+              "description": "Whether the identity load or the sign-out failed."
+            }
+          ],
+          "description": "Describes a failed session request for the `zitadel-session-error` event."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SESSION_FAILURE_MESSAGE",
+          "declaration": {
+            "name": "SESSION_FAILURE_MESSAGE",
+            "module": "src/session/errors.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "isNoSession",
+          "declaration": {
+            "name": "isNoSession",
+            "module": "src/session/errors.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "describeSessionFailure",
+          "declaration": {
+            "name": "describeSessionFailure",
+            "module": "src/session/errors.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/navigable.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "REFUSED_NAVIGATION_MESSAGE",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"Refused to navigate: the target URL must use http or https.\"",
+          "description": "The text a session element shows when it refuses to follow an app-supplied URL."
+        },
+        {
+          "kind": "function",
+          "name": "isNavigable",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "target",
+              "type": {
+                "text": "string"
+              },
+              "description": "The app-supplied URL."
+            },
+            {
+              "name": "base",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL a relative target resolves against, usually the document's base URI."
+            }
+          ],
+          "description": "Tells whether a session element may send the browser to a URL."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "REFUSED_NAVIGATION_MESSAGE",
+          "declaration": {
+            "name": "REFUSED_NAVIGATION_MESSAGE",
+            "module": "src/session/navigable.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "isNavigable",
+          "declaration": {
+            "name": "isNavigable",
+            "module": "src/session/navigable.ts"
           }
         }
       ]

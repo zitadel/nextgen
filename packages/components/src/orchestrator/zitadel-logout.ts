@@ -4,7 +4,8 @@ import { property } from "../internal/property.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
-import { SessionController } from "../session/session-controller.js";
+import { SessionController } from "../session/controller.js";
+import { isNavigable, REFUSED_NAVIGATION_MESSAGE } from "../session/navigable.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
 import { baseHostStyles, focusVisibleStyles, t } from "../styles/index.js";
@@ -204,11 +205,11 @@ export class ZitadelLogout extends ZitadelConfigured {
   private readonly themeController = new ThemeController(this);
 
   // Re-projects once identity settles so template-mode markup shows it.
-  private readonly session = new SessionController(
-    this,
-    () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    () => this.projectTemplate(),
-  );
+  private readonly session = new SessionController({
+    host: this,
+    resolve: () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
+    onSettled: () => this.projectTemplate(),
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -348,17 +349,9 @@ export class ZitadelLogout extends ZitadelConfigured {
    * @returns Whether the navigation went ahead.
    */
   private navigateTo(target: string, assign: (url: string) => void): boolean {
-    let allowed = false;
-    try {
-      const { protocol } = new URL(target, document.baseURI);
-      allowed = protocol === "http:" || protocol === "https:";
-    } catch {
-      allowed = false;
-    }
-    if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+    if (!isNavigable(target, document.baseURI)) {
+      this.session.refuseNavigation(REFUSED_NAVIGATION_MESSAGE);
       this.open = true;
-      this.requestUpdate();
       return false;
     }
     assign(target);

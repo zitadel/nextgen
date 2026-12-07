@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 
+import { SESSION_CHANNEL_NAME } from "../session/broadcast.js";
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 
@@ -42,10 +43,12 @@ let currentProjectId = "test";
 let sessionStatus = 200;
 let revokeStatus = 204;
 let csrfStatus = 200;
+let sessionHeld: Promise<void> | null = null;
 const getLog: string[] = [];
 
-const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
+const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, async ({ request }) => {
   getLog.push(request.url);
+  await sessionHeld;
   if (sessionStatus === 403) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
@@ -87,6 +90,9 @@ const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }
       { status: 403 },
     );
   }
+  if (revokeStatus === 500) {
+    return new HttpResponse(null, { status: 500 });
+  }
   return new HttpResponse(null, { status: 204 });
 });
 
@@ -106,6 +112,7 @@ afterEach(() => {
   sessionStatus = 200;
   revokeStatus = 204;
   csrfStatus = 200;
+  sessionHeld = null;
   server.resetHandlers(getHandler, csrfHandler, deleteHandler);
 });
 
@@ -310,6 +317,54 @@ describe("<zitadel-session>", () => {
     expect(deleteLog[0]?.csrf).toBe(CSRF_TOKEN);
     expect(events).toHaveLength(1);
     expect(events[0]?.detail).toMatchObject({ display: "", identifier: "alice@acme.com" });
+  });
+
+  it("tells the other tabs once the session is revoked", async () => {
+    const element = mount();
+    await flush(element);
+    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    otherTab.addEventListener("message", (message) => heard.push(message.data));
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    otherTab.close();
+
+    expect(heard).toEqual([{ change: "signed-out" }]);
+  });
+
+  it("tells the other tabs nothing when the sign-out fails", async () => {
+    revokeStatus = 500;
+    const element = mount();
+    await flush(element);
+    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    otherTab.addEventListener("message", (message) => heard.push(message.data));
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    otherTab.close();
+
+    expect(heard).toEqual([]);
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Sign-out failed. Please try again.",
+    );
+  });
+
+  it("drops the answer of a read that began before the sign-out", async () => {
+    let release = (): void => {};
+    sessionHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    release();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
   it.each([

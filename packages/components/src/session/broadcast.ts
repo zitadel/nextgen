@@ -75,7 +75,14 @@ const SHARED_SLOT = Symbol.for("@zitadel/components/session-broadcast");
  * ```
  */
 export class SessionBroadcast {
+  /**
+   * The channel to post on and listen to, or `null` where the browser has none.
+   */
   private readonly channel: BroadcastChannel | null;
+
+  /**
+   * Where the changed event fires and, without a channel, visibility is watched.
+   */
   private readonly target: SessionBroadcastTarget;
 
   /**
@@ -126,14 +133,25 @@ export class SessionBroadcast {
   }
 
   /**
-   * Stops listening and closes the channel.
+   * Stops listening and closes the channel. The page's shared broadcast is forgotten too, so the
+   * next {@link SessionBroadcast.shared} makes a new one instead of handing out a closed channel.
    */
   close(): void {
+    const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
+    if (slots[SHARED_SLOT] === this) {
+      slots[SHARED_SLOT] = undefined;
+    }
     this.channel?.removeEventListener("message", this.onMessage);
     this.channel?.close();
     this.target.removeEventListener("visibilitychange", this.onVisibility);
   }
 
+  /**
+   * Turns a message from another tab into the changed event, and ignores anything that is not a
+   * {@link SessionChangeDetail}.
+   *
+   * @param message - The message the channel delivered.
+   */
   private readonly onMessage = (message: MessageEvent<unknown>): void => {
     const data = message.data as Partial<SessionChangeDetail> | null;
     if (data?.change === "signed-in" || data?.change === "signed-out") {
@@ -143,6 +161,9 @@ export class SessionBroadcast {
     }
   };
 
+  /**
+   * Fires the changed event, with no detail, when the tab becomes visible again.
+   */
   private readonly onVisibility = (): void => {
     if (this.target.visibilityState === "visible") {
       this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));

@@ -1,4 +1,5 @@
 import { webcrypto } from "node:crypto";
+import { SESSION_CHANNEL_NAME } from "../session/broadcast.js";
 import {
   applyBranding,
   applyPasskey,
@@ -734,6 +735,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("exchanges the handoff token and navigates when post-sign-in-url is set", async () => {
+    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    otherTab.addEventListener("message", (message) => heard.push(message.data));
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -762,7 +766,10 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(exchanges).toHaveLength(1);
       expect(exchanges[0]?.body.handoff_token).toBeTruthy();
       expect(exchanges[0]?.projectId).toBe("demo-project");
+      await waitFor(() => (heard.length > 0 ? heard : null));
+      expect(heard).toEqual([{ change: "signed-in" }]);
     } finally {
+      otherTab.close();
       Object.defineProperty(window, "location", {
         configurable: true,
         value: location,
@@ -771,6 +778,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("reports a failed handoff exchange without navigating or showing the signed-in screen", async () => {
+    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    otherTab.addEventListener("message", (message) => heard.push(message.data));
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -800,7 +810,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
+      expect(heard).toEqual([]);
     } finally {
+      otherTab.close();
       Object.defineProperty(window, "location", {
         configurable: true,
         value: location,
