@@ -52,6 +52,14 @@ const (
 
 	MCPToolCalls     = "zitadel.mcp.tool.calls"
 	MCPConfirmations = "zitadel.mcp.confirmations"
+
+	JobsTaken           = "zitadel.jobs.taken"
+	JobsCompleted       = "zitadel.jobs.completed"
+	JobsFailed          = "zitadel.jobs.failed"
+	JobsDead            = "zitadel.jobs.dead"
+	JobsExpired         = "zitadel.jobs.expired"
+	JobsPerformDuration = "zitadel.jobs.perform.duration"
+	JobsTakeLag         = "zitadel.jobs.take.lag"
 )
 
 // Attribute keys. The database keys are the semantic convention's; CacheNameKey
@@ -70,6 +78,7 @@ const (
 	SourceKey    = attribute.Key("source")
 	EventTypeKey = attribute.Key("type")
 	RevisionKey  = attribute.Key("mcp.revision")
+	JobNameKey   = attribute.Key("name")
 )
 
 // Kind is the OpenTelemetry instrument type of an instrument.
@@ -121,7 +130,6 @@ type DBSystem string
 const (
 	DBSystemPostgreSQL DBSystem = "postgresql"
 	DBSystemSQLite     DBSystem = "sqlite"
-	DBSystemSpanner    DBSystem = "gcp.spanner"
 )
 
 // PoolName names a connection pool. There is one per dialect that pools
@@ -343,15 +351,15 @@ func Catalogue() []Instrument {
 	}
 	poolName := Attribute{
 		Key:         DBConnectionPoolKey,
-		Description: "The connection pool. Spanner has no pool and reports neither instrument.",
+		Description: "The connection pool.",
 		Values:      values(PoolPostgres, PoolSQLite),
 	}
 	return []Instrument{
 		{
 			Name: DBOperationDuration, Kind: KindHistogram, Unit: "s",
-			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
+			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
 			Attributes: []Attribute{
-				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite, DBSystemSpanner)},
+				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite)},
 				{Key: DBQuerySummaryKey, Description: "The statement method that issued the call, as `type.Method` (for example `tokenStatements.GetTokenByID`). Fixed in code."},
 			},
 		},
@@ -440,6 +448,55 @@ func Catalogue() []Instrument {
 			Description: "MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again.",
 			Attributes: []Attribute{
 				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
+			},
+		},
+		{
+			Name: JobsTaken, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs leased for Perform by the Engine, by handler name. DeadOnTake expiries are not counted here.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsCompleted, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs whose Perform succeeded and Complete matched the lease token, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsFailed, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs whose Perform returned an error and Fail was applied, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsDead, Kind: KindCounter, Unit: "{job}",
+			Description: "Queued jobs that Fail moved to dead (max_attempts reached), by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsExpired, Kind: KindCounter, Unit: "{job}",
+			Description: "Queued jobs Take marked dead for past not_after without Perform (DeadOnTake), by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsPerformDuration, Kind: KindHistogram, Unit: "s",
+			Description: "Duration of one handler Perform, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsTakeLag, Kind: KindHistogram, Unit: "s",
+			Description: "Wall time from the job's run_at until Take leased it for Perform, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
 			},
 		},
 		{

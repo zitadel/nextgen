@@ -27,6 +27,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -119,10 +120,15 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_FRACTION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS",
+		"NEXTGEN_INSTRUMENTATION_IDLE_FLUSH",
+		"NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
 		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
+		"OTEL_EXPORTER_OTLP_TIMEOUT",
+		"OTEL_BSP_EXPORT_TIMEOUT",
+		"OTEL_METRIC_EXPORT_TIMEOUT",
 		"MASTER_KEY_PREVIOUS_ID",
 		"MASTER_KEY_PREVIOUS_PEM_B64",
 		"NEXTGEN_DATABASE_POSTGRES",
@@ -325,9 +331,13 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 				TriggerSecret string `yaml:"trigger_secret"`
 			} `yaml:"retention"`
 		} `yaml:"events"`
+		Jobs struct {
+			TriggerSecret string `yaml:"trigger_secret"`
+		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &config))
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
+	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
@@ -588,28 +598,32 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 1)
+	require.Len(t, config.Crons, 2)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
+	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
 
-	for _, redirect := range config.Redirects {
-		assert.False(t, routeMatches(redirect.Source, audit.RetentionTriggerPath), "redirected by %s", redirect.Source)
-	}
-	var service string
-	for _, rewrite := range config.Rewrites {
-		// The cron job calls the cloud's own host, so go.zitadel.com's rule
-		// does not apply; every other rule still does.
-		if forGoImportHost(rewrite.Has) {
-			continue
+	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+		for _, redirect := range config.Redirects {
+			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
-		if routeMatches(rewrite.Source, audit.RetentionTriggerPath) {
-			var destination struct{ Service string }
-			require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
-			service = destination.Service
-			break
+		var service string
+		for _, rewrite := range config.Rewrites {
+			// The cron job calls the cloud's own host, so go.zitadel.com's rule
+			// does not apply; every other rule still does.
+			if forGoImportHost(rewrite.Has) {
+				continue
+			}
+			if routeMatches(rewrite.Source, path) {
+				var destination struct{ Service string }
+				require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
+				service = destination.Service
+				break
+			}
 		}
+		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
 	}
-	assert.Equal(t, "server", service, "the first rewrite that matches the trigger's path")
 }
 
 // The cloud gives the server its own paths and nothing else: the API under
@@ -658,6 +672,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		jobs.TriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
 		api.IDPCallbackUpstreamPath("github"),
@@ -699,7 +714,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/console/users":                    "console",
 		"/docs/reference/api":               "docs",
 		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
-		"/telemetry/mixpanel/track":         "(external)",
+		"/telemetry/mixpanel/track":         "cloud-functions",
+		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -903,7 +919,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 			assert.NotEmpty(t, os.Getenv(prefix+"BATCH_DURATION"), "the cloud names its export cadence")
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
-		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
@@ -913,6 +929,11 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
+		assert.Equal(t, "1m", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+			assert.Equal(t, "60000", os.Getenv(key), "%s: an export outlives a pause shorter than the idle flush", key)
+		}
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "error lines link to their code")
 	})
 	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "")
@@ -935,6 +956,16 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	t.Run("a local run trusts no traceparent", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "no edge stands in front of it")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses a local run")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "a local run keeps the server's default")
+	})
+	t.Run("an idle flush of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
+		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
+	})
+	t.Run("an export timeout of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
+		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 
@@ -981,12 +1012,13 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
-		assert.Equal(t, "zitadel", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
 	t.Run("no site exports nothing and still serves", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123"})
 		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
 	})
 	t.Run("a blank key exports nothing", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
@@ -1483,6 +1515,8 @@ func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 		"detected 1 missing (out-of-order) migration lower than database version (3): version 2")))
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
 		`launcher: unknown database error: ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`)))
+	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
+		`launcher: unknown database error: ERROR: relation "jobs" already exists (SQLSTATE 42P07)`)))
 }
 
 func TestRunMigrateRecreatesPreviewOnOutOfOrder(t *testing.T) {

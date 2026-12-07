@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -35,6 +36,8 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/dialect/idgen"
@@ -80,7 +83,7 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 			require.NoError(t, err)
 			events := audit.NewRequestBuffer(audit.BatchInserter(func(context.Context, []*domain.Event) error { return nil }), audit.RequestBufferConfig{})
 			t.Cleanup(events.Close)
-			mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, events, nil, nil)
+			mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, events, nil, nil, nil)
 			require.NoError(t, err)
 			handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
@@ -125,8 +128,9 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
 	require.NoError(t, err)
 	retention := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	jobsDrain := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, retention, nil)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, retention, jobsDrain, nil)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{TrustRemoteSpans: true}, propagation.TraceContext{}, muxTracerProvider, mux)
 
@@ -160,6 +164,7 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		{name: "the console's runtime document", method: http.MethodGet, path: consoleRuntimePath, wantStatus: http.StatusOK, wantName: "GET " + consoleRuntimePath, wantRoute: consoleRuntimePath},
 		{name: "a policy report", method: http.MethodPost, path: securityheaders.ReportPath, wantStatus: http.StatusNoContent, wantName: "POST " + securityheaders.ReportPath, wantRoute: securityheaders.ReportPath},
 		{name: "the retention trigger", method: http.MethodPost, path: audit.RetentionTriggerPath, wantStatus: http.StatusAccepted, wantName: "POST " + audit.RetentionTriggerPath, wantRoute: audit.RetentionTriggerPath},
+		{name: "the jobs trigger", method: http.MethodPost, path: jobs.TriggerPath, wantStatus: http.StatusAccepted, wantName: "POST " + jobs.TriggerPath, wantRoute: jobs.TriggerPath},
 		{name: "the IdP callback", method: http.MethodGet, path: api.IDPCallbackPath("google"), wantStatus: http.StatusTeapot, wantName: "GET " + api.IDPCallbackPattern, wantRoute: api.IDPCallbackPattern},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -208,6 +213,74 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 	}
 }
 
+// An OAuth request's server span, and its request line, name the endpoint's
+// route under a project's issuer and under the platform project's, a CORS
+// preflight included; a path no endpoint names keeps the catch-all's.
+func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
+	publicBase, err := url.Parse("https://api.example.com")
+	require.NoError(t, err)
+	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
+	apiServers, err := api.NewServers(liveHandler{}, api.NewSecurityHandler(nil),
+		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
+	require.NoError(t, err)
+	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil, handlers)
+	require.NoError(t, err)
+	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
+
+	for _, tt := range []struct {
+		method, path, wantRoute string
+		preflight               bool
+	}{
+		{method: http.MethodPost, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token"},
+		{method: http.MethodPost, path: "/oauth/token", wantRoute: "/oauth/token"},
+		{method: http.MethodGet, path: "/oauth/proj_123/authorize", wantRoute: "/oauth/{tenant}/authorize"},
+		{method: http.MethodGet, path: "/oauth/proj_123/jwks", wantRoute: "/oauth/{tenant}/jwks"},
+		{method: http.MethodOptions, path: "/oauth/proj_123/token", wantRoute: "/oauth/{tenant}/token", preflight: true},
+		{method: http.MethodGet, path: "/oauth/proj_123/healthz", wantRoute: "/oauth/"},
+	} {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			muxSpans.Reset()
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&logs, nil))
+			r := httptest.NewRequestWithContext(zlog.WithLoggingContext(t.Context(), logger), tt.method, tt.path, nil)
+			if tt.preflight {
+				r.Header.Set("Origin", "https://app.example.com")
+				r.Header.Set("Access-Control-Request-Method", http.MethodPost)
+			}
+			handler.ServeHTTP(httptest.NewRecorder(), r)
+
+			var servers []tracetest.SpanStub
+			for _, s := range muxSpans.GetSpans() {
+				if s.SpanKind == trace.SpanKindServer {
+					servers = append(servers, s)
+				}
+			}
+			require.Len(t, servers, 1)
+			assert.Equal(t, tt.method+" "+tt.wantRoute, servers[0].Name)
+			attrs := attribute.NewSet(servers[0].Attributes...)
+			route, _ := attrs.Value("http.route")
+			assert.Equal(t, tt.wantRoute, route.AsString())
+
+			// The request line names the route too, unless it is the
+			// catch-all, whose pattern is a subtree.
+			var lineRoute any
+			for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+				var line map[string]any
+				require.NoError(t, json.Unmarshal(raw, &line), "%q", raw)
+				if msg, _ := line["msg"].(string); strings.HasPrefix(msg, tt.method+" "+tt.path+" ") {
+					lineRoute = line["http.route"]
+				}
+			}
+			if strings.HasSuffix(tt.wantRoute, "/") {
+				assert.Nil(t, lineRoute)
+			} else {
+				assert.Equal(t, tt.wantRoute, lineRoute)
+			}
+		})
+	}
+}
+
 // Every log line of a request carries the IDs of its server span, the request
 // line included: the span opens in front of the logging middleware and ends
 // after it, on a mount of the API and on one outside it.
@@ -216,7 +289,7 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
 	require.NoError(t, err)
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil, nil)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 

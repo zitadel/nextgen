@@ -24,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
@@ -40,6 +41,24 @@ func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
 	require.True(t, ok)
 
 	assert.Equal(t, "postgresql://postgres@localhost:5432/nextgen?sslmode=disable", postgresConfig)
+}
+
+// A deployment configured for Spanner only through the environment fails at
+// startup, as one configured in the file does, rather than falling back to
+// the local SQLite default.
+func TestLoadConfigRejectsRetiredSpannerEnv(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_DATABASE_SPANNER", "projects/p/instances/i/databases/d")
+
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	require.Contains(t, cfg.Database.Raw, "spanner")
+
+	_, err = buildDatabaseDialect(cfg)
+	require.ErrorIs(t, err, database.ErrUnsupportedDialect("spanner"))
 }
 
 func TestConsoleBaseURL(t *testing.T) {
@@ -199,6 +218,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "")
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
@@ -207,9 +227,11 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	assert.Equal(t, time.Minute, cfg.Server.IdleTimeout)
 	assert.Equal(t, time.Minute, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Zero(t, cfg.Events.Request.FlushWait, "a request does not wait for its event")
+	assert.Zero(t, cfg.Instrumentation.IdleFlush, "no request starts an export")
 
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "0")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "2s")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1s")
 	cfg, err = loadConfig(configPath)
 	require.NoError(t, err)
 	assert.Zero(t, cfg.Server.IdleTimeout)
@@ -217,6 +239,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	// timeout never closes an idle connection.
 	assert.Negative(t, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Equal(t, 2*time.Second, cfg.Events.Request.FlushWait)
+	assert.Equal(t, time.Second, cfg.Instrumentation.IdleFlush)
 }
 
 // TestLoadConfigErrorDefaults pins the error capture defaults of ADR 030

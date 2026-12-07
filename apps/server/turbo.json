@@ -187,19 +187,8 @@
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*"]
     },
-    // Its packages get 45 minutes each (the script's -timeout; spanner.yml's
-    // job allows 60): the migration round trip applies every migration's Up
-    // once per walk, about 20 minutes for 53 migrations on Omni, and grows
-    // with each one.
-    "test:spanner": {
-      "cache": false,
-      "dependsOn": ["go-sources", "go-tests"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH", "ZITADEL_TEST_SPANNER_INSTANCE"],
-      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
-      "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*", "GOOGLE_*", "CLOUDSDK_*", "SPANNER_EMULATOR_HOST"]
-    },
     // The tests `turbo run test` runs: the unit tests and the SQLite lane,
-    // which needs no Docker, side by side. Postgres and Spanner stay apart.
+    // which needs no Docker, side by side. Postgres stays apart.
     "test": {
       "dependsOn": ["test:unit", "test:sqlite"]
     },

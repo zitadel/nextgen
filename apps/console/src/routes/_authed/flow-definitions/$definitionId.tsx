@@ -28,7 +28,7 @@ import { RevisionLink } from "@/features/schemas/components/revision-link";
 import { schemaDisplayName } from "@/features/schemas/model";
 
 export const Route = createFileRoute("/_authed/flow-definitions/$definitionId")({
-  staticData: { scope: "project", resource: "login flow" },
+  staticData: { view: "details", scope: "project", resource: "login flow" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const entry = await api.getFlowDefinition(params.definitionId);

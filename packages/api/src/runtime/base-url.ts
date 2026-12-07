@@ -5,6 +5,16 @@
 export const API_PREFIX = "/api/v1";
 
 /**
+ * The proxy path an app uses when it names none.
+ *
+ * @remarks
+ * It lives in this dependency-free module so that code which needs only the
+ * path, such as the edge middleware, does not import the configuration module
+ * and, through it, the generated API client.
+ */
+export const DEFAULT_PROXY_PATH = "/__nextgen";
+
+/**
  * `base`, a server's origin or a same-origin proxy path, with
  * {@link API_PREFIX} after it: the base URL every operation's path follows.
  * Trailing slashes go, and a base that already ends in the prefix, as an

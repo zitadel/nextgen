@@ -9,5 +9,12 @@
  */
 import "@angular/compiler";
 import { setupTestBed } from "@analogjs/vitest-angular/setup-testbed";
+import { configure } from "@testing-library/angular";
 
 setupTestBed();
+
+/**
+ * A widget loads its template engine and locale on its first render, which on a cold run has taken
+ * seconds, so `waitFor` and `findBy…` allow 30 s, as `expect.poll` does in `vitest.config.ts`.
+ */
+configure({ dom: { asyncUtilTimeout: 30_000 } });

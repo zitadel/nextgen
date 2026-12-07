@@ -3,6 +3,14 @@
     ".": {
       "source": "src/index.tsx",
       "kind": "ui",
+      "session": {
+        "name": "useSession",
+        "why": "Solid libraries name a hook that reads state shared across the page use* (useContext, useWindowSize, useAuth), and useSession returns a store that the shared session subscription updates, so reading session.status in JSX stays reactive."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Solid libraries name a hook that reads state shared across the page use* (useContext, useWindowSize, useAuth), and useUser returns a store that the shared session subscription updates, so reading user.status in JSX stays reactive."
+      },
       "extras": []
     }
   }
