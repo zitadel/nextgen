@@ -10,7 +10,12 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-const flowPrefix = string(domain.PrefixFlow) + "_"
+const (
+	flowPrefix = string(domain.PrefixFlow) + "_"
+	// ssoProxyPrefix is httputil.ProxyPrefix, under which the server also
+	// mounts the provider callback.
+	ssoProxyPrefix = "/__nextgen"
+)
 
 // MintFlowID puts the cell in front of a flow id a cell mints:
 // flow_<cell>_<rest>. Flows run without a credential (the browser holds the
@@ -47,6 +52,7 @@ func FlowCell(id string) (string, bool) {
 //   - /api/v1/sessions/me[/...]?project_id= (the project's end-user session)
 //   - POST /api/v1/flows (project_id in the body)
 //   - /api/v1/flows/{flow_<cell>_...}[/submit]
+//   - /idp/{slug}/callback?state=<project>.<random> (and under /__nextgen)
 //
 // Reading the body of POST /flows leaves r.Body readable again.
 func publicRoute(r *http.Request) (projectID, cellID string) {
@@ -59,6 +65,16 @@ func publicRoute(r *http.Request) (projectID, cellID string) {
 		if i := strings.LastIndex(rest, "/oauth/"); i >= 0 {
 			id, _, _ := strings.Cut(rest[i+len("/oauth/"):], "/")
 			return validProject(id), ""
+		}
+		return "", ""
+	}
+	// A sign-in provider's redirect back: the path names only the
+	// connection, but the state the flow handed the provider starts with
+	// the project (domain.SSOStateProjectID). It is only a routing hint: the
+	// home cell still matches the whole state.
+	if strings.HasPrefix(path, "/idp/") || strings.HasPrefix(path, ssoProxyPrefix+"/idp/") {
+		if strings.HasSuffix(path, "/callback") {
+			return validProject(domain.SSOStateProjectID(r.URL.Query().Get("state"))), ""
 		}
 		return "", ""
 	}

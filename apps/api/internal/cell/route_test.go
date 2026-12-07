@@ -48,6 +48,10 @@ func TestPublicRoute(t *testing.T) {
 		{"POST", "/api/v1/flows/flow_us1_01KWH8Q5NZT7F0N9WD3P2E4YM7/submit", "{}", "", "us1"},
 		{"GET", "/api/v1/flows/flow_01KWH8Q5NZT7F0N9WD3P2E4YM7", "", "", ""},
 		{"GET", "/api/v1/users/me", "", "", ""},
+		{"GET", "/idp/google/callback?code=c&state=" + p + ".r4nd0m", "", p, ""},
+		{"GET", "/__nextgen/idp/google/callback?state=" + p + ".r4nd0m", "", p, ""},
+		{"GET", "/idp/google/callback?state=r4nd0m", "", "", ""},
+		{"GET", "/idp/google/callback?state=" + p + ".", "", "", ""},
 	} {
 		var r = httptest.NewRequest(tc.method, tc.target, nil)
 		if tc.body != "" {
