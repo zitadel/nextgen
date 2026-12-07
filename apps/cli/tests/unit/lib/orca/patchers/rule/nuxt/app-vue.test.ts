@@ -41,6 +41,10 @@ describe("rendersNuxtPage", () => {
     ["the PascalCase element", "<template><NuxtPage /></template>"],
     ["the kebab-case element", "<template><nuxt-page></nuxt-page></template>"],
     ["an element with attributes", '<template><NuxtPage :keepalive="true" /></template>'],
+    [
+      "the element in a template after a script",
+      "<script setup>\nconst title = 'Shop';\n</script>\n<template><div><NuxtPage /></div></template>",
+    ],
   ])("finds %s", (_label, source) => {
     expect(rendersNuxtPage(source)).toBe(true);
   });
@@ -48,6 +52,17 @@ describe("rendersNuxtPage", () => {
   it.each([
     ["a file with no page router", STARTER],
     ["a commented-out page router", "<template><!-- <NuxtPage /> --><div /></template>"],
+    ["a page router in an unclosed comment", "<template><div /><!-- <NuxtPage />"],
+    ["a page router after another comment", "<template><!-- a --><!-- <NuxtPage /> --></template>"],
+    [
+      "a script comment naming the page router",
+      "<script setup>\n// TODO: add <NuxtPage />\n</script>\n<template><header /></template>",
+    ],
+    [
+      "a script string holding the page router",
+      '<template><header /></template>\n<script setup>\nconst tag = "<NuxtPage />";\n</script>',
+    ],
+    ["a file without a template", "<script setup>\nconst tag = '<NuxtPage />';\n</script>"],
     ["an element that only shares the prefix", "<template><NuxtPageHeader /></template>"],
   ])("does not find a page router in %s", (_label, source) => {
     expect(rendersNuxtPage(source)).toBe(false);
