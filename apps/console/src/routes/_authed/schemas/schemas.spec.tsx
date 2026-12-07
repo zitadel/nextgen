@@ -611,6 +611,19 @@ describe("user schema detail", () => {
     expect(code()).toContain("objectType: human-user");
   });
 
+  it("makes the source its viewer's one tab stop", async () => {
+    serveBusiness();
+    await renderAt("/schemas/sch_business");
+    await screen.findByRole("heading", { name: "Business" });
+
+    // WebKit does not focus an overflow scroller on its own, so the source
+    // takes the tab stop explicitly and the panel around it takes none.
+    const panel = screen.getAllByRole("tabpanel").at(-1)!;
+    const source = panel.querySelector("pre")!;
+    expect(source).toHaveAttribute("tabindex", "0");
+    expect(panel).toHaveAttribute("tabindex", "-1");
+  });
+
   it("names the CLI as the only way to change a schema (D0b)", async () => {
     serveBusiness();
     await renderAt("/schemas/sch_business");

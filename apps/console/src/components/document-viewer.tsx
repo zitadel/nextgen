@@ -120,12 +120,17 @@ export function DocumentViewer({
           `aria-controls` names an element that exists. */}
       <TabsContent
         value={view}
-        // The scrolling source inside is the tab stop; the panel is not a second one.
+        // The scroller inside is the tab stop, made one explicitly: WebKit does
+        // not focus an overflow scroller on its own. The panel is not a second.
         tabIndex={-1}
         className="flex-none"
       >
         {view === "fields" && (
-          <div className={cn("overflow-auto", compact ? "max-h-80" : "max-h-[32rem]")}>
+          <div
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll
+            tabIndex={0}
+            className={cn("overflow-auto", compact ? "max-h-80" : "max-h-[32rem]")}
+          >
             {fields}
           </div>
         )}
@@ -138,6 +143,8 @@ export function DocumentViewer({
           the two panels the same order of height the design pairs them at. */}
         <pre
           hidden={view === "fields"}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll
+          tabIndex={0}
           className={cn(
             "overflow-auto p-4 font-mono text-xs leading-5 text-(--zl-syntax-punctuation)",
             // Compact, the source sits in a bordered code block of its own, a
