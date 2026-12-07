@@ -1,0 +1,220 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"sync"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/authz/resolver"
+	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+)
+
+// CellPlatformSide is the platform's credential checks over one way into the
+// control plane's database: the platform reader (the region's copy, or the
+// primary while the copy is behind) or the primary alone.
+type CellPlatformSide struct {
+	Tokens               service.TokenService
+	PersonalAccessTokens PersonalAccessTokenVerifier
+	AccessTokens         service.AccessTokenVerifier
+}
+
+// CellPlatform is how a cell in the global control plane mode authenticates
+// a platform person itself (cell.Platform): their session cookie, personal
+// access token or access token, checked by the control plane's own code over
+// the cell's copy of the control plane's database. A credential the copy
+// refuses is checked once more on the primary, since the copy cannot tell
+// "not here yet" from "gone" and a false 401 signs the console out.
+type CellPlatform struct {
+	platform          platformData
+	platformProjectID string
+	reader, primary   CellPlatformSide
+	// localKeys are the cell's own keys: a session token sealed with one of
+	// them is a project's end user's, which the cell checks as before.
+	localKeys service.KeyService
+	// platformKeys remembers the key ids that sealed platform credentials.
+	platformKeys sync.Map
+}
+
+// platformData is what CellPlatform asks the cell's platform reader
+// (cell.Platform): where to read, whether a refusal may be looked at again on
+// the primary, and the platform epoch.
+type platformData interface {
+	Source(ctx context.Context) cell.PlatformSource
+	ConfirmAllowed(key string) bool
+	ConfirmedNegative(key string)
+	EpochAt(ctx context.Context) time.Time
+}
+
+// NewCellPlatform is the cell's CellPlatform, nil outside the global control
+// plane mode.
+func NewCellPlatform(platformProjectID string, localKeys service.KeyService, reader, primary CellPlatformSide) *CellPlatform {
+	pf := cell.DefaultPlatform()
+	if pf == nil {
+		return nil
+	}
+	return &CellPlatform{platform: pf, platformProjectID: platformProjectID, reader: reader, primary: primary, localKeys: localKeys}
+}
+
+// WithCellPlatform makes the handler of a cell in the global control plane
+// mode authenticate platform people itself and answer their Checks from the
+// copy of the control plane's database. A nil cp changes nothing.
+func (s *SecurityHandler) WithCellPlatform(cp *CellPlatform) *SecurityHandler {
+	if cp == nil {
+		return s
+	}
+	s.cellPlatform = cp
+	s.tokenService = cellPlatformTokens{TokenService: s.tokenService, cp: cp}
+	if cp.reader.PersonalAccessTokens != nil && cp.primary.PersonalAccessTokens != nil {
+		s.personalAccessTokens = cellPlatformPATs{cp: cp}
+	}
+	if cp.reader.AccessTokens != nil && cp.primary.AccessTokens != nil {
+		s.accessTokens = cellPlatformAccessTokens{cp: cp}
+	}
+	return s
+}
+
+// withCellPlatformRemote makes the Checks of a platform person on a cell in
+// the global control plane mode answer from the copy of the control plane's
+// grants (cell.PlatformRemote). A project's own end users keep the cell's
+// grants.
+func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope ScopeContext) context.Context {
+	if s.cellPlatform == nil || scope.PrincipalType != domain.AuthzPrincipalTypeUser || scope.ProjectID == "" ||
+		scope.ProjectID != s.cellPlatform.platformProjectID {
+		return ctx
+	}
+	remote := cell.DefaultPlatformRemote()
+	if remote == nil {
+		return ctx
+	}
+	return resolver.WithRemote(ctx, remote)
+}
+
+// check runs verify on the reader, then once on the primary when the reader
+// refused the credential and the primary may be asked (cell.Platform's
+// negative cache and rate). A refusal the primary repeats is remembered.
+func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(CellPlatformSide) (T, error)) (T, error) {
+	src := cp.platform.Source(ctx)
+	src.Annotate(ctx)
+	var zero T
+	if src.FailClosed {
+		return zero, cell.ErrPlatformUnavailable()
+	}
+	side := cp.reader
+	if src.Primary {
+		side = cp.primary
+	}
+	got, err := verify(side)
+	if err == nil || !isRejectedToken(err) || src.Primary {
+		return got, err
+	}
+	key := "credential:" + credentialKey(credential)
+	if !cp.platform.ConfirmAllowed(key) {
+		return got, err
+	}
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("zitadel.cell.platform_confirmed", true))
+	confirmed, cerr := verify(cp.primary)
+	if cerr != nil && isRejectedToken(cerr) {
+		cp.platform.ConfirmedNegative(key)
+	}
+	if cerr != nil && !isRejectedToken(cerr) {
+		// The primary could not say: the copy's refusal stands.
+		return got, err
+	}
+	return confirmed, cerr
+}
+
+func credentialKey(credential string) string {
+	sum := sha256.Sum256([]byte(credential))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// beforeEpoch reports whether a platform credential created at createdAt was
+// issued before the platform epoch was last raised (after an unplanned
+// promotion of a copy), which refuses it.
+func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
+	if t == nil || t.ProjectID != cp.platformProjectID || t.CreatedAt.IsZero() {
+		return false
+	}
+	epoch := cp.platform.EpochAt(ctx)
+	return !epoch.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
+}
+
+// cellPlatformTokens is a cell's token service in the global control plane
+// mode: a token sealed with a platform key is introspected on the control
+// plane's database, every other one on the cell's own, as before.
+type cellPlatformTokens struct {
+	service.TokenService
+	cp *CellPlatform
+}
+
+func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (*domain.Token, error) {
+	if !t.cp.isPlatformToken(ctx, token) {
+		return t.TokenService.IntrospectToken(ctx, token)
+	}
+	got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
+		return side.Tokens.IntrospectToken(ctx, token)
+	})
+	if err == nil || errors.Is(err, domain.ErrTokenRevoked()) {
+		t.cp.rememberPlatformKey(token)
+	}
+	if err == nil && t.cp.beforeEpoch(ctx, got) {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return got, err
+}
+
+// isPlatformToken says whether token is sealed with a key the cell does not
+// hold: a platform key, since the cell's own projects' keys are all in its
+// database. One the cell holds is a project's, checked as before.
+func (cp *CellPlatform) isPlatformToken(ctx context.Context, token string) bool {
+	secret, _ := domain.SplitCellSecret(token)
+	header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE)
+	if err != nil {
+		return false
+	}
+	if _, ok := cp.platformKeys.Load(header.KeyID); ok {
+		return true
+	}
+	_, err = cp.localKeys.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
+	return errors.Is(err, domain.ErrEncryptionKeyNotFound())
+}
+
+func (cp *CellPlatform) rememberPlatformKey(token string) {
+	secret, _ := domain.SplitCellSecret(token)
+	if header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE); err == nil {
+		cp.platformKeys.Store(header.KeyID, struct{}{})
+	}
+}
+
+// cellPlatformPATs verifies a personal access token on the control plane's
+// database: only platform people hold one.
+type cellPlatformPATs struct{ cp *CellPlatform }
+
+func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.Token, error) {
+	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(side CellPlatformSide) (*domain.Token, error) {
+		return side.PersonalAccessTokens.Verify(ctx, bearer)
+	})
+	if err == nil && p.cp.beforeEpoch(ctx, got) {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return got, err
+}
+
+// cellPlatformAccessTokens verifies an access token the platform project's
+// issuer signed for a person, on the control plane's database. It is
+// short-lived, so the platform epoch does not reach it.
+type cellPlatformAccessTokens struct{ cp *CellPlatform }
+
+func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*service.AccessToken, error) {
+	return cellPlatformCheck(ctx, a.cp, token, func(side CellPlatformSide) (*service.AccessToken, error) {
+		return side.AccessTokens.Verify(ctx, token)
+	})
+}

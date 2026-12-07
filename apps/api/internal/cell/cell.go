@@ -82,6 +82,16 @@ type Config struct {
 	// (vercel.json, a load balancer's URL map) sends on to it.
 	Bases     map[string]string
 	Directory string
+	// PlatformLocal turns on the global control plane mode
+	// (NEXTGEN_CELL_PLATFORM_LOCAL=on): a cell reads platform data (people,
+	// sessions, tokens, grants, the directory) from a read-only copy of the
+	// control plane's database in its own region (PlatformDSN) and confirms
+	// what it does not find on the control plane's primary
+	// (PlatformPrimaryDSN), instead of asking the control plane. On a control
+	// plane it only sends the console to cells directly (PlatformRouteCookie).
+	PlatformLocal      bool
+	PlatformDSN        string
+	PlatformPrimaryDSN string
 }
 
 // CellBase is where a request for the cell (or ControlPlanePath) goes.
@@ -117,6 +127,10 @@ func Load() Config {
 			Bypass:    strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BYPASS")),
 			Base:      strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BASE")), "/"),
 			Directory: os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+
+			PlatformLocal:      isOn(os.Getenv("NEXTGEN_CELL_PLATFORM_LOCAL")),
+			PlatformDSN:        strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")),
+			PlatformPrimaryDSN: strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
 		}
 		for entry := range strings.SplitSeq(os.Getenv("NEXTGEN_CELL_BASES"), ",") {
 			id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")
@@ -144,6 +158,21 @@ func Load() Config {
 		}
 	})
 	return loaded
+}
+
+func isOn(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "on", "true", "yes":
+		return true
+	}
+	return false
+}
+
+// ReadsPlatformLocally reports whether this cell reads platform data from
+// its own copy of the control plane's database (the global control plane
+// mode): the mode is on and both databases are named.
+func (c Config) ReadsPlatformLocally() bool {
+	return c.IsCell() && c.PlatformLocal && c.PlatformDSN != "" && c.PlatformPrimaryDSN != ""
 }
 
 // IsCell reports whether this server is a cell.

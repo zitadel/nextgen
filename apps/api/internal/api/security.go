@@ -40,6 +40,9 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
+	// cellPlatform authenticates platform people on a cell in the global
+	// control plane mode ([SecurityHandler.WithCellPlatform]); nil elsewhere.
+	cellPlatform *CellPlatform
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -173,8 +176,14 @@ func admitCellPerson(operationName api.OperationName, needed []string, person ce
 // scope, the control plane's Check for every grant question, and events that
 // name them.
 func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (context.Context, error) {
-	remote := cell.DefaultRemote()
-	if remote == nil {
+	var remote resolver.Remote
+	if pr := cell.DefaultPlatformRemote(); pr != nil {
+		// The global control plane mode: the copy of the control plane's
+		// grants answers, also for a person the control plane forwarded.
+		remote = pr
+	} else if rm := cell.DefaultRemote(); rm != nil {
+		remote = rm
+	} else {
 		return nil, domain.ErrInternal(errors.New("cell: no way to the control plane's check")).WithMessage("this cell cannot authorize a person")
 	}
 	scope := ScopeContext{
@@ -262,7 +271,7 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
 		scope.PlatformProjectID = s.platformProjectID
 	}
-	return WithScopeContext(ctx, scope), nil
+	return s.withCellPlatformRemote(WithScopeContext(ctx, scope), scope), nil
 }
 
 // handlePersonalAccessToken takes a personal access token (ADR 095). Its
@@ -293,7 +302,7 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 	// for an access token issued for them.
 	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
 	ctx = withActorFromToken(ctx, token)
-	return WithScopeContext(ctx, ScopeContext{
+	scope := ScopeContext{
 		ProjectID:     token.ProjectID,
 		PrincipalType: domain.AuthzPrincipalTypeUser,
 		PrincipalID:   token.UserID,
@@ -301,7 +310,8 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 		Ceiling:           token.Scope,
 		Limited:           true,
 		PlatformProjectID: s.platformProjectID,
-	}), nil
+	}
+	return s.withCellPlatformRemote(WithScopeContext(ctx, scope), scope), nil
 }
 
 // admitPersonToken decides whether a token held for a person, an access token
@@ -432,6 +442,7 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 			scope.PlatformProjectID = s.platformProjectID
 		}
 		ctx = WithScopeContext(ctx, scope)
+		ctx = s.withCellPlatformRemote(ctx, scope)
 	}
 	return ctx, nil
 }

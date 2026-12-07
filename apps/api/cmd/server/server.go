@@ -677,6 +677,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool, cfg.Platform.ResolvedProjectID()))
 		// The hop names the person the control plane authenticated.
 		cell.SetPersonOf(securityHandler.CellPerson)
+		// Cells in the global control plane mode measure their copy's lag
+		// by this heartbeat.
+		cell.StartHeartbeat(ctx)
 	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
@@ -685,6 +688,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	var oauthHandlers *oauth.Handlers
 	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
 	var mcpDiscovery *mcp.Discovery
+	// platformIssuer is the platform project's issuer, when it signs tokens
+	// for the API.
+	var platformIssuer string
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -734,6 +740,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		// for the API, or for the MCP endpoint on the calls it makes. Without
 		// that issuer nothing signs such a token, and the API takes none.
 		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			platformIssuer = oauth.PlatformIssuer(publicBase)
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
 				apiAudience(publicBase), endpointAudience(publicBase))
@@ -750,6 +757,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			}
 		}
 	}
+
+	// A cell in the global control plane mode authenticates platform people
+	// itself, from its copy of the control plane's database (cell POC).
+	cellPlatformHandler, closeCellPlatform, err := cellPlatform(ctx, cfg, masterKey, keyService, platformIssuer)
+	if err != nil {
+		return err
+	}
+	defer closeCellPlatform()
+	securityHandler.WithCellPlatform(cellPlatformHandler)
 
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
@@ -1644,6 +1660,12 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	}
 	if !applyMigrations {
 		return pool, nil
+	}
+	// The cell POC's read views would hold on to the columns a migration
+	// changes; Migrate below makes them again.
+	if err := cell.BeforeMigrate(ctx); err != nil {
+		_ = pool.Close(ctx)
+		return nil, err
 	}
 	if err := pool.Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)

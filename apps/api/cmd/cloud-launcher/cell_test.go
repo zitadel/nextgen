@@ -53,3 +53,23 @@ func TestDeploymentEnvIsNotOnlyVercels(t *testing.T) {
 		t.Fatalf("Vercel's env = %q", got)
 	}
 }
+
+// TestAStampedCellReadsItsOwnPlatformCopy: in the global control plane mode
+// the services of one Vercel project share CLOUD_<CELL>_PLATFORM_DSN names;
+// each cell takes its own region's copy.
+func TestAStampedCellReadsItsOwnPlatformCopy(t *testing.T) {
+	prev := buildCell
+	buildCell = "us1"
+	t.Cleanup(func() { buildCell = prev })
+	t.Setenv("NEXTGEN_CELL_ID", "")
+	t.Setenv("CLOUD_US1_DATABASE_URL", "postgres://us1")
+	t.Setenv("CLOUD_US1_MIGRATOR_DATABASE_URL", "postgres://us1-direct")
+	t.Setenv("CLOUD_US1_PLATFORM_DSN", "postgres://cp-copy-us")
+	t.Setenv("NEXTGEN_CELL_PLATFORM_DSN", "")
+	if err := applyCell(); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("NEXTGEN_CELL_PLATFORM_DSN"); got != "postgres://cp-copy-us" {
+		t.Fatalf("platform copy = %q", got)
+	}
+}

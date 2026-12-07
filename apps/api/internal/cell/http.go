@@ -188,6 +188,15 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// project that is not the secret's, so a mismatch never costs a hop.
 			if route == "edge" && !hasSecret && !signed {
 				projectID, flowCell := publicRoute(r)
+				// The global control plane mode: the console calls a cell
+				// directly (the edge's routing cookie). What the control
+				// plane serves itself (the project, its members, a claim)
+				// goes there, as it came, as it would have from the start.
+				if cfg.ReadsPlatformLocally() && projectID == "" && flowCell == "" && controlPlaneServes(r) {
+					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
+					return
+				}
 				if flowCell != "" && flowCell != cfg.Self && cfg.Knows(flowCell) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "flow_relay"))
 					relay(w, r, cfg, flowCell, r.Header.Get("Authorization"), true)
@@ -236,6 +245,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.edge_cache", policy))
+			if pf := DefaultPlatform(); pf != nil {
+				pf.Source(r.Context()).Annotate(r.Context())
+			}
 			w = &policyWriter{ResponseWriter: w, r: r, policy: policy, jurisdiction: jurisdiction}
 			w.Header().Set(ServedByHeader, cfg.Self)
 			w.Header().Set(RegionHeader, region)
@@ -275,6 +287,9 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
+	// The edge sends the console's project calls to a cell directly while
+	// the global control plane mode is on (PlatformRouteCookie).
+	setPlatformRouteCookie(w, r, c.cfg.PlatformLocal)
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
 		if p == "" {
@@ -445,6 +460,13 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 // cellProject is the project a request names, when a cell would serve it:
 // a project's sub-resources by path, or anything scoped by ?project_id=.
 func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
+	return cellProjectOf(rest, q)
+}
+
+// cellProjectOf is controlPlane.cellProject: the same split decides what a
+// cell in the global control plane mode serves itself and what it relays to
+// the control plane.
+func cellProjectOf(rest string, q url.Values) (string, bool) {
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
 	if len(segs) == 0 || segs[0] == "" || segs[0] == "platform" || cpOnly[segs[0]] {
 		return "", false
@@ -948,4 +970,17 @@ func servingRegion() string {
 		return r
 	}
 	return os.Getenv("VERCEL_REGION")
+}
+
+// controlPlaneServes reports whether a project call is one the control plane
+// answers itself rather than forwarding to the project's cell (the project,
+// its members, a claim): a cell in the global control plane mode relays it
+// there.
+func controlPlaneServes(r *http.Request) bool {
+	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix)
+	if !ok || !strings.HasPrefix(rest, "/projects/") {
+		return false
+	}
+	_, forwarded := cellProjectOf(rest, r.URL.Query())
+	return !forwarded
 }

@@ -60,6 +60,10 @@ type Placements struct {
 	epoch string
 
 	syncing sync.Mutex
+
+	// platform answers every lookup in the global control plane mode, from
+	// the copy of the control plane's directory; the feed is not used.
+	platform *Platform
 }
 
 const placementsDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_placements (
@@ -84,7 +88,11 @@ var (
 func DefaultPlacements() *Placements {
 	placementsOnce.Do(func() {
 		cfg := Load()
-		if cfg.IsCell() && cfg.Directory != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
+		if pf := DefaultPlatform(); pf != nil {
+			// The global control plane mode: the copy of the control
+			// plane's database is the placement copy.
+			placements = &Placements{cfg: cfg, platform: pf, cells: map[string]Placement{}}
+		} else if cfg.IsCell() && cfg.Directory != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
 			placements = &Placements{cfg: cfg, dsn: cfg.Directory, cells: map[string]Placement{}}
 		}
 	})
@@ -144,6 +152,9 @@ func (p *Placements) apply(batch []Placement) {
 // copy is refreshed in the background; an unknown project waits for one
 // refresh at most every missRefresh.
 func (p *Placements) Lookup(ctx context.Context, projectID string) (Placement, bool) {
+	if p.platform != nil {
+		return p.platform.Placement(ctx, projectID)
+	}
 	if _, err := p.open(ctx); err != nil {
 		slog.ErrorContext(ctx, "cell: placements unavailable", slog.Any("err", err))
 		return Placement{}, false

@@ -1,0 +1,211 @@
+package cell
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/domain"
+)
+
+// platformAt is a Platform whose last probe found st, just now.
+func platformAt(st platformState) *Platform {
+	p := newPlatform(Config{Self: "us1"})
+	st.probedAt = time.Now()
+	p.state.Store(&st)
+	p.probeLoop.Do(func() {}) // no background probe in a unit test
+	return p
+}
+
+// TestPlatformSourceFollowsTheFuse: the copy while it keeps up, the primary
+// while the copy is behind or down, and closed only when neither can be
+// trusted.
+func TestPlatformSourceFollowsTheFuse(t *testing.T) {
+	ctx := context.Background()
+	cases := map[string]struct {
+		st                  platformState
+		primary, failClosed bool
+	}{
+		"copy keeps up":             {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
+		"copy behind":               {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
+		"copy down":                 {st: platformState{primaryOK: true, staleMs: 1 << 40}, primary: true},
+		"primary down, copy recent": {st: platformState{replicaOK: true, staleMs: 10_000}},
+		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 50_000}, failClosed: true},
+		"both down":                 {st: platformState{staleMs: 1 << 40}, failClosed: true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			src := platformAt(c.st).Source(ctx)
+			assert.Equal(t, c.primary, src.Primary, "primary")
+			assert.Equal(t, c.failClosed, src.FailClosed, "fail closed")
+		})
+	}
+}
+
+// TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused
+// is not asked again within confirmNegativeTTL, and no key past the rate.
+func TestConfirmerRemembersNegativesAndKeepsItsRate(t *testing.T) {
+	var c confirmer
+	now := time.Now()
+	require.True(t, c.allow("a", now))
+	c.negative("a", now)
+	assert.False(t, c.allow("a", now.Add(time.Second)), "refused a moment ago")
+	assert.True(t, c.allow("a", now.Add(confirmNegativeTTL+time.Millisecond)), "asked again once the negative ends")
+
+	var burst confirmer
+	allowed := 0
+	for i := range 100 {
+		if burst.allow(string(rune('a'+i)), now) {
+			allowed++
+		}
+	}
+	assert.Equal(t, int(confirmBurst), allowed, "a burst stops at the bucket")
+	assert.True(t, burst.allow("later", now.Add(time.Second)), "the bucket refills")
+}
+
+// TestPlatformRemoteConfirmsADenialOnThePrimary: the copy's "no" to a Check
+// is asked once more on the primary; a "no" the primary repeats is not asked
+// again for a while; a platform operator's "no" is never confirmed.
+func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
+	ctx := context.Background()
+	primaryAllows := true
+	var readerCalls, primaryCalls int
+	pr := &PlatformRemote{
+		platform: platformAt(platformState{replicaOK: true, primaryOK: true}),
+		reader: func(context.Context, CheckQuestion) (CheckAnswer, error) {
+			readerCalls++
+			return CheckAnswer{}, nil
+		},
+		primary: func(context.Context, CheckQuestion) (CheckAnswer, error) {
+			primaryCalls++
+			return CheckAnswer{Allowed: primaryAllows}, nil
+		},
+	}
+	params := domain.AuthzCheckParams{ProjectID: "proj_1", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "usr_1", ObjectType: "project", Relation: "viewer"}
+
+	allowed, _, err := pr.CheckAuthz(ctx, params)
+	require.NoError(t, err)
+	assert.True(t, allowed, "a grant the copy has not caught up on counts")
+	assert.Equal(t, 1, primaryCalls)
+
+	primaryAllows = false
+	params.PrincipalID = "usr_2"
+	allowed, _, _ = pr.CheckAuthz(ctx, params)
+	assert.False(t, allowed)
+	allowed, _, _ = pr.CheckAuthz(ctx, params)
+	assert.False(t, allowed)
+	assert.Equal(t, 2, primaryCalls, "a confirmed denial is not asked again at once")
+
+	_, err = pr.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	require.NoError(t, err)
+	assert.Equal(t, 2, primaryCalls, "a platform operator's no is not confirmed")
+	assert.Equal(t, 4, readerCalls)
+
+	pr.platform = platformAt(platformState{staleMs: 1 << 40})
+	_, _, err = pr.CheckAuthz(ctx, params)
+	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")
+}
+
+// TestControlPlaneServesWhatItWouldNotForward: a cell in the global control
+// plane mode relays to the control plane exactly what the control plane
+// answers itself.
+func TestControlPlaneServesWhatItWouldNotForward(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/v1/projects/proj_1/members":       true,
+		"/api/v1/projects/proj_1/claim":         true,
+		"/api/v1/projects/proj_1/applications":  false,
+		"/api/v1/projects/proj_1/deployments/x": false,
+		"/api/v1/teams":                         false,
+	} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		assert.Equal(t, want, controlPlaneServes(r), path)
+	}
+}
+
+// TestPlatformRouteCookieFollowsTheMode: set while the mode is on, cleared
+// once it is off, left alone otherwise.
+func TestPlatformRouteCookieFollowsTheMode(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/teams", nil)
+	w := httptest.NewRecorder()
+	setPlatformRouteCookie(w, r, true)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), PlatformRouteCookie+"=local")
+
+	r.AddCookie(&http.Cookie{Name: PlatformRouteCookie, Value: "local"})
+	w = httptest.NewRecorder()
+	setPlatformRouteCookie(w, r, true)
+	assert.Empty(t, w.Header().Get("Set-Cookie"), "already set")
+	w = httptest.NewRecorder()
+	setPlatformRouteCookie(w, r, false)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
+
+	w = httptest.NewRecorder()
+	setPlatformRouteCookie(w, httptest.NewRequest(http.MethodGet, "/", nil), false)
+	assert.Empty(t, w.Header().Get("Set-Cookie"))
+}
+
+// TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres
+// (ZITADEL_TEST_POSTGRES_URL): one database stands in for the control
+// plane's primary and its copy. The control plane's migrate makes the
+// heartbeat, epoch and read views; a probe sees both up and the copy level;
+// a miss is confirmed on the primary and its no remembered briefly.
+func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
+	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
+	if dsn == "" {
+		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, dsn)
+	require.NoError(t, err)
+	defer admin.Close()
+	drop := `DROP SCHEMA IF EXISTS cp_read_v1 CASCADE;
+		DROP TABLE IF EXISTS zitadel_nextgen.cell_directory, zitadel_nextgen.cell_directory_head,
+		zitadel_nextgen.cell_platform_heartbeat, zitadel_nextgen.cell_platform_epoch;
+		DROP SEQUENCE IF EXISTS zitadel_nextgen.cell_directory_seq`
+	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen; `+drop)
+	require.NoError(t, err)
+	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
+
+	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn, PlatformLocal: true}
+	require.NoError(t, migrate(ctx, cp))
+	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
+	var views int
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'cell_directory'`).Scan(&views))
+	assert.Equal(t, 1, views, "the read contract covers the directory")
+	require.NoError(t, beforeMigrate(ctx, cp))
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
+	assert.Zero(t, views, "no view holds a column a migration changes")
+	require.NoError(t, migrate(ctx, cp))
+
+	dir := &Directory{dsn: dsn}
+	require.NoError(t, dir.beat(ctx))
+
+	p := newPlatform(Config{Self: "us1", PlatformLocal: true, PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	st := p.probe(ctx)
+	assert.True(t, st.replicaOK)
+	assert.True(t, st.primaryOK)
+	assert.Zero(t, st.staleMs)
+	assert.False(t, p.Source(ctx).Primary)
+
+	_, found := p.Placement(ctx, "proj_unknown")
+	assert.False(t, found)
+	assert.False(t, p.confirm.allow("placement:proj_unknown", time.Now()), "the primary's no is remembered briefly")
+
+	require.NoError(t, dir.Put(ctx, "proj_new", "us1"))
+	pl, found := p.Placement(ctx, "proj_new")
+	require.True(t, found)
+	assert.Equal(t, "us1", pl.Cell)
+	assert.Equal(t, "US", pl.Jurisdiction)
+
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
+	require.NoError(t, err)
+	st = p.probe(ctx)
+	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
+}

@@ -520,6 +520,49 @@
       }
     },
     {
+      "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(.+)",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(.+)",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"

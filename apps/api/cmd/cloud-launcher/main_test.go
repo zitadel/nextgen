@@ -631,7 +631,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 		for _, rewrite := range config.Rewrites {
 			// The cron job calls the cloud's own host, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) || !hasCookies(rewrite.Has, nil) {
 				continue
 			}
 			if routeMatches(rewrite.Source, path) {
@@ -667,14 +667,16 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		} `json:"rewrites"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
-	// serviceForFrom routes path for a caller on continent ("" for one the
-	// rules do not name): a rule on the caller's continent applies, any other
-	// header rule does not.
-	serviceForFrom := func(continent, path string) string {
+	// serviceForCaller routes path for a caller on continent ("" for one the
+	// rules do not name) that carries cookies: a rule on the caller's
+	// continent applies, any other header rule does not, and a cookie rule
+	// only for a caller with that cookie.
+	serviceForCaller := func(continent string, cookies map[string]string, path string) string {
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) && !onContinent(rewrite.Has, continent) || !routeMatches(rewrite.Source, path) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) && !onContinent(rewrite.Has, continent) ||
+				!hasCookies(rewrite.Has, cookies) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -685,6 +687,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		}
 		return "(none)"
 	}
+	serviceForFrom := func(continent, path string) string { return serviceForCaller(continent, nil, path) }
 	serviceFor := func(path string) string { return serviceForFrom("", path) }
 
 	server := []string{
@@ -749,6 +752,27 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	} {
 		assert.Equal(t, "server", serviceFor(path), path)
 	}
+	// In the global control plane mode (cell POC) the control plane marks
+	// the console with a cookie, and a project's calls go to the nearest
+	// cell, which reads the platform's copy itself; members and claims stay
+	// on the control plane, as does all else of the platform.
+	cells := map[string]string{"zitadel_cells": "local"}
+	for _, path := range []string{
+		client.PathPrefix + "/projects/proj_1/deployments",
+		client.PathPrefix + "/projects/proj_1/users/usr_1",
+	} {
+		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
+		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
+	}
+	for _, path := range []string{
+		client.PathPrefix + "/projects/proj_1",
+		client.PathPrefix + "/projects/proj_1/members",
+		client.PathPrefix + "/projects/proj_1/members/usr_1",
+		client.PathPrefix + "/projects/proj_1/claim",
+		client.PathPrefix + "/platform/projects",
+	} {
+		assert.Equal(t, "server", serviceForCaller("NA", cells, path), path)
+	}
 
 	others := map[string]string{
 		"/":                                 "website",
@@ -793,6 +817,20 @@ type hasCondition struct {
 // alone never reaches it, so the path tables below skip it.
 func onlyWithHeader(has []hasCondition) bool {
 	return slices.ContainsFunc(has, func(c hasCondition) bool { return c.Type == "header" })
+}
+
+// hasCookies reports whether a caller with cookies meets every cookie
+// condition of a rule.
+func hasCookies(has []hasCondition, cookies map[string]string) bool {
+	for _, c := range has {
+		if c.Type != "cookie" {
+			continue
+		}
+		if v, ok := cookies[c.Key]; !ok || c.Value != "" && v != c.Value {
+			return false
+		}
+	}
+	return true
 }
 
 // onContinent reports whether a rule's only header condition is the caller's

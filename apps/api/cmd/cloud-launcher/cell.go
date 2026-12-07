@@ -51,6 +51,16 @@ func applyCell() error {
 			return err
 		}
 	}
+	// The global control plane mode: CLOUD_<CELL>_PLATFORM_DSN is the
+	// cell's region's copy of the control plane's database, which the
+	// services of one Vercel project cannot each name under the server's
+	// own variable. A service with its own environment sets
+	// NEXTGEN_CELL_PLATFORM_DSN directly.
+	if v := os.Getenv("CLOUD_" + upper + "_PLATFORM_DSN"); v != "" {
+		if err := os.Setenv("NEXTGEN_CELL_PLATFORM_DSN", v); err != nil {
+			return err
+		}
+	}
 	if err := os.Setenv("NEXTGEN_CELL_ID", id); err != nil {
 		return err
 	}
