@@ -1,0 +1,55 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/ogen-go/ogen/ogenerrors"
+
+	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/domain"
+)
+
+// CellPerson is who a request to the control plane signs in, for the hop
+// that forwards it to a cell (cell POC): a person's bearer (an access token
+// or a personal access token, with its scopes as a ceiling) or their session
+// cookie. A bearer wins over a cookie, as in the API. Anything that is not a
+// person answers ok=false and the control plane serves the request itself;
+// a failure to decide is an error, never a "no".
+func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) {
+	ctx := r.Context()
+	if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: strings.TrimSpace(bearer)})
+		if err != nil {
+			if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) || errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+				return cell.Person{}, false, nil
+			}
+			if e, ok := errors.AsType[domain.Error](err); ok && !domain.IsServerFault(e) {
+				return cell.Person{}, false, nil
+			}
+			return cell.Person{}, false, err
+		}
+		sc, ok := GetScopeContext(authed)
+		if !ok || sc.PrincipalType != domain.AuthzPrincipalTypeUser || sc.PrincipalID == "" || sc.ProjectID == "" {
+			return cell.Person{}, false, nil
+		}
+		return cell.Person{User: sc.PrincipalID, Home: sc.ProjectID, Ceiling: sc.Ceiling, Limited: sc.Limited}, true, nil
+	}
+	c, err := r.Cookie(sessionCookieName)
+	if err != nil || c.Value == "" {
+		return cell.Person{}, false, nil
+	}
+	token, err := s.tokenService.IntrospectToken(ctx, c.Value)
+	if err != nil {
+		if isRejectedToken(err) {
+			return cell.Person{}, false, nil
+		}
+		return cell.Person{}, false, introspectionFailure(err)
+	}
+	if domain.ValidateSessionToken(token) != nil || token.UserID == "" || token.ProjectID == "" {
+		return cell.Person{}, false, nil
+	}
+	return cell.Person{User: token.UserID, Home: token.ProjectID}, true, nil
+}

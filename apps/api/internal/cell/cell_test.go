@@ -14,13 +14,18 @@ import (
 
 func TestHopIsBoundToItsCell(t *testing.T) {
 	cp := Config{Cells: []string{"eu1", "us1"}, Secret: []byte("control-plane-secret")}
-	hop, err := cp.SignHop("proj_1", "eu1")
+	person := Person{User: "usr_1", Home: "proj_platform", Ceiling: []string{"project.read"}, Limited: true}
+	hop, err := cp.SignHop("proj_1", "eu1", person)
 	require.NoError(t, err)
 
 	eu1 := Config{Self: "eu1", Secret: cp.Secret}
-	project, err := eu1.VerifyHop(hop)
+	got, err := eu1.VerifyHop(hop)
 	require.NoError(t, err)
-	assert.Equal(t, "proj_1", project)
+	assert.Equal(t, Hop{Project: "proj_1", Person: person}, got)
+
+	// A hop always names the person it acts for: it grants nothing itself.
+	_, err = cp.SignHop("proj_1", "eu1", Person{})
+	assert.Error(t, err)
 
 	us1 := Config{Self: "us1", Secret: cp.Secret}
 	_, err = us1.VerifyHop(hop)
@@ -29,9 +34,9 @@ func TestHopIsBoundToItsCell(t *testing.T) {
 	// A cell given only its own derived key verifies its hops, and its key
 	// signs nothing another cell accepts.
 	eu1Only := Config{Self: "eu1", HopKey: cp.hopKey("eu1")}
-	project, err = eu1Only.VerifyHop(hop)
+	got, err = eu1Only.VerifyHop(hop)
 	require.NoError(t, err)
-	assert.Equal(t, "proj_1", project)
+	assert.Equal(t, "proj_1", got.Project)
 	_, err = eu1Only.VerifyHop(HopPrefix + "x.y")
 	assert.Error(t, err)
 }

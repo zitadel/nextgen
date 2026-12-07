@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -253,9 +254,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.next.ServeHTTP(w, r)
 		return
 	}
-	if !c.authorized(r, projectID) {
-		// The control plane answers as it would for a project the caller
-		// may not see: its own 401/403/404.
+	// A state-changing cookie request must come from the page's own origin
+	// (the CSRF token stays in the control plane, which never reads it
+	// here). What the person may do is the cell's to ask the Check.
+	if !safeOrigin(r) {
 		c.next.ServeHTTP(w, r)
 		return
 	}
@@ -336,11 +338,8 @@ func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
 // decides. A state-changing request must come from the page's own origin
 // (the CSRF token stays in the control plane, which never reads it here).
 func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Authorization") == "" {
-		origin := r.Header.Get("Origin")
-		if origin == "" || !sameHost(origin, r.Host) {
-			return false
-		}
+	if !safeOrigin(r) {
+		return false
 	}
 	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+url.PathEscape(projectID), nil)
 	if err != nil {
@@ -394,21 +393,73 @@ func (c *controlPlane) serveSub(w http.ResponseWriter, sub *http.Request) {
 	c.next.ServeHTTP(w, sub.WithContext(ctx))
 }
 
+// safeOrigin reports whether a request may change state with a cookie: a
+// read, a bearer, or the page's own origin.
+func safeOrigin(r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Header.Get("Authorization") != "" {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	return origin != "" && sameHost(origin, r.Host)
+}
+
 func sameHost(origin, host string) bool {
 	u, err := url.Parse(origin)
 	return err == nil && strings.EqualFold(u.Host, host)
 }
 
-// forward sends the request once to its project's cell, with the hop in place
-// of the caller's credential, and copies the answer back.
+// PersonOf tells the control plane who a request signs in: the person, or
+// ok=false for anything that is not one. The server installs it
+// (SetPersonOf); this package reads no credentials itself.
+type PersonOf func(r *http.Request) (person Person, ok bool, err error)
+
+var (
+	personOfMu sync.RWMutex
+	personOf   PersonOf
+)
+
+// SetPersonOf installs how the control plane finds a request's person.
+func SetPersonOf(f PersonOf) {
+	personOfMu.Lock()
+	personOf = f
+	personOfMu.Unlock()
+}
+
+func currentPersonOf() PersonOf {
+	personOfMu.RLock()
+	defer personOfMu.RUnlock()
+	return personOf
+}
+
+// forward sends the request once to its project's cell, with a hop that
+// names the person in place of the caller's credential, and copies the
+// answer back. The hop grants nothing: the cell asks the control plane's
+// Check what the person may do, as for a ticket. A caller who is no person
+// is answered by the control plane itself.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
-	hop, err := c.cfg.SignHop(projectID, cellID)
+	find := currentPersonOf()
+	if find == nil {
+		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the control plane cannot name the person to the cell")
+		return
+	}
+	person, ok, err := find(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: person lookup failed", slog.Any("err", err))
+		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the caller could not be authenticated")
+		return
+	}
+	if !ok {
+		c.next.ServeHTTP(w, r)
+		return
+	}
+	hop, err := c.cfg.SignHop(projectID, cellID, person)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
 		return
 	}
-	relay(w, r, c.cfg, cellID, "Bearer "+hop, false, attribute.String("zitadel.project_id", projectID))
+	relay(w, r, c.cfg, cellID, "Bearer "+hop, false, attribute.String("zitadel.project_id", projectID),
+		attribute.Bool("zitadel.cell.hop_limited", person.Limited))
 }
 
 // relay sends the request once to a cell with the given Authorization and

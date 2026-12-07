@@ -90,7 +90,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return s.handlePersonalAccessToken(ctx, operationName, t)
 	}
 	if strings.HasPrefix(t.Token, cell.HopPrefix) && cell.Load().IsCell() {
-		return handleCellHop(ctx, t.Token)
+		return s.handleCellHop(ctx, operationName, t)
 	}
 	if strings.HasPrefix(t.Token, cell.TicketPrefix) && cell.Load().IsCell() {
 		return s.handleCellTicket(ctx, t.Token)
@@ -137,23 +137,47 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 }
 
 // handleCellHop takes the control plane's signed hop (cell POC): the control
-// plane has already authorized the person on the project, so the hop acts as
-// that project's secret in this cell.
-func handleCellHop(ctx context.Context, bearer string) (context.Context, error) {
-	projectID, err := cell.Load().VerifyHop(bearer)
+// plane authenticated a person and forwarded their request here. The request
+// runs as that person's would: every Check asks the control plane's grants
+// (resolver.WithRemote), and a token's scopes stay its ceiling, held to the
+// operation here as the control plane would have.
+func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	hop, err := cell.Load().VerifyHop(t.Token)
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	if pathProject, ok := PathProject(ctx); ok && pathProject != projectID {
+	if pathProject, ok := PathProject(ctx); ok && pathProject != hop.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
 	}
-	ctx = WithScopeContext(ctx, ScopeContext{
-		ProjectID:     projectID,
-		Scope:         cell.HopScope,
-		PrincipalType: domain.AuthzPrincipalTypeSKProj,
-		PrincipalID:   projectID,
-	})
-	return withActorFromToken(ctx, &domain.Token{ProjectID: projectID, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
+	if hop.Person.Limited {
+		if err := admitPersonToken(operationName, t.Scopes, hop.Person.Ceiling); err != nil {
+			return nil, err
+		}
+	}
+	return s.asCellPerson(ctx, hop.Person)
+}
+
+// asCellPerson makes ctx the context of person's request on a cell: their
+// scope, the control plane's Check for every grant question, and events that
+// name them.
+func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (context.Context, error) {
+	remote := cell.DefaultRemote()
+	if remote == nil {
+		return nil, domain.ErrInternal(errors.New("cell: no way to the control plane's check")).WithMessage("this cell cannot authorize a person")
+	}
+	scope := ScopeContext{
+		ProjectID:     person.Home,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   person.User,
+		Ceiling:       person.Ceiling,
+		Limited:       person.Limited,
+	}
+	if s.platformProjectID != "" && person.Home == s.platformProjectID {
+		scope.PlatformProjectID = s.platformProjectID
+	}
+	ctx = resolver.WithRemote(ctx, remote)
+	ctx = WithScopeContext(ctx, scope)
+	return withActorFromToken(ctx, &domain.Token{ProjectID: person.Home, UserID: person.User, Type: domain.TokenTypeSessionToken}), nil
 }
 
 // handleCellTicket takes a cell ticket (cell POC): the control plane signed
@@ -171,21 +195,7 @@ func (s SecurityHandler) handleCellTicket(ctx context.Context, bearer string) (c
 	if pathProject, ok := PathProject(ctx); ok && pathProject != ticket.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The ticket names another project than the path.")
 	}
-	remote := cell.DefaultRemote()
-	if remote == nil {
-		return nil, domain.ErrInternal(errors.New("cell: no way to the control plane's check")).WithMessage("this cell cannot authorize a ticket")
-	}
-	scope := ScopeContext{
-		ProjectID:     ticket.Home,
-		PrincipalType: domain.AuthzPrincipalTypeUser,
-		PrincipalID:   ticket.User,
-	}
-	if s.platformProjectID != "" && ticket.Home == s.platformProjectID {
-		scope.PlatformProjectID = s.platformProjectID
-	}
-	ctx = resolver.WithRemote(ctx, remote)
-	ctx = WithScopeContext(ctx, scope)
-	return withActorFromToken(ctx, &domain.Token{ProjectID: ticket.Home, UserID: ticket.User, Type: domain.TokenTypeSessionToken}), nil
+	return s.asCellPerson(ctx, cell.Person{User: ticket.User, Home: ticket.Home})
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

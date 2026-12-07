@@ -31,10 +31,13 @@
 //   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
 //     the directory table lives.
 //
+// A hop and a ticket name a person, never a grant: the cell asks the control
+// plane's Check (AuthzCheckPath) what the person may do, and caches the
+// answer briefly (Remote).
+//
 // Known gaps, on purpose for the POC: a cell's public base carries no /<id>
-// (issuers and links it builds name the bare origin), the forwarding checks
-// read access only (any member who can read a project may write through the
-// hop), and the directory has no move story beyond a short cache.
+// (issuers and links it builds name the bare origin), and the directory has
+// no move story beyond a short cache.
 package cell
 
 import (
@@ -57,7 +60,9 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-// HopScope is what a hop may do: what a project secret may.
+// HopScope is what a project secret may do. A hop no longer acts as one: it
+// names the person the control plane authenticated, and the cell asks the
+// control plane's Check what they may do. Kept for the cell's own create.
 var HopScope = []string{"project.write", "project.read"}
 
 const hopTTL = 2 * time.Minute
@@ -122,18 +127,46 @@ type hopClaims struct {
 	// Cell is the hop's audience: the one cell that may accept it.
 	Cell    string `json:"c"`
 	Expires int64  `json:"e"`
+	// User and Home are the person the control plane authenticated: a user
+	// of Home (the platform project for console people).
+	User string `json:"u"`
+	Home string `json:"h"`
+	// Ceiling and Limited carry a token's scopes when the person called with
+	// one (an access token or a personal access token): the cell holds the
+	// call to them as the control plane would have.
+	Ceiling []string `json:"s,omitempty"`
+	Limited bool     `json:"l,omitempty"`
 }
 
-// SignHop returns the bearer that lets cellID act on projectID as its secret
-// would, for a short while. It is signed with that cell's own key, derived
-// from the control plane's secret, so a hop for one cell is worthless in any
-// other, and a cell given only its own key (NEXTGEN_CELL_HOP_KEY) cannot
-// mint hops for another.
-func (c Config) SignHop(projectID, cellID string) (string, error) {
+// Person is who a hop acts for, as the control plane authenticated them.
+type Person struct {
+	User    string
+	Home    string
+	Ceiling []string
+	Limited bool
+}
+
+// Hop is what a verified hop says.
+type Hop struct {
+	Project string
+	Person  Person
+}
+
+// SignHop returns the bearer that lets cellID serve one request about
+// projectID for person, for a short while. It is signed with that cell's own
+// key, derived from the control plane's secret, so a hop for one cell is
+// worthless in any other, and a cell given only its own key
+// (NEXTGEN_CELL_HOP_KEY) cannot mint hops for another. A hop grants nothing
+// by itself: the cell asks the control plane's Check what the person may do.
+func (c Config) SignHop(projectID, cellID string, person Person) (string, error) {
 	if len(c.Secret) == 0 {
 		return "", errors.New("cell: NEXTGEN_CELL_HOP_SECRET is not set")
 	}
-	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix()})
+	if person.User == "" || person.Home == "" {
+		return "", errors.New("cell: a hop names the person it acts for")
+	}
+	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix(),
+		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited})
 	if err != nil {
 		return "", err
 	}
@@ -166,38 +199,41 @@ func (c Config) hopKey(cellID string) []byte {
 	return m.Sum(nil)
 }
 
-// VerifyHop returns the project a hop bearer names, if its signature holds
-// and it has not expired.
-func (c Config) VerifyHop(bearer string) (string, error) {
+// VerifyHop returns what a hop bearer says, if its signature holds and it
+// has not expired.
+func (c Config) VerifyHop(bearer string) (Hop, error) {
 	if len(c.Secret) == 0 && len(c.HopKey) == 0 {
-		return "", errors.New("cell: hops are off (no NEXTGEN_CELL_HOP_SECRET or NEXTGEN_CELL_HOP_KEY)")
+		return Hop{}, errors.New("cell: hops are off (no NEXTGEN_CELL_HOP_SECRET or NEXTGEN_CELL_HOP_KEY)")
 	}
 	rest, ok := strings.CutPrefix(bearer, HopPrefix)
 	if !ok {
-		return "", errors.New("cell: not a hop")
+		return Hop{}, errors.New("cell: not a hop")
 	}
 	body, sig, ok := strings.Cut(rest, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(c.Self), body))) {
-		return "", errors.New("cell: hop signature does not hold")
+		return Hop{}, errors.New("cell: hop signature does not hold")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(body)
 	if err != nil {
-		return "", fmt.Errorf("cell: hop payload: %w", err)
+		return Hop{}, fmt.Errorf("cell: hop payload: %w", err)
 	}
 	var claims hopClaims
 	if err := json.Unmarshal(raw, &claims); err != nil {
-		return "", fmt.Errorf("cell: hop payload: %w", err)
+		return Hop{}, fmt.Errorf("cell: hop payload: %w", err)
 	}
 	if time.Now().Unix() > claims.Expires {
-		return "", errors.New("cell: hop expired")
+		return Hop{}, errors.New("cell: hop expired")
 	}
 	if claims.Project == "" {
-		return "", errors.New("cell: hop names no project")
+		return Hop{}, errors.New("cell: hop names no project")
 	}
 	if claims.Cell != c.Self {
-		return "", errors.New("cell: hop is for another cell")
+		return Hop{}, errors.New("cell: hop is for another cell")
 	}
-	return claims.Project, nil
+	if claims.User == "" || claims.Home == "" {
+		return Hop{}, errors.New("cell: hop names no person")
+	}
+	return Hop{Project: claims.Project, Person: Person{User: claims.User, Home: claims.Home, Ceiling: claims.Ceiling, Limited: claims.Limited}}, nil
 }
 
 // FeedPrefix starts the bearer a cell reads the control plane's placement
