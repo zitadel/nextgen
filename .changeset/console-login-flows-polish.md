@@ -2,4 +2,4 @@
 "@zitadel/server": patch
 ---
 
-The console's Login flows list uses the same table as the other directories, shows a getting-started card when a project has no login flows, and its document viewer's tabs now name the panel they control.
+The console's Login flows list uses the same table as the other directories and shows a getting-started card when a project has no login flows. A project with no invitations shows the same card, with Invite member left on the tabs' row. The document viewer's tabs now name the panel they control, and its source is a tab stop in every browser.
