@@ -847,6 +847,10 @@ the dry runs and test files of the three existing policies stay valid. For a
 policy with more than one operation, a dry run or a case without `operation`
 is invalid, and so is an operation that the template does not list.
 
+When a server upgrade gives a policy its second operation, the dry runs and
+test cases of that policy must add the `operation` key. Such an upgrade is a
+breaking change.
+
 The rule for a server upgrade in [Data model](#data-model) also covers the
 `operations` lists. A server upgrade never adds a rule of an earlier server
 version to the list of an operation, and never adds an operation that lists
@@ -878,5 +882,7 @@ concern, because each operation evaluates only its own rules and supplies
 only the context for those rules.
 
 This ADR also lists "Duplication across operations" as a risk. The risk no
-longer applies, because a control that two operations need is one setting in
-one policy.
+longer applies to the operations that list a rule when its setting ships:
+one setting serves all of them. An operation cannot be added to that list
+later, because of the rule for a server upgrade, and needs a setting of its
+own.
