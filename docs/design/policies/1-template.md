@@ -1,6 +1,6 @@
 # Template
 
-One template per operation, defined by Zitadel and shipped with the server
+One template per policy, defined by Zitadel and shipped with the server
 ([`internal/policy/templates/`](../../../apps/api/internal/policy/templates/)). A
 template has four parts: `config`, the settings an instance may set;
 `config_rules`, how those settings relate to each other; `context`, the
@@ -8,9 +8,9 @@ values the rules receive; `rules`, the named boolean CEL expressions that must
 all hold, as far as they are active, for the operation to proceed.
 
 ```json
-// auth.factor.password.set — template
+// password — template
 {
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "config": {
     "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
     "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },

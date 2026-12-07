@@ -1,17 +1,17 @@
 # Policy catalog
 
-Every operation a policy can guard. The template files under
+Every policy, by name. The template files under
 [`internal/policy/templates/`](../../../apps/api/internal/policy/templates/) are what
 the server runs; this index is what a reviewer reads. The two must agree, and
-adding an operation adds a row here ([ADR 066](../../adrs/066-operation-policies.md#policy-catalog)).
+adding a policy adds a section here ([ADR 066](../../adrs/066-operation-policies.md#policy-catalog)).
 
-## `auth.factor.password.set`
+## `password`
 
 Evaluated before a password is stored, whichever path stores it.
 
 | | |
 |---|---|
-| Template | [`auth.factor.password.set.json`](../../../apps/api/internal/policy/templates/auth.factor.password.set.json) |
+| Template | [`password.json`](../../../apps/api/internal/policy/templates/password.json) |
 | Settings | `min_length` (1 to 64), `max_length` (1 to 64), `history_depth` (1 to 4); all optional, omitted means off |
 | Config rules | `min_length_not_above_max_length` |
 | Rules | `min_length`, `max_length`, `history_depth`, each named after the setting it reads |
@@ -25,7 +25,7 @@ Evaluated before a password is stored, whichever path stores it.
 | Call site | `service.SetPasswordUserAction.Prepare`, before the hash: admin API, registration, SSO sign-up. Not gated: the bootstrap user import, which stores given hashes |
 | History applies | only when the user sets their own password (`SetPasswordInput.SelfService`, read by the rule as `self_service`); no self-service path exists yet. The constraints projection still lists `history_depth`, since it needs no context |
 
-## `user.create`
+## `sign_up`
 
 Evaluated before a sign-up creates a user, on the public plane
 ([ADR 088](../../adrs/088-abuse-protection-per-operation.md)). The guard, the
@@ -34,20 +34,20 @@ policy; the policy chooses the challenge and never switches the guard off.
 
 | | |
 |---|---|
-| Template | [`user.create.json`](../../../apps/api/internal/policy/templates/user.create.json) |
+| Template | [`sign_up.json`](../../../apps/api/internal/policy/templates/sign_up.json) |
 | Settings | `challenge` (one of `zitadel_pow`); optional, omitted means the guard's own challenge |
 | Config rules | none |
 | Rules | `challenge`, named after the setting it reads |
 | Context | `solved_challenge`: the challenge the request's proof solved, after the guard verified it |
 | Context builder and gate | `service.UserCreatePolicy.Challenge` (which challenge a sign-up step issues) and `service.UserCreatePolicy.CheckSolved` (whether the solved one is it), called by `service.SignupProtection` |
-| Instance resolution | `service.PolicyService.ResolvePolicy`, as for `auth.factor.password.set` |
+| Instance resolution | `service.PolicyService.ResolvePolicy`, as for `password` |
 | Denial | `flow.proof_invalid` (403), as for a missing or spent proof: the client refreshes the step and gets the challenge the policy names. No violations, as the live error carries none |
 | Default policy | [`default-user-create-policy.json`](../../../packages/config/defaults/default-user-create-policy.json): the guard's challenge, written by `zitadel setup` and deployed by the platform project; `TestDefaultUserCreatePolicy_EqualsTheGuard` keeps it equal to `domain.SignupGateProvider` |
 | Values tied to | `domain.SignupGateProvider` (the enum offers it; `TestUserCreateTemplate_OffersTheGuardsChallenge`) |
 | Domain guards, not policy | the proof of work on every password or passkey sign-up from a flow, and the per-flow issuance and verification limits (`service.SignupProtection`) |
 | Call site | `SignupProtection.Challenge` when a sign-up step renders: one whose `on_success` is `create_user`, or one carrying a passkey registration whose pending challenge was issued provisional, read from the sealed cookie. `SignupProtection.Consume` when the first submits, and in `FlowAuthAttempts.VerifyChallenge` before the second's attestation creates the user. Not gated: user creation through the API, whose credentialed callers are never challenged (ADR 088 §3), and sign-up through a sign-in provider, which needs an account at the provider |
 
-## `auth.client.admit`
+## `client_admission`
 
 Evaluated before the OAuth server serves a client nobody registered: one
 that presents the URL of its client ID metadata document as its client ID
@@ -59,7 +59,7 @@ fetch, tokens that end with the session.
 
 | | |
 |---|---|
-| Template | [`auth.client.admit.json`](../../../apps/api/internal/policy/templates/auth.client.admit.json) |
+| Template | [`client_admission.json`](../../../apps/api/internal/policy/templates/client_admission.json) |
 | Settings | `document_hosts` (a list of at most 64 hosts of at most 64 bytes each); optional, omitted means a document from any host. An empty list admits none |
 | Config rules | `document_hosts_are_hosts`: each entry is a host in lower case, with `:port` when its client IDs name one. An entry spelled any other way would match no client |
 | Rules | `document_hosts`, named after the setting it reads |

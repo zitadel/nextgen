@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// deploymentPolicy is the auth.client.admit policy of one deployment's
+// deploymentPolicy is the client_admission policy of one deployment's
 // release: its config, nil when the release pins none, or the error reading
 // it ends in.
 type deploymentPolicy struct {

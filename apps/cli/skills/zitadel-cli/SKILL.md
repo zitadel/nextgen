@@ -433,7 +433,7 @@ admitted operations too (`policy.evaluate.allowed`) on a server whose operator
 set `events.policy.decisions` to `all`; one set to `none` records neither.
 The list holds both policies' decisions, and `payload.operation` tells them
 apart (`auth.factor.password.set`, `user.create`); the client admission policy
-(`auth.client.admit`) records none. For one policy alone, take its `id` from
+(`client_admission`) records none. For one policy alone, take its `id` from
 `policy list --json` and add `--filter entity_id=<policy-id>` to the type
 filter.
 

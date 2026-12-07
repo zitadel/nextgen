@@ -16,7 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 )
 
-// TestOAuthClientAdmissionPolicy is the `auth.client.admit` policy over HTTP
+// TestOAuthClientAdmissionPolicy is the `client_admission` policy over HTTP
 // from end to end (ADR 082 §9): a project that publishes none admits a
 // client by its document from any host, one that names hosts admits a
 // document from those alone and fetches no other, and a client the policy
