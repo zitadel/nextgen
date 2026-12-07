@@ -27,6 +27,9 @@ export type DockerResult = {
   stderr: string;
 };
 
+/** How long listing the running containers may take before Docker counts as not answering. */
+const DISCOVERY_TIMEOUT_MS = 2_000;
+
 /** Where the local admin's bootstrap user document is mounted in the container. */
 const CONTAINER_ADMIN_USER_FILE = "/var/lib/zitadel/bootstrap/admin-user.json";
 
@@ -278,28 +281,31 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
 
   /**
    * The data folders of the local server containers that are running, whichever
-   * folder started them. Empty where Docker is not installed or does not answer:
-   * it then runs no container anyone can use.
+   * folder started them. Empty where Docker is not installed or does not answer
+   * within {@link DISCOVERY_TIMEOUT_MS}: it then runs no container anyone can use.
    */
   static async running(): Promise<string[]> {
-    const listed = await runDocker([
-      "ps",
-      "--quiet",
-      "--filter",
-      `name=^${LOCAL_CONTAINER_PREFIX}`,
-    ]).catch(() => {
+    const listed = await runDocker(
+      ["ps", "--quiet", "--filter", `name=^${LOCAL_CONTAINER_PREFIX}`],
+      {},
+      DISCOVERY_TIMEOUT_MS,
+    ).catch(() => {
       return undefined;
     });
     const ids = listed?.status === 0 ? listed.stdout.split(/\s+/).filter(Boolean) : [];
     if (ids.length === 0) {
       return [];
     }
-    const mounts = await runDocker([
-      "inspect",
-      "--format",
-      `{{range .Mounts}}{{if eq .Destination "${CONTAINER_DATA_DIR}"}}{{.Source}}{{end}}{{end}}`,
-      ...ids,
-    ]).catch(() => {
+    const mounts = await runDocker(
+      [
+        "inspect",
+        "--format",
+        `{{range .Mounts}}{{if eq .Destination "${CONTAINER_DATA_DIR}"}}{{.Source}}{{end}}{{end}}`,
+        ...ids,
+      ],
+      {},
+      DISCOVERY_TIMEOUT_MS,
+    ).catch(() => {
       return undefined;
     });
     return mounts?.status === 0 ? mounts.stdout.split("\n").filter(Boolean) : [];
@@ -395,8 +401,9 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
 async function runDocker(
   args: string[],
   env: Readonly<Record<string, string>> = {},
+  timeout?: number,
 ): Promise<DockerResult> {
-  const result = await execa("docker", args, { stdin: "ignore", env, reject: false });
+  const result = await execa("docker", args, { stdin: "ignore", env, reject: false, timeout });
   if (result.code !== undefined) {
     throw result;
   }

@@ -23,6 +23,7 @@ const NO_LOCAL_SERVER_REFUSAL = {
   message: "Local Zitadel server is not running",
   hint: "{reason}Start local Zitadel first, then rerun setup. {scripting}{recovery}After setup succeeds, follow its next_commands to start the app and verify registration, logout, and login in the browser.",
   next: ["{start}", "{setup}"],
+  details: "{details}",
 } as const satisfies Refusal;
 
 /** How a `--cwd` that is a file, or lies under one, is refused. */
@@ -140,13 +141,13 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
       if (elsewhere) {
         startFlags.cwd = directory;
       }
-      const { hint } = Failure.advised(error, meta.cwd);
+      const advised = Failure.advised(error, meta.cwd);
       const retry = retryOptionsFromFlags(flags);
       const recovery = ssoRecovery(retry, suggest);
       throw refusalError(
         NO_LOCAL_SERVER_REFUSAL,
         {
-          reason: `${hint} `,
+          reason: `${advised.hint} `,
           scripting:
             retry.sso && retry.sso.length > 0
               ? "The rerun asks for the client id and secret, because a command carries neither. " +
@@ -156,6 +157,7 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
             recovery.commands.length > 0
               ? `${recovery.hint}${recovery.commands.join(" ")} `
               : recovery.hint,
+          details: advised.details ?? null,
         },
         {
           start: { id: "start", flags: startFlags },

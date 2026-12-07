@@ -613,13 +613,33 @@ describe("LocalRuntime", () => {
         await writeRuntimeMetadata(other, aBinaryRecord());
 
         await expect(
-          LocalRuntime.resolveUrl(dir, answeringAt(), machine(other)),
+          LocalRuntime.resolveUrl(dir, answeringAt(url), machine(other)),
         ).rejects.toMatchObject({
           kind: "not-running",
           details: { running_directory: other, running_url: url },
         });
       },
     );
+
+    it("names a server another directory started only when it answers", async ({ dir, other }) => {
+      const answering = join(other, "answering");
+      await writeRuntimeMetadata(other, aBinaryRecord());
+      await writeRuntimeMetadata(answering, aBinaryRecord({ port: 8100 }));
+
+      await expect(
+        LocalRuntime.resolveUrl(dir, answeringAt("http://localhost:8100"), {
+          docker: aDockerEngine({
+            running: async () => [
+              localRuntimePaths(other).dataDir,
+              localRuntimePaths(answering).dataDir,
+            ],
+          }),
+          servers: { current: async () => ({ supported: true, processes: [] }) },
+        }),
+      ).rejects.toMatchObject({
+        details: { running_directory: answering, running_url: "http://localhost:8100" },
+      });
+    });
 
     it("is found as a URL for optional UI when the server runs and answers", async ({
       dir: cwd,

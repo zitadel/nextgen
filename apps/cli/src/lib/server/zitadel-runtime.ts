@@ -789,12 +789,15 @@ export class LocalRuntime extends ZitadelRuntime {
         ...containers,
       ];
       // A data folder sits at `<folder>/.zitadel/local/nextgen-data`, and the
-      // folder's own record says where its server answers.
+      // folder's own record says where its server answers. Only one that
+      // answers there is named: a running process alone may not serve yet.
       const records = await Promise.all(
         dataDirs.map(async (dataDir) => {
           const directory = resolve(dataDir, "..", "..", "..");
           const record = await peekRuntimeMetadata(directory);
-          return record && { directory, server_url: record.server_url };
+          return record && (await checkLocalServerHealth(record.server_url, undefined, fetcher))
+            ? { directory, server_url: record.server_url }
+            : undefined;
         }),
       );
       throw localServerNotRunning(

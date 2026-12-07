@@ -269,6 +269,14 @@ describe("DockerLauncher", () => {
       ]);
     });
 
+    it("stops waiting for a Docker that does not answer when it lists containers", async () => {
+      const calls = fakeDocker({ running: ["/tmp/app/.zitadel/local/nextgen-data"] });
+
+      await DockerLauncher.running();
+
+      expect(calls.map((call) => call.timeout)).toEqual([2_000, 2_000]);
+    });
+
     it("lists no containers where Docker is not installed", async () => {
       dockerIsNotInstalled();
 
@@ -374,7 +382,12 @@ function dockerIsNotInstalled(): void {
   } as never);
 }
 
-type DockerCall = { command: string; args: string[]; env: NodeJS.ProcessEnv };
+type DockerCall = {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  timeout?: number;
+};
 
 /** Answers each `docker` the code runs from a script, and records what it was asked. */
 function fakeDocker(options: {
@@ -386,9 +399,9 @@ function fakeDocker(options: {
   vi.mocked(execa).mockImplementation(((
     command: string,
     args: string[],
-    execaOptions: { env: NodeJS.ProcessEnv },
+    execaOptions: { env: NodeJS.ProcessEnv; timeout?: number },
   ) => {
-    calls.push({ command, args, env: execaOptions.env });
+    calls.push({ command, args, env: execaOptions.env, timeout: execaOptions.timeout });
     const verb = args[0];
     if (verb === "ps") {
       return Promise.resolve(
