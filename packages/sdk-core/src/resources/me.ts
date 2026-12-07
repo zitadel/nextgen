@@ -49,11 +49,14 @@ type Data<K extends SelfRead> = Awaited<ReturnType<Operation<K>>>;
 /**
  * Calls one operation of the configured project's API, filling `project_id` when the operation takes it.
  *
+ * A `project_id` the caller passes is sent as given and is not replaced. The server rejects a project
+ * that is not the signed-in session's, so a caller cannot read another project through these stores.
+ *
  * @param op - The operation name.
  * @param params - The parameters the caller passed.
- * @throws When `configureZitadel()` has not run on this page.
+ * @returns The operation's answer. It rejects when `configureZitadel()` has not run on this page, so a store reports that as an error.
  */
-function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
+async function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
   const project = getZitadelConfig();
   if (!project) {
     throw new Error("configureZitadel() has not run on this page.");

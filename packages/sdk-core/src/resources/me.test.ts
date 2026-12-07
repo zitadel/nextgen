@@ -34,6 +34,12 @@ describe("self-scoped operations", () => {
     expect(entry?.method).toBe("GET");
   });
 
+  it("reports a read as an error, not a throw, before configureZitadel() runs", async () => {
+    const store = selfStores.getMyUser();
+    const snapshot = await store.refresh();
+    expect(snapshot.status).toBe("error");
+  });
+
   it.each(pendingWriteOperations.map((id) => [id]))("%s changes data", (id) => {
     const entry = operations.find((op) => op.id === id);
     expect(entry?.method).not.toBe("GET");
