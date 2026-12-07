@@ -194,6 +194,24 @@ describe("discoverManagedRuntimeProcesses", () => {
       expect(discovery.processes).toMatchObject([{ kind: "server-wrapper", pid: 923 }]);
     });
 
+    it("finds the server binary whose data folder is under it", async () => {
+      const { run } = whenPs((args) => {
+        return args[0] === "axww"
+          ? " 945 1 /usr/local/bin/nextgen\n"
+          : "NEXTGEN_SERVER_DATA_DIR=/tmp/Jane Doe/app/.zitadel/local/nextgen-data /usr/local/bin/nextgen";
+      });
+
+      const discovery = await discoverManagedRuntimeProcesses({ run });
+
+      expect(discovery.processes).toMatchObject([
+        {
+          kind: "server-binary",
+          pid: 945,
+          data_dir: "/tmp/Jane Doe/app/.zitadel/local/nextgen-data",
+        },
+      ]);
+    });
+
     it("leaves out a tool node runs on a wrapper under it", async ({ dir }) => {
       const tool = await aFileAt(join(dir, "bin/prettier"));
       const script = await aFileAt(join(dir, "Jane Doe/app/bin/zitadel-server.js"));

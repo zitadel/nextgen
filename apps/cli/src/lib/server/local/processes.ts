@@ -273,6 +273,14 @@ function isServerBinary(command: string): boolean {
 }
 
 function extractDataDir(command: string): string | undefined {
+  // `ps eww` prints values unquoted, so a CLI data folder is read up to its own
+  // ending: a space in the path would otherwise end the value early.
+  const local = command.match(
+    /NEXTGEN_SERVER_DATA_DIR=(.*?\/\.zitadel\/local\/nextgen-data)\/?(?:\s|$)/,
+  );
+  if (local?.[1]) {
+    return local[1];
+  }
   const match = command.match(/NEXTGEN_SERVER_DATA_DIR=("[^"]+"|'[^']+'|[^\s]+)/);
   const value = match?.[1];
   if (!value) {

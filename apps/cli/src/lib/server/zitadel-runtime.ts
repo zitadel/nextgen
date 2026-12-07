@@ -155,7 +155,13 @@ export abstract class ZitadelRuntime {
       return { value: ZitadelRuntime.DEFAULT, origin: "default" };
     }
     if (input.serverFlag === "local") {
-      return { value: await LocalRuntime.resolveUrl(input.cwd), origin: "local" };
+      return {
+        value: await LocalRuntime.resolveUrl(input.cwd, fetch, {
+          docker: DockerLauncher,
+          servers: new PsLocalServers(),
+        }),
+        origin: "local",
+      };
     }
     return { value: ZitadelRuntime.origin(input.serverFlag), origin: "flag" };
   }
@@ -765,20 +771,17 @@ export class LocalRuntime extends ZitadelRuntime {
    *
    * @param cwd - The directory the run addresses.
    * @param fetcher - What asks whether the server answers (`fetch` by default).
-   * @param machine - What lists the servers other folders started (`ps` and Docker by default).
+   * @param machine - What lists the servers other folders started; without it none is named.
    * @returns The address of the server running there.
    * @throws {LocalServerError} `not-running` when no server was started there, or `not-responding` when the recorded one is not running.
    */
   static async resolveUrl(
     cwd: string,
     fetcher: typeof fetch = fetch,
-    machine: Pick<LocalDirectory, "docker" | "servers"> = {
-      docker: DockerLauncher,
-      servers: new PsLocalServers(),
-    },
+    machine?: Pick<LocalDirectory, "docker" | "servers">,
   ): Promise<string> {
     const nearest = await readNearestRuntimeMetadata(cwd);
-    if (!nearest) {
+    if (!nearest && machine) {
       const [discovery, containers] = await Promise.all([
         machine.servers.current(),
         machine.docker.running(),
@@ -796,6 +799,8 @@ export class LocalRuntime extends ZitadelRuntime {
           throw localServerNotRunning({ running: { directory, server_url: record.server_url } });
         }
       }
+    }
+    if (!nearest) {
       throw localServerNotRunning();
     }
     // A record counts only for a server that runs, by identity and not by pid alone (see the

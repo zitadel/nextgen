@@ -271,6 +271,22 @@ describe("DockerLauncher", () => {
       ]);
     });
 
+    it("lists the containers by the data folder label their run gave them", async () => {
+      const calls = fakeDocker({ running: [] });
+
+      await DockerLauncher.running();
+
+      expect(calls.map((call) => call.args)).toEqual([
+        [
+          "ps",
+          "--filter",
+          "label=com.zitadel.data-dir",
+          "--format",
+          '{{.Label "com.zitadel.data-dir"}}',
+        ],
+      ]);
+    });
+
     it("stops waiting for a Docker that does not answer when it lists containers", async () => {
       const calls = fakeDocker({ running: ["/tmp/app/.zitadel/local/nextgen-data"] });
 
