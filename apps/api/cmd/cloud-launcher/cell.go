@@ -7,16 +7,31 @@ import (
 )
 
 // buildCell names the project cell this launcher serves (cell POC,
-// internal/cell), stamped in by build-launcher.sh from NEXTGEN_CELL. Empty
-// for the control plane and for every build outside the POC.
+// internal/cell), stamped in by build-launcher.sh from NEXTGEN_CELL: on
+// Vercel every service of a project shares its environment, so the build is
+// what tells them apart. Empty for the control plane, for every build outside
+// the POC, and for an image a container platform runs as any cell.
 var buildCell string
+
+// cellID is the cell this launcher serves: the stamped one, else
+// NEXTGEN_CELL_ID at runtime, so one image serves every cell where each
+// service has its own environment (Cloud Run).
+func cellID() string {
+	if id := strings.TrimSpace(buildCell); id != "" {
+		return id
+	}
+	return strings.TrimSpace(os.Getenv("NEXTGEN_CELL_ID"))
+}
 
 // applyCell points a cell build at its own databases: CLOUD_<CELL>_DATABASE_URL
 // and CLOUD_<CELL>_MIGRATOR_DATABASE_URL replace the deployment's
 // CLOUD_DATABASE_URL and CLOUD_MIGRATOR_DATABASE_URL for migrate, seed and
 // serve alike, and the server learns it is that cell.
+//
+// A cell named at runtime may instead set CLOUD_DATABASE_URL and
+// CLOUD_MIGRATOR_DATABASE_URL itself, its service's environment being its own.
 func applyCell() error {
-	id := strings.TrimSpace(buildCell)
+	id := cellID()
 	if id == "" {
 		return nil
 	}
@@ -26,6 +41,9 @@ func applyCell() error {
 		migratorDatabaseURLVar: "CLOUD_" + upper + "_MIGRATOR_DATABASE_URL",
 	} {
 		v := os.Getenv(source)
+		if v == "" && buildCell == "" {
+			continue
+		}
 		if v == "" {
 			return fmt.Errorf("cell %s: %s is not set", id, source)
 		}

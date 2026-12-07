@@ -189,7 +189,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if deploymentEnv() != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -215,7 +215,7 @@ func runMigrate(extra []string) error {
 // would otherwise each store the platform's schema and deploy a release of
 // their own. A local run has no build step and seeds when it starts.
 func runSeed() error {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
@@ -413,7 +413,17 @@ func productionBranch() string {
 	return "main"
 }
 
-// deployed reports whether the process runs in a Vercel deployment, where a
+// deploymentEnv is the deployment the process runs in: "production",
+// "preview", or "" for a local run. NEXTGEN_DEPLOYMENT_ENV names it on a
+// platform other than Vercel (Cloud Run), else Vercel's VERCEL_ENV does.
+func deploymentEnv() string {
+	if env := strings.TrimSpace(os.Getenv("NEXTGEN_DEPLOYMENT_ENV")); env != "" {
+		return env
+	}
+	return os.Getenv("VERCEL_ENV")
+}
+
+// deployed reports whether the process runs in a deployment, where a
 // missing database URL is a misconfiguration and not a local run that may
 // fall back to the server's SQLite default.
 func deployed(env string) bool {
@@ -454,7 +464,7 @@ func vercelDefaults() error {
 // URL of the deployment's database (deploymentDatabase). A local run migrates
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
@@ -629,7 +639,7 @@ type rendered struct {
 // the environment once they are on disk or parsed, so the server process does
 // not carry them.
 func render() (*rendered, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
@@ -755,7 +765,7 @@ func prepareServer(extra []string) ([]string, error) {
 		// The cell POC's control plane keeps its project directory in its
 		// own database, and each cell its copy of the placements in its own
 		// (internal/cell).
-		if buildCell != "" || os.Getenv("NEXTGEN_CELLS") != "" {
+		if cellID() != "" || os.Getenv("NEXTGEN_CELLS") != "" {
 			if err := os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", r.dsn); err != nil {
 				return nil, err
 			}
@@ -773,8 +783,12 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if err := vercelDefaults(); err != nil {
-			return nil, err
+		// A container platform (NEXTGEN_DEPLOYMENT_ENV) gives the server a
+		// cgroup limit to read; a Vercel function has none.
+		if os.Getenv("NEXTGEN_DEPLOYMENT_ENV") == "" {
+			if err := vercelDefaults(); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if r.dsn == "" {
