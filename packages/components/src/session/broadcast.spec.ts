@@ -171,6 +171,24 @@ describe("SessionBroadcast", () => {
     }).not.toThrow();
   });
 
+  it.each([
+    [true, [undefined]],
+    [false, []],
+  ])(
+    "fires the changed event with no kind when a page show has persisted %s",
+    (persisted, heard) => {
+      const target = page();
+      const view = new EventTarget();
+      const broadcast = new SessionBroadcast({ channel: null, target, view });
+      open.push(broadcast);
+      const events = heardOn(target);
+
+      view.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+
+      expect(events).toEqual(heard);
+    },
+  );
+
   it("shares one broadcast per page", () => {
     expect(SessionBroadcast.shared()).toBe(SessionBroadcast.shared());
   });

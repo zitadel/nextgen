@@ -8783,9 +8783,16 @@
                 "text": "string"
               },
               "description": "The page's own URL."
+            },
+            {
+              "name": "base",
+              "type": {
+                "text": "string"
+              },
+              "description": "The document's base URL."
             }
           ],
-          "description": "Where a tab goes once another tab ended its session: `target` with the page the visitor was on\nas its `next` parameter, so signing in again returns to that page.\n\nA target on another origin is returned as it is, without the page's path, so the path never\nleaves the site. `undefined` means stay: the page already is the target, and going there again\nwould only reload it."
+          "description": "Where a tab goes once another tab ended its session: `target` with the page the visitor was on\nas its `next` parameter, so signing in again returns to that page.\n\n`target` resolves against `base`, the document's base URL, as the browser resolves a link, so\na relative URL under a `<base href>` lands where a click on Sign out lands. A target on another\norigin goes as it is, without the page's path, so the path never leaves the site. A target that\nnames this page, by its path and hash, gives `undefined`, so the page does not reload itself.\nThe hash counts because a hash router keeps its route there: `#/login` is another page than\n`#/dashboard`. A target that is not a URL resolves to nothing and gives `undefined`."
         }
       ],
       "exports": [
@@ -9388,8 +9395,8 @@
                   "name": "onIdentitySettled"
                 },
                 {
-                  "description": "Runs when a read that another tab's change started finds no\nsession where this tab showed one.",
-                  "name": "onEndedElsewhere"
+                  "description": "Returns the host's `postSignOutUrl`, where the page goes once another\ntab's change leaves no session here. An empty answer keeps the page where it is.",
+                  "name": "postSignOutUrl"
                 }
               ],
               "default": "host"
@@ -9416,13 +9423,13 @@
             },
             {
               "kind": "field",
-              "name": "onEndedElsewhere",
+              "name": "postSignOutUrl",
               "type": {
-                "text": "() => void | undefined"
+                "text": "() => string | undefined"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "onEndedElsewhere"
+              "default": "postSignOutUrl"
             },
             {
               "kind": "method",
@@ -9497,6 +9504,17 @@
                 }
               ],
               "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+            },
+            {
+              "kind": "method",
+              "name": "leavePage",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Sends the page to the host's `postSignOutUrl` once another tab's change leaves no session here,\nwith this page as `next` so signing in again returns here. It does not ask whether this tab\nshowed a user: a change can arrive while the first read is still on its way.\n\nIt uses the browser's own navigation, a full page load, so it works under every framework's\nrouter. A host that was removed meanwhile stays out of it, an empty URL or one that names this\npage keeps the page where it is, and a URL that is not `http:` or `https:` is refused and shown."
             },
             {
               "kind": "method",
@@ -10790,7 +10808,7 @@
                   }
                 }
               ],
-              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
+              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits), or no longer knows it:\nthe browser keeps one flow cookie, so a login page opened in another tab\nsince replaced this page's flow. Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
             },
             {
               "kind": "method",
@@ -11889,7 +11907,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -11950,7 +11968,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), () => this.leaveForSignIn(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), () => this.postSignOutUrl, )"
             },
             {
               "kind": "field",
@@ -12010,17 +12028,6 @@
                 }
               },
               "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
-            },
-            {
-              "kind": "method",
-              "name": "leaveForSignIn",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as\n`next` so signing in again returns here. Without a `postSignOutUrl` the control only hides."
             },
             {
               "kind": "method",
@@ -12166,7 +12173,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
               "fieldName": "postSignOutUrl"
             },
             {
@@ -12274,7 +12281,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -12302,7 +12309,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), undefined, () => this.leaveForSignIn(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), undefined, () => this.postSignOutUrl, )"
             },
             {
               "kind": "method",
@@ -12314,17 +12321,6 @@
                 }
               },
               "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put."
-            },
-            {
-              "kind": "method",
-              "name": "leaveForSignIn",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as\n`next` so signing in again returns here. Without a `postSignOutUrl` the card only updates."
             },
             {
               "kind": "method",
@@ -12548,7 +12544,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path and query go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
               "fieldName": "postSignOutUrl"
             },
             {
@@ -13023,6 +13019,16 @@
               "description": "Where the changed event fires and, without a channel, visibility is watched."
             },
             {
+              "kind": "field",
+              "name": "view",
+              "type": {
+                "text": "EventTarget | undefined"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The window watched for a restore from the back-forward cache, if any."
+            },
+            {
               "kind": "method",
               "name": "shared",
               "static": true,
@@ -13072,6 +13078,19 @@
                 {
                   "description": "The message the channel delivered.",
                   "name": "message"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "onPageShow",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Fires the changed event, with no detail, when the Back or Forward button restores the page from\nthe back-forward cache. A cached page receives no channel messages, so it reads the session.",
+              "parameters": [
+                {
+                  "description": "The `pageshow` event; `persisted` is set for a restore from the cache.",
+                  "name": "event"
                 }
               ]
             },

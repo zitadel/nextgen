@@ -139,6 +139,8 @@ function activate(button: Element): void {
   button.dispatchEvent(new CustomEvent("zl-submit", { bubbles: true, composed: true }));
 }
 
+const originalLocation = Object.getOwnPropertyDescriptor(window, "location");
+
 /** Replaces `window.location` with a stub recording `assign()` calls. */
 function stubLocation(): { current: string } {
   const record = { current: "" };
@@ -249,6 +251,9 @@ describe("<zitadel-session>", () => {
 
   describe("when another tab ends the session", () => {
     afterEach(() => {
+      if (originalLocation) {
+        Object.defineProperty(window, "location", originalLocation);
+      }
       history.replaceState(null, "", "/");
     });
 
@@ -275,6 +280,22 @@ describe("<zitadel-session>", () => {
       const loc = await endElsewhere("<zitadel-session></zitadel-session>");
 
       expect(loc.current).toBe("");
+    });
+
+    it("goes to the post-sign-out URL when the change arrives before the first read answered", async () => {
+      history.replaceState(null, "", "/app/settings");
+      let release = () => {};
+      sessionHeld = new Promise((resolve) => {
+        release = resolve;
+      });
+      const element = mount('<zitadel-session post-sign-out-url="/login"></zitadel-session>');
+      const loc = stubLocation();
+      sessionStatus = 401;
+      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+      release();
+      await flush(element);
+
+      expect(loc.current).toBe("/login?next=%2Fapp%2Fsettings");
     });
 
     it("stays on the page once the card was removed", async () => {

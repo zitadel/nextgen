@@ -178,7 +178,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   /**
    * URL to navigate to after a successful sign-out, and once another tab ends the session.
    *
-   * In the second case the page's own path and query go along as `next`, so signing in again
+   * In the second case the page's own path, query and hash go along as `next`, so signing in again
    * returns here. Unset, the control only stops rendering. Set it on a page that only makes
    * sense signed in.
    */

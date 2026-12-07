@@ -8,8 +8,9 @@ export const SESSION_CHANNEL_NAME = "zitadel-session";
  *
  * @remarks
  * The session elements and the SDK stores listen for it and read the session again. It carries a
- * {@link SessionChangeDetail}, except where the browser has no `BroadcastChannel`: then it fires
- * with no detail when the tab becomes visible again.
+ * {@link SessionChangeDetail} when another tab sent it. It fires with no detail when the Back button
+ * restores the page from the browser's cache, which heard nothing while it was cached, and, where
+ * the browser has no `BroadcastChannel`, when the tab becomes visible again.
  */
 export const SESSION_CHANGED_EVENT = "zitadel-session-changed";
 
@@ -45,6 +46,10 @@ export interface SessionBroadcastOptions {
    * The event target that receives {@link SESSION_CHANGED_EVENT}. A page passes its `document`.
    */
   readonly target: SessionBroadcastTarget;
+  /**
+   * The page's window, watched for a restore from the back-forward cache. A page passes `window`.
+   */
+  readonly view?: EventTarget;
 }
 
 /**
@@ -86,6 +91,11 @@ export class SessionBroadcast {
   private readonly target: SessionBroadcastTarget;
 
   /**
+   * The window watched for a restore from the back-forward cache, if any.
+   */
+  private readonly view?: EventTarget;
+
+  /**
    * Starts listening, on the channel or, where there is none, for the tab becoming visible.
    *
    * @param options - The channel and the event target to work with.
@@ -93,6 +103,8 @@ export class SessionBroadcast {
   constructor(options: SessionBroadcastOptions) {
     this.channel = options.channel;
     this.target = options.target;
+    this.view = options.view;
+    this.view?.addEventListener("pageshow", this.onPageShow);
     if (this.channel === null) {
       this.target.addEventListener("visibilitychange", this.onVisibility);
     } else {
@@ -114,6 +126,7 @@ export class SessionBroadcast {
       channel:
         typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL_NAME),
       target: document,
+      view: window,
     });
     return slots[SHARED_SLOT] ?? null;
   }
@@ -144,6 +157,7 @@ export class SessionBroadcast {
     this.channel?.removeEventListener("message", this.onMessage);
     this.channel?.close();
     this.target.removeEventListener("visibilitychange", this.onVisibility);
+    this.view?.removeEventListener("pageshow", this.onPageShow);
   }
 
   /**
@@ -158,6 +172,18 @@ export class SessionBroadcast {
       this.target.dispatchEvent(
         new CustomEvent(SESSION_CHANGED_EVENT, { detail: { change: data.change } }),
       );
+    }
+  };
+
+  /**
+   * Fires the changed event, with no detail, when the Back or Forward button restores the page from
+   * the back-forward cache. A cached page receives no channel messages, so it reads the session.
+   *
+   * @param event - The `pageshow` event; `persisted` is set for a restore from the cache.
+   */
+  private readonly onPageShow = (event: Event): void => {
+    if ((event as PageTransitionEvent).persisted) {
+      this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
     }
   };
 

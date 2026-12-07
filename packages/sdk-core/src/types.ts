@@ -697,8 +697,8 @@ export interface ZitadelLogoutConfig {
    *
    * When unset, the page stays where it is once the session has ended. Set it for a page that
    * only makes sense signed in, so the user does not stay on it after signing out. It also applies
-   * when another tab ends the session: the page then goes to this address with its own path and
-   * query as `next`, so signing in again returns to it.
+   * when another tab ends the session: the page then goes to this address with its own path,
+   * query and hash as `next`, so signing in again returns to it.
    *
    * @example "/login"
    */
@@ -759,8 +759,8 @@ export interface ZitadelSessionConfig {
    *
    * When unset, the page stays where it is once the session has ended. Set it for a page that
    * only makes sense signed in, so the user does not stay on it after signing out. It also applies
-   * when another tab ends the session: the page then goes to this address with its own path and
-   * query as `next`, so signing in again returns to it.
+   * when another tab ends the session: the page then goes to this address with its own path,
+   * query and hash as `next`, so signing in again returns to it.
    *
    * @example "/login"
    */

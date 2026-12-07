@@ -101,7 +101,7 @@ export class SessionController implements ReactiveController {
    *   project is resolvable.
    * @param onIdentitySettled Runs after the identity fetch resolves or fails.
    * @param postSignOutUrl Returns the host's `postSignOutUrl`, where the page goes once another
-   *   tab ends the session it showed. An empty answer keeps the page where it is.
+   *   tab's change leaves no session here. An empty answer keeps the page where it is.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
@@ -197,8 +197,9 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Sends the page to the host's `postSignOutUrl` once another tab ended the session it showed,
-   * with this page as `next` so signing in again returns here.
+   * Sends the page to the host's `postSignOutUrl` once another tab's change leaves no session here,
+   * with this page as `next` so signing in again returns here. It does not ask whether this tab
+   * showed a user: a change can arrive while the first read is still on its way.
    *
    * It uses the browser's own navigation, a full page load, so it works under every framework's
    * router. A host that was removed meanwhile stays out of it, an empty URL or one that names this
@@ -249,9 +250,8 @@ export class SessionController implements ReactiveController {
       }
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
-        const wasSignedIn = this.userId !== "";
         this.clearIdentity();
-        if (fromOtherTab && wasSignedIn) {
+        if (fromOtherTab) {
           this.leavePage();
         }
         return;
