@@ -208,7 +208,7 @@ func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
 		}
 	}
 	rec := httptest.NewRecorder()
-	c.next.ServeHTTP(rec, sub)
+	c.serveSub(rec, sub)
 	return rec.Code == http.StatusOK
 }
 
@@ -226,7 +226,7 @@ func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
 		}
 	}
 	rec := httptest.NewRecorder()
-	c.next.ServeHTTP(rec, sub)
+	c.serveSub(rec, sub)
 	if rec.Code != http.StatusOK {
 		return "", fmt.Errorf("the session does not sign a person in (users/me answered %d)", rec.Code)
 	}
@@ -237,6 +237,16 @@ func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
 		return "", fmt.Errorf("users/me named no person")
 	}
 	return me.ID, nil
+}
+
+// serveSub runs an in-process sub-request in a child span of its own, so the
+// API's route naming lands on that span and not on the request's server span.
+func (c *controlPlane) serveSub(w http.ResponseWriter, sub *http.Request) {
+	parent := trace.SpanFromContext(sub.Context())
+	ctx, span := parent.TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
+		Start(sub.Context(), "cell.subrequest "+sub.URL.Path, trace.WithSpanKind(trace.SpanKindInternal))
+	defer span.End()
+	c.next.ServeHTTP(w, sub.WithContext(ctx))
 }
 
 func sameHost(origin, host string) bool {
@@ -270,7 +280,6 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", err.Error())
 		return
 	}
-	propagator.Inject(r.Context(), propagation.HeaderCarrier(out.Header))
 	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"} {
 		if v := r.Header.Values(h); len(v) > 0 {
 			out.Header[h] = v
@@ -281,6 +290,12 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		out.Header.Set(bypassHeader, c.cfg.Bypass)
 	}
 	start := time.Now()
+	ctx, span := trace.SpanFromContext(r.Context()).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
+		Start(r.Context(), "cell.forward "+cellID, trace.WithSpanKind(trace.SpanKindClient),
+			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
+	defer span.End()
+	out = out.WithContext(ctx)
+	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
 	resp, err := client.Do(out)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: forward failed", slog.String("cell", cellID), slog.Any("err", err))
@@ -308,6 +323,10 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 // stub carries its owner). It returns the cell's answer as it came.
 func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
 	cfg := Load()
+	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
+		Start(ctx, "cell.create "+cellID, trace.WithSpanKind(trace.SpanKindClient),
+			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID)))
+	defer span.End()
 	payload, err := json.Marshal(request)
 	if err != nil {
 		return 0, nil, err
