@@ -3186,11 +3186,11 @@
     {
       "id": "policy get",
       "group": "Sign-in",
-      "description": "Get one policy by policy id or operation.",
+      "description": "Get one policy by policy id or name.",
       "args": [
         {
           "name": "policy",
-          "description": "policy id or operation",
+          "description": "policy id or name",
           "required": true
         }
       ],
@@ -3261,7 +3261,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: operation (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).",
           "type": "option",
           "multiple": true
         },
@@ -3296,18 +3296,18 @@
           "command": "policy list --all --json"
         },
         {
-          "command": "policy list --filter operation=equals:<value>"
+          "command": "policy list --filter policy=equals:<value>"
         }
       ]
     },
     {
       "id": "policy test",
       "group": "Sign-in",
-      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
+      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
       "args": [
         {
-          "name": "operation",
-          "description": "Test only this operation's policy, such as auth.factor.password.set."
+          "name": "policy",
+          "description": "Test only this policy, such as password."
         }
       ],
       "flags": [
@@ -3339,7 +3339,7 @@
           "command": "policy test"
         },
         {
-          "command": "policy test auth.factor.password.set"
+          "command": "policy test password"
         },
         {
           "command": "policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7"

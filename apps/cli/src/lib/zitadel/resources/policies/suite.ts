@@ -16,7 +16,7 @@ import {
   type PolicyCase,
   type PolicyCaseResult,
   type PolicyExpectation,
-  type PolicyOperation,
+  type PolicyName,
   type PolicyTestValue,
   type PolicyVerdict,
 } from "@/lib/zitadel/resources/policies/types";
@@ -91,13 +91,13 @@ export class PolicyTest extends ConfigDocument<PolicyTestValue> {
   }
 
   /**
-   * The name a test file must have, so it sits beside its operation's policy.
+   * The name a test file must have, so it sits beside its policy's policy.
    *
-   * @param operation - The operation the cases test.
-   * @returns The operation followed by `.test.json`.
+   * @param name - The name of the policy the cases test.
+   * @returns The policy name followed by `.test.json`.
    */
-  static fileName<Operation extends string>(operation: Operation): PolicyTestFileName<Operation> {
-    return `${operation}${POLICY_TEST_SUFFIX}`;
+  static fileName<Name extends string>(name: Name): PolicyTestFileName<Name> {
+    return `${name}${POLICY_TEST_SUFFIX}`;
   }
 
   /**
@@ -151,12 +151,12 @@ export class PolicyTest extends ConfigDocument<PolicyTestValue> {
   }
 
   /**
-   * The operation the cases test.
+   * The name of the policy the cases test.
    *
-   * @returns The operation, as the policy test contract types it.
+   * @returns The policy name, as the policy test contract types it.
    */
-  get operation(): PolicyOperation {
-    return this.value.operation;
+  get name(): PolicyName {
+    return this.value.policy;
   }
 
   /**
@@ -170,19 +170,19 @@ export class PolicyTest extends ConfigDocument<PolicyTestValue> {
 
   /**
    * What else is wrong with the test file on its own, beyond what its
-   * contract refuses: a file name that is not its operation's.
+   * contract refuses: a file name that is not its policy's.
    *
    * @param _context - Unused: the test file checks need nothing beyond the file.
    * @returns The `contract/policy` finding; none when the file is sound.
    */
   override check(_context: ValidationContext): readonly Issue[] {
-    const operation = this.operation;
-    const expected = PolicyTest.fileName(operation);
+    const name = this.name;
+    const expected = PolicyTest.fileName(name);
     if (basename(this.path) !== expected) {
       return [
         this.makeIssue(
           "contract/policy",
-          `tests the ${operation} policy, so it must be named ${expected}`,
+          `tests the ${name} policy, so it must be named ${expected}`,
         ),
       ];
     }

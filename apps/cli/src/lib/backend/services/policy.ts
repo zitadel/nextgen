@@ -117,9 +117,9 @@ export class PolicyService extends ApiService {
    * @param operation - The operation whose policy to find.
    * @returns The policy, or undefined when the project has none for it.
    */
-  async ofOperation(operation: NonNullable<PolicyQuery["operation"]>): Promise<Policy | undefined> {
+  async ofName(name: NonNullable<PolicyQuery["policy"]>): Promise<Policy | undefined> {
     const first = await this.page({
-      operation,
+      policy: name,
       limit: 1,
     });
     return first.items[0];

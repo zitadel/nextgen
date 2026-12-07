@@ -6,7 +6,7 @@ import { PolicyService } from "@/lib/backend/services/policy";
 import { answering, answeringPages } from "@tests/helpers/api-answers";
 
 /** The only operation the spec's policies guard. */
-const OPERATION = "auth.factor.password.set";
+const OPERATION = "password";
 
 describe("PolicyService.list", () => {
   it("lists every policy of the project it is bound to, narrowed by the query", async ({
@@ -15,13 +15,13 @@ describe("PolicyService.list", () => {
   }) => {
     const listed = answeringPages(server, "listPolicies", { policies: [{ id: "pol_1" }] });
 
-    const policies = await new PolicyService(client, "proj_1").list({ operation: OPERATION });
+    const policies = await new PolicyService(client, "proj_1").list({ policy: OPERATION });
 
     expect(
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", operation: OPERATION }]);
+    ).toEqual([{ project_id: "proj_1", policy: OPERATION }]);
     expect(policies).toEqual([{ id: "pol_1" }]);
   });
 
@@ -72,26 +72,24 @@ describe("PolicyService.get", () => {
   });
 });
 
-describe("PolicyService.ofOperation", () => {
+describe("PolicyService.ofName", () => {
   it("answers the policy of one operation", async ({ server, client }) => {
     const listed = answeringPages(server, "listPolicies", { policies: [{ id: "pol_1" }] });
 
-    await expect(new PolicyService(client, "proj_1").ofOperation(OPERATION)).resolves.toEqual({
+    await expect(new PolicyService(client, "proj_1").ofName(OPERATION)).resolves.toEqual({
       id: "pol_1",
     });
     expect(
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", operation: OPERATION, limit: "1" }]);
+    ).toEqual([{ project_id: "proj_1", policy: OPERATION, limit: "1" }]);
   });
 
   it("answers nothing when the project has no policy for it", async ({ server, client }) => {
     answeringPages(server, "listPolicies", { policies: [] });
 
-    await expect(
-      new PolicyService(client, "proj_1").ofOperation(OPERATION),
-    ).resolves.toBeUndefined();
+    await expect(new PolicyService(client, "proj_1").ofName(OPERATION)).resolves.toBeUndefined();
   });
 });
 
@@ -112,7 +110,7 @@ describe("PolicyService.revision", () => {
 describe("PolicyService.publish", () => {
   it("sends the operation and its config as given", async ({ server, client }) => {
     const published = answering(server, "publishPolicy", { revision_id: "polrev_1" });
-    const input = { operation: OPERATION, config: {} } as const;
+    const input = { policy: OPERATION, config: {} } as const;
 
     await new PolicyService(client, "proj_1").publish(input);
 
@@ -130,7 +128,7 @@ describe("PolicyService.evaluate", () => {
 
     await expect(
       new PolicyService(client, "proj_1").evaluate({
-        operation: OPERATION,
+        policy: OPERATION,
         config: {},
         input: { password: "hunter2" },
       }),
@@ -140,10 +138,7 @@ describe("PolicyService.evaluate", () => {
         return [body, Object.fromEntries(url.searchParams)];
       }),
     ).toEqual([
-      [
-        { operation: OPERATION, config: {}, input: { password: "hunter2" } },
-        { project_id: "proj_1" },
-      ],
+      [{ policy: OPERATION, config: {}, input: { password: "hunter2" } }, { project_id: "proj_1" }],
     ]);
   });
 });

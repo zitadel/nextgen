@@ -1,5 +1,5 @@
 /**
- * The types and constants of operation policies and their test files under
+ * The types and constants of policies and their test files under
  * `.zitadel/policies/`.
  *
  * @remarks
@@ -12,7 +12,7 @@ import type { policyConfigSchema, policyTestFileSchema } from "@zitadel/config/s
 import type { ContractValue } from "@/lib/zitadel/resources/document";
 
 /**
- * The suffix of a policy file, which follows its operation in its name.
+ * The suffix of a policy file, which follows its policy name in its name.
  */
 export const POLICY_FILE_SUFFIX = ".json";
 
@@ -22,34 +22,33 @@ export const POLICY_FILE_SUFFIX = ".json";
 export const POLICY_TEST_SUFFIX = ".test.json";
 
 /**
- * The name of the policy file of an operation.
+ * The name of the policy file of a policy name.
  *
- * @typeParam Operation - The operation, as spelled.
+ * @typeParam Name - The policy name, as spelled.
  */
-export type PolicyFileName<Operation extends string> = `${Operation}${typeof POLICY_FILE_SUFFIX}`;
+export type PolicyFileName<Name extends string> = `${Name}${typeof POLICY_FILE_SUFFIX}`;
 
 /**
- * The name of the test file of an operation.
+ * The name of the test file of a policy name.
  *
- * @typeParam Operation - The operation, as spelled.
+ * @typeParam Name - The policy name, as spelled.
  */
-export type PolicyTestFileName<Operation extends string> =
-  `${Operation}${typeof POLICY_TEST_SUFFIX}`;
+export type PolicyTestFileName<Name extends string> = `${Name}${typeof POLICY_TEST_SUFFIX}`;
 
 /**
- * The operation the client admission policy guards, which names its file.
+ * The name of the client admission policy, which its file is named after.
  */
-export const CLIENT_ADMIT_POLICY_OPERATION = "auth.client.admit" satisfies PolicyOperation;
+export const CLIENT_ADMISSION_POLICY_NAME = "client_admission" satisfies PolicyName;
 
 /**
- * The operation the password policy guards, which names its file.
+ * The name of the password policy, which its file is named after.
  */
-export const PASSWORD_POLICY_OPERATION = "auth.factor.password.set" satisfies PolicyOperation;
+export const PASSWORD_POLICY_NAME = "password" satisfies PolicyName;
 
 /**
- * The operation the sign-up policy guards, which names its file.
+ * The name of the sign-up policy, which its file is named after.
  */
-export const USER_CREATE_POLICY_OPERATION = "user.create" satisfies PolicyOperation;
+export const SIGN_UP_POLICY_NAME = "sign_up" satisfies PolicyName;
 
 /**
  * What a policy holds once the policy contract took its body.
@@ -62,12 +61,12 @@ export type PolicyValue = ContractValue<typeof policyConfigSchema>;
 export type PolicyTestValue = ContractValue<typeof policyTestFileSchema>;
 
 /**
- * An operation a policy guards.
+ * The name of a policy.
  */
-export type PolicyOperation = PolicyValue["operation"];
+export type PolicyName = PolicyValue["policy"];
 
 /**
- * The rules a policy holds its operation to.
+ * The rules of a policy.
  */
 export type PolicyConfig = PolicyValue["config"];
 
@@ -144,7 +143,7 @@ export type PolicyCaseResult = {
 export type PasswordMinLength = number | null;
 
 /**
- * The documents of some operations that are sound, and what is wrong with
+ * The documents of some policy names that are sound, and what is wrong with
  * the rest.
  *
  * @typeParam T - The kind of document.
