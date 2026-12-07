@@ -76,9 +76,7 @@ export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasske
  * @param params - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyIdentityLinks(
-  params?: Parameters<typeof selfStores.listMyIdentityLinks>[0],
-) {
+export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyIdentityLinks>[0]) {
   return bindResource(
     "useMyIdentityLinks",
     bindableResource(selfStores.listMyIdentityLinks(params)),

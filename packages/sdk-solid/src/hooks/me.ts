@@ -64,9 +64,7 @@ export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasske
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function useMyIdentityLinks(
-  params?: Parameters<typeof selfStores.listMyIdentityLinks>[0],
-) {
+export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyIdentityLinks>[0]) {
   return bindResource(
     "useMyIdentityLinks",
     bindableResource(selfStores.listMyIdentityLinks(params)),
@@ -91,9 +89,7 @@ export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsen
  * @param params - The read's optional parameters.
  * @returns The read's `status`, `data` and `error`, and `refresh`.
  */
-export function useMyPasswordState(
-  params?: Parameters<typeof selfStores.getMyPasswordState>[0],
-) {
+export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPasswordState>[0]) {
   return bindResource(
     "useMyPasswordState",
     bindableResource(selfStores.getMyPasswordState(params)),
