@@ -228,6 +228,11 @@ postponed, not rejected.
   (`maxReleasePointers` in `internal/service/release_build.go`). Each team
   connection counts, also a switched-off one. So a Project can have fewer
   than 50 team connections today (see Open points).
+- The limit keeps the server's lookups per resource bounded. It was set on
+  the safe side, and it can be raised when needed. Raising it is a change of
+  the API spec and of `maxReleasePointers`, and it breaks no client that
+  stays inside the old limit
+  (`apps/api/api/openapi/endpoints/releases/create-release-request.yaml`).
 - The rule of §3 holds per release. A Project can serve two releases at the
   same time on two origins (ADR 035, amendment of 2026-10-08). Each release
   can then have a different enabled connection for the same Team.
@@ -307,6 +312,11 @@ postponed, not rejected.
 - With a platform project, this cannot happen to a customer Team, because
   only Teams of the platform project can get a role (`resolvePrincipalHome`).
   Without a platform project, it can.
+- A server has no platform project when it runs without
+  `platform.bootstrap_project` and without `platform.project_id`
+  ([configuration](../quick-start/configuration.md#platform)). `zitadel start`
+  and the hosted cloud set `platform.bootstrap_project`. A server started by
+  hand or with the docker compose file has none, unless it is configured.
 - The connection can still be deployed, and a returning sign-in still works.
 - A grant that only gives a Team access to an app does not exist in the API
   today. So it is not part of the rule.
@@ -393,7 +403,8 @@ postponed, not rejected.
 - A Team cannot show less than the page of an app that has its own flow
   definition (§6).
 - A Project can have fewer than 50 team connections, because a release holds
-  at most 50 resources (§7).
+  at most 50 resources. This holds until the limit of a release is raised
+  (§7).
 - Two releases on two origins can each have a different enabled connection
   for one Team (§7).
 - Users from a team connection do not show up under the Team filter of the
@@ -413,9 +424,10 @@ postponed, not rejected.
   ([IdP notes](../design/idp/1-resource-model.md#open-points)), for both kinds
   of connection.
 - Connection deletion stays with #1013.
-- The limit of 50 resources per release (§7). Before more than a few dozen
-  Teams use the feature, either the limit changes or team connections stop
-  counting against it. This ADR does not decide which.
+- The limit of 50 resources per release is raised when the number of Teams
+  needs it (§7). The new value is open. So is the cost of building a release
+  with many connections, which the connection story
+  ([#3414](https://github.com/zitadel/nextgen/issues/3414)) checks.
 - Whether giving a role to a Team that has a team connection is refused, or
   shown with a warning (§10).
 - How an app names the Team when it starts the sign-in at the OIDC
