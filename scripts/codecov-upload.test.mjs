@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "vitest";
 
-import { findReports, oidcToken, uploadCoverage } from "./codecov-upload.mjs";
+import { cliEnv, findReports, oidcToken, uploadCoverage } from "./codecov-upload.mjs";
 
 const LCOV = "test-output/vitest/coverage/lcov.info";
 let root;
@@ -74,6 +74,60 @@ test("without a Go profile, uploads only the lcov reports", async () => {
     warn: () => {},
   });
   assert.deepEqual(flags.slice(0, -1), ["sdk-a", "source"]);
+});
+
+test("with no report at all, sends no notification", async () => {
+  await rm(join(root, LCOV));
+  await rm(join(root, "packages/sdk-a", LCOV));
+  const calls = [];
+  const done = await uploadCoverage({
+    root,
+    tmp: root,
+    cli: async (args) => calls.push(args),
+    warn: () => {},
+  });
+  assert.deepEqual(done, { uploaded: [], failed: [] });
+  assert.deepEqual(calls, []);
+});
+
+test("uploads at most six at a time", async () => {
+  for (let i = 0; i < 10; i++) {
+    await put(`packages/p${i}/package.json`, JSON.stringify({ name: `@zitadel/p${i}` }));
+    await put(`packages/p${i}/${LCOV}`, "TN:\n");
+  }
+  let running = 0;
+  let most = 0;
+  const cli = async () => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    running--;
+  };
+  const done = await uploadCoverage({ root, tmp: root, cli, warn: () => {} });
+  assert.equal(done.uploaded.length, 12);
+  assert.equal(most, 6);
+});
+
+test("passes the CLI GitHub's context and the upload token, and no other credential", () => {
+  const env = cliEnv(
+    {
+      GITHUB_SHA: "abc",
+      RUNNER_TEMP: "/tmp",
+      CI: "true",
+      PATH: "/bin",
+      TURBO_TOKEN: "turbo",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "bearer",
+      CIRCLE_TOKEN: "x",
+    },
+    "jwt",
+  );
+  assert.deepEqual(env, {
+    GITHUB_SHA: "abc",
+    RUNNER_TEMP: "/tmp",
+    CI: "true",
+    PATH: "/bin",
+    CODECOV_TOKEN: "jwt",
+  });
 });
 
 test("asks for a token with Codecov's audience, and refuses a run without one", async () => {

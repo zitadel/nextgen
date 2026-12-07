@@ -12,7 +12,7 @@ import { access, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isDirectRun, run } from "./dev-process.mjs";
+import { isDirectRun, runCapture } from "./dev-process.mjs";
 
 const CLI_VERSION = "v11.3.2";
 // The GitHub release asset: cli.codecov.io has no versioned arm64 path.
@@ -22,6 +22,13 @@ const CLI_SHA256 = "a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7
 const LCOV = join("test-output", "vitest", "coverage", "lcov.info");
 const GO_PROFILE = join("apps", "server", "test-output", "go", "unit.out");
 const SKIP = new Set(["node_modules", ".git"]);
+// Each upload spends about 7 s on Codecov's API calls, mostly waiting: one at a
+// time, a full run's reports took 3.5 of the step's 4 minutes.
+const UPLOADS_AT_ONCE = 6;
+// The CLI reads GitHub's context and runs git. It needs none of the job's other
+// credentials: TURBO_TOKEN, and the OIDC request URL and token, which mint
+// tokens for any audience.
+const CLI_ENV = /^(GITHUB_|RUNNER_|CI$|PATH$|HOME$|LANG$|LC_|TMPDIR$)/;
 
 async function exists(path) {
   try {
@@ -61,8 +68,10 @@ export function goRepoPaths(profile) {
 
 /**
  * Uploads every report through `cli` (the Codecov CLI's arguments in, a
- * rejected promise on failure). A failed upload is a warning and the others
- * still go; the notification goes last, whatever failed.
+ * rejected promise on failure), a few at a time. A failed upload is a warning
+ * and the others still go; the notification goes last, whatever failed, and
+ * only if there was a report: a change that runs no `test` task (docs only)
+ * leaves Codecov no commit to notify for.
  */
 export async function uploadCoverage({ root, tmp, cli, warn }) {
   const uploads = await findReports(root);
@@ -78,30 +87,43 @@ export async function uploadCoverage({ root, tmp, cli, warn }) {
     uploads.push({ flag: "server-unit", file });
   }
   const failed = [];
-  for (const { flag, file } of uploads) {
-    try {
-      // The CLI exits 0 on an API error unless told otherwise, and `noop`
-      // skips its gcov, Xcode and coverage.py scans, which find nothing here.
-      await cli([
-        "upload-process",
-        "--fail-on-error",
-        "--git-service",
-        "github",
-        "--disable-search",
-        "--plugin",
-        "noop",
-        "-F",
-        flag,
-        "-f",
-        file,
-      ]);
-    } catch {
-      failed.push(flag);
-      warn(`The coverage upload of ${flag} failed`);
+  const queue = [...uploads];
+  async function worker() {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const { flag, file } = next;
+      try {
+        // The CLI exits 0 on an API error unless told otherwise, and `noop`
+        // skips its gcov, Xcode and coverage.py scans, which find nothing here.
+        await cli([
+          "upload-process",
+          "--fail-on-error",
+          "--git-service",
+          "github",
+          "--disable-search",
+          "--plugin",
+          "noop",
+          "-F",
+          flag,
+          "-f",
+          file,
+        ]);
+      } catch {
+        failed.push(flag);
+        warn(`The coverage upload of ${flag} failed`);
+      }
     }
   }
-  await cli(["send-notifications", "--fail-on-error", "--git-service", "github"]);
+  await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, worker));
+  if (uploads.length > 0) {
+    await cli(["send-notifications", "--fail-on-error", "--git-service", "github"]);
+  }
   return { uploaded: uploads.map(({ flag }) => flag), failed };
+}
+
+/** The environment the CLI runs with: GitHub's context and the upload token, no other secret. */
+export function cliEnv(env, token) {
+  const passed = Object.entries(env).filter(([key]) => CLI_ENV.test(key));
+  return { ...Object.fromEntries(passed), CODECOV_TOKEN: token };
 }
 
 /** The job's OIDC token for Codecov. A fork's pull request gets none. */
@@ -138,18 +160,34 @@ if (isDirectRun(import.meta.url)) {
     console.log(`::add-mask::${token}`);
     const path = await downloadCli(tmp);
     const root = fileURLToPath(new URL("..", import.meta.url));
-    const env = { ...process.env, CODECOV_TOKEN: token };
+    const env = cliEnv(process.env, token);
     const { uploaded, failed } = await uploadCoverage({
       root,
       tmp,
-      cli: (args) => run(path, args, { cwd: root, env }),
+      // Captured and printed as one group per call: the uploads run side by
+      // side, and their logs would interleave.
+      cli: async (args) => {
+        const title = args.includes("-F") ? args[args.indexOf("-F") + 1] : args[0];
+        let output = "";
+        try {
+          const { stdout, stderr } = await runCapture(path, args, { cwd: root, env });
+          output = stdout + stderr;
+        } catch (error) {
+          output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+          throw error;
+        } finally {
+          console.log(`::group::codecov ${title}\n${output.trimEnd()}\n::endgroup::`);
+        }
+      },
       warn: (message) => console.log(`::warning::${message}`),
     });
     console.log(
       `Uploaded ${uploaded.length - failed.length} of ${uploaded.length} coverage reports.`,
     );
   } catch (error) {
-    console.log(`::error::${error instanceof Error ? error.message : String(error)}`);
+    // The first line: the CLI's output is in its group above.
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(`::error::${message.split("\n")[0]}`);
     process.exit(1);
   }
 }

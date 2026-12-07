@@ -297,7 +297,9 @@ A run that is not a fork's then uploads each tested package's coverage to
 Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
 the flags combine). Only the `test` scripts collect coverage (`vitest run
 --coverage`, the server's `-coverprofile`): the dev lanes that share a
-package's directory with `test` do not. The sunburst shows the coverage of
+package's directory with `test` do not. A local `turbo run test` collects it
+too, so each package prints a coverage summary and writes its report under
+`test-output/`. The sunburst shows the coverage of
 `main` by directory; the innermost ring is the repository, and each ring out
 is one level deeper:
 
