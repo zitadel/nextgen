@@ -26,6 +26,13 @@ func TestResidenciesComeFromTheCells(t *testing.T) {
 	_, ok = cp.CellFor("ap")
 	assert.False(t, ok)
 
+	// An Asia Pacific cell offers its residency; nothing else names it.
+	withAP := Config{Cells: []string{"eu1", "us1", "ap1"}}
+	assert.Equal(t, Residency{ID: "ap", Name: "Asia Pacific", Jurisdiction: "AP"}, withAP.Residencies()[0])
+	got, ok = withAP.CellFor("ap")
+	assert.True(t, ok)
+	assert.Equal(t, "ap1", got)
+
 	// A cell or a server without cells offers none and places nothing.
 	for _, c := range []Config{{}, {Self: "eu1"}} {
 		assert.Empty(t, c.Residencies())

@@ -163,7 +163,9 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)
 	require.NoError(t, err)
-	defer admin.Close()
+	// Closed after the cleanup below (cleanups run last first): the views
+	// would block the other tests' drops.
+	t.Cleanup(admin.Close)
 	drop := `DROP SCHEMA IF EXISTS cp_read_v1 CASCADE;
 		DROP TABLE IF EXISTS zitadel_nextgen.cell_directory, zitadel_nextgen.cell_directory_head,
 		zitadel_nextgen.cell_platform_heartbeat, zitadel_nextgen.cell_platform_epoch;

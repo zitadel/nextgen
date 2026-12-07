@@ -742,6 +742,10 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		// The Americas enter at the US cell, the nearest one.
 		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
 		assert.Equal(t, "cell-us", serviceForFrom("SA", path), path)
+		// Asia and Oceania enter at the Asia Pacific cell.
+		assert.Equal(t, "cell-ap", serviceForFrom("AS", path), path)
+		assert.Equal(t, "cell-ap", serviceForFrom("OC", path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("AF", path), path)
 	}
 	// A project's management stays on the control plane.
 	for _, path := range []string{
@@ -763,6 +767,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	} {
 		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
 		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
+		assert.Equal(t, "cell-ap", serviceForCaller("AS", cells, path), path)
 	}
 	for _, path := range []string{
 		client.PathPrefix + "/projects/proj_1",

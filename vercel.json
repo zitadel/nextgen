@@ -40,6 +40,19 @@
         }
       }
     },
+    "cell-ap": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" NEXTGEN_CELL=ap1 node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": [
+            "sin1"
+          ]
+        }
+      }
+    },
     "console": {
       "root": "apps/console",
       "framework": "vite",
@@ -247,6 +260,19 @@
         {
           "type": "header",
           "key": "authorization",
+          "value": "Bearer zct_ap1_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-ap"
+      }
+    },
+    {
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
           "value": "Bearer zsk_.+"
         },
         {
@@ -257,6 +283,24 @@
       ],
       "destination": {
         "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
+          "value": "Bearer zsk_.+"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ],
+      "destination": {
+        "service": "cell-ap"
       }
     },
     {
@@ -285,6 +329,12 @@
       }
     },
     {
+      "source": "/ap1/(.*)",
+      "destination": {
+        "service": "cell-ap"
+      }
+    },
+    {
       "source": "/cp/(.*)",
       "destination": {
         "service": "server"
@@ -306,6 +356,19 @@
     {
       "source": "/oauth/:project(proj_[^/]+)",
       "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ]
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)",
+      "destination": {
         "service": "cell-eu"
       }
     },
@@ -325,6 +388,19 @@
     {
       "source": "/oauth/:project(proj_[^/]+)/:path(.*)",
       "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ]
+    },
+    {
+      "source": "/oauth/:project(proj_[^/]+)/:path(.*)",
+      "destination": {
         "service": "cell-eu"
       }
     },
@@ -338,6 +414,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*oauth/proj_[^/]+)",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -357,6 +446,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/flows",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -376,6 +478,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/flows/:path(.*)",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -395,6 +510,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -414,6 +542,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/:resource(sessions|flows|auth_attempts)/:path(.*)",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -433,6 +574,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -452,6 +606,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/:project(proj_[^/]+)/users/me/:path(.*)",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
@@ -476,6 +643,23 @@
       ],
       "destination": {
         "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ],
+      "destination": {
+        "service": "cell-ap"
       }
     },
     {
@@ -505,6 +689,23 @@
       ],
       "destination": {
         "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/sessions/me/:path(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "project_id"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ],
+      "destination": {
+        "service": "cell-ap"
       }
     },
     {
@@ -547,6 +748,24 @@
       ],
       "destination": {
         "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(.+)",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ],
+      "destination": {
+        "service": "cell-ap"
       }
     },
     {
@@ -662,6 +881,19 @@
     {
       "source": "/idp/:slug/callback",
       "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
+        }
+      ]
+    },
+    {
+      "source": "/idp/:slug/callback",
+      "destination": {
         "service": "cell-eu"
       }
     },
@@ -675,6 +907,19 @@
           "type": "header",
           "key": "x-vercel-ip-continent",
           "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/__nextgen/idp/:slug/callback",
+      "destination": {
+        "service": "cell-ap"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(AS|OC)"
         }
       ]
     },
