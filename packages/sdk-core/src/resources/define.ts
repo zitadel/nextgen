@@ -1,3 +1,4 @@
+import { ApiError } from "@zitadel/api/runtime/fetch";
 import { atom, onMount, type ReadableAtom } from "nanostores";
 
 /**
@@ -68,6 +69,17 @@ export interface ZitadelResourceFactory<P, T> {
 }
 
 /**
+ * Whether a failed read means nobody is signed in. A store then drops its answer, so the previous
+ * person's data does not stay on the page after a sign-out.
+ *
+ * @param error - The error the read rejected with.
+ * @returns `true` when the server answered 401.
+ */
+function signedOut(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+/**
  * Serializes parameters with their object keys sorted, so `{ a, b }` and `{ b, a }` share one store.
  *
  * @param params - The parameters of the read, or `undefined` for none.
@@ -90,8 +102,8 @@ function stableKey(params: unknown): string {
  * Builds a resource: a function that returns one store per set of parameters, shared by every
  * caller with the same parameters.
  *
- * The store keeps its answer for the life of the page. It reads when something first subscribes,
- * and it reads again only on `refresh()`.
+ * The store keeps its answer for the life of the page. It reads when something first subscribes, when it gains
+ * a subscriber again after its last one left, and on `refresh()`. Only the newest read publishes.
  *
  * @typeParam P - The parameters of the read.
  * @typeParam T - The data the read returns.
@@ -121,12 +133,19 @@ export function defineResource<P, T>(
       return next;
     };
 
+    // Each read takes a number. Only the newest read may publish, so a slow read that started before a
+    // later one cannot overwrite the newer answer when it resolves.
+    let latest = 0;
+
     const refresh = async (): Promise<ZitadelResourceSnapshot<T>> => {
+      const ticket = ++latest;
       try {
         const data = await read(params as P);
-        return publish({ status: "ready", data, error: null });
+        return ticket === latest ? publish({ status: "ready", data, error: null }) : current;
       } catch (error) {
-        return publish({ status: "error", data: current.data, error });
+        return ticket === latest
+          ? publish({ status: "error", data: signedOut(error) ? null : current.data, error })
+          : current;
       }
     };
 
