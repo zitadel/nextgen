@@ -430,6 +430,25 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
+// Off Vercel (Cloud Run) no edge serves the console or replaces x-vercel-id,
+// so the deployment's own console switch and request ID header stand.
+func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+	t.Setenv("NEXTGEN_SERVER_CONSOLE_ENABLED", "true")
+	t.Setenv("NEXTGEN_SERVER_REQUEST_ID_HEADER", "")
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "a build with the console embedded serves it")
+	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "a client could choose its own x-vercel-id")
+	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
+}
+
 // The server starts only with a host list the auth.client.admit policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {

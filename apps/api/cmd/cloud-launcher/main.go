@@ -423,6 +423,14 @@ func deploymentEnv() string {
 	return os.Getenv("VERCEL_ENV")
 }
 
+// onVercel reports whether the process runs as a Vercel function, the
+// launcher's default. A deployment elsewhere (Cloud Run) names itself with
+// NEXTGEN_DEPLOYMENT_ENV and has no VERCEL, which Vercel sets on every build
+// and function.
+func onVercel() bool {
+	return os.Getenv("VERCEL") != "" || strings.TrimSpace(os.Getenv("NEXTGEN_DEPLOYMENT_ENV")) == ""
+}
+
 // deployed reports whether the process runs in a deployment, where a
 // missing database URL is a misconfiguration and not a local run that may
 // fall back to the server's SQLite default.
@@ -682,13 +690,23 @@ func render() (*rendered, error) {
 	// which reuses its connections, so the server never closes an idle one:
 	// an instance wakes from a pause with its idle timer long expired, and a
 	// POST the proxy sent on the connection the server then closed was a 502.
-	for key, value := range map[string]string{
+	forced := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	} {
+	}
+	if !onVercel() {
+		// Off Vercel (Cloud Run) no edge serves the console or replaces
+		// x-vercel-id: a build with the console embedded serves it when
+		// NEXTGEN_SERVER_CONSOLE_ENABLED says so, and the server mints its
+		// own request IDs unless the deployment names a header its proxy
+		// overwrites.
+		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
+		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
+	}
+	for key, value := range forced {
 		if err := os.Setenv(key, value); err != nil {
 			return nil, err
 		}
