@@ -10,4 +10,4 @@ Svelte hooks read the signed-in session in your own UI, without rendering the st
 | [`zitadelSession`](/docs/sdks/svelte/hooks/zitadel-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
 | [`zitadelUser`](/docs/sdks/svelte/hooks/zitadel-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
 
-Import them from `@zitadel/sdk-svelte`. The package also exports `sessionStore` for code outside components. `sessionStore().settled()` resolves with the newest answer, which can be a cached one, so it is not a fresh check that a session is still valid. Enforce access on the server as well.
+Import them from `@zitadel/sdk-svelte`. The package also exports `sessionStore` for code outside components. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, so it is not a fresh check that a session is still valid. On a server it resolves with `loading` and reads nothing. Enforce access on the server as well.

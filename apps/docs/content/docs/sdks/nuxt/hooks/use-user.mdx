@@ -33,7 +33,7 @@ const { status, user } = useUser();
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/nuxt#wire-the-sdk-into-your-app).
+The module registers a plugin that calls `configureZitadel()` from the public runtime configuration, so you do not call it yourself. Set the project ID in `NUXT_PUBLIC_ZITADEL_PROJECT_ID` (or `runtimeConfig.public.zitadelProjectId`). See [wire the SDK into your app](/docs/sdks/nuxt#wire-the-sdk-into-your-app).
 
 ## Result
 
@@ -74,7 +74,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), so the next p
 
 On a server, and during hydration, the hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
 
-A route guard or loader is not a component. `sessionStore().settled()` resolves with the newest answer in the browser, and that can be a cached one. For a fresh check, call `refresh()` and handle its `error` field. Enforce access on the server as well.
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. To check the session while rendering on the server, use `useAuth()`. Enforce access on the server as well.
 
 ## See also
 

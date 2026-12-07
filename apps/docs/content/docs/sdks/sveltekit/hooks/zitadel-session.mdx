@@ -98,7 +98,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), so the next p
 
 On a server, and during hydration, the hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
 
-A route guard or loader is not a component. `sessionStore().settled()` resolves with the newest answer in the browser, and that can be a cached one. For a fresh check, call `refresh()` and handle its `error` field. Enforce access on the server as well.
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.
 
 ## See also
 

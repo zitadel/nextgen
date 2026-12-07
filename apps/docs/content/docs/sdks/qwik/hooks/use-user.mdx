@@ -31,6 +31,20 @@ The result is a Qwik store. Read its fields in the component's JSX or in a `trac
 
 The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/qwik#wire-the-sdk-into-your-app).
 
+A resumed server-rendered Qwik page runs no module-scope code in the browser, so a call at module scope can be skipped and the hook reports `session.no_project`. Call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }`, in the component that renders the header. The hook reads again once that call runs.
+
+```tsx
+import { useVisibleTask$ } from "@qwik.dev/core";
+import { configureZitadel } from "@zitadel/sdk-qwik";
+
+useVisibleTask$(
+  () => {
+    configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+  },
+  { strategy: "document-ready" },
+);
+```
+
 ## Result
 
 The hook takes no arguments. It reads the project and proxy path from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without a project id the status is `error` with the code `session.no_project`. That is a misconfiguration and not a signed-out visitor.
@@ -70,7 +84,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), so the next p
 
 On a server, and during hydration, the hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
 
-A route guard or loader is not a component. `sessionStore().settled()` resolves with the newest answer in the browser, and that can be a cached one. For a fresh check, call `refresh()` and handle its `error` field. Enforce access on the server as well.
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing.  Enforce access on the server as well.
 
 ## See also
 
