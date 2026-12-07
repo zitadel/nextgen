@@ -9,7 +9,7 @@ import {
   type SubmitFlowStepBodyFields,
 } from "@zitadel/api/generated/model";
 import { ApiError, apiErrorMessage } from "@zitadel/api/runtime/fetch";
-import { announceSessionChange } from "@zitadel/api/runtime/session-channel";
+import { announceSessionChange } from "./session-channel.js";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";

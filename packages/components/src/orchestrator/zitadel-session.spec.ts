@@ -194,6 +194,46 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("clears the load error once a later read succeeds", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 200;
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+  });
+
+  it("reads the session again when it is attached again", async () => {
+    const element = mount();
+    await flush(element);
+    element.remove();
+
+    currentEmail = "bob@acme.com";
+    document.body.appendChild(element);
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe("bob@acme.com");
+  });
+
+  it("reads the session again when another tab changes it", async () => {
+    const element = mount();
+    await flush(element);
+
+    currentEmail = "carol@acme.com";
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "carol@acme.com",
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);

@@ -57,11 +57,12 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- The store reads again on `zitadel-signout`, on `zitadel-configured` while it holds `session.no_project`, and on a
-  change another tab announces over the `zitadel-session` channel (`@zitadel/api/runtime/session-channel`). The
-  components announce `signed-in` after the handoff exchange has set the cookie and `signed-out` after the server ends
-  the session. Never read on `zitadel-flow-complete`, which fires before the cookie. A host that does its own handoff
-  exchange announces nothing, so other tabs do not learn of that sign-in until they read again.
+- The store reads again on `zitadel-signout`, on `zitadel-configured` while it holds `session.no_project`, and on
+  `zitadel-session-changed`, which the components fire when another tab changed the session. The components own
+  the `zitadel-session` `BroadcastChannel` and announce `signed-in` after the handoff exchange has set the cookie
+  and `signed-out` after the server ends the session. Never read on `zitadel-flow-complete`, which fires before the
+  cookie. A page that never loads the components, and a host that does its own handoff exchange, announce or hear
+  nothing, so those tabs do not learn of a change until they read again.
 
 ## The contract spec and its cache
 

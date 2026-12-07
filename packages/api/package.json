@@ -62,11 +62,6 @@
       "types": "./dist/runtime/paging.d.mts",
       "import": "./dist/runtime/paging.mjs"
     },
-    "./runtime/session-channel": {
-      "@zitadel/source": "./src/runtime/session-channel.ts",
-      "types": "./dist/runtime/session-channel.d.mts",
-      "import": "./dist/runtime/session-channel.mjs"
-    },
     "./runtime/fetch": {
       "@zitadel/source": "./src/runtime/fetch.ts",
       "types": "./dist/runtime/fetch.d.mts",

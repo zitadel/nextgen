@@ -9263,6 +9263,75 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/session-channel.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SESSION_CHANNEL_NAME",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"zitadel-session\"",
+          "description": "The name of the `BroadcastChannel` that tells the tabs of a site that the session changed."
+        },
+        {
+          "kind": "variable",
+          "name": "SESSION_CHANGED_EVENT",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"zitadel-session-changed\"",
+          "description": "The event the components fire on the document when another tab changed the session."
+        },
+        {
+          "kind": "function",
+          "name": "announceSessionChange",
+          "return": {
+            "type": {
+              "text": "void"
+            }
+          },
+          "parameters": [
+            {
+              "name": "change",
+              "type": {
+                "text": "SessionChange"
+              },
+              "description": "What changed in this tab."
+            }
+          ],
+          "description": "Tells the other tabs of this site that the session changed, so they read it again."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SESSION_CHANNEL_NAME",
+          "declaration": {
+            "name": "SESSION_CHANNEL_NAME",
+            "module": "src/orchestrator/session-channel.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SESSION_CHANGED_EVENT",
+          "declaration": {
+            "name": "SESSION_CHANGED_EVENT",
+            "module": "src/orchestrator/session-channel.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "announceSessionChange",
+          "declaration": {
+            "name": "announceSessionChange",
+            "module": "src/orchestrator/session-channel.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/session-controller.ts",
       "declarations": [
         {
@@ -9330,11 +9399,18 @@
             },
             {
               "kind": "field",
-              "name": "stopListeningForChanges",
+              "name": "loadFailed",
               "type": {
-                "text": "() => void | undefined"
+                "text": "boolean"
               },
-              "privacy": "private"
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "onSessionChanged",
+              "privacy": "private",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -9470,6 +9546,16 @@
                 }
               },
               "description": "Reads the identity again after another tab changed the session, so this\nhost shows the new signed-in visitor, or nobody once that tab signed out."
+            },
+            {
+              "kind": "method",
+              "name": "clearLoadError",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
             },
             {
               "kind": "method",

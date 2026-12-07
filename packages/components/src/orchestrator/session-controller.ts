@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
-import { announceSessionChange, onSessionChange } from "@zitadel/api/runtime/session-channel";
+import { announceSessionChange, SESSION_CHANGED_EVENT } from "./session-channel.js";
 
 import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
@@ -85,9 +85,13 @@ export class SessionController implements ReactiveController {
   // drops its answer.
   private identityReads = 0;
 
-  // Stops listening for the session changes other tabs announce; set while
-  // the host is connected.
-  private stopListeningForChanges?: () => void;
+  // Whether the last read failed, so a later read that succeeds clears its error.
+  private loadFailed = false;
+
+  // Reads the identity again when another tab changes the session.
+  private readonly onSessionChanged = (): void => {
+    this.reloadIdentity();
+  };
 
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
@@ -111,14 +115,12 @@ export class SessionController implements ReactiveController {
 
   hostConnected(): void {
     this.maybeLoadIdentity();
-    this.stopListeningForChanges ??= onSessionChange(() => {
-      this.reloadIdentity();
-    });
+    document.addEventListener(SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
   hostDisconnected(): void {
-    this.stopListeningForChanges?.();
-    this.stopListeningForChanges = undefined;
+    document.removeEventListener(SESSION_CHANGED_EVENT, this.onSessionChanged);
+    this.identityRequested = false;
   }
 
   hostUpdated(): void {
@@ -212,11 +214,20 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
+  private clearLoadError(): void {
+    if (!this.loadFailed) {
+      return;
+    }
+    this.loadFailed = false;
+    this.errorMessage = "";
+  }
+
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
     const read = ++this.identityReads;
     try {
       const session = await getSession(client, project.projectId);
       if (read !== this.identityReads) return;
+      this.clearLoadError();
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
         this.clearIdentity();
@@ -229,9 +240,11 @@ export class SessionController implements ReactiveController {
     } catch (error) {
       if (read !== this.identityReads) return;
       if (isNoSession(error)) {
+        this.clearLoadError();
         this.clearIdentity();
       } else {
         const detail = sessionErrorDetail(error, "load");
+        this.loadFailed = true;
         this.errorMessage = detail.message;
         this.host.requestUpdate();
         void emit(this.host, "zitadel-session-error", detail);

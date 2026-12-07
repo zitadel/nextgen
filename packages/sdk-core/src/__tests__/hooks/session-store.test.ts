@@ -4,7 +4,6 @@ import {
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { SESSION_CHANNEL_NAME } from "@zitadel/api/runtime/session-channel";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
@@ -115,7 +114,7 @@ describe("createSessionStore()", () => {
     expect(snapshot).toBe(failure);
   });
 
-  test("reads again when another tab announces a change on the site's channel", async ({
+  test("reads again when the components report that another tab changed the session", async ({
     events,
   }) => {
     const store = createSessionStore({ config: () => PROJECT, events });
@@ -124,9 +123,7 @@ describe("createSessionStore()", () => {
     await store.settled();
 
     applySession(null);
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    otherTab.postMessage({ change: "signed-out" });
-    otherTab.close();
+    events.dispatchEvent(new CustomEvent("zitadel-session-changed"));
 
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("unauthenticated");
