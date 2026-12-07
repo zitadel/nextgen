@@ -820,9 +820,10 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
 			return err
 		}); err != nil {
-			// Soft-fail: a background sweeper must not stop sign-in. The next
-			// boot (or a later successful SetPeriodic) installs the schedule.
-			slog.Warn("jobs: could not SetPeriodic sessions.gc; starting without the schedule", slogctx.Err(err))
+			// Soft-fail: a background sweeper must not stop sign-in. Retry the
+			// idempotent upsert until it lands or the server ctx ends.
+			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
+			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
 		}
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
@@ -833,6 +834,47 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 		return nil, err
 	}
 	return engine, nil
+}
+
+// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
+// with bounded exponential backoff until success or ctx ends (server shutdown).
+func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
+	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		})
+	})
+}
+
+// retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]
+// until set returns nil or ctx ends.
+func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, set func(context.Context) error) {
+	backoff := initial
+	for {
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		err := set(ctx)
+		if err == nil {
+			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		if backoff < maxBackoff {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
+	}
 }
 
 // reportPlatformDrift logs how the platform project differs from what a
