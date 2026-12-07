@@ -13,26 +13,22 @@ export type FolderEntry = Readonly<{
   mode: number;
 }>;
 
-/** What {@link Folder.run} answers in place of a missing path. */
-type Missing<T> = Readonly<{
-  /** The answer returned when the path is missing. */
-  value: T;
-}>;
-
-/** How {@link Folder.run} checks a path and reads a missing one. */
+/** How {@link Folder.run} treats a path, beyond the link check every path gets. */
 type RunOptions<T> = Readonly<{
-  /** Answer this instead of throwing when the path is missing. */
-  missing?: Missing<T>;
   /** Whether the final segment is checked for a link too. Defaults to true. */
   checkLast?: boolean;
+  /** A second path to check for links, as the last segment is not checked. */
+  also?: string;
+  /** The answer to give in place of a missing path. Without it, a missing path throws. */
+  missing?: Readonly<{ value: T }>;
 }>;
 
 /**
  * A file system confined to one folder. Every path is relative to that folder.
  *
- * Every operation goes through {@link Folder.run}, which refuses a link on the
- * path and any path that leaves the folder, then calls the library. Callers use
- * this class instead of `node:fs`, so the checks cannot be skipped.
+ * Every public method is one call to {@link Folder.run}. That call refuses a link
+ * on the path and any path that leaves the folder, then calls the library. Callers
+ * use this class instead of `node:fs`, so the checks cannot be skipped.
  */
 export class Folder {
   /** The folder every path is relative to. */
@@ -68,8 +64,8 @@ export class Folder {
    * @throws A refusal when the path leaves the folder or passes a link.
    */
   async writeText(path: string, text: string, options: { mode?: number } = {}): Promise<void> {
-    const mode = options.mode ?? (await this.stat(path))?.mode ?? 0o666 & ~process.umask();
-    await this.run(path, (root) => {
+    return this.run(path, async (root) => {
+      const mode = options.mode ?? (await this.stat(path))?.mode ?? 0o666 & ~process.umask();
       return root.write(path, text, { mkdir: true, overwrite: true, mode });
     });
   }
@@ -104,12 +100,14 @@ export class Folder {
    * @throws A refusal when the path leaves the folder or passes a link, and an error when the entry is itself a link.
    */
   async stat(path: string): Promise<FolderEntry | undefined> {
-    const entry = await this.run(path, (root) => root.stat(path), {
-      missing: { value: undefined },
-    });
-    return entry === undefined
-      ? undefined
-      : { isDirectory: entry.isDirectory, isFile: entry.isFile, mode: entry.mode & 0o777 };
+    return this.run<FolderEntry | undefined>(
+      path,
+      async (root) => {
+        const entry = await root.stat(path);
+        return { isDirectory: entry.isDirectory, isFile: entry.isFile, mode: entry.mode & 0o777 };
+      },
+      { missing: { value: undefined } },
+    );
   }
 
   /**
@@ -122,18 +120,20 @@ export class Folder {
    * @throws When the entry is missing, leaves the folder, or is a link.
    */
   async chmod(path: string, mode: number): Promise<void> {
-    if ((await this.stat(path)) === undefined) {
-      throw Object.assign(new Error(`ENOENT: ${path} does not exist`), { code: "ENOENT" });
-    }
-    const file = await openNode(
-      join(this.rootDir, path),
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    );
-    try {
-      await file.chmod(mode);
-    } finally {
-      await file.close();
-    }
+    return this.run(path, async () => {
+      if ((await this.stat(path)) === undefined) {
+        throw Object.assign(new Error(`ENOENT: ${path} does not exist`), { code: "ENOENT" });
+      }
+      const file = await openNode(
+        join(this.rootDir, path),
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+      );
+      try {
+        await file.chmod(mode);
+      } finally {
+        await file.close();
+      }
+    });
   }
 
   /**
@@ -145,14 +145,16 @@ export class Folder {
    * @throws When something other than a folder is already at `path`.
    */
   async mkdir(path: string, options: { private?: boolean } = {}): Promise<void> {
-    const existing = await this.stat(path);
-    if (existing === undefined) {
-      await this.run(path, (root) => {
+    return this.run(path, async (root) => {
+      const existing = await this.stat(path);
+      if (existing === undefined) {
         return root.mkdir(path, options);
-      });
-    } else if (!existing.isDirectory) {
-      throw new Error(`${path} exists and is not a folder`);
-    }
+      }
+      if (!existing.isDirectory) {
+        throw new Error(`${path} exists and is not a folder`);
+      }
+      return undefined;
+    });
   }
 
   /**
@@ -166,16 +168,18 @@ export class Folder {
    * @throws A refusal when the target is a link or the path leaves the folder.
    */
   async replaceText(path: string, text: string, options: { mode?: number } = {}): Promise<void> {
-    const existing = await this.stat(path);
-    const mode = options.mode ?? existing?.mode;
-    const temporary = `${path}.tmp-${randomUUID()}`;
-    try {
-      await this.writeText(temporary, text, { mode });
-      await this.move(temporary, path, { overwrite: true });
-    } catch (error) {
-      await this.remove(temporary, { force: true });
-      throw error;
-    }
+    return this.run(path, async () => {
+      const existing = await this.stat(path);
+      const mode = options.mode ?? existing?.mode;
+      const temporary = `${path}.tmp-${randomUUID()}`;
+      try {
+        await this.writeText(temporary, text, { mode });
+        await this.move(temporary, path, { overwrite: true });
+      } catch (error) {
+        await this.remove(temporary, { force: true });
+        throw error;
+      }
+    });
   }
 
   /**
@@ -189,13 +193,7 @@ export class Folder {
     path: string,
     options: { recursive?: boolean; force?: boolean } = {},
   ): Promise<void> {
-    await this.run(
-      path,
-      (root) => {
-        return root.remove(path, options);
-      },
-      { checkLast: false },
-    );
+    return this.run(path, (root) => root.remove(path, options), { checkLast: false });
   }
 
   /**
@@ -207,14 +205,7 @@ export class Folder {
    * @throws A refusal when either path leaves the folder or passes a link above its last segment.
    */
   async move(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<void> {
-    await this.check(to, false);
-    await this.run(
-      from,
-      (root) => {
-        return root.move(from, to, options);
-      },
-      { checkLast: false },
-    );
+    return this.run(from, (root) => root.move(from, to, options), { checkLast: false, also: to });
   }
 
   /**
@@ -228,50 +219,45 @@ export class Folder {
    * @throws When the source holds a link.
    */
   async copyTreeFrom(source: Folder, from: string, to: string): Promise<void> {
-    await source.check(from);
-    await this.check(to, false);
-    const origin = await source.root();
-    const found: Array<{ path: string; isDirectory: boolean }> = [];
-    const queue = [from];
-    for (const folder of queue) {
-      for await (const entry of origin.entries(folder)) {
-        const path = join(folder, entry.name);
-        if (entry.isDirectory) {
-          found.push({ path, isDirectory: true });
-          queue.push(path);
-        } else if (entry.isFile) {
-          found.push({ path, isDirectory: false });
-        } else {
-          throw new Error(`${path} is a link, and linked files are not copied`);
-        }
-      }
-    }
-    await this.run(
+    return this.run(
       to,
-      (root) => {
-        return root.remove(to, { recursive: true, force: true });
+      async () => {
+        await source.check(from);
+        const origin = await source.root();
+        const found: Array<{ path: string; isDirectory: boolean }> = [];
+        const queue = [from];
+        for (const folder of queue) {
+          for await (const entry of origin.entries(folder)) {
+            const path = join(folder, entry.name);
+            if (entry.isDirectory) {
+              found.push({ path, isDirectory: true });
+              queue.push(path);
+            } else if (entry.isFile) {
+              found.push({ path, isDirectory: false });
+            } else {
+              throw new Error(`${path} is a link, and linked files are not copied`);
+            }
+          }
+        }
+        await this.remove(to, { recursive: true, force: true });
+        await this.mkdir(to);
+        for (const entry of found) {
+          const destination = join(to, relative(from, entry.path));
+          if (entry.isDirectory) {
+            await this.mkdir(destination);
+          } else {
+            await this.run(destination, (root) => {
+              return root.copyIn(
+                destination,
+                { root: origin, relativePath: entry.path },
+                { mkdir: true },
+              );
+            });
+          }
+        }
       },
       { checkLast: false },
     );
-    await this.run(to, (root) => {
-      return root.mkdir(to);
-    });
-    for (const entry of found) {
-      const destination = join(to, relative(from, entry.path));
-      if (entry.isDirectory) {
-        await this.run(destination, (root) => {
-          return root.mkdir(destination);
-        });
-      } else {
-        await this.run(destination, (root) => {
-          return root.copyIn(
-            destination,
-            { root: origin, relativePath: entry.path },
-            { mkdir: true },
-          );
-        });
-      }
-    }
   }
 
   /**
@@ -303,14 +289,14 @@ export class Folder {
   }
 
   /**
-   * The one path every operation takes: refuse links on the path, then call the
-   * library on the folder's handle. A path missing from the folder is answered with
-   * `missing.value` when one is given, and thrown otherwise.
+   * The one path every public method takes: refuse links on the path, then run the
+   * action on the folder's library handle. A missing path answers `missing.value` when
+   * one is given, and throws otherwise.
    *
    * @param path - A path relative to the folder.
    * @param action - The library call to make.
-   * @param options - Whether to check the last segment, and what a missing path answers.
-   * @returns What the library call returns.
+   * @param options - How the path is checked, and what a missing path answers.
+   * @returns What the action returns.
    * @throws A refusal for a link or a path that leaves the folder, and any other failure.
    */
   private async run<T>(
@@ -319,6 +305,9 @@ export class Folder {
     options: RunOptions<T> = {},
   ): Promise<T> {
     await this.check(path, options.checkLast ?? true);
+    if (options.also !== undefined) {
+      await this.check(options.also, false);
+    }
     try {
       return await action(await this.root());
     } catch (error) {
