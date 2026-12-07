@@ -505,7 +505,7 @@ describe("setup", () => {
             server: MOCK_SERVER_URL,
             original: {
               status: 503,
-              url: `${MOCK_SERVER_URL}/api/v1/projects`,
+              url: `${MOCK_SERVER_URL}/api/v1/residencies`,
               body: { code: "unavailable", message: "down" },
             },
           },
@@ -556,7 +556,7 @@ describe("setup", () => {
           command: "setup",
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
-          message: `POST ${MOCK_SERVER_URL}/api/v1/projects got no response`,
+          message: `GET ${MOCK_SERVER_URL}/api/v1/residencies got no response`,
           hint: `Check your connection and the server URL (ZITADEL_URL or --server). If you meant to use a local Zitadel server, start it first and retry setup with the commands below.`,
           next_commands: [
             expectedPublicCliCommand(`start --cwd ${app.path}`),
@@ -566,7 +566,7 @@ describe("setup", () => {
           ],
           details: {
             server: MOCK_SERVER_URL,
-            original: { url: `${MOCK_SERVER_URL}/api/v1/projects`, reason: "unreachable" },
+            original: { url: `${MOCK_SERVER_URL}/api/v1/residencies`, reason: "unreachable" },
           },
         });
       });

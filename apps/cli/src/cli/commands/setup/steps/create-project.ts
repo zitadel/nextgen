@@ -84,16 +84,7 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
       baseUrl: answers.server,
       signal: this.deps.signal,
     });
-    const residency = this.deps.dryRun
-      ? flags.residency
-      : await chooseResidency({
-          client,
-          flag: flags.residency,
-          server: answers.server,
-          ask: this.deps.nonInteractive ? undefined : this.deps.ask,
-          retry: "Run setup again",
-        });
-    const retry: SetupRetryOptions = {
+    const withResidency = (residency: string | undefined): SetupRetryOptions => ({
       residency,
       ...retryOptionsFromFlags(flags),
       framework: app.framework,
@@ -104,7 +95,25 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
         return answer.selection;
       }),
       passwordMinLength: answers.passwordMinLength,
-    };
+    });
+    // The residencies read is the first request to the server: one that is
+    // down or no Zitadel fails as the create would, with the same way out. A
+    // residency the server refuses (E_VALIDATION) says so itself.
+    const residency = this.deps.dryRun
+      ? flags.residency
+      : await chooseResidency({
+          client,
+          flag: flags.residency,
+          server: answers.server,
+          ask: this.deps.nonInteractive ? undefined : this.deps.ask,
+          retry: "Run setup again",
+        }).catch((error: unknown) => {
+          const normalized = toZitadelError(error);
+          throw normalized.code === "E_VALIDATION"
+            ? normalized
+            : this.serverFailure(normalized, withResidency(flags.residency), answers.server);
+        });
+    const retry = withResidency(residency);
     const creating = this.deps.ui.begin(
       `Creating project on ${escapeControlCharacters(answers.server)}${this.deps.dryRun ? " (dry run)" : ""}`,
     );
@@ -137,23 +146,7 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
               seed_defaults: false,
             })
             .catch((error: unknown) => {
-              const normalized = toZitadelError(error);
-              const sso = ssoRecovery(retry, this.deps.suggest);
-              throw new ZitadelError(normalized.code, normalized.message, {
-                hint: `${normalized.hint ? `${normalized.hint} ` : ""}If you meant to use a local Zitadel server, start it first and retry setup with the commands below. ${sso.hint}`.trimEnd(),
-                nextCommands: [
-                  this.deps.suggest({ id: "start" }),
-                  this.deps.suggest({
-                    id: "setup",
-                    flags: setupRetryFlags(retry),
-                  }),
-                  ...sso.commands,
-                ],
-                details: {
-                  server: answers.server,
-                  original: normalized.details,
-                },
-              });
+              throw this.serverFailure(toZitadelError(error), retry, answers.server);
             });
       creating.done(
         this.deps.dryRun
@@ -168,5 +161,32 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
       creating.fail();
       throw error;
     }
+  }
+
+  /**
+   * A request to the server that failed, as setup reports it: with the way
+   * to a local server instead, and the same setup to run again.
+   */
+  private serverFailure(
+    normalized: ZitadelError,
+    retry: SetupRetryOptions,
+    server: string,
+  ): ZitadelError {
+    const sso = ssoRecovery(retry, this.deps.suggest);
+    return new ZitadelError(normalized.code, normalized.message, {
+      hint: `${normalized.hint ? `${normalized.hint} ` : ""}If you meant to use a local Zitadel server, start it first and retry setup with the commands below. ${sso.hint}`.trimEnd(),
+      nextCommands: [
+        this.deps.suggest({ id: "start" }),
+        this.deps.suggest({
+          id: "setup",
+          flags: setupRetryFlags(retry),
+        }),
+        ...sso.commands,
+      ],
+      details: {
+        server,
+        original: normalized.details,
+      },
+    });
   }
 }
