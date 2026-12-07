@@ -27,7 +27,7 @@ JSX you drop into your routes.
 
 ## Install
 
-`solid-js >= 1.6` is a peer dependency, and the published types need
+`solid-js ^1.6` is a peer dependency, and the published types need
 TypeScript >= 5.0.
 
 ```sh
@@ -162,5 +162,5 @@ and session types.
   development only.
 - **TypeScript < 5.0 won't type-check.** The published `.d.ts` re-exports
   with `export type *`, introduced in TS 5.0.
-- **`solid-js` is a peer dependency** (`>= 1.6`) — install it in the host
+- **`solid-js` is a peer dependency** (`^1.6`) — install it in the host
   app; the package does not bundle it.

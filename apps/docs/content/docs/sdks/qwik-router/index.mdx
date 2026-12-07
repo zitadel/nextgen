@@ -97,7 +97,7 @@ Install `@zitadel/sdk-qwik-router`. It re-exports the Qwik widgets, so the app n
 <Steps>
   <Step>The plugin proxies same-origin `/__nextgen/*` requests to the backend, attaching the project secret only to the session exchange, the call that turns a completed sign-in into a session.</Step>
   <Step>It verifies the session token and stores the result on the request's `sharedMap`; read it with `getAuth(ev)` in a `routeLoader$`, action, or endpoint.</Step>
-  <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in. A route matches with or without a trailing slash, since Qwik Router serves `/profile/` by default.</Step>
+  <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in. A route matches with or without a trailing slash, since Qwik Router serves `/profile/` by default. For the same reason Qwik Router answers `/login` with a 301 redirect to `/login/` that keeps the query string: set `loginPath: "/login/"`, and end `postSignOutUrl` in a slash too, to skip that extra redirect.</Step>
 </Steps>
 
 ## Hooks
