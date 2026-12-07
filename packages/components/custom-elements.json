@@ -10654,7 +10654,7 @@
               },
               "privacy": "private",
               "default": "false",
-              "description": "Set while a fresh flow replaces one the server refused to continue\n(`flow.restart_required`, or `flow.sso_user_schema_mismatch` for an SSO\nsign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice\non the new first step, and refuses a second restart until a step renders,\nso a server that keeps refusing cannot loop the widget."
+              "description": "Set while a fresh flow replaces one the server refused to continue\n(`flow.restart_required`, `flow.cookie_expired` or `flow.cookie_invalid`\nfor a flow cookie that lapsed or went missing, or `flow.sso_user_schema_mismatch` for an SSO\nsign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice\non the new first step, and refuses a second restart until a step renders,\nso a server that keeps refusing cannot loop the widget."
             },
             {
               "kind": "field",
@@ -10704,7 +10704,7 @@
                   }
                 }
               ],
-              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
+              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits, or a flow cookie that\nexpired or went missing while the step stood open). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
             },
             {
               "kind": "method",

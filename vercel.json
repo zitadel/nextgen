@@ -429,6 +429,12 @@
       }
     },
     {
+      "source": "/cron/jobs",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
       "source": "/idp/:slug/callback",
       "destination": {
         "service": "cell-eu"
@@ -475,6 +481,10 @@
     {
       "path": "/cron/events-retention",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/cron/jobs",
+      "schedule": "*/1 * * * *"
     }
   ],
   "regions": [

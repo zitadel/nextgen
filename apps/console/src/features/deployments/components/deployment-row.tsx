@@ -91,7 +91,7 @@ export function DeploymentRowItem({
             <DropdownMenuItem onSelect={() => setRedeployOpen(true)}>Redeploy</DropdownMenuItem>
           )}
           {rollback && (
-            <DropdownMenuItem onSelect={() => setRollbackOpen(true)}>Rollback</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setRollbackOpen(true)}>Roll back</DropdownMenuItem>
           )}
         </RowMenu>
         {/* Outside the menu and opened by state, so the menu closes on select

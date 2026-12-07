@@ -27,7 +27,7 @@ JSX you drop into your routes.
 
 ## Install
 
-`solid-js >= 1.6` is a peer dependency, and the published types need
+`solid-js ^1.6` is a peer dependency, and the published types need
 TypeScript >= 5.0.
 
 ```sh
@@ -67,7 +67,7 @@ The widget's events reach you as the callbacks listed under Widget props and
 events.
 
 For your own UI (navigation, account menus), read who is signed in with the
-`createSession()` primitive (it takes no arguments), and read its fields by
+`useSession()` primitive (it takes no arguments), and read its fields by
 property access (`session.status`) so they stay reactive. A route guard or
 loader is not a component: there, await `sessionStore().settled()` in the
 browser. It reads in the browser only: on a server and during hydration it is
@@ -83,8 +83,8 @@ itself calls `refresh` once its exchange is done. It reads the project that
 again when `configureZitadel()` stores a configuration for the first time. The
 README has the result fields and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
-  `createUser()` primitive. It is the user view of
-  the session: it shares the read of `createSession`, loads the same way and
+  `useUser()` primitive. It is the user view of
+  the session: it shares the read of `useSession`, loads the same way and
   never carries a token. The README has the result fields and the
   statuses.
 
@@ -148,7 +148,7 @@ and the package version move independently.
 
 Exported surface (discover-first, confirm against the types above):
 `configureZitadel`, `getApi`, `getZitadelConfig`, the `ZitadelLogin` /
-`ZitadelLogout` / `ZitadelSession` components, `createSession`,
+`ZitadelLogout` / `ZitadelSession` components, `useSession`,
 `sessionStore`, `businessLocales`, and the `ZitadelConfig` / `ZitadelProject`
 and session types.
 
@@ -162,5 +162,5 @@ and session types.
   development only.
 - **TypeScript < 5.0 won't type-check.** The published `.d.ts` re-exports
   with `export type *`, introduced in TS 5.0.
-- **`solid-js` is a peer dependency** (`>= 1.6`) — install it in the host
+- **`solid-js` is a peer dependency** (`^1.6`) — install it in the host
   app; the package does not bundle it.

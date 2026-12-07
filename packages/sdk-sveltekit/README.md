@@ -103,9 +103,9 @@ export const load = (event) => {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the hook
 redirects before anything renders. Client-side navigation, such as following a
 link to `/profile`, does not request the page from the server, so the hook does
-not run. There the `ZitadelSession` card is the guard: when it finds no session
-it navigates to its `postSignOutUrl`, so a signed-out visitor still ends at
-`/login`.
+not run, and nothing else redirects: the `ZitadelSession` card shows no one
+signed in and stays on the page, and it goes to its `postSignOutUrl` only after
+its sign-out button is pressed.
 
 To keep a page from rendering at all without a session, guard it on the server
 with a load like the one above in its `+page.server.ts`. SvelteKit fetches that
@@ -213,15 +213,15 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## Reading the session in components
 
-`zitadelSession` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+`useSession` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
-`zitadelSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```svelte
 <script lang="ts">
-  import { zitadelSession } from '@zitadel/sdk-sveltekit/components';
+  import { useSession } from '@zitadel/sdk-sveltekit/components';
 
-  const session = zitadelSession();
+  const session = useSession();
 </script>
 
 {#if $session.status === 'loading'}
@@ -255,15 +255,15 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ## Reading the signed-in user in components
 
-`zitadelUser` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name.
+`useUser` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name.
 
-`zitadelUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `zitadelSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```svelte
 <script lang="ts">
-  import { zitadelUser } from '@zitadel/sdk-sveltekit/components';
+  import { useUser } from '@zitadel/sdk-sveltekit/components';
 
-  const user = zitadelUser();
+  const user = useUser();
 </script>
 
 {#if $user.status === 'authenticated'}

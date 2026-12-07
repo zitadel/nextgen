@@ -32,7 +32,7 @@ describe("package manifest", () => {
 
   it("declares its supported peer ranges", () => {
     expect(manifest.peerDependencies).toEqual({
-      "solid-js": ">=1.6",
+      "solid-js": "^1.6",
     });
   });
 });
