@@ -142,13 +142,17 @@ func (c Config) SignHop(projectID, cellID string) (string, error) {
 }
 
 // MintSecret is how a project secret is handed out: on a cell, with the
-// cell's code in front (domain.CellSecretPrefix), so the edge can route it;
+// cell's code and the project in front (domain.CellSecretPrefix), so the edge
+// can route it and a cell that no longer holds the project can still name it;
 // anywhere else, as it is.
-func (c Config) MintSecret(jwe string) string {
+func (c Config) MintSecret(projectID, jwe string) string {
 	if !c.IsCell() || jwe == "" {
 		return jwe
 	}
-	return domain.CellSecretPrefix + c.Self + "_" + jwe
+	if !domain.ValidCellSecretProject(projectID) {
+		return domain.CellSecretPrefix + c.Self + "_" + jwe
+	}
+	return domain.CellSecretPrefix + c.Self + "_" + projectID + "." + jwe
 }
 
 // hopKey is the key hops for cellID are signed with: NEXTGEN_CELL_HOP_KEY on

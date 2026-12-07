@@ -150,9 +150,11 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 }
 
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
-	// A cell-issued secret carries its cell in plain text before the JWE
-	// (cell POC); the JWE alone is the credential.
-	_, token, _ = SplitCellSecret(token)
+	// A cell-issued secret carries its cell and project in plain text before
+	// the JWE (cell POC); the JWE alone is the credential, and the project in
+	// front must be the one it names.
+	cellSecret, _ := SplitCellSecret(token)
+	token = cellSecret.JWE
 	header, err := DecodeStoredKeyJWEHeader(token)
 	if err != nil {
 		return nil, err
@@ -172,6 +174,9 @@ func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.
 	err = json.Unmarshal([]byte(decrypted), payload)
 	if err != nil {
 		return nil, ErrInvalidToken().WithDetails("failed to unmarshal token payload")
+	}
+	if cellSecret.Project != "" && cellSecret.Project != payload.ProjectID {
+		return nil, ErrInvalidToken().WithDetails("the project in front of the secret is not its own")
 	}
 
 	return payload, nil

@@ -35,12 +35,12 @@ func TestHopIsBoundToItsCell(t *testing.T) {
 }
 
 func TestMintSecretPrefixesOnlyOnACell(t *testing.T) {
-	assert.Equal(t, "zsk_eu1_a.b.c.d.e", Config{Self: "eu1"}.MintSecret("a.b.c.d.e"))
-	assert.Equal(t, "a.b.c.d.e", Config{Cells: []string{"eu1"}}.MintSecret("a.b.c.d.e"))
-	cell, jwe, ok := domain.SplitCellSecret(Config{Self: "us1"}.MintSecret("a.b.c.d.e"))
+	assert.Equal(t, "zsk_eu1_proj_1.a.b.c.d.e", Config{Self: "eu1"}.MintSecret("proj_1", "a.b.c.d.e"))
+	assert.Equal(t, "a.b.c.d.e", Config{Cells: []string{"eu1"}}.MintSecret("proj_1", "a.b.c.d.e"))
+	assert.Equal(t, "zsk_eu1_a.b.c.d.e", Config{Self: "eu1"}.MintSecret("not a project", "a.b.c.d.e"))
+	s, ok := domain.SplitCellSecret(Config{Self: "us1"}.MintSecret("proj_1", "a.b.c.d.e"))
 	assert.True(t, ok)
-	assert.Equal(t, "us1", cell)
-	assert.Equal(t, "a.b.c.d.e", jwe)
+	assert.Equal(t, domain.CellSecret{Cell: "us1", Project: "proj_1", JWE: "a.b.c.d.e"}, s)
 }
 
 func TestSecretCell(t *testing.T) {
@@ -51,6 +51,10 @@ func TestSecretCell(t *testing.T) {
 	cell, ok := secretCell(r)
 	assert.True(t, ok)
 	assert.Equal(t, "us1", cell)
+	r.Header.Set("Authorization", "Bearer zsk_eu1_proj_1.a.b.c.d.e")
+	cell, ok = secretCell(r)
+	assert.True(t, ok)
+	assert.Equal(t, "eu1", cell)
 	r.Header.Set("Authorization", "Bearer a.b.c.d.e")
 	_, ok = secretCell(r)
 	assert.False(t, ok)

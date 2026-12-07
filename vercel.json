@@ -150,6 +150,12 @@
       ]
     }
   },
+  "proxy": {
+    "entrypoint": "apps/cloud/edge/proxy.js",
+    "matcher": [
+      "/__edge/:path*"
+    ]
+  },
   "headers": [
     {
       "source": "/(.*)",

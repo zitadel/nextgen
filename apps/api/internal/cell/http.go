@@ -380,8 +380,8 @@ func secretCell(r *http.Request) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	cellID, _, ok := domain.SplitCellSecret(strings.TrimSpace(bearer))
-	return cellID, ok
+	secret, ok := domain.SplitCellSecret(strings.TrimSpace(bearer))
+	return secret.Cell, ok
 }
 
 // CreateIn creates a project in a cell, as the cloud sign-up does there (no

@@ -144,6 +144,23 @@ func TestParseAndValidateToken(t *testing.T) {
 		require.Equal(t, "proj_1", got.ProjectID)
 	})
 
+	t.Run("a cell secret's project must be the token's own", func(t *testing.T) {
+		t.Parallel()
+		sealed, err := (&domain.Token{ProjectID: "proj_1", Type: domain.TokenTypeProjectToken}).JWE(crypter)
+		require.NoError(t, err)
+		decrypter := func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return crypter, nil }
+
+		got, err := domain.ParseAndValidateToken(t.Context(), "zsk_eu1_proj_1."+sealed, decrypter)
+		require.NoError(t, err)
+		require.Equal(t, "proj_1", got.ProjectID)
+
+		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_eu1_"+sealed, decrypter)
+		require.NoError(t, err, "a secret minted before the project was in front still works")
+
+		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_eu1_proj_2."+sealed, decrypter)
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	})
+
 	for _, tc := range storedKeyHeaderRefusals {
 		t.Run("refuses "+tc.name+" without looking up a key", func(t *testing.T) {
 			t.Parallel()
