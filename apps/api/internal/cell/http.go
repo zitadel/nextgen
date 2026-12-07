@@ -113,8 +113,8 @@ func Wrap(next http.Handler) http.Handler {
 			// A hop serves the one project the control plane forwarded it for.
 			if strings.HasPrefix(bearerOf(r), HopPrefix) {
 				if h, err := cfg.VerifyHop(bearerOf(r)); err == nil {
-					if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != h.Project {
-						writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
+					var ok bool
+					if r, ok = admitHop(w, r, h); !ok {
 						return
 					}
 					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
@@ -587,7 +587,11 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's request is forwarded to the project's cell")
 		return
 	}
-	hop, err := c.cfg.SignHop(projectID, cellID, person)
+	r, body, ok := bufferBody(w, r)
+	if !ok {
+		return
+	}
+	hop, err := c.cfg.SignHop(projectID, cellID, person, RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
@@ -595,6 +599,44 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	}
 	relay(w, r, c.cfg, cellID, "Bearer "+hop, false, attribute.String("zitadel.project_id", projectID),
 		attribute.Bool("zitadel.cell.hop_limited", person.Limited))
+}
+
+// admitHop holds a verified hop to the one request the control plane signed
+// it for: the project the path names and the request's method, path, query
+// and body. It answers 403 itself when they differ.
+func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, bool) {
+	if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != h.Project {
+		writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
+		return r, false
+	}
+	r, body, ok := bufferBody(w, r)
+	if !ok {
+		return r, false
+	}
+	if RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body) != h.Request {
+		writeError(w, http.StatusForbidden, "cell.hop_request", "the hop is for another request")
+		return r, false
+	}
+	return r, true
+}
+
+// bufferBody reads the body of a request that may carry one (not GET or
+// HEAD, which relay never sends a body for) and puts it back, so the request
+// can still be served or relayed. It answers 413 itself when the body is too
+// large.
+func bufferBody(w http.ResponseWriter, r *http.Request) (*http.Request, []byte, bool) {
+	if r.Body == nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return r, nil, true
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	if err != nil || len(b) > maxBody {
+		writeError(w, http.StatusRequestEntityTooLarge, "cell.body_too_large", "the request body is too large")
+		return r, nil, false
+	}
+	r2 := r.Clone(r.Context())
+	r2.Body = io.NopCloser(bytes.NewReader(b))
+	r2.ContentLength = int64(len(b))
+	return r2, b, true
 }
 
 // relay sends the request once to a cell with the given Authorization and

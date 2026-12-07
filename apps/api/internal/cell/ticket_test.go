@@ -38,7 +38,7 @@ func TestTicketIsBoundToCellAndTime(t *testing.T) {
 		t.Fatal("a ticket with a swapped cell verified")
 	}
 	// A hop is never a ticket.
-	hop, err := cp.SignHop("proj_A", "eu1", Person{User: "user_1", Home: "proj_platform"})
+	hop, err := cp.SignHop("proj_A", "eu1", Person{User: "user_1", Home: "proj_platform"}, RequestBinding("GET", "/", "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}

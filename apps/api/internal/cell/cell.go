@@ -66,7 +66,7 @@ const HopPrefix = "cellhop."
 // control plane's Check what they may do. Kept for the cell's own create.
 var HopScope = []string{"project.write", "project.read"}
 
-const hopTTL = 2 * time.Minute
+const hopTTL = 30 * time.Second
 
 // Config is the environment's cell configuration.
 type Config struct {
@@ -137,6 +137,10 @@ type hopClaims struct {
 	// call to them as the control plane would have.
 	Ceiling []string `json:"s,omitempty"`
 	Limited bool     `json:"l,omitempty"`
+	// Request binds the hop to the one request it was signed for
+	// (RequestBinding: method, path, query and body), so a hop read off one
+	// request cannot carry another.
+	Request string `json:"r"`
 }
 
 // Person is who a hop acts for, as the control plane authenticated them.
@@ -151,6 +155,16 @@ type Person struct {
 type Hop struct {
 	Project string
 	Person  Person
+	// Request is the RequestBinding the hop was signed for.
+	Request string
+}
+
+// RequestBinding names one request: its method, path (decoded, without a
+// cell prefix), raw query and body. The control plane signs it into a hop and
+// the cell compares it with the request it got.
+func RequestBinding(method, path, rawQuery string, body []byte) string {
+	h := sha256.Sum256([]byte("cell-request:" + method + "\n" + path + "\n" + rawQuery + "\n" + bodyHash(body)))
+	return base64.RawURLEncoding.EncodeToString(h[:])
 }
 
 // SignHop returns the bearer that lets cellID serve one request about
@@ -159,15 +173,18 @@ type Hop struct {
 // worthless in any other, and a cell given only its own key
 // (NEXTGEN_CELL_HOP_KEY) cannot mint hops for another. A hop grants nothing
 // by itself: the cell asks the control plane's Check what the person may do.
-func (c Config) SignHop(projectID, cellID string, person Person) (string, error) {
+func (c Config) SignHop(projectID, cellID string, person Person, request string) (string, error) {
 	if len(c.Secret) == 0 {
 		return "", errors.New("cell: NEXTGEN_CELL_HOP_SECRET is not set")
 	}
 	if person.User == "" || person.Home == "" {
 		return "", errors.New("cell: a hop names the person it acts for")
 	}
+	if request == "" {
+		return "", errors.New("cell: a hop names the request it is for")
+	}
 	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix(),
-		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited})
+		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited, Request: request})
 	if err != nil {
 		return "", err
 	}
@@ -232,7 +249,11 @@ func (c Config) VerifyHop(bearer string) (Hop, error) {
 	if claims.User == "" || claims.Home == "" {
 		return Hop{}, errors.New("cell: hop names no person")
 	}
-	return Hop{Project: claims.Project, Person: Person{User: claims.User, Home: claims.Home, Ceiling: claims.Ceiling, Limited: claims.Limited}}, nil
+	if claims.Request == "" {
+		return Hop{}, errors.New("cell: hop names no request")
+	}
+	return Hop{Project: claims.Project, Request: claims.Request,
+		Person: Person{User: claims.User, Home: claims.Home, Ceiling: claims.Ceiling, Limited: claims.Limited}}, nil
 }
 
 // FeedPrefix starts the bearer a cell reads the control plane's placement

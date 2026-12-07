@@ -1,6 +1,7 @@
 package cell
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -172,5 +173,70 @@ func TestForwardTellsAnExpiredSessionToSignInAgain(t *testing.T) {
 	cp.forward(rec, r, "eu1", "proj_eu")
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+}
+
+// TestHopServesOnlyTheRequestItWasSignedFor: the control plane signs the
+// request it forwards into the hop; the cell serves that request and
+// refuses the hop on any other method, path, query or body.
+func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
+	eu1 := Config{Self: "eu1", Secret: []byte("hop-secret")}
+	type seen struct {
+		method, path, query, body, auth string
+	}
+	var got seen
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = seen{r.Method, strings.TrimPrefix(r.URL.Path, "/eu1"), r.URL.RawQuery, string(b), r.Header.Get("Authorization")}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(cellSrv.Close)
+
+	dir := &Directory{}
+	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: time.Now().Add(time.Hour)})
+	cp := &controlPlane{cfg: Config{Secret: eu1.Secret, Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
+		next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })}
+	SetPersonOf(func(*http.Request) (Person, bool, error) {
+		return Person{User: "usr_1", Home: "proj_platform"}, true, nil
+	})
+	t.Cleanup(func() { SetPersonOf(nil) })
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_eu/teams/query?limit=5", strings.NewReader(`{"filter":{}}`))
+	req.Header.Set("Authorization", "Bearer person-token")
+	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("forward: code %d", rec.Code)
+	}
+	hop, err := eu1.VerifyHop(strings.TrimPrefix(got.auth, "Bearer "))
+	if err != nil {
+		t.Fatalf("hop: %v", err)
+	}
+
+	serve := func(method, target, body string) int {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		r, ok := admitHop(rec, r, hop)
+		if !ok {
+			return rec.Code
+		}
+		if b, _ := io.ReadAll(r.Body); string(b) != body {
+			t.Fatalf("the body did not survive the check: %q", b)
+		}
+		return http.StatusOK
+	}
+	if code := serve(got.method, got.path+"?"+got.query, got.body); code != http.StatusOK {
+		t.Fatalf("the forwarded request itself: %d", code)
+	}
+	for name, c := range map[string][3]string{
+		"method":  {http.MethodDelete, got.path + "?" + got.query, got.body},
+		"path":    {got.method, "/api/v1/projects/proj_eu/users/query?" + got.query, got.body},
+		"query":   {got.method, got.path + "?limit=500", got.body},
+		"body":    {got.method, got.path + "?" + got.query, `{"filter":{"all":true}}`},
+		"project": {got.method, "/api/v1/projects/proj_other/teams/query?" + got.query, got.body},
+	} {
+		if code := serve(c[0], c[1], c[2]); code != http.StatusForbidden {
+			t.Errorf("another %s: code %d, want 403", name, code)
+		}
 	}
 }

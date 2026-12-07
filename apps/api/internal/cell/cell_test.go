@@ -15,16 +15,20 @@ import (
 func TestHopIsBoundToItsCell(t *testing.T) {
 	cp := Config{Cells: []string{"eu1", "us1"}, Secret: []byte("control-plane-secret")}
 	person := Person{User: "usr_1", Home: "proj_platform", Ceiling: []string{"project.read"}, Limited: true}
-	hop, err := cp.SignHop("proj_1", "eu1", person)
+	binding := RequestBinding("GET", "/api/v1/projects/proj_1/teams", "", nil)
+	hop, err := cp.SignHop("proj_1", "eu1", person, binding)
 	require.NoError(t, err)
 
 	eu1 := Config{Self: "eu1", Secret: cp.Secret}
 	got, err := eu1.VerifyHop(hop)
 	require.NoError(t, err)
-	assert.Equal(t, Hop{Project: "proj_1", Person: person}, got)
+	assert.Equal(t, Hop{Project: "proj_1", Person: person, Request: binding}, got)
 
-	// A hop always names the person it acts for: it grants nothing itself.
-	_, err = cp.SignHop("proj_1", "eu1", Person{})
+	// A hop always names the person it acts for and the request it is for:
+	// it grants nothing itself.
+	_, err = cp.SignHop("proj_1", "eu1", Person{}, binding)
+	assert.Error(t, err)
+	_, err = cp.SignHop("proj_1", "eu1", person, "")
 	assert.Error(t, err)
 
 	us1 := Config{Self: "us1", Secret: cp.Secret}
