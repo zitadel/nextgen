@@ -108,33 +108,6 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
-// ChangeMyPassword implements changeMyPassword operation.
-//
-// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-// answers `user.password_invalid` without changing anything.
-//
-// The new password goes through the same password policy as every other way of setting one, and
-// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-// A refusal answers `user.password_policy_violation`.
-//
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. The user's other sessions stay open.
-//
-// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-// through an administrator or a reset. A wrong current password is not counted against any limit, as
-// at sign-in, so the session cookie is the only thing that guards it.
-//
-// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-// `GET /sessions/me/csrf` returns.
-//
-// The policy is the one in the release that serves the caller's `Origin`.
-//
-// PUT /users/me/password
-func (UnimplementedHandler) ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (r ChangeMyPasswordRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CompleteProjectClaim implements completeProjectClaim operation.
 //
 // Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -2508,6 +2481,33 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 //
 // POST /flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateMyPassword implements updateMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+// answers `user.password_invalid` without changing anything.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. The user's other sessions stay open.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+// through an administrator or a reset. A wrong current password is not counted against any limit, as
+// at sign-in, so the session cookie is the only thing that guards it.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (UnimplementedHandler) UpdateMyPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (r UpdateMyPasswordRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -15733,714 +15733,6 @@ func (s *ChallengeResponseState) UnmarshalText(data []byte) error {
 	}
 }
 
-type ChangeMyPasswordBadRequest ErrorDetails
-
-func (*ChangeMyPasswordBadRequest) changeMyPasswordRes() {}
-
-// ChangeMyPasswordErrorResponse represents sum type.
-type ChangeMyPasswordErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                        ChangeMyPasswordErrorResponseType
-	AuthCsrfInvalid             AuthCsrfInvalid
-	AuthUnauthorized            AuthUnauthorized
-	EvtInvalid                  EvtInvalid
-	Internal                    Internal
-	NotImplemented              NotImplemented
-	ProjNotFound                ProjNotFound
-	ProjOriginNotAllowed        ProjOriginNotAllowed
-	ProjPreviewNotLive          ProjPreviewNotLive
-	RelNoDefault                RelNoDefault
-	RelNotDeployed              RelNotDeployed
-	RelNotFound                 RelNotFound
-	RelRevoked                  RelRevoked
-	ReqInvalid                  ReqInvalid
-	SessProjectMismatch         SessProjectMismatch
-	Unavailable                 Unavailable
-	UserConflict                UserConflict
-	UserNotFound                UserNotFound
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordHashingBusy     UserPasswordHashingBusy
-	UserPasswordInvalid         UserPasswordInvalid
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
-}
-
-// ChangeMyPasswordErrorResponseType is oneOf type of ChangeMyPasswordErrorResponse.
-type ChangeMyPasswordErrorResponseType string
-
-// Possible values for ChangeMyPasswordErrorResponseType.
-const (
-	AuthCsrfInvalidChangeMyPasswordErrorResponse             ChangeMyPasswordErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedChangeMyPasswordErrorResponse            ChangeMyPasswordErrorResponseType = "auth.unauthorized"
-	EvtInvalidChangeMyPasswordErrorResponse                  ChangeMyPasswordErrorResponseType = "evt.invalid"
-	InternalChangeMyPasswordErrorResponse                    ChangeMyPasswordErrorResponseType = "internal"
-	NotImplementedChangeMyPasswordErrorResponse              ChangeMyPasswordErrorResponseType = "not_implemented"
-	ProjNotFoundChangeMyPasswordErrorResponse                ChangeMyPasswordErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedChangeMyPasswordErrorResponse        ChangeMyPasswordErrorResponseType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveChangeMyPasswordErrorResponse          ChangeMyPasswordErrorResponseType = "proj.preview_not_live"
-	RelNoDefaultChangeMyPasswordErrorResponse                ChangeMyPasswordErrorResponseType = "rel.no_default"
-	RelNotDeployedChangeMyPasswordErrorResponse              ChangeMyPasswordErrorResponseType = "rel.not_deployed"
-	RelNotFoundChangeMyPasswordErrorResponse                 ChangeMyPasswordErrorResponseType = "rel.not_found"
-	RelRevokedChangeMyPasswordErrorResponse                  ChangeMyPasswordErrorResponseType = "rel.revoked"
-	ReqInvalidChangeMyPasswordErrorResponse                  ChangeMyPasswordErrorResponseType = "req.invalid"
-	SessProjectMismatchChangeMyPasswordErrorResponse         ChangeMyPasswordErrorResponseType = "sess.project_mismatch"
-	UnavailableChangeMyPasswordErrorResponse                 ChangeMyPasswordErrorResponseType = "unavailable"
-	UserConflictChangeMyPasswordErrorResponse                ChangeMyPasswordErrorResponseType = "user.conflict"
-	UserNotFoundChangeMyPasswordErrorResponse                ChangeMyPasswordErrorResponseType = "user.not_found"
-	UserPasswordEmptyChangeMyPasswordErrorResponse           ChangeMyPasswordErrorResponseType = "user.password_empty"
-	UserPasswordHashingBusyChangeMyPasswordErrorResponse     ChangeMyPasswordErrorResponseType = "user.password_hashing_busy"
-	UserPasswordInvalidChangeMyPasswordErrorResponse         ChangeMyPasswordErrorResponseType = "user.password_invalid"
-	UserPasswordPolicyViolationChangeMyPasswordErrorResponse ChangeMyPasswordErrorResponseType = "user.password_policy_violation"
-	UserPasswordTooLongChangeMyPasswordErrorResponse         ChangeMyPasswordErrorResponseType = "user.password_too_long"
-)
-
-// IsAuthCsrfInvalid reports whether ChangeMyPasswordErrorResponse is AuthCsrfInvalid.
-func (s ChangeMyPasswordErrorResponse) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidChangeMyPasswordErrorResponse
-}
-
-// IsAuthUnauthorized reports whether ChangeMyPasswordErrorResponse is AuthUnauthorized.
-func (s ChangeMyPasswordErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedChangeMyPasswordErrorResponse
-}
-
-// IsEvtInvalid reports whether ChangeMyPasswordErrorResponse is EvtInvalid.
-func (s ChangeMyPasswordErrorResponse) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidChangeMyPasswordErrorResponse
-}
-
-// IsInternal reports whether ChangeMyPasswordErrorResponse is Internal.
-func (s ChangeMyPasswordErrorResponse) IsInternal() bool {
-	return s.Type == InternalChangeMyPasswordErrorResponse
-}
-
-// IsNotImplemented reports whether ChangeMyPasswordErrorResponse is NotImplemented.
-func (s ChangeMyPasswordErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedChangeMyPasswordErrorResponse
-}
-
-// IsProjNotFound reports whether ChangeMyPasswordErrorResponse is ProjNotFound.
-func (s ChangeMyPasswordErrorResponse) IsProjNotFound() bool {
-	return s.Type == ProjNotFoundChangeMyPasswordErrorResponse
-}
-
-// IsProjOriginNotAllowed reports whether ChangeMyPasswordErrorResponse is ProjOriginNotAllowed.
-func (s ChangeMyPasswordErrorResponse) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedChangeMyPasswordErrorResponse
-}
-
-// IsProjPreviewNotLive reports whether ChangeMyPasswordErrorResponse is ProjPreviewNotLive.
-func (s ChangeMyPasswordErrorResponse) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveChangeMyPasswordErrorResponse
-}
-
-// IsRelNoDefault reports whether ChangeMyPasswordErrorResponse is RelNoDefault.
-func (s ChangeMyPasswordErrorResponse) IsRelNoDefault() bool {
-	return s.Type == RelNoDefaultChangeMyPasswordErrorResponse
-}
-
-// IsRelNotDeployed reports whether ChangeMyPasswordErrorResponse is RelNotDeployed.
-func (s ChangeMyPasswordErrorResponse) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedChangeMyPasswordErrorResponse
-}
-
-// IsRelNotFound reports whether ChangeMyPasswordErrorResponse is RelNotFound.
-func (s ChangeMyPasswordErrorResponse) IsRelNotFound() bool {
-	return s.Type == RelNotFoundChangeMyPasswordErrorResponse
-}
-
-// IsRelRevoked reports whether ChangeMyPasswordErrorResponse is RelRevoked.
-func (s ChangeMyPasswordErrorResponse) IsRelRevoked() bool {
-	return s.Type == RelRevokedChangeMyPasswordErrorResponse
-}
-
-// IsReqInvalid reports whether ChangeMyPasswordErrorResponse is ReqInvalid.
-func (s ChangeMyPasswordErrorResponse) IsReqInvalid() bool {
-	return s.Type == ReqInvalidChangeMyPasswordErrorResponse
-}
-
-// IsSessProjectMismatch reports whether ChangeMyPasswordErrorResponse is SessProjectMismatch.
-func (s ChangeMyPasswordErrorResponse) IsSessProjectMismatch() bool {
-	return s.Type == SessProjectMismatchChangeMyPasswordErrorResponse
-}
-
-// IsUnavailable reports whether ChangeMyPasswordErrorResponse is Unavailable.
-func (s ChangeMyPasswordErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableChangeMyPasswordErrorResponse
-}
-
-// IsUserConflict reports whether ChangeMyPasswordErrorResponse is UserConflict.
-func (s ChangeMyPasswordErrorResponse) IsUserConflict() bool {
-	return s.Type == UserConflictChangeMyPasswordErrorResponse
-}
-
-// IsUserNotFound reports whether ChangeMyPasswordErrorResponse is UserNotFound.
-func (s ChangeMyPasswordErrorResponse) IsUserNotFound() bool {
-	return s.Type == UserNotFoundChangeMyPasswordErrorResponse
-}
-
-// IsUserPasswordEmpty reports whether ChangeMyPasswordErrorResponse is UserPasswordEmpty.
-func (s ChangeMyPasswordErrorResponse) IsUserPasswordEmpty() bool {
-	return s.Type == UserPasswordEmptyChangeMyPasswordErrorResponse
-}
-
-// IsUserPasswordHashingBusy reports whether ChangeMyPasswordErrorResponse is UserPasswordHashingBusy.
-func (s ChangeMyPasswordErrorResponse) IsUserPasswordHashingBusy() bool {
-	return s.Type == UserPasswordHashingBusyChangeMyPasswordErrorResponse
-}
-
-// IsUserPasswordInvalid reports whether ChangeMyPasswordErrorResponse is UserPasswordInvalid.
-func (s ChangeMyPasswordErrorResponse) IsUserPasswordInvalid() bool {
-	return s.Type == UserPasswordInvalidChangeMyPasswordErrorResponse
-}
-
-// IsUserPasswordPolicyViolation reports whether ChangeMyPasswordErrorResponse is UserPasswordPolicyViolation.
-func (s ChangeMyPasswordErrorResponse) IsUserPasswordPolicyViolation() bool {
-	return s.Type == UserPasswordPolicyViolationChangeMyPasswordErrorResponse
-}
-
-// IsUserPasswordTooLong reports whether ChangeMyPasswordErrorResponse is UserPasswordTooLong.
-func (s ChangeMyPasswordErrorResponse) IsUserPasswordTooLong() bool {
-	return s.Type == UserPasswordTooLongChangeMyPasswordErrorResponse
-}
-
-// SetAuthCsrfInvalid sets ChangeMyPasswordErrorResponse to AuthCsrfInvalid.
-func (s *ChangeMyPasswordErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidChangeMyPasswordErrorResponse
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if ChangeMyPasswordErrorResponse is AuthCsrfInvalid.
-func (s ChangeMyPasswordErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from AuthCsrfInvalid.
-func NewAuthCsrfInvalidChangeMyPasswordErrorResponse(v AuthCsrfInvalid) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthUnauthorized sets ChangeMyPasswordErrorResponse to AuthUnauthorized.
-func (s *ChangeMyPasswordErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedChangeMyPasswordErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ChangeMyPasswordErrorResponse is AuthUnauthorized.
-func (s ChangeMyPasswordErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedChangeMyPasswordErrorResponse(v AuthUnauthorized) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetEvtInvalid sets ChangeMyPasswordErrorResponse to EvtInvalid.
-func (s *ChangeMyPasswordErrorResponse) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidChangeMyPasswordErrorResponse
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if ChangeMyPasswordErrorResponse is EvtInvalid.
-func (s ChangeMyPasswordErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from EvtInvalid.
-func NewEvtInvalidChangeMyPasswordErrorResponse(v EvtInvalid) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetInternal sets ChangeMyPasswordErrorResponse to Internal.
-func (s *ChangeMyPasswordErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalChangeMyPasswordErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ChangeMyPasswordErrorResponse is Internal.
-func (s ChangeMyPasswordErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from Internal.
-func NewInternalChangeMyPasswordErrorResponse(v Internal) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets ChangeMyPasswordErrorResponse to NotImplemented.
-func (s *ChangeMyPasswordErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedChangeMyPasswordErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ChangeMyPasswordErrorResponse is NotImplemented.
-func (s ChangeMyPasswordErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from NotImplemented.
-func NewNotImplementedChangeMyPasswordErrorResponse(v NotImplemented) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetProjNotFound sets ChangeMyPasswordErrorResponse to ProjNotFound.
-func (s *ChangeMyPasswordErrorResponse) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundChangeMyPasswordErrorResponse
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if ChangeMyPasswordErrorResponse is ProjNotFound.
-func (s ChangeMyPasswordErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from ProjNotFound.
-func NewProjNotFoundChangeMyPasswordErrorResponse(v ProjNotFound) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets ChangeMyPasswordErrorResponse to ProjOriginNotAllowed.
-func (s *ChangeMyPasswordErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedChangeMyPasswordErrorResponse
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if ChangeMyPasswordErrorResponse is ProjOriginNotAllowed.
-func (s ChangeMyPasswordErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedChangeMyPasswordErrorResponse(v ProjOriginNotAllowed) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets ChangeMyPasswordErrorResponse to ProjPreviewNotLive.
-func (s *ChangeMyPasswordErrorResponse) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveChangeMyPasswordErrorResponse
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if ChangeMyPasswordErrorResponse is ProjPreviewNotLive.
-func (s ChangeMyPasswordErrorResponse) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from ProjPreviewNotLive.
-func NewProjPreviewNotLiveChangeMyPasswordErrorResponse(v ProjPreviewNotLive) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetProjPreviewNotLive(v)
-	return s
-}
-
-// SetRelNoDefault sets ChangeMyPasswordErrorResponse to RelNoDefault.
-func (s *ChangeMyPasswordErrorResponse) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultChangeMyPasswordErrorResponse
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if ChangeMyPasswordErrorResponse is RelNoDefault.
-func (s ChangeMyPasswordErrorResponse) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from RelNoDefault.
-func NewRelNoDefaultChangeMyPasswordErrorResponse(v RelNoDefault) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets ChangeMyPasswordErrorResponse to RelNotDeployed.
-func (s *ChangeMyPasswordErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedChangeMyPasswordErrorResponse
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if ChangeMyPasswordErrorResponse is RelNotDeployed.
-func (s ChangeMyPasswordErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from RelNotDeployed.
-func NewRelNotDeployedChangeMyPasswordErrorResponse(v RelNotDeployed) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetRelNotDeployed(v)
-	return s
-}
-
-// SetRelNotFound sets ChangeMyPasswordErrorResponse to RelNotFound.
-func (s *ChangeMyPasswordErrorResponse) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundChangeMyPasswordErrorResponse
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if ChangeMyPasswordErrorResponse is RelNotFound.
-func (s ChangeMyPasswordErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from RelNotFound.
-func NewRelNotFoundChangeMyPasswordErrorResponse(v RelNotFound) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelRevoked sets ChangeMyPasswordErrorResponse to RelRevoked.
-func (s *ChangeMyPasswordErrorResponse) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedChangeMyPasswordErrorResponse
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if ChangeMyPasswordErrorResponse is RelRevoked.
-func (s ChangeMyPasswordErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from RelRevoked.
-func NewRelRevokedChangeMyPasswordErrorResponse(v RelRevoked) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetRelRevoked(v)
-	return s
-}
-
-// SetReqInvalid sets ChangeMyPasswordErrorResponse to ReqInvalid.
-func (s *ChangeMyPasswordErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidChangeMyPasswordErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ChangeMyPasswordErrorResponse is ReqInvalid.
-func (s ChangeMyPasswordErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from ReqInvalid.
-func NewReqInvalidChangeMyPasswordErrorResponse(v ReqInvalid) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetSessProjectMismatch sets ChangeMyPasswordErrorResponse to SessProjectMismatch.
-func (s *ChangeMyPasswordErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
-	s.Type = SessProjectMismatchChangeMyPasswordErrorResponse
-	s.SessProjectMismatch = v
-}
-
-// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ChangeMyPasswordErrorResponse is SessProjectMismatch.
-func (s ChangeMyPasswordErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
-	if !s.IsSessProjectMismatch() {
-		return v, false
-	}
-	return s.SessProjectMismatch, true
-}
-
-// NewSessProjectMismatchChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from SessProjectMismatch.
-func NewSessProjectMismatchChangeMyPasswordErrorResponse(v SessProjectMismatch) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetSessProjectMismatch(v)
-	return s
-}
-
-// SetUnavailable sets ChangeMyPasswordErrorResponse to Unavailable.
-func (s *ChangeMyPasswordErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableChangeMyPasswordErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ChangeMyPasswordErrorResponse is Unavailable.
-func (s ChangeMyPasswordErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from Unavailable.
-func NewUnavailableChangeMyPasswordErrorResponse(v Unavailable) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// SetUserConflict sets ChangeMyPasswordErrorResponse to UserConflict.
-func (s *ChangeMyPasswordErrorResponse) SetUserConflict(v UserConflict) {
-	s.Type = UserConflictChangeMyPasswordErrorResponse
-	s.UserConflict = v
-}
-
-// GetUserConflict returns UserConflict and true boolean if ChangeMyPasswordErrorResponse is UserConflict.
-func (s ChangeMyPasswordErrorResponse) GetUserConflict() (v UserConflict, ok bool) {
-	if !s.IsUserConflict() {
-		return v, false
-	}
-	return s.UserConflict, true
-}
-
-// NewUserConflictChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserConflict.
-func NewUserConflictChangeMyPasswordErrorResponse(v UserConflict) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserConflict(v)
-	return s
-}
-
-// SetUserNotFound sets ChangeMyPasswordErrorResponse to UserNotFound.
-func (s *ChangeMyPasswordErrorResponse) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundChangeMyPasswordErrorResponse
-	s.UserNotFound = v
-}
-
-// GetUserNotFound returns UserNotFound and true boolean if ChangeMyPasswordErrorResponse is UserNotFound.
-func (s ChangeMyPasswordErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
-	if !s.IsUserNotFound() {
-		return v, false
-	}
-	return s.UserNotFound, true
-}
-
-// NewUserNotFoundChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserNotFound.
-func NewUserNotFoundChangeMyPasswordErrorResponse(v UserNotFound) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserNotFound(v)
-	return s
-}
-
-// SetUserPasswordEmpty sets ChangeMyPasswordErrorResponse to UserPasswordEmpty.
-func (s *ChangeMyPasswordErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
-	s.Type = UserPasswordEmptyChangeMyPasswordErrorResponse
-	s.UserPasswordEmpty = v
-}
-
-// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if ChangeMyPasswordErrorResponse is UserPasswordEmpty.
-func (s ChangeMyPasswordErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
-	if !s.IsUserPasswordEmpty() {
-		return v, false
-	}
-	return s.UserPasswordEmpty, true
-}
-
-// NewUserPasswordEmptyChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserPasswordEmpty.
-func NewUserPasswordEmptyChangeMyPasswordErrorResponse(v UserPasswordEmpty) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserPasswordEmpty(v)
-	return s
-}
-
-// SetUserPasswordHashingBusy sets ChangeMyPasswordErrorResponse to UserPasswordHashingBusy.
-func (s *ChangeMyPasswordErrorResponse) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
-	s.Type = UserPasswordHashingBusyChangeMyPasswordErrorResponse
-	s.UserPasswordHashingBusy = v
-}
-
-// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if ChangeMyPasswordErrorResponse is UserPasswordHashingBusy.
-func (s ChangeMyPasswordErrorResponse) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
-	if !s.IsUserPasswordHashingBusy() {
-		return v, false
-	}
-	return s.UserPasswordHashingBusy, true
-}
-
-// NewUserPasswordHashingBusyChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserPasswordHashingBusy.
-func NewUserPasswordHashingBusyChangeMyPasswordErrorResponse(v UserPasswordHashingBusy) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserPasswordHashingBusy(v)
-	return s
-}
-
-// SetUserPasswordInvalid sets ChangeMyPasswordErrorResponse to UserPasswordInvalid.
-func (s *ChangeMyPasswordErrorResponse) SetUserPasswordInvalid(v UserPasswordInvalid) {
-	s.Type = UserPasswordInvalidChangeMyPasswordErrorResponse
-	s.UserPasswordInvalid = v
-}
-
-// GetUserPasswordInvalid returns UserPasswordInvalid and true boolean if ChangeMyPasswordErrorResponse is UserPasswordInvalid.
-func (s ChangeMyPasswordErrorResponse) GetUserPasswordInvalid() (v UserPasswordInvalid, ok bool) {
-	if !s.IsUserPasswordInvalid() {
-		return v, false
-	}
-	return s.UserPasswordInvalid, true
-}
-
-// NewUserPasswordInvalidChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserPasswordInvalid.
-func NewUserPasswordInvalidChangeMyPasswordErrorResponse(v UserPasswordInvalid) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserPasswordInvalid(v)
-	return s
-}
-
-// SetUserPasswordPolicyViolation sets ChangeMyPasswordErrorResponse to UserPasswordPolicyViolation.
-func (s *ChangeMyPasswordErrorResponse) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
-	s.Type = UserPasswordPolicyViolationChangeMyPasswordErrorResponse
-	s.UserPasswordPolicyViolation = v
-}
-
-// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if ChangeMyPasswordErrorResponse is UserPasswordPolicyViolation.
-func (s ChangeMyPasswordErrorResponse) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
-	if !s.IsUserPasswordPolicyViolation() {
-		return v, false
-	}
-	return s.UserPasswordPolicyViolation, true
-}
-
-// NewUserPasswordPolicyViolationChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserPasswordPolicyViolation.
-func NewUserPasswordPolicyViolationChangeMyPasswordErrorResponse(v UserPasswordPolicyViolation) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserPasswordPolicyViolation(v)
-	return s
-}
-
-// SetUserPasswordTooLong sets ChangeMyPasswordErrorResponse to UserPasswordTooLong.
-func (s *ChangeMyPasswordErrorResponse) SetUserPasswordTooLong(v UserPasswordTooLong) {
-	s.Type = UserPasswordTooLongChangeMyPasswordErrorResponse
-	s.UserPasswordTooLong = v
-}
-
-// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if ChangeMyPasswordErrorResponse is UserPasswordTooLong.
-func (s ChangeMyPasswordErrorResponse) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
-	if !s.IsUserPasswordTooLong() {
-		return v, false
-	}
-	return s.UserPasswordTooLong, true
-}
-
-// NewUserPasswordTooLongChangeMyPasswordErrorResponse returns new ChangeMyPasswordErrorResponse from UserPasswordTooLong.
-func NewUserPasswordTooLongChangeMyPasswordErrorResponse(v UserPasswordTooLong) ChangeMyPasswordErrorResponse {
-	var s ChangeMyPasswordErrorResponse
-	s.SetUserPasswordTooLong(v)
-	return s
-}
-
-// ChangeMyPasswordErrorResponseStatusCode wraps ChangeMyPasswordErrorResponse with StatusCode.
-type ChangeMyPasswordErrorResponseStatusCode struct {
-	StatusCode int
-	Response   ChangeMyPasswordErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *ChangeMyPasswordErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *ChangeMyPasswordErrorResponseStatusCode) GetResponse() ChangeMyPasswordErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *ChangeMyPasswordErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *ChangeMyPasswordErrorResponseStatusCode) SetResponse(val ChangeMyPasswordErrorResponse) {
-	s.Response = val
-}
-
-func (*ChangeMyPasswordErrorResponseStatusCode) changeMyPasswordRes() {}
-
-type ChangeMyPasswordForbidden ErrorDetails
-
-func (*ChangeMyPasswordForbidden) changeMyPasswordRes() {}
-
-type ChangeMyPasswordInternalServerError ErrorDetails
-
-func (*ChangeMyPasswordInternalServerError) changeMyPasswordRes() {}
-
-// ChangeMyPasswordNoContent is response for ChangeMyPassword operation.
-type ChangeMyPasswordNoContent struct{}
-
-func (*ChangeMyPasswordNoContent) changeMyPasswordRes() {}
-
-// The request body for changing the signed-in user's own password.
-// Ref: #
-type ChangeMyPasswordRequest struct {
-	// The password the user has now. It proves the person at the keyboard knows it.
-	CurrentPassword string `json:"current_password"`
-	// The password to set. It must meet the project's password policy, which also refuses a recently used
-	// one.
-	NewPassword string `json:"new_password"`
-}
-
-// GetCurrentPassword returns the value of CurrentPassword.
-func (s *ChangeMyPasswordRequest) GetCurrentPassword() string {
-	return s.CurrentPassword
-}
-
-// GetNewPassword returns the value of NewPassword.
-func (s *ChangeMyPasswordRequest) GetNewPassword() string {
-	return s.NewPassword
-}
-
-// SetCurrentPassword sets the value of CurrentPassword.
-func (s *ChangeMyPasswordRequest) SetCurrentPassword(val string) {
-	s.CurrentPassword = val
-}
-
-// SetNewPassword sets the value of NewPassword.
-func (s *ChangeMyPasswordRequest) SetNewPassword(val string) {
-	s.NewPassword = val
-}
-
-type ChangeMyPasswordUnauthorized ErrorDetails
-
-func (*ChangeMyPasswordUnauthorized) changeMyPasswordRes() {}
-
 // Merged schema.
 // Ref: #
 type ClaimChallengeInvalid struct {
@@ -124735,11 +124027,11 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
-func (*TooManyRequestsHeaders) changeMyPasswordRes()                {}
 func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
 func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
 func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
 func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
+func (*TooManyRequestsHeaders) updateMyPasswordRes()                {}
 func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
 
 // Merged schema.
@@ -124794,6 +124086,714 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 	}
 	return m
 }
+
+type UpdateMyPasswordBadRequest ErrorDetails
+
+func (*UpdateMyPasswordBadRequest) updateMyPasswordRes() {}
+
+// UpdateMyPasswordErrorResponse represents sum type.
+type UpdateMyPasswordErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        UpdateMyPasswordErrorResponseType
+	AuthCsrfInvalid             AuthCsrfInvalid
+	AuthUnauthorized            AuthUnauthorized
+	EvtInvalid                  EvtInvalid
+	Internal                    Internal
+	NotImplemented              NotImplemented
+	ProjNotFound                ProjNotFound
+	ProjOriginNotAllowed        ProjOriginNotAllowed
+	ProjPreviewNotLive          ProjPreviewNotLive
+	RelNoDefault                RelNoDefault
+	RelNotDeployed              RelNotDeployed
+	RelNotFound                 RelNotFound
+	RelRevoked                  RelRevoked
+	ReqInvalid                  ReqInvalid
+	SessProjectMismatch         SessProjectMismatch
+	Unavailable                 Unavailable
+	UserConflict                UserConflict
+	UserNotFound                UserNotFound
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashingBusy     UserPasswordHashingBusy
+	UserPasswordInvalid         UserPasswordInvalid
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+}
+
+// UpdateMyPasswordErrorResponseType is oneOf type of UpdateMyPasswordErrorResponse.
+type UpdateMyPasswordErrorResponseType string
+
+// Possible values for UpdateMyPasswordErrorResponseType.
+const (
+	AuthCsrfInvalidUpdateMyPasswordErrorResponse             UpdateMyPasswordErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedUpdateMyPasswordErrorResponse            UpdateMyPasswordErrorResponseType = "auth.unauthorized"
+	EvtInvalidUpdateMyPasswordErrorResponse                  UpdateMyPasswordErrorResponseType = "evt.invalid"
+	InternalUpdateMyPasswordErrorResponse                    UpdateMyPasswordErrorResponseType = "internal"
+	NotImplementedUpdateMyPasswordErrorResponse              UpdateMyPasswordErrorResponseType = "not_implemented"
+	ProjNotFoundUpdateMyPasswordErrorResponse                UpdateMyPasswordErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedUpdateMyPasswordErrorResponse        UpdateMyPasswordErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveUpdateMyPasswordErrorResponse          UpdateMyPasswordErrorResponseType = "proj.preview_not_live"
+	RelNoDefaultUpdateMyPasswordErrorResponse                UpdateMyPasswordErrorResponseType = "rel.no_default"
+	RelNotDeployedUpdateMyPasswordErrorResponse              UpdateMyPasswordErrorResponseType = "rel.not_deployed"
+	RelNotFoundUpdateMyPasswordErrorResponse                 UpdateMyPasswordErrorResponseType = "rel.not_found"
+	RelRevokedUpdateMyPasswordErrorResponse                  UpdateMyPasswordErrorResponseType = "rel.revoked"
+	ReqInvalidUpdateMyPasswordErrorResponse                  UpdateMyPasswordErrorResponseType = "req.invalid"
+	SessProjectMismatchUpdateMyPasswordErrorResponse         UpdateMyPasswordErrorResponseType = "sess.project_mismatch"
+	UnavailableUpdateMyPasswordErrorResponse                 UpdateMyPasswordErrorResponseType = "unavailable"
+	UserConflictUpdateMyPasswordErrorResponse                UpdateMyPasswordErrorResponseType = "user.conflict"
+	UserNotFoundUpdateMyPasswordErrorResponse                UpdateMyPasswordErrorResponseType = "user.not_found"
+	UserPasswordEmptyUpdateMyPasswordErrorResponse           UpdateMyPasswordErrorResponseType = "user.password_empty"
+	UserPasswordHashingBusyUpdateMyPasswordErrorResponse     UpdateMyPasswordErrorResponseType = "user.password_hashing_busy"
+	UserPasswordInvalidUpdateMyPasswordErrorResponse         UpdateMyPasswordErrorResponseType = "user.password_invalid"
+	UserPasswordPolicyViolationUpdateMyPasswordErrorResponse UpdateMyPasswordErrorResponseType = "user.password_policy_violation"
+	UserPasswordTooLongUpdateMyPasswordErrorResponse         UpdateMyPasswordErrorResponseType = "user.password_too_long"
+)
+
+// IsAuthCsrfInvalid reports whether UpdateMyPasswordErrorResponse is AuthCsrfInvalid.
+func (s UpdateMyPasswordErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidUpdateMyPasswordErrorResponse
+}
+
+// IsAuthUnauthorized reports whether UpdateMyPasswordErrorResponse is AuthUnauthorized.
+func (s UpdateMyPasswordErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedUpdateMyPasswordErrorResponse
+}
+
+// IsEvtInvalid reports whether UpdateMyPasswordErrorResponse is EvtInvalid.
+func (s UpdateMyPasswordErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidUpdateMyPasswordErrorResponse
+}
+
+// IsInternal reports whether UpdateMyPasswordErrorResponse is Internal.
+func (s UpdateMyPasswordErrorResponse) IsInternal() bool {
+	return s.Type == InternalUpdateMyPasswordErrorResponse
+}
+
+// IsNotImplemented reports whether UpdateMyPasswordErrorResponse is NotImplemented.
+func (s UpdateMyPasswordErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedUpdateMyPasswordErrorResponse
+}
+
+// IsProjNotFound reports whether UpdateMyPasswordErrorResponse is ProjNotFound.
+func (s UpdateMyPasswordErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundUpdateMyPasswordErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether UpdateMyPasswordErrorResponse is ProjOriginNotAllowed.
+func (s UpdateMyPasswordErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedUpdateMyPasswordErrorResponse
+}
+
+// IsProjPreviewNotLive reports whether UpdateMyPasswordErrorResponse is ProjPreviewNotLive.
+func (s UpdateMyPasswordErrorResponse) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveUpdateMyPasswordErrorResponse
+}
+
+// IsRelNoDefault reports whether UpdateMyPasswordErrorResponse is RelNoDefault.
+func (s UpdateMyPasswordErrorResponse) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultUpdateMyPasswordErrorResponse
+}
+
+// IsRelNotDeployed reports whether UpdateMyPasswordErrorResponse is RelNotDeployed.
+func (s UpdateMyPasswordErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedUpdateMyPasswordErrorResponse
+}
+
+// IsRelNotFound reports whether UpdateMyPasswordErrorResponse is RelNotFound.
+func (s UpdateMyPasswordErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundUpdateMyPasswordErrorResponse
+}
+
+// IsRelRevoked reports whether UpdateMyPasswordErrorResponse is RelRevoked.
+func (s UpdateMyPasswordErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedUpdateMyPasswordErrorResponse
+}
+
+// IsReqInvalid reports whether UpdateMyPasswordErrorResponse is ReqInvalid.
+func (s UpdateMyPasswordErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidUpdateMyPasswordErrorResponse
+}
+
+// IsSessProjectMismatch reports whether UpdateMyPasswordErrorResponse is SessProjectMismatch.
+func (s UpdateMyPasswordErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchUpdateMyPasswordErrorResponse
+}
+
+// IsUnavailable reports whether UpdateMyPasswordErrorResponse is Unavailable.
+func (s UpdateMyPasswordErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableUpdateMyPasswordErrorResponse
+}
+
+// IsUserConflict reports whether UpdateMyPasswordErrorResponse is UserConflict.
+func (s UpdateMyPasswordErrorResponse) IsUserConflict() bool {
+	return s.Type == UserConflictUpdateMyPasswordErrorResponse
+}
+
+// IsUserNotFound reports whether UpdateMyPasswordErrorResponse is UserNotFound.
+func (s UpdateMyPasswordErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundUpdateMyPasswordErrorResponse
+}
+
+// IsUserPasswordEmpty reports whether UpdateMyPasswordErrorResponse is UserPasswordEmpty.
+func (s UpdateMyPasswordErrorResponse) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyUpdateMyPasswordErrorResponse
+}
+
+// IsUserPasswordHashingBusy reports whether UpdateMyPasswordErrorResponse is UserPasswordHashingBusy.
+func (s UpdateMyPasswordErrorResponse) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyUpdateMyPasswordErrorResponse
+}
+
+// IsUserPasswordInvalid reports whether UpdateMyPasswordErrorResponse is UserPasswordInvalid.
+func (s UpdateMyPasswordErrorResponse) IsUserPasswordInvalid() bool {
+	return s.Type == UserPasswordInvalidUpdateMyPasswordErrorResponse
+}
+
+// IsUserPasswordPolicyViolation reports whether UpdateMyPasswordErrorResponse is UserPasswordPolicyViolation.
+func (s UpdateMyPasswordErrorResponse) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationUpdateMyPasswordErrorResponse
+}
+
+// IsUserPasswordTooLong reports whether UpdateMyPasswordErrorResponse is UserPasswordTooLong.
+func (s UpdateMyPasswordErrorResponse) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongUpdateMyPasswordErrorResponse
+}
+
+// SetAuthCsrfInvalid sets UpdateMyPasswordErrorResponse to AuthCsrfInvalid.
+func (s *UpdateMyPasswordErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidUpdateMyPasswordErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if UpdateMyPasswordErrorResponse is AuthCsrfInvalid.
+func (s UpdateMyPasswordErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidUpdateMyPasswordErrorResponse(v AuthCsrfInvalid) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets UpdateMyPasswordErrorResponse to AuthUnauthorized.
+func (s *UpdateMyPasswordErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedUpdateMyPasswordErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UpdateMyPasswordErrorResponse is AuthUnauthorized.
+func (s UpdateMyPasswordErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedUpdateMyPasswordErrorResponse(v AuthUnauthorized) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets UpdateMyPasswordErrorResponse to EvtInvalid.
+func (s *UpdateMyPasswordErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidUpdateMyPasswordErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if UpdateMyPasswordErrorResponse is EvtInvalid.
+func (s UpdateMyPasswordErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from EvtInvalid.
+func NewEvtInvalidUpdateMyPasswordErrorResponse(v EvtInvalid) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets UpdateMyPasswordErrorResponse to Internal.
+func (s *UpdateMyPasswordErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalUpdateMyPasswordErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if UpdateMyPasswordErrorResponse is Internal.
+func (s UpdateMyPasswordErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from Internal.
+func NewInternalUpdateMyPasswordErrorResponse(v Internal) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets UpdateMyPasswordErrorResponse to NotImplemented.
+func (s *UpdateMyPasswordErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedUpdateMyPasswordErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if UpdateMyPasswordErrorResponse is NotImplemented.
+func (s UpdateMyPasswordErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from NotImplemented.
+func NewNotImplementedUpdateMyPasswordErrorResponse(v NotImplemented) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjNotFound sets UpdateMyPasswordErrorResponse to ProjNotFound.
+func (s *UpdateMyPasswordErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundUpdateMyPasswordErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if UpdateMyPasswordErrorResponse is ProjNotFound.
+func (s UpdateMyPasswordErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from ProjNotFound.
+func NewProjNotFoundUpdateMyPasswordErrorResponse(v ProjNotFound) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets UpdateMyPasswordErrorResponse to ProjOriginNotAllowed.
+func (s *UpdateMyPasswordErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedUpdateMyPasswordErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if UpdateMyPasswordErrorResponse is ProjOriginNotAllowed.
+func (s UpdateMyPasswordErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedUpdateMyPasswordErrorResponse(v ProjOriginNotAllowed) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets UpdateMyPasswordErrorResponse to ProjPreviewNotLive.
+func (s *UpdateMyPasswordErrorResponse) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveUpdateMyPasswordErrorResponse
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if UpdateMyPasswordErrorResponse is ProjPreviewNotLive.
+func (s UpdateMyPasswordErrorResponse) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from ProjPreviewNotLive.
+func NewProjPreviewNotLiveUpdateMyPasswordErrorResponse(v ProjPreviewNotLive) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetRelNoDefault sets UpdateMyPasswordErrorResponse to RelNoDefault.
+func (s *UpdateMyPasswordErrorResponse) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultUpdateMyPasswordErrorResponse
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if UpdateMyPasswordErrorResponse is RelNoDefault.
+func (s UpdateMyPasswordErrorResponse) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from RelNoDefault.
+func NewRelNoDefaultUpdateMyPasswordErrorResponse(v RelNoDefault) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets UpdateMyPasswordErrorResponse to RelNotDeployed.
+func (s *UpdateMyPasswordErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedUpdateMyPasswordErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if UpdateMyPasswordErrorResponse is RelNotDeployed.
+func (s UpdateMyPasswordErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from RelNotDeployed.
+func NewRelNotDeployedUpdateMyPasswordErrorResponse(v RelNotDeployed) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelNotFound sets UpdateMyPasswordErrorResponse to RelNotFound.
+func (s *UpdateMyPasswordErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundUpdateMyPasswordErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if UpdateMyPasswordErrorResponse is RelNotFound.
+func (s UpdateMyPasswordErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from RelNotFound.
+func NewRelNotFoundUpdateMyPasswordErrorResponse(v RelNotFound) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelRevoked sets UpdateMyPasswordErrorResponse to RelRevoked.
+func (s *UpdateMyPasswordErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedUpdateMyPasswordErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if UpdateMyPasswordErrorResponse is RelRevoked.
+func (s UpdateMyPasswordErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from RelRevoked.
+func NewRelRevokedUpdateMyPasswordErrorResponse(v RelRevoked) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetReqInvalid sets UpdateMyPasswordErrorResponse to ReqInvalid.
+func (s *UpdateMyPasswordErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidUpdateMyPasswordErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if UpdateMyPasswordErrorResponse is ReqInvalid.
+func (s UpdateMyPasswordErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from ReqInvalid.
+func NewReqInvalidUpdateMyPasswordErrorResponse(v ReqInvalid) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets UpdateMyPasswordErrorResponse to SessProjectMismatch.
+func (s *UpdateMyPasswordErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchUpdateMyPasswordErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if UpdateMyPasswordErrorResponse is SessProjectMismatch.
+func (s UpdateMyPasswordErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchUpdateMyPasswordErrorResponse(v SessProjectMismatch) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets UpdateMyPasswordErrorResponse to Unavailable.
+func (s *UpdateMyPasswordErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableUpdateMyPasswordErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if UpdateMyPasswordErrorResponse is Unavailable.
+func (s UpdateMyPasswordErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from Unavailable.
+func NewUnavailableUpdateMyPasswordErrorResponse(v Unavailable) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserConflict sets UpdateMyPasswordErrorResponse to UserConflict.
+func (s *UpdateMyPasswordErrorResponse) SetUserConflict(v UserConflict) {
+	s.Type = UserConflictUpdateMyPasswordErrorResponse
+	s.UserConflict = v
+}
+
+// GetUserConflict returns UserConflict and true boolean if UpdateMyPasswordErrorResponse is UserConflict.
+func (s UpdateMyPasswordErrorResponse) GetUserConflict() (v UserConflict, ok bool) {
+	if !s.IsUserConflict() {
+		return v, false
+	}
+	return s.UserConflict, true
+}
+
+// NewUserConflictUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserConflict.
+func NewUserConflictUpdateMyPasswordErrorResponse(v UserConflict) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserConflict(v)
+	return s
+}
+
+// SetUserNotFound sets UpdateMyPasswordErrorResponse to UserNotFound.
+func (s *UpdateMyPasswordErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundUpdateMyPasswordErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if UpdateMyPasswordErrorResponse is UserNotFound.
+func (s UpdateMyPasswordErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserNotFound.
+func NewUserNotFoundUpdateMyPasswordErrorResponse(v UserNotFound) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets UpdateMyPasswordErrorResponse to UserPasswordEmpty.
+func (s *UpdateMyPasswordErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyUpdateMyPasswordErrorResponse
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if UpdateMyPasswordErrorResponse is UserPasswordEmpty.
+func (s UpdateMyPasswordErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserPasswordEmpty.
+func NewUserPasswordEmptyUpdateMyPasswordErrorResponse(v UserPasswordEmpty) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashingBusy sets UpdateMyPasswordErrorResponse to UserPasswordHashingBusy.
+func (s *UpdateMyPasswordErrorResponse) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyUpdateMyPasswordErrorResponse
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if UpdateMyPasswordErrorResponse is UserPasswordHashingBusy.
+func (s UpdateMyPasswordErrorResponse) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyUpdateMyPasswordErrorResponse(v UserPasswordHashingBusy) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+// SetUserPasswordInvalid sets UpdateMyPasswordErrorResponse to UserPasswordInvalid.
+func (s *UpdateMyPasswordErrorResponse) SetUserPasswordInvalid(v UserPasswordInvalid) {
+	s.Type = UserPasswordInvalidUpdateMyPasswordErrorResponse
+	s.UserPasswordInvalid = v
+}
+
+// GetUserPasswordInvalid returns UserPasswordInvalid and true boolean if UpdateMyPasswordErrorResponse is UserPasswordInvalid.
+func (s UpdateMyPasswordErrorResponse) GetUserPasswordInvalid() (v UserPasswordInvalid, ok bool) {
+	if !s.IsUserPasswordInvalid() {
+		return v, false
+	}
+	return s.UserPasswordInvalid, true
+}
+
+// NewUserPasswordInvalidUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserPasswordInvalid.
+func NewUserPasswordInvalidUpdateMyPasswordErrorResponse(v UserPasswordInvalid) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserPasswordInvalid(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets UpdateMyPasswordErrorResponse to UserPasswordPolicyViolation.
+func (s *UpdateMyPasswordErrorResponse) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationUpdateMyPasswordErrorResponse
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if UpdateMyPasswordErrorResponse is UserPasswordPolicyViolation.
+func (s UpdateMyPasswordErrorResponse) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationUpdateMyPasswordErrorResponse(v UserPasswordPolicyViolation) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets UpdateMyPasswordErrorResponse to UserPasswordTooLong.
+func (s *UpdateMyPasswordErrorResponse) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongUpdateMyPasswordErrorResponse
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if UpdateMyPasswordErrorResponse is UserPasswordTooLong.
+func (s UpdateMyPasswordErrorResponse) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongUpdateMyPasswordErrorResponse returns new UpdateMyPasswordErrorResponse from UserPasswordTooLong.
+func NewUserPasswordTooLongUpdateMyPasswordErrorResponse(v UserPasswordTooLong) UpdateMyPasswordErrorResponse {
+	var s UpdateMyPasswordErrorResponse
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// UpdateMyPasswordErrorResponseStatusCode wraps UpdateMyPasswordErrorResponse with StatusCode.
+type UpdateMyPasswordErrorResponseStatusCode struct {
+	StatusCode int
+	Response   UpdateMyPasswordErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *UpdateMyPasswordErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *UpdateMyPasswordErrorResponseStatusCode) GetResponse() UpdateMyPasswordErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *UpdateMyPasswordErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *UpdateMyPasswordErrorResponseStatusCode) SetResponse(val UpdateMyPasswordErrorResponse) {
+	s.Response = val
+}
+
+func (*UpdateMyPasswordErrorResponseStatusCode) updateMyPasswordRes() {}
+
+type UpdateMyPasswordForbidden ErrorDetails
+
+func (*UpdateMyPasswordForbidden) updateMyPasswordRes() {}
+
+type UpdateMyPasswordInternalServerError ErrorDetails
+
+func (*UpdateMyPasswordInternalServerError) updateMyPasswordRes() {}
+
+// UpdateMyPasswordNoContent is response for UpdateMyPassword operation.
+type UpdateMyPasswordNoContent struct{}
+
+func (*UpdateMyPasswordNoContent) updateMyPasswordRes() {}
+
+// The request body for changing the signed-in user's own password.
+// Ref: #
+type UpdateMyPasswordRequest struct {
+	// The password the user has now. It proves the person at the keyboard knows it.
+	CurrentPassword string `json:"current_password"`
+	// The password to set. It must meet the project's password policy, which also refuses a recently used
+	// one.
+	NewPassword string `json:"new_password"`
+}
+
+// GetCurrentPassword returns the value of CurrentPassword.
+func (s *UpdateMyPasswordRequest) GetCurrentPassword() string {
+	return s.CurrentPassword
+}
+
+// GetNewPassword returns the value of NewPassword.
+func (s *UpdateMyPasswordRequest) GetNewPassword() string {
+	return s.NewPassword
+}
+
+// SetCurrentPassword sets the value of CurrentPassword.
+func (s *UpdateMyPasswordRequest) SetCurrentPassword(val string) {
+	s.CurrentPassword = val
+}
+
+// SetNewPassword sets the value of NewPassword.
+func (s *UpdateMyPasswordRequest) SetNewPassword(val string) {
+	s.NewPassword = val
+}
+
+type UpdateMyPasswordUnauthorized ErrorDetails
+
+func (*UpdateMyPasswordUnauthorized) updateMyPasswordRes() {}
 
 type UpdateMyUserBadRequest ErrorDetails
 

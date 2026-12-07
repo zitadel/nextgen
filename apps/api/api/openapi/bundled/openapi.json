@@ -1968,7 +1968,7 @@
         }
       },
       "put": {
-        "operationId": "changeMyPassword",
+        "operationId": "updateMyPassword",
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
@@ -2003,7 +2003,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/change-my-password-request"
+                "$ref": "#/components/schemas/update-my-password-request"
               }
             }
           }
@@ -2068,7 +2068,7 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/changeMyPassword-error-response"
+            "$ref": "#/components/responses/updateMyPassword-error-response"
           }
         }
       }
@@ -15948,7 +15948,7 @@
           }
         ]
       },
-      "change-my-password-request": {
+      "update-my-password-request": {
         "type": "object",
         "description": "The request body for changing the signed-in user's own password.",
         "required": [
@@ -33027,7 +33027,7 @@
           }
         }
       },
-      "changeMyPassword-error-response": {
+      "updateMyPassword-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {

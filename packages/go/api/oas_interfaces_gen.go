@@ -93,10 +93,6 @@ type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
 
-type ChangeMyPasswordRes interface {
-	changeMyPasswordRes()
-}
-
 type CompleteProjectClaimRes interface {
 	completeProjectClaimRes()
 }
@@ -675,6 +671,10 @@ type TeamMembershipUpdatedRes interface {
 
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UpdateMyPasswordRes interface {
+	updateMyPasswordRes()
 }
 
 type UpdateMyUserRes interface {

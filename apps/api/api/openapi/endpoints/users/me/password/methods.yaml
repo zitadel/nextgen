@@ -51,7 +51,7 @@ get:
     default:
       $ref: getMyPasswordState-error-response.yaml
 put:
-  operationId: changeMyPassword
+  operationId: updateMyPassword
   x-zitadel-self: true
   x-zitadel-destructive: true
   x-zitadel-takes-secret: true
@@ -102,7 +102,7 @@ put:
     content:
       application/json:
         schema:
-          $ref: change-my-password-request.yaml
+          $ref: update-my-password-request.yaml
   responses:
     '204':
       description: The password was changed.
@@ -146,4 +146,4 @@ put:
           schema:
             $ref: ../../../../components/error-details.yaml
     default:
-      $ref: changeMyPassword-error-response.yaml
+      $ref: updateMyPassword-error-response.yaml

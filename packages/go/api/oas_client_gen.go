@@ -112,30 +112,6 @@ type Invoker interface {
 	//
 	// DELETE /invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
-	// ChangeMyPassword invokes changeMyPassword operation.
-	//
-	// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-	// answers `user.password_invalid` without changing anything.
-	//
-	// The new password goes through the same password policy as every other way of setting one, and
-	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-	// A refusal answers `user.password_policy_violation`.
-	//
-	// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-	// client grants, as `setUserPassword` does. The user's other sessions stay open.
-	//
-	// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-	// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-	// through an administrator or a reset. A wrong current password is not counted against any limit, as
-	// at sign-in, so the session cookie is the only thing that guards it.
-	//
-	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-	// `GET /sessions/me/csrf` returns.
-	//
-	// The policy is the one in the release that serves the caller's `Origin`.
-	//
-	// PUT /users/me/password
-	ChangeMyPassword(ctx context.Context, request *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (ChangeMyPasswordRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
 	//
 	// Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -2179,6 +2155,30 @@ type Invoker interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UpdateMyPassword invokes updateMyPassword operation.
+	//
+	// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+	// answers `user.password_invalid` without changing anything.
+	//
+	// The new password goes through the same password policy as every other way of setting one, and
+	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+	// A refusal answers `user.password_policy_violation`.
+	//
+	// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+	// client grants, as `setUserPassword` does. The user's other sessions stay open.
+	//
+	// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+	// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+	// through an administrator or a reset. A wrong current password is not counted against any limit, as
+	// at sign-in, so the session cookie is the only thing that guards it.
+	//
+	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+	// `GET /sessions/me/csrf` returns.
+	//
+	// The policy is the one in the release that serves the caller's `Origin`.
+	//
+	// PUT /users/me/password
+	UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -2969,181 +2969,6 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 	stage = "DecodeResponse"
 	result, err := decodeCancelInvitationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ChangeMyPassword invokes changeMyPassword operation.
-//
-// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-// answers `user.password_invalid` without changing anything.
-//
-// The new password goes through the same password policy as every other way of setting one, and
-// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-// A refusal answers `user.password_policy_violation`.
-//
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. The user's other sessions stay open.
-//
-// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-// through an administrator or a reset. A wrong current password is not counted against any limit, as
-// at sign-in, so the session cookie is the only thing that guards it.
-//
-// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-// `GET /sessions/me/csrf` returns.
-//
-// The policy is the one in the release that serves the caller's `Origin`.
-//
-// PUT /users/me/password
-func (c *Client) ChangeMyPassword(ctx context.Context, request *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (ChangeMyPasswordRes, error) {
-	res, err := c.sendChangeMyPassword(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendChangeMyPassword(ctx context.Context, request *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (res ChangeMyPasswordRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("changeMyPassword"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.URLTemplateKey.String("/users/me/password"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ChangeMyPasswordOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/password"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "PUT", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeChangeMyPasswordRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	stage = "EncodeHeaderParams"
-	h := uri.NewHeaderEncoder(r.Header)
-	{
-		cfg := uri.HeaderParameterEncodingConfig{
-			Name:    "Origin",
-			Explode: false,
-		}
-		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Origin.Get(); ok {
-				return e.EncodeValue(conv.URLToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode header")
-		}
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ChangeMyPasswordOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeChangeMyPasswordResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -22744,6 +22569,181 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeSubmitFlowStepResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMyPassword invokes updateMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password, and a wrong one
+// answers `user.password_invalid` without changing anything.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. The user's other sessions stay open.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, has
+// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
+// through an administrator or a reset. A wrong current password is not counted against any limit, as
+// at sign-in, so the session cookie is the only thing that guards it.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (c *Client) UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error) {
+	res, err := c.sendUpdateMyPassword(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (res UpdateMyPasswordRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMyPassword"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/users/me/password"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMyPasswordOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/password"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMyPasswordRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdateMyPasswordOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMyPasswordResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

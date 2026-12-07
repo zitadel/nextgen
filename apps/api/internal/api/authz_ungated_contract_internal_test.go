@@ -84,7 +84,7 @@ var selfServiceOperations = []string{
 	"UpdateMyUser",
 	"GetMyUserSchema",
 	"GetMyPasswordState",
-	"ChangeMyPassword",
+	"UpdateMyPassword",
 	"ListMyIdentityLinks",
 	"ListMyPasskeys",
 	"ListMyConsents",

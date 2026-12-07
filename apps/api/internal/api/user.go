@@ -459,9 +459,9 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 	return &api.SetUserPasswordNoContent{}, nil
 }
 
-// ChangeMyPassword changes the password of the cookie's session, which the
+// UpdateMyPassword changes the password of the cookie's session, which the
 // request proves with the one they have now.
-func (h *Handler) ChangeMyPassword(ctx context.Context, req *api.ChangeMyPasswordRequest, params api.ChangeMyPasswordParams) (api.ChangeMyPasswordRes, error) {
+func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
@@ -482,7 +482,7 @@ func (h *Handler) ChangeMyPassword(ctx context.Context, req *api.ChangeMyPasswor
 	if err != nil {
 		return nil, err
 	}
-	return &api.ChangeMyPasswordNoContent{}, nil
+	return &api.UpdateMyPasswordNoContent{}, nil
 }
 
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
@@ -672,7 +672,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
-		// A wrong current password on changeMyPassword: 400 rather than 401,
+		// A wrong current password on updateMyPassword: 400 rather than 401,
 		// which a client reads as an ended session.
 		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
