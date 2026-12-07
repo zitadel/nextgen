@@ -1157,7 +1157,9 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Start a fresh flow when the server says this one cannot continue (a
-   * parked identity whose connection no longer fits). Returns whether it did;
+   * parked identity whose connection no longer fits), or no longer knows it:
+   * the browser keeps one flow cookie, so a login page opened in another tab
+   * since replaced this page's flow. Returns whether it did;
    * a second refusal before any step rendered is reported as an ordinary
    * error instead. A provider identity linked to a user of another schema
    * also starts a fresh flow, but its notice does not ask the visitor to start
@@ -1167,7 +1169,9 @@ export class ZitadelLogin extends ZitadelSurface {
     const code = apiErrorCode(error);
     if (
       this.restarting ||
-      (code !== "flow.restart_required" && code !== "flow.sso_user_schema_mismatch")
+      (code !== "flow.restart_required" &&
+        code !== "flow.sso_user_schema_mismatch" &&
+        code !== "flow.not_found")
     ) {
       return false;
     }

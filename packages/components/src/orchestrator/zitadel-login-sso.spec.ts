@@ -595,6 +595,46 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
+  it("starts a fresh flow when a submit finds that another tab replaced this one", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    const seen: string[] = [];
+    const record = ({ request }: { request: Request }) => {
+      seen.push(apiCall(request));
+    };
+    server.events.on("request:start", record);
+    try {
+      server.use(
+        http.post(
+          "*/flows/:id/submit",
+          () =>
+            HttpResponse.json(
+              { code: "flow.not_found", message: "flow not found" },
+              { status: 404 },
+            ),
+          { once: true },
+        ),
+      );
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+          ? true
+          : null,
+      );
+    } finally {
+      server.events.removeListener("request:start", record);
+    }
+
+    expect(seen).toContain("POST /api/v1/flows");
+    expect(element.shadowRoot?.querySelector("zl-field")).not.toBeNull();
+  });
+
   // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };
 
