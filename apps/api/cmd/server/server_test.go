@@ -251,7 +251,7 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	assert.Equal(t, time.Minute, cfg.Server.IdleTimeout)
 	assert.Equal(t, time.Minute, idleTimeout(cfg.Server.IdleTimeout))
 	assert.Zero(t, cfg.Events.Request.FlushWait, "a request does not wait for its event")
-	assert.Zero(t, cfg.Instrumentation.IdleFlush, "no request waits for an export")
+	assert.Zero(t, cfg.Instrumentation.IdleFlush, "no request starts an export")
 
 	t.Setenv("NEXTGEN_SERVER_IDLE_TIMEOUT", "0")
 	t.Setenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT", "2s")
