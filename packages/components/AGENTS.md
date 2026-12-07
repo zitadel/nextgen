@@ -24,12 +24,11 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 
 ## Session
 
-- `src/session/` holds what `<zitadel-session>` and `<zitadel-logout>` share:
-  `controller.ts` reads and revokes the session as one immutable snapshot,
-  `broadcast.ts` carries sign-in and sign-out between tabs, `errors.ts`
-  classifies a failed request, and `navigable.ts` decides which URLs an element
-  may follow. Reach the page's one broadcast with `SessionBroadcast.shared()`;
-  in a unit test construct your own with a real channel and target.
+- `src/session/broadcast.ts` carries sign-in and sign-out between tabs: `SessionBroadcast`
+  posts on one `BroadcastChannel` and turns another tab's message into a
+  `zitadel-session-changed` event on the document. Reach the page's one broadcast
+  with `SessionBroadcast.shared()`; in a unit test construct your own with a real
+  channel and target.
 
 ## Source conventions
 

@@ -3,8 +3,7 @@ import { customElement } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
-import { SessionController } from "../session/controller.js";
-import { isNavigable, REFUSED_NAVIGATION_MESSAGE } from "../session/navigable.js";
+import { SessionController } from "./session-controller.js";
 import { ZitadelSurface } from "./surface.js";
 import { baseHostStyles, t } from "../styles/index.js";
 
@@ -111,10 +110,9 @@ export class ZitadelSession extends ZitadelSurface {
   /** Sign-out action label. */
   @property({ type: String, attribute: "logout-label" }) accessor logoutLabel = "Sign out";
 
-  private readonly session = new SessionController({
-    host: this,
-    resolve: () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
-  });
+  private readonly session = new SessionController(this, () =>
+    resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
+  );
 
   override willUpdate(): void {
     // No tenant branding payload on this surface (yet) — the theme resolves
@@ -139,8 +137,16 @@ export class ZitadelSession extends ZitadelSurface {
    * @param assign - Performs the navigation once the scheme is allowed.
    */
   private navigateTo(target: string, assign: (url: string) => void): void {
-    if (!isNavigable(target, document.baseURI)) {
-      this.session.refuseNavigation(REFUSED_NAVIGATION_MESSAGE);
+    let allowed = false;
+    try {
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.requestUpdate();
       return;
     }
     assign(target);
