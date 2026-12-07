@@ -928,8 +928,8 @@ sign-out control wherever they want one, copying how the generated profile page
 signs out. Do not leave that for the developer to do.
 
 To show who is signed in on the app's own pages, use the framework's session
-hook that the `AGENTS.md` section setup writes names (`useSession`,
-`zitadelSession`, `createSession` or `injectSession`). The hook takes no
+hook that the `AGENTS.md` section setup writes names (`useSession` or
+`injectSession`). The hook takes no
 arguments: it reads the project `configureZitadel()` set up in the page, so
 that section also says where the scaffold calls it. Next.js, TanStack Start,
 SvelteKit and Qwik Router scaffolds call it only on their widget pages, and
@@ -955,6 +955,9 @@ terminal `setup` cannot ask which framework to scaffold, so pass `--framework`;
 the error lists the choices in `details.frameworks`. `setup --dry-run` creates
 no app: where it would scaffold one, it previews the project, and
 `data.files_written` is empty, because those files depend on the generated app.
+In an existing Nuxt app, `setup` replaces `app/app.vue` (or the root `app.vue`) only while it is missing
+or still Nuxt's unchanged starter, which renders `<NuxtWelcome />` and nothing else, so the pages it writes
+render. Any other `app.vue` is left as it is.
 `setup` also writes the password policy, which its first deploy publishes
 (`.zitadel/policies/auth.factor.password.set.json`), with a minimum length of
 15, NIST's minimum for password-only sign-in and the wizard's default. Pass

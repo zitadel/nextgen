@@ -91,6 +91,26 @@ func (m *OtelMetrics) TextMapPropagator() propagation.TextMapPropagator {
 	return m.textMapPropagator
 }
 
+// ForceFlush exports what the providers hold, spans and metric points at
+// once, and returns when both exports are done or ctx ends. Log records are
+// left to their own exporter, which is off where the host collects stderr.
+func (m *OtelMetrics) ForceFlush(ctx context.Context) error {
+	var traceErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if m.tracerProvider != nil {
+			traceErr = m.tracerProvider.ForceFlush(ctx)
+		}
+	}()
+	var err error
+	if m.meterProvider != nil {
+		err = m.meterProvider.ForceFlush(ctx)
+	}
+	<-done
+	return errors.Join(traceErr, err)
+}
+
 func (m *OtelMetrics) Shutdown(ctx context.Context) error {
 	var err error
 

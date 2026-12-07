@@ -5,16 +5,16 @@ import type { ZitadelUserResult } from "./types.js";
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
- * It is the same read as {@link createSession}: a page that uses both makes one request. It has the
+ * It is the same read as {@link useSession}: a page that uses both makes one request. It has the
  * same status rules: `loading` means unknown, `error` means no answer, and neither means signed out.
  * It reads the project that `configureZitadel()` set up in this browser page.
  *
  * @example
  * ```tsx
- * import { createUser } from "@zitadel/sdk-solid";
+ * import { useUser } from "@zitadel/sdk-solid";
  *
  * export function Greeting() {
- *   const user = createUser();
+ *   const user = useUser();
  *   return (
  *     <Show when={user.status === "authenticated"}>
  *       <p>Hello, {user.user?.display ?? user.user?.identifier}</p>
@@ -25,8 +25,8 @@ import type { ZitadelUserResult } from "./types.js";
  *
  * @returns The user snapshot and {@link ZitadelUserResult | refresh}, in the form the framework
  *   reads.
- * @see {@link createSession}
+ * @see {@link useSession}
  */
-export function createUser(): ZitadelUserResult {
-  return bindResource("createUser", resourceStore("user"));
+export function useUser(): ZitadelUserResult {
+  return bindResource("useUser", resourceStore("user"));
 }

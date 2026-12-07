@@ -20,6 +20,12 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 
+## Console
+
+| YAML key                    | Environment                          | Default | Description |
+| --------------------------- | ------------------------------------ | ------- | ----------- |
+| `console.analytics.enabled` | `NEXTGEN_CONSOLE_ANALYTICS_ENABLED`  | `true`  | Lets the console send its page views to Zitadel's product analytics. Off, the console sends nothing and stores no ID. [What it sends](../../apps/docs/content/docs/reference/cli/telemetry.mdx#the-console). |
+
 ## Platform
 
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
@@ -129,7 +135,6 @@ default.
 | -------------- | ------------------------------------------------------------------ | ------------------------------------------------- |
 | **SQLite**     | Local development, CLI binary runtime, small single-node / homelab | `database.sqlite` / `NEXTGEN_DATABASE_SQLITE`     |
 | **PostgreSQL** | Production and Docker Compose                                      | `database.postgres` / `NEXTGEN_DATABASE_POSTGRES` |
-| **Spanner**    | Production on Google Cloud Spanner                                 | `database.spanner` / `NEXTGEN_DATABASE_SPANNER`   |
 
 When `database:` is omitted, the server uses **SQLite** at
 `<server.data_dir>/zitadel.db` (local / homelab default).
@@ -146,27 +151,18 @@ database:
   postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
 ```
 
-```yaml
-database:
-  spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
-```
-
 Or via environment:
 
 ```sh
 export NEXTGEN_DATABASE_SQLITE='./nextgen-data/zitadel.db'
 # or
 export NEXTGEN_DATABASE_POSTGRES='postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable'
-# or
-export NEXTGEN_DATABASE_SPANNER='projects/PROJECT/instances/INSTANCE/databases/DATABASE'
 ```
 
 SQLite is intended for local development and small single-node deployments
-(single-writer limits apply). Use PostgreSQL or Spanner for production.
+(single-writer limits apply). Use PostgreSQL for production.
 `IgnoreCase` string filters use SQLite's `LOWER()`, which only folds ASCII —
 non-ASCII case folding (for example `Ü`/`ü`) can diverge from Postgres.
-Spanner authentication uses Application Default Credentials (ADC); this guide
-does not cover IAM setup.
 
 Migrations run automatically when the server starts.
 
@@ -261,6 +257,34 @@ The hosted cloud calls it from a Vercel Cron Job
 - A binary built with a commit stamped in also names it and the repository,
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.
+
+## Telemetry on a paused host
+
+| YAML key                     | Environment                          | Default | Description                                                           |
+| ---------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | Bound of the export started by the request after the server went idle |
+
+- A host that pauses an instance once no request is in flight, such as a
+  Vercel function, pauses it in the middle of an export, and what that
+  export carried is lost. With `idle_flush` set, to `1m` for example, the
+  request that follows one that left the server idle starts an export of
+  the spans and metric points the server holds, in the background, so it
+  runs while that request holds the instance. No response waits for
+  telemetry.
+- `idle_flush` bounds that export. One that fails, or outlasts the
+  bound because the host paused it, logs `telemetry flush failed`, and
+  what it carried is lost. The spans of the request that left the server
+  idle wait for the next request, or for the flush on SIGTERM when the
+  host shuts the instance down. The OTLP exporters and the span batcher
+  bound each export on their own (`OTEL_EXPORTER_OTLP_TIMEOUT`, 10 s, and
+  `OTEL_BSP_EXPORT_TIMEOUT`, 30 s): raise them to `idle_flush` too, or a
+  shorter pause still drops the export.
+- What a handler still waits for after writing its response (the
+  request's audit write, `events.request.flush_wait`) still runs before
+  the response ends. A response with a declared `Content-Length` could
+  otherwise reach the client whole before that, so its last byte waits
+  until the handler has returned. Headers and the rest of the body stream
+  as usual.
 
 ## Logging
 
@@ -448,7 +472,7 @@ is `zitadel_auth_attempt_outcomes_total`.
 
 | Instrument | Type | Unit | Attributes | What it measures |
 | --- | --- | --- | --- | --- |
-| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`, `gcp.spanner`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
+| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
 | `db.client.connection.count` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite`; `db.client.connection.state`: `idle`, `used` | Connections of a database pool, by state. |
 | `db.client.connection.max` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite` | The most connections a database pool will open. |
 | `zitadel.auth.credential.validation.duration` | histogram | `s` | `result`: `valid`, `revoked`, `invalid`, `error` | Duration of validating a bearer credential: decrypting it, checking its claims and, for a revocable one, reading its token record. |
@@ -461,6 +485,13 @@ is `zitadel_auth_attempt_outcomes_total`.
 | `zitadel.audit.events.written` | counter | `{event}` | `type`: fixed in code | Audit events handed to storage successfully, by event type. An event written inside a transaction that later rolls back is still counted. |
 | `zitadel.mcp.tool.calls` | counter | `{call}` | `result`: `success`, `failed`, `invalid`, `outside`, `held`; `mcp.revision`: `can_ask`, `cannot_ask` | Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them. |
 | `zitadel.mcp.confirmations` | counter | `{call}` | `result`: `asked`, `accepted`, `declined`, `cannot_ask`, `unasked` | MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again. |
+| `zitadel.jobs.taken` | counter | `{job}` | `name`: fixed in code | Jobs leased for Perform by the Engine, by handler name. DeadOnTake expiries are not counted here. |
+| `zitadel.jobs.completed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform succeeded and Complete matched the lease token, by handler name. |
+| `zitadel.jobs.failed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform returned an error and Fail was applied, by handler name. |
+| `zitadel.jobs.dead` | counter | `{job}` | `name`: fixed in code | Queued jobs that Fail moved to dead (max_attempts reached), by handler name. |
+| `zitadel.jobs.expired` | counter | `{job}` | `name`: fixed in code | Queued jobs Take marked dead for past not_after without Perform (DeadOnTake), by handler name. |
+| `zitadel.jobs.perform.duration` | histogram | `s` | `name`: fixed in code | Duration of one handler Perform, by handler name. |
+| `zitadel.jobs.take.lag` | histogram | `s` | `name`: fixed in code | Wall time from the job's run_at until Take leased it for Perform, by handler name. |
 | `zitadel.cache.lookups` | counter | - | `cache`: fixed in code; `result`: `hit`, `miss` | Cache lookups, split into hits and misses. |
 | `zitadel.cache.evictions` | counter | - | `cache`: fixed in code | Entries dropped from a cache because it was full. |
 | `zitadel.cache.entries` | gauge | - | `cache`: fixed in code | Entries currently held in a cache. |

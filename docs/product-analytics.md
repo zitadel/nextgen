@@ -12,6 +12,8 @@ Vercel Web Analytics and Speed Insights continue to provide traffic and performa
 
 The CLI sends its events to Mixpanel, production runs to the production project, development runs to a development project and CI runs nowhere, and the lifecycle events of production runs also to Vercel Web Analytics ([the catalog](product-analytics-events.yaml) says which event goes where).
 
+The Console sends its page views to Mixpanel from every build, the one a self-hosted server embeds included, unless the server's operator turns that off with `console.analytics.enabled` ([Console ADR 0008](../apps/console/docs/adrs/0008-console-product-analytics.md)). A released build sends to the production project and the rest to the development project.
+
 This document defines shared patterns. [`product-analytics-events.yaml`](product-analytics-events.yaml) defines the header every event carries, and lists every event and property per interface: what each one sends today and what its tracking ticket plans.
 
 ## Event names

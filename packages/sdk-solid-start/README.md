@@ -91,9 +91,9 @@ export function requireUser() {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 middleware redirects before anything renders. Client-side navigation, such as
 following an `<A>` link to `/profile`, does not request the page from the
-server, so the middleware does not run. There the `ZitadelSession` card is the
-guard: when it finds no session it navigates to its `postSignOutUrl`, so a
-signed-out visitor still ends at `/login`.
+server, so the middleware does not run, and nothing else redirects: the
+`ZitadelSession` card shows no one signed in and stays on the page, and it goes
+to its `postSignOutUrl` only after its sign-out button is pressed.
 
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side
@@ -221,7 +221,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## Reading the session in components
 
-`createSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+`useSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
 The session hooks read the project only from `configureZitadel()`, and the widget routes above never call it, because they pass `projectId` and `proxyPath` as props. Call it once at the top of `src/entry-client.tsx`, which every page runs in the browser:
 
@@ -234,7 +234,7 @@ configureZitadel({
 });
 ```
 
-Load a component that calls `createSession()` or `createUser()` with `clientOnly`, as the widgets are loaded, because `@zitadel/sdk-solid-start/components` registers custom elements when it is imported:
+Load a component that calls `useSession()` or `useUser()` with `clientOnly`, as the widgets are loaded, because `@zitadel/sdk-solid-start/components` registers custom elements when it is imported:
 
 ```tsx
 import { clientOnly } from '@solidjs/start';
@@ -242,14 +242,14 @@ import { clientOnly } from '@solidjs/start';
 const AccountMenu = clientOnly(() => import('./AccountMenu'));
 ```
 
-`createSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```tsx
-import { createSession } from '@zitadel/sdk-solid-start/components';
+import { useSession } from '@zitadel/sdk-solid-start/components';
 import { Show } from 'solid-js';
 
 export default function AccountMenu() {
-  const session = createSession();
+  const session = useSession();
   return (
     <Show when={session.status !== 'loading'}>
       <Show when={session.status !== 'error'} fallback={<span role="alert">Session unavailable</span>}>
@@ -282,16 +282,16 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ## Reading the signed-in user in components
 
-`createUser` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name.
+`useUser` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name.
 
-`createUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `createSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```tsx
-import { createUser } from '@zitadel/sdk-solid-start/components';
+import { useUser } from '@zitadel/sdk-solid-start/components';
 import { Show } from 'solid-js';
 
 export function Greeting() {
-  const user = createUser();
+  const user = useUser();
   return (
     <Show when={user.status === 'authenticated'}>
       <p>Hello, {user.user?.display ?? user.user?.identifier}</p>

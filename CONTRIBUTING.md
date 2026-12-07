@@ -242,8 +242,7 @@ Without a login they use turbo's local cache
 
 `pnpm run ci` runs what `full-pr` runs, on what your branch changed since
 `main`; rerun one task with `turbo run <task> --filter=<package>`. The
-Postgres lane needs Docker, and the Spanner suite
-(`turbo run test:spanner --filter=@zitadel/server`) runs only weekly in CI.
+Postgres lane needs Docker.
 
 ### What CI runs
 
@@ -293,11 +292,17 @@ Each run's summary page shows the turbo run's totals, critical path and
 slowest tasks ([`turbo-run-summary.mjs`](scripts/turbo-run-summary.mjs));
 the raw `--summarize` JSON is the run's `turbo-run-summary` artifact.
 
-The Spanner suite (`turbo run test:spanner --filter=@zitadel/server`) is not
-part of `full-pr`. It runs in the separate `spanner` workflow against Spanner
-Omni, weekly on `main` and on demand, and is not a required check. To run it
-against a branch, use `gh workflow run spanner.yml --ref <branch>`, or run
-the task locally, where it still starts the Spanner emulator.
+A run that is not a fork's then uploads each tested package's coverage to
+Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
+the flags combine). Only the `test` scripts collect coverage (`vitest run
+--coverage`, the server's `-coverprofile`): the dev lanes that share a
+package's directory with `test` do not. A local `turbo run test` collects it
+too, so each package prints a coverage summary and writes its report under
+`test-output/`. The sunburst shows the coverage of
+`main` by directory; the innermost ring is the repository, and each ring out
+is one level deeper:
+
+[![Codecov sunburst of the coverage of main by directory](https://codecov.io/gh/zitadel/nextgen/graphs/sunburst.svg?token=PzTbkDryfs)](https://codecov.io/gh/zitadel/nextgen)
 
 The released artifacts (the server on macOS and Linux, the container, an
 upgrade from an older release) run in the separate `artifacts` workflow,
@@ -334,9 +339,9 @@ turbo run test:sqlite --filter=@zitadel/server
 # or, with every untagged test too: go -C apps/api test -v -tags sqlite_integration -timeout=5m ./...
 ```
 
-Postgres and Spanner integration tests use
-[testcontainers](https://golang.testcontainers.org/) to start their databases
-(a Postgres container and the Cloud Spanner **emulator** image), so a running
+Postgres integration tests use
+[testcontainers](https://golang.testcontainers.org/) to start a Postgres
+container, so a running
 Docker daemon is required — see
 [Using the devcontainer](#using-the-devcontainer) for the
 Docker-outside-of-Docker setup. Local zero-config runs use SQLite and need no
@@ -346,79 +351,13 @@ Docker.
 # Postgres (testcontainer, or ZITADEL_TEST_POSTGRES_URL)
 turbo run test:postgres --filter=@zitadel/server
 # or, with every untagged test too: go -C apps/api test -v -tags postgres_integration -timeout=10m ./...
-
-# Spanner (prefer the turbo task — see emulator-testcontainer note below)
-turbo run test:spanner --filter=@zitadel/server
 ```
 
-To run the Postgres or Spanner suites against a database you manage instead of
-testcontainers, set `ZITADEL_TEST_POSTGRES_URL` (Postgres DSN) or
-`ZITADEL_TEST_SPANNER_URL` (Spanner DSN); those suites honor the env vars and
-connect instead of starting a container, so `go -C apps/api test -tags … ./...` needs no
+To run the Postgres suites against a database you manage instead of
+testcontainers, set `ZITADEL_TEST_POSTGRES_URL` (Postgres DSN); the suites
+honor it and connect instead of starting a container, so `go -C apps/api test -tags … ./...` needs no
 Docker. Point them at a throwaway database — the suites run migrations that
 create the `zitadel_nextgen` schema.
-
-Spanner aborts read-write transactions under contention in production, and a
-test suite produces too little contention to catch a missing retry on its own.
-So under the `spanner_integration` tag the Spanner dialect aborts a seeded share
-of read-write transactions on purpose, whatever engine the suite runs against:
-about one attempt in five, and never one transaction twice, however many
-statements it runs. The suite also runs at full parallelism, and
-`TestTransactionContention` asserts that concurrent writers to one row all
-commit. Each test package logs its seed (`spanner abort injection on … seed=…`).
-Set `ZITADEL_TEST_SPANNER_ABORT_SEED` to replay a failure, most reliably with
-`-run` on the one test, or `ZITADEL_TEST_SPANNER_ABORTS=false` to turn the
-injection off.
-
-If you see a raw `ABORTED` (an injected one reads
-`spannerabort: injected ABORTED …`), do not serialize the tests and do not turn
-the injection off: both hide the bug. Something on that code path stripped the
-gRPC status off the error, so Spanner's `ReadWriteTransaction` stopped
-recognising it as retryable, or a callback could not run twice. See the
-error-wrapping rules in [apps/api/internal/storage/AGENTS.md](apps/api/internal/storage/AGENTS.md)
-and #788.
-
-A stalled transaction is a different failure and has a different fix. Read-write
-transactions run under a 30-second retry budget, in tests as in production. Tell
-the two apart by timing:
-
-- **Fails immediately** with a raw `ABORTED`: the status was stripped, see
-  above. Fix the wrapping.
-- **Stalls, then fails** with `unavailable` / HTTP 503 and a
-  `spanner transaction hit its deadline while retrying` warning naming the
-  elapsed time: it was starved. Do not raise the budget; shorten the
-  transaction, or reduce how many statements it holds open.
-
-Before that budget existed the second case surfaced as an opaque 500 with no log
-line, and had to be diagnosed from a test's wall-clock duration (#794).
-
-Locally, `turbo run test:spanner --filter=@zitadel/server` still starts the emulator. It serves one
-read-write transaction at a time process-wide and hands priority to the newest,
-so a local run can starve a transaction past the budget where CI passes. To run
-against Spanner Omni as CI does, start it with host networking (on macOS,
-Docker Desktop has that as an opt-in setting) and point the suite at it:
-
-```sh
-docker run -d --name omni --network host \
-  us-docker.pkg.dev/spanner-omni/images/spanner-omni:2026.r4-lts start-single-server
-ZITADEL_TEST_SPANNER_INSTANCE=projects/default/instances/default \
-  SPANNER_EMULATOR_HOST=localhost:15000 turbo run test:spanner --filter=@zitadel/server
-```
-
-The emulator container is pinned to `linux/amd64`. The arm64 build returns
-commit timestamps at a different resolution, which fails seven `created_at`
-assertions on Apple Silicon while passing in CI. Pinning costs a few seconds
-under Rosetta and is a no-op on amd64, so the suite behaves the same
-everywhere. Do not unpin it to make local runs faster.
-
-To run against a Spanner you manage instead of the emulator testcontainer, set
-`ZITADEL_TEST_SPANNER_URL` to its DSN.
-
-`ZITADEL_TEST_SPANNER_INSTANCE` (an instance path,
-`projects/<project>/instances/<instance>`) provisions a uniquely named database
-per test package and drops it afterwards. CI sets it to the Spanner Omni
-instance the `spanner` workflow starts; against a real Cloud Spanner instance it
-authenticates through Application Default Credentials.
 
 ### Demo end-to-end suites
 

@@ -10,8 +10,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-const dialectSpanner = "spanner"
-
 // ensureDependencies creates project, optional team, and json_schema rows required by users FKs.
 func ensureDependencies(ctx context.Context, stmts service.AllStatements, h Header) error {
 	if err := ensureProject(ctx, stmts, h.ProjectID); err != nil {
@@ -92,8 +90,5 @@ func ensureJSONSchema(ctx context.Context, stmts service.AllStatements, projectI
 }
 
 func checkDialectSupported(dialect string) error {
-	if dialect == dialectSpanner {
-		return fmt.Errorf("user bootstrap is not supported for dialect %q yet", dialect)
-	}
 	return nil
 }

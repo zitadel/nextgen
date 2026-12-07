@@ -29,7 +29,9 @@
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "outputs": ["dist/oidc-mock"]
     },
+    // No coverage report here: `outputs` is the shared shape's Vitest file.
     "test": {
+      "outputs": [],
       "dependsOn": [],
       "command": ["go", "test", "-timeout", "2m", "./..."],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"time"
 
 	slogctx "github.com/veqryn/slog-context"
 	slogotel "github.com/veqryn/slog-context/otel"
@@ -22,6 +23,13 @@ type Config struct {
 	Log            LogConfig    `mapstructure:"log"`
 	Trace          TraceConfig  `mapstructure:"trace"`
 	Metric         MetricConfig `mapstructure:"metric"`
+	// IdleFlush, for a host that pauses an idle instance (where an export
+	// it pauses in is lost), turns on the export of the spans and metric
+	// points the server holds at the start of the request that follows one
+	// that left the server idle, so the export runs while a request holds
+	// the instance. It bounds that export; no response waits for it. Zero,
+	// the default, leaves exports to the exporters' own cadence.
+	IdleFlush time.Duration `mapstructure:"idle_flush"`
 }
 
 type LogConfig struct {

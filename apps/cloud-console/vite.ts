@@ -28,6 +28,12 @@ export default function cloudConsole(): Plugin {
           // be inputs of the console's build.
           "import.meta.env.CONSOLE_VERSION": JSON.stringify(env.VERCEL_GIT_COMMIT_SHA ?? ""),
           "import.meta.env.CLOUD_STAGE": JSON.stringify(env.VERCEL_ENV ?? ""),
+          // Datadog RUM (src/datadog-rum.ts): off unless the application is set.
+          "import.meta.env.CONSOLE_DATADOG_RUM_APPLICATION_ID": JSON.stringify(
+            env.CONSOLE_DATADOG_RUM_APPLICATION_ID ?? "",
+          ),
+          // The site the Vercel integration names for the whole project.
+          "import.meta.env.CONSOLE_DATADOG_SITE": JSON.stringify(env.DD_SITE || "datadoghq.eu"),
         },
         server:
           command === "serve" && !isPreview

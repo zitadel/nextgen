@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
@@ -30,6 +31,7 @@ type Config struct {
 	Schema          SchemaConfig           `mapstructure:"schema"`
 	Keys            KeysConfig             `mapstructure:"keys"`
 	Session         service.SessionConfig  `mapstructure:"session"`
+	Jobs            jobs.Config            `mapstructure:"jobs"`
 	Instrumentation instrumentation.Config `mapstructure:"instrumentation"`
 	Platform        PlatformConfig         `mapstructure:"platform"`
 	Events          EventsConfig           `mapstructure:"events"`
@@ -47,6 +49,22 @@ type Config struct {
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
+	// Console configures the console the server embeds.
+	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// ConsoleConfig configures the embedded console.
+type ConsoleConfig struct {
+	Analytics ConsoleAnalyticsConfig `mapstructure:"analytics"`
+}
+
+// ConsoleAnalyticsConfig is the operator's switch for the console's product
+// analytics (Console ADR 0008).
+type ConsoleAnalyticsConfig struct {
+	// Enabled lets the console send its page views to Zitadel's product
+	// analytics. On by default; off, the console stores no identifier and
+	// sends nothing.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OriginsConfig is the instance-level origins policy. SharedHosts maps a shared
@@ -272,6 +290,7 @@ func (c Config) Validate() error {
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
 		c.Events.Policy.Validate,
+		c.Jobs.Validate,
 		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
@@ -279,11 +298,6 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
-}
-
-type SessionConfig struct {
-	DefaultTTL time.Duration `mapstructure:"default_ttl"`
-	MaxTTL     time.Duration `mapstructure:"max_ttl"`
 }
 
 type ServerConfig struct {
