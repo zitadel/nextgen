@@ -221,7 +221,7 @@
         {
           "type": "header",
           "key": "authorization",
-          "value": "Bearer z(?:sk|ct)_eu1_.+"
+          "value": "Bearer zct_eu1_.+"
         }
       ],
       "destination": {
@@ -234,11 +234,24 @@
         {
           "type": "header",
           "key": "authorization",
-          "value": "Bearer z(?:sk|ct)_us1_.+"
+          "value": "Bearer zct_us1_.+"
         }
       ],
       "destination": {
         "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/((?!v1/platform(?:/|$)).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
+          "value": "Bearer zsk_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {

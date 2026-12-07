@@ -11,6 +11,12 @@ func TestSplitCellSecret(t *testing.T) {
 		in, cell, project, jwe string
 		ok                     bool
 	}{
+		// A secret names its project, not its cell.
+		{"zsk_proj_01M97AR369CZ7DE2926434HH4H.eyJhbGc.a_b.c.d.e", "", "proj_01M97AR369CZ7DE2926434HH4H", "eyJhbGc.a_b.c.d.e", true},
+		{"zsk_proj_1.", "", "", "zsk_proj_1.", false},
+		{"zsk_proj_1", "", "", "zsk_proj_1", false},
+		{"zsk_proj_a/b.x", "", "", "zsk_proj_a/b.x", false},
+		// Older POC secrets named their cell.
 		{"zsk_eu1_proj_01M97AR369CZ7DE2926434HH4H.eyJhbGc.a_b.c.d.e", "eu1", "proj_01M97AR369CZ7DE2926434HH4H", "eyJhbGc.a_b.c.d.e", true},
 		// The first POC secrets carried no project.
 		{"zsk_eu1_eyJhbGc.a_b.c.d.e", "eu1", "", "eyJhbGc.a_b.c.d.e", true},

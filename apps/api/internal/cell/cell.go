@@ -21,9 +21,10 @@
 //     hops are signed with a key derived from it for that cell and carry the
 //     cell as audience. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own
 //     derived key) when set, else derives it from the secret too.
-//   - A project secret a cell issues starts with zsk_<cell>_ (see
-//     domain.CellSecretPrefix): the edge routes it to its cell by prefix, and
-//     a server it reaches anyway relays it there once.
+//   - A project secret a cell issues starts with zsk_<project>. (see
+//     domain.CellSecretPrefix): it enters at the entry cell, which finds
+//     the project's cell in its copy of the placements and relays it there
+//     once.
 //   - NEXTGEN_CELL_BYPASS is the Vercel deployment-protection bypass a hop
 //     needs on a protected preview (default VERCEL_AUTOMATION_BYPASS_SECRET).
 //   - NEXTGEN_CELL_BASE is the origin cells are reached at (default
@@ -175,17 +176,15 @@ func (c Config) SignHop(projectID, cellID string, person Person) (string, error)
 }
 
 // MintSecret is how a project secret is handed out: on a cell, with the
-// cell's code and the project in front (domain.CellSecretPrefix), so the edge
-// can route it and a cell that no longer holds the project can still name it;
-// anywhere else, as it is.
+// project in front (domain.CellSecretPrefix, zsk_<project>.<jwe>), so any
+// server finds the project's cell in its copy of the placements and a cell
+// that no longer holds the project can still name it; anywhere else, as it
+// is.
 func (c Config) MintSecret(projectID, jwe string) string {
-	if !c.IsCell() || jwe == "" {
+	if !c.IsCell() || jwe == "" || !domain.ValidCellSecretProject(projectID) {
 		return jwe
 	}
-	if !domain.ValidCellSecretProject(projectID) {
-		return domain.CellSecretPrefix + c.Self + "_" + jwe
-	}
-	return domain.CellSecretPrefix + c.Self + "_" + projectID + "." + jwe
+	return domain.CellSecretPrefix + projectID + "." + jwe
 }
 
 // hopKey is the key hops for cellID are signed with: NEXTGEN_CELL_HOP_KEY on

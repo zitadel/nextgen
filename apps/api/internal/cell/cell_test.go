@@ -42,28 +42,36 @@ func TestHopIsBoundToItsCell(t *testing.T) {
 }
 
 func TestMintSecretPrefixesOnlyOnACell(t *testing.T) {
-	assert.Equal(t, "zsk_eu1_proj_1.a.b.c.d.e", Config{Self: "eu1"}.MintSecret("proj_1", "a.b.c.d.e"))
+	assert.Equal(t, "zsk_proj_1.a.b.c.d.e", Config{Self: "eu1"}.MintSecret("proj_1", "a.b.c.d.e"))
 	assert.Equal(t, "a.b.c.d.e", Config{Cells: []string{"eu1"}}.MintSecret("proj_1", "a.b.c.d.e"))
-	assert.Equal(t, "zsk_eu1_a.b.c.d.e", Config{Self: "eu1"}.MintSecret("not a project", "a.b.c.d.e"))
+	assert.Equal(t, "a.b.c.d.e", Config{Self: "eu1"}.MintSecret("not a project", "a.b.c.d.e"))
 	s, ok := domain.SplitCellSecret(Config{Self: "us1"}.MintSecret("proj_1", "a.b.c.d.e"))
 	assert.True(t, ok)
-	assert.Equal(t, domain.CellSecret{Cell: "us1", Project: "proj_1", JWE: "a.b.c.d.e"}, s)
+	assert.Equal(t, domain.CellSecret{Project: "proj_1", JWE: "a.b.c.d.e"}, s)
 }
 
-func TestSecretCell(t *testing.T) {
+func TestSecretOf(t *testing.T) {
 	r := httptest.NewRequest("GET", "/api/v1/users", nil)
-	_, ok := secretCell(r)
+	_, _, ok := secretOf(r)
 	assert.False(t, ok)
+	// A secret names its project; its cell is the placements'.
+	r.Header.Set("Authorization", "Bearer zsk_proj_1.a.b.c.d.e")
+	cell, project, ok := secretOf(r)
+	assert.True(t, ok)
+	assert.Equal(t, "", cell)
+	assert.Equal(t, "proj_1", project)
+	// Older secrets named their cell.
 	r.Header.Set("Authorization", "Bearer zsk_us1_a.b.c.d.e")
-	cell, ok := secretCell(r)
+	cell, _, ok = secretOf(r)
 	assert.True(t, ok)
 	assert.Equal(t, "us1", cell)
 	r.Header.Set("Authorization", "Bearer zsk_eu1_proj_1.a.b.c.d.e")
-	cell, ok = secretCell(r)
+	cell, project, ok = secretOf(r)
 	assert.True(t, ok)
 	assert.Equal(t, "eu1", cell)
+	assert.Equal(t, "proj_1", project)
 	r.Header.Set("Authorization", "Bearer a.b.c.d.e")
-	_, ok = secretCell(r)
+	_, _, ok = secretOf(r)
 	assert.False(t, ok)
 }
 

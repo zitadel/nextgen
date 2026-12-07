@@ -122,3 +122,40 @@ func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 		t.Fatalf("double slash: code %d", rec.Code)
 	}
 }
+
+// TestControlPlaneRelaysASecretByItsProject: a secret names its project, not
+// its cell; the control plane finds the cell in its directory and relays it
+// once, also when a cell whose copy lagged relayed it here.
+func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
+	var gotPath, gotAuth string
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotAuth = r.URL.Path, r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(cellSrv.Close)
+	dir := &Directory{}
+	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: time.Now().Add(time.Hour)})
+	cp := &controlPlane{cfg: Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
+		next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })}
+	for _, relayed := range []bool{false, true} {
+		gotPath = ""
+		req := httptest.NewRequest(http.MethodGet, "/cp/api/v1/users/usr_1", nil)
+		req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
+		if relayed {
+			req.Header.Set(RelayedHeader, "1")
+		}
+		rec := httptest.NewRecorder()
+		cp.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || gotPath != "/eu1/api/v1/users/usr_1" || gotAuth != "Bearer zsk_proj_eu.a.b.c.d.e" {
+			t.Fatalf("relayed=%v: code %d, cell saw %q with %q", relayed, rec.Code, gotPath, gotAuth)
+		}
+	}
+	// A platform call is the control plane's, whatever the secret.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil)
+	req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
+	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTeapot {
+		t.Fatalf("platform: code %d", rec.Code)
+	}
+}
