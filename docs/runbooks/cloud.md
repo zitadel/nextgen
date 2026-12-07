@@ -200,6 +200,50 @@ migrates through, because migrations hold a session advisory lock.
     DROP DATABASE "preview_…" WITH (FORCE);
     ```
 
+### Previews with cells (AWS Aurora)
+
+With cells, a preview uses three Aurora clusters of the `nextgen-preview`
+account ([infra/README.md](../../infra/README.md)) instead of PlanetScale
+`preview`: the control plane's global database (writer in
+`eu-central-1`, a read-only copy in `us-east-1`) and one cluster per cell
+(`eu1`, `us1`). There is no pooler, so the serving URLs name the direct
+endpoints and `CLOUD_DATABASE_POOLER=none` says so.
+
+Per pull request it works as before, once per cluster: each service's build
+(`server`, `cell-eu`, `cell-us`) creates `preview_<branch>_<hash>` on its
+own cluster when it is missing, stamps it, migrates and seeds it. The
+control plane's branch database reaches the cells' regions through the
+global database under the same name, and a cell reads it there: the launcher
+swaps the branch's name into `NEXTGEN_CELL_PLATFORM_DSN` and
+`NEXTGEN_CELL_PLATFORM_PRIMARY_DSN`. The `cell_reader` role holds
+`pg_read_all_data`, which covers every database of the cluster, so a new
+branch database needs no grant.
+
+| Preview variable | Names (database `postgres`) |
+| --- | --- |
+| `CLOUD_DATABASE_URL`, `CLOUD_MIGRATOR_DATABASE_URL` | control plane, global writer endpoint (serving role, migrator role with `CREATEDB`) |
+| `CLOUD_EU1_DATABASE_URL`, `CLOUD_EU1_MIGRATOR_DATABASE_URL` | `eu1` cluster writer |
+| `CLOUD_US1_DATABASE_URL`, `CLOUD_US1_MIGRATOR_DATABASE_URL` | `us1` cluster writer |
+| `CLOUD_EU1_PLATFORM_DSN`, `CLOUD_US1_PLATFORM_DSN` | the control plane's reader endpoint in the cell's region, as `cell_reader` |
+| `NEXTGEN_CELL_PLATFORM_PRIMARY_DSN` | control plane, global writer endpoint, as `cell_reader` |
+| `CLOUD_DATABASE_POOLER` | `none` |
+| `NEXTGEN_CELLS`, `NEXTGEN_CELL_HOP_SECRET` | `eu1,us1`; the hop secret |
+
+- **Heartbeat:** pg_cron beats only in `cron.database_name`, so a branch
+  database gets the control plane's own beat (`source = 'app'`), which
+  stops while Vercel freezes the control plane. A cell then reads the lag as
+  unknown, and unknown lag never fails closed.
+- **Cleanup:** `preview-cleanup.yml` runs once per cluster, with the
+  secrets `CLOUD_PREVIEW_MIGRATOR_DATABASE_URL` (control plane),
+  `CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL` and
+  `CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL`, each the cluster's writer as
+  the role that created the databases. A secret that is not set skips its
+  cluster. The global database drops the copy with the writer's database.
+- **Why not a cluster or clone per pull request:** an Aurora clone or
+  cluster takes minutes to create and bills an instance per pull request;
+  a database per branch on shared clusters costs nothing extra, starts in
+  seconds and is what the launcher already does.
+
 ## One-time setup
 
 ### 1. PlanetScale
