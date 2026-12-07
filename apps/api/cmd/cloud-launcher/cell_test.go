@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 )
@@ -36,8 +39,35 @@ func TestAStampedCellNeedsItsNamedDatabases(t *testing.T) {
 	t.Cleanup(func() { buildCell = prev })
 	t.Setenv("NEXTGEN_CELL_ID", "")
 	t.Setenv("CLOUD_EU1_DATABASE_URL", "")
-	if err := applyCell(); err == nil {
-		t.Fatal("a stamped cell started without its database")
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
+	if err := applyCell(); err == nil || errors.Is(err, errCellNotProvisioned) {
+		t.Fatalf("a stamped cell the deployment names started without its database: %v", err)
+	}
+}
+
+// TestACellTheDeploymentDoesNotSetUpAnswers503: a cell in vercel.json whose
+// databases do not exist yet, and which the control plane places nothing
+// in, must not fail every deployment of the project.
+func TestACellTheDeploymentDoesNotSetUpAnswers503(t *testing.T) {
+	prev := buildCell
+	buildCell = "ap1"
+	t.Cleanup(func() { buildCell = prev })
+	t.Setenv("NEXTGEN_CELL_ID", "")
+	t.Setenv("CLOUD_AP1_DATABASE_URL", "")
+	t.Setenv("CLOUD_AP1_MIGRATOR_DATABASE_URL", "")
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
+	if err := applyCell(); !errors.Is(err, errCellNotProvisioned) {
+		t.Fatalf("err = %v", err)
+	}
+	w := httptest.NewRecorder()
+	notProvisionedHandler(`{"code":"cell.not_provisioned"}`).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/flows", nil))
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status %d, cache %q", w.Code, w.Header().Get("Cache-Control"))
+	}
+
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1,ap1")
+	if err := applyCell(); err == nil || errors.Is(err, errCellNotProvisioned) {
+		t.Fatalf("a named cell without its database: %v", err)
 	}
 }
 

@@ -123,7 +123,18 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
-	if err := applyCell(); err != nil {
+	if err := applyCell(); errors.Is(err, errCellNotProvisioned) {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",
+			cellID(), strings.ToUpper(cellID()))
+		if len(os.Args) > 1 && slices.Contains([]string{"migrate", "seed", "drop-preview"}, os.Args[1]) {
+			return
+		}
+		if err := serveNotProvisioned(cellID()); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
+		return
+	} else if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
 	}

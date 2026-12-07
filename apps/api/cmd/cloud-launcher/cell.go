@@ -1,8 +1,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -36,6 +39,9 @@ func applyCell() error {
 		return nil
 	}
 	upper := strings.ToUpper(id)
+	if notProvisioned(id) {
+		return errCellNotProvisioned
+	}
 	for target, source := range map[string]string{
 		databaseURLVar:         "CLOUD_" + upper + "_DATABASE_URL",
 		migratorDatabaseURLVar: "CLOUD_" + upper + "_MIGRATOR_DATABASE_URL",
@@ -78,4 +84,49 @@ func setCellDirectory(dsn string) error {
 		return nil
 	}
 	return os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", dsn)
+}
+
+// errCellNotProvisioned: this build is a cell the deployment has not set up
+// yet. All services of a Vercel project build on every push, so a cell added
+// to vercel.json before its databases exist would fail every deployment.
+var errCellNotProvisioned = errors.New("cell not provisioned")
+
+// notProvisioned reports whether a stamped cell has neither database
+// configured and the deployment's cell list (NEXTGEN_CELLS, which the
+// control plane places projects by) does not name it: nothing can be in it,
+// so its build skips migrate and seed and it answers 503. A cell the list
+// names still fails without its databases, as before.
+func notProvisioned(id string) bool {
+	if strings.TrimSpace(buildCell) == "" {
+		return false
+	}
+	upper := strings.ToUpper(id)
+	if os.Getenv("CLOUD_"+upper+"_DATABASE_URL") != "" || os.Getenv("CLOUD_"+upper+"_MIGRATOR_DATABASE_URL") != "" {
+		return false
+	}
+	var cells []string
+	for _, c := range strings.Split(os.Getenv("NEXTGEN_CELLS"), ",") {
+		cells = append(cells, strings.TrimSpace(c))
+	}
+	return !slices.Contains(cells, id)
+}
+
+// serveNotProvisioned answers every request of a cell that is not set up
+// with 503 and the API's error envelope.
+func serveNotProvisioned(id string) error {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = defaultPort
+	}
+	body := fmt.Sprintf(`{"code":"cell.not_provisioned","message":"cell %s is not set up in this deployment"}`, id)
+	return http.ListenAndServe(":"+port, notProvisionedHandler(body))
+}
+
+func notProvisionedHandler(body string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(body))
+	})
 }
