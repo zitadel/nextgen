@@ -3178,7 +3178,8 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+// (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
+// (`unlinkMyIdentity`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -25199,13 +25200,16 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 //
 // The last way to sign in cannot be removed: when the account is the only one the user has, with no
 // password the project lets them use, no passkey and no other linked account, the request answers
-// `409` `user.last_sign_in_method` and changes nothing. A link that does not exist, or belongs to
-// another user, answers `404` `user.identity_link_not_found`.
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. The
+// user's schema is read just before the removal, not under its lock. A link that does not exist, or
+// belongs to another user, answers `404` `user.identity_link_not_found`.
 //
 // Removing it ends the user's personal access tokens, as setting a password does, and emits
 // `idp.identity_link.deleted`. Their other sessions stay open.
 //
-// With `project_id`, the link is removed only when the session belongs to that project.
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
 // DELETE /users/me/identity_links/{link_id}
 func (s *Server) handleUnlinkMyIdentityRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

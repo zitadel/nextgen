@@ -21,7 +21,8 @@ post:
     `expires_at` is required and at most 90 days away; a token cannot be
     extended. It also stops working when it is revoked with
     `revokeMyPersonalAccessToken`, when its owner's password is set
-    (`setUserPassword`), while its owner is not active, and when its owner is
+    (`setUserPassword` or `changeMyPassword`), when its owner unlinks a
+    provider account (`unlinkMyIdentity`), while its owner is not active, and when its owner is
     deleted.
 
     Authenticate with a console session cookie, or an access token issued for

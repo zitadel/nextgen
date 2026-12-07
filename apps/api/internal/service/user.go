@@ -1247,13 +1247,13 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to read the user's schema")
 	}
-	return s.ApplyActions(ctx, &UnlinkIdentityUserAction{
-		ProjectID:      input.Self.ProjectID(),
-		UserID:         input.Self.UserID(),
-		LinkID:         input.LinkID,
-		passwordSignIn: domain.SchemaAuthMethodEnabled(schema.Schema, "password"),
-		passkeySignIn:  domain.SchemaAuthMethodEnabled(schema.Schema, "passkey"),
-	})
+	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
+		input.Self.ProjectID(),
+		input.Self.UserID(),
+		input.LinkID,
+		domain.SchemaAuthMethodEnabled(schema.Schema, "password"),
+		domain.SchemaAuthMethodEnabled(schema.Schema, "passkey"),
+	))
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1710,6 +1710,20 @@ type UnlinkIdentityUserAction struct {
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
+}
+
+// NewUnlinkIdentityUserAction returns the action that removes one of a user's
+// identity links. passwordSignIn and passkeySignIn say whether the user's
+// schema lets them sign in with a password and with a passkey: only a method
+// the schema enables counts as another way in.
+func NewUnlinkIdentityUserAction(projectID, userID, linkID string, passwordSignIn, passkeySignIn bool) *UnlinkIdentityUserAction {
+	return &UnlinkIdentityUserAction{
+		ProjectID:      projectID,
+		UserID:         userID,
+		LinkID:         linkID,
+		passwordSignIn: passwordSignIn,
+		passkeySignIn:  passkeySignIn,
+	}
 }
 
 // EndPersonalAccessTokensIn names the project whose people hold personal

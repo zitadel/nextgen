@@ -11,7 +11,10 @@ delete:
     The last way to sign in cannot be removed: when the account is the only
     one the user has, with no password the project lets them use, no passkey
     and no other linked account, the request answers `409`
-    `user.last_sign_in_method` and changes nothing. A link that does not
+    `user.last_sign_in_method` and changes nothing. A magic link or an email
+    code does not count as a way in here, so a user who relies on one keeps
+    a link, a password or a passkey as well. The user's schema is read just
+    before the removal, not under its lock. A link that does not
     exist, or belongs to another user, answers `404`
     `user.identity_link_not_found`.
 
@@ -20,7 +23,8 @@ delete:
     open.
 
     With `project_id`, the link is removed only when the session belongs to
-    that project.
+    that project. The request carries the `X-Zitadel-CSRF` header that
+    `GET /sessions/me/csrf` returns.
   tags:
     - Users
   parameters:

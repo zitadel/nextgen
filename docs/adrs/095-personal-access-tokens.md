@@ -113,6 +113,10 @@ policy later.
     outdated hash at sign-in (the password is the same).
   - It ends the PATs that have not expired; expired records stay for the
     purge. It records one `auth.token.revoked` for all of them (§6).
+  - Unlinking a provider account ends them the same way, in its own
+    transaction, with the reason `identity_unlinked`
+    (`DELETE /users/me/identity_links/{link_id}`). It does not carry the
+    second half below: a session that unlinks can create a PAT again.
   - **No credential from before the password set creates a PAT.** Ending the
     PATs alone is undone a moment later from the same session, so the rule
     has a second half: creating one is refused, with

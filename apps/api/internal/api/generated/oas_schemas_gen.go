@@ -11058,13 +11058,14 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// When setting a person's password, or unlinking a provider account, ended their personal access
+// tokens, one event stands for all of them and says so. When a refresh grant ended because someone
+// revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-	// `identity_unlinked`: the person unlinked a provider account, which ended their personal access
-	// tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
+	// `identity_unlinked`: the person unlinked a provider account (`unlinkMyIdentity`), which ended their
+	// personal access tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
 	// `admin_revoked`: an administrator disconnected every app of the person (`revokeUserConsents`).
 	// `client_revoked`: the client revoked its refresh token at the revocation endpoint (RFC 7009), which
 	// ended its grant. Absent for a token that ended otherwise.
@@ -11106,8 +11107,8 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 }
 
 // Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-// `identity_unlinked`: the person unlinked a provider account, which ended their personal access
-// tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
+// `identity_unlinked`: the person unlinked a provider account (`unlinkMyIdentity`), which ended their
+// personal access tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
 // `admin_revoked`: an administrator disconnected every app of the person (`revokeUserConsents`).
 // `client_revoked`: the client revoked its refresh token at the revocation endpoint (RFC 7009), which
 // ended its grant. Absent for a token that ended otherwise.

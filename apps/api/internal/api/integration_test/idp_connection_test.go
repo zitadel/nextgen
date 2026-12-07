@@ -651,6 +651,28 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{mine.ID}, remaining(t, client))
 	})
 
+	t.Run("a request without a session or the CSRF header is refused", func(t *testing.T) {
+		user := newUser(t, "unlink.refused@example.com")
+		mine := link(t, google.ID, user, "subject-refused-1")
+		client := signedIn(t, user)
+
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, harness.APIBaseURL(t)+"/users/me/identity_links/"+mine.ID, nil)
+		require.NoError(t, err)
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+		noCSRF, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		noCSRF.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, f.project.ID, user.ID)))
+		noCSRF.SetOmitCSRF(true)
+		refused := unlink(t, noCSRF, mine.ID)
+		require.IsType(t, &api.UnlinkMyIdentityForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), refused.(*api.UnlinkMyIdentityForbidden).Code)
+		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
+	})
+
 	t.Run("unlinking records the event", func(t *testing.T) {
 		// A claimed project: its events are listed.
 		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
