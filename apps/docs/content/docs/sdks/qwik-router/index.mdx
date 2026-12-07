@@ -100,6 +100,15 @@ Install `@zitadel/sdk-qwik-router`. It re-exports the Qwik widgets, so the app n
   <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in. A route matches with or without a trailing slash, since Qwik Router serves `/profile/` by default.</Step>
 </Steps>
 
+## Hooks
+
+The SDK exports two hooks for reading who is signed in from your own UI:
+
+- [`useSession`](/docs/sdks/qwik-router/hooks/use-session) reads whether a user is signed in, and who.
+- [`useUser`](/docs/sdks/qwik-router/hooks/use-user) reads only the signed-in user.
+
+Both share one request. See the [Qwik Router hooks reference](/docs/sdks/qwik-router/hooks) for usage, the result fields and the status values.
+
 ## Check that sign-in works
 
 1. Run `npm run dev`. Setup already wrote the URL, the secret and the project ID to `.env.local`.

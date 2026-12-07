@@ -36,6 +36,8 @@ Call it inside a client component (a file that starts with `"use client"`) and r
 
 ## Setup
 
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/next#wire-the-sdk-into-your-app).
+
 The hook takes no arguments. The project is the one that `configureZitadel()` set up. It reads the same-origin `{proxyPath}/api/v1/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover.
 
 ## Result

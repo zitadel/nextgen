@@ -7,7 +7,6 @@ description: Read who is signed in from Solid components.
 
 It keeps its answer for the page's life, as `createSession()` does, and it reads again whenever `createSession()` does.
 
-
 ## Import
 
 ```tsx
@@ -32,6 +31,9 @@ export function Greeting() {
 
 Read the result by property access, as in `user.status`, so that it stays reactive in JSX. Do not destructure it, because that reads the value once.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/solid#wire-the-sdk-into-your-app).
 
 ## Result
 

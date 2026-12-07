@@ -7,7 +7,6 @@ description: Read whether a user is signed in, and who, from React components.
 
 The first component that uses the hook asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs. Every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer lasts for the page's life, so a component that mounts later reuses it.
 
-
 ## Import
 
 ```tsx
@@ -31,6 +30,9 @@ export function AccountMenu() {
 
 Call it inside a component and read the fields from the result. Destructuring is safe, because every render reads the latest snapshot.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/react#wire-the-sdk-into-your-app).
 
 ## Result
 

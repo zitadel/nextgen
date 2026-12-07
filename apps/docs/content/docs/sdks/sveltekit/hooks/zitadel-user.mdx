@@ -31,6 +31,9 @@ import { zitadelUser } from "@zitadel/sdk-sveltekit/components";
 
 It returns a readable Svelte store of the result, so you read it as `$user`. `refresh` is also on the store itself, as `user.refresh()`.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
 
 ## Result
 

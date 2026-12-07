@@ -39,6 +39,8 @@ Read the result by property access, as in `session.status`, so that it stays rea
 
 ## Setup
 
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/solid-start#wire-the-sdks-into-your-app).
+
 The hook reads the project only from `configureZitadel()`. Call it once at the top of `src/entry-client.tsx`, which every page runs in the browser:
 
 ```tsx

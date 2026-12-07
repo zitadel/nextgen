@@ -31,7 +31,21 @@ The result is a Qwik store. Read its fields in the component's JSX or in a `trac
 
 ## Setup
 
-A resumed Qwik Router page runs no module-scope code in the browser. Call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }`, in the component that renders the header, as the example shows. The hook reads again once that call runs.
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/qwik-router#wire-the-sdks-into-your-app).
+
+A resumed Qwik Router page runs no module-scope code in the browser. Call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }`, in the component that renders the header. The hook reads again once that call runs.
+
+```tsx
+import { useVisibleTask$ } from "@qwik.dev/core";
+import { configureZitadel } from "@zitadel/sdk-qwik-router/client";
+
+useVisibleTask$(
+  () => {
+    configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+  },
+  { strategy: "document-ready" },
+);
+```
 
 ## Result
 

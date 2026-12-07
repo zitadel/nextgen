@@ -7,7 +7,6 @@ description: Read who is signed in from Vue components.
 
 It keeps its answer for the page's life, as `useSession()` does, and it reads again whenever `useSession()` does.
 
-
 ## Import
 
 ```ts
@@ -30,6 +29,9 @@ const { status, user } = useUser();
 
 `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/vue#wire-the-sdk-into-your-app).
 
 ## Result
 

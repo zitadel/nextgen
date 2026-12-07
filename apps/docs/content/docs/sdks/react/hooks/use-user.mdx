@@ -7,7 +7,6 @@ description: Read who is signed in from React components.
 
 It keeps its answer for the page's life, as `useSession()` does, and it reads again whenever `useSession()` does.
 
-
 ## Import
 
 ```tsx
@@ -27,6 +26,9 @@ export function Greeting() {
 
 Call it inside a component and read the fields from the result. Destructuring is safe, because every render reads the latest snapshot.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/react#wire-the-sdk-into-your-app).
 
 ## Result
 

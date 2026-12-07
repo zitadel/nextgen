@@ -7,7 +7,6 @@ description: Read who is signed in from Qwik components.
 
 It keeps its answer for the page's life, as `useSession()` does, and it reads again whenever `useSession()` does.
 
-
 ## Import
 
 ```tsx
@@ -28,6 +27,9 @@ export const Greeting = component$(() => {
 
 The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/qwik#wire-the-sdk-into-your-app).
 
 ## Result
 

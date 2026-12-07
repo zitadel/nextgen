@@ -7,7 +7,6 @@ description: Read whether a user is signed in, and who, from Svelte components.
 
 The first component that uses the hook asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs. Every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer lasts for the page's life, so a component that mounts later reuses it.
 
-
 ## Import
 
 ```ts
@@ -36,6 +35,9 @@ import { zitadelSession } from "@zitadel/sdk-svelte";
 
 It returns a readable Svelte store of the result, so you read it as `$session`. `refresh` is also on the store itself, as `session.refresh()`.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/svelte#wire-the-sdk-into-your-app).
 
 ## Result
 

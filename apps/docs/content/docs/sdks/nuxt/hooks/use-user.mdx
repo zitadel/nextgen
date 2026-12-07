@@ -31,6 +31,9 @@ const { status, user } = useUser();
 
 `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/nuxt#wire-the-sdk-into-your-app).
 
 ## Result
 
