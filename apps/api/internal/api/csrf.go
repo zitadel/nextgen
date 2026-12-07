@@ -76,9 +76,11 @@ func WithCSRFRequest(next http.Handler) http.Handler {
 // (nginx's default) a client sending its real Origin would otherwise be
 // refused. The fallback only runs without Sec-Fetch-Site, which every browser
 // sends, and a cross-site browser request cannot set X-Forwarded-Host without
-// a CORS preflight, so this widens nothing a forged request can reach.
+// a CORS preflight, so this widens nothing a forged request can reach. It
+// reads the claimed host even when the server cannot vouch for it: a caller
+// that chooses its own X-Forwarded-Host could as well choose its Origin.
 func effectiveHostRequest(r *http.Request) *http.Request {
-	origin, ok := requestOriginFromContext(r.Context())
+	origin, _, ok := claimedOriginFromContext(r.Context())
 	if !ok {
 		return r
 	}

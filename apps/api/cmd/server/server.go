@@ -368,6 +368,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// The same origins are the ones whose X-Forwarded-Host the server believes
+	// without a project's say: past a load balancer any caller sends one.
+	httputil.SetKnownOrigins(consoleHosts)
 	var claimService service.ClaimService = service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	if cell.Load().IsControlPlane() {
 		// A cell checks a claim's project secret, then asks the control
