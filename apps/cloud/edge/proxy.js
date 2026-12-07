@@ -37,7 +37,10 @@ export default function proxy(request) {
   // /__near/<path> -> /<nearest cell>/<path>: the cell answers for its own
   // projects and relays the rest once to their cell (internal/cell).
   if (url.pathname.startsWith("/__near/")) {
-    const target = new URL(`/${nearestCell()}/${url.pathname.slice("/__near/".length)}${url.search}`, url);
+    const target = new URL(
+      `/${nearestCell()}/${url.pathname.slice("/__near/".length)}${url.search}`,
+      url,
+    );
     return new Response(null, {
       headers: {
         "x-middleware-rewrite": target.toString(),

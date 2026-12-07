@@ -58,6 +58,12 @@ const shellHandlers = [
   http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
   // The apps the person allowed to act for them, on the profile: none.
   http.get("*/api/v1/users/me/consents", () => HttpResponse.json({ consents: [] })),
+  // Cell tickets (cell POC): no project in a spec lives in a cell, so the
+  // control plane has no ticket and every read goes the usual way. The cell
+  // ticket spec overrides it.
+  http.get("*/api/v1/platform/projects/:projectId/cell_ticket", () =>
+    HttpResponse.json({ code: "cell.no_ticket", message: "not in a cell" }, { status: 404 }),
+  ),
   // The personal access tokens an app created, beside it on the profile: none.
   http.get("*/api/v1/users/me/personal_access_tokens", () =>
     HttpResponse.json({ personal_access_tokens: [] }),
