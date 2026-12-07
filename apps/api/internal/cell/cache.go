@@ -125,9 +125,9 @@ func DefaultStore() Store {
 		}
 		m := hmac.New(sha256.New, key)
 		m.Write([]byte("cell-cache"))
-		pg := NewPGStore(cfg.Directory, m.Sum(nil))
-		pg.Warm()
-		store = pg
+		// Not opened before a request needs it: a function instance can be
+		// frozen between requests, and an open started then times out.
+		store = NewPGStore(cfg.Directory, m.Sum(nil))
 	})
 	return store
 }
@@ -137,6 +137,9 @@ func DefaultStore() Store {
 // a connect and a TLS handshake; the alternative, a miss, asks the control
 // plane across a region (about 225 ms from iad1).
 const cacheOpenWait = 150 * time.Millisecond
+
+// cacheOpenRetrySoon is when an open that ran out of time is tried again.
+const cacheOpenRetrySoon = 2 * time.Second
 
 // ready returns the pool when the store is open and not resting after
 // failures. Otherwise it starts opening in the background, at most once per
@@ -180,15 +183,6 @@ func (s *PGStore) startOpen() {
 	go s.open()
 }
 
-// Warm starts opening the store, so it is likely open by the first read.
-func (s *PGStore) Warm() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pool == nil && time.Now().After(s.retryAt) {
-		s.startOpen()
-	}
-}
-
 func (s *PGStore) open() {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), cacheOpenTimeout)
@@ -206,8 +200,14 @@ func (s *PGStore) open() {
 	s.opening = false
 	defer close(s.opened)
 	if err != nil {
-		s.retryAt = time.Now().Add(cacheRetry)
-		slog.Warn("cell cache: not available", slog.Any("err", err))
+		// An instance frozen between requests runs out its deadline
+		// without having tried for long: try again soon, not after a rest.
+		retry := cacheRetry
+		if errors.Is(err, context.DeadlineExceeded) {
+			retry = cacheOpenRetrySoon
+		}
+		s.retryAt = time.Now().Add(retry)
+		slog.Warn("cell cache: not available", slog.Any("err", err), slog.Duration("took", time.Since(start)))
 		return
 	}
 	slog.Info("cell cache: open", slog.Duration("took", time.Since(start)))

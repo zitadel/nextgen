@@ -70,12 +70,6 @@ func Wrap(next http.Handler) http.Handler {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
-		// Open the cell's own database while the first request is still on
-		// its way: the shared cache and the placement copy are read by it.
-		DefaultStore()
-		if p := DefaultPlacements(); p != nil {
-			go func() { _, _ = p.open(context.Background()) }()
-		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// A path under the cell's own prefix was sent to this cell by
 			// name; anything else entered here as the deployment's entry
