@@ -10,8 +10,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -20,9 +25,11 @@ const (
 	RequestedCellHeader = "X-Zitadel-Cell"
 	// ServedByHeader says which cell answered a forwarded request.
 	ServedByHeader = "X-Zitadel-Served-Cell"
-	bypassHeader   = "x-vercel-protection-bypass"
-	apiPrefix      = "/api/v1"
-	maxBody        = 4 << 20
+	// RegionHeader says which Vercel region ran the answering function.
+	RegionHeader = "X-Zitadel-Served-Region"
+	bypassHeader = "x-vercel-protection-bypass"
+	apiPrefix    = "/api/v1"
+	maxBody      = 4 << 20
 )
 
 // cpOnly are the first path segments a control plane always serves itself,
@@ -40,6 +47,7 @@ var client = &http.Client{Timeout: 25 * time.Second}
 // gets next as it is.
 func Wrap(next http.Handler) http.Handler {
 	cfg := Load()
+	region := os.Getenv("VERCEL_REGION")
 	switch {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
@@ -56,24 +64,33 @@ func Wrap(next http.Handler) http.Handler {
 				r = r2
 			}
 			w.Header().Set(ServedByHeader, cfg.Self)
+			w.Header().Set(RegionHeader, region)
+			trace.SpanFromContext(r.Context()).SetAttributes(
+				attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
 			next.ServeHTTP(w, r)
 		})
 	case cfg.IsControlPlane():
 		slog.Info("cell: serving as the control plane", slog.Any("cells", cfg.Cells), slog.String("base", cfg.Base),
 			slog.Bool("bypass", cfg.Bypass != ""), slog.Bool("hop_secret", len(cfg.Secret) > 0))
-		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory()}
+		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: region}
 	default:
 		return next
 	}
 }
 
 type controlPlane struct {
-	cfg  Config
-	next http.Handler
-	dir  *Directory
+	cfg    Config
+	next   http.Handler
+	dir    *Directory
+	region string
 }
 
+var propagator = propagation.TraceContext{}
+
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
+	trace.SpanFromContext(r.Context()).SetAttributes(
+		attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
 	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
 		c.create(w, r)
@@ -253,7 +270,8 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", err.Error())
 		return
 	}
-	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "Traceparent", "Tracestate", "X-Zitadel-Probe"} {
+	propagator.Inject(r.Context(), propagation.HeaderCarrier(out.Header))
+	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"} {
 		if v := r.Header.Values(h); len(v) > 0 {
 			out.Header[h] = v
 		}
@@ -280,6 +298,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		w.Header()[k] = v
 	}
 	w.Header().Set(ServedByHeader, cellID)
+	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
 }
@@ -297,6 +316,7 @@ func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, err
 	if err != nil {
 		return 0, nil, err
 	}
+	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	if cfg.Bypass != "" {
