@@ -273,7 +273,9 @@ describe("<zitadel-session>", () => {
         '<zitadel-session post-sign-out-url="/login"></zitadel-session>',
       );
 
-      expect(loc.current).toBe("/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile");
+      expect(loc.current).toBe(
+        `${window.location.origin}/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile`,
+      );
     });
 
     it("stays on the page without a post-sign-out URL", async () => {
@@ -295,7 +297,7 @@ describe("<zitadel-session>", () => {
       release();
       await flush(element);
 
-      expect(loc.current).toBe("/login?next=%2Fapp%2Fsettings");
+      expect(loc.current).toBe(`${window.location.origin}/login?next=%2Fapp%2Fsettings`);
     });
 
     it("stays on the page once the card was removed", async () => {

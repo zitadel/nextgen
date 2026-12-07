@@ -58,7 +58,8 @@ export function returnPathFromLocation(): string | undefined {
  * @param target - The app's `postSignOutUrl`.
  * @param current - The page's own URL.
  * @param base - The document's base URL.
- * @returns The URL to navigate to, or `undefined` to stay.
+ * @returns The absolute URL to navigate to, or `undefined` to stay. It is never shortened to a path,
+ *   which a target such as `/.//other.example` would turn into a link to another host.
  */
 export function signedOutDestination(
   target: string,
@@ -79,5 +80,5 @@ export function signedOutDestination(
     return undefined;
   }
   destination.searchParams.set(RETURN_PATH_PARAM, `${page.pathname}${page.search}${page.hash}`);
-  return `${destination.pathname}${destination.search}${destination.hash}`;
+  return destination.href;
 }

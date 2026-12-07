@@ -97,7 +97,21 @@ describe("signedOutDestination", () => {
     ],
     ["an absolute URL on this site", `${SITE}/login`, "/app", "/", "/login?next=%2Fapp"],
   ])("sends %s to the target with this page as next", (_, target, page, base, expected) => {
-    expect(signedOutDestination(target, `${SITE}${page}`, `${SITE}${base}`)).toBe(expected);
+    expect(signedOutDestination(target, `${SITE}${page}`, `${SITE}${base}`)).toBe(
+      `${SITE}${expected}`,
+    );
+  });
+
+  it("keeps a target that collapses to two slashes on this site", () => {
+    expect(signedOutDestination("/.//other.example/login", `${SITE}/app`, `${SITE}/`)).toBe(
+      `${SITE}//other.example/login?next=%2Fapp`,
+    );
+  });
+
+  it("sends a target under a base on another origin without this page", () => {
+    expect(signedOutDestination("/login", `${SITE}/app`, "https://cdn.example.com/")).toBe(
+      "https://cdn.example.com/login",
+    );
   });
 
   it("sends a target on another origin as it is, without this page", () => {

@@ -233,7 +233,9 @@ describe("<zitadel-logout>", () => {
     document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
 
     await vi.waitFor(() =>
-      expect(assigned).toEqual(["/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile"]),
+      expect(assigned).toEqual([
+        `${window.location.origin}/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile`,
+      ]),
     );
   });
 
