@@ -3,17 +3,7 @@ title: useUser
 description: Read who is signed in from SvelteKit components.
 ---
 
-`useUser()` reads who is signed in, for your own UI that needs only the user. It is the user view of `useSession()`: it shares the same read, so a page that uses both causes one request.
-
-It keeps its answer for the page's life, as `useSession()` does, and it reads again whenever `useSession()` does.
-
-`useUser` is the hook that `@zitadel/sdk-svelte` exports. `@zitadel/sdk-sveltekit` re-exports it by name, together with `sessionStore` and the `ZitadelSession*` types.
-
-## Import
-
-```ts
-import { useUser } from "@zitadel/sdk-sveltekit/components";
-```
+`useUser()` reads who is signed in, for your own UI that needs only the user. It shares the read of the session hook, so a page that uses both causes one request.
 
 ## Usage
 
@@ -33,69 +23,12 @@ It returns a readable Svelte store of the result, so you read it as `$user`. `re
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
-
-The manual setup calls `configureZitadel()` only inside the login component, and server middleware does not initialize the browser store. Without a call in the root layout, opening any other page directly leaves the hook at `session.no_project`:
-
-```svelte
-<!-- src/routes/+layout.svelte -->
-<script lang="ts">
-  import { browser } from "$app/environment";
-  import { configureZitadel } from "@zitadel/sdk-sveltekit/client";
-
-  let { children } = $props();
-
-  if (browser) {
-    configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
-  }
-</script>
-
-{@render children()}
-```
+Set up the SDK as the [session hook's setup](/docs/sdks/sveltekit/hooks/use-session#setup) shows. Both hooks read the same configuration.
 
 ## Result
 
-The hook takes no arguments. It reads the project and proxy path from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without a project id the status is `error` with the code `session.no_project`. That is a misconfiguration and not a signed-out visitor.
-
-| Field | Meaning |
-| --- | --- |
-| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. See [Status values](#status-values). |
-| `user` | The signed-in user, as the client-safe identity: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token. |
-| `error` | `null`, or `{ code, message }` for the latest failed read. It can be set while `status` is still `authenticated` or `unauthenticated`, when a refresh fails. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
-| `isRefreshing` | Whether a read is running while the last answer stays visible. |
-| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
-
-## Status values
-
-| Status | Meaning | What to render |
-| --- | --- | --- |
-| `loading` | No answer yet. This is also the status on a server and during hydration. | Nothing, or a placeholder. Do not treat it as signed out. |
-| `authenticated` | A user is signed in. | The signed-in UI. |
-| `unauthenticated` | The server answered that nobody is signed in. | A sign-in link. |
-| `error` | The first read failed, so no answer exists yet. | A short notice. Do not redirect to the sign-in page. |
-
-A failed refresh after a successful read keeps the last status, `authenticated` or `unauthenticated`, and sets the `error` field beside it. To show a refresh failure, check `error` as well as `status`.
-
-The server may add statuses later, so handle an unknown one with a default branch.
-
-## Refreshing
-
-The store reads again on `refresh()`, on sign-out and once `configureZitadel()` supplies a missing project. A mounted hook also reads again when `configureZitadel()` stores a configuration for the first time.
-
-A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. If your app completes a sign-in in place and exchanges the handoff itself, call `refresh()` once the exchange is done.
-
-If the read after a sign-out fails, the store keeps the previous `authenticated` state and sets `error`, so signed-in UI stays visible until a later read succeeds. Show the error, and call `refresh()` to read again.
-
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), so the next page load reads the session again.
+The hook returns `status`, `user`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
 
 ## Server and hydration
 
-On a server, and during hydration, the hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
-
-A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.
-
-## See also
-
-- [`useSession`](/docs/sdks/sveltekit/hooks/use-session): the session view of the same read.
-- [SvelteKit hooks](/docs/sdks/sveltekit/hooks): every hook in this SDK.
-- [SvelteKit SDK](/docs/sdks/sveltekit): install and wire up the SDK.
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.

@@ -3,11 +3,9 @@ title: React hooks
 description: Every React hook in @zitadel/sdk-react, one page per hook.
 ---
 
-React hooks read the signed-in session in your own UI, without rendering the stock session card. All of them share one store, so any number of components cause one request.
-
 | Hook | Returns | Use it for |
 | --- | --- | --- |
 | [`useSession`](/docs/sdks/react/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
 | [`useUser`](/docs/sdks/react/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
 
-Import them from `@zitadel/sdk-react`. The package also exports `sessionStore` for code outside components. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, so it is not a fresh check that a session is still valid. On a server it resolves with `loading` and reads nothing. Enforce access on the server as well.
+Import them from `@zitadel/sdk-react`. [Session and user hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

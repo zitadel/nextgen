@@ -93,8 +93,8 @@ MCP, `llms.txt`, Open Graph images, `.md` pages) live under `/docs` here.
 - `reference/` describes the exact contract; operation pages come from the
   spec ([`api/openapi/AGENTS.md`](../api/api/openapi/AGENTS.md#descriptions--the-first-sentence-stands-alone)).
 - `sdks/<package>/` holds one folder per package. Its `index.mdx` installs the
-  package, wires it up and checks it works. `components.mdx` is the reference for
-  its components when it has one, and `hooks/` holds one page per hook it exports.
+  package, wires it up and checks it works. `hooks/` holds one page per hook it
+  exports; `sdks/hooks.mdx` holds the result, statuses and refresh rules they share.
 - In a guide, list prerequisites before the first command, and say where each
   required input comes from: "the project ID that `zitadel setup` prints".
 - In a guide, show what a step prints or returns, and end with a check that
