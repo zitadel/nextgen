@@ -3621,6 +3621,13 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
+    // GET /residencies — where a new project's data can be kept. The mock
+    // keeps every project where it runs, as a self-hosted or local server
+    // does: it offers none and requires none.
+    http.get("*/residencies", () => {
+      return HttpResponse.json({ residencies: [], required: false });
+    }),
+
     // GET /projects/:project_id/claim/window — the claim page's countdown
     // read. Unauthenticated by contract: the browser runs it before the
     // developer signs in, and the challenge from the claim URL is the

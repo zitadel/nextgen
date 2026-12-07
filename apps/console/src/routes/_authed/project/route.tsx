@@ -50,6 +50,11 @@ function ProjectSettingsLayout() {
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
           { label: "Created", value: formatDate(project.created_at) },
+          // Where the project's data is kept, on a server that offers a choice
+          // (Zitadel Cloud); it is fixed at creation, so it is shown, not edited.
+          ...(project.residency
+            ? [{ label: "Data residency", value: project.residency.toUpperCase() }]
+            : []),
         ]}
       />
       <div className={DETAIL_BODY}>

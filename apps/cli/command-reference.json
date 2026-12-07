@@ -148,6 +148,11 @@
           "type": "option"
         },
         {
+          "name": "residency",
+          "description": "Where the project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a terminal; a self-hosted or local server takes none. It cannot be changed later.",
+          "type": "option"
+        },
+        {
           "name": "skip-install",
           "description": "Do not install dependencies after setup updates package.json.",
           "type": "boolean"
@@ -3843,6 +3848,11 @@
         {
           "name": "app-url",
           "description": "The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with a new project.",
+          "type": "option"
+        },
+        {
+          "name": "residency",
+          "description": "Where a new project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a terminal; a self-hosted or local server takes none. It cannot be changed later.",
           "type": "option"
         },
         {

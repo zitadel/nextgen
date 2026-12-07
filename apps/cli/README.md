@@ -1307,27 +1307,29 @@ Bind an environment to a project, creating the project if needed.
 ```
 USAGE
   $ zitadel env add NAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--force]
+    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--residency <value>] [--force]
 
 ARGUMENTS
   NAME  The environment name, e.g. production.
 
 FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --app-url=<value>  The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with
-                         a new project.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --force            Overwrite an existing .env.<name>.local.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<value>  Bind this existing project instead of creating one. Its secrets come from
-                         ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>        Project directory to operate on.
+  -n, --non-interactive    Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>     Override the resolved server URL.
+  -v, --verbose            Verbose logging.
+      --app-url=<value>    The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered
+                           with a new project.
+      --[no-]color         Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug              Debug logging.
+      --dry-run            Preview without mutating files or the platform.
+      --force              Overwrite an existing .env.<name>.local.
+      --input=<value>      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                           positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<value>    Bind this existing project instead of creating one. Its secrets come from
+                           ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
+      --residency=<value>  Where a new project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a
+                           terminal; a self-hosted or local server takes none. It cannot be changed later.
+      --[no-]telemetry     Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3577,9 +3579,9 @@ USAGE
   $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--dry-run] [-f] [--telemetry] [--framework
     next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first] [--use-case
-    minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
-    [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
+    [--dev-port <value>] [--residency <value>] [--skip-install] [--git] [--preset password-first|passkey-first]
+    [--use-case minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id
+    <value>] [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
 
 FLAGS
   -c, --cwd=<value>                  Project directory to operate on.
@@ -3612,6 +3614,9 @@ FLAGS
                                      <options: password-first|passkey-first>
       --renderer=<option>            Renderer (default: react). Not yet available: web-component.
                                      <options: react>
+      --residency=<value>            Where the project's data is kept, such as eu or us. Zitadel Cloud needs one and
+                                     asks in a terminal; a self-hosted or local server takes none. It cannot be changed
+                                     later.
       --skip-install                 Do not install dependencies after setup updates package.json.
       --sso=<option>                 Social sign-in provider to enable while scaffolding, e.g. google. Skips the
                                      wizard's provider question; needs --sso-client-id, and the OAuth application must

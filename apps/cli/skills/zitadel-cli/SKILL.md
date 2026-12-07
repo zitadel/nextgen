@@ -182,6 +182,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
+- **Data residency.** A command that creates a project (`setup`, `env add`
+  without `--project`) asks Zitadel Cloud where to keep its data: pass
+  `--residency` (`eu`, `us`). Your runs are never asked; without the flag they
+  fail with `E_VALIDATION`, whose `details.residencies` lists the values. Ask
+  the person which one, never pick it yourself: it cannot be changed later. A
+  self-hosted or local server (`--server local`) takes none and refuses one.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `setup` made has

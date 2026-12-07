@@ -3786,6 +3786,12 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
+  test("residencies are public, and the mock keeps every project where it runs", async () => {
+    const residencies = await send("GET", "/residencies");
+    expect(residencies.status).toBe(200);
+    expect(await residencies.json()).toEqual({ residencies: [], required: false });
+  });
+
   test("a claim needs the project secret, and an unknown challenge is claim_challenge.not_found", async () => {
     const { id, secret } = await newProject("error-paths-claim");
     await expectRefusal(await send("POST", `/projects/${id}/claim/init`), 401, "auth.unauthorized");

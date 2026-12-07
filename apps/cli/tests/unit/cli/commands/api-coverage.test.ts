@@ -46,6 +46,8 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   readyz: "readiness probe, not a resource",
+  residencies:
+    "where a new project's data is kept, a choice `zitadel setup` and `zitadel env add` ask for",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
@@ -72,6 +74,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
+  getResidencies: "read by `zitadel setup` and `zitadel env add` before they create a project",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.

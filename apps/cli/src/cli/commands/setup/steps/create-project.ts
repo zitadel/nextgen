@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 
 import { type CreatedProject, createZitadelClient, ProjectService } from "@/lib/backend";
+import { chooseResidency } from "@/lib/residency";
 import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Runtime } from "@/lib/runtime";
@@ -23,7 +24,10 @@ type Needs = Fact<"flags" | "app" | "answers" | "issuer">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "signal" | "suggest" | "ui">;
+type Deps = Pick<
+  SetupServices,
+  "ask" | "cwd" | "dryRun" | "nonInteractive" | "signal" | "suggest" | "ui"
+>;
 
 /**
  * Creates the project, which is not undone: remote projects are kept after a
@@ -75,7 +79,22 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
    */
   async run(needs: Needs): Promise<Fact<"project" | "retry">> {
     const { answers, app, flags, issuer } = needs;
+    const client = createZitadelClient({
+      userAgent: Runtime.current().userAgent(),
+      baseUrl: answers.server,
+      signal: this.deps.signal,
+    });
+    const residency = this.deps.dryRun
+      ? flags.residency
+      : await chooseResidency({
+          client,
+          flag: flags.residency,
+          server: answers.server,
+          ask: this.deps.nonInteractive ? undefined : this.deps.ask,
+          retry: "Run setup again",
+        });
     const retry: SetupRetryOptions = {
+      residency,
       ...retryOptionsFromFlags(flags),
       framework: app.framework,
       preset: answers.preset,
@@ -105,14 +124,9 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
             ],
             created_at: "2026-04-21T14:03:11.000Z",
           }
-        : await new ProjectService(
-            createZitadelClient({
-              userAgent: Runtime.current().userAgent(),
-              baseUrl: answers.server,
-              signal: this.deps.signal,
-            }),
-          )
+        : await new ProjectService(client)
             .create({
+              ...(residency === undefined ? {} : { residency }),
               name: fromDirectory.length > 0 ? fromDirectory : `zitadel-${app.framework}-app`,
               origins: [
                 {

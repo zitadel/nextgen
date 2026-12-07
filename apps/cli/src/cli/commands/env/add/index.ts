@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { SERVER } from "@/constants";
 import { createZitadelClient, ProjectService } from "@/lib/backend";
+import { chooseResidency } from "@/lib/residency";
 import { Environment, type InitialDeployment } from "@/lib/environment";
 import { toZitadelError } from "@/lib/errors";
 import { warnings } from "@/lib/ui";
@@ -129,6 +130,10 @@ export default class EnvAdd extends Telemetered(
       description:
         "The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with a new project.",
     }),
+    residency: nonBlankString({
+      description:
+        "Where a new project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a terminal; a self-hosted or local server takes none. It cannot be changed later.",
+    }),
     force: Flags.boolean({ description: "Overwrite an existing .env.<name>.local." }),
   };
 
@@ -239,15 +244,25 @@ export default class EnvAdd extends Telemetered(
     });
 
     this.info(`Adding the ${args.name} environment`);
+    const client = createZitadelClient({
+      userAgent: Runtime.current().userAgent(),
+      baseUrl: server,
+      signal: this.signal,
+    });
+    const residency =
+      flags.project === undefined
+        ? await chooseResidency({
+            client,
+            flag: flags.residency,
+            server,
+            ask: nonInteractive ? undefined : this.ask,
+            retry: "Add the environment again",
+          })
+        : undefined;
     const project =
       flags.project === undefined
-        ? await new ProjectService(
-            createZitadelClient({
-              userAgent: Runtime.current().userAgent(),
-              baseUrl: server,
-              signal: this.signal,
-            }),
-          ).create({
+        ? await new ProjectService(client).create({
+            ...(residency === undefined ? {} : { residency }),
             name: `${basename(cwd)}-${args.name}`,
             ...(issuer === undefined
               ? {}

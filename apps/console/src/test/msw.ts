@@ -64,6 +64,9 @@ const shellHandlers = [
   http.get("*/api/v1/platform/projects/:projectId/cell_ticket", () =>
     HttpResponse.json({ code: "cell.no_ticket", message: "not in a cell" }, { status: 404 }),
   ),
+  // Where a new project's data can be kept: none, as on a self-hosted server,
+  // so the setup command names no residency. The new-project spec overrides it.
+  http.get("*/api/v1/residencies", () => HttpResponse.json({ residencies: [], required: false })),
   // The personal access tokens an app created, beside it on the profile: none.
   http.get("*/api/v1/users/me/personal_access_tokens", () =>
     HttpResponse.json({ personal_access_tokens: [] }),

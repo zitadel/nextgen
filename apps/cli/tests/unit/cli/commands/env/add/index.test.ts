@@ -30,6 +30,9 @@ const created: Array<Record<string, unknown>> = [];
 it.beforeEach(({ server }) => {
   created.length = 0;
   server.use(
+    http.get(`${SERVER}/api/v1/residencies`, () => {
+      return HttpResponse.json({ residencies: [], required: false });
+    }),
     http.post(`${SERVER}/api/v1/projects`, async ({ request }) => {
       created.push((await request.json()) as Record<string, unknown>);
       return HttpResponse.json(

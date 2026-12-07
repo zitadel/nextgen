@@ -1,12 +1,28 @@
+import { useId, useState } from "react";
+
 import { cliSetup } from "@/components/cli-hint";
 import { MONO_VALUE } from "@/components/typography";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { trackEvent } from "@/addon/analytics";
 import { serverOrigin } from "@/api/server-origin";
+
+import { nearestResidency, useResidencies } from "../residencies";
 
 /**
  * The CLI's `setup` command, naming this console's server, with its copy
  * button: how a project is created, wherever the console says so.
+ *
+ * Where the server needs to know where a new project's data is kept (Zitadel
+ * Cloud), a picker above the command names the residency, the one nearest the
+ * browser preselected; a self-hosted server offers none, so nothing is shown.
  *
  * Wraps rather than scrolls: a `--server` origin can outrun its box, and the
  * button copies the command whole either way. `wrap-anywhere` breaks at a
@@ -14,24 +30,53 @@ import { serverOrigin } from "@/api/server-origin";
  * line.
  */
 export function SetupCommand() {
-  const command = cliSetup(serverOrigin());
+  const offered = useResidencies();
+  const [picked, setPicked] = useState<string>();
+  const pickerId = useId();
+  const required = offered?.required === true && offered.residencies.length > 0;
+  const residency = required
+    ? (picked ?? nearestResidency(offered.residencies.map(({ id }) => id)))
+    : undefined;
+  const command = cliSetup(serverOrigin(), residency);
 
   return (
-    <div className="flex items-start gap-2 rounded-md border border-border bg-muted pr-1 pl-3">
-      <span aria-hidden className={`py-1.5 ${MONO_VALUE} text-muted-foreground`}>
-        $
-      </span>
-      <code className={`min-w-0 flex-1 py-1.5 ${MONO_VALUE} text-foreground wrap-anywhere`}>
-        {command}
-      </code>
-      {/* The console's one call to action: the copy is what reaches the
-          terminal, so it is reported (addon/analytics.ts). */}
-      <CopyButton
-        value={command}
-        label="Copy the setup command"
-        size="sm"
-        onCopied={() => trackEvent("copied_command", { page: "projects", snippet: "setup" })}
-      />
+    <div className="flex flex-col gap-3">
+      {required && (
+        <Field>
+          <FieldLabel htmlFor={pickerId}>Data residency</FieldLabel>
+          <Select value={residency} onValueChange={setPicked}>
+            <SelectTrigger id={pickerId} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" sideOffset={4} align="start">
+              {offered.residencies.map(({ id, name }) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            Where the project’s data is kept. It can’t be changed later.
+          </FieldDescription>
+        </Field>
+      )}
+      <div className="flex items-start gap-2 rounded-md border border-border bg-muted pr-1 pl-3">
+        <span aria-hidden className={`py-1.5 ${MONO_VALUE} text-muted-foreground`}>
+          $
+        </span>
+        <code className={`min-w-0 flex-1 py-1.5 ${MONO_VALUE} text-foreground wrap-anywhere`}>
+          {command}
+        </code>
+        {/* The console's one call to action: the copy is what reaches the
+            terminal, so it is reported (addon/analytics.ts). */}
+        <CopyButton
+          value={command}
+          label="Copy the setup command"
+          size="sm"
+          onCopied={() => trackEvent("copied_command", { page: "projects", snippet: "setup" })}
+        />
+      </div>
     </div>
   );
 }
