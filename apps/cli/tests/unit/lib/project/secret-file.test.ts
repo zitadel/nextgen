@@ -1,4 +1,4 @@
-import { chmod, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -48,4 +48,24 @@ describe("SecretFile.isSecure", () => {
 
     expect(await SecretFile.isSecure(file)).toBe(true);
   });
+});
+
+describe("SecretFile.write", () => {
+  it.skipIf(process.platform === "win32")(
+    "refuses to write through a linked folder, and writes nothing outside the project",
+    async () => {
+      const base = await scratchDir("zitadel-secret-file-");
+      const project = join(base, "project");
+      const outside = join(base, "outside");
+      await mkdir(project);
+      await mkdir(outside);
+      await symlink(outside, join(project, ".zitadel"));
+
+      await expect(
+        new SecretFile(join(project, ".zitadel", "secret")).write("s3cret"),
+      ).rejects.toThrow("symlink not allowed");
+
+      expect(await readdir(outside)).toEqual([]);
+    },
+  );
 });

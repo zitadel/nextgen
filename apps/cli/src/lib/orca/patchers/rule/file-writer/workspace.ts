@@ -1,6 +1,6 @@
 import { join, relative } from "node:path";
 
-import { Fs } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
 import { SecretFile } from "@/lib/project/secret-file";
@@ -94,8 +94,8 @@ export class Workspace {
    *
    * @returns The confined folder for the project.
    */
-  private get folder(): Fs {
-    return new Fs(this.cwd);
+  private get files(): Folder {
+    return new Folder(this.cwd);
   }
 
   /**
@@ -111,7 +111,7 @@ export class Workspace {
    * @returns What the file holds, or `undefined` when there is none.
    */
   async read(path: string): Promise<string | undefined> {
-    return await this.folder.readIfExists(this.within(path));
+    return await this.files.readIfExists(this.within(path));
   }
 
   /**
@@ -119,7 +119,7 @@ export class Workspace {
    * @returns What is there, or `undefined` when nothing is.
    */
   async inspect(path: string): Promise<Entry | undefined> {
-    return await this.folder.stat(this.within(path));
+    return await this.files.stat(this.within(path));
   }
 
   /**
@@ -167,7 +167,7 @@ export class Workspace {
     const action = Workspace.directoryAction(isExisting, isDrifted);
 
     if (!this.dryRun) {
-      await this.folder.mkdir(this.within(path));
+      await this.files.mkdir(this.within(path));
     }
     if (!this.dryRun && mode) {
       await SecretFile.enforceMode(path, mode);
@@ -207,12 +207,12 @@ export class Workspace {
    */
   private async store(change: FileChange): Promise<void> {
     const { path, next, mode, atomic = false } = change;
-    const relative = this.within(path);
+    const inside = this.within(path);
 
     if (atomic) {
-      await this.folder.replaceText(relative, next, { mode });
+      await this.files.replaceText(inside, next, { mode });
     } else {
-      await this.folder.writeText(relative, next, { mode });
+      await this.files.writeText(inside, next, { mode });
     }
     if (mode !== undefined) {
       await SecretFile.enforceMode(path, mode);

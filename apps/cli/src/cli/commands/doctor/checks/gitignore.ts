@@ -1,7 +1,7 @@
 import { parseEnv } from "node:util";
 
 import { errorMessage } from "@/lib/errors";
-import { Fs } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type GitignoreRule } from "@/lib/project";
@@ -50,7 +50,7 @@ export class GitignoreCheck implements SanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await new Fs(ctx.cwd).writeText(this.path, `${existing}${prefix}${missing.join("\n")}\n`);
+    await new Folder(ctx.cwd).writeText(this.path, `${existing}${prefix}${missing.join("\n")}\n`);
   }
 
   private async evaluate(ctx: CheckContext): Promise<CheckOutcome> {
@@ -132,5 +132,5 @@ async function holdsNamesOnly(cwd: string, rules: ReadonlyArray<GitignoreRule>):
 }
 
 async function readText(cwd: string, path: string): Promise<string | undefined> {
-  return new Fs(cwd).readIfExists(path);
+  return new Folder(cwd).readIfExists(path);
 }

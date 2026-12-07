@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
-import { Fs, entryExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
+import { entryExists } from "@/lib/fs";
 
 /**
  * Where a scaffold into a project that already holds files runs. The scaffolders
@@ -31,7 +32,9 @@ export class ScaffoldWorkspace {
       `.${basename(cwd).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
     );
     const work = join(dir, "work", basename(cwd));
-    await new Fs(dirname(cwd)).mkdir(join(basename(dir), "work", basename(cwd)), { private: true });
+    await new Folder(dirname(cwd)).mkdir(join(basename(dir), "work", basename(cwd)), {
+      private: true,
+    });
     return new ScaffoldWorkspace(dir, work);
   }
 
@@ -39,7 +42,7 @@ export class ScaffoldWorkspace {
   readonly work: string;
 
   /** The folder beside the project that holds the workspace, the only root this class uses. */
-  private readonly parent: Fs;
+  private readonly parent: Folder;
 
   /** The workspace's own folder name, inside the parent. */
   private readonly name: string;
@@ -50,7 +53,7 @@ export class ScaffoldWorkspace {
    */
   private constructor(dir: string, work: string) {
     this.work = work;
-    this.parent = new Fs(dirname(dir));
+    this.parent = new Folder(dirname(dir));
     this.name = basename(dir);
   }
 

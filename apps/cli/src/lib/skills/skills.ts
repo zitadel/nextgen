@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import * as rosie from "rosie-skills";
 
 import { isCI } from "@/lib/ci";
-import { Fs } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import type { BoxAction } from "@/lib/ui";
 import { log } from "@/lib/ui";
 import { style } from "@/lib/ui";
@@ -92,8 +92,8 @@ export class Skills {
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
-    const project = new Fs(options.projectDir);
-    const bundle = new Fs(Skills.bundleDir(options.packageRoot));
+    const project = new Folder(options.projectDir);
+    const bundle = new Folder(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
       for (const skill of options.skills) {
         await project.copyTreeFrom(bundle, skill, join(dir, skill));

@@ -8,7 +8,8 @@ import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 import { isErrno } from "@/lib/errno";
 
-import { Fs, readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
+import { readIfExists } from "@/lib/fs";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -370,7 +371,7 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-  const folder = new Fs(cwd);
+  const folder = new Folder(cwd);
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
     mode: 0o600,
@@ -378,11 +379,11 @@ export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadat
 }
 
 export async function removeRuntimeMetadata(cwd: string): Promise<void> {
-  await new Fs(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
+  await new Folder(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
 }
 
 export async function removeLocalData(cwd: string): Promise<void> {
-  await new Fs(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
+  await new Folder(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
 }
 
 /**
