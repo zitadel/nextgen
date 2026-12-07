@@ -41,7 +41,10 @@ test("uploads every report and each lane's repo-relative Go profile, warns on a 
     "apps/server/test-output/go/unit.out",
     "mode: set\ngithub.com/zitadel/nextgen/internal/x.go:1.1,2.2 1 1\n",
   );
-  await put("apps/server/test-output/go/sqlite.out", "mode: set\n");
+  await put(
+    "apps/server/test-output/go/sqlite.out",
+    "mode: set\ngithub.com/zitadel/nextgen/internal/y.go:1.1,2.2 1 1\n",
+  );
   // A lane whose tests failed leaves only this.
   await put("apps/server/test-output/go/postgres.partial", "mode: set\n");
   const calls = [];
@@ -68,6 +71,11 @@ test("uploads every report and each lane's repo-relative Go profile, warns on a 
   assert.equal(
     await readFile(go.at(-1), "utf8"),
     "mode: set\napps/api/internal/x.go:1.1,2.2 1 1\n",
+  );
+  const sqlite = calls.find((args) => args.includes("server-sqlite"));
+  assert.equal(
+    await readFile(sqlite.at(-1), "utf8"),
+    "mode: set\napps/api/internal/y.go:1.1,2.2 1 1\n",
   );
 });
 
