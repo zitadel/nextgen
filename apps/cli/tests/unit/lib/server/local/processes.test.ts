@@ -212,6 +212,18 @@ describe("discoverManagedRuntimeProcesses", () => {
       ]);
     });
 
+    it("leaves out a server whose data folder is not the CLI's, whatever the next variable holds", async () => {
+      const { run } = whenPs((args) => {
+        return args[0] === "axww"
+          ? " 956 1 /usr/local/bin/nextgen\n"
+          : "NEXTGEN_SERVER_DATA_DIR=/srv/custom-data PWD=/tmp/app/.zitadel/local/nextgen-data /usr/local/bin/nextgen";
+      });
+
+      const discovery = await discoverManagedRuntimeProcesses({ run });
+
+      expect(discovery.processes).toEqual([]);
+    });
+
     it("leaves out a tool node runs on a wrapper under it", async ({ dir }) => {
       const tool = await aFileAt(join(dir, "bin/prettier"));
       const script = await aFileAt(join(dir, "Jane Doe/app/bin/zitadel-server.js"));
