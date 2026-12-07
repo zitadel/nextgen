@@ -44,8 +44,14 @@ const CheckPrefix = "cellauthz."
 const (
 	// authzCacheTTL is how long a cell keeps an allowed Check: a revoked
 	// grant still counts on that cell at most this long, unless the request
-	// carries a newer revision. A denial is never kept.
+	// carries a newer revision.
 	authzCacheTTL = 30 * time.Second
+	// authzDenyTTL is how long a cell keeps a denial. Keeping one fails
+	// closed: it only makes a new grant wait this long, unless the request
+	// carries the revision of that grant. Most requests ask one (a person is
+	// no platform operator), so not keeping it would cost every request the
+	// round trip to the control plane.
+	authzDenyTTL  = 10 * time.Second
 	authzCacheMax = 10000
 	authzTimeout  = 3 * time.Second
 	// revisionSlack is how far ahead of the cell's clock a revision may be;
@@ -304,7 +310,7 @@ func requestRevision(r *http.Request, now time.Time) int64 {
 }
 
 // Remote is a cell's way to the control plane's Check, with a short cache of
-// what it allowed. It satisfies resolver.Remote.
+// its answers. It satisfies resolver.Remote.
 type Remote struct {
 	cfg  Config
 	http *http.Client
@@ -389,9 +395,9 @@ func question(kind string, p domain.AuthzCheckParams) CheckQuestion {
 	}
 }
 
-// ask answers q from the cache when an allowed answer is there, young enough
-// and at least as fresh as the request's revision, else from the control
-// plane, keeping the answer only when keep says it allowed.
+// ask answers q from the cache when an answer is there, young enough and at
+// least as fresh as the request's revision, else from the control plane. It
+// keeps what allowed (keep) for authzCacheTTL, anything else for authzDenyTTL.
 func (rm *Remote) ask(ctx context.Context, q CheckQuestion, keep func(CheckAnswer) bool) (CheckAnswer, error) {
 	raw, err := json.Marshal(q)
 	if err != nil {
@@ -422,14 +428,16 @@ func (rm *Remote) ask(ctx context.Context, q CheckQuestion, keep func(CheckAnswe
 	}
 	span.AddEvent("cell.authz_check", trace.WithAttributes(attribute.String("zitadel.authz.cache", reason), attribute.String("zitadel.authz.kind", q.Kind),
 		attribute.Bool("zitadel.authz.allowed", keep(a))))
+	ttl := authzDenyTTL
 	if keep(a) {
-		rm.mu.Lock()
-		if len(rm.cache) >= authzCacheMax {
-			rm.cache = map[string]cachedCheck{}
-		}
-		rm.cache[key] = cachedCheck{answer: a, until: now.Add(authzCacheTTL)}
-		rm.mu.Unlock()
+		ttl = authzCacheTTL
 	}
+	rm.mu.Lock()
+	if len(rm.cache) >= authzCacheMax {
+		rm.cache = map[string]cachedCheck{}
+	}
+	rm.cache[key] = cachedCheck{answer: a, until: now.Add(ttl)}
+	rm.mu.Unlock()
 	return a, nil
 }
 

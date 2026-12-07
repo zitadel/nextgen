@@ -57,29 +57,35 @@ func personCheck(project string) domain.AuthzCheckParams {
 	}
 }
 
-func TestRemoteKeepsAllowsNotDenials(t *testing.T) {
+func TestRemoteKeepsAnswersUntilANewerRevision(t *testing.T) {
 	rig := newCheckRig(t)
 	ctx := context.Background()
 
-	// A denial is asked every time.
+	// A denial is kept (briefly): asked once.
 	for range 2 {
 		allowed, _, err := rig.remote.CheckAuthz(ctx, personCheck("proj_eu"))
 		if err != nil || allowed {
 			t.Fatalf("denied check = %v %v", allowed, err)
 		}
 	}
-	if n := rig.calls.Load(); n != 2 {
-		t.Fatalf("a denial was cached: %d calls", n)
+	if n := rig.calls.Load(); n != 1 {
+		t.Fatalf("a denial was not kept: %d calls", n)
 	}
-	// An allow is kept.
+	// A grant the request carries the revision of is seen at once.
 	rig.allowed.Store(true)
+	time.Sleep(2 * time.Millisecond) // the grant commits after the denial was answered
+	granted := WithMinRevision(ctx, time.Now().UnixMilli())
+	if allowed, _, err := rig.remote.CheckAuthz(granted, personCheck("proj_eu")); err != nil || !allowed {
+		t.Fatalf("the grant's revision got the kept denial: %v %v", allowed, err)
+	}
+	// The allow is kept.
 	for range 3 {
 		allowed, _, err := rig.remote.CheckAuthz(ctx, personCheck("proj_eu"))
 		if err != nil || !allowed {
 			t.Fatalf("allowed check = %v %v", allowed, err)
 		}
 	}
-	if n := rig.calls.Load(); n != 3 {
+	if n := rig.calls.Load(); n != 2 {
 		t.Fatalf("an allow was not cached: %d calls", n)
 	}
 	// A revision newer than the cached answer asks again (the zookie).
