@@ -13005,8 +13005,7 @@
                 "text": "BroadcastChannel | null"
               },
               "privacy": "private",
-              "readonly": true,
-              "description": "The channel to post on and listen to, or `null` where the browser has none."
+              "description": "The channel to post on and listen to, or `null` where the browser has none. It is replaced by a\nnew one when the page comes back from the back-forward cache."
             },
             {
               "kind": "field",
@@ -13083,10 +13082,23 @@
             },
             {
               "kind": "field",
+              "name": "onPageHide",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Closes the channel while the page sits in the back-forward cache.",
+              "parameters": [
+                {
+                  "description": "The `pagehide` event; `persisted` is set when the page goes into the cache.",
+                  "name": "event"
+                }
+              ]
+            },
+            {
+              "kind": "field",
               "name": "onPageShow",
               "privacy": "private",
               "readonly": true,
-              "description": "Fires the changed event, with no detail, when the Back or Forward button restores the page from\nthe back-forward cache. A cached page receives no channel messages, so it reads the session.",
+              "description": "Opens the channel again and fires the changed event, with no detail, when the Back or Forward\nbutton restores the page from the back-forward cache. The page heard nothing while it was\ncached, so it reads the session.",
               "parameters": [
                 {
                   "description": "The `pageshow` event; `persisted` is set for a restore from the cache.",
