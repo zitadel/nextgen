@@ -34,7 +34,20 @@ Call it inside a client component (a file that starts with `"use client"`) and r
 
 The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/next#wire-the-sdk-into-your-app).
 
-The hook takes no arguments. The project is the one that `configureZitadel()` set up. It reads the same-origin `{proxyPath}/api/v1/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover.
+The linked setup configures only the server middleware. In the browser, call `configureZitadel()` once in a client module that your app loads wherever the hook is used, because the hook does not read `NEXT_PUBLIC_ZITADEL_PROJECT_ID` by itself:
+
+```tsx
+"use client";
+
+import { configureZitadel } from "@zitadel/sdk-next/components";
+
+configureZitadel({
+  projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID!,
+  proxyPath: "/__nextgen",
+});
+```
+
+The hook reads the same-origin `{proxyPath}/api/v1/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover.
 
 ## Result
 
@@ -44,7 +57,7 @@ The hook takes no arguments. It reads the project and proxy path from `configure
 | --- | --- |
 | `status` | `loading`, `authenticated`, `unauthenticated` or `error`. See [Status values](#status-values). |
 | `user` | The signed-in user, as the client-safe identity: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token. |
-| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. It can be set while `status` is still `authenticated` or `unauthenticated`, when a refresh fails. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
 | `isRefreshing` | Whether a read is running while the last answer stays visible. |
 | `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
 
@@ -55,7 +68,9 @@ The hook takes no arguments. It reads the project and proxy path from `configure
 | `loading` | No answer yet. This is also the status on a server and during hydration. | Nothing, or a placeholder. Do not treat it as signed out. |
 | `authenticated` | A user is signed in. | The signed-in UI. |
 | `unauthenticated` | The server answered that nobody is signed in. | A sign-in link. |
-| `error` | No answer exists, or a refresh failed. | A short notice. Do not redirect to the sign-in page. |
+| `error` | The first read failed, so no answer exists yet. | A short notice. Do not redirect to the sign-in page. |
+
+A failed refresh after a successful read keeps the last status, `authenticated` or `unauthenticated`, and sets the `error` field beside it. To show a refresh failure, check `error` as well as `status`.
 
 The server may add statuses later, so handle an unknown one with a default branch.
 

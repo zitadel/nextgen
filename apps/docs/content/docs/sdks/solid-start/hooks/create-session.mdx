@@ -68,7 +68,7 @@ The hook takes no arguments. It reads the project and proxy path from `configure
 | --- | --- |
 | `status` | `loading`, `authenticated`, `unauthenticated` or `error`. See [Status values](#status-values). |
 | `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
-| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. It can be set while `status` is still `authenticated` or `unauthenticated`, when a refresh fails. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
 | `isRefreshing` | Whether a read is running while the last answer stays visible. |
 | `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
 
@@ -79,7 +79,9 @@ The hook takes no arguments. It reads the project and proxy path from `configure
 | `loading` | No answer yet. This is also the status on a server and during hydration. | Nothing, or a placeholder. Do not treat it as signed out. |
 | `authenticated` | A user is signed in. | The signed-in UI. |
 | `unauthenticated` | The server answered that nobody is signed in. | A sign-in link. |
-| `error` | No answer exists, or a refresh failed. | A short notice. Do not redirect to the sign-in page. |
+| `error` | The first read failed, so no answer exists yet. | A short notice. Do not redirect to the sign-in page. |
+
+A failed refresh after a successful read keeps the last status, `authenticated` or `unauthenticated`, and sets the `error` field beside it. To show a refresh failure, check `error` as well as `status`.
 
 The server may add statuses later, so handle an unknown one with a default branch.
 
