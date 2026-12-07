@@ -14,7 +14,6 @@ import {
   CONTAINER_DATA_DIR,
   CONTAINER_HTTP_PORT,
   type ContainerIdentity,
-  LOCAL_CONTAINER_PREFIX,
   type DockerRuntimeMetadata,
 } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -29,6 +28,9 @@ export type DockerResult = {
 
 /** How long listing the running containers may take before Docker counts as not answering. */
 const DISCOVERY_TIMEOUT_MS = 2_000;
+
+/** The label that names the host data folder of a local server container. */
+const DATA_DIR_LABEL = "com.zitadel.data-dir";
 
 /** Where the local admin's bootstrap user document is mounted in the container. */
 const CONTAINER_ADMIN_USER_FILE = "/var/lib/zitadel/bootstrap/admin-user.json";
@@ -156,6 +158,8 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
       "--detach",
       "--name",
       spec.containerName,
+      "--label",
+      `${DATA_DIR_LABEL}=${spec.dataDir}`,
       "--publish",
       `127.0.0.1:${spec.port}:${CONTAINER_HTTP_PORT}`,
       "--volume",
@@ -286,29 +290,13 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
    */
   static async running(): Promise<string[]> {
     const listed = await runDocker(
-      ["ps", "--quiet", "--filter", `name=^${LOCAL_CONTAINER_PREFIX}`],
+      ["ps", "--filter", `label=${DATA_DIR_LABEL}`, "--format", `{{.Label "${DATA_DIR_LABEL}"}}`],
       {},
       DISCOVERY_TIMEOUT_MS,
     ).catch(() => {
       return undefined;
     });
-    const ids = listed?.status === 0 ? listed.stdout.split(/\s+/).filter(Boolean) : [];
-    if (ids.length === 0) {
-      return [];
-    }
-    const mounts = await runDocker(
-      [
-        "inspect",
-        "--format",
-        `{{range .Mounts}}{{if eq .Destination "${CONTAINER_DATA_DIR}"}}{{.Source}}{{end}}{{end}}`,
-        ...ids,
-      ],
-      {},
-      DISCOVERY_TIMEOUT_MS,
-    ).catch(() => {
-      return undefined;
-    });
-    return mounts?.status === 0 ? mounts.stdout.split("\n").filter(Boolean) : [];
+    return listed?.status === 0 ? listed.stdout.split("\n").filter(Boolean) : [];
   }
 
   /**

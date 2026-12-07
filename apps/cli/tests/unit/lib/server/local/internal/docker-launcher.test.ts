@@ -57,6 +57,8 @@ describe("DockerLauncher", () => {
       "--detach",
       "--name",
       "zitadel-server-test",
+      "--label",
+      "com.zitadel.data-dir=/tmp/app/.zitadel/local/nextgen-data",
       "--publish",
       "127.0.0.1:8090:8080",
       "--volume",
@@ -274,7 +276,7 @@ describe("DockerLauncher", () => {
 
       await DockerLauncher.running();
 
-      expect(calls.map((call) => call.timeout)).toEqual([2_000, 2_000]);
+      expect(calls.map((call) => call.timeout)).toEqual([2_000]);
     });
 
     it("lists no containers where Docker is not installed", async () => {
@@ -404,17 +406,6 @@ function fakeDocker(options: {
     calls.push({ command, args, env: execaOptions.env, timeout: execaOptions.timeout });
     const verb = args[0];
     if (verb === "ps") {
-      return Promise.resolve(
-        dockerResult(
-          (options.running ?? [])
-            .map((_dataDir, index) => {
-              return `cid-${String(index)}\n`;
-            })
-            .join(""),
-        ),
-      );
-    }
-    if (verb === "inspect" && args[2]?.includes(".Mounts")) {
       return Promise.resolve(
         dockerResult(
           (options.running ?? [])

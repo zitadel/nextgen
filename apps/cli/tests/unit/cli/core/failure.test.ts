@@ -65,9 +65,8 @@ describe("Failure", () => {
     });
 
     it("names the server another directory started when this one started none", () => {
-      const error = localServerNotRunning(undefined, undefined, {
-        directory: "/work/other",
-        server_url: "http://localhost:8123",
+      const error = localServerNotRunning({
+        running: { directory: "/work/other", server_url: "http://localhost:8123" },
       });
 
       expect(Failure.advised(error, "/work/app")).toMatchObject({

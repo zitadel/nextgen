@@ -1,5 +1,5 @@
 import { readFile, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
@@ -14,6 +14,7 @@ import {
   CONTAINER_DATA_DIR,
   DEFAULT_LOCAL_SERVER_PORT,
   DEFAULT_LOCAL_SERVER_URL,
+  LOCAL_DATA_DIR,
   defaultLocalServerImageForCliVersion,
   type DestroyPermit,
   DockerLauncher,
@@ -784,29 +785,18 @@ export class LocalRuntime extends ZitadelRuntime {
       ]);
       const dataDirs = [
         ...discovery.processes.flatMap((found) => {
-          return found.data_dir === undefined ? [] : [found.data_dir];
+          return found.data_dir ?? [];
         }),
         ...containers,
       ];
-      // A data folder sits at `<folder>/.zitadel/local/nextgen-data`, and the
-      // folder's own record says where its server answers. Only one that
-      // answers there is named: a running process alone may not serve yet.
-      const records = await Promise.all(
-        dataDirs.map(async (dataDir) => {
-          const directory = resolve(dataDir, "..", "..", "..");
-          const record = await peekRuntimeMetadata(directory);
-          return record && (await checkLocalServerHealth(record.server_url, undefined, fetcher))
-            ? { directory, server_url: record.server_url }
-            : undefined;
-        }),
-      );
-      throw localServerNotRunning(
-        undefined,
-        undefined,
-        records.find((record) => {
-          return record !== undefined;
-        }),
-      );
+      for (const dataDir of dataDirs) {
+        const directory = resolve(dataDir, relative(LOCAL_DATA_DIR, "."));
+        const record = await peekRuntimeMetadata(directory);
+        if (record && (await checkLocalServerHealth(record.server_url, undefined, fetcher))) {
+          throw localServerNotRunning({ running: { directory, server_url: record.server_url } });
+        }
+      }
+      throw localServerNotRunning();
     }
     // A record counts only for a server that runs, by identity and not by pid alone (see the
     // launchers), and answers.
@@ -829,7 +819,7 @@ export class LocalRuntime extends ZitadelRuntime {
         return runtime.server_url;
       }
     }
-    throw localServerNotRunning(runtime.server_url, nearest.dir);
+    throw localServerNotRunning({ serverUrl: runtime.server_url, directory: nearest.dir });
   }
 
   /**
