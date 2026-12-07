@@ -11,6 +11,15 @@ import type { ZitadelClientSession } from "../middleware.js";
 import { getSession } from "../session-read.js";
 
 /**
+ * The events that mean the server's session changed, so the store reads it again.
+ *
+ * @remarks
+ * `zitadel-signout` fires once a sign-out has ended the session. `zitadel-session-changed` fires
+ * once another tab has signed in or out. The components fire both on the document.
+ */
+const SESSION_CHANGE_EVENTS = ["zitadel-signout", "zitadel-session-changed"] as const;
+
+/**
  * Where the session stands.
  *
  * `loading` means no answer has arrived yet. `error` means the answer is unknown, not signed out.
@@ -361,21 +370,20 @@ export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSe
   }
 
   /**
-   * Starts listening, once per store, for the events that change the session. A sign-out fires once
-   * the server has ended the session, and the configuration event once a project is known.
-   * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
-   * session cookie, so a read then would answer signed out. `zitadel-session-changed`, which the
-   * components fire when another tab changed the session, is one of them too. The listeners stay for the
-   * store's life, so a sign-out is seen even while nothing subscribes.
+   * Starts listening, once per store, for the {@link SESSION_CHANGE_EVENTS} and for the configuration
+   * event, which fires once a project is known. `zitadel-flow-complete` is not one of them: it fires
+   * before the sign-in is exchanged for the session cookie, so a read then would answer signed out.
+   * The listeners stay for the store's life, so a sign-out is seen even while nothing subscribes.
    */
   function listenForChanges(): void {
     if (lifecycle.started) {
       return;
     }
     lifecycle.started = true;
-    source.events.addEventListener("zitadel-signout", read);
+    for (const name of SESSION_CHANGE_EVENTS) {
+      source.events.addEventListener(name, read);
+    }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
-    source.events.addEventListener("zitadel-session-changed", read);
   }
 
   /**

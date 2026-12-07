@@ -88,16 +88,11 @@ export class SessionController implements ReactiveController {
   private identityReads = 0;
 
   /**
-   * Whether the last identity read failed, so a later read that succeeds
-   * clears its error and leaves a sign-out error alone.
-   */
-  private loadFailed = false;
-
-  /**
    * Reads the identity again once another tab has changed the session.
    */
   private readonly onSessionChanged = (): void => {
-    this.reloadIdentity();
+    this.identityRequested = false;
+    this.maybeLoadIdentity();
   };
 
   /**
@@ -195,16 +190,6 @@ export class SessionController implements ReactiveController {
     return true;
   }
 
-  /**
-   * Hides the error of a failed identity read, once a later read has answered.
-   * An error from a sign-out stays.
-   */
-  private dropLoadError(): void {
-    if (!this.loadFailed) return;
-    this.loadFailed = false;
-    this.errorMessage = "";
-  }
-
   private maybeLoadIdentity(): void {
     if (this.identityRequested) return;
     let resolved: Resolved;
@@ -217,26 +202,19 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
-  /**
-   * Reads the identity again after another tab changed the session, so this
-   * host shows the new visitor, or nobody once that tab signed out.
-   */
-  private reloadIdentity(): void {
-    let resolved: Resolved;
-    try {
-      resolved = this.resolve();
-    } catch {
-      return;
-    }
-    void this.loadIdentity(resolved);
-  }
-
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
     const read = ++this.identityReads;
     try {
-      const session = await getSession(client, project.projectId);
+      const session = await getSession(client, project.projectId).catch((error: unknown) => {
+        if (isNoSession(error)) {
+          return null;
+        }
+        throw error;
+      });
       if (read !== this.identityReads) return;
-      this.dropLoadError();
+      if (this.errorMessage === FAILURE_MESSAGE.load) {
+        this.errorMessage = "";
+      }
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
         this.clearIdentity();
@@ -248,16 +226,10 @@ export class SessionController implements ReactiveController {
       this.host.requestUpdate();
     } catch (error) {
       if (read !== this.identityReads) return;
-      if (isNoSession(error)) {
-        this.dropLoadError();
-        this.clearIdentity();
-      } else {
-        const detail = sessionErrorDetail(error, "load");
-        this.loadFailed = true;
-        this.errorMessage = detail.message;
-        this.host.requestUpdate();
-        void emit(this.host, "zitadel-session-error", detail);
-      }
+      const detail = sessionErrorDetail(error, "load");
+      this.errorMessage = detail.message;
+      this.host.requestUpdate();
+      void emit(this.host, "zitadel-session-error", detail);
     } finally {
       this.onIdentitySettled?.();
     }
