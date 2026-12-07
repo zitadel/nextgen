@@ -30,10 +30,10 @@ const (
 	// found, and a flood of made-up ids must not reach the control plane.
 	missRefresh = 5 * time.Second
 	// fullResync is how often a cell reads the whole directory again, a few
-	// pages per refresh. The feed reads rows by sequence number, and a
-	// sequence number is taken before its transaction commits: a row that
-	// commits after a higher one was already read is skipped by the
-	// incremental feed, and only the full pass picks it up.
+	// pages per refresh. The feed's seq order is commit order (the
+	// directory's head row), so the incremental feed skips nothing; the full
+	// pass is a safety net for rows a control plane of an older version
+	// wrote with a plain sequence.
 	fullResync  = time.Hour
 	fullPages   = 5
 	syncTimeout = 3 * time.Second
@@ -57,6 +57,9 @@ type Placements struct {
 	missSync time.Time
 	fullAt   time.Time
 	fullSeq  int64
+	// epoch is the directory copy the cursor belongs to ("" before the
+	// first answer that names one).
+	epoch string
 
 	syncing sync.Mutex
 }
@@ -68,7 +71,11 @@ const placementsDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_placement
 );
 ALTER TABLE zitadel_nextgen.cell_placements
 	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
-	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
+	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction';
+CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_placements_epoch (
+	id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+	epoch TEXT NOT NULL
+)`
 
 var (
 	placementsOnce sync.Once
@@ -112,6 +119,11 @@ func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
 		if err != nil {
 			pool.Close()
 			p.err = fmt.Errorf("cell placements: load: %w", err)
+			return
+		}
+		if err := pool.QueryRow(ctx, `SELECT epoch FROM zitadel_nextgen.cell_placements_epoch WHERE id`).Scan(&p.epoch); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			pool.Close()
+			p.err = fmt.Errorf("cell placements: load epoch: %w", err)
 			return
 		}
 		p.apply(all)
@@ -179,12 +191,22 @@ func (p *Placements) refresh(ctx context.Context) {
 	defer cancel()
 	for {
 		p.mu.RLock()
-		since := p.seq
+		since, known := p.seq, p.epoch
 		p.mu.RUnlock()
-		batch, err := p.fetch(ctx, since)
+		batch, epoch, err := p.fetch(ctx, since)
 		if err != nil {
 			slog.WarnContext(ctx, "cell: placement feed unavailable", slog.Any("err", err))
 			return
+		}
+		if epoch != "" && epoch != known {
+			// Another directory (or the first one this copy hears of): the
+			// cursor means nothing there. Start over from the beginning.
+			if err := p.reset(ctx, epoch); err != nil {
+				slog.WarnContext(ctx, "cell: placements not reset", slog.Any("err", err))
+				return
+			}
+			slog.InfoContext(ctx, "cell: placement directory epoch changed, reading all", slog.String("epoch", epoch))
+			continue
 		}
 		if err := p.store(ctx, batch); err != nil {
 			slog.WarnContext(ctx, "cell: placements not stored", slog.Any("err", err))
@@ -212,9 +234,16 @@ func (p *Placements) fullPass(ctx context.Context) {
 		return
 	}
 	for range fullPages {
-		batch, err := p.fetch(ctx, cursor)
+		batch, epoch, err := p.fetch(ctx, cursor)
 		if err != nil {
 			slog.WarnContext(ctx, "cell: placement full pass stopped", slog.Any("err", err))
+			return
+		}
+		p.mu.RLock()
+		known := p.epoch
+		p.mu.RUnlock()
+		if epoch != "" && epoch != known {
+			// The incremental refresh resets the copy on its next run.
 			return
 		}
 		if err := p.store(ctx, batch); err != nil {
@@ -236,14 +265,40 @@ func (p *Placements) fullPass(ctx context.Context) {
 	}
 }
 
-func (p *Placements) fetch(ctx context.Context, since int64) ([]Placement, error) {
+// reset empties the copy for a new directory epoch, in the cell's database
+// and memory. Until the feed is read again a lookup misses, and the request
+// goes to the control plane, which knows every project.
+func (p *Placements) reset(ctx context.Context, epoch string) error {
+	pool, err := p.open(ctx)
+	if err != nil {
+		return err
+	}
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM zitadel_nextgen.cell_placements`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_placements_epoch (id, epoch) VALUES (true, $1)
+			ON CONFLICT (id) DO UPDATE SET epoch = EXCLUDED.epoch`, epoch)
+		return err
+	}); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.cells = map[string]Placement{}
+	p.seq, p.epoch = 0, epoch
+	p.fullAt, p.fullSeq = time.Now(), 0
+	p.mu.Unlock()
+	return nil
+}
+
+func (p *Placements) fetch(ctx context.Context, since int64) ([]Placement, string, error) {
 	bearer, err := p.cfg.SignFeed(time.Now())
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s%s?since=%d", p.cfg.Base, FeedPath, since), nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Accept", "application/json")
@@ -253,19 +308,20 @@ func (p *Placements) fetch(ctx context.Context, since int64) ([]Placement, error
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("placement feed answered %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("placement feed answered %d", resp.StatusCode)
 	}
 	var page struct {
+		Epoch      string      `json:"epoch"`
 		Placements []Placement `json:"placements"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&page); err != nil {
-		return nil, fmt.Errorf("placement feed: %w", err)
+		return nil, "", fmt.Errorf("placement feed: %w", err)
 	}
-	return page.Placements, nil
+	return page.Placements, page.Epoch, nil
 }
 
 func (p *Placements) store(ctx context.Context, batch []Placement) error {
@@ -293,7 +349,8 @@ func (p *Placements) store(ctx context.Context, batch []Placement) error {
 }
 
 // serveFeed answers a cell's feed request on the control plane: the
-// placements written after ?since, oldest first, a page at a time.
+// placements written after ?since, oldest first, a page at a time, with the
+// directory's epoch (a cell holding another epoch starts over).
 func (c *controlPlane) serveFeed(w http.ResponseWriter, r *http.Request) {
 	bearer, _ := cutBearer(r.Header.Get("Authorization"))
 	cellID, err := c.cfg.VerifyFeed(bearer, time.Now())
@@ -312,7 +369,7 @@ func (c *controlPlane) serveFeed(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	batch, err := c.dir.Since(r.Context(), since, feedPage)
+	batch, epoch, err := c.dir.Since(r.Context(), since, feedPage)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: placement feed failed", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
@@ -323,7 +380,7 @@ func (c *controlPlane) serveFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"cell": cellID, "placements": batch})
+	_ = json.NewEncoder(w).Encode(map[string]any{"cell": cellID, "epoch": epoch, "placements": batch})
 }
 
 func cutBearer(h string) (string, bool) {
