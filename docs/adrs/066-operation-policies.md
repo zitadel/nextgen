@@ -836,6 +836,33 @@ the server does not start if the template does not list the operation. An
 evaluation therefore always runs a known list of rules, and the engine does
 not fall back to all rules or to none.
 
+A dry run (`POST /policies/evaluate`) says which operation it evaluates, in
+an `operation` key beside `policy`. The server runs the check of that
+operation with the rules listed for it, and `input` and `facts` have the
+shape of that operation. A policy test file has the `operation` key on each
+case, because one file holds the cases of every operation of its policy.
+
+The `operation` key can be omitted when the template lists one operation, so
+the dry runs and test files of the three existing policies stay valid. For a
+policy with more than one operation, a dry run or a case without `operation`
+is invalid, and so is an operation that the template does not list.
+
+The rule for a server upgrade in [Data model](#data-model) also covers the
+`operations` lists. A server upgrade never adds a rule of an earlier server
+version to the list of an operation, and never adds an operation that lists
+such a rule. Either change would evaluate a setting of a stored policy in an
+operation that did not evaluate the setting before, so a deployed policy
+would become stricter without a change by its project. A new rule can be
+listed for any operation, because no stored policy has its setting yet. A
+server upgrade may remove a rule from a list, which makes a deployed policy
+less strict.
+
+The compatibility record (`internal/policy/testdata/settings_compat.json`)
+holds the `operations` lists of each policy beside its settings and config
+rules, and the test requires the lists in the record to equal the lists in
+the templates. Every change to a list therefore shows up in the diff of the
+record.
+
 The rest of the model stays as it is. A rule reads exactly the setting it is
 named after, an omitted setting switches its rule off, and a project has one
 policy of each name, pinned by a release. The `constraints` projection still
