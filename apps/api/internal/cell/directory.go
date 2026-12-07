@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,7 +19,16 @@ type Directory struct {
 	once  sync.Once
 	pool  *pgxpool.Pool
 	err   error
-	cache sync.Map // project id -> cell id ("" = not in a cell)
+	cache sync.Map // project id -> dirEntry
+}
+
+// dirTTL bounds how long a server keeps a project's cell: a project moved to
+// another cell is found within it.
+const dirTTL = time.Minute
+
+type dirEntry struct {
+	cell  string
+	until time.Time
 }
 
 const directoryDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory (
@@ -84,7 +94,7 @@ func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
 		 ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell`, projectID, cell); err != nil {
 		return fmt.Errorf("cell directory: put: %w", err)
 	}
-	d.cache.Store(projectID, cell)
+	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	return nil
 }
 
@@ -92,7 +102,10 @@ func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
 // holds itself (or does not know).
 func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	if v, ok := d.cache.Load(projectID); ok {
-		return v.(string), nil
+		if e := v.(dirEntry); time.Now().Before(e.until) {
+			return e.cell, nil
+		}
+		d.cache.Delete(projectID)
 	}
 	pool, err := d.open(ctx)
 	if err != nil {
@@ -108,6 +121,6 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("cell directory: get: %w", err)
 	}
-	d.cache.Store(projectID, cell)
+	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	return cell, nil
 }

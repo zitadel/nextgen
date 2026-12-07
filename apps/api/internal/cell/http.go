@@ -17,6 +17,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
 const (
@@ -27,6 +29,12 @@ const (
 	ServedByHeader = "X-Zitadel-Served-Cell"
 	// RegionHeader says which Vercel region ran the answering function.
 	RegionHeader = "X-Zitadel-Served-Region"
+	// RelayedHeader marks a request one server already relayed to a cell, so
+	// it is never relayed a second time.
+	RelayedHeader = "X-Zitadel-Cell-Relayed"
+	// RouteHeader says how a request reached the cell that answered it:
+	// "edge" (the edge routed it), "relay" (another server relayed it).
+	RouteHeader  = "X-Zitadel-Cell-Route"
 	bypassHeader = "x-vercel-protection-bypass"
 	apiPrefix    = "/api/v1"
 	maxBody      = 4 << 20
@@ -71,10 +79,28 @@ func Wrap(next http.Handler) http.Handler {
 				r2.RequestURI = r2.URL.RequestURI()
 				r = r2
 			}
+			route := "edge"
+			if r.Header.Get(RelayedHeader) != "" {
+				route = "relay"
+			}
+			span := trace.SpanFromContext(r.Context())
+			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
+			// A secret another cell issued reached this one (an edge without
+			// the prefix rules, or a stale route): send it on once, as it
+			// came. The other cell authenticates it; this one cannot.
+			if other, ok := secretCell(r); ok && other != cfg.Self {
+				if route == "relay" {
+					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
+					return
+				}
+				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
+				relay(w, r, cfg, other, r.Header.Get("Authorization"))
+				return
+			}
+			span.SetAttributes(attribute.String("zitadel.cell.route", route))
 			w.Header().Set(ServedByHeader, cfg.Self)
 			w.Header().Set(RegionHeader, region)
-			trace.SpanFromContext(r.Context()).SetAttributes(
-				attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
+			w.Header().Set(RouteHeader, route)
 			next.ServeHTTP(w, r)
 		})
 	case cfg.IsControlPlane():
@@ -97,8 +123,16 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
-	trace.SpanFromContext(r.Context()).SetAttributes(
-		attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
+	span := trace.SpanFromContext(r.Context())
+	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
+	// A cell-issued secret the edge did not route (no prefix rule matched):
+	// relay it once to its cell, unchanged. The miss is on the span, so
+	// Datadog counts what the edge should have taken.
+	if other, ok := secretCell(r); ok && r.Header.Get(RelayedHeader) == "" && c.cfg.Knows(other) {
+		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
+		relay(w, r, c.cfg, other, r.Header.Get("Authorization"))
+		return
+	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
 	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
 		c.create(w, r)
@@ -266,12 +300,19 @@ func sameHost(origin, host string) bool {
 // forward sends the request once to its project's cell, with the hop in place
 // of the caller's credential, and copies the answer back.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
-	hop, err := c.cfg.SignHop(projectID)
+	hop, err := c.cfg.SignHop(projectID, cellID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
 		return
 	}
+	relay(w, r, c.cfg, cellID, "Bearer "+hop, attribute.String("zitadel.project_id", projectID))
+}
+
+// relay sends the request once to a cell with the given Authorization and
+// copies the answer back. It marks the request as relayed, so the cell that
+// receives it never relays it again.
+func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authorization string, attrs ...attribute.KeyValue) {
 	var body io.Reader
 	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
@@ -281,7 +322,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		}
 		body = bytes.NewReader(b)
 	}
-	target := c.cfg.Base + "/" + cellID + r.URL.EscapedPath()
+	target := cfg.Base + "/" + cellID + r.URL.EscapedPath()
 	if r.URL.RawQuery != "" {
 		target += "?" + r.URL.RawQuery
 	}
@@ -295,14 +336,15 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 			out.Header[h] = v
 		}
 	}
-	out.Header.Set("Authorization", "Bearer "+hop)
-	if c.cfg.Bypass != "" {
-		out.Header.Set(bypassHeader, c.cfg.Bypass)
+	out.Header.Set("Authorization", authorization)
+	out.Header.Set(RelayedHeader, "1")
+	if cfg.Bypass != "" {
+		out.Header.Set(bypassHeader, cfg.Bypass)
 	}
 	start := time.Now()
 	ctx, span := trace.SpanFromContext(r.Context()).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
 		Start(r.Context(), "cell.forward "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
+			trace.WithAttributes(append(attrs, attribute.String("zitadel.cell.target", cellID))...))
 	defer span.End()
 	out = out.WithContext(ctx)
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
@@ -313,7 +355,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		return
 	}
 	defer resp.Body.Close()
-	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", logSafe(cellID)), slog.String("project_id", logSafe(projectID)),
+	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", logSafe(cellID)),
 		slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
 	for k, v := range resp.Header {
 		switch http.CanonicalHeaderKey(k) {
@@ -326,6 +368,17 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// secretCell is the cell a request's bearer names, when it is a cell-issued
+// project secret (zsk_<cell>_...).
+func secretCell(r *http.Request) (string, bool) {
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return "", false
+	}
+	cellID, _, ok := domain.SplitCellSecret(strings.TrimSpace(bearer))
+	return cellID, ok
 }
 
 // CreateIn creates a project in a cell, as the cloud sign-up does there (no

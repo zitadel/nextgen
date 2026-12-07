@@ -209,6 +209,32 @@
       }
     },
     {
+      "source": "/api/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
+          "value": "Bearer zsk_eu1_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "authorization",
+          "value": "Bearer zsk_us1_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
       "source": "/eu1/(.*)",
       "destination": {
         "service": "cell-eu"

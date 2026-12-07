@@ -17,7 +17,13 @@
 //     so the console lists it and authorizes people on it), and the
 //     directory remembers its cell. Every later request that names the
 //     project is authorized here and forwarded once to its cell.
-//   - NEXTGEN_CELL_HOP_SECRET signs the hop (HMAC-SHA256), shared by both sides.
+//   - NEXTGEN_CELL_HOP_SECRET is the control plane's hop secret. Each cell's
+//     hops are signed with a key derived from it for that cell and carry the
+//     cell as audience. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own
+//     derived key) when set, else derives it from the secret too.
+//   - A project secret a cell issues starts with zsk_<cell>_ (see
+//     domain.CellSecretPrefix): the edge routes it to its cell by prefix, and
+//     a server it reaches anyway relays it there once.
 //   - NEXTGEN_CELL_BYPASS is the Vercel deployment-protection bypass a hop
 //     needs on a protected preview (default VERCEL_AUTOMATION_BYPASS_SECRET).
 //   - NEXTGEN_CELL_BASE is the origin cells are reached at (default
@@ -28,7 +34,7 @@
 // Known gaps, on purpose for the POC: a cell's public base carries no /<id>
 // (issuers and links it builds name the bare origin), the forwarding checks
 // read access only (any member who can read a project may write through the
-// hop), and the directory has no revocation or move story.
+// hop), and the directory has no move story beyond a short cache.
 package cell
 
 import (
@@ -44,6 +50,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
 // HopPrefix starts the bearer a control plane sends a cell.
@@ -59,6 +67,7 @@ type Config struct {
 	Self      string
 	Cells     []string
 	Secret    []byte
+	HopKey    []byte
 	Bypass    string
 	Base      string
 	Directory string
@@ -75,6 +84,7 @@ func Load() Config {
 		loaded = Config{
 			Self:      strings.TrimSpace(os.Getenv("NEXTGEN_CELL_ID")),
 			Secret:    []byte(os.Getenv("NEXTGEN_CELL_HOP_SECRET")),
+			HopKey:    []byte(os.Getenv("NEXTGEN_CELL_HOP_KEY")),
 			Bypass:    strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BYPASS")),
 			Base:      strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BASE")), "/"),
 			Directory: os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
@@ -109,35 +119,61 @@ func (c Config) Knows(id string) bool { return slices.Contains(c.Cells, id) }
 
 type hopClaims struct {
 	Project string `json:"p"`
+	// Cell is the hop's audience: the one cell that may accept it.
+	Cell    string `json:"c"`
 	Expires int64  `json:"e"`
 }
 
-// SignHop returns the bearer that lets a cell act on projectID as its secret
-// would, for a short while.
-func (c Config) SignHop(projectID string) (string, error) {
+// SignHop returns the bearer that lets cellID act on projectID as its secret
+// would, for a short while. It is signed with that cell's own key, derived
+// from the control plane's secret, so a hop for one cell is worthless in any
+// other, and a cell given only its own key (NEXTGEN_CELL_HOP_KEY) cannot
+// mint hops for another.
+func (c Config) SignHop(projectID, cellID string) (string, error) {
 	if len(c.Secret) == 0 {
 		return "", errors.New("cell: NEXTGEN_CELL_HOP_SECRET is not set")
 	}
-	payload, err := json.Marshal(hopClaims{Project: projectID, Expires: time.Now().Add(hopTTL).Unix()})
+	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix()})
 	if err != nil {
 		return "", err
 	}
 	body := base64.RawURLEncoding.EncodeToString(payload)
-	return HopPrefix + body + "." + c.sign(body), nil
+	return HopPrefix + body + "." + sign(c.hopKey(cellID), body), nil
+}
+
+// MintSecret is how a project secret is handed out: on a cell, with the
+// cell's code in front (domain.CellSecretPrefix), so the edge can route it;
+// anywhere else, as it is.
+func (c Config) MintSecret(jwe string) string {
+	if !c.IsCell() || jwe == "" {
+		return jwe
+	}
+	return domain.CellSecretPrefix + c.Self + "_" + jwe
+}
+
+// hopKey is the key hops for cellID are signed with: NEXTGEN_CELL_HOP_KEY on
+// the cell itself when set, otherwise HMAC(secret, "cell-hop:"+cellID).
+func (c Config) hopKey(cellID string) []byte {
+	if cellID == c.Self && len(c.HopKey) > 0 {
+		return c.HopKey
+	}
+	m := hmac.New(sha256.New, c.Secret)
+	m.Write([]byte("cell-hop:" + cellID))
+	return m.Sum(nil)
 }
 
 // VerifyHop returns the project a hop bearer names, if its signature holds
 // and it has not expired.
 func (c Config) VerifyHop(bearer string) (string, error) {
-	if len(c.Secret) == 0 {
-		return "", errors.New("cell: hops are off (no NEXTGEN_CELL_HOP_SECRET)")
+	if len(c.Secret) == 0 && len(c.HopKey) == 0 {
+		return "", errors.New("cell: hops are off (no NEXTGEN_CELL_HOP_SECRET or NEXTGEN_CELL_HOP_KEY)")
 	}
 	rest, ok := strings.CutPrefix(bearer, HopPrefix)
 	if !ok {
 		return "", errors.New("cell: not a hop")
 	}
 	body, sig, ok := strings.Cut(rest, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(c.sign(body))) {
+	if !ok || !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(c.Self), body))) {
 		return "", errors.New("cell: hop signature does not hold")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(body)
@@ -154,11 +190,14 @@ func (c Config) VerifyHop(bearer string) (string, error) {
 	if claims.Project == "" {
 		return "", errors.New("cell: hop names no project")
 	}
+	if claims.Cell != c.Self {
+		return "", errors.New("cell: hop is for another cell")
+	}
 	return claims.Project, nil
 }
 
-func (c Config) sign(body string) string {
-	m := hmac.New(sha256.New, c.Secret)
+func sign(key []byte, body string) string {
+	m := hmac.New(sha256.New, key)
 	m.Write([]byte(body))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }

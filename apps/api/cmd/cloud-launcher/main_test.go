@@ -604,7 +604,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	for _, rewrite := range config.Rewrites {
 		// The cron job calls the cloud's own host, so go.zitadel.com's rule
 		// does not apply; every other rule still does.
-		if forGoImportHost(rewrite.Has) {
+		if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) {
 			continue
 		}
 		if routeMatches(rewrite.Source, audit.RetentionTriggerPath) {
@@ -643,7 +643,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || !routeMatches(rewrite.Source, path) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -720,7 +720,15 @@ const goImportHost = "go.zitadel.com"
 // property it is conditioned on (host, header, cookie or query) and its value.
 type hasCondition struct {
 	Type  string `json:"type"`
+	Key   string `json:"key"`
 	Value string `json:"value"`
+}
+
+// onlyWithHeader reports whether a rule applies only to requests that carry
+// a header, such as a cell-issued secret's Authorization (cell POC). A path
+// alone never reaches it, so the path tables below skip it.
+func onlyWithHeader(has []hasCondition) bool {
+	return slices.ContainsFunc(has, func(c hasCondition) bool { return c.Type == "header" })
 }
 
 // forGoImportHost reports whether a rule applies only on goImportHost, never

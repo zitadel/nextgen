@@ -150,6 +150,9 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 }
 
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
+	// A cell-issued secret carries its cell in plain text before the JWE
+	// (cell POC); the JWE alone is the credential.
+	_, token, _ = SplitCellSecret(token)
 	header, err := DecodeStoredKeyJWEHeader(token)
 	if err != nil {
 		return nil, err

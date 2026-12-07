@@ -53,8 +53,8 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 	return &api.CreateProjectResponse{
 		ID:            project.ID,
 		Name:          project.Name,
-		ProjectSecret: projectSecret,
-		PreviewSecret: previewSecret,
+		ProjectSecret: cell.Load().MintSecret(projectSecret),
+		PreviewSecret: cell.Load().MintSecret(previewSecret),
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
