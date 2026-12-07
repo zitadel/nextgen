@@ -11,6 +11,50 @@
         "name": "useUser",
         "why": "Qwik hooks are named use*, and useUser keeps the signed-in user in a Qwik store that a browser-only visible task subscribes to."
       },
+      "myProfile": {
+        "name": "useMyProfile",
+        "why": "Qwik hooks are named use*, and useMyProfile keeps the signed-in user's own profile in a Qwik store that a browser-only task subscribes to."
+      },
+      "myUserSchema": {
+        "name": "useMyUserSchema",
+        "why": "Qwik hooks are named use*, and useMyUserSchema keeps the schema that describes the signed-in user's profile in a Qwik store that a browser-only task subscribes to."
+      },
+      "mySessionDetails": {
+        "name": "useMySessionDetails",
+        "why": "Qwik hooks are named use*, and useMySessionDetails keeps the details of the signed-in user's current session in a Qwik store that a browser-only task subscribes to."
+      },
+      "mySessions": {
+        "name": "useMySessions",
+        "why": "Qwik hooks are named use*, and useMySessions keeps the signed-in user's sessions in a Qwik store that a browser-only task subscribes to."
+      },
+      "myPasskeys": {
+        "name": "useMyPasskeys",
+        "why": "Qwik hooks are named use*, and useMyPasskeys keeps the signed-in user's passkeys in a Qwik store that a browser-only task subscribes to."
+      },
+      "myIdentityLinks": {
+        "name": "useMyIdentityLinks",
+        "why": "Qwik hooks are named use*, and useMyIdentityLinks keeps the signed-in user's linked external identities in a Qwik store that a browser-only task subscribes to."
+      },
+      "myConsents": {
+        "name": "useMyConsents",
+        "why": "Qwik hooks are named use*, and useMyConsents keeps the consents the signed-in user has given in a Qwik store that a browser-only task subscribes to."
+      },
+      "myPasswordState": {
+        "name": "useMyPasswordState",
+        "why": "Qwik hooks are named use*, and useMyPasswordState keeps the state of the signed-in user's password in a Qwik store that a browser-only task subscribes to."
+      },
+      "myAccessTokens": {
+        "name": "useMyAccessTokens",
+        "why": "Qwik hooks are named use*, and useMyAccessTokens keeps the signed-in user's personal access tokens in a Qwik store that a browser-only task subscribes to."
+      },
+      "myTeams": {
+        "name": "useMyTeams",
+        "why": "Qwik hooks are named use*, and useMyTeams keeps the teams the signed-in user belongs to in a Qwik store that a browser-only task subscribes to."
+      },
+      "myProjects": {
+        "name": "useMyProjects",
+        "why": "Qwik hooks are named use*, and useMyProjects keeps the projects the signed-in user can reach in a Qwik store that a browser-only task subscribes to."
+      },
       "extras": []
     }
   }

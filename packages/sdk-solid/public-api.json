@@ -11,6 +11,50 @@
         "name": "useUser",
         "why": "Solid libraries name a hook that reads state shared across the page use* (useContext, useWindowSize, useAuth), and useUser returns a store that the shared session subscription updates, so reading user.status in JSX stays reactive."
       },
+      "myProfile": {
+        "name": "createMyProfile",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyProfile returns the signed-in user's profile as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myUserSchema": {
+        "name": "createMyUserSchema",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyUserSchema returns the schema that describes the signed-in user's fields as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "mySessionDetails": {
+        "name": "createMySessionDetails",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMySessionDetails returns the details of the current session as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "mySessions": {
+        "name": "createMySessions",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMySessions returns the signed-in user's sessions as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myPasskeys": {
+        "name": "createMyPasskeys",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyPasskeys returns the signed-in user's passkeys as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myIdentityLinks": {
+        "name": "createMyIdentityLinks",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyIdentityLinks returns the identity provider links of the signed-in user as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myConsents": {
+        "name": "createMyConsents",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyConsents returns the consents the signed-in user has given as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myPasswordState": {
+        "name": "createMyPasswordState",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyPasswordState returns the state of the signed-in user's password as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myAccessTokens": {
+        "name": "createMyAccessTokens",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyAccessTokens returns the signed-in user's personal access tokens as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myTeams": {
+        "name": "createMyTeams",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyTeams returns the teams the signed-in user belongs to as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
+      "myProjects": {
+        "name": "createMyProjects",
+        "why": "Solid libraries name a primitive that creates reactive state create* (createSignal, createResource, createStore), and createMyProjects returns the projects the signed-in user can reach as a store that updates when the read settles, so reading it in JSX stays reactive."
+      },
       "extras": []
     }
   }

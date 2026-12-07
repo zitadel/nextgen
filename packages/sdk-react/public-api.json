@@ -10,6 +10,50 @@
       "user": {
         "name": "useUser",
         "why": "React hooks are named use*, and useUser reads the signed-in user from the same shared store as useSession."
+      },
+      "myMyProfile": {
+        "name": "useMyProfile",
+        "why": "React hooks are named use*, and useMyProfile reads the signed-in user's own profile through useSyncExternalStore."
+      },
+      "myMyUserSchema": {
+        "name": "useMyUserSchema",
+        "why": "React hooks are named use*, and useMyUserSchema reads the schema that describes the signed-in user's profile fields through useSyncExternalStore."
+      },
+      "myMySessionDetails": {
+        "name": "useMySessionDetails",
+        "why": "React hooks are named use*, and useMySessionDetails reads the details of the current session through useSyncExternalStore."
+      },
+      "myMySessions": {
+        "name": "useMySessions",
+        "why": "React hooks are named use*, and useMySessions reads the signed-in user's sessions through useSyncExternalStore."
+      },
+      "myMyPasskeys": {
+        "name": "useMyPasskeys",
+        "why": "React hooks are named use*, and useMyPasskeys reads the signed-in user's registered passkeys through useSyncExternalStore."
+      },
+      "myMyIdentityLinks": {
+        "name": "useMyIdentityLinks",
+        "why": "React hooks are named use*, and useMyIdentityLinks reads the external identities linked to the signed-in user through useSyncExternalStore."
+      },
+      "myMyConsents": {
+        "name": "useMyConsents",
+        "why": "React hooks are named use*, and useMyConsents reads the consents the signed-in user has granted through useSyncExternalStore."
+      },
+      "myMyPasswordState": {
+        "name": "useMyPasswordState",
+        "why": "React hooks are named use*, and useMyPasswordState reads whether the signed-in user has a password and its state through useSyncExternalStore."
+      },
+      "myMyAccessTokens": {
+        "name": "useMyAccessTokens",
+        "why": "React hooks are named use*, and useMyAccessTokens reads the signed-in user's personal access tokens through useSyncExternalStore."
+      },
+      "myMyTeams": {
+        "name": "useMyTeams",
+        "why": "React hooks are named use*, and useMyTeams reads the teams the signed-in user belongs to through useSyncExternalStore."
+      },
+      "myMyProjects": {
+        "name": "useMyProjects",
+        "why": "React hooks are named use*, and useMyProjects reads the projects the signed-in user can access through useSyncExternalStore."
       }
     }
   }

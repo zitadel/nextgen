@@ -11,7 +11,51 @@
         "name": "useUser",
         "why": "Svelte libraries name a hook that reads shared state use* (useSonner, useClerkContext), and useUser is a function that returns a readable store of the signed-in user, read in a component as $user."
       },
-      "extras": []
+      "extras": [],
+      "profile": {
+        "name": "zitadelProfile",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelProfile is a function that returns a readable store of the signed-in user's own profile, read in a component as $profile."
+      },
+      "userSchema": {
+        "name": "zitadelUserSchema",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelUserSchema is a function that returns a readable store of the schema of the signed-in user's own profile, read in a component as $userSchema."
+      },
+      "sessionDetails": {
+        "name": "zitadelSessionDetails",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelSessionDetails is a function that returns a readable store of the details of the current session, read in a component as $sessionDetails."
+      },
+      "sessions": {
+        "name": "zitadelSessions",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelSessions is a function that returns a readable store of the signed-in user's sessions, read in a component as $sessions."
+      },
+      "passkeys": {
+        "name": "zitadelPasskeys",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelPasskeys is a function that returns a readable store of the signed-in user's passkeys, read in a component as $passkeys."
+      },
+      "identityLinks": {
+        "name": "zitadelIdentityLinks",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelIdentityLinks is a function that returns a readable store of the identity provider links on the signed-in user's account, read in a component as $identityLinks."
+      },
+      "consents": {
+        "name": "zitadelConsents",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelConsents is a function that returns a readable store of the consents the signed-in user has granted, read in a component as $consents."
+      },
+      "passwordState": {
+        "name": "zitadelPasswordState",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelPasswordState is a function that returns a readable store of whether and how the signed-in user's password is set, read in a component as $passwordState."
+      },
+      "accessTokens": {
+        "name": "zitadelAccessTokens",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelAccessTokens is a function that returns a readable store of the signed-in user's personal access tokens, read in a component as $accessTokens."
+      },
+      "teams": {
+        "name": "zitadelTeams",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelTeams is a function that returns a readable store of the teams the signed-in user belongs to, read in a component as $teams."
+      },
+      "projects": {
+        "name": "zitadelProjects",
+        "why": "Svelte browser hooks are named zitadel<Resource> (zitadelPasskeys, zitadelSessions), and zitadelProjects is a function that returns a readable store of the projects the signed-in user can reach, read in a component as $projects."
+      }
     }
   }
 }

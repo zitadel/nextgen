@@ -1,0 +1,104 @@
+import { operations } from "@zitadel/api/generated/operations";
+
+import { getApi, getZitadelConfig, type ZitadelApi } from "../config.js";
+import { defineResource, type ResourceStore } from "./define.js";
+
+/**
+ * The operation names of the API that the caller's own session may read, with a store for each.
+ * Every name here is a `GET` operation that `GET /users/me` or `GET /sessions/me` scope to the caller.
+ */
+export const selfReadOperations = [
+  "getMyUser",
+  "getMyUserSchema",
+  "getMySession",
+  "listMySessions",
+  "listMyPasskeys",
+  "listMyIdentityLinks",
+  "listMyConsents",
+  "getMyPasswordState",
+  "listMyPersonalAccessTokens",
+  "listMyTeams",
+  "listMyProjects",
+] as const;
+
+/**
+ * The self-scoped operations that change data. They need a write helper before they can be exposed,
+ * so the test lists them here until then.
+ */
+export const pendingWriteOperations = [
+  "updateMyUser",
+  "revokeMySession",
+  "revokeMyConsents",
+  "revokeMyConsent",
+  "createMyPersonalAccessToken",
+  "revokeMyPersonalAccessToken",
+] as const;
+
+/**
+ * The self-scoped reads that are not exposed as a store, each with the reason.
+ */
+export const excludedOperations: Readonly<Record<string, string>> = {
+  getMySessionCsrfToken: "Returns a request token, not data to render.",
+};
+
+type SelfRead = (typeof selfReadOperations)[number] & keyof ZitadelApi;
+type Operation<K extends SelfRead> = Extract<ZitadelApi[K], (...args: never[]) => unknown>;
+type Params<K extends SelfRead> = NonNullable<Parameters<Operation<K>>[0]>;
+type Data<K extends SelfRead> = Awaited<ReturnType<Operation<K>>>;
+
+/**
+ * Calls one operation of the configured project's API, filling `project_id` when the operation takes it.
+ *
+ * @param op - The operation name.
+ * @param params - The parameters the caller passed.
+ * @throws When `configureZitadel()` has not run on this page.
+ */
+function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
+  const project = getZitadelConfig();
+  if (!project) {
+    throw new Error("configureZitadel() has not run on this page.");
+  }
+  const takesProject = operations
+    .find((entry) => entry.id === op)
+    ?.parameters.some((parameter) => parameter.name === "project_id");
+  const withProject = takesProject
+    ? { project_id: project.projectId, ...(params as object) }
+    : params;
+  const api = getApi(project) as unknown as Record<
+    string,
+    ((p: unknown) => Promise<unknown>) | undefined
+  >;
+  const call = api[op];
+  if (!call) {
+    throw new Error(`Unknown operation: ${op}`);
+  }
+  return call(withProject);
+}
+
+/**
+ * Builds the store factory for one self-scoped read.
+ *
+ * @param op - The operation name.
+ */
+function selfResource<K extends SelfRead>(op: K): (params?: Params<K>) => ResourceStore<Data<K>> {
+  return defineResource<Params<K>, Data<K>>(
+    (params) => callOperation(op, params) as Promise<Data<K>>,
+  );
+}
+
+/**
+ * The store factory of each self-scoped read, keyed by operation name.
+ */
+export const selfStores = {
+  getMyUser: selfResource("getMyUser"),
+  getMyUserSchema: selfResource("getMyUserSchema"),
+  getMySession: selfResource("getMySession"),
+  listMySessions: selfResource("listMySessions"),
+  listMyPasskeys: selfResource("listMyPasskeys"),
+  listMyIdentityLinks: selfResource("listMyIdentityLinks"),
+  listMyConsents: selfResource("listMyConsents"),
+  getMyPasswordState: selfResource("getMyPasswordState"),
+  listMyPersonalAccessTokens: selfResource("listMyPersonalAccessTokens"),
+  listMyTeams: selfResource("listMyTeams"),
+  listMyProjects: selfResource("listMyProjects"),
+} satisfies Record<SelfRead, unknown>;
