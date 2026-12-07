@@ -212,6 +212,9 @@ catalogs:
     '@dagrejs/dagre':
       specifier: ^3.1.3
       version: 3.1.3
+    '@datadog/browser-rum-slim':
+      specifier: ^7.19.0
+      version: 7.19.0
     '@edge-runtime/vm':
       specifier: ^5.0.0
       version: 5.0.0
@@ -928,6 +931,9 @@ importers:
 
   apps/cloud-console:
     dependencies:
+      '@datadog/browser-rum-slim':
+        specifier: 'catalog:'
+        version: 7.19.0
       '@vercel/analytics':
         specifier: 'catalog:'
         version: 2.0.1(next@16.4.6(@babel/core@8.0.5)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.104.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.59.3))(vue@3.5.45(typescript@6.0.3))
@@ -4042,6 +4048,23 @@ packages:
 
   '@dagrejs/graphlib@4.0.6':
     resolution: {integrity: sha512-Hjv7hbfmSBMP4nVXMFt4gusqWWHghQF0qNT4V5KHo4Jatvd+2L5VHKFnnIjXVuDnaHIRz7ZuHSnlf0RuZkOwWA==}
+
+  '@datadog/browser-core@7.19.0':
+    resolution: {integrity: sha512-Ubxx8kg1eH892fE/skMUD9AAzlyjs6MsGOzewVdATbU44IXIJuIFufCsm+bY7a2+nB0zX85g8u26LW1T2YIvqQ==}
+
+  '@datadog/browser-rum-core@7.19.0':
+    resolution: {integrity: sha512-knyAaaiQpibS7rDDh1kTT7s2beP1xML5svHa9aGCNDWlP3Qsb+YYpFWKjSBdk4bKS53vf12/ZGN81I900htzpQ==}
+
+  '@datadog/browser-rum-slim@7.19.0':
+    resolution: {integrity: sha512-WhZ/+l6/HAH1OoV9G/DloizpTOXOBF5hv8KkWCeCvDEYEhNS7zLyO4vPBtFJa6JzpPQrj1p/wZwnbUtT/UC6rg==}
+    peerDependencies:
+      '@datadog/browser-logs': 7.19.0
+    peerDependenciesMeta:
+      '@datadog/browser-logs':
+        optional: true
+
+  '@datadog/js-core@0.0.23':
+    resolution: {integrity: sha512-AaDluda54W3mCsRGkjUEO2LjQQP3iwQKi5Lei1WDmGGV7kSb46GnAi6kEUN5PsgOZcQfdDIXEi3Qv27eMJoEDw==}
 
   '@dxup/nuxt@0.5.10':
     resolution: {integrity: sha512-54Vehb7LmR7qYpC6KFwjDTSm6CB1CayBu+JXdHrPLrIjjr5xAgb43jvgOU+mnB+tsRh414fSsEy0QjBMKILQ8g==}
@@ -19416,6 +19439,23 @@ snapshots:
       '@dagrejs/graphlib': 4.0.6
 
   '@dagrejs/graphlib@4.0.6': {}
+
+  '@datadog/browser-core@7.19.0':
+    dependencies:
+      '@datadog/js-core': 0.0.23
+
+  '@datadog/browser-rum-core@7.19.0':
+    dependencies:
+      '@datadog/browser-core': 7.19.0
+      '@datadog/js-core': 0.0.23
+
+  '@datadog/browser-rum-slim@7.19.0':
+    dependencies:
+      '@datadog/browser-core': 7.19.0
+      '@datadog/browser-rum-core': 7.19.0
+      '@datadog/js-core': 0.0.23
+
+  '@datadog/js-core@0.0.23': {}
 
   '@dxup/nuxt@0.5.10(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.150.0)(rolldown@1.2.19)(rollup@4.67.4)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(cssnano@9.9.0(postcss@8.5.32))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.32)(uglify-js@3.19.3))':
     dependencies:

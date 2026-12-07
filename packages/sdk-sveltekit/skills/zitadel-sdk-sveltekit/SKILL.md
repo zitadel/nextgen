@@ -145,7 +145,7 @@ names and defaults against the installed version rather than assuming.
 - **Client-side navigation skips the hook.** Without a `+page.server.ts` guard,
   only the `ZitadelSession` card sends a signed-out visitor away.
 
-- Reading who is signed in from components: `zitadelSession` from
+- Reading who is signed in from components: `useSession` from
   `@zitadel/sdk-sveltekit/components` (it takes no arguments). It reads in the
   browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
@@ -160,8 +160,8 @@ names and defaults against the installed version rather than assuming.
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
 
-- Reading only the signed-in user from components: `zitadelUser` from
+- Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-sveltekit/components` (it takes no arguments). It is the user
-  view of the session: it shares the read of `zitadelSession`, loads the same
+  view of the session: it shares the read of `useSession`, loads the same
   way and never carries a token. The README has the result fields and the
   statuses.
