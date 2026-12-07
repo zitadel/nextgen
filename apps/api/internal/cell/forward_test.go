@@ -159,3 +159,18 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 		t.Fatalf("platform: code %d", rec.Code)
 	}
 }
+
+// TestForwardTellsAnExpiredSessionToSignInAgain: a person's credential that
+// is no longer good is 401 (sign in again), not 403.
+func TestForwardTellsAnExpiredSessionToSignInAgain(t *testing.T) {
+	SetPersonOf(func(*http.Request) (Person, bool, error) { return Person{}, false, ErrUnauthenticated })
+	t.Cleanup(func() { SetPersonOf(nil) })
+	cp := &controlPlane{cfg: Config{Cells: []string{"eu1"}, Secret: []byte("s")}}
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_eu/users", nil)
+	r.AddCookie(&http.Cookie{Name: "s", Value: "expired"})
+	rec := httptest.NewRecorder()
+	cp.forward(rec, r, "eu1", "proj_eu")
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+}

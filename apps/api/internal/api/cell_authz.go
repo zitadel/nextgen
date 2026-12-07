@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -19,7 +18,9 @@ import (
 // the operator path is asked only for a person homed there.
 func CellAuthzAnswerer(db *service.DB, platformProjectID string) cell.Answerer {
 	return func(ctx context.Context, q cell.CheckQuestion) (cell.CheckAnswer, error) {
-		answer := cell.CheckAnswer{Revision: time.Now().UnixMilli()}
+		// Taken before the grants are read: the answer saw every write
+		// stamped at or before it.
+		answer := cell.CheckAnswer{Revision: cell.Revision(ctx)}
 		p, err := q.Params()
 		if err != nil {
 			return answer, err

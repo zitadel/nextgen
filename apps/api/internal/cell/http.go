@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -95,6 +96,14 @@ func Wrap(next http.Handler) http.Handler {
 			route := "edge"
 			if r.Header.Get(RelayedHeader) != "" {
 				route = "relay"
+			}
+			r = cfg.trustClientIP(r, cfg.Self, time.Now())
+			// Only the control plane places a project in a cell.
+			if isProjectCreate(r) {
+				var ok bool
+				if r, ok = admitCreate(w, r, cfg); !ok {
+					return
+				}
 			}
 			span := trace.SpanFromContext(r.Context())
 			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
@@ -255,6 +264,7 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
+	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
 		if p == "" {
 			p = "/"
@@ -281,7 +291,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// committed at, so a console can ask a cell for Checks at least that
 	// fresh (a write that changed no grant only costs a cache miss).
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w = &revisionWriter{ResponseWriter: w}
+		w = &revisionWriter{ResponseWriter: w, ctx: r.Context(), dir: c.dir}
 	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
@@ -519,7 +529,13 @@ func sameHost(origin, host string) bool {
 // PersonOf tells the control plane who a request signs in: the person, or
 // ok=false for anything that is not one. The server installs it
 // (SetPersonOf); this package reads no credentials itself.
+// ErrUnauthenticated is a PersonOf error for a person's credential that is
+// no longer good (an expired or revoked session): the caller is told 401, so
+// a client signs in again, not 403.
 type PersonOf func(r *http.Request) (person Person, ok bool, err error)
+
+// ErrUnauthenticated: see PersonOf.
+var ErrUnauthenticated = errors.New("cell: the credential is no longer valid")
 
 var (
 	personOfMu sync.RWMutex
@@ -551,6 +567,10 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		return
 	}
 	person, ok, err := find(r)
+	if errors.Is(err, ErrUnauthenticated) {
+		writeError(w, http.StatusUnauthorized, "cell.unauthenticated", "the session or token is no longer valid")
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: person lookup failed", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the caller could not be authenticated")
@@ -617,6 +637,9 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		out.Header.Set("Authorization", authorization)
 	}
 	out.Header.Set(RelayedHeader, "1")
+	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {
+		out.Header.Set(ClientIPHeader, v)
+	}
 	if cfg.Bypass != "" {
 		out.Header.Set(bypassHeader, cfg.Bypass)
 	}
@@ -722,8 +745,10 @@ func secretCell(r *http.Request) (string, bool) {
 }
 
 // CreateIn creates a project in a cell, as the cloud sign-up does there (no
-// credential: the project starts unowned in the cell; the control plane's
-// stub carries its owner). It returns the cell's answer as it came.
+// person's credential: the project starts unowned in the cell; the control
+// plane's stub carries its owner). The control plane signs the create for
+// the cell and its body (CreateHeader); a cell refuses a create without it.
+// It returns the cell's answer as it came.
 func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
 	cfg := Load()
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
@@ -741,6 +766,11 @@ func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, err
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	create, err := cfg.SignCreate(cellID, time.Now(), payload)
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set(CreateHeader, create)
 	if cfg.Bypass != "" {
 		req.Header.Set(bypassHeader, cfg.Bypass)
 	}

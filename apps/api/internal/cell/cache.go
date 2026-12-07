@@ -63,6 +63,9 @@ const (
 	// within it, so cold instances do not purge together.
 	cachePurgeEvery = time.Minute
 	cachePurgeBatch = 1000
+	// cacheMaxRows is the size past which a purge also drops live entries,
+	// those closest to expiring first.
+	cacheMaxRows = 100000
 )
 
 // cacheDDL makes the shared cache. UNLOGGED: Postgres writes no WAL for it,
@@ -338,6 +341,17 @@ func (s *PGStore) maybePurge(pool *pgxpool.Pool) {
 				SELECT ctid FROM zitadel_nextgen.cell_cache WHERE expires_at < now() LIMIT $1 FOR UPDATE SKIP LOCKED)`,
 			cachePurgeBatch); err != nil {
 			slog.Warn("cell cache: purge failed", slog.Any("err", err))
+			return
+		}
+		// Bounded: past cacheMaxRows (the planner's estimate, no count),
+		// the entries closest to expiring go first, a batch per purge.
+		if _, err := pool.Exec(ctx,
+			`DELETE FROM zitadel_nextgen.cell_cache WHERE ctid IN (
+				SELECT ctid FROM zitadel_nextgen.cell_cache
+				WHERE (SELECT reltuples FROM pg_class WHERE oid = 'zitadel_nextgen.cell_cache'::regclass) > $1
+				ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)`,
+			cacheMaxRows, cachePurgeBatch); err != nil {
+			slog.Warn("cell cache: trim failed", slog.Any("err", err))
 		}
 	}()
 }

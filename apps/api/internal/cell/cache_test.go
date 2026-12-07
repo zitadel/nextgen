@@ -273,6 +273,11 @@ func TestPGStoreFirstReadWaitsForTheOpen(t *testing.T) {
 	if s.ready(5*time.Second) == nil {
 		t.Fatal("the first read did not get the store")
 	}
+	t.Cleanup(func() {
+		if pool := s.ready(0); pool != nil {
+			_, _ = pool.Exec(context.Background(), `DROP TABLE IF EXISTS zitadel_nextgen.cell_cache`)
+		}
+	})
 	cold := NewPGStore("postgres://nobody@127.0.0.1:1/none?connect_timeout=1", []byte("k"))
 	start := time.Now()
 	if cold.ready(50*time.Millisecond) != nil {

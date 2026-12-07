@@ -58,7 +58,8 @@ func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) 
 	token, err := s.tokenService.IntrospectToken(ctx, c.Value)
 	if err != nil {
 		if isRejectedToken(err) {
-			return cell.Person{}, false, nil
+			// The session is gone: sign in again (401), not "forbidden".
+			return cell.Person{}, false, cell.ErrUnauthenticated
 		}
 		return cell.Person{}, false, introspectionFailure(err)
 	}

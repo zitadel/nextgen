@@ -284,6 +284,8 @@ func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 // write that succeeded, when the answer starts: after the write committed.
 type revisionWriter struct {
 	http.ResponseWriter
+	ctx   context.Context
+	dir   *Directory
 	wrote bool
 }
 
@@ -291,7 +293,7 @@ func (w *revisionWriter) WriteHeader(code int) {
 	if !w.wrote {
 		w.wrote = true
 		if code < 400 {
-			w.Header().Set(AuthzRevisionHeader, strconv.FormatInt(time.Now().UnixMilli(), 10))
+			w.Header().Set(AuthzRevisionHeader, strconv.FormatInt(w.dir.Revision(w.ctx), 10))
 		}
 	}
 	w.ResponseWriter.WriteHeader(code)

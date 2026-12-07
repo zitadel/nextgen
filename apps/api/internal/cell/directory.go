@@ -231,3 +231,25 @@ func (d *Directory) Since(ctx context.Context, seq int64, limit int) ([]Placemen
 	}
 	return out, epoch, nil
 }
+
+// Revision is the authz revision a control-plane answer or write is stamped
+// with: the control plane database's clock in milliseconds, one clock for
+// every control-plane instance (each instance's own clock may run apart, and
+// a cell compares revisions from any of them). The local clock stands in
+// when the database cannot be read.
+func (d *Directory) Revision(ctx context.Context) int64 {
+	if d != nil {
+		if pool, err := d.open(ctx); err == nil {
+			var v int64
+			if err := pool.QueryRow(ctx, `SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint`).Scan(&v); err == nil {
+				return v
+			}
+		}
+	}
+	return time.Now().UnixMilli()
+}
+
+// Revision is DefaultDirectory's Revision.
+func Revision(ctx context.Context) int64 {
+	return DefaultDirectory().Revision(ctx)
+}
