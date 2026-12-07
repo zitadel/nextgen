@@ -64,7 +64,8 @@ Product answered two questions on 2026-11-30 on #3354
   own priority.
 - Each Project gets its own Team and its own connection. So a development
   Project and a production Project each have their own. `deploy` and
-  `deploy --dry-run` list each skipped connection and say why (§1).
+  `deploy --dry-run` list each skipped connection and say why. Skipped means
+  that it is not used at sign-in (§1).
 
 ## Decision
 
@@ -87,18 +88,20 @@ Product answered two questions on 2026-11-30 on #3354
   resource relates to a Team through membership. A connection has only one
   relation to a Team, and that relation creates memberships (§8). So the name
   cannot be misread.
-- A connection whose Team does not exist in the Project is not published. The
-  server refuses the publish, and `deploy` does not send the file. `deploy`
-  and `deploy --dry-run` list each skipped connection and say why.
+- Publishing does not require the Team to exist. The server does not check
+  it.
+- A connection whose Team does not exist in the Project stays deployed. So
+  does a connection whose Team is deactivated. Neither is used at sign-in, so
+  it offers nothing.
+- `deploy` and `deploy --dry-run` print a warning for each such connection.
+  They name it as skipped and say why, for example: "acme is skipped because
+  its Team does not exist in this Project".
+- Skipped means not used at sign-in. The file is still sent and published.
 - This lets one config folder serve a development Project and a production
   Project. The folder holds the connections of all Projects side by side,
-  each with its own slug. Acme's production connection is skipped in
-  development, because Acme's production Team does not exist there.
-- "Does not exist" means that the Project has no Team with this id. A
-  deactivated Team still exists.
-- Once the Team exists, a later deployment publishes the skipped connection.
-- A connection whose Team is deactivated stays deployed, but offers nothing at
-  sign-in. `deploy` prints a warning.
+  each with its own slug. Acme's production connection is also published in
+  the development Project. It offers nothing there, because Acme's
+  production Team does not exist there. `deploy` says so.
 - Deactivation is final. A deactivated Team cannot be activated again
   (`DeactivateTeam` in `internal/storage/dialect/postgres/team.go`; no service
   function reactivates a Team).
@@ -216,7 +219,7 @@ postponed, not rejected.
 - A project connection is also added when a schema or a step names its slug.
   A team connection is never named that way, so this never adds it
   (`autoPinReferences`). Each deployment therefore sends every team connection
-  file whose Team exists in the Project (§1).
+  file.
 - When a file is removed, the next release does not have it, so its
   connection is no longer offered. The connection and its identity links stay
   on the server (#1013).
@@ -401,10 +404,10 @@ postponed, not rejected.
 ## Open points
 
 - Is a slug of a team connection in `providers` or `sso_providers` a
-  validation error? And what does the engine do with such a slug? The config
-  story and the flow story decide this. The risk: if such a slug were
-  allowed, the connection would be offered without a Team context to
-  everybody who sees the step.
+  validation error or only a warning? The config story decides this. At
+  sign-in the rules of §4 and §6 hold in both cases: a team connection is
+  offered only through the two switches, and only in the Team context of its
+  own Team.
 - A way to switch a connection off at once, without a deployment
   ("imperative runtime disable"), stays open
   ([IdP notes](../design/idp/1-resource-model.md#open-points)), for both kinds
