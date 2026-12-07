@@ -31,15 +31,22 @@ func TestRetrySetPeriodic_StopsOnCancel(t *testing.T) {
 	var calls atomic.Int32
 	ctx, cancel := context.WithCancel(t.Context())
 
+	started := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		retrySetPeriodic(ctx, time.Millisecond, 5*time.Millisecond, func(context.Context) error {
-			calls.Add(1)
+			if calls.Add(1) == 1 {
+				close(started)
+			}
 			return errors.New("still down")
 		})
 	}()
-	time.Sleep(20 * time.Millisecond)
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("first retry attempt did not run")
+	}
 	cancel()
 	select {
 	case <-done:

@@ -89,13 +89,17 @@ func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 // emits Path B session.expired, and logs the total deleted count. Stops when
 // a batch returns fewer than batchSize rows or ctx is done. Idempotent under
 // at-least-once. Refresh grants are left in place (ADR 082).
+//
+// The pick filter uses the host clock; DeleteSessions rechecks expiry on the
+// dialect clock (Postgres NOW() / SQLite nowUnixNano) so a skewed-ahead
+// worker cannot permanently delete a session ExchangeSession just renewed.
 func (g *SessionsGC) Perform(ctx context.Context) error {
-	now := time.Now().UTC()
 	total := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		now := time.Now().UTC()
 		var deleted []*domain.Session
 		err := g.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 			stmts := tx.Statements()
