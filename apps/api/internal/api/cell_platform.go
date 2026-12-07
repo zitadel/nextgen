@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -131,9 +133,22 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 	return confirmed, cerr
 }
 
+// negativeKeySecret keys the negative cache's entries: an entry names a
+// credential without holding it, and only this process can tell which.
+var negativeKeySecret = func() []byte {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return b
+}()
+
+// credentialKey names a refused credential in the negative cache: an HMAC
+// under a key of this process, not the credential itself.
 func credentialKey(credential string) string {
-	sum := sha256.Sum256([]byte(credential))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
+	mac := hmac.New(sha256.New, negativeKeySecret)
+	mac.Write([]byte(credential))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // beforeEpoch reports whether a platform credential created at createdAt was
