@@ -91,7 +91,8 @@ func Wrap(next http.Handler) http.Handler {
 			// A secret another cell issued reached this one (an edge without
 			// the prefix rules, or a stale route): send it on once, as it
 			// came. The other cell authenticates it; this one cannot.
-			if other, ok := secretCell(r); ok && other != cfg.Self {
+			other, hasSecret := secretCell(r)
+			if hasSecret && other != cfg.Self {
 				if route == "relay" {
 					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
 					return
@@ -103,8 +104,10 @@ func Wrap(next http.Handler) http.Handler {
 			// A request for a project another cell holds (it reached the
 			// nearest cell, not the project's): send it there once, as it
 			// came, by the cell's own copy of the placements. The home cell
-			// authenticates it.
-			if route == "edge" {
+			// authenticates it. A secret this cell issued stays here whatever
+			// the path names: this cell authenticates it and refuses a path
+			// project that is not the secret's, so a mismatch never costs a hop.
+			if route == "edge" && !hasSecret {
 				projectID, flowCell := publicRoute(r)
 				if flowCell != "" && flowCell != cfg.Self && cfg.Knows(flowCell) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "flow_relay"))
