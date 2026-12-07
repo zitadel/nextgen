@@ -59,6 +59,9 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // the authorization server (#2793).
   oauth_settings:
     "written only through a release; the CLI command comes with `zitadel oauth` (#2793)",
+  // The logins endpoints are a proof of concept behind a server switch
+  // (live_config.enabled); commands wait until the model is decided.
+  logins: "proof of concept behind live_config.enabled; no commands until the model is decided",
 };
 
 /**

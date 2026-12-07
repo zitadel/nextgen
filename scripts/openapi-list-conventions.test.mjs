@@ -32,8 +32,15 @@ const bundled = JSON.parse(
 
 /** Departures to fix, each in a PR of its own: every fix changes the contract. */
 const KNOWN_VIOLATIONS = {
-  "list-response-shape": {},
-  "list-pagination": {},
+  "list-response-shape": {
+    listLogins: "logins proof of concept returns `items`; rename when the model is decided",
+    listLoginRevisions: "logins proof of concept returns `items`; rename when the model is decided",
+  },
+  "list-pagination": {
+    listLogins: "logins proof of concept returns every login; page it when the model is decided",
+    listLoginRevisions:
+      "logins proof of concept returns the newest revisions; page it when the model is decided",
+  },
   "query-sort-field": {
     queryProjects: "sorts by the shared `filter-field`",
     queryTeams: "sorts by `team-filter-field`, its filter's enum",
