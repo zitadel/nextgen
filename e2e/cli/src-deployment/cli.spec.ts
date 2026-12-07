@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { flowAction, flowField, identity } from "@zitadel/testing/playwright";
 
-import { harness, onProductionDomain, start, zitadel } from "../support/cli";
+import { harness, onProductionDomain, residencyFlags, start, zitadel } from "../support/cli";
 
 /**
  * The CLI against the deployment, as a developer meets the hosted cloud: from
@@ -38,7 +38,15 @@ test.beforeAll(async () => {
 
 test("setup creates a project on the deployment", async () => {
   const setup = await zitadel(
-    ["setup", "--framework", "react", "--server", deployment, "--skip-install"],
+    [
+      "setup",
+      "--framework",
+      "react",
+      "--server",
+      deployment,
+      "--skip-install",
+      ...(await residencyFlags(deployment)),
+    ],
     app,
   );
 
