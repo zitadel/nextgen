@@ -113,10 +113,10 @@ func (ss sessionStatements) DeleteSessions(ctx context.Context, opts *database.L
 		del.WriteString(`DELETE FROM sessions WHERE (project_id, id) IN (`)
 		del.WriteString(pick.String())
 		del.args = append(del.args, pick.args...)
-		// Recheck expiry on the outer DELETE so a session renewed after the
-		// subquery snapshot is not removed (ExchangeSession race).
+		// Recheck expiry on the outer DELETE with the dialect clock (same as
+		// Take) so a session renewed after the subquery snapshot is not removed.
 		del.WriteString(`) AND expires_at < `)
-		del.WriteArg(time.Now().UTC())
+		del.WriteArg(nowUnixNano())
 		del.WriteString(` RETURNING project_id, id, user_id, expires_at`)
 		rows, err := tx.Query(ctx, del.String(), del.args...)
 		if err != nil {
