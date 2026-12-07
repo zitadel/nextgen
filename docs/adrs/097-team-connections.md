@@ -143,6 +143,9 @@ postponed, not rejected.
   schema allows it, and the step shows it.
 - A team connection is offered through the two switches. It is not offered
   through a slug in `providers` or `sso_providers`.
+- Listing the slug of a team connection in one of these lists is a
+  validation error. `deploy` stops and names the slug. The entry would have
+  no effect, so it is always a mistake.
 - The `sso` entry under `x-auth-methods` in the user schema is called the
   slot here. With `sso.enabled: true`, the slot has a non-empty `providers`,
   or `team_connections: true`, or both. This replaces the rule "providers is
@@ -305,7 +308,8 @@ postponed, not rejected.
 - The rule only stops new registrations.
 - A role that the Team gets later goes to every member. That includes people
   who registered through the connection. From then on, nobody new can
-  register.
+  register. This is accepted in the first iteration and listed as a
+  limitation.
 - The admin who gives the role accepts the members of the Team. ADR 094 §7
   says this for a Team of another project: that project chooses its members,
   as the admins who gave the role accepted. Here the provider chose them.
@@ -411,14 +415,11 @@ postponed, not rejected.
   session list. ADR 060 links a session to a Team through the lifecycle owner,
   and these users are self-owned.
 - The platform project accepts no team connection.
+- On a server without a platform project, a role given to a Team goes to
+  everybody who registered through its team connection (§10).
 
 ## Open points
 
-- Is a slug of a team connection in `providers` or `sso_providers` a
-  validation error or only a warning? The config story decides this. At
-  sign-in the rules of §4 and §6 hold in both cases: a team connection is
-  offered only through the two switches, and only in the Team context of its
-  own Team.
 - A way to switch a connection off at once, without a deployment
   ("imperative runtime disable"), stays open
   ([IdP notes](../design/idp/1-resource-model.md#open-points)), for both kinds
@@ -428,8 +429,6 @@ postponed, not rejected.
   needs it (§7). The new value is open. So is the cost of building a release
   with many connections, which the connection story
   ([#3414](https://github.com/zitadel/nextgen/issues/3414)) checks.
-- Whether giving a role to a Team that has a team connection is refused, or
-  shown with a warning (§10).
 - How an app names the Team when it starts the sign-in at the OIDC
   `/authorize` endpoint. The authorization request carries no Team today
   (`internal/oauth/authorize.go`). §6 covers an app that starts the flow
@@ -527,6 +526,11 @@ The server has no way to make a Team the owner of a user (ADR 024).
 ### Refusing the deployment when the Team can manage a Project
 
 Roles change later, and returning sign-ins must keep working.
+
+### Refusing a role for a Team that has a team connection
+
+Not in the first iteration. It only matters on a server without a platform
+project (§10).
 
 ### Creating the user without the membership
 
