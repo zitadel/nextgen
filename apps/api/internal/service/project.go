@@ -156,6 +156,28 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	return s.createOwned(ctx, project, seedDefaults, platformProjectID, userID)
+}
+
+// CreateOwnedWithID is CreateOwned under a given id. The cell POC uses it for
+// the control plane's stub of a project that a cell created and minted the
+// id for (internal/cell).
+func (s *projectService) CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateOwnedWithID")
+	defer end(&err)
+
+	project, err := domain.NewProject(name, origins)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+		return nil, err
+	}
+	project.ID = id
+	return s.createOwned(ctx, project, seedDefaults, platformProjectID, userID)
+}
+
+func (s *projectService) createOwned(ctx context.Context, project *domain.Project, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
 	// Without a platform project nobody has a personal team to own it.
 	if platformProjectID == "" || userID == "" {
 		return nil, domain.ErrClaimNoPersonalTeam()

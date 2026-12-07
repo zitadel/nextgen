@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -17,6 +19,9 @@ import (
 // personal team owns it from the start (ADR 094 §5). With no credential it is
 // the cloud sign-up's project, unowned until it is claimed.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
+	if cellID := cell.RequestedCell(ctx); cellID != "" {
+		return h.createProjectInCell(ctx, cellID, req)
+	}
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	var (
 		project *domain.Project
@@ -433,4 +438,54 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	default:
 		return internalErrorResponse(err)
 	}
+}
+
+// cellStubCreator is what the cell POC needs of the project service: the
+// control plane's stub takes the id the cell minted.
+type cellStubCreator interface {
+	CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+}
+
+// createProjectInCell creates the project in cellID (cell POC,
+// internal/cell): the cell holds the project and its keys and answers with
+// its secrets; the control plane keeps an owned stub, so the console lists the
+// project and authorizes people on it, and the directory row that routes
+// every later request about it to the cell.
+func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
+	person, ok := projectCreator(ctx)
+	if !ok {
+		return nil, domain.ErrRequestInvalid().WithMessage("only a signed-in person can place a project in a cell")
+	}
+	stubs, ok := h.projectService.(cellStubCreator)
+	dir := cell.DefaultDirectory()
+	if !ok || dir == nil {
+		return nil, domain.ErrInternal(errors.New("cell: control plane is not set up")).WithMessage("cells are not available here")
+	}
+	status, body, err := cell.CreateIn(ctx, cellID, req)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the cell did not answer")
+	}
+	if status != http.StatusCreated && status != http.StatusOK {
+		return nil, domain.ErrInternal(fmt.Errorf("cell %s answered %d: %s", cellID, status, truncate(body, 300))).WithMessage("the cell refused the project")
+	}
+	var resp api.CreateProjectResponse
+	if err := resp.UnmarshalJSON(body); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the cell's answer could not be read")
+	}
+	stub, err := stubs.CreateOwnedWithID(ctx, string(resp.ID), req.Name, apiOriginsToDomain(req.Origins), false, h.platformProjectID, person)
+	if err != nil {
+		return nil, err
+	}
+	if err := dir.Put(ctx, string(resp.ID), cellID); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the project's cell could not be recorded")
+	}
+	resp.TeamID = optTeamID(stub.OwningTeamID)
+	return &resp, nil
+}
+
+func truncate(b []byte, n int) string {
+	if len(b) > n {
+		b = b[:n]
+	}
+	return string(b)
 }

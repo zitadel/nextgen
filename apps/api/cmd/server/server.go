@@ -46,6 +46,7 @@ import (
 	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/cache"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/errorpage"
@@ -747,7 +748,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
-		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
+		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), cell.Wrap(mux)))
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
 		Handler:           handler,

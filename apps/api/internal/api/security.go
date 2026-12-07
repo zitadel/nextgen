@@ -14,6 +14,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
@@ -87,6 +88,9 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) {
 		return s.handlePersonalAccessToken(ctx, operationName, t)
 	}
+	if strings.HasPrefix(t.Token, cell.HopPrefix) && cell.Load().IsCell() {
+		return handleCellHop(ctx, t.Token)
+	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
@@ -121,6 +125,23 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	ctx = WithScopeContext(ctx, scope)
 	ctx = withActorFromToken(ctx, payload)
 	return ctx, nil
+}
+
+// handleCellHop takes the control plane's signed hop (cell POC): the control
+// plane has already authorized the person on the project, so the hop acts as
+// that project's secret in this cell.
+func handleCellHop(ctx context.Context, bearer string) (context.Context, error) {
+	projectID, err := cell.Load().VerifyHop(bearer)
+	if err != nil {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	ctx = WithScopeContext(ctx, ScopeContext{
+		ProjectID:     projectID,
+		Scope:         cell.HopScope,
+		PrincipalType: domain.AuthzPrincipalTypeSKProj,
+		PrincipalID:   projectID,
+	})
+	return withActorFromToken(ctx, &domain.Token{ProjectID: projectID, Type: domain.TokenTypeProjectToken, Scope: cell.HopScope}), nil
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

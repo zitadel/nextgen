@@ -123,6 +123,10 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	if err := applyCell(); err != nil {
+		fmt.Fprintln(os.Stderr, "launcher:", err)
+		os.Exit(64)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
@@ -745,6 +749,13 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if r.dsn != "" {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
+		// The cell POC's control plane keeps its project directory in its
+		// own database (internal/cell).
+		if buildCell == "" && os.Getenv("NEXTGEN_CELLS") != "" {
+			if err := os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", r.dsn); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if r.previousID != "" {
 		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID once this deployment has started\n", r.keyID, r.previousID)

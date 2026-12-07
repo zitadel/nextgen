@@ -8,7 +8,35 @@
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
-          "regions": ["fra1"]
+          "regions": [
+            "fra1"
+          ]
+        }
+      }
+    },
+    "server-eu1": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" NEXTGEN_CELL=eu1 node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": [
+            "fra1"
+          ]
+        }
+      }
+    },
+    "server-us1": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" NEXTGEN_CELL=us1 node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "functions": {
+        "cmd/cloud-launcher/main.go": {
+          "regions": [
+            "iad1"
+          ]
         }
       }
     },
@@ -181,6 +209,18 @@
       }
     },
     {
+      "source": "/eu1/(.*)",
+      "destination": {
+        "service": "server-eu1"
+      }
+    },
+    {
+      "source": "/us1/(.*)",
+      "destination": {
+        "service": "server-us1"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"
@@ -301,7 +341,13 @@
       "schedule": "17 * * * *"
     }
   ],
-  "regions": ["iad1", "sfo1", "fra1", "sin1", "hnd1"],
+  "regions": [
+    "iad1",
+    "sfo1",
+    "fra1",
+    "sin1",
+    "hnd1"
+  ],
   "git": {
     "deploymentEnabled": {
       "changeset-release/*": false,

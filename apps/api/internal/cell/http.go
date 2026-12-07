@@ -1,0 +1,272 @@
+package cell
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"time"
+)
+
+const (
+	// RequestedCellHeader asks a create to place the project in a cell; the
+	// query parameter "cell" does the same.
+	RequestedCellHeader = "X-Zitadel-Cell"
+	// ServedByHeader says which cell answered a forwarded request.
+	ServedByHeader = "X-Zitadel-Served-Cell"
+	bypassHeader   = "x-vercel-protection-bypass"
+	apiPrefix      = "/api/v1"
+	maxBody        = 4 << 20
+)
+
+// cpOnly are the first path segments a control plane always serves itself,
+// even with a cell project's id on them: what is about people and their
+// access (platform principals live in the control plane).
+var cpOnly = map[string]bool{
+	"grants": true, "invitations": true, "sessions": true, "search": true,
+	"personal_access_tokens": true, "oauth_settings": true,
+}
+
+var client = &http.Client{Timeout: 25 * time.Second}
+
+// Wrap puts the cell behaviour in front of a server's handler: a cell strips
+// its prefix, a control plane forwards what belongs to a cell. Anything else
+// gets next as it is.
+func Wrap(next http.Handler) http.Handler {
+	cfg := Load()
+	switch {
+	case cfg.IsCell():
+		prefix := "/" + cfg.Self
+		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self))
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if p, ok := strings.CutPrefix(r.URL.Path, prefix); ok && (p == "" || p[0] == '/') {
+				if p == "" {
+					p = "/"
+				}
+				r2 := r.Clone(r.Context())
+				r2.URL.Path = p
+				r2.URL.RawPath = ""
+				r2.RequestURI = r2.URL.RequestURI()
+				r = r2
+			}
+			w.Header().Set(ServedByHeader, cfg.Self)
+			next.ServeHTTP(w, r)
+		})
+	case cfg.IsControlPlane():
+		slog.Info("cell: serving as the control plane", slog.Any("cells", cfg.Cells))
+		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory()}
+	default:
+		return next
+	}
+}
+
+type controlPlane struct {
+	cfg  Config
+	next http.Handler
+	dir  *Directory
+}
+
+func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
+	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
+		c.create(w, r)
+		return
+	}
+	projectID, ok := c.cellProject(rest, r.URL.Query())
+	if !ok || c.dir == nil {
+		c.next.ServeHTTP(w, r)
+		return
+	}
+	cellID, err := c.dir.Get(r.Context(), projectID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
+		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+		return
+	}
+	if cellID == "" {
+		c.next.ServeHTTP(w, r)
+		return
+	}
+	if !c.authorized(r, projectID) {
+		// The control plane answers as it would for a project the caller
+		// may not see: its own 401/403/404.
+		c.next.ServeHTTP(w, r)
+		return
+	}
+	c.forward(w, r, cellID, projectID)
+}
+
+// create takes ?cell= (or the header) off a create and records it for the
+// handler, which creates the project in that cell.
+func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	id := strings.TrimSpace(q.Get("cell"))
+	if id == "" {
+		id = strings.TrimSpace(r.Header.Get(RequestedCellHeader))
+	}
+	if id == "" {
+		c.next.ServeHTTP(w, r)
+		return
+	}
+	if !c.cfg.Knows(id) {
+		writeError(w, http.StatusBadRequest, "cell.unknown", fmt.Sprintf("there is no cell %q; cells: %s", id, strings.Join(c.cfg.Cells, ", ")))
+		return
+	}
+	q.Del("cell")
+	r = r.WithContext(WithRequestedCell(r.Context(), id))
+	r.URL.RawQuery = q.Encode()
+	c.next.ServeHTTP(w, r)
+}
+
+// cellProject is the project a request names, when a cell would serve it:
+// a project's sub-resources by path, or anything scoped by ?project_id=.
+func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
+	segs := strings.Split(strings.Trim(rest, "/"), "/")
+	if len(segs) == 0 || segs[0] == "" || cpOnly[segs[0]] {
+		return "", false
+	}
+	if segs[0] == "users" && len(segs) > 1 && segs[1] == "me" {
+		return "", false
+	}
+	if segs[0] == "projects" && len(segs) >= 3 && strings.HasPrefix(segs[1], "proj_") {
+		switch segs[2] {
+		case "members", "claim":
+			return "", false
+		}
+		return segs[1], true
+	}
+	if segs[0] == "projects" {
+		return "", false
+	}
+	if id := q.Get("project_id"); strings.HasPrefix(id, "proj_") {
+		return id, true
+	}
+	return "", false
+}
+
+// authorized asks the control plane itself whether the caller may read the
+// project: its stub carries the owning team, so the platform's own authz
+// decides. A state-changing request must come from the page's own origin
+// (the CSRF token stays in the control plane, which never reads it here).
+func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Authorization") == "" {
+		origin := r.Header.Get("Origin")
+		if origin == "" || !sameHost(origin, r.Host) {
+			return false
+		}
+	}
+	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+url.PathEscape(projectID), nil)
+	if err != nil {
+		return false
+	}
+	sub.Host = r.Host
+	for _, h := range []string{"Cookie", "Authorization", "User-Agent", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto"} {
+		if v := r.Header.Values(h); len(v) > 0 {
+			sub.Header[h] = v
+		}
+	}
+	rec := httptest.NewRecorder()
+	c.next.ServeHTTP(rec, sub)
+	return rec.Code == http.StatusOK
+}
+
+func sameHost(origin, host string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && strings.EqualFold(u.Host, host)
+}
+
+// forward sends the request once to its project's cell, with the hop in place
+// of the caller's credential, and copies the answer back.
+func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
+	hop, err := c.cfg.SignHop(projectID)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", err.Error())
+		return
+	}
+	var body io.Reader
+	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		b, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+		if err != nil || len(b) > maxBody {
+			writeError(w, http.StatusRequestEntityTooLarge, "cell.body_too_large", "the request body is too large to forward")
+			return
+		}
+		body = bytes.NewReader(b)
+	}
+	target := c.cfg.Base + "/" + cellID + r.URL.EscapedPath()
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	out, err := http.NewRequestWithContext(r.Context(), r.Method, target, body)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "cell.forward_failed", err.Error())
+		return
+	}
+	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "Traceparent", "Tracestate", "X-Zitadel-Probe"} {
+		if v := r.Header.Values(h); len(v) > 0 {
+			out.Header[h] = v
+		}
+	}
+	out.Header.Set("Authorization", "Bearer "+hop)
+	if c.cfg.Bypass != "" {
+		out.Header.Set(bypassHeader, c.cfg.Bypass)
+	}
+	start := time.Now()
+	resp, err := client.Do(out)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: forward failed", slog.String("cell", cellID), slog.Any("err", err))
+		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the project's cell did not answer")
+		return
+	}
+	defer resp.Body.Close()
+	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", cellID), slog.String("project_id", projectID),
+		slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
+	for k, v := range resp.Header {
+		switch http.CanonicalHeaderKey(k) {
+		case "Connection", "Keep-Alive", "Transfer-Encoding", "Set-Cookie", "Content-Length", "Strict-Transport-Security":
+			continue
+		}
+		w.Header()[k] = v
+	}
+	w.Header().Set(ServedByHeader, cellID)
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
+}
+
+// CreateIn creates a project in a cell, as the cloud sign-up does there (no
+// credential: the project starts unowned in the cell; the control plane's
+// stub carries its owner). It returns the cell's answer as it came.
+func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
+	cfg := Load()
+	payload, err := json.Marshal(request)
+	if err != nil {
+		return 0, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Base+"/"+cellID+apiPrefix+"/projects", bytes.NewReader(payload))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	if cfg.Bypass != "" {
+		req.Header.Set(bypassHeader, cfg.Bypass)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	return resp.StatusCode, b, err
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+}

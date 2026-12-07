@@ -48,7 +48,8 @@ go build -trimpath -buildvcs=false -tags noconsole \
     -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
     -X github.com/zitadel/nextgen/internal/build.commit=${commit} \
     -X github.com/zitadel/nextgen/internal/build.date=${date} \
-    -X main.buildRef=${ref}" \
+    -X main.buildRef=${ref} \
+    -X main.buildCell=${NEXTGEN_CELL:-}" \
   -o "$out" ./cmd/cloud-launcher
 echo "built apps/cloud/dist/nextgen-launcher (version ${version}+cloud, commit ${commit})"
 
