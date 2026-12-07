@@ -55,25 +55,67 @@ export async function fetchUsers(
   }
 }
 
+/** The two ways a user relates to a team, which ADR 024 keeps apart. */
+export type TeamUserRelation = "members" | "owned";
+
+/** The `POST /users/query` field each relation filters on. */
+const TEAM_RELATION_FIELD = {
+  members: "team_id",
+  owned: "lifecycle_owner_team_id",
+} as const satisfies Record<TeamUserRelation, string>;
+
+export interface TeamUsersPage {
+  items: Record<string, unknown>[];
+  nextPageToken?: string;
+  /** False when the page was served without `lifecycle_owner_team` embedded. */
+  ownersExpanded: boolean;
+}
+
 /**
- * One page of a team's members: the project's users holding an active
- * membership in it (`team_id`, ADR 024). The filter reads memberships, so it
- * needs `team_membership.read` like `expand: ["teams"]` does, and is refused
- * the same way to a grant on only part of the project.
+ * One page of a team's users in one relation (ADR 024): its `members`, the
+ * project's users holding an active membership in it (`team_id`), or the users
+ * it has `owned` the lifecycle of (`lifecycle_owner_team_id`). The two are
+ * separate questions, so each is its own query.
+ *
+ * The `team_id` filter reads memberships, so it needs `team_membership.read`
+ * like `expand: ["teams"]` does, and is refused the same way to a grant on only
+ * part of the project. That refusal is the caller's to handle.
+ *
+ * `expand: ["lifecycle_owner_team"]` names each user's owning team and needs
+ * `team.read`. A refusal falls back to the plain read, as in `fetchUsers`: the
+ * owner is then known by its id only. `expand` is false once a page was served
+ * that way, so Load more does not ask to be refused again.
  */
-export function fetchTeamMembers(
+export async function fetchTeamUsers(
   projectId: string,
   teamId: string,
+  relation: TeamUserRelation,
   pageToken?: string,
-): Promise<UsersPage> {
-  return api.queryUsers(
-    {
-      limit: LIST_PAGE_SIZE,
-      page_token: pageToken,
-      filter: [{ field: "team_id", operation: "equals", value: teamId }],
-    },
-    { project_id: projectId },
-  );
+  expand = true,
+): Promise<TeamUsersPage> {
+  const body = {
+    limit: LIST_PAGE_SIZE,
+    page_token: pageToken,
+    filter: [{ field: TEAM_RELATION_FIELD[relation], operation: "equals" as const, value: teamId }],
+  };
+  const params = { project_id: projectId };
+  const plain = async () => toTeamUsersPage(await api.queryUsers(body, params), false);
+  if (!expand) return plain();
+  try {
+    const page = await api.queryUsers({ ...body, expand: ["lifecycle_owner_team"] }, params);
+    return toTeamUsersPage(page, true);
+  } catch (cause) {
+    if (!(cause instanceof ApiError) || cause.status !== 403) throw cause;
+    return plain();
+  }
+}
+
+function toTeamUsersPage(page: UsersPage, ownersExpanded: boolean): TeamUsersPage {
+  return {
+    items: page.users,
+    nextPageToken: page.next_page_token ?? undefined,
+    ownersExpanded,
+  };
 }
 
 /**

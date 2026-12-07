@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,9 +30,38 @@ function team(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function renderDetail() {
+const USERS_PATH = `/teams/${TEAM_ID}/users`;
+const USERS_URL = "http://localhost/api/v1/users";
+const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+
+function user(id: string, display: string, metadata: Record<string, unknown> = {}) {
+  return {
+    id,
+    display,
+    identifier: `${id}@example.com`,
+    metadata: { status: "active", lifecycle_owner_team_id: null, ...metadata },
+  };
+}
+
+/** Answers `POST /users/query` and keeps each request's body. */
+function stubUsers(answer: (body: Record<string, unknown>) => Response) {
+  const bodies: Record<string, unknown>[] = [];
+  server.use(
+    http.get(TEAM_URL, () => HttpResponse.json(team())),
+    http.post(USERS_QUERY_URL, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      return answer(body);
+    }),
+  );
+  return bodies;
+}
+
+const denied = () => HttpResponse.json({ code: "user.permission_denied" }, { status: 403 });
+
+async function renderDetail(path = `/teams/${TEAM_ID}`) {
   const router = createAppRouter({
-    history: createMemoryHistory({ initialEntries: [scopedPath(`/teams/${TEAM_ID}`)] }),
+    history: createMemoryHistory({ initialEntries: [scopedPath(path)] }),
   });
   render(<RouterProvider router={router} />);
   return router;
@@ -40,7 +69,7 @@ async function renderDetail() {
 
 describe("team detail", () => {
   // The top bar's team switcher lists the project's teams beside the open one,
-  // and the Members tab's first page loads with the team.
+  // and the Users page reads its first page.
   beforeEach(() =>
     server.use(
       http.post("*/api/v1/teams/query", () => HttpResponse.json({ teams: [team()] })),
@@ -134,52 +163,168 @@ describe("team detail", () => {
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Group"));
   });
 
-  it("lists the team's members on the Members tab", async () => {
-    const bodies: unknown[] = [];
-    server.use(
-      http.get(TEAM_URL, () => HttpResponse.json(team())),
-      http.post(USERS_QUERY_URL, async ({ request }) => {
-        bodies.push(await request.json());
-        return HttpResponse.json({
-          users: [
-            {
-              id: "user_1",
-              display: "Ada Lovelace",
-              identifier: "ada@example.com",
-              metadata: { status: "active" },
-            },
-          ],
-        });
+  it("lists the team's pages in the sidebar, under a way back to Teams", async () => {
+    server.use(http.get(TEAM_URL, () => HttpResponse.json(team())));
+    const router = await renderDetail();
+
+    const nav = within(await screen.findByRole("navigation", { name: "Team" }));
+    expect(nav.getByRole("link", { name: "Team: back to Teams" })).toHaveAttribute(
+      "href",
+      scopedPath("/teams"),
+    );
+    expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "true");
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
+    // The project's own list is a step back up.
+    expect(screen.queryByRole("link", { name: "Login flows" })).not.toBeInTheDocument();
+
+    await userEvent.click(nav.getByRole("link", { name: "Users" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(USERS_PATH));
+    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
+    // The header stays, and Overview is marked on itself alone.
+    expect(screen.getByRole("heading", { name: "Acme Web" })).toBeInTheDocument();
+    expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "false");
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
+  });
+
+  it("lists the team's members on its Users page, each with their lifecycle owner", async () => {
+    const bodies = stubUsers(() =>
+      HttpResponse.json({
+        users: [
+          user("user_1", "Ada Lovelace"),
+          user("user_2", "Grace Hopper", {
+            lifecycle_owner_team_id: "team_2",
+            lifecycle_owner_team: { id: "team_2", name: "Acme Ops" },
+          }),
+        ],
       }),
     );
-    await renderDetail();
+    await renderDetail(USERS_PATH);
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Members" }));
     expect(await screen.findByRole("link", { name: "Ada Lovelace" })).toHaveAttribute(
       "href",
       scopedPath("/users/user_1"),
     );
-    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
-    // Membership is the `team_id` filter, not a per-user roster read.
+    expect(screen.getByRole("tab", { name: "Members" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("columnheader", { name: "Lifecycle owner" })).toBeInTheDocument();
+    expect(screen.getByText("Self-owned")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Acme Ops" })).toHaveAttribute(
+      "href",
+      scopedPath("/teams/team_2"),
+    );
+    // Membership is the `team_id` filter, with the owning teams embedded.
     expect(bodies).toEqual([
       expect.objectContaining({
         filter: [{ field: "team_id", operation: "equals", value: TEAM_ID }],
+        expand: ["lifecycle_owner_team"],
       }),
     ]);
   });
 
-  it("keeps the team's page when its members may not be read", async () => {
-    server.use(
-      http.get(TEAM_URL, () => HttpResponse.json(team())),
-      http.post(USERS_QUERY_URL, () =>
-        HttpResponse.json({ code: "user.permission_denied" }, { status: 403 }),
-      ),
-    );
-    await renderDetail();
+  it("asks for the users the team owns when the switch is set to Owned", async () => {
+    const bodies = stubUsers((body) => {
+      const [filter] = body.filter as { field: string }[];
+      return HttpResponse.json({
+        users:
+          filter?.field === "lifecycle_owner_team_id"
+            ? [user("user_3", "Alan Turing", { lifecycle_owner_team_id: TEAM_ID })]
+            : [user("user_1", "Ada Lovelace")],
+      });
+    });
+    const router = await renderDetail(USERS_PATH);
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Members" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Owned" }));
+
+    expect(await screen.findByRole("link", { name: "Alan Turing" })).toBeInTheDocument();
+    expect(screen.getByText("This team")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ada Lovelace" })).not.toBeInTheDocument();
+    expect(bodies.at(-1)).toEqual(
+      expect.objectContaining({
+        filter: [{ field: "lifecycle_owner_team_id", operation: "equals", value: TEAM_ID }],
+      }),
+    );
+    // The switch picks the query, so it is in the URL.
+    expect(router.state.resolvedLocation?.search).toMatchObject({ relation: "owned" });
+  });
+
+  it("reads the relation a link names", async () => {
+    stubUsers(() => HttpResponse.json({ users: [] }));
+    await renderDetail(`${USERS_PATH}?relation=owned`);
+
+    expect(await screen.findByText("This team owns no users.")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Owned" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows an owning team by its id when the caller may not read teams", async () => {
+    const bodies = stubUsers((body) =>
+      body.expand
+        ? denied()
+        : HttpResponse.json({
+            users: [user("user_2", "Grace Hopper", { lifecycle_owner_team_id: "team_2" })],
+          }),
+    );
+    await renderDetail(USERS_PATH);
+
+    expect(await screen.findByRole("link", { name: "team_2" })).toBeInTheDocument();
+    // Refused with the expansion, served without it.
+    expect(bodies.map((body) => "expand" in body)).toEqual([true, false]);
+  });
+
+  it("keeps the team's pages when its members may not be read", async () => {
+    stubUsers(denied);
+    await renderDetail(USERS_PATH);
+
     expect(
       await screen.findByText("Your access does not include this team's members."),
     ).toBeInTheDocument();
+  });
+
+  it("adds a user to the team, and shows the members they joined", async () => {
+    stubUsers(() => HttpResponse.json({ users: [] }));
+    let created: { url: URL; body: unknown } | undefined;
+    server.use(
+      http.get(SCHEMAS_URL, () =>
+        HttpResponse.json({
+          schemas: [
+            {
+              id: "sch_minimal",
+              schema: {
+                title: "Minimal",
+                kind: "user-schema",
+                objectType: "human-user",
+                required: ["email"],
+                properties: { email: { type: "string", format: "email" } },
+              },
+              metadata: { created_at: "2026-07-01T00:00:00Z" },
+            },
+          ],
+        }),
+      ),
+      http.post(USERS_URL, async ({ request }) => {
+        created = { url: new URL(request.url), body: await request.json() };
+        return HttpResponse.json({ id: "user_9" }, { status: 201 });
+      }),
+    );
+    const router = await renderDetail(`${USERS_PATH}?relation=owned`);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+    // The team is shown, and is not a choice.
+    // By role: the sidebar's list is labelled Team too.
+    const teamField = await screen.findByRole("textbox", { name: "Team" });
+    expect(teamField).toHaveValue("Acme Web");
+    expect(teamField).toBeDisabled();
+    await userEvent.type(await screen.findByLabelText("Email"), "maya@acme.com");
+    await userEvent.click(screen.getByRole("button", { name: "Add user" }));
+
+    await waitFor(() => expect(created).toBeDefined());
+    expect(created?.url.searchParams.get("team_id")).toBe(TEAM_ID);
+    expect(created?.body).toEqual({
+      schema: "sch_minimal",
+      attributes: { email: "maya@acme.com" },
+    });
+    // The create makes a member, not an owned user, so the members are shown.
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Members" })).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("relation");
   });
 });

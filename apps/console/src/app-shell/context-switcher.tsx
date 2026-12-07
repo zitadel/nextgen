@@ -361,6 +361,9 @@ function TeamSwitcher({ projectId, teamId }: { projectId: string; teamId: string
   );
   const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
+  // Switching team keeps the page of the team's list (Console ADR 0005 §2).
+  const onUsers = useMatch({ from: "/_authed/teams/$teamId/users", shouldThrow: false });
+  const to = onUsers ? "/teams/$teamId/users" : "/teams/$teamId";
 
   return (
     <>
@@ -372,7 +375,7 @@ function TeamSwitcher({ projectId, teamId }: { projectId: string; teamId: string
         options={teams?.map((team) => ({
           id: team.id,
           label: team.name,
-          link: { to: "/teams/$teamId", params: { teamId: team.id } },
+          link: { to, params: { teamId: team.id } },
         }))}
         emptyLabel="No teams"
         ariaLabel="Switch team"
@@ -407,7 +410,11 @@ function useScopeTarget(): (projectId: string, toRoot: boolean) => SwitcherOptio
   const leaf = useMatches({ select: (matches) => matches[matches.length - 1] });
   const selectTarget = useSelectProjectTarget();
   const path = leaf && withoutTrailingSlash(leaf.fullPath);
-  const stays = leaf?.staticData.scope === "project" && leaf.staticData.nav !== undefined;
+  const stays =
+    leaf?.staticData.scope === "project" &&
+    leaf.staticData.nav !== undefined &&
+    // A team's pages are a row of its list, and the team is the previous project's.
+    leaf.staticData.nav.view !== "team";
   return (projectId, toRoot) => {
     if (stays && path && !(toRoot && path === OVERVIEW_PATH)) {
       return {

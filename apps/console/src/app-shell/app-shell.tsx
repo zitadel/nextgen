@@ -24,6 +24,7 @@ import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
 import {
   PROJECT_SETTINGS_PATH,
+  TEAM_PATH,
   useAccountListItems,
   useNavItems,
   useSettingsListItems,
@@ -112,6 +113,7 @@ const EVENTS_PATH = "/events";
  * the platform project's own Settings pages, which are the root's; `/project`
  * with anything beneath it lists the selected project's Settings pages (D40);
  * `/events` with anything beneath it lists Events' views and filters (D30);
+ * a team with anything beneath it lists the team's pages (Console ADR 0005 §2);
  * everything else lists the selected project's. Deriving it from the URL
  * rather than from component state is what lets a settings or events URL
  * survive a refresh, and it keeps the shell consistent with ADR 0001's
@@ -129,6 +131,7 @@ function useShellView(): NavView {
     return atPlatform ? "settings" : "project-settings";
   }
   if (matchRoute({ to: EVENTS_PATH, fuzzy: true })) return "events";
+  if (matchRoute({ to: TEAM_PATH, fuzzy: true })) return "team";
   return atHome || atAccount || atPlatform ? "account" : "portal";
 }
 
@@ -228,6 +231,7 @@ const NAV_LABEL: Record<NavView, string> = {
   settings: "Settings",
   "project-settings": "Project settings",
   events: "Events",
+  team: "Team",
 };
 
 /**
@@ -249,6 +253,10 @@ const NAV_LABEL: Record<NavView, string> = {
  * project's, or to the root's for the platform project's Events (D42): a
  * picker of the list's views, not routes, and its filters in a group of
  * their own (D30). The events feature draws both.
+ *
+ * A team's list is its pages, under a heading that leads back to Teams
+ * (Console ADR 0005 §2). Their paths carry the team's id, which each row's
+ * link keeps from the URL.
  *
  * Rows are Vercel's: 36px with a 1px gap, the glyph 12px in and the label 10px
  * after it. They keep that height in the rail, so collapsing moves nothing
@@ -281,13 +289,19 @@ function NavList({ view }: { view: NavView }) {
               <ListHeading name="Events" to="/" back="the project" />
             ))}
           {view === "events" && <EventViewPicker />}
+          {view === "team" && <ListHeading name="Team" to="/teams" back="Teams" />}
           {items.map(({ to, project, nav: { icon: Icon, label: name } }) => (
             <SidebarMenuItem key={to}>
               <SidebarMenuButton
                 asChild
                 // A row of the platform project's is marked only while the
                 // screen is drawn for it: Projects' own rows read the selection.
-                isActive={!!matchRoute({ to, fuzzy: to !== "/" }) && (!project || atPlatform)}
+                // A list's first page (a project's and a team's Overview) is
+                // marked on itself alone: the others sit beneath its path.
+                isActive={
+                  !!matchRoute({ to, fuzzy: to !== "/" && to !== TEAM_PATH }) &&
+                  (!project || atPlatform)
+                }
                 tooltip={name}
               >
                 {/* A row of the root's that is the platform project's screen
@@ -321,7 +335,8 @@ function NavList({ view }: { view: NavView }) {
 
 /**
  * How deep each list sits: Projects' and a project's are where the console
- * starts; both Settings' and Events' open from a row of one (D29, D30, D40).
+ * starts; both Settings' and Events' open from a row of one (D29, D30, D40),
+ * and a team's from a row of the Teams screen.
  */
 const LIST_DEPTH: Record<NavView, number> = {
   portal: 0,
@@ -329,6 +344,7 @@ const LIST_DEPTH: Record<NavView, number> = {
   settings: 1,
   "project-settings": 1,
   events: 1,
+  team: 1,
 };
 
 /** The list a row's screen shows, where it is not the project's or the account's. */
@@ -337,6 +353,7 @@ function listOf(to: string): NavView | undefined {
   if (under(SETTINGS_PATH)) return "settings";
   if (under(PROJECT_SETTINGS_PATH)) return "project-settings";
   if (under(EVENTS_PATH)) return "events";
+  if (under(TEAM_PATH)) return "team";
   return undefined;
 }
 
@@ -393,7 +410,7 @@ function ListHeading({
   back,
 }: {
   name: string;
-  to: "/projects" | "/";
+  to: "/projects" | "/" | "/teams";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
 }) {
