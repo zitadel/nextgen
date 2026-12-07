@@ -44,7 +44,11 @@ import { configureZitadel } from "@zitadel/sdk-qwik";
 export const Header = component$(() => {
   useVisibleTask$(
     () => {
-      configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+      configureZitadel({
+        projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+        proxyPath: "/__nextgen",
+        publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+      });
     },
     { strategy: "document-ready" },
   );
