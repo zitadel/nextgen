@@ -57,3 +57,15 @@ func applyCell() error {
 	// A cell places no projects in other cells.
 	return os.Unsetenv("NEXTGEN_CELLS")
 }
+
+// setCellDirectory names the database of the cell POC's own tables: the
+// control plane's project directory, a cell's placement copy and shared
+// cache (internal/cell). It is the deployment's database, the direct URL for
+// launcher migrate (which creates the tables) and the pooled one for the
+// function. Nothing outside a cell deployment.
+func setCellDirectory(dsn string) error {
+	if cellID() == "" && os.Getenv("NEXTGEN_CELLS") == "" {
+		return nil
+	}
+	return os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", dsn)
+}

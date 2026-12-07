@@ -1588,6 +1588,36 @@ func TestPrepareMigrationCreatesAndMigratesAPreviewDatabase(t *testing.T) {
 	assert.Equal(t, defaultDataDir, os.Getenv("NEXTGEN_SERVER_DATA_DIR"))
 }
 
+// TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase: the cell
+// POC's tables (cell.Migrate) are created by launcher migrate, so it names
+// them the database it migrates; a fresh database otherwise serves without
+// them. Outside a cell deployment nothing is set.
+func TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase(t *testing.T) {
+	stubEnsureDatabase(t)
+	prev := buildCell
+	buildCell = ""
+	t.Cleanup(func() { buildCell = prev })
+	setLauncherEnv(t, "")
+	t.Setenv("VERCEL_ENV", "preview")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("NEXTGEN_CELL_ID", "")
+	t.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", "")
+
+	t.Setenv("NEXTGEN_CELLS", "")
+	_, err := prepareMigration(nil)
+	require.NoError(t, err)
+	assert.Empty(t, os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"), "no cell deployment, no cell tables")
+
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
+	_, err = prepareMigration(nil)
+	require.NoError(t, err)
+	assert.NotEmpty(t, os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"))
+	assert.Equal(t, os.Getenv("NEXTGEN_DATABASE_POSTGRES"), os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		"the control plane's directory is created in the database migrate migrates")
+}
+
 func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 	assert.False(t, shouldRecreatePreviewOnMigrateError(nil))
 	assert.False(t, shouldRecreatePreviewOnMigrateError(assert.AnError))

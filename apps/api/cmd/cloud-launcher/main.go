@@ -500,6 +500,11 @@ func prepareMigration(extra []string) ([]string, error) {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", dsn); err != nil {
 			return nil, err
 		}
+		// The cell tables (cell.Migrate) live in the same database: migrate
+		// creates them there, as prepareServer points the function at it.
+		if err := setCellDirectory(dsn); err != nil {
+			return nil, err
+		}
 	}
 	if err := setDefault("NEXTGEN_SERVER_DATA_DIR", defaultDataDir); err != nil {
 		return nil, err
@@ -783,10 +788,8 @@ func prepareServer(extra []string) ([]string, error) {
 		// The cell POC's control plane keeps its project directory in its
 		// own database, and each cell its copy of the placements in its own
 		// (internal/cell).
-		if cellID() != "" || os.Getenv("NEXTGEN_CELLS") != "" {
-			if err := os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", r.dsn); err != nil {
-				return nil, err
-			}
+		if err := setCellDirectory(r.dsn); err != nil {
+			return nil, err
 		}
 	}
 	if r.previousID != "" {
