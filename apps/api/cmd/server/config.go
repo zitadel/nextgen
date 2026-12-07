@@ -51,6 +51,16 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+	// LiveConfig serves every project its live configuration instead of a
+	// deployment (POC).
+	LiveConfig LiveConfigConfig `mapstructure:"live_config"`
+}
+
+// LiveConfigConfig switches live configuration on (POC): nothing is
+// released or deployed, every request is served the newest revision of
+// every resource of its project, and saving a login makes it live.
+type LiveConfigConfig struct {
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // ConsoleConfig configures the embedded console.

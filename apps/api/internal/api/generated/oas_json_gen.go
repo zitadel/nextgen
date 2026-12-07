@@ -76218,6 +76218,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNoDefaultGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case RelNotDeployedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("rel.not_deployed")
@@ -76576,6 +76608,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerGetFlowStepErrorResponse
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundGetFlowStepErrorResponse
+					found = true
+				case "rel.no_default":
+					s.Type = RelNoDefaultGetFlowStepErrorResponse
+					found = true
 				case "rel.not_deployed":
 					s.Type = RelNotDeployedGetFlowStepErrorResponse
 					found = true
@@ -76774,6 +76812,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ProjLastOwnerGetFlowStepErrorResponse:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundGetFlowStepErrorResponse:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNoDefaultGetFlowStepErrorResponse:
+		if err := s.RelNoDefault.Decode(d); err != nil {
 			return err
 		}
 	case RelNotDeployedGetFlowStepErrorResponse:
@@ -149543,107 +149589,11 @@ func (s PublishLoginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepConflictPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.conflict")
-		{
-			s := s.DepConflict
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case DepInvalidPublishLoginErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.invalid")
 		{
 			s := s.DepInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepNotFoundPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.not_found")
-		{
-			s := s.DepNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesMissingPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.variables_missing")
-		{
-			s := s.DepVariablesMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesNotSecretPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.variables_not_secret")
-		{
-			s := s.DepVariablesNotSecret
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EvtInvalidPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("evt.invalid")
-		{
-			s := s.EvtInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarDecryptionFailedPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("var.decryption_failed")
-		{
-			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149847,102 +149797,6 @@ func (s PublishLoginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelInvalidPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.invalid")
-		{
-			s := s.RelInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelProjectNotFoundPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.project_not_found")
-		{
-			s := s.RelProjectNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevisionUnpinnablePublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.revision_unpinnable")
-		{
-			s := s.RelRevisionUnpinnable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelUnresolvedReferencePublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.unresolved_reference")
-		{
-			s := s.RelUnresolvedReference
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case ReqInvalidPublishLoginErrorResponse:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -149964,22 +149818,6 @@ func (s PublishLoginErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("unavailable")
 		{
 			s := s.Unavailable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarDocumentTooDeepPublishLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("var.document_too_deep")
-		{
-			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150023,26 +149861,8 @@ func (s *PublishLoginErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishLoginErrorResponse
 					found = true
-				case "dep.conflict":
-					s.Type = DepConflictPublishLoginErrorResponse
-					found = true
 				case "dep.invalid":
 					s.Type = DepInvalidPublishLoginErrorResponse
-					found = true
-				case "dep.not_found":
-					s.Type = DepNotFoundPublishLoginErrorResponse
-					found = true
-				case "dep.variables_missing":
-					s.Type = DepVariablesMissingPublishLoginErrorResponse
-					found = true
-				case "dep.variables_not_secret":
-					s.Type = DepVariablesNotSecretPublishLoginErrorResponse
-					found = true
-				case "evt.invalid":
-					s.Type = EvtInvalidPublishLoginErrorResponse
-					found = true
-				case "var.decryption_failed":
-					s.Type = VarDecryptionFailedPublishLoginErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalPublishLoginErrorResponse
@@ -150080,32 +149900,11 @@ func (s *PublishLoginErrorResponse) Decode(d *jx.Decoder) error {
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedPublishLoginErrorResponse
 					found = true
-				case "rel.invalid":
-					s.Type = RelInvalidPublishLoginErrorResponse
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundPublishLoginErrorResponse
-					found = true
-				case "rel.project_not_found":
-					s.Type = RelProjectNotFoundPublishLoginErrorResponse
-					found = true
-				case "rel.revision_unpinnable":
-					s.Type = RelRevisionUnpinnablePublishLoginErrorResponse
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedPublishLoginErrorResponse
-					found = true
-				case "rel.unresolved_reference":
-					s.Type = RelUnresolvedReferencePublishLoginErrorResponse
-					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishLoginErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailablePublishLoginErrorResponse
-					found = true
-				case "var.document_too_deep":
-					s.Type = VarDocumentTooDeepPublishLoginErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150129,32 +149928,8 @@ func (s *PublishLoginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
-	case DepConflictPublishLoginErrorResponse:
-		if err := s.DepConflict.Decode(d); err != nil {
-			return err
-		}
 	case DepInvalidPublishLoginErrorResponse:
 		if err := s.DepInvalid.Decode(d); err != nil {
-			return err
-		}
-	case DepNotFoundPublishLoginErrorResponse:
-		if err := s.DepNotFound.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesMissingPublishLoginErrorResponse:
-		if err := s.DepVariablesMissing.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesNotSecretPublishLoginErrorResponse:
-		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
-			return err
-		}
-	case EvtInvalidPublishLoginErrorResponse:
-		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case VarDecryptionFailedPublishLoginErrorResponse:
-		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case InternalPublishLoginErrorResponse:
@@ -150205,40 +149980,12 @@ func (s *PublishLoginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
 			return err
 		}
-	case RelInvalidPublishLoginErrorResponse:
-		if err := s.RelInvalid.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundPublishLoginErrorResponse:
-		if err := s.RelNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelProjectNotFoundPublishLoginErrorResponse:
-		if err := s.RelProjectNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelRevisionUnpinnablePublishLoginErrorResponse:
-		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedPublishLoginErrorResponse:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	case RelUnresolvedReferencePublishLoginErrorResponse:
-		if err := s.RelUnresolvedReference.Decode(d); err != nil {
-			return err
-		}
 	case ReqInvalidPublishLoginErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
 			return err
 		}
 	case UnavailablePublishLoginErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case VarDocumentTooDeepPublishLoginErrorResponse:
-		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -168291,107 +168038,11 @@ func (s RollbackLoginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepConflictRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.conflict")
-		{
-			s := s.DepConflict
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case DepInvalidRollbackLoginErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.invalid")
 		{
 			s := s.DepInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepNotFoundRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.not_found")
-		{
-			s := s.DepNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesMissingRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.variables_missing")
-		{
-			s := s.DepVariablesMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesNotSecretRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("dep.variables_not_secret")
-		{
-			s := s.DepVariablesNotSecret
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EvtInvalidRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("evt.invalid")
-		{
-			s := s.EvtInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarDecryptionFailedRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("var.decryption_failed")
-		{
-			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168579,102 +168230,6 @@ func (s RollbackLoginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelInvalidRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.invalid")
-		{
-			s := s.RelInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelProjectNotFoundRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.project_not_found")
-		{
-			s := s.RelProjectNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevisionUnpinnableRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.revision_unpinnable")
-		{
-			s := s.RelRevisionUnpinnable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelUnresolvedReferenceRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("rel.unresolved_reference")
-		{
-			s := s.RelUnresolvedReference
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case ReqInvalidRollbackLoginErrorResponse:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -168696,22 +168251,6 @@ func (s RollbackLoginErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("unavailable")
 		{
 			s := s.Unavailable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarDocumentTooDeepRollbackLoginErrorResponse:
-		e.FieldStart("code")
-		e.Str("var.document_too_deep")
-		{
-			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168755,26 +168294,8 @@ func (s *RollbackLoginErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRollbackLoginErrorResponse
 					found = true
-				case "dep.conflict":
-					s.Type = DepConflictRollbackLoginErrorResponse
-					found = true
 				case "dep.invalid":
 					s.Type = DepInvalidRollbackLoginErrorResponse
-					found = true
-				case "dep.not_found":
-					s.Type = DepNotFoundRollbackLoginErrorResponse
-					found = true
-				case "dep.variables_missing":
-					s.Type = DepVariablesMissingRollbackLoginErrorResponse
-					found = true
-				case "dep.variables_not_secret":
-					s.Type = DepVariablesNotSecretRollbackLoginErrorResponse
-					found = true
-				case "evt.invalid":
-					s.Type = EvtInvalidRollbackLoginErrorResponse
-					found = true
-				case "var.decryption_failed":
-					s.Type = VarDecryptionFailedRollbackLoginErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalRollbackLoginErrorResponse
@@ -168809,32 +168330,11 @@ func (s *RollbackLoginErrorResponse) Decode(d *jx.Decoder) error {
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedRollbackLoginErrorResponse
 					found = true
-				case "rel.invalid":
-					s.Type = RelInvalidRollbackLoginErrorResponse
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundRollbackLoginErrorResponse
-					found = true
-				case "rel.project_not_found":
-					s.Type = RelProjectNotFoundRollbackLoginErrorResponse
-					found = true
-				case "rel.revision_unpinnable":
-					s.Type = RelRevisionUnpinnableRollbackLoginErrorResponse
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedRollbackLoginErrorResponse
-					found = true
-				case "rel.unresolved_reference":
-					s.Type = RelUnresolvedReferenceRollbackLoginErrorResponse
-					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidRollbackLoginErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableRollbackLoginErrorResponse
-					found = true
-				case "var.document_too_deep":
-					s.Type = VarDocumentTooDeepRollbackLoginErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -168858,32 +168358,8 @@ func (s *RollbackLoginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
-	case DepConflictRollbackLoginErrorResponse:
-		if err := s.DepConflict.Decode(d); err != nil {
-			return err
-		}
 	case DepInvalidRollbackLoginErrorResponse:
 		if err := s.DepInvalid.Decode(d); err != nil {
-			return err
-		}
-	case DepNotFoundRollbackLoginErrorResponse:
-		if err := s.DepNotFound.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesMissingRollbackLoginErrorResponse:
-		if err := s.DepVariablesMissing.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesNotSecretRollbackLoginErrorResponse:
-		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
-			return err
-		}
-	case EvtInvalidRollbackLoginErrorResponse:
-		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case VarDecryptionFailedRollbackLoginErrorResponse:
-		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case InternalRollbackLoginErrorResponse:
@@ -168930,40 +168406,12 @@ func (s *RollbackLoginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
 			return err
 		}
-	case RelInvalidRollbackLoginErrorResponse:
-		if err := s.RelInvalid.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundRollbackLoginErrorResponse:
-		if err := s.RelNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelProjectNotFoundRollbackLoginErrorResponse:
-		if err := s.RelProjectNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelRevisionUnpinnableRollbackLoginErrorResponse:
-		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedRollbackLoginErrorResponse:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	case RelUnresolvedReferenceRollbackLoginErrorResponse:
-		if err := s.RelUnresolvedReference.Decode(d); err != nil {
-			return err
-		}
 	case ReqInvalidRollbackLoginErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableRollbackLoginErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case VarDocumentTooDeepRollbackLoginErrorResponse:
-		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -181465,6 +180913,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjOriginNotAllowedSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("proj.origin_not_allowed")
@@ -181486,6 +180950,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("proj.preview_not_live")
 		{
 			s := s.ProjPreviewNotLive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNoDefaultSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -181858,11 +181338,17 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerSubmitFlowStepErrorResponse
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundSubmitFlowStepErrorResponse
+					found = true
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedSubmitFlowStepErrorResponse
 					found = true
 				case "proj.preview_not_live":
 					s.Type = ProjPreviewNotLiveSubmitFlowStepErrorResponse
+					found = true
+				case "rel.no_default":
+					s.Type = RelNoDefaultSubmitFlowStepErrorResponse
 					found = true
 				case "rel.not_deployed":
 					s.Type = RelNotDeployedSubmitFlowStepErrorResponse
@@ -182068,12 +181554,20 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.ProjLastOwner.Decode(d); err != nil {
 			return err
 		}
+	case ProjNotFoundSubmitFlowStepErrorResponse:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case ProjOriginNotAllowedSubmitFlowStepErrorResponse:
 		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
 			return err
 		}
 	case ProjPreviewNotLiveSubmitFlowStepErrorResponse:
 		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
+			return err
+		}
+	case RelNoDefaultSubmitFlowStepErrorResponse:
+		if err := s.RelNoDefault.Decode(d); err != nil {
 			return err
 		}
 	case RelNotDeployedSubmitFlowStepErrorResponse:

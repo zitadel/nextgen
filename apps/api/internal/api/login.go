@@ -11,7 +11,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// loginAccess gates logins (POC: logins instead of releases). A login is
+// loginAccess gates logins (POC: logins on live config). A login is
 // addressed by slug under the project_id the request carries, with no
 // resource_scope_index row, so every op is project-scoped. It decides who
 // signs in and how, like the release it replaces.
@@ -141,16 +141,6 @@ func (h *Handler) RollbackLogin(ctx context.Context, req *api.RollbackLoginReque
 		return nil, err
 	}
 	return toAPILogin(out)
-}
-
-// relinkLogins makes a write to the project's library live on every login.
-// It never fails the write that triggered it: a login that no longer
-// compiles keeps serving what it served, and the service logs why.
-func (h *Handler) relinkLogins(ctx context.Context, projectID string) {
-	if h.loginService == nil || projectID == "" {
-		return
-	}
-	_ = h.loginService.Relink(ctx, projectID)
 }
 
 func fromAPILoginTargets(t api.LoginTargets) domain.LoginTargets {

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"time"
 
@@ -11,25 +10,19 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/branding"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/oauthsettings"
-	"github.com/zitadel/nextgen/internal/storage/policystore"
 )
 
-// POC: logins instead of releases.
+// POC: logins on live config.
 //
-// A login is what a person or an agent edits; saving one makes it live. The
-// server keeps the release and deployment machinery underneath, out of
-// sight: a save compiles the login revision, together with the project's
-// library at its newest revisions (connections, policies, declared
-// applications, OAuth settings, the user schemas its flows need), into a
-// release and deploys it to the login's targets. So everything the sign-in
-// path does today still holds: a flow keeps the release it opened with, which
-// pins the login revision and every resource revision it started on, and an
-// authorization code still names its deployment.
+// A login is what a person or an agent edits: which flows run, which
+// connections are offered, the branding, and policies that tighten the
+// project's floor. Saving one is a plain write of a new revision; with live
+// config on (RuntimeResolver.WithLiveConfig) the next request is served it.
+// Nothing is compiled, released or deployed, and a write to anything a login
+// uses (a connection, a policy, a flow) is live the same way.
 //
-// A write to the library (a connection, a policy, an application, a schema)
-// relinks every login of the project: each is compiled again and deployed if
-// its release changed. That is how the library is live on write.
+// The history is kept for audit and undo: Revert writes an earlier
+// revision's content as the newest one.
 
 // loginRevisionsLimit caps the history a revision list returns.
 const loginRevisionsLimit = 100
@@ -77,20 +70,18 @@ type LoginOutput struct {
 	Created bool
 }
 
-// LoginService saves, reads and reverts logins, and relinks them when the
-// project's library changes.
+// LoginService saves, reads and reverts logins.
 type LoginService struct {
-	v2Pool      *DB
-	releases    *releaseService
-	deployments *DeploymentService
-	policies    *PolicyService
+	v2Pool   *DB
+	policies *PolicyService
+	// live is whether the server serves live config; without it a saved
+	// login serves nothing.
+	live bool
 }
 
-// NewLoginService wires the login service. releases must be the service
-// NewReleaseService returns.
-func NewLoginService(v2Pool *DB, releases ReleaseService, deployments *DeploymentService, policies *PolicyService) *LoginService {
-	concrete, _ := releases.(*releaseService)
-	return &LoginService{v2Pool: v2Pool, releases: concrete, deployments: deployments, policies: policies}
+// NewLoginService wires the login service.
+func NewLoginService(v2Pool *DB, policies *PolicyService, live bool) *LoginService {
+	return &LoginService{v2Pool: v2Pool, policies: policies, live: live}
 }
 
 // Save validates the login against the project, appends it as the login's
@@ -150,7 +141,7 @@ func (s *LoginService) Get(ctx context.Context, projectID, slug string) (_ *Logi
 	if err != nil {
 		return nil, err
 	}
-	return &LoginOutput{Login: login, Live: s.live(ctx, login)}, nil
+	return &LoginOutput{Login: login, Live: s.liveAt(login)}, nil
 }
 
 // List is every login of the project at its newest revision.
@@ -164,7 +155,7 @@ func (s *LoginService) List(ctx context.Context, projectID string) (_ []*LoginOu
 	}
 	out := make([]*LoginOutput, 0, len(logins))
 	for _, login := range logins {
-		out = append(out, &LoginOutput{Login: login, Live: s.live(ctx, login)})
+		out = append(out, &LoginOutput{Login: login, Live: s.liveAt(login)})
 	}
 	return out, nil
 }
@@ -184,30 +175,6 @@ func (s *LoginService) ListRevisions(ctx context.Context, projectID, slug string
 		return nil, domain.ErrInternal(err).WithMessage("failed to list login revisions")
 	}
 	return revisions, nil
-}
-
-// Relink compiles every login of the project again and deploys each whose
-// release changed, so a write to the project's library is live on every
-// login at once. A project without logins is left alone. A login that no
-// longer compiles (its connection was removed, say) keeps serving what it
-// served, and the failure is logged and returned.
-func (s *LoginService) Relink(ctx context.Context, projectID string) (err error) {
-	ctx, end := startSpan(ctx, "LoginService.Relink")
-	defer end(&err)
-
-	logins, err := s.v2Pool.Statements().ListLogins(ctx, projectID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to list logins")
-	}
-	var errs []error
-	for _, login := range logins {
-		if _, err := s.goLive(ctx, login, "relink: the project's library changed"); err != nil {
-			getLoggingContext(ctx, "login").Warn("login relink failed",
-				slog.String("project_id", projectID), slog.String("login", login.Slug), slog.Any("error", err))
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
 }
 
 func (s *LoginService) getLogin(ctx context.Context, projectID, slug string) (*domain.Login, error) {
@@ -394,6 +361,9 @@ func (s *LoginService) store(ctx context.Context, projectID, slug string, body d
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
 		current, err := stmts.GetLogin(ctx, projectID, slug)
+		if err := admitLoginPreviews(ctx, stmts, projectID, body.Targets); err != nil {
+			return err
+		}
 		if isNoRowFound(err) {
 			login = &domain.Login{ProjectID: projectID, Slug: slug, Body: body, CreatedBy: actor.ActorID, CreatedByType: actor.ActorType}
 			return stmts.CreateLogin(ctx, login)
@@ -419,165 +389,28 @@ func (s *LoginService) store(ctx context.Context, projectID, slug string, body d
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to save the login")
 	}
-	message := "save"
-	if body.RevertedFrom != nil {
-		message = "revert to " + *body.RevertedFrom
-	}
-	live, err := s.goLive(ctx, login, "login "+slug+": "+message)
-	if err != nil {
-		return nil, err
-	}
-	return &LoginOutput{Login: login, Live: live, Created: true}, nil
+	return &LoginOutput{Login: login, Live: s.liveAt(login), Created: true}, nil
 }
 
-// goLive compiles the login revision with the project's library into a
-// release and deploys it to the login's targets. A release that pins the
-// same set as one already served is not deployed again.
-func (s *LoginService) goLive(ctx context.Context, login *domain.Login, message string) (domain.LoginLive, error) {
-	release, err := s.compile(ctx, login, message)
-	if err != nil {
-		return domain.LoginLive{}, err
+// liveAt is where a login's newest revision is live: on live config, at
+// once, under the live ids a sign-in seals; otherwise nowhere.
+func (s *LoginService) liveAt(login *domain.Login) domain.LoginLive {
+	if !s.live {
+		return domain.LoginLive{}
 	}
-	in := DeployInput{
-		ProjectID: login.ProjectID,
-		ReleaseID: release.ID,
-		To:        login.Body.Targets.DeployTo(),
-		Reason:    domain.DeploymentReasonDeploy,
-		Message:   &message,
-	}
-	if !login.Body.Targets.Primary {
-		// A login is live until it is saved elsewhere, so its preview URLs
-		// take the longest lifetime a deploy may give.
-		ttl := domain.MaxPreviewTTL
-		in.TTL = &ttl
-	}
-	out, err := s.deployments.Deploy(ctx, in)
-	if err != nil {
-		return domain.LoginLive{}, err
-	}
-	return domain.LoginLive{ReleaseID: release.ID, DeploymentID: out.Deployment.ID}, nil
+	return domain.LoginLive{ReleaseID: domain.LiveReleaseIDFor(login.Slug), DeploymentID: domain.LiveDeploymentID}
 }
 
-// compile is the release a login revision serves: the revision itself, its
-// flow definitions and branding as it pinned them, and the project's library
-// at its newest revisions.
-func (s *LoginService) compile(ctx context.Context, login *domain.Login, message string) (*domain.Release, error) {
-	if s.releases == nil {
-		return nil, domain.ErrInternal(errors.New("login service has no release service"))
+// admitLoginPreviews opens a login's preview URLs to the project's origin
+// gate for the longest lifetime a preview may have, renewed on every save.
+// A preview URL is only an origin here: it is served live config like any
+// other.
+func admitLoginPreviews(ctx context.Context, stmts AllStatements, projectID string, targets domain.LoginTargets) error {
+	if len(targets.PreviewURLs) == 0 {
+		return nil
 	}
-	stmts := s.v2Pool.Statements()
-	projectID := login.ProjectID
-	content := domain.ReleaseContent{Login: login}
-
-	for _, flow := range login.Body.Flows {
-		definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, flow.RevisionID)
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to read the login's flow definition " + flow.Name)
-		}
-		content.FlowDefinitions = append(content.FlowDefinitions, definition)
-	}
-	if login.Body.BrandingRevisionID != "" {
-		b, err := stmts.GetBrandingByID(ctx, projectID, login.Body.BrandingRevisionID)
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to read the login's branding")
-		}
-		content.Branding = b
-	}
-	for _, slug := range login.Body.Connections {
-		connection, err := stmts.GetIDPConnection(ctx, idpConnectionBy(projectID, domain.IDPConnectionFieldSlug, slug))
-		if err != nil {
-			if isNoRowFound(err) {
-				return nil, domain.ErrLoginConnectionNotFound(map[string]string{"connection": slug}).
-					WithMessage("login " + login.Slug + " offers connection " + slug + ", which the project no longer has")
-			}
-			return nil, domain.ErrInternal(err).WithMessage("failed to read the connection " + slug)
-		}
-		content.IDPConnections = append(content.IDPConnections, connection)
-	}
-
-	// The floor: every policy of the project at its newest revision. The
-	// login's own policies tighten it at sign-in (ResolvePolicy), read from
-	// the login revision the release pins.
-	policies, err := stmts.ListPolicies(ctx, policystore.ListOptions(projectID, "", libraryPageLimit))
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the project's policies")
-	}
-	content.Policies = policies.Items
-
-	settings, err := stmts.ListOAuthSettings(ctx, oauthsettings.ListOptions(projectID, 1))
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the OAuth settings")
-	}
-	if len(settings.Items) > 0 {
-		content.OAuth = settings.Items[0]
-	}
-
-	// Declared applications are pinned at their newest revision; a
-	// registered one is served at its newest revision anyway.
-	orderBy, err := listOrderBy(nil, domain.ApplicationFieldCreatedAt, database.OrderAsc, applicationField, domain.ApplicationFieldID)
-	if err != nil {
-		return nil, err
-	}
-	applications, err := stmts.ListApplications(ctx, &database.ListOptions[domain.ApplicationField]{
-		Filter:     database.Equal(database.Col(domain.ApplicationFieldProjectID), projectID),
-		Pagination: database.Page[domain.ApplicationField]{Limit: libraryPageLimit, OrderBy: orderBy},
-	})
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the project's applications")
-	}
-	for _, application := range applications.Items {
-		if application.IsDeclared {
-			content.Applications = append(content.Applications, application)
-		}
-	}
-
-	// The user schemas the flows run against, and the connections the flows
-	// and schemas name, at their newest revisions.
-	if err := s.releases.autoPinReferences(ctx, stmts, projectID, &content); err != nil {
-		return nil, err
-	}
-	out, err := s.releases.createFromContent(ctx, projectID, content, domain.ReleaseMetadata{Message: &message})
-	if err != nil {
-		return nil, err
-	}
-	return out.Release, nil
-}
-
-// live is where a login's newest revision is served: the newest deployment
-// whose release pins that revision. Best effort: a read failure answers
-// empty.
-func (s *LoginService) live(ctx context.Context, login *domain.Login) domain.LoginLive {
-	stmts := s.v2Pool.Statements()
-	var origin string
-	if login.Body.Targets.Primary {
-		project, err := stmts.GetProjectByID(ctx, login.ProjectID)
-		if err != nil {
-			return domain.LoginLive{}
-		}
-		primary, err := domain.PrimaryOrigins(project.Origins)
-		if err != nil || len(primary) == 0 {
-			return domain.LoginLive{}
-		}
-		origin = primary[0]
-	} else if len(login.Body.Targets.PreviewURLs) > 0 {
-		origin = login.Body.Targets.PreviewURLs[0]
-	}
-	if origin == "" {
-		return domain.LoginLive{}
-	}
-	dep, err := stmts.GetLiveDeployment(ctx, login.ProjectID, origin, time.Now())
-	if err != nil {
-		return domain.LoginLive{}
-	}
-	release, err := stmts.GetReleaseByID(ctx, login.ProjectID, dep.ReleaseID)
-	if err != nil {
-		return domain.LoginLive{}
-	}
-	pin, ok := release.Pins(domain.ReleasePointerKindLogin)[login.Slug]
-	if !ok || pin.RevisionID != login.RevisionID {
-		return domain.LoginLive{}
-	}
-	return domain.LoginLive{ReleaseID: release.ID, DeploymentID: dep.ID}
+	now := time.Now()
+	return stmts.UpsertPreviews(ctx, projectID, targets.PreviewURLs, now.Add(domain.MaxPreviewTTL), now)
 }
 
 // loginPolicy is the policy the login revision a request's release pins

@@ -241,7 +241,7 @@ var gateRows = []gateRow{
 	// Operation policies.
 	{op: "ListPolicies", cookie: true, relation: viewer, target: onProject, list: true, miss: policyCodes.readMiss},
 	{op: "PublishPolicy", relation: editor, target: onProject, denied: policyCodes.denied, miss: policyCodes.writeMiss},
-	// Logins (POC: logins instead of releases).
+	// Logins (POC: logins on live config).
 	{op: "ListLogins", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},
 	{op: "GetLogin", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},
 	{op: "ListLoginRevisions", cookie: true, relation: viewer, target: onProject, denied: loginCodes.denied, miss: loginCodes.readMiss},

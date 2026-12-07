@@ -33,10 +33,9 @@ const (
 	// wire value oauth rather than o_auth.
 	ReleasePointerKindOauth
 	ReleasePointerKindApplication
-	// ReleasePointerKindLogin pins the login revision a release was compiled
-	// from (POC: logins instead of releases). The login's policies tighten
-	// the floor the release pins, so a sign-in reads them from the revision
-	// its release pinned.
+	// ReleasePointerKindLogin is the login live config serves a request
+	// through, at its newest revision (POC: logins on live config). Its
+	// policies tighten the floor.
 	ReleasePointerKindLogin
 )
 

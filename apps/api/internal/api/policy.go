@@ -39,7 +39,6 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	if err != nil {
 		return nil, err
 	}
-	h.relinkLogins(ctx, string(params.ProjectID))
 	return toAPIPolicy(entity)
 }
 

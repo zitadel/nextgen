@@ -143,6 +143,16 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.Columns("authz_assignments", authz.AuthzAssignmentSchema)...)
 	cols = append(cols, schematest.Columns("idp_identity_links", idpidentitylink.Schema)...)
 	cols = append(cols, schematest.Columns("events", events.Schema)...)
+	for _, column := range []string{"project_id", "id", "slug", "created_at"} {
+		cols = append(cols, schematest.ColumnNullability{Table: "logins", Column: column})
+	}
+	for _, column := range []string{"project_id", "id", "login_id", "body", "created_at"} {
+		cols = append(cols, schematest.ColumnNullability{Table: "login_revisions", Column: column})
+	}
+	cols = append(cols,
+		schematest.ColumnNullability{Table: "login_revisions", Column: "created_by", Nullable: true},
+		schematest.ColumnNullability{Table: "login_revisions", Column: "created_by_type", Nullable: true},
+	)
 	joined, err := schematest.JoinColumns(map[string]string{"m": "team_memberships", "t": "teams"}, userteam.Schema)
 	require.NoError(t, err)
 	cols = append(cols, joined...)

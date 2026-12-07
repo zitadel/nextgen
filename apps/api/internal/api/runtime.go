@@ -36,6 +36,16 @@ func (h *Handler) resolvePrimaryRuntime(ctx context.Context, projectID string) (
 // withSealedRuntime puts the sealed release back on the context and refuses
 // when it was revoked since create. No-op when nothing was sealed.
 func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID, releaseID string) (context.Context, error) {
+	if _, live := domain.ParseLiveReleaseID(releaseID); live && h.runtime != nil {
+		// Live config: every step reads live config again, through the
+		// login the sign-in started on. Only the flow's shape stays as it
+		// started (its state names the definition revision).
+		resolution, err := h.runtime.ResolveSealedLive(ctx, projectID, releaseID)
+		if err != nil {
+			return ctx, err
+		}
+		return service.WithRuntimeResolution(ctx, resolution), nil
+	}
 	if releaseID == "" || h.releaseService == nil {
 		return ctx, nil
 	}

@@ -59,6 +59,29 @@ type RuntimeResolver struct {
 	// opening a flow.
 	ownOrigins []string
 	now        func() time.Time
+	// live serves every request the project's live configuration, the
+	// newest revision of every resource, instead of a deployment (POC).
+	live bool
+}
+
+// WithLiveConfig switches the resolver to live configuration: nothing is
+// deployed, and every admitted request is served the newest revision of
+// every resource of its project.
+func (r *RuntimeResolver) WithLiveConfig(enabled bool) *RuntimeResolver {
+	r.live = enabled
+	return r
+}
+
+// servesLive is whether project is served live config. The platform
+// project keeps the deployment its bootstrap makes, so the console signs in
+// as it always did while customer projects try live config.
+func (r *RuntimeResolver) servesLive(project *domain.Project) bool {
+	return r.live && project.ID != domain.PlatformProjectID
+}
+
+// LiveConfig reports whether the resolver serves live configuration.
+func (r *RuntimeResolver) LiveConfig() bool {
+	return r != nil && r.live
 }
 
 // NewRuntimeResolver builds the resolver. ownOrigins are the origins the
@@ -122,12 +145,21 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
+		if r.servesLive(project) {
+			return liveResolution(ctx, stmts, project, "", nil, r.now())
+		}
 		return r.resolutionForDefault(ctx, project, "")
 	}
 
 	matched, err := r.gateOpening(ctx, project, origin)
 	if err != nil {
 		return nil, err
+	}
+	if r.servesLive(project) {
+		if matched.pattern == "" && r.isOwnOrigin(matched.origin) {
+			return liveResolution(ctx, stmts, project, matched.origin, nil, r.now())
+		}
+		return liveResolution(ctx, stmts, project, matched.origin, matched, r.now())
 	}
 	// The console's own origin, where the project lists none, is served the
 	// default; every other admitted origin its own target.
@@ -320,6 +352,19 @@ func withDeploymentRelease(ctx context.Context, stmts deploymentReleaseReader, p
 	resolution := RuntimeResolutionFromContext(ctx)
 	if resolution != nil && resolution.Deployment != nil && resolution.Release != nil && resolution.Deployment.ID == deploymentID {
 		return ctx, nil
+	}
+	if deploymentID == domain.LiveDeploymentID {
+		// Live config: whatever sealed the live deployment reads live
+		// config again, never an older one.
+		all, ok := stmts.(AllStatements)
+		if !ok {
+			return nil, domain.ErrInternal(errors.New("live config needs every statement"))
+		}
+		live, err := liveResolutionFor(ctx, all, projectID)
+		if err != nil {
+			return nil, err
+		}
+		return WithRuntimeResolution(ctx, live), nil
 	}
 	deployment, err := stmts.GetDeploymentByID(ctx, projectID, deploymentID)
 	if isNoRowFound(err) {

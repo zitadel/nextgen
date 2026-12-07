@@ -294,7 +294,7 @@ func redemptionRefusal(ctx context.Context, stmts AllStatements, request *domain
 	if input.Resource != "" && input.Resource != request.Resource {
 		return domain.AuthRequestExchangeReasonResourceMismatch, nil, nil
 	}
-	if request.ReleaseID != "" {
+	if _, live := domain.ParseLiveReleaseID(request.ReleaseID); request.ReleaseID != "" && !live {
 		release, err := stmts.GetReleaseByID(ctx, request.ProjectID, request.ReleaseID)
 		if err != nil {
 			return "", nil, err

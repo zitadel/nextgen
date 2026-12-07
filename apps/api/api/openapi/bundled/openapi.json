@@ -24195,11 +24195,11 @@
                 }
               }
             },
-            "description": "The flow definition revisions this login revision pins."
+            "description": "The flow definitions this login runs, each with the revision that was newest when it was saved. Sign-ins run the newest."
           },
           "branding_revision_id": {
             "type": "string",
-            "description": "The branding revision this login revision pins; absent for the built-in branding."
+            "description": "The branding revision that was newest when the login was saved; sign-ins render the newest. Absent for the built-in branding."
           },
           "connections": {
             "type": "array",
@@ -24238,7 +24238,7 @@
           },
           "live": {
             "type": "boolean",
-            "description": "Whether this revision is what the login's targets serve now. Always\nfalse for an older revision in the history.\n"
+            "description": "Whether this revision is what the login's targets serve now: true for\nthe newest revision when the server serves live config. Always false\nfor an older revision in the history.\n"
           },
           "created_at": {
             "type": "string",
@@ -24274,7 +24274,7 @@
         "required": [
           "name"
         ],
-        "description": "A flow definition the login runs, by name. Without `revision_id`, the save\npins the definition's newest revision; a later publish of the definition\ngoes live on the next save of the login.\n",
+        "description": "A flow definition the login runs, by name. Sign-ins run the definition's\nnewest revision, so publishing the definition is live at once; the save\nrecords which revision was newest, for the login's history.\n",
         "properties": {
           "name": {
             "type": "string",
@@ -24286,7 +24286,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "description": "The flow definition revision to pin, its `id`."
+            "description": "A revision of the definition to check the name against and record, its `id`; sign-ins still run the newest."
           }
         }
       },
@@ -24319,7 +24319,7 @@
           "branding_revision_id": {
             "type": "string",
             "maxLength": 256,
-            "description": "The branding revision the login renders. Left out, the save pins the\nproject's newest branding revision; an empty string uses the built-in\nbranding.\n"
+            "description": "Whether the login renders the project's branding: left out or set, it\nrenders the newest branding revision (a set value must name one); an\nempty string uses the built-in branding.\n"
           },
           "connections": {
             "type": "array",
@@ -24347,26 +24347,6 @@
           }
         }
       },
-      "dep-conflict": {
-        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-invalid": {
         "description": "Deployment: invalid\n\nError code: dep.invalid\n",
         "allOf": [
@@ -24379,66 +24359,6 @@
               "code": {
                 "type": "string",
                 "const": "dep.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_missing": {
-        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_missing"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_not_secret": {
-        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
               }
             },
             "required": [
@@ -24539,106 +24459,6 @@
               "code": {
                 "type": "string",
                 "const": "lgn.target_taken"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-invalid": {
-        "description": "Release: invalid\n\nError code: rel.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-project_not_found": {
-        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.project_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_unpinnable": {
-        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_unpinnable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-unresolved_reference": {
-        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.unresolved_reference"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
               }
             },
             "required": [
@@ -24944,6 +24764,46 @@
           }
         ]
       },
+      "rel-invalid": {
+        "description": "Release: invalid\n\nError code: rel.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-project_not_found": {
+        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.project_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "rel-revision_not_found": {
         "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
         "allOf": [
@@ -24956,6 +24816,46 @@
               "code": {
                 "type": "string",
                 "const": "rel.revision_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_unpinnable": {
+        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_unpinnable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-unresolved_reference": {
+        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.unresolved_reference"
               }
             },
             "required": [
@@ -30143,6 +30043,106 @@
           }
         }
       },
+      "dep-conflict": {
+        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_missing": {
+        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_missing"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_not_secret": {
+        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_not_secret"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "deployment-variables-missing": {
         "title": "DeploymentVariablesMissing",
         "type": "object",
@@ -31375,39 +31375,11 @@
           "message": "login: the caller's project role does not allow this operation"
         }
       },
-      "dep-conflict": {
-        "summary": "dep.conflict",
-        "value": {
-          "code": "dep.conflict",
-          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
-        }
-      },
       "dep-invalid": {
         "summary": "dep.invalid",
         "value": {
           "code": "dep.invalid",
           "message": "deployment: invalid"
-        }
-      },
-      "dep-variables_missing": {
-        "summary": "dep.variables_missing",
-        "value": {
-          "code": "dep.variables_missing",
-          "message": "deployment: the release references variables its kind has no value for"
-        }
-      },
-      "dep-variables_not_secret": {
-        "summary": "dep.variables_not_secret",
-        "value": {
-          "code": "dep.variables_not_secret",
-          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
         }
       },
       "lgn-connection_not_found": {
@@ -31445,41 +31417,6 @@
           "message": "login: another login already serves this target"
         }
       },
-      "rel-invalid": {
-        "summary": "rel.invalid",
-        "value": {
-          "code": "rel.invalid",
-          "message": "release: invalid"
-        }
-      },
-      "rel-project_not_found": {
-        "summary": "rel.project_not_found",
-        "value": {
-          "code": "rel.project_not_found",
-          "message": "release: project not found"
-        }
-      },
-      "rel-revision_unpinnable": {
-        "summary": "rel.revision_unpinnable",
-        "value": {
-          "code": "rel.revision_unpinnable",
-          "message": "release: pinned revision declares no handle"
-        }
-      },
-      "rel-unresolved_reference": {
-        "summary": "rel.unresolved_reference",
-        "value": {
-          "code": "rel.unresolved_reference",
-          "message": "release: handle is not in the release"
-        }
-      },
-      "var-document_too_deep": {
-        "summary": "var.document_too_deep",
-        "value": {
-          "code": "var.document_too_deep",
-          "message": "variable: document nests too deeply"
-        }
-      },
       "rel-permission_denied": {
         "summary": "rel.permission_denied",
         "value": {
@@ -31494,11 +31431,39 @@
           "message": "application: registered through the API, so a release may not declare it"
         }
       },
+      "rel-invalid": {
+        "summary": "rel.invalid",
+        "value": {
+          "code": "rel.invalid",
+          "message": "release: invalid"
+        }
+      },
+      "rel-project_not_found": {
+        "summary": "rel.project_not_found",
+        "value": {
+          "code": "rel.project_not_found",
+          "message": "release: project not found"
+        }
+      },
       "rel-revision_not_found": {
         "summary": "rel.revision_not_found",
         "value": {
           "code": "rel.revision_not_found",
           "message": "release: pinned revision does not exist"
+        }
+      },
+      "rel-revision_unpinnable": {
+        "summary": "rel.revision_unpinnable",
+        "value": {
+          "code": "rel.revision_unpinnable",
+          "message": "release: pinned revision declares no handle"
+        }
+      },
+      "rel-unresolved_reference": {
+        "summary": "rel.unresolved_reference",
+        "value": {
+          "code": "rel.unresolved_reference",
+          "message": "release: handle is not in the release"
         }
       },
       "rel-in_use": {
@@ -31674,6 +31639,41 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
+        }
+      },
+      "dep-conflict": {
+        "summary": "dep.conflict",
+        "value": {
+          "code": "dep.conflict",
+          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
+        }
+      },
+      "dep-variables_missing": {
+        "summary": "dep.variables_missing",
+        "value": {
+          "code": "dep.variables_missing",
+          "message": "deployment: the release references variables its kind has no value for"
+        }
+      },
+      "dep-variables_not_secret": {
+        "summary": "dep.variables_not_secret",
+        "value": {
+          "code": "dep.variables_not_secret",
+          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
+      "var-document_too_deep": {
+        "summary": "var.document_too_deep",
+        "value": {
+          "code": "var.document_too_deep",
+          "message": "variable: document nests too deeply"
         }
       }
     },
@@ -34563,6 +34563,12 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
                   "$ref": "#/components/schemas/rel-not_deployed"
                 },
                 {
@@ -34644,6 +34650,8 @@
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.revoked": "#/components/schemas/rel-revoked",
@@ -34769,6 +34777,12 @@
               },
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
               },
               "rel.not_deployed": {
                 "$ref": "#/components/examples/rel-not_deployed"
@@ -34934,10 +34948,16 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/proj-origin_not_allowed"
                 },
                 {
                   "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
                   "$ref": "#/components/schemas/rel-not_deployed"
@@ -35022,8 +35042,10 @@
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.revoked": "#/components/schemas/rel-revoked",
@@ -35153,11 +35175,17 @@
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
               },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "proj.origin_not_allowed": {
                 "$ref": "#/components/examples/proj-origin_not_allowed"
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
               },
               "rel.not_deployed": {
                 "$ref": "#/components/examples/rel-not_deployed"
@@ -40775,25 +40803,7 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/dep-conflict"
-                },
-                {
                   "$ref": "#/components/schemas/dep-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-variables_missing"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-variables_not_secret"
-                },
-                {
-                  "$ref": "#/components/schemas/evt-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -40832,31 +40842,10 @@
                   "$ref": "#/components/schemas/proj-origin_not_allowed"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-project_not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-revision_unpinnable"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-revoked"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-unresolved_reference"
-                },
-                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
@@ -40864,13 +40853,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
-                  "dep.not_found": "#/components/schemas/dep-not_found",
-                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
-                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
-                  "evt.invalid": "#/components/schemas/evt-invalid",
-                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "lgn.connection_not_found": "#/components/schemas/lgn-connection_not_found",
                   "lgn.invalid": "#/components/schemas/lgn-invalid",
@@ -40883,15 +40866,8 @@
                   "pol.invalid": "#/components/schemas/pol-invalid",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "rel.invalid": "#/components/schemas/rel-invalid",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
-                  "rel.project_not_found": "#/components/schemas/rel-project_not_found",
-                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
-                  "rel.revoked": "#/components/schemas/rel-revoked",
-                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -40902,26 +40878,8 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "dep.conflict": {
-                "$ref": "#/components/examples/dep-conflict"
-              },
               "dep.invalid": {
                 "$ref": "#/components/examples/dep-invalid"
-              },
-              "dep.not_found": {
-                "$ref": "#/components/examples/dep-not_found"
-              },
-              "dep.variables_missing": {
-                "$ref": "#/components/examples/dep-variables_missing"
-              },
-              "dep.variables_not_secret": {
-                "$ref": "#/components/examples/dep-variables_not_secret"
-              },
-              "evt.invalid": {
-                "$ref": "#/components/examples/evt-invalid"
-              },
-              "var.decryption_failed": {
-                "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40959,32 +40917,11 @@
               "proj.origin_not_allowed": {
                 "$ref": "#/components/examples/proj-origin_not_allowed"
               },
-              "rel.invalid": {
-                "$ref": "#/components/examples/rel-invalid"
-              },
-              "rel.not_found": {
-                "$ref": "#/components/examples/rel-not_found"
-              },
-              "rel.project_not_found": {
-                "$ref": "#/components/examples/rel-project_not_found"
-              },
-              "rel.revision_unpinnable": {
-                "$ref": "#/components/examples/rel-revision_unpinnable"
-              },
-              "rel.revoked": {
-                "$ref": "#/components/examples/rel-revoked"
-              },
-              "rel.unresolved_reference": {
-                "$ref": "#/components/examples/rel-unresolved_reference"
-              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "var.document_too_deep": {
-                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
@@ -41151,25 +41088,7 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/dep-conflict"
-                },
-                {
                   "$ref": "#/components/schemas/dep-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-variables_missing"
-                },
-                {
-                  "$ref": "#/components/schemas/dep-variables_not_secret"
-                },
-                {
-                  "$ref": "#/components/schemas/evt-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -41205,31 +41124,10 @@
                   "$ref": "#/components/schemas/proj-origin_not_allowed"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-project_not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-revision_unpinnable"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-revoked"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-unresolved_reference"
-                },
-                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
@@ -41237,13 +41135,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
-                  "dep.not_found": "#/components/schemas/dep-not_found",
-                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
-                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
-                  "evt.invalid": "#/components/schemas/evt-invalid",
-                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "lgn.connection_not_found": "#/components/schemas/lgn-connection_not_found",
                   "lgn.invalid": "#/components/schemas/lgn-invalid",
@@ -41255,15 +41147,8 @@
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "rel.invalid": "#/components/schemas/rel-invalid",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
-                  "rel.project_not_found": "#/components/schemas/rel-project_not_found",
-                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
-                  "rel.revoked": "#/components/schemas/rel-revoked",
-                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -41274,26 +41159,8 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "dep.conflict": {
-                "$ref": "#/components/examples/dep-conflict"
-              },
               "dep.invalid": {
                 "$ref": "#/components/examples/dep-invalid"
-              },
-              "dep.not_found": {
-                "$ref": "#/components/examples/dep-not_found"
-              },
-              "dep.variables_missing": {
-                "$ref": "#/components/examples/dep-variables_missing"
-              },
-              "dep.variables_not_secret": {
-                "$ref": "#/components/examples/dep-variables_not_secret"
-              },
-              "evt.invalid": {
-                "$ref": "#/components/examples/evt-invalid"
-              },
-              "var.decryption_failed": {
-                "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -41328,32 +41195,11 @@
               "proj.origin_not_allowed": {
                 "$ref": "#/components/examples/proj-origin_not_allowed"
               },
-              "rel.invalid": {
-                "$ref": "#/components/examples/rel-invalid"
-              },
-              "rel.not_found": {
-                "$ref": "#/components/examples/rel-not_found"
-              },
-              "rel.project_not_found": {
-                "$ref": "#/components/examples/rel-project_not_found"
-              },
-              "rel.revision_unpinnable": {
-                "$ref": "#/components/examples/rel-revision_unpinnable"
-              },
-              "rel.revoked": {
-                "$ref": "#/components/examples/rel-revoked"
-              },
-              "rel.unresolved_reference": {
-                "$ref": "#/components/examples/rel-unresolved_reference"
-              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "var.document_too_deep": {
-                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }

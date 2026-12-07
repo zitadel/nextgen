@@ -226,8 +226,8 @@ type ReleaseStatements interface {
 	RevokeRelease(ctx context.Context, projectID, id string) (*domain.Release, error)
 }
 
-// LoginStatements persists logins and their revisions (POC: logins instead
-// of releases). Every method reads or writes within one project.
+// LoginStatements persists logins and their revisions (POC: logins on live
+// config). Every method reads or writes within one project.
 type LoginStatements interface {
 	Statements
 	// CreateLogin writes the login and its first revision in one

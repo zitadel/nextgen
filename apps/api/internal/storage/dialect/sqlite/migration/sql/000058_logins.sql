@@ -1,5 +1,5 @@
 -- +goose Up
--- Logins (POC: logins instead of releases); see the postgres migration.
+-- Logins (POC: logins on live config); see the postgres migration.
 -- +goose StatementBegin
 CREATE TABLE logins (
     project_id  TEXT    NOT NULL,

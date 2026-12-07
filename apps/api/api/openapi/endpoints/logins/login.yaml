@@ -39,10 +39,10 @@ properties:
           type: string
         revision_id:
           type: string
-    description: The flow definition revisions this login revision pins.
+    description: The flow definitions this login runs, each with the revision that was newest when it was saved. Sign-ins run the newest.
   branding_revision_id:
     type: string
-    description: The branding revision this login revision pins; absent for the built-in branding.
+    description: The branding revision that was newest when the login was saved; sign-ins render the newest. Absent for the built-in branding.
   connections:
     type: array
     items:
@@ -72,8 +72,9 @@ properties:
   live:
     type: boolean
     description: |
-      Whether this revision is what the login's targets serve now. Always
-      false for an older revision in the history.
+      Whether this revision is what the login's targets serve now: true for
+      the newest revision when the server serves live config. Always false
+      for an older revision in the history.
   created_at:
     type: string
     format: date-time

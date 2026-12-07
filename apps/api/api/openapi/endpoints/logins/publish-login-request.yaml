@@ -24,9 +24,9 @@ properties:
     type: string
     maxLength: 256
     description: |
-      The branding revision the login renders. Left out, the save pins the
-      project's newest branding revision; an empty string uses the built-in
-      branding.
+      Whether the login renders the project's branding: left out or set, it
+      renders the newest branding revision (a set value must name one); an
+      empty string uses the built-in branding.
   connections:
     type: array
     maxItems: 50

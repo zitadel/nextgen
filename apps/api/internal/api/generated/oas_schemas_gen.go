@@ -44069,6 +44069,8 @@ type GetFlowStepErrorResponse struct {
 	TknInvalid                  TknInvalid
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
+	ProjNotFound                ProjNotFound
+	RelNoDefault                RelNoDefault
 	RelNotDeployed              RelNotDeployed
 	RelNotFound                 RelNotFound
 	RelRevoked                  RelRevoked
@@ -44126,6 +44128,8 @@ const (
 	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
 	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "proj.last_owner"
+	ProjNotFoundGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "proj.not_found"
+	RelNoDefaultGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "rel.no_default"
 	RelNotDeployedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "rel.not_deployed"
 	RelNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "rel.not_found"
 	RelRevokedGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "rel.revoked"
@@ -44320,6 +44324,16 @@ func (s GetFlowStepErrorResponse) IsNotImplemented() bool {
 // IsProjLastOwner reports whether GetFlowStepErrorResponse is ProjLastOwner.
 func (s GetFlowStepErrorResponse) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerGetFlowStepErrorResponse
+}
+
+// IsProjNotFound reports whether GetFlowStepErrorResponse is ProjNotFound.
+func (s GetFlowStepErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetFlowStepErrorResponse
+}
+
+// IsRelNoDefault reports whether GetFlowStepErrorResponse is RelNoDefault.
+func (s GetFlowStepErrorResponse) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultGetFlowStepErrorResponse
 }
 
 // IsRelNotDeployed reports whether GetFlowStepErrorResponse is RelNotDeployed.
@@ -45145,6 +45159,48 @@ func (s GetFlowStepErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) 
 func NewProjLastOwnerGetFlowStepErrorResponse(v ProjLastOwner) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetProjNotFound sets GetFlowStepErrorResponse to ProjNotFound.
+func (s *GetFlowStepErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetFlowStepErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetFlowStepErrorResponse is ProjNotFound.
+func (s GetFlowStepErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from ProjNotFound.
+func NewProjNotFoundGetFlowStepErrorResponse(v ProjNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNoDefault sets GetFlowStepErrorResponse to RelNoDefault.
+func (s *GetFlowStepErrorResponse) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultGetFlowStepErrorResponse
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if GetFlowStepErrorResponse is RelNoDefault.
+func (s GetFlowStepErrorResponse) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from RelNoDefault.
+func NewRelNoDefaultGetFlowStepErrorResponse(v RelNoDefault) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetRelNoDefault(v)
 	return s
 }
 
@@ -69175,9 +69231,11 @@ type Login struct {
 	ProjectID  ProjectID       `json:"project_id"`
 	Slug       LoginSlug       `json:"slug"`
 	Targets    LoginTargets    `json:"targets"`
-	// The flow definition revisions this login revision pins.
+	// The flow definitions this login runs, each with the revision that was newest when it was saved.
+	// Sign-ins run the newest.
 	FlowDefinitions []LoginFlowDefinitionsItem `json:"flow_definitions"`
-	// The branding revision this login revision pins; absent for the built-in branding.
+	// The branding revision that was newest when the login was saved; sign-ins render the newest. Absent
+	// for the built-in branding.
 	BrandingRevisionID OptString `json:"branding_revision_id"`
 	// The slugs of the connections the login offers, read live.
 	Connections []string `json:"connections"`
@@ -69190,8 +69248,8 @@ type Login struct {
 	CreatedBy OptString `json:"created_by"`
 	// Who saved this revision - a person, a service (CI, zitadel apply), the system or an agent.
 	CreatedByType OptLoginCreatedByType `json:"created_by_type"`
-	// Whether this revision is what the login's targets serve now. Always false for an older revision in
-	// the history.
+	// Whether this revision is what the login's targets serve now: true for the newest revision when the
+	// server serves live config. Always false for an older revision in the history.
 	Live OptBool `json:"live"`
 	// When the login was first saved.
 	CreatedAt time.Time `json:"created_at"`
@@ -69444,13 +69502,15 @@ func (s *LoginFlowDefinitionsItem) SetRevisionID(val string) {
 	s.RevisionID = val
 }
 
-// A flow definition the login runs, by name. Without `revision_id`, the save pins the definition's
-// newest revision; a later publish of the definition goes live on the next save of the login.
+// A flow definition the login runs, by name. Sign-ins run the definition's newest revision, so
+// publishing the definition is live at once; the save records which revision was newest, for the
+// login's history.
 // Ref: #
 type LoginFlowRef struct {
 	// The flow definition's `name`, such as `default-login`.
 	Name string `json:"name"`
-	// The flow definition revision to pin, its `id`.
+	// A revision of the definition to check the name against and record, its `id`; sign-ins still run the
+	// newest.
 	RevisionID OptString `json:"revision_id"`
 }
 
@@ -103895,37 +103955,24 @@ func (*PublishIdpUnauthorized) publishIdpRes() {}
 // PublishLoginErrorResponse represents sum type.
 type PublishLoginErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   PublishLoginErrorResponseType
-	AuthScopeInsufficient  AuthScopeInsufficient
-	AuthUnauthorized       AuthUnauthorized
-	DepConflict            DepConflict
-	DepInvalid             DepInvalid
-	DepNotFound            DepNotFound
-	DepVariablesMissing    DepVariablesMissing
-	DepVariablesNotSecret  DepVariablesNotSecret
-	EvtInvalid             EvtInvalid
-	VarDecryptionFailed    VarDecryptionFailed
-	Internal               Internal
-	LgnConnectionNotFound  LgnConnectionNotFound
-	LgnInvalid             LgnInvalid
-	LgnLoosensFloor        LgnLoosensFloor
-	LgnNotFound            LgnNotFound
-	LgnPermissionDenied    LgnPermissionDenied
-	LgnRevisionConflict    LgnRevisionConflict
-	LgnTargetTaken         LgnTargetTaken
-	NotImplemented         NotImplemented
-	PolInvalid             PolInvalid
-	ProjNotFound           ProjNotFound
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	RelInvalid             RelInvalid
-	RelNotFound            RelNotFound
-	RelProjectNotFound     RelProjectNotFound
-	RelRevisionUnpinnable  RelRevisionUnpinnable
-	RelRevoked             RelRevoked
-	RelUnresolvedReference RelUnresolvedReference
-	ReqInvalid             ReqInvalid
-	Unavailable            Unavailable
-	VarDocumentTooDeep     VarDocumentTooDeep
+	Type                  PublishLoginErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DepInvalid            DepInvalid
+	Internal              Internal
+	LgnConnectionNotFound LgnConnectionNotFound
+	LgnInvalid            LgnInvalid
+	LgnLoosensFloor       LgnLoosensFloor
+	LgnNotFound           LgnNotFound
+	LgnPermissionDenied   LgnPermissionDenied
+	LgnRevisionConflict   LgnRevisionConflict
+	LgnTargetTaken        LgnTargetTaken
+	NotImplemented        NotImplemented
+	PolInvalid            PolInvalid
+	ProjNotFound          ProjNotFound
+	ProjOriginNotAllowed  ProjOriginNotAllowed
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // PublishLoginErrorResponseType is oneOf type of PublishLoginErrorResponse.
@@ -103933,36 +103980,23 @@ type PublishLoginErrorResponseType string
 
 // Possible values for PublishLoginErrorResponseType.
 const (
-	AuthScopeInsufficientPublishLoginErrorResponse  PublishLoginErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedPublishLoginErrorResponse       PublishLoginErrorResponseType = "auth.unauthorized"
-	DepConflictPublishLoginErrorResponse            PublishLoginErrorResponseType = "dep.conflict"
-	DepInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "dep.invalid"
-	DepNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "dep.not_found"
-	DepVariablesMissingPublishLoginErrorResponse    PublishLoginErrorResponseType = "dep.variables_missing"
-	DepVariablesNotSecretPublishLoginErrorResponse  PublishLoginErrorResponseType = "dep.variables_not_secret"
-	EvtInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "evt.invalid"
-	VarDecryptionFailedPublishLoginErrorResponse    PublishLoginErrorResponseType = "var.decryption_failed"
-	InternalPublishLoginErrorResponse               PublishLoginErrorResponseType = "internal"
-	LgnConnectionNotFoundPublishLoginErrorResponse  PublishLoginErrorResponseType = "lgn.connection_not_found"
-	LgnInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "lgn.invalid"
-	LgnLoosensFloorPublishLoginErrorResponse        PublishLoginErrorResponseType = "lgn.loosens_floor"
-	LgnNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "lgn.not_found"
-	LgnPermissionDeniedPublishLoginErrorResponse    PublishLoginErrorResponseType = "lgn.permission_denied"
-	LgnRevisionConflictPublishLoginErrorResponse    PublishLoginErrorResponseType = "lgn.revision_conflict"
-	LgnTargetTakenPublishLoginErrorResponse         PublishLoginErrorResponseType = "lgn.target_taken"
-	NotImplementedPublishLoginErrorResponse         PublishLoginErrorResponseType = "not_implemented"
-	PolInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "pol.invalid"
-	ProjNotFoundPublishLoginErrorResponse           PublishLoginErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedPublishLoginErrorResponse   PublishLoginErrorResponseType = "proj.origin_not_allowed"
-	RelInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "rel.invalid"
-	RelNotFoundPublishLoginErrorResponse            PublishLoginErrorResponseType = "rel.not_found"
-	RelProjectNotFoundPublishLoginErrorResponse     PublishLoginErrorResponseType = "rel.project_not_found"
-	RelRevisionUnpinnablePublishLoginErrorResponse  PublishLoginErrorResponseType = "rel.revision_unpinnable"
-	RelRevokedPublishLoginErrorResponse             PublishLoginErrorResponseType = "rel.revoked"
-	RelUnresolvedReferencePublishLoginErrorResponse PublishLoginErrorResponseType = "rel.unresolved_reference"
-	ReqInvalidPublishLoginErrorResponse             PublishLoginErrorResponseType = "req.invalid"
-	UnavailablePublishLoginErrorResponse            PublishLoginErrorResponseType = "unavailable"
-	VarDocumentTooDeepPublishLoginErrorResponse     PublishLoginErrorResponseType = "var.document_too_deep"
+	AuthScopeInsufficientPublishLoginErrorResponse PublishLoginErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedPublishLoginErrorResponse      PublishLoginErrorResponseType = "auth.unauthorized"
+	DepInvalidPublishLoginErrorResponse            PublishLoginErrorResponseType = "dep.invalid"
+	InternalPublishLoginErrorResponse              PublishLoginErrorResponseType = "internal"
+	LgnConnectionNotFoundPublishLoginErrorResponse PublishLoginErrorResponseType = "lgn.connection_not_found"
+	LgnInvalidPublishLoginErrorResponse            PublishLoginErrorResponseType = "lgn.invalid"
+	LgnLoosensFloorPublishLoginErrorResponse       PublishLoginErrorResponseType = "lgn.loosens_floor"
+	LgnNotFoundPublishLoginErrorResponse           PublishLoginErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedPublishLoginErrorResponse   PublishLoginErrorResponseType = "lgn.permission_denied"
+	LgnRevisionConflictPublishLoginErrorResponse   PublishLoginErrorResponseType = "lgn.revision_conflict"
+	LgnTargetTakenPublishLoginErrorResponse        PublishLoginErrorResponseType = "lgn.target_taken"
+	NotImplementedPublishLoginErrorResponse        PublishLoginErrorResponseType = "not_implemented"
+	PolInvalidPublishLoginErrorResponse            PublishLoginErrorResponseType = "pol.invalid"
+	ProjNotFoundPublishLoginErrorResponse          PublishLoginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedPublishLoginErrorResponse  PublishLoginErrorResponseType = "proj.origin_not_allowed"
+	ReqInvalidPublishLoginErrorResponse            PublishLoginErrorResponseType = "req.invalid"
+	UnavailablePublishLoginErrorResponse           PublishLoginErrorResponseType = "unavailable"
 )
 
 // IsAuthScopeInsufficient reports whether PublishLoginErrorResponse is AuthScopeInsufficient.
@@ -103975,39 +104009,9 @@ func (s PublishLoginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedPublishLoginErrorResponse
 }
 
-// IsDepConflict reports whether PublishLoginErrorResponse is DepConflict.
-func (s PublishLoginErrorResponse) IsDepConflict() bool {
-	return s.Type == DepConflictPublishLoginErrorResponse
-}
-
 // IsDepInvalid reports whether PublishLoginErrorResponse is DepInvalid.
 func (s PublishLoginErrorResponse) IsDepInvalid() bool {
 	return s.Type == DepInvalidPublishLoginErrorResponse
-}
-
-// IsDepNotFound reports whether PublishLoginErrorResponse is DepNotFound.
-func (s PublishLoginErrorResponse) IsDepNotFound() bool {
-	return s.Type == DepNotFoundPublishLoginErrorResponse
-}
-
-// IsDepVariablesMissing reports whether PublishLoginErrorResponse is DepVariablesMissing.
-func (s PublishLoginErrorResponse) IsDepVariablesMissing() bool {
-	return s.Type == DepVariablesMissingPublishLoginErrorResponse
-}
-
-// IsDepVariablesNotSecret reports whether PublishLoginErrorResponse is DepVariablesNotSecret.
-func (s PublishLoginErrorResponse) IsDepVariablesNotSecret() bool {
-	return s.Type == DepVariablesNotSecretPublishLoginErrorResponse
-}
-
-// IsEvtInvalid reports whether PublishLoginErrorResponse is EvtInvalid.
-func (s PublishLoginErrorResponse) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidPublishLoginErrorResponse
-}
-
-// IsVarDecryptionFailed reports whether PublishLoginErrorResponse is VarDecryptionFailed.
-func (s PublishLoginErrorResponse) IsVarDecryptionFailed() bool {
-	return s.Type == VarDecryptionFailedPublishLoginErrorResponse
 }
 
 // IsInternal reports whether PublishLoginErrorResponse is Internal.
@@ -104070,36 +104074,6 @@ func (s PublishLoginErrorResponse) IsProjOriginNotAllowed() bool {
 	return s.Type == ProjOriginNotAllowedPublishLoginErrorResponse
 }
 
-// IsRelInvalid reports whether PublishLoginErrorResponse is RelInvalid.
-func (s PublishLoginErrorResponse) IsRelInvalid() bool {
-	return s.Type == RelInvalidPublishLoginErrorResponse
-}
-
-// IsRelNotFound reports whether PublishLoginErrorResponse is RelNotFound.
-func (s PublishLoginErrorResponse) IsRelNotFound() bool {
-	return s.Type == RelNotFoundPublishLoginErrorResponse
-}
-
-// IsRelProjectNotFound reports whether PublishLoginErrorResponse is RelProjectNotFound.
-func (s PublishLoginErrorResponse) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundPublishLoginErrorResponse
-}
-
-// IsRelRevisionUnpinnable reports whether PublishLoginErrorResponse is RelRevisionUnpinnable.
-func (s PublishLoginErrorResponse) IsRelRevisionUnpinnable() bool {
-	return s.Type == RelRevisionUnpinnablePublishLoginErrorResponse
-}
-
-// IsRelRevoked reports whether PublishLoginErrorResponse is RelRevoked.
-func (s PublishLoginErrorResponse) IsRelRevoked() bool {
-	return s.Type == RelRevokedPublishLoginErrorResponse
-}
-
-// IsRelUnresolvedReference reports whether PublishLoginErrorResponse is RelUnresolvedReference.
-func (s PublishLoginErrorResponse) IsRelUnresolvedReference() bool {
-	return s.Type == RelUnresolvedReferencePublishLoginErrorResponse
-}
-
 // IsReqInvalid reports whether PublishLoginErrorResponse is ReqInvalid.
 func (s PublishLoginErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidPublishLoginErrorResponse
@@ -104108,11 +104082,6 @@ func (s PublishLoginErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether PublishLoginErrorResponse is Unavailable.
 func (s PublishLoginErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailablePublishLoginErrorResponse
-}
-
-// IsVarDocumentTooDeep reports whether PublishLoginErrorResponse is VarDocumentTooDeep.
-func (s PublishLoginErrorResponse) IsVarDocumentTooDeep() bool {
-	return s.Type == VarDocumentTooDeepPublishLoginErrorResponse
 }
 
 // SetAuthScopeInsufficient sets PublishLoginErrorResponse to AuthScopeInsufficient.
@@ -104157,27 +104126,6 @@ func NewAuthUnauthorizedPublishLoginErrorResponse(v AuthUnauthorized) PublishLog
 	return s
 }
 
-// SetDepConflict sets PublishLoginErrorResponse to DepConflict.
-func (s *PublishLoginErrorResponse) SetDepConflict(v DepConflict) {
-	s.Type = DepConflictPublishLoginErrorResponse
-	s.DepConflict = v
-}
-
-// GetDepConflict returns DepConflict and true boolean if PublishLoginErrorResponse is DepConflict.
-func (s PublishLoginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
-	if !s.IsDepConflict() {
-		return v, false
-	}
-	return s.DepConflict, true
-}
-
-// NewDepConflictPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepConflict.
-func NewDepConflictPublishLoginErrorResponse(v DepConflict) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetDepConflict(v)
-	return s
-}
-
 // SetDepInvalid sets PublishLoginErrorResponse to DepInvalid.
 func (s *PublishLoginErrorResponse) SetDepInvalid(v DepInvalid) {
 	s.Type = DepInvalidPublishLoginErrorResponse
@@ -104196,111 +104144,6 @@ func (s PublishLoginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
 func NewDepInvalidPublishLoginErrorResponse(v DepInvalid) PublishLoginErrorResponse {
 	var s PublishLoginErrorResponse
 	s.SetDepInvalid(v)
-	return s
-}
-
-// SetDepNotFound sets PublishLoginErrorResponse to DepNotFound.
-func (s *PublishLoginErrorResponse) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundPublishLoginErrorResponse
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if PublishLoginErrorResponse is DepNotFound.
-func (s PublishLoginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepNotFound.
-func NewDepNotFoundPublishLoginErrorResponse(v DepNotFound) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetDepVariablesMissing sets PublishLoginErrorResponse to DepVariablesMissing.
-func (s *PublishLoginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
-	s.Type = DepVariablesMissingPublishLoginErrorResponse
-	s.DepVariablesMissing = v
-}
-
-// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishLoginErrorResponse is DepVariablesMissing.
-func (s PublishLoginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
-	if !s.IsDepVariablesMissing() {
-		return v, false
-	}
-	return s.DepVariablesMissing, true
-}
-
-// NewDepVariablesMissingPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepVariablesMissing.
-func NewDepVariablesMissingPublishLoginErrorResponse(v DepVariablesMissing) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetDepVariablesMissing(v)
-	return s
-}
-
-// SetDepVariablesNotSecret sets PublishLoginErrorResponse to DepVariablesNotSecret.
-func (s *PublishLoginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
-	s.Type = DepVariablesNotSecretPublishLoginErrorResponse
-	s.DepVariablesNotSecret = v
-}
-
-// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishLoginErrorResponse is DepVariablesNotSecret.
-func (s PublishLoginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
-	if !s.IsDepVariablesNotSecret() {
-		return v, false
-	}
-	return s.DepVariablesNotSecret, true
-}
-
-// NewDepVariablesNotSecretPublishLoginErrorResponse returns new PublishLoginErrorResponse from DepVariablesNotSecret.
-func NewDepVariablesNotSecretPublishLoginErrorResponse(v DepVariablesNotSecret) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetDepVariablesNotSecret(v)
-	return s
-}
-
-// SetEvtInvalid sets PublishLoginErrorResponse to EvtInvalid.
-func (s *PublishLoginErrorResponse) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidPublishLoginErrorResponse
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if PublishLoginErrorResponse is EvtInvalid.
-func (s PublishLoginErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from EvtInvalid.
-func NewEvtInvalidPublishLoginErrorResponse(v EvtInvalid) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetVarDecryptionFailed sets PublishLoginErrorResponse to VarDecryptionFailed.
-func (s *PublishLoginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
-	s.Type = VarDecryptionFailedPublishLoginErrorResponse
-	s.VarDecryptionFailed = v
-}
-
-// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishLoginErrorResponse is VarDecryptionFailed.
-func (s PublishLoginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
-	if !s.IsVarDecryptionFailed() {
-		return v, false
-	}
-	return s.VarDecryptionFailed, true
-}
-
-// NewVarDecryptionFailedPublishLoginErrorResponse returns new PublishLoginErrorResponse from VarDecryptionFailed.
-func NewVarDecryptionFailedPublishLoginErrorResponse(v VarDecryptionFailed) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -104556,132 +104399,6 @@ func NewProjOriginNotAllowedPublishLoginErrorResponse(v ProjOriginNotAllowed) Pu
 	return s
 }
 
-// SetRelInvalid sets PublishLoginErrorResponse to RelInvalid.
-func (s *PublishLoginErrorResponse) SetRelInvalid(v RelInvalid) {
-	s.Type = RelInvalidPublishLoginErrorResponse
-	s.RelInvalid = v
-}
-
-// GetRelInvalid returns RelInvalid and true boolean if PublishLoginErrorResponse is RelInvalid.
-func (s PublishLoginErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
-	if !s.IsRelInvalid() {
-		return v, false
-	}
-	return s.RelInvalid, true
-}
-
-// NewRelInvalidPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelInvalid.
-func NewRelInvalidPublishLoginErrorResponse(v RelInvalid) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelInvalid(v)
-	return s
-}
-
-// SetRelNotFound sets PublishLoginErrorResponse to RelNotFound.
-func (s *PublishLoginErrorResponse) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundPublishLoginErrorResponse
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if PublishLoginErrorResponse is RelNotFound.
-func (s PublishLoginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelNotFound.
-func NewRelNotFoundPublishLoginErrorResponse(v RelNotFound) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets PublishLoginErrorResponse to RelProjectNotFound.
-func (s *PublishLoginErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundPublishLoginErrorResponse
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishLoginErrorResponse is RelProjectNotFound.
-func (s PublishLoginErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelProjectNotFound.
-func NewRelProjectNotFoundPublishLoginErrorResponse(v RelProjectNotFound) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-// SetRelRevisionUnpinnable sets PublishLoginErrorResponse to RelRevisionUnpinnable.
-func (s *PublishLoginErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
-	s.Type = RelRevisionUnpinnablePublishLoginErrorResponse
-	s.RelRevisionUnpinnable = v
-}
-
-// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishLoginErrorResponse is RelRevisionUnpinnable.
-func (s PublishLoginErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
-	if !s.IsRelRevisionUnpinnable() {
-		return v, false
-	}
-	return s.RelRevisionUnpinnable, true
-}
-
-// NewRelRevisionUnpinnablePublishLoginErrorResponse returns new PublishLoginErrorResponse from RelRevisionUnpinnable.
-func NewRelRevisionUnpinnablePublishLoginErrorResponse(v RelRevisionUnpinnable) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelRevisionUnpinnable(v)
-	return s
-}
-
-// SetRelRevoked sets PublishLoginErrorResponse to RelRevoked.
-func (s *PublishLoginErrorResponse) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedPublishLoginErrorResponse
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if PublishLoginErrorResponse is RelRevoked.
-func (s PublishLoginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedPublishLoginErrorResponse returns new PublishLoginErrorResponse from RelRevoked.
-func NewRelRevokedPublishLoginErrorResponse(v RelRevoked) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelRevoked(v)
-	return s
-}
-
-// SetRelUnresolvedReference sets PublishLoginErrorResponse to RelUnresolvedReference.
-func (s *PublishLoginErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
-	s.Type = RelUnresolvedReferencePublishLoginErrorResponse
-	s.RelUnresolvedReference = v
-}
-
-// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishLoginErrorResponse is RelUnresolvedReference.
-func (s PublishLoginErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
-	if !s.IsRelUnresolvedReference() {
-		return v, false
-	}
-	return s.RelUnresolvedReference, true
-}
-
-// NewRelUnresolvedReferencePublishLoginErrorResponse returns new PublishLoginErrorResponse from RelUnresolvedReference.
-func NewRelUnresolvedReferencePublishLoginErrorResponse(v RelUnresolvedReference) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetRelUnresolvedReference(v)
-	return s
-}
-
 // SetReqInvalid sets PublishLoginErrorResponse to ReqInvalid.
 func (s *PublishLoginErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidPublishLoginErrorResponse
@@ -104724,27 +104441,6 @@ func NewUnavailablePublishLoginErrorResponse(v Unavailable) PublishLoginErrorRes
 	return s
 }
 
-// SetVarDocumentTooDeep sets PublishLoginErrorResponse to VarDocumentTooDeep.
-func (s *PublishLoginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
-	s.Type = VarDocumentTooDeepPublishLoginErrorResponse
-	s.VarDocumentTooDeep = v
-}
-
-// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishLoginErrorResponse is VarDocumentTooDeep.
-func (s PublishLoginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
-	if !s.IsVarDocumentTooDeep() {
-		return v, false
-	}
-	return s.VarDocumentTooDeep, true
-}
-
-// NewVarDocumentTooDeepPublishLoginErrorResponse returns new PublishLoginErrorResponse from VarDocumentTooDeep.
-func NewVarDocumentTooDeepPublishLoginErrorResponse(v VarDocumentTooDeep) PublishLoginErrorResponse {
-	var s PublishLoginErrorResponse
-	s.SetVarDocumentTooDeep(v)
-	return s
-}
-
 // PublishLoginErrorResponseStatusCode wraps PublishLoginErrorResponse with StatusCode.
 type PublishLoginErrorResponseStatusCode struct {
 	StatusCode int
@@ -104781,8 +104477,8 @@ type PublishLoginRequest struct {
 	Targets LoginTargets `json:"targets"`
 	// The flow definitions the login runs.
 	FlowDefinitions []LoginFlowRef `json:"flow_definitions"`
-	// The branding revision the login renders. Left out, the save pins the project's newest branding
-	// revision; an empty string uses the built-in branding.
+	// Whether the login renders the project's branding: left out or set, it renders the newest branding
+	// revision (a set value must name one); an empty string uses the built-in branding.
 	BrandingRevisionID OptString `json:"branding_revision_id"`
 	// The slugs of the project's connections the login offers, such as `google` and `github`. A connection
 	// is read live: publishing a new revision of it applies to every login that offers it, with no save of
@@ -116091,36 +115787,23 @@ func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID)
 // RollbackLoginErrorResponse represents sum type.
 type RollbackLoginErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   RollbackLoginErrorResponseType
-	AuthScopeInsufficient  AuthScopeInsufficient
-	AuthUnauthorized       AuthUnauthorized
-	DepConflict            DepConflict
-	DepInvalid             DepInvalid
-	DepNotFound            DepNotFound
-	DepVariablesMissing    DepVariablesMissing
-	DepVariablesNotSecret  DepVariablesNotSecret
-	EvtInvalid             EvtInvalid
-	VarDecryptionFailed    VarDecryptionFailed
-	Internal               Internal
-	LgnConnectionNotFound  LgnConnectionNotFound
-	LgnInvalid             LgnInvalid
-	LgnLoosensFloor        LgnLoosensFloor
-	LgnNotFound            LgnNotFound
-	LgnPermissionDenied    LgnPermissionDenied
-	LgnRevisionConflict    LgnRevisionConflict
-	LgnTargetTaken         LgnTargetTaken
-	NotImplemented         NotImplemented
-	ProjNotFound           ProjNotFound
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	RelInvalid             RelInvalid
-	RelNotFound            RelNotFound
-	RelProjectNotFound     RelProjectNotFound
-	RelRevisionUnpinnable  RelRevisionUnpinnable
-	RelRevoked             RelRevoked
-	RelUnresolvedReference RelUnresolvedReference
-	ReqInvalid             ReqInvalid
-	Unavailable            Unavailable
-	VarDocumentTooDeep     VarDocumentTooDeep
+	Type                  RollbackLoginErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DepInvalid            DepInvalid
+	Internal              Internal
+	LgnConnectionNotFound LgnConnectionNotFound
+	LgnInvalid            LgnInvalid
+	LgnLoosensFloor       LgnLoosensFloor
+	LgnNotFound           LgnNotFound
+	LgnPermissionDenied   LgnPermissionDenied
+	LgnRevisionConflict   LgnRevisionConflict
+	LgnTargetTaken        LgnTargetTaken
+	NotImplemented        NotImplemented
+	ProjNotFound          ProjNotFound
+	ProjOriginNotAllowed  ProjOriginNotAllowed
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
 }
 
 // RollbackLoginErrorResponseType is oneOf type of RollbackLoginErrorResponse.
@@ -116128,35 +115811,22 @@ type RollbackLoginErrorResponseType string
 
 // Possible values for RollbackLoginErrorResponseType.
 const (
-	AuthScopeInsufficientRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedRollbackLoginErrorResponse       RollbackLoginErrorResponseType = "auth.unauthorized"
-	DepConflictRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "dep.conflict"
-	DepInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "dep.invalid"
-	DepNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "dep.not_found"
-	DepVariablesMissingRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "dep.variables_missing"
-	DepVariablesNotSecretRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "dep.variables_not_secret"
-	EvtInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "evt.invalid"
-	VarDecryptionFailedRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "var.decryption_failed"
-	InternalRollbackLoginErrorResponse               RollbackLoginErrorResponseType = "internal"
-	LgnConnectionNotFoundRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "lgn.connection_not_found"
-	LgnInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "lgn.invalid"
-	LgnLoosensFloorRollbackLoginErrorResponse        RollbackLoginErrorResponseType = "lgn.loosens_floor"
-	LgnNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "lgn.not_found"
-	LgnPermissionDeniedRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "lgn.permission_denied"
-	LgnRevisionConflictRollbackLoginErrorResponse    RollbackLoginErrorResponseType = "lgn.revision_conflict"
-	LgnTargetTakenRollbackLoginErrorResponse         RollbackLoginErrorResponseType = "lgn.target_taken"
-	NotImplementedRollbackLoginErrorResponse         RollbackLoginErrorResponseType = "not_implemented"
-	ProjNotFoundRollbackLoginErrorResponse           RollbackLoginErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedRollbackLoginErrorResponse   RollbackLoginErrorResponseType = "proj.origin_not_allowed"
-	RelInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "rel.invalid"
-	RelNotFoundRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "rel.not_found"
-	RelProjectNotFoundRollbackLoginErrorResponse     RollbackLoginErrorResponseType = "rel.project_not_found"
-	RelRevisionUnpinnableRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "rel.revision_unpinnable"
-	RelRevokedRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "rel.revoked"
-	RelUnresolvedReferenceRollbackLoginErrorResponse RollbackLoginErrorResponseType = "rel.unresolved_reference"
-	ReqInvalidRollbackLoginErrorResponse             RollbackLoginErrorResponseType = "req.invalid"
-	UnavailableRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "unavailable"
-	VarDocumentTooDeepRollbackLoginErrorResponse     RollbackLoginErrorResponseType = "var.document_too_deep"
+	AuthScopeInsufficientRollbackLoginErrorResponse RollbackLoginErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRollbackLoginErrorResponse      RollbackLoginErrorResponseType = "auth.unauthorized"
+	DepInvalidRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "dep.invalid"
+	InternalRollbackLoginErrorResponse              RollbackLoginErrorResponseType = "internal"
+	LgnConnectionNotFoundRollbackLoginErrorResponse RollbackLoginErrorResponseType = "lgn.connection_not_found"
+	LgnInvalidRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "lgn.invalid"
+	LgnLoosensFloorRollbackLoginErrorResponse       RollbackLoginErrorResponseType = "lgn.loosens_floor"
+	LgnNotFoundRollbackLoginErrorResponse           RollbackLoginErrorResponseType = "lgn.not_found"
+	LgnPermissionDeniedRollbackLoginErrorResponse   RollbackLoginErrorResponseType = "lgn.permission_denied"
+	LgnRevisionConflictRollbackLoginErrorResponse   RollbackLoginErrorResponseType = "lgn.revision_conflict"
+	LgnTargetTakenRollbackLoginErrorResponse        RollbackLoginErrorResponseType = "lgn.target_taken"
+	NotImplementedRollbackLoginErrorResponse        RollbackLoginErrorResponseType = "not_implemented"
+	ProjNotFoundRollbackLoginErrorResponse          RollbackLoginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedRollbackLoginErrorResponse  RollbackLoginErrorResponseType = "proj.origin_not_allowed"
+	ReqInvalidRollbackLoginErrorResponse            RollbackLoginErrorResponseType = "req.invalid"
+	UnavailableRollbackLoginErrorResponse           RollbackLoginErrorResponseType = "unavailable"
 )
 
 // IsAuthScopeInsufficient reports whether RollbackLoginErrorResponse is AuthScopeInsufficient.
@@ -116169,39 +115839,9 @@ func (s RollbackLoginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRollbackLoginErrorResponse
 }
 
-// IsDepConflict reports whether RollbackLoginErrorResponse is DepConflict.
-func (s RollbackLoginErrorResponse) IsDepConflict() bool {
-	return s.Type == DepConflictRollbackLoginErrorResponse
-}
-
 // IsDepInvalid reports whether RollbackLoginErrorResponse is DepInvalid.
 func (s RollbackLoginErrorResponse) IsDepInvalid() bool {
 	return s.Type == DepInvalidRollbackLoginErrorResponse
-}
-
-// IsDepNotFound reports whether RollbackLoginErrorResponse is DepNotFound.
-func (s RollbackLoginErrorResponse) IsDepNotFound() bool {
-	return s.Type == DepNotFoundRollbackLoginErrorResponse
-}
-
-// IsDepVariablesMissing reports whether RollbackLoginErrorResponse is DepVariablesMissing.
-func (s RollbackLoginErrorResponse) IsDepVariablesMissing() bool {
-	return s.Type == DepVariablesMissingRollbackLoginErrorResponse
-}
-
-// IsDepVariablesNotSecret reports whether RollbackLoginErrorResponse is DepVariablesNotSecret.
-func (s RollbackLoginErrorResponse) IsDepVariablesNotSecret() bool {
-	return s.Type == DepVariablesNotSecretRollbackLoginErrorResponse
-}
-
-// IsEvtInvalid reports whether RollbackLoginErrorResponse is EvtInvalid.
-func (s RollbackLoginErrorResponse) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidRollbackLoginErrorResponse
-}
-
-// IsVarDecryptionFailed reports whether RollbackLoginErrorResponse is VarDecryptionFailed.
-func (s RollbackLoginErrorResponse) IsVarDecryptionFailed() bool {
-	return s.Type == VarDecryptionFailedRollbackLoginErrorResponse
 }
 
 // IsInternal reports whether RollbackLoginErrorResponse is Internal.
@@ -116259,36 +115899,6 @@ func (s RollbackLoginErrorResponse) IsProjOriginNotAllowed() bool {
 	return s.Type == ProjOriginNotAllowedRollbackLoginErrorResponse
 }
 
-// IsRelInvalid reports whether RollbackLoginErrorResponse is RelInvalid.
-func (s RollbackLoginErrorResponse) IsRelInvalid() bool {
-	return s.Type == RelInvalidRollbackLoginErrorResponse
-}
-
-// IsRelNotFound reports whether RollbackLoginErrorResponse is RelNotFound.
-func (s RollbackLoginErrorResponse) IsRelNotFound() bool {
-	return s.Type == RelNotFoundRollbackLoginErrorResponse
-}
-
-// IsRelProjectNotFound reports whether RollbackLoginErrorResponse is RelProjectNotFound.
-func (s RollbackLoginErrorResponse) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundRollbackLoginErrorResponse
-}
-
-// IsRelRevisionUnpinnable reports whether RollbackLoginErrorResponse is RelRevisionUnpinnable.
-func (s RollbackLoginErrorResponse) IsRelRevisionUnpinnable() bool {
-	return s.Type == RelRevisionUnpinnableRollbackLoginErrorResponse
-}
-
-// IsRelRevoked reports whether RollbackLoginErrorResponse is RelRevoked.
-func (s RollbackLoginErrorResponse) IsRelRevoked() bool {
-	return s.Type == RelRevokedRollbackLoginErrorResponse
-}
-
-// IsRelUnresolvedReference reports whether RollbackLoginErrorResponse is RelUnresolvedReference.
-func (s RollbackLoginErrorResponse) IsRelUnresolvedReference() bool {
-	return s.Type == RelUnresolvedReferenceRollbackLoginErrorResponse
-}
-
 // IsReqInvalid reports whether RollbackLoginErrorResponse is ReqInvalid.
 func (s RollbackLoginErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidRollbackLoginErrorResponse
@@ -116297,11 +115907,6 @@ func (s RollbackLoginErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether RollbackLoginErrorResponse is Unavailable.
 func (s RollbackLoginErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRollbackLoginErrorResponse
-}
-
-// IsVarDocumentTooDeep reports whether RollbackLoginErrorResponse is VarDocumentTooDeep.
-func (s RollbackLoginErrorResponse) IsVarDocumentTooDeep() bool {
-	return s.Type == VarDocumentTooDeepRollbackLoginErrorResponse
 }
 
 // SetAuthScopeInsufficient sets RollbackLoginErrorResponse to AuthScopeInsufficient.
@@ -116346,27 +115951,6 @@ func NewAuthUnauthorizedRollbackLoginErrorResponse(v AuthUnauthorized) RollbackL
 	return s
 }
 
-// SetDepConflict sets RollbackLoginErrorResponse to DepConflict.
-func (s *RollbackLoginErrorResponse) SetDepConflict(v DepConflict) {
-	s.Type = DepConflictRollbackLoginErrorResponse
-	s.DepConflict = v
-}
-
-// GetDepConflict returns DepConflict and true boolean if RollbackLoginErrorResponse is DepConflict.
-func (s RollbackLoginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
-	if !s.IsDepConflict() {
-		return v, false
-	}
-	return s.DepConflict, true
-}
-
-// NewDepConflictRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepConflict.
-func NewDepConflictRollbackLoginErrorResponse(v DepConflict) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetDepConflict(v)
-	return s
-}
-
 // SetDepInvalid sets RollbackLoginErrorResponse to DepInvalid.
 func (s *RollbackLoginErrorResponse) SetDepInvalid(v DepInvalid) {
 	s.Type = DepInvalidRollbackLoginErrorResponse
@@ -116385,111 +115969,6 @@ func (s RollbackLoginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
 func NewDepInvalidRollbackLoginErrorResponse(v DepInvalid) RollbackLoginErrorResponse {
 	var s RollbackLoginErrorResponse
 	s.SetDepInvalid(v)
-	return s
-}
-
-// SetDepNotFound sets RollbackLoginErrorResponse to DepNotFound.
-func (s *RollbackLoginErrorResponse) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundRollbackLoginErrorResponse
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if RollbackLoginErrorResponse is DepNotFound.
-func (s RollbackLoginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepNotFound.
-func NewDepNotFoundRollbackLoginErrorResponse(v DepNotFound) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetDepVariablesMissing sets RollbackLoginErrorResponse to DepVariablesMissing.
-func (s *RollbackLoginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
-	s.Type = DepVariablesMissingRollbackLoginErrorResponse
-	s.DepVariablesMissing = v
-}
-
-// GetDepVariablesMissing returns DepVariablesMissing and true boolean if RollbackLoginErrorResponse is DepVariablesMissing.
-func (s RollbackLoginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
-	if !s.IsDepVariablesMissing() {
-		return v, false
-	}
-	return s.DepVariablesMissing, true
-}
-
-// NewDepVariablesMissingRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepVariablesMissing.
-func NewDepVariablesMissingRollbackLoginErrorResponse(v DepVariablesMissing) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetDepVariablesMissing(v)
-	return s
-}
-
-// SetDepVariablesNotSecret sets RollbackLoginErrorResponse to DepVariablesNotSecret.
-func (s *RollbackLoginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
-	s.Type = DepVariablesNotSecretRollbackLoginErrorResponse
-	s.DepVariablesNotSecret = v
-}
-
-// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if RollbackLoginErrorResponse is DepVariablesNotSecret.
-func (s RollbackLoginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
-	if !s.IsDepVariablesNotSecret() {
-		return v, false
-	}
-	return s.DepVariablesNotSecret, true
-}
-
-// NewDepVariablesNotSecretRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from DepVariablesNotSecret.
-func NewDepVariablesNotSecretRollbackLoginErrorResponse(v DepVariablesNotSecret) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetDepVariablesNotSecret(v)
-	return s
-}
-
-// SetEvtInvalid sets RollbackLoginErrorResponse to EvtInvalid.
-func (s *RollbackLoginErrorResponse) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidRollbackLoginErrorResponse
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if RollbackLoginErrorResponse is EvtInvalid.
-func (s RollbackLoginErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from EvtInvalid.
-func NewEvtInvalidRollbackLoginErrorResponse(v EvtInvalid) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetVarDecryptionFailed sets RollbackLoginErrorResponse to VarDecryptionFailed.
-func (s *RollbackLoginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
-	s.Type = VarDecryptionFailedRollbackLoginErrorResponse
-	s.VarDecryptionFailed = v
-}
-
-// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if RollbackLoginErrorResponse is VarDecryptionFailed.
-func (s RollbackLoginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
-	if !s.IsVarDecryptionFailed() {
-		return v, false
-	}
-	return s.VarDecryptionFailed, true
-}
-
-// NewVarDecryptionFailedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from VarDecryptionFailed.
-func NewVarDecryptionFailedRollbackLoginErrorResponse(v VarDecryptionFailed) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -116724,132 +116203,6 @@ func NewProjOriginNotAllowedRollbackLoginErrorResponse(v ProjOriginNotAllowed) R
 	return s
 }
 
-// SetRelInvalid sets RollbackLoginErrorResponse to RelInvalid.
-func (s *RollbackLoginErrorResponse) SetRelInvalid(v RelInvalid) {
-	s.Type = RelInvalidRollbackLoginErrorResponse
-	s.RelInvalid = v
-}
-
-// GetRelInvalid returns RelInvalid and true boolean if RollbackLoginErrorResponse is RelInvalid.
-func (s RollbackLoginErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
-	if !s.IsRelInvalid() {
-		return v, false
-	}
-	return s.RelInvalid, true
-}
-
-// NewRelInvalidRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelInvalid.
-func NewRelInvalidRollbackLoginErrorResponse(v RelInvalid) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelInvalid(v)
-	return s
-}
-
-// SetRelNotFound sets RollbackLoginErrorResponse to RelNotFound.
-func (s *RollbackLoginErrorResponse) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundRollbackLoginErrorResponse
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if RollbackLoginErrorResponse is RelNotFound.
-func (s RollbackLoginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelNotFound.
-func NewRelNotFoundRollbackLoginErrorResponse(v RelNotFound) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets RollbackLoginErrorResponse to RelProjectNotFound.
-func (s *RollbackLoginErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundRollbackLoginErrorResponse
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if RollbackLoginErrorResponse is RelProjectNotFound.
-func (s RollbackLoginErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelProjectNotFound.
-func NewRelProjectNotFoundRollbackLoginErrorResponse(v RelProjectNotFound) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-// SetRelRevisionUnpinnable sets RollbackLoginErrorResponse to RelRevisionUnpinnable.
-func (s *RollbackLoginErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
-	s.Type = RelRevisionUnpinnableRollbackLoginErrorResponse
-	s.RelRevisionUnpinnable = v
-}
-
-// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if RollbackLoginErrorResponse is RelRevisionUnpinnable.
-func (s RollbackLoginErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
-	if !s.IsRelRevisionUnpinnable() {
-		return v, false
-	}
-	return s.RelRevisionUnpinnable, true
-}
-
-// NewRelRevisionUnpinnableRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelRevisionUnpinnable.
-func NewRelRevisionUnpinnableRollbackLoginErrorResponse(v RelRevisionUnpinnable) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelRevisionUnpinnable(v)
-	return s
-}
-
-// SetRelRevoked sets RollbackLoginErrorResponse to RelRevoked.
-func (s *RollbackLoginErrorResponse) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedRollbackLoginErrorResponse
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if RollbackLoginErrorResponse is RelRevoked.
-func (s RollbackLoginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelRevoked.
-func NewRelRevokedRollbackLoginErrorResponse(v RelRevoked) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelRevoked(v)
-	return s
-}
-
-// SetRelUnresolvedReference sets RollbackLoginErrorResponse to RelUnresolvedReference.
-func (s *RollbackLoginErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
-	s.Type = RelUnresolvedReferenceRollbackLoginErrorResponse
-	s.RelUnresolvedReference = v
-}
-
-// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if RollbackLoginErrorResponse is RelUnresolvedReference.
-func (s RollbackLoginErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
-	if !s.IsRelUnresolvedReference() {
-		return v, false
-	}
-	return s.RelUnresolvedReference, true
-}
-
-// NewRelUnresolvedReferenceRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from RelUnresolvedReference.
-func NewRelUnresolvedReferenceRollbackLoginErrorResponse(v RelUnresolvedReference) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetRelUnresolvedReference(v)
-	return s
-}
-
 // SetReqInvalid sets RollbackLoginErrorResponse to ReqInvalid.
 func (s *RollbackLoginErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidRollbackLoginErrorResponse
@@ -116889,27 +116242,6 @@ func (s RollbackLoginErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
 func NewUnavailableRollbackLoginErrorResponse(v Unavailable) RollbackLoginErrorResponse {
 	var s RollbackLoginErrorResponse
 	s.SetUnavailable(v)
-	return s
-}
-
-// SetVarDocumentTooDeep sets RollbackLoginErrorResponse to VarDocumentTooDeep.
-func (s *RollbackLoginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
-	s.Type = VarDocumentTooDeepRollbackLoginErrorResponse
-	s.VarDocumentTooDeep = v
-}
-
-// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if RollbackLoginErrorResponse is VarDocumentTooDeep.
-func (s RollbackLoginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
-	if !s.IsVarDocumentTooDeep() {
-		return v, false
-	}
-	return s.VarDocumentTooDeep, true
-}
-
-// NewVarDocumentTooDeepRollbackLoginErrorResponse returns new RollbackLoginErrorResponse from VarDocumentTooDeep.
-func NewVarDocumentTooDeepRollbackLoginErrorResponse(v VarDocumentTooDeep) RollbackLoginErrorResponse {
-	var s RollbackLoginErrorResponse
-	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -123736,8 +123068,10 @@ type SubmitFlowStepErrorResponse struct {
 	TknInvalid                  TknInvalid
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
+	ProjNotFound                ProjNotFound
 	ProjOriginNotAllowed        ProjOriginNotAllowed
 	ProjPreviewNotLive          ProjPreviewNotLive
+	RelNoDefault                RelNoDefault
 	RelNotDeployed              RelNotDeployed
 	RelNotFound                 RelNotFound
 	RelRevoked                  RelRevoked
@@ -123796,8 +123130,10 @@ const (
 	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
 	NotImplementedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.last_owner"
+	ProjNotFoundSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "proj.not_found"
 	ProjOriginNotAllowedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "proj.preview_not_live"
+	RelNoDefaultSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "rel.no_default"
 	RelNotDeployedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "rel.not_deployed"
 	RelNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "rel.not_found"
 	RelRevokedSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "rel.revoked"
@@ -123999,6 +123335,11 @@ func (s SubmitFlowStepErrorResponse) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerSubmitFlowStepErrorResponse
 }
 
+// IsProjNotFound reports whether SubmitFlowStepErrorResponse is ProjNotFound.
+func (s SubmitFlowStepErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSubmitFlowStepErrorResponse
+}
+
 // IsProjOriginNotAllowed reports whether SubmitFlowStepErrorResponse is ProjOriginNotAllowed.
 func (s SubmitFlowStepErrorResponse) IsProjOriginNotAllowed() bool {
 	return s.Type == ProjOriginNotAllowedSubmitFlowStepErrorResponse
@@ -124007,6 +123348,11 @@ func (s SubmitFlowStepErrorResponse) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether SubmitFlowStepErrorResponse is ProjPreviewNotLive.
 func (s SubmitFlowStepErrorResponse) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveSubmitFlowStepErrorResponse
+}
+
+// IsRelNoDefault reports whether SubmitFlowStepErrorResponse is RelNoDefault.
+func (s SubmitFlowStepErrorResponse) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultSubmitFlowStepErrorResponse
 }
 
 // IsRelNotDeployed reports whether SubmitFlowStepErrorResponse is RelNotDeployed.
@@ -124856,6 +124202,27 @@ func NewProjLastOwnerSubmitFlowStepErrorResponse(v ProjLastOwner) SubmitFlowStep
 	return s
 }
 
+// SetProjNotFound sets SubmitFlowStepErrorResponse to ProjNotFound.
+func (s *SubmitFlowStepErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSubmitFlowStepErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SubmitFlowStepErrorResponse is ProjNotFound.
+func (s SubmitFlowStepErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from ProjNotFound.
+func NewProjNotFoundSubmitFlowStepErrorResponse(v ProjNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
 // SetProjOriginNotAllowed sets SubmitFlowStepErrorResponse to ProjOriginNotAllowed.
 func (s *SubmitFlowStepErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
 	s.Type = ProjOriginNotAllowedSubmitFlowStepErrorResponse
@@ -124895,6 +124262,27 @@ func (s SubmitFlowStepErrorResponse) GetProjPreviewNotLive() (v ProjPreviewNotLi
 func NewProjPreviewNotLiveSubmitFlowStepErrorResponse(v ProjPreviewNotLive) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetRelNoDefault sets SubmitFlowStepErrorResponse to RelNoDefault.
+func (s *SubmitFlowStepErrorResponse) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultSubmitFlowStepErrorResponse
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if SubmitFlowStepErrorResponse is RelNoDefault.
+func (s SubmitFlowStepErrorResponse) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from RelNoDefault.
+func NewRelNoDefaultSubmitFlowStepErrorResponse(v RelNoDefault) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetRelNoDefault(v)
 	return s
 }
 

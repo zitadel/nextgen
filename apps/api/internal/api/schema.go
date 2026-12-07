@@ -32,7 +32,6 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if err != nil {
 			return nil, err
 		}
-		h.relinkLogins(ctx, string(params.ProjectID))
 		return domainSchemaToApiSchema(schema)
 	case api.SchemaURLPublishSchemaReq:
 		schema, err := h.schemaService.CreateSchemaByUrl(ctx,
@@ -44,7 +43,6 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if err != nil {
 			return nil, err
 		}
-		h.relinkLogins(ctx, string(params.ProjectID))
 		return domainSchemaToApiSchema(schema)
 	default:
 		return nil, unknownSchemaKindError

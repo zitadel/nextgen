@@ -667,7 +667,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.PublishApplicationOperation:            true,
 	api.RotateApplicationClientSecretOperation: true,
 	api.CreateReleaseOperation:                 true,
-	// POC: logins instead of releases. The console reads and publishes a
+	// POC: logins on live config. The console reads and publishes a
 	// project's logins with the session, as it deploys releases today.
 	api.ListLoginsOperation:         true,
 	api.GetLoginOperation:           true,

@@ -379,8 +379,8 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 		return ResolvedPolicy{}, err
 	}
 	stmts := s.v2Pool.Statements()
-	// A release compiled from a login pins the login revision; its policy
-	// for the operation tightens the floor (POC: logins instead of releases).
+	// The login that serves the request (live config pins its newest
+	// revision) tightens the floor for the operation (POC: logins).
 	login, tighten, err := loginPolicy(ctx, stmts, projectID, operation)
 	if err != nil {
 		return ResolvedPolicy{}, err

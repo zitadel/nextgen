@@ -248,3 +248,91 @@ func (b LoginBody) Policy(operation string) *LoginPolicy {
 	}
 	return nil
 }
+
+// LiveDeploymentID and LiveReleaseID name the live configuration where a
+// deployment and a release used to: with live config on, nothing is
+// deployed, and a request is served the newest revision of every resource.
+// A sign-in that sealed them reads live config again on every step, so a
+// policy tightened mid-sign-in applies to it.
+const (
+	LiveDeploymentID = "dep_live"
+	LiveReleaseID    = "rel_live"
+)
+
+// LiveReleaseIDFor is the id of the live configuration as login serves it:
+// a sign-in seals it, so every later step reads live config through the same
+// login. An empty slug is the project's configuration without a login.
+func LiveReleaseIDFor(slug string) string {
+	if slug == "" {
+		return LiveReleaseID
+	}
+	return LiveReleaseID + ":" + slug
+}
+
+// ParseLiveReleaseID reports whether id names live configuration, and the
+// login it was served through, "" for none.
+func ParseLiveReleaseID(id string) (slug string, ok bool) {
+	if id == LiveReleaseID {
+		return "", true
+	}
+	if rest, found := strings.CutPrefix(id, LiveReleaseID+":"); found {
+		return rest, true
+	}
+	return "", false
+}
+
+// NewLiveRelease is the in-memory release live config hands the rest of the
+// server: content's pointers in canonical order, under id. Unlike
+// [NewRelease] it refuses nothing: a revision with no handle or id is left
+// out and a second revision of a resource ignored, so a sign-in never fails
+// on bookkeeping. ok is false when content pins nothing at all.
+func NewLiveRelease(projectID, id string, content ReleaseContent) (release *Release, ok bool) {
+	var pointers []ReleasePointer
+	add := func(kind ReleasePointerKind, handle, revisionID string) {
+		if strings.TrimSpace(handle) == "" || strings.TrimSpace(revisionID) == "" {
+			return
+		}
+		for _, p := range pointers {
+			if p.Kind == kind && p.Handle == handle {
+				return
+			}
+		}
+		pointers = append(pointers, ReleasePointer{Kind: kind, Handle: handle, RevisionID: revisionID})
+	}
+	for _, schema := range content.Schemas {
+		if schema.ObjectType != nil {
+			add(ReleasePointerKindSchema, *schema.ObjectType, schema.URL)
+		}
+	}
+	for _, flow := range content.FlowDefinitions {
+		add(ReleasePointerKindFlowDefinition, flow.Name, flow.ID)
+	}
+	for _, idp := range content.IDPConnections {
+		add(ReleasePointerKindIDP, idp.Slug, idp.RevisionID)
+	}
+	for _, application := range content.Applications {
+		add(ReleasePointerKindApplication, application.Slug, application.RevisionID)
+	}
+	for _, policy := range content.Policies {
+		add(ReleasePointerKindPolicy, policy.Operation, policy.RevisionID)
+	}
+	if content.Branding != nil {
+		add(ReleasePointerKindBranding, ReleaseBrandingHandle, content.Branding.ID)
+	}
+	if content.OAuth != nil {
+		add(ReleasePointerKindOauth, ReleaseOAuthHandle, content.OAuth.ID)
+	}
+	if content.Login != nil {
+		add(ReleasePointerKindLogin, content.Login.Slug, content.Login.RevisionID)
+	}
+	if len(pointers) == 0 {
+		return nil, false
+	}
+	slices.SortFunc(pointers, compareReleasePointers)
+	return &Release{
+		ProjectID:   projectID,
+		ID:          id,
+		ContentHash: releaseContentHash(pointers),
+		Pointers:    pointers,
+	}, true
+}

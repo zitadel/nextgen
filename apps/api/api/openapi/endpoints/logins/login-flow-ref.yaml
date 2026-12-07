@@ -4,9 +4,9 @@ additionalProperties: false
 required:
   - name
 description: |
-  A flow definition the login runs, by name. Without `revision_id`, the save
-  pins the definition's newest revision; a later publish of the definition
-  goes live on the next save of the login.
+  A flow definition the login runs, by name. Sign-ins run the definition's
+  newest revision, so publishing the definition is live at once; the save
+  records which revision was newest, for the login's history.
 properties:
   name:
     type: string
@@ -17,4 +17,4 @@ properties:
     type: string
     minLength: 1
     maxLength: 256
-    description: The flow definition revision to pin, its `id`.
+    description: A revision of the definition to check the name against and record, its `id`; sign-ins still run the newest.

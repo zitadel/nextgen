@@ -645,17 +645,29 @@ func (s *releaseService) autoPinReferences(
 	projectID string,
 	content *domain.ReleaseContent,
 ) error {
+	return autoPinReferences(ctx, stmts, projectID, content)
+}
+
+// autoPinReferences adds to content the user schemas its flows run against
+// and the connections its flows and schemas name, at their newest revisions.
+func autoPinReferences(
+	ctx context.Context,
+	stmts AllStatements,
+	projectID string,
+	content *domain.ReleaseContent,
+) error {
 	type key struct {
 		kind   domain.ReleasePointerKind
 		handle string
 	}
 	included := map[key]bool{}
-	pointers, err := content.Pointers()
-	if err != nil {
-		return err
+	for _, schema := range content.Schemas {
+		if schema.ObjectType != nil {
+			included[key{domain.ReleasePointerKindSchema, *schema.ObjectType}] = true
+		}
 	}
-	for _, pointer := range pointers {
-		included[key{pointer.Kind, pointer.Handle}] = true
+	for _, idp := range content.IDPConnections {
+		included[key{domain.ReleasePointerKindIDP, idp.Slug}] = true
 	}
 
 	needSchema := map[string]struct{}{}

@@ -400,9 +400,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		oauthSettingsService,
 		builtinBases,
 	)
-	// POC: logins instead of releases. A login save compiles to a release
-	// and deploys it, so it rides on the two services above.
-	loginService := service.NewLoginService(serviceDBPool, releaseService, deploymentService, policyService)
+	// POC: logins on live config. A save is a plain write; with
+	// live_config.enabled the next request is served it.
+	loginService := service.NewLoginService(serviceDBPool, policyService, cfg.LiveConfig.Enabled)
 	// Everything above only wires services, and nothing below writes what a
 	// seeding does: the seeding is this one call, for the seed command and for
 	// a server that seeds as it starts.
@@ -501,7 +501,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...).WithLiveConfig(cfg.LiveConfig.Enabled)
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)
@@ -1151,6 +1151,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
 	v.SetDefault("oauth.enabled", false)
+	// Off: requests are served deployments, as ADR 085 says (POC switch).
+	v.SetDefault("live_config.enabled", false)
 	// Off, as oauth.enabled is: no personal access token is created or
 	// taken (ADR 095).
 	v.SetDefault("personal_access_tokens.enabled", false)

@@ -1,5 +1,5 @@
 -- +goose Up
--- Logins (POC: logins instead of releases). A login is the sign-in
+-- Logins (POC: logins on live config). A login is the sign-in
 -- experience some URLs of a project serve. Every save appends a revision and
 -- makes it live; the slug is the login's handle in the project.
 CREATE TABLE zitadel_nextgen.logins (

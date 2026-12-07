@@ -216,6 +216,14 @@ func (s *variableService) ReadDeploymentVariableSet(ctx context.Context, stmts V
 	ctx, end := startSpan(ctx, "VariableService.ReadDeploymentVariableSet")
 	defer end(&err)
 
+	if deploymentID == domain.LiveDeploymentID {
+		// Live config freezes nothing: the primary values as they are now.
+		live, ok := stmts.(VariableStatements)
+		if !ok {
+			return nil, domain.ErrInternal(errors.New("live config needs the variable statements"))
+		}
+		return s.NewKindVariableSet(ctx, live, projectID, domain.DeploymentOriginKindPrimary)
+	}
 	set, err := stmts.GetDeploymentVariables(ctx, projectID, deploymentID)
 	if err != nil {
 		if isNoRowFound(err) {
