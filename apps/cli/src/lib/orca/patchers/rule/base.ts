@@ -143,7 +143,7 @@ export abstract class AbstractRulePatcher implements Patcher {
    */
   async patch(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     await this.preflight(ctx, opts.cwd);
-    const result = await new FileWriter(opts).scaffold(await this.planOn(ctx, opts));
+    const result = await new FileWriter(opts).scaffold(this.plan(ctx));
     const meta = await MetaSchemas.of(ctx.cliVersion).write(opts.cwd, {
       dryRun: opts.dryRun,
     });
@@ -193,7 +193,7 @@ export abstract class AbstractRulePatcher implements Patcher {
    * overwrite an edited or user-adopted one.
    */
   async repair(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
-    const plan = await this.planOn(ctx, opts);
+    const plan = this.plan(ctx);
     const reclaimable = opts.missingOnly
       ? await withoutExistingTargets(reclaimableOps(plan), opts.cwd)
       : reclaimableOps(plan);
@@ -416,19 +416,6 @@ export abstract class AbstractRulePatcher implements Patcher {
    */
   protected routeConfigEdits(_view: PatchView): ReadonlyArray<string> {
     return [];
-  }
-
-  /**
-   * The plan {@link patch} and {@link repair} apply to the project on disk. Defaults to {@link plan}.
-   * A patcher whose ops depend on what a file holds now overrides it, so the decision is made against
-   * the file as it is when the run starts.
-   *
-   * @param ctx - What the integration is applied with.
-   * @param opts - Where the run applies, and whether it only reports.
-   * @returns The plan to apply.
-   */
-  protected async planOn(ctx: PatchContext, _opts: PatchExecOptions): Promise<ScaffoldPlan> {
-    return this.plan(ctx);
   }
 
   /**

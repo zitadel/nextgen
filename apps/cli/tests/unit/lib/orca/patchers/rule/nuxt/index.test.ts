@@ -1,45 +1,11 @@
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 
-import { describe, expect } from "vitest";
-
-import { it } from "@tests/fixtures";
 import { FRAMEWORK_IDS } from "@tests/helpers/framework-ids";
 import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { NuxtPatcher } from "@/lib/orca/patchers/rule/nuxt";
-import { appVueTemplate } from "@/lib/orca/patchers/rule/nuxt/templates";
-import type { PatchContext, PatchExecOptions } from "@/lib/orca/patchers/types";
+import type { PatchContext } from "@/lib/orca/patchers/types";
 import { ManagedFile } from "@/lib/orca/managed-file";
-import { warnings } from "@/lib/ui";
 import { CliPackage } from "@/lib/upgrade";
-
-/** The `app.vue` that `nuxt/starter` writes, verbatim. */
-const NUXT_STARTER = `<template>
-  <div>
-    <NuxtRouteAnnouncer />
-    <NuxtWelcome />
-  </div>
-</template>
-`;
-
-/** The warning setup gives when `app.vue` does not render `<NuxtPage />`. */
-const NO_PAGE_WARNING =
-  "app/app.vue does not render <NuxtPage />, so the pages setup wrote will not render until it does. Setup left app/app.vue unchanged; add <NuxtPage /> to it.";
-
-/** A Nuxt project with the files a pre-existing app has, and `app.vue` as `appVue` says. */
-async function nuxtProject(cwd: string, appVue: string | undefined): Promise<void> {
-  await mkdir(join(cwd, "app"), { recursive: true });
-  await writeFile(join(cwd, "package.json"), '{ "name": "app", "dependencies": {} }\n');
-  await writeFile(join(cwd, "nuxt.config.ts"), "export default defineNuxtConfig({});\n");
-  if (appVue !== undefined) {
-    await writeFile(join(cwd, "app", "app.vue"), appVue);
-  }
-}
-
-function patchOptions(cwd: string, dryRun = false): PatchExecOptions {
-  return { cwd, dryRun, force: false };
-}
 
 function ctx(appDir = "app", scaffoldedFramework = true): PatchContext {
   return {
@@ -68,6 +34,23 @@ function writeContents(plan: ScaffoldPlan, path: string): string | undefined {
   );
   return op?.contents;
 }
+
+function editContents(plan: ScaffoldPlan, path: string, source = ""): string | undefined {
+  const op = plan.ops.find(
+    (candidate): candidate is Extract<FileOp, { kind: "edit" }> =>
+      candidate.kind === "edit" && candidate.path === path,
+  );
+  return op?.edit(source);
+}
+
+/** The `app.vue` that `npm create nuxt` writes. */
+const NUXT_STARTER = `<template>
+  <div>
+    <NuxtRouteAnnouncer />
+    <NuxtWelcome />
+  </div>
+</template>
+`;
 
 describe("NuxtPatcher.plan", () => {
   it("writes the managed app + pages under the Nuxt 4 app/ srcDir", () => {
@@ -158,6 +141,21 @@ describe("NuxtPatcher.plan", () => {
     expect(writeContents(plan, "app/pages/login.vue")).toContain(ManagedFile.MARKER);
   });
 
+  it("replaces Nuxt's starter app.vue in a pre-existing app", () => {
+    const plan = new NuxtPatcher().plan(ctx("app", false));
+    const shell = editContents(plan, "app/app.vue", NUXT_STARTER);
+
+    expect(shell).toContain(ManagedFile.MARKER);
+    expect(shell).toContain("<NuxtPage />");
+  });
+
+  it("keeps a pre-existing app's own app.vue", () => {
+    const plan = new NuxtPatcher().plan(ctx("app", false));
+    const own = "<template><header>Acme</header></template>\n";
+
+    expect(editContents(plan, "app/app.vue", own)).toBe(own);
+  });
+
   it("embeds widget cards with theme=auto for the widget posture (ADR 044)", () => {
     const plan = new NuxtPatcher().plan({ ...ctx("app", false), posture: "widget" });
     for (const path of ["app/pages/login.vue", "app/pages/register.vue", "app/pages/profile.vue"]) {
@@ -226,75 +224,6 @@ describe("NuxtPatcher.artifacts", () => {
       expect(artifacts.markedFiles).toContain(path);
       expect(artifacts.conditionalFiles).toContain(path);
     }
-  });
-});
-
-describe("NuxtPatcher.patch on an existing app's app.vue", () => {
-  it("replaces Nuxt's starter app.vue with the CLI's shell", async ({ dir }) => {
-    await nuxtProject(dir, NUXT_STARTER);
-
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-
-    expect(await readFile(join(dir, "app", "app.vue"), "utf8")).toBe(appVueTemplate());
-  });
-
-  it("leaves an edited app.vue that renders <NuxtPage /> untouched, without a warning", async ({
-    dir,
-  }) => {
-    const edited = "<template>\n  <main><NuxtPage /></main>\n</template>\n";
-    await nuxtProject(dir, edited);
-
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-
-    expect(await readFile(join(dir, "app", "app.vue"), "utf8")).toBe(edited);
-    expect(warnings.take()).toEqual([]);
-  });
-
-  it("leaves an edited app.vue without <NuxtPage /> untouched and warns", async ({ dir }) => {
-    const edited = "<template>\n  <header>Acme</header>\n</template>\n";
-    await nuxtProject(dir, edited);
-
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-
-    expect(await readFile(join(dir, "app", "app.vue"), "utf8")).toBe(edited);
-    expect(warnings.take()).toEqual([NO_PAGE_WARNING]);
-  });
-
-  it("reports nothing on a dry run of an app.vue without <NuxtPage />", async ({ dir }) => {
-    await nuxtProject(dir, "<template><header>Acme</header></template>\n");
-
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir, true));
-
-    expect(warnings.take()).toEqual([]);
-  });
-
-  it("does not create an app.vue the app does not have", async ({ dir }) => {
-    await nuxtProject(dir, undefined);
-
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-
-    expect(existsSync(join(dir, "app", "app.vue"))).toBe(false);
-    expect(warnings.take()).toEqual([]);
-  });
-
-  it("writes the shell of a fresh scaffold over the app.vue it creates", async ({ dir }) => {
-    await nuxtProject(dir, undefined);
-
-    await new NuxtPatcher().patch(ctx("app", true), patchOptions(dir));
-
-    expect(await readFile(join(dir, "app", "app.vue"), "utf8")).toBe(appVueTemplate());
-  });
-
-  it("writes the same starter replacement again on a second run, as a no-op", async ({ dir }) => {
-    await nuxtProject(dir, NUXT_STARTER);
-    await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-    const first = await readFile(join(dir, "app", "app.vue"), "utf8");
-
-    const second = await new NuxtPatcher().patch(ctx("app", false), patchOptions(dir));
-
-    expect(await readFile(join(dir, "app", "app.vue"), "utf8")).toBe(first);
-    expect(second.filesWritten).not.toContain(join(dir, "app", "app.vue"));
-    expect(warnings.take()).toEqual([]);
   });
 });
 

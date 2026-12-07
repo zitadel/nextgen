@@ -67,8 +67,7 @@ ADR 042 — no config knob is introduced).
   scaffold, mirroring Next's homepage — a pre-existing app keeps its own
   shell instead of conflicting with (or being overwritten by) the CLI's
   dark app shell. The one exception is Nuxt's unchanged starter `app.vue`, which renders no
-  `pages/` at all: setup replaces it on a pre-existing app, and any other `app.vue` is kept, with a
-  warning when it does not render `<NuxtPage />`.
+  `pages/` at all: setup replaces it on a pre-existing app.
 - The journey matrix needs a pre-existing-app lane (Next, Nuxt) to cover
   the widget posture end to end (today's journeys always scaffold fresh).
 - Copy in the generated pages' comments and the scaffold guidance

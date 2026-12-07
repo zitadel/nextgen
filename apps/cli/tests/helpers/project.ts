@@ -3054,34 +3054,6 @@ export async function anApp({
 }
 
 /**
- * A minimal Nuxt 4 app in a temp directory, with `appVue` as its `app/app.vue`
- * (`undefined` for an app without one). The pre-existing-app posture setup patches
- * in place. The directory is removed when the test ends.
- */
-export async function aNuxtApp({ appVue }: { appVue: string | undefined }): Promise<ScaffoldedApp> {
-  const path = await scratchDir("zitadel-nuxt-");
-  await mkdir(join(path, "app"), { recursive: true });
-  await writeFile(
-    join(path, "package.json"),
-    JSON.stringify(
-      {
-        name: "demo-nuxt-app",
-        private: true,
-        dependencies: { nuxt: "^4.0.0", vue: "^3.5.0" },
-      },
-      null,
-      2,
-    ),
-  );
-  await writeFile(join(path, ".gitignore"), "node_modules\n");
-  await writeFile(join(path, "nuxt.config.ts"), "export default defineNuxtConfig({});\n");
-  if (appVue !== undefined) {
-    await writeFile(join(path, "app/app.vue"), appVue);
-  }
-  return new ScaffoldedApp(path);
-}
-
-/**
  * An empty directory for setup to create a new app in, under a name npm
  * accepts for a package unless a `name` says otherwise.
  */
