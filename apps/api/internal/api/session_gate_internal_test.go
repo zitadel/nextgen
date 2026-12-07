@@ -18,7 +18,8 @@ import (
 // each asks; this runs the session's-own-user arm the contract's principals
 // cannot reach (no Console principal is homed in the session's project) and
 // what each answer lets through. The handlers are called directly: the spec
-// still admits only the project secret to them (ADR 094 §12 opens them later).
+// admits the project secret to them, and the session cookie to revokeSession
+// and getMySessions only (ADR 094 §12 opens the rest later).
 func TestSessionGates(t *testing.T) {
 	t.Parallel()
 
