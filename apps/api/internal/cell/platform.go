@@ -103,13 +103,25 @@ ALTER TABLE zitadel_nextgen.cell_platform_heartbeat ADD COLUMN IF NOT EXISTS sou
 DO $hb$
 BEGIN
 	IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+		-- In pg_cron's own database cron.schedule (RDS/Aurora grant only
+		-- that to rds_superuser); elsewhere cron.schedule_in_database.
 		BEGIN
-			PERFORM cron.schedule_in_database('zitadel-cell-heartbeat', '1 seconds',
-				$job$INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'db') ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at, source = 'db'$job$,
-				current_database());
+			IF current_database() = current_setting('cron.database_name', true) THEN
+				PERFORM cron.schedule('zitadel-cell-heartbeat', '1 seconds', $job$INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'db') ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at, source = 'db'$job$);
+			ELSE
+				PERFORM cron.schedule_in_database('zitadel-cell-heartbeat', '1 seconds', $job$INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'db') ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at, source = 'db'$job$, current_database());
+			END IF;
 			RETURN;
 		EXCEPTION WHEN OTHERS THEN
 			RAISE NOTICE 'cell heartbeat: pg_cron job not scheduled: %', SQLERRM;
+		END;
+		-- A job an operator scheduled keeps the beat.
+		BEGIN
+			IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'zitadel-cell-heartbeat' AND active) THEN
+				RETURN;
+			END IF;
+		EXCEPTION WHEN OTHERS THEN
+			RAISE NOTICE 'cell heartbeat: cron.job not readable: %', SQLERRM;
 		END;
 	END IF;
 	UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'app';
