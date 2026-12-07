@@ -433,6 +433,10 @@ async function runFrameworkJourney(context) {
       // The server's egress client refuses loopback hosts by default, and the
       // mock OIDC provider runs on localhost. The testkit lane does not set it.
       NEXTGEN_HTTPCLIENT_ALLOW_LIST: "localhost,127.0.0.0/8,::1/128",
+      // The web application spec signs in through the project's OAuth
+      // authorization server, which the server mounts only with this on, as
+      // the hosted cloud does. The testkit lane does not set it.
+      NEXTGEN_OAUTH_ENABLED: "true",
       ...(localRuntimeImage ? { ZITADEL_LOCAL_IMAGE: localRuntimeImage } : {}),
     });
 
