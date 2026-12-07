@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
@@ -38,8 +39,28 @@ type operationGate struct {
 	resolver  PolicyResolver
 	decisions *PolicyDecisionRecorder
 	operation string
-	// label names the policy in error messages.
-	label string
+}
+
+// PolicyGates builds the gate of each operation from what they all share.
+type PolicyGates struct {
+	engine    *policy.Engine
+	resolver  PolicyResolver
+	decisions *PolicyDecisionRecorder
+}
+
+// NewPolicyGates returns the factory. decisions records the gates' decisions
+// as events; nil records none.
+func NewPolicyGates(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) *PolicyGates {
+	return &PolicyGates{engine: engine, resolver: resolver, decisions: decisions}
+}
+
+// Gate returns the gate of one operation. It fails when the catalog has no
+// template for it, so a renamed template stops the server at startup.
+func (g *PolicyGates) Gate(operation string) (operationGate, error) {
+	if _, err := g.engine.Template(operation); err != nil {
+		return operationGate{}, fmt.Errorf("policy gate for %s: %w", operation, err)
+	}
+	return operationGate{engine: g.engine, resolver: g.resolver, decisions: g.decisions, operation: operation}, nil
 }
 
 // boundOperation is a project's instance bound for one evaluation. The bound
@@ -59,11 +80,11 @@ type boundOperation struct {
 func (g operationGate) bind(ctx context.Context, projectID string) (boundOperation, error) {
 	resolved, err := g.resolver.ResolvePolicy(ctx, projectID, g.operation)
 	if err != nil {
-		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to resolve the " + g.label + " policy")
+		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to resolve the policy for " + g.operation)
 	}
 	bound, err := g.engine.Bind(ctx, g.operation, resolved.Instance)
 	if err != nil {
-		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to bind the " + g.label + " policy")
+		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to bind the policy for " + g.operation)
 	}
 	return boundOperation{policy: bound, gate: g, projectID: projectID, resolved: resolved}, nil
 }
@@ -91,7 +112,7 @@ const (
 func (b boundOperation) evaluate(ctx context.Context, subject decisionSubject, recording decisionRecording, requestContext map[string]any) (policy.Decision, error) {
 	decision, err := b.policy.Evaluate(ctx, requestContext)
 	if err != nil {
-		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the " + b.gate.label + " policy")
+		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the policy for " + b.gate.operation)
 	}
 	if recording == recordDecision || recording == recordDenial && !decision.Allow {
 		b.gate.decisions.recordDecision(ctx, b.projectID, subject, b.resolved, decision)
