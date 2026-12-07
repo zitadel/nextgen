@@ -2,7 +2,9 @@ package cell
 
 import (
 	"net/http/httptest"
+	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,4 +60,42 @@ func TestSecretCell(t *testing.T) {
 	r.Header.Set("Authorization", "Bearer a.b.c.d.e")
 	_, ok = secretCell(r)
 	assert.False(t, ok)
+}
+
+func TestFeedBearerNamesItsCell(t *testing.T) {
+	cp := Config{Cells: []string{"eu1", "us1"}, Secret: []byte("control-plane-secret")}
+	now := time.Now()
+	eu1 := Config{Self: "eu1", HopKey: cp.hopKey("eu1")}
+	bearer, err := eu1.SignFeed(now)
+	require.NoError(t, err)
+	cellID, err := cp.VerifyFeed(bearer, now)
+	require.NoError(t, err)
+	assert.Equal(t, "eu1", cellID)
+
+	_, err = cp.VerifyFeed(bearer, now.Add(10*time.Minute))
+	assert.Error(t, err, "an old feed bearer is refused")
+	forged := FeedPrefix + "us1" + bearer[len(FeedPrefix+"eu1"):]
+	_, err = cp.VerifyFeed(forged, now)
+	assert.Error(t, err, "eu1's key signs nothing for us1")
+	_, err = Config{Cells: []string{"us1"}, Secret: cp.Secret}.VerifyFeed(bearer, now)
+	assert.Error(t, err, "a cell the control plane does not know is refused")
+}
+
+func TestRequestProject(t *testing.T) {
+	q := url.Values{}
+	for path, want := range map[string]string{
+		"/oauth/proj_01ABC/.well-known/openid-configuration": "proj_01ABC",
+		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
+		"/api/v1/projects/proj_01ABC":                        "proj_01ABC",
+		"/api/v1/users/user_1":                               "",
+		"/oauth/not-a-project/x":                             "",
+		"/livez":                                             "",
+	} {
+		got, ok := requestProject(path, q)
+		assert.Equal(t, want != "", ok, path)
+		assert.Equal(t, want, got, path)
+	}
+	got, ok := requestProject("/api/v1/schemas", url.Values{"project_id": {"proj_01XYZ"}})
+	assert.True(t, ok)
+	assert.Equal(t, "proj_01XYZ", got)
 }

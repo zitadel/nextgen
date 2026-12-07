@@ -200,6 +200,54 @@ func (c Config) VerifyHop(bearer string) (string, error) {
 	return claims.Project, nil
 }
 
+// FeedPrefix starts the bearer a cell reads the control plane's placement
+// feed with.
+const FeedPrefix = "cellfeed."
+
+const feedTTL = 5 * time.Minute
+
+// SignFeed returns the bearer this cell reads the placement feed with:
+// cellfeed.<cell>.<unix>.<sig>, signed with the cell's own hop key, so the
+// control plane knows which cell asks and no one else can.
+func (c Config) SignFeed(now time.Time) (string, error) {
+	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
+		return "", errors.New("cell: no hop key to sign the feed request with")
+	}
+	body := c.Self + "." + fmt.Sprint(now.Unix())
+	return FeedPrefix + body + "." + sign(c.hopKey(c.Self), "cell-feed:"+body), nil
+}
+
+// VerifyFeed returns the cell a feed bearer was signed by, if the control
+// plane knows the cell, the signature holds and it is recent.
+func (c Config) VerifyFeed(bearer string, now time.Time) (string, error) {
+	if len(c.Secret) == 0 {
+		return "", errors.New("cell: no hop secret")
+	}
+	rest, ok := strings.CutPrefix(bearer, FeedPrefix)
+	if !ok {
+		return "", errors.New("cell: not a feed bearer")
+	}
+	cellID, rest, ok := strings.Cut(rest, ".")
+	if !ok || !c.Knows(cellID) {
+		return "", errors.New("cell: feed bearer names no known cell")
+	}
+	ts, sig, ok := strings.Cut(rest, ".")
+	if !ok {
+		return "", errors.New("cell: malformed feed bearer")
+	}
+	var unix int64
+	if _, err := fmt.Sscan(ts, &unix); err != nil {
+		return "", errors.New("cell: malformed feed bearer")
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > feedTTL || d < -feedTTL {
+		return "", errors.New("cell: feed bearer expired")
+	}
+	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-feed:"+cellID+"."+ts))) {
+		return "", errors.New("cell: feed signature does not hold")
+	}
+	return cellID, nil
+}
+
 func sign(key []byte, body string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte(body))

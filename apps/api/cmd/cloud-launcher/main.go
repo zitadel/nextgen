@@ -750,8 +750,9 @@ func prepareServer(extra []string) ([]string, error) {
 	if r.dsn != "" {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
 		// The cell POC's control plane keeps its project directory in its
-		// own database (internal/cell).
-		if buildCell == "" && os.Getenv("NEXTGEN_CELLS") != "" {
+		// own database, and each cell its copy of the placements in its own
+		// (internal/cell).
+		if buildCell != "" || os.Getenv("NEXTGEN_CELLS") != "" {
 			if err := os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", r.dsn); err != nil {
 				return nil, err
 			}

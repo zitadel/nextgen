@@ -12,6 +12,11 @@
 
 const cells = new Set(["eu1", "us1"]);
 
+// The cell nearest the Vercel region this middleware runs in, which is the
+// region nearest the caller.
+const europe = new Set(["arn1", "cdg1", "dub1", "fra1", "lhr1"]);
+const nearestCell = () => (europe.has(process.env.VERCEL_REGION ?? "") ? "eu1" : "us1");
+
 export default function proxy(request) {
   const started = performance.now();
   const url = new URL(request.url);
@@ -29,11 +34,23 @@ export default function proxy(request) {
     );
   }
 
+  // /__near/<path> -> /<nearest cell>/<path>: the cell answers for its own
+  // projects and relays the rest once to their cell (internal/cell).
+  if (url.pathname.startsWith("/__near/")) {
+    const target = new URL(`/${nearestCell()}/${url.pathname.slice("/__near/".length)}${url.search}`, url);
+    return new Response(null, {
+      headers: {
+        "x-middleware-rewrite": target.toString(),
+        "X-Zitadel-Edge-Ms": (performance.now() - started).toFixed(2),
+      },
+    });
+  }
+
   // /__edge/<cell>/<path> -> /<cell>/<path>, which vercel.json sends to the
   // cell's service.
   const [cell, ...path] = rest.split("/");
   if (cells.has(cell)) {
-    const target = new URL(`/${cell}/${path.join("/")}`, url);
+    const target = new URL(`/${cell}/${path.join("/")}${url.search}`, url);
     return new Response(null, {
       headers: {
         "x-middleware-rewrite": target.toString(),

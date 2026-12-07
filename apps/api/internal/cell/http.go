@@ -94,8 +94,23 @@ func Wrap(next http.Handler) http.Handler {
 					return
 				}
 				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
-				relay(w, r, cfg, other, r.Header.Get("Authorization"))
+				relay(w, r, cfg, other, r.Header.Get("Authorization"), false)
 				return
+			}
+			// A request for a project another cell holds (it reached the
+			// nearest cell, not the project's): send it there once, as it
+			// came, by the cell's own copy of the placements. The home cell
+			// authenticates it.
+			if route == "edge" {
+				if projectID, ok := requestProject(r.URL.Path, r.URL.Query()); ok {
+					if p := DefaultPlacements(); p != nil {
+						if home, ok := p.Lookup(r.Context(), projectID); ok && home != cfg.Self {
+							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID))
+							relay(w, r, cfg, home, r.Header.Get("Authorization"), true)
+							return
+						}
+					}
+				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.route", route))
 			w.Header().Set(ServedByHeader, cfg.Self)
@@ -123,6 +138,10 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
+	if r.URL.Path == FeedPath && r.Method == http.MethodGet {
+		c.serveFeed(w, r)
+		return
+	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
 	// A cell-issued secret the edge did not route (no prefix rule matched):
@@ -130,7 +149,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Datadog counts what the edge should have taken.
 	if other, ok := secretCell(r); ok && r.Header.Get(RelayedHeader) == "" && c.cfg.Knows(other) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
-		relay(w, r, c.cfg, other, r.Header.Get("Authorization"))
+		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
@@ -306,13 +325,15 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
 		return
 	}
-	relay(w, r, c.cfg, cellID, "Bearer "+hop, attribute.String("zitadel.project_id", projectID))
+	relay(w, r, c.cfg, cellID, "Bearer "+hop, false, attribute.String("zitadel.project_id", projectID))
 }
 
 // relay sends the request once to a cell with the given Authorization and
 // copies the answer back. It marks the request as relayed, so the cell that
-// receives it never relays it again.
-func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authorization string, attrs ...attribute.KeyValue) {
+// receives it never relays it again. asCame also passes the caller's cookies
+// and origin there and its cookies back: the request goes on as the caller
+// sent it, for the other cell to authenticate.
+func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authorization string, asCame bool, attrs ...attribute.KeyValue) {
 	var body io.Reader
 	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
@@ -331,12 +352,18 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
-	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"} {
+	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"}
+	if asCame {
+		pass = append(pass, "Cookie", "Origin", "X-Zitadel-CSRF")
+	}
+	for _, h := range pass {
 		if v := r.Header.Values(h); len(v) > 0 {
 			out.Header[h] = v
 		}
 	}
-	out.Header.Set("Authorization", authorization)
+	if authorization != "" {
+		out.Header.Set("Authorization", authorization)
+	}
 	out.Header.Set(RelayedHeader, "1")
 	if cfg.Bypass != "" {
 		out.Header.Set(bypassHeader, cfg.Bypass)
@@ -362,8 +389,12 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	slog.InfoContext(r.Context(), "cell: forwarded", slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
 	for k, v := range resp.Header {
 		switch http.CanonicalHeaderKey(k) {
-		case "Connection", "Keep-Alive", "Transfer-Encoding", "Set-Cookie", "Content-Length", "Strict-Transport-Security":
+		case "Connection", "Keep-Alive", "Transfer-Encoding", "Content-Length", "Strict-Transport-Security":
 			continue
+		case "Set-Cookie":
+			if !asCame {
+				continue
+			}
 		}
 		w.Header()[k] = v
 	}
@@ -371,6 +402,31 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// requestProject is the project a request to a cell names: a project's
+// sub-resources by path, anything scoped by ?project_id=, or a project's
+// OAuth endpoints (/oauth/{projectId}/...), which carry no credential.
+func requestProject(path string, q url.Values) (string, bool) {
+	if rest, ok := strings.CutPrefix(path, "/oauth/"); ok {
+		id, _, _ := strings.Cut(rest, "/")
+		if domain.ValidCellSecretProject(id) {
+			return id, true
+		}
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(path, apiPrefix+"/")
+	if !ok {
+		return "", false
+	}
+	segs := strings.Split(rest, "/")
+	if segs[0] == "projects" && len(segs) >= 2 && domain.ValidCellSecretProject(segs[1]) {
+		return segs[1], true
+	}
+	if id := q.Get("project_id"); domain.ValidCellSecretProject(id) {
+		return id, true
+	}
+	return "", false
 }
 
 // secretCell is the cell a request's bearer names, when it is a cell-issued

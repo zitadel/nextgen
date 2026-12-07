@@ -153,7 +153,8 @@
   "proxy": {
     "entrypoint": "apps/cloud/edge/proxy.js",
     "matcher": [
-      "/__edge/:path*"
+      "/__edge/:path*",
+      "/__near/:path*"
     ]
   },
   "headers": [
@@ -344,6 +345,12 @@
     },
     {
       "source": "/oauth/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/.well-known/zitadel/:path(.*)",
       "destination": {
         "service": "server"
       }

@@ -1,0 +1,300 @@
+package cell
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/propagation"
+)
+
+// FeedPath is where the control plane publishes which cell holds each
+// project, for cells only (a cell's signed bearer, FeedPrefix).
+const FeedPath = "/.well-known/zitadel/placements"
+
+const (
+	feedPage = 1000
+	// placementsFresh is how old a cell's copy may get before a request
+	// starts a refresh in the background.
+	placementsFresh = 30 * time.Second
+	// missRefresh is how often an unknown project may make a request wait
+	// for a refresh: a project created a moment ago in another cell must be
+	// found, and a flood of made-up ids must not reach the control plane.
+	missRefresh = 5 * time.Second
+	syncTimeout = 3 * time.Second
+)
+
+// Placements is a cell's own copy of the control plane's directory: every
+// project's cell, kept in the cell's database (so it survives a cold start and
+// a control-plane outage) and in memory. A cell reads it to send a request for
+// a project another cell holds there, once.
+type Placements struct {
+	cfg  Config
+	dsn  string
+	once sync.Once
+	pool *pgxpool.Pool
+	err  error
+
+	mu       sync.RWMutex
+	cells    map[string]string
+	seq      int64
+	synced   time.Time
+	missSync time.Time
+
+	syncing sync.Mutex
+}
+
+const placementsDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_placements (
+	project_id TEXT PRIMARY KEY,
+	cell TEXT NOT NULL,
+	seq BIGINT NOT NULL
+)`
+
+var (
+	placementsOnce sync.Once
+	placements     *Placements
+)
+
+// DefaultPlacements is a cell's placement copy, nil on anything else.
+func DefaultPlacements() *Placements {
+	placementsOnce.Do(func() {
+		cfg := Load()
+		if cfg.IsCell() && cfg.Directory != "" && (len(cfg.Secret) > 0 || len(cfg.HopKey) > 0) {
+			placements = &Placements{cfg: cfg, dsn: cfg.Directory, cells: map[string]string{}}
+		}
+	})
+	return placements
+}
+
+func (p *Placements) open(ctx context.Context) (*pgxpool.Pool, error) {
+	p.once.Do(func() {
+		pool, err := openPool(ctx, p.dsn)
+		if err != nil {
+			p.err = fmt.Errorf("cell placements: %w", err)
+			return
+		}
+		if _, err := pool.Exec(ctx, placementsDDL); err != nil {
+			pool.Close()
+			p.err = fmt.Errorf("cell placements: create table: %w", err)
+			return
+		}
+		rows, err := pool.Query(ctx, `SELECT project_id, cell, seq FROM zitadel_nextgen.cell_placements`)
+		if err != nil {
+			pool.Close()
+			p.err = fmt.Errorf("cell placements: load: %w", err)
+			return
+		}
+		all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Placement, error) {
+			var pl Placement
+			err := row.Scan(&pl.ProjectID, &pl.Cell, &pl.Seq)
+			return pl, err
+		})
+		if err != nil {
+			pool.Close()
+			p.err = fmt.Errorf("cell placements: load: %w", err)
+			return
+		}
+		p.apply(all)
+		p.pool = pool
+	})
+	return p.pool, p.err
+}
+
+func (p *Placements) apply(batch []Placement) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, pl := range batch {
+		p.cells[pl.ProjectID] = pl.Cell
+		if pl.Seq > p.seq {
+			p.seq = pl.Seq
+		}
+	}
+}
+
+// Lookup returns the cell that holds projectID, if the copy knows it. A stale
+// copy is refreshed in the background; an unknown project waits for one
+// refresh at most every missRefresh.
+func (p *Placements) Lookup(ctx context.Context, projectID string) (string, bool) {
+	if _, err := p.open(ctx); err != nil {
+		slog.ErrorContext(ctx, "cell: placements unavailable", slog.Any("err", err))
+		return "", false
+	}
+	p.mu.RLock()
+	cellID, ok := p.cells[projectID]
+	synced, missSync := p.synced, p.missSync
+	p.mu.RUnlock()
+	now := time.Now()
+	if ok {
+		if now.Sub(synced) > placementsFresh {
+			go p.refresh(context.WithoutCancel(ctx))
+		}
+		return cellID, true
+	}
+	if now.Sub(missSync) < missRefresh {
+		return "", false
+	}
+	p.mu.Lock()
+	p.missSync = now
+	p.mu.Unlock()
+	p.refresh(ctx)
+	p.mu.RLock()
+	cellID, ok = p.cells[projectID]
+	p.mu.RUnlock()
+	return cellID, ok
+}
+
+// refresh pulls what changed since the copy's seq from the control plane's
+// feed into the cell's database and memory. One runs at a time; a caller that
+// finds one running does not wait.
+func (p *Placements) refresh(ctx context.Context) {
+	if !p.syncing.TryLock() {
+		return
+	}
+	defer p.syncing.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
+	defer cancel()
+	for {
+		p.mu.RLock()
+		since := p.seq
+		p.mu.RUnlock()
+		batch, err := p.fetch(ctx, since)
+		if err != nil {
+			slog.WarnContext(ctx, "cell: placement feed unavailable", slog.Any("err", err))
+			return
+		}
+		if err := p.store(ctx, batch); err != nil {
+			slog.WarnContext(ctx, "cell: placements not stored", slog.Any("err", err))
+			return
+		}
+		p.apply(batch)
+		if len(batch) < feedPage {
+			p.mu.Lock()
+			p.synced = time.Now()
+			p.mu.Unlock()
+			return
+		}
+	}
+}
+
+func (p *Placements) fetch(ctx context.Context, since int64) ([]Placement, error) {
+	bearer, err := p.cfg.SignFeed(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s%s?since=%d", p.cfg.Base, FeedPath, since), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("Accept", "application/json")
+	if p.cfg.Bypass != "" {
+		req.Header.Set(bypassHeader, p.cfg.Bypass)
+	}
+	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("placement feed answered %d", resp.StatusCode)
+	}
+	var page struct {
+		Placements []Placement `json:"placements"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&page); err != nil {
+		return nil, fmt.Errorf("placement feed: %w", err)
+	}
+	return page.Placements, nil
+}
+
+func (p *Placements) store(ctx context.Context, batch []Placement) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	pool, err := p.open(ctx)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, len(batch))
+	cells := make([]string, len(batch))
+	seqs := make([]int64, len(batch))
+	for i, pl := range batch {
+		ids[i], cells[i], seqs[i] = pl.ProjectID, pl.Cell, pl.Seq
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_placements (project_id, cell, seq)
+		SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[])
+		ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell, seq = EXCLUDED.seq
+		WHERE cell_placements.seq < EXCLUDED.seq`, ids, cells, seqs)
+	return err
+}
+
+// serveFeed answers a cell's feed request on the control plane: the
+// placements written after ?since, oldest first, a page at a time.
+func (c *controlPlane) serveFeed(w http.ResponseWriter, r *http.Request) {
+	bearer, _ := cutBearer(r.Header.Get("Authorization"))
+	cellID, err := c.cfg.VerifyFeed(bearer, time.Now())
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "cell.feed_unauthorized", "the placement feed is for cells only")
+		return
+	}
+	if c.dir == nil {
+		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+		return
+	}
+	var since int64
+	if v := r.URL.Query().Get("since"); v != "" {
+		if _, err := fmt.Sscan(v, &since); err != nil || since < 0 {
+			writeError(w, http.StatusBadRequest, "cell.feed_since", "since must be a non-negative integer")
+			return
+		}
+	}
+	batch, err := c.dir.Since(r.Context(), since, feedPage)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: placement feed failed", slog.Any("err", err))
+		writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+		return
+	}
+	if batch == nil {
+		batch = []Placement{}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"cell": cellID, "placements": batch})
+}
+
+func cutBearer(h string) (string, bool) {
+	if len(h) > 7 && (h[:7] == "Bearer " || h[:7] == "bearer ") {
+		return h[7:], true
+	}
+	return "", false
+}
+
+var errNoPool = errors.New("no pool")
+
+func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	if dsn == "" {
+		return nil, errNoPool
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = 2
+	// Through the transaction pooler: no prepared statements.
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	for key := range cfg.ConnConfig.RuntimeParams {
+		if key == "default_query_exec_mode" || len(key) > 5 && key[:5] == "pool_" {
+			delete(cfg.ConnConfig.RuntimeParams, key)
+		}
+	}
+	return pgxpool.NewWithConfig(ctx, cfg)
+}
