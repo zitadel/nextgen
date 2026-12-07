@@ -222,7 +222,7 @@ describe("<zitadel-session>", () => {
     element.remove();
 
     currentEmail = "bob@acme.com";
-    document.body.appendChild(element);
+    host.appendChild(element);
     await flush(element);
 
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe("bob@acme.com");
