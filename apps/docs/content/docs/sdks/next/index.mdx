@@ -168,7 +168,7 @@ Each component event reaches the callback in the last column. The callback recei
 | `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```tsx
-<ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />
+<ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail.behavior)} />
 ```
 
 ## Hooks

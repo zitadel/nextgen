@@ -34,7 +34,15 @@ Call it inside a component and read the fields from the result.
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/tanstack-start#wire-the-sdk-into-your-app).
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/tanstack-start#wire-the-sdk-into-your-app).
+
+The manual setup calls `configureZitadel()` only in the route that renders the components. Call it at the top of `src/routes/__root.tsx` too, which every page loads, so that the hook has a project on any page:
+
+```tsx
+import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
+
+configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+```
 
 ## Result
 

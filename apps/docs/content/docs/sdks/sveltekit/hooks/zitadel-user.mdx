@@ -33,7 +33,25 @@ It returns a readable Svelte store of the result, so you read it as `$user`. `re
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
+
+The manual setup calls `configureZitadel()` only inside the login component, and server middleware does not initialize the browser store. Without a call in the root layout, opening any other page directly leaves the hook at `session.no_project`:
+
+```svelte
+<!-- src/routes/+layout.svelte -->
+<script lang="ts">
+  import { browser } from "$app/environment";
+  import { configureZitadel } from "@zitadel/sdk-sveltekit/components";
+
+  let { children } = $props();
+
+  if (browser) {
+    configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+  }
+</script>
+
+{@render children()}
+```
 
 ## Result
 

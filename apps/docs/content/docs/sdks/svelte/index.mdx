@@ -117,7 +117,7 @@ Each component event reaches the callback in the last column. The callback recei
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 
 ```svelte
-<ZitadelLogin {project} theme="light" onFlowComplete={(detail) => track(detail)} />
+<ZitadelLogin {project} theme="light" onFlowComplete={(detail) => track(detail.behavior)} />
 ```
 
 ## Standard HTML attributes

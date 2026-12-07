@@ -32,7 +32,7 @@ Call it inside a client component (a file that starts with `"use client"`) and r
 
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once when the app starts. See [wire the SDK into your app](/docs/sdks/next#wire-the-sdk-into-your-app).
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/next#wire-the-sdk-into-your-app).
 
 The linked setup configures only the server middleware. In the browser, call `configureZitadel()` once in a client module that your app loads wherever the hook is used, because the hook does not read `NEXT_PUBLIC_ZITADEL_PROJECT_ID` by itself:
 
