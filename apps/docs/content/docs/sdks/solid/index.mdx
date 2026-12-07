@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components, and `createSession` to read the session in your own UI.
+The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components, and `useSession` to read the session in your own UI.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Solid single-page app has no server of its own. In development, the CLI configures a Vite proxy for `/__nextgen/*`. Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
