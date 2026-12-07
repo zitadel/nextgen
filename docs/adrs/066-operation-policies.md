@@ -836,6 +836,11 @@ the server does not start if the template does not list the operation. An
 evaluation therefore always runs a known list of rules, and the engine does
 not fall back to all rules or to none.
 
+The rename of the `operation` key to `policy` also covers the dry run and
+the policy test file: `policy` is the discriminator of the dry run body and
+the top-level key of a test file, and the test file is
+`.zitadel/policies/<policy>.test.json`.
+
 A dry run (`POST /policies/evaluate`) names the operation to evaluate in an
 `operation` key beside `policy`. The server evaluates only the rules listed
 for that operation, and `input` and `facts` have the shape of that
@@ -855,28 +860,32 @@ In a policy test file each case has its own `operation` key, because one
 file holds the cases of all operations of its policy.
 
 The `operation` key is optional while the template lists one operation, so
-the dry runs and test files of the three existing policies stay valid. Once
-the template lists more than one operation, the key is required and must
-name an operation that the template lists.
+the dry runs and test files of the three existing policies need the rename
+to `policy` and no `operation` key. Once the template lists more than one
+operation, the key is required and must name an operation that the template
+lists.
 
 A server upgrade that gives a policy its second operation is therefore a
 breaking change: the dry runs and test cases of that policy must add the
 `operation` key.
 
-A server upgrade must not make a deployed policy stricter
-([Data model](#data-model)), and the same holds for the `operations` lists.
-An upgrade therefore never adds a rule that an earlier server version
-shipped to the list of an operation, whether the operation is new or not.
-In the `authentication` template, `max_age_seconds` is listed only for
-`auth.attempt.hand_off`. If a later version listed it for `token.refresh`
-too, a project that set `max_age_seconds` for sign-in would have its token
-refreshes refused by the same limit after the upgrade, without a change to
-its policy file.
+The `operations` lists get an upgrade rule of their own. A server upgrade
+never adds a rule that an earlier server version shipped to the list of an
+operation, whether the operation is new or not. A stored policy may already
+set the rule's setting, and the upgrade would enforce the setting in an
+operation that did not enforce it before. In the `authentication` template,
+`max_age_seconds` is listed only for `auth.attempt.hand_off`. If a later
+version listed it for `token.refresh` too, a project that set
+`max_age_seconds` for sign-in would have its token refreshes refused by the
+same limit after the upgrade, without a change to its policy file. The rule
+for a server upgrade in [Data model](#data-model) does not cover this case,
+because a longer list rejects no stored policy.
 
 A rule that is new in the upgrade can be listed for any operation, because
-no stored policy sets its setting yet. A rule can also be removed from a
-list: an upgrade that drops `phishing_resistant` from `session.read` makes
-a deployed policy less strict, and that is allowed.
+no stored policy sets its setting yet. A server upgrade also never removes
+a rule from a list. A project sets the rule's setting to have it enforced
+in the operations that list the rule, and a removal would stop the
+enforcement in one of them without a change to the policy file.
 
 The compatibility record (`internal/policy/testdata/settings_compat.json`)
 holds the `operations` lists of each policy beside its settings and config
