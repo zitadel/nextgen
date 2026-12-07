@@ -3,7 +3,7 @@ import { customElement } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
-import { SessionController } from "./session-controller.js";
+import { SessionController } from "../session/session-controller.js";
 import { ZitadelSurface } from "./surface.js";
 import { baseHostStyles, t } from "../styles/index.js";
 

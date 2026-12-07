@@ -1,7 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { SESSION_CHANNEL_NAME } from "./session-channel.js";
+import { SESSION_CHANNEL_NAME } from "../session/session-broadcast.js";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 

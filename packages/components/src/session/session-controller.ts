@@ -1,10 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
-import { announceSessionChange, SESSION_CHANGED_EVENT } from "./session-channel.js";
+import { SESSION_CHANGED_EVENT, SessionBroadcast } from "./session-broadcast.js";
 
-import { getSession, revokeSession } from "./api-client.js";
-import type { resolveApi } from "./resolve-api.js";
+import { getSession, revokeSession } from "../orchestrator/api-client.js";
+import type { resolveApi } from "../orchestrator/resolve-api.js";
 import { emit } from "../internal/emit.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
@@ -178,7 +178,7 @@ export class SessionController implements ReactiveController {
     this.loading = false;
     this.host.requestUpdate();
     onRevoked?.();
-    announceSessionChange("signed-out");
+    SessionBroadcast.shared()?.announce("signed-out");
     await emit(
       this.host,
       "zitadel-signout",

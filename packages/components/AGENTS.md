@@ -22,6 +22,14 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   configured with `configureZitadel(...)` from `@zitadel/api/config`. There is
   no `api-base` attribute.
 
+## Session
+
+- `src/session/` holds what `<zitadel-session>` and `<zitadel-logout>` share:
+  `SessionController` reads and revokes the session, and `SessionBroadcast`
+  carries sign-in and sign-out between tabs. Reach the page's one broadcast with
+  `SessionBroadcast.shared()`; construct your own with a real channel and target
+  in a unit test.
+
 ## Source conventions
 
 - Declare every `@property` and `@state` with `accessor`

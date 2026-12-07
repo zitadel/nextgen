@@ -4,7 +4,7 @@ import { property } from "../internal/property.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
-import { SessionController } from "./session-controller.js";
+import { SessionController } from "../session/session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
 import { baseHostStyles, focusVisibleStyles, t } from "../styles/index.js";
