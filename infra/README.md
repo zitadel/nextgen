@@ -57,11 +57,12 @@ Regional resilience is added later by raising `cp_instance_count` and
 - `main`: apply in order preview, then prod, each behind its GitHub
   environment (`infra-preview`, `infra-prod`) with required reviewers.
 
-Repository variables CI expects: `AWS_PREVIEW_ACCOUNT_ID`,
-`AWS_PROD_ACCOUNT_ID`, `AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`,
-`VERCEL_EGRESS_CIDRS` (JSON list); per environment: `AWS_ACCOUNT_ID`,
-`AWS_APPLY_ROLE_ARN`, `DATADOG_NOTIFY`, `DD_HOST`, and the secrets
-`DD_API_KEY`, `DD_APP_KEY`.
+Account ids and role ARNs are Actions secrets, so the public logs mask
+them: repository secrets `AWS_PREVIEW_ACCOUNT_ID`, `AWS_PROD_ACCOUNT_ID`,
+`AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`; per environment the
+secrets `AWS_ACCOUNT_ID`, `AWS_APPLY_ROLE_ARN`, `DD_API_KEY`, `DD_APP_KEY`.
+Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
+`DATADOG_NOTIFY`, `DD_HOST` per environment.
 
 ## First setup, per account
 
@@ -73,7 +74,7 @@ Repository variables CI expects: `AWS_PREVIEW_ACCOUNT_ID`,
    the bucket it made (see the file's header). Preview and prod were made by
    hand first; `imports.tf` adopts them on that apply.
 3. Put the role ARNs and account id into the repository and environment
-   variables above.
+   secrets above.
 4. Merge; CI applies `aws/<env>` and then `datadog/<env>`.
 5. Create the app roles in Postgres (migrations), then set the Vercel env vars
    from the root's `endpoints` output.

@@ -63,13 +63,13 @@ jobs:
     # keys, which pull requests do not get.
     steps:
       # Until the account is bootstrapped (infra/aws/bootstrap) the plan role
-      # variable is empty; skip instead of failing every pull request.
+      # secret is empty; skip instead of failing every pull request.
       - id: ready
         env:
-          ROLE: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_PLAN_ROLE_ARN || vars.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          ROLE: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
         run: |
           if [ -z "$ROLE" ]; then
-            echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role variable unset); skipping plan."
+            echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role secret unset); skipping plan."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -84,13 +84,13 @@ jobs:
       - if: steps.ready.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          role-to-assume: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_PLAN_ROLE_ARN || vars.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
           aws-region: eu-central-1
           mask-aws-account-id: true
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
-          TF_VAR_account_id: ${{ matrix.root == 'aws/prod' && vars.AWS_PROD_ACCOUNT_ID || vars.AWS_PREVIEW_ACCOUNT_ID }}
+          TF_VAR_account_id: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || secrets.AWS_PREVIEW_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
@@ -127,10 +127,10 @@ jobs:
     steps:
       - id: ready
         env:
-          ROLE: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
         run: |
           if [ -z "$ROLE" ]; then
-            echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN yet; skipping apply."
+            echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -145,13 +145,13 @@ jobs:
       - if: steps.ready.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
           aws-region: eu-central-1
           mask-aws-account-id: true
       - name: apply (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
-          TF_VAR_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+          TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
           TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
