@@ -59,6 +59,12 @@ func Wrap(next http.Handler) http.Handler {
 				if p == "" {
 					p = "/"
 				}
+				// A stripped path must stay a local path: "//host" or "/\host"
+				// would read as another origin wherever it ends up in a redirect.
+				if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+					writeError(w, http.StatusBadRequest, "cell.path", "the path after the cell prefix must not start with two slashes")
+					return
+				}
 				r2 := r.Clone(r.Context())
 				r2.URL.Path = p
 				r2.URL.RawPath = ""
@@ -135,7 +141,7 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !c.cfg.Knows(id) {
-		writeError(w, http.StatusBadRequest, "cell.unknown", fmt.Sprintf("there is no cell %q; cells: %s", id, strings.Join(c.cfg.Cells, ", ")))
+		writeError(w, http.StatusBadRequest, "cell.unknown", "there is no such cell; cells: "+strings.Join(c.cfg.Cells, ", "))
 		return
 	}
 	ctx := WithRequestedCell(r.Context(), id)
@@ -151,7 +157,8 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 		}
 		userID, err := c.sessionPerson(r)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "cell.session", err.Error())
+			slog.InfoContext(r.Context(), "cell: create without a person", slog.Any("err", err))
+			writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
 			return
 		}
 		ctx = WithCreator(ctx, userID)
@@ -261,7 +268,8 @@ func sameHost(origin, host string) bool {
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
 	hop, err := c.cfg.SignHop(projectID)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", err.Error())
+		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
+		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
 		return
 	}
 	var body io.Reader
@@ -279,7 +287,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	}
 	out, err := http.NewRequestWithContext(r.Context(), r.Method, target, body)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "cell.forward_failed", err.Error())
+		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
 	for _, h := range []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"} {
@@ -300,12 +308,12 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
 	resp, err := client.Do(out)
 	if err != nil {
-		slog.ErrorContext(r.Context(), "cell: forward failed", slog.String("cell", cellID), slog.Any("err", err))
+		slog.ErrorContext(r.Context(), "cell: forward failed", slog.String("cell", logSafe(cellID)), slog.Any("err", err))
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the project's cell did not answer")
 		return
 	}
 	defer resp.Body.Close()
-	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", cellID), slog.String("project_id", projectID),
+	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", logSafe(cellID)), slog.String("project_id", logSafe(projectID)),
 		slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
 	for k, v := range resp.Header {
 		switch http.CanonicalHeaderKey(k) {
@@ -356,4 +364,9 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+}
+
+// logSafe drops line breaks from a request-derived value before it is logged.
+func logSafe(v string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(v, "\n", ""), "\r", "")
 }
