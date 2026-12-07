@@ -1,0 +1,28 @@
+get:
+  operationId: getResidencies
+  x-zitadel-lists: residencies
+  summary: Get the residencies a project can be created in
+  description: |
+    Returns the data residencies a new project can be created in, and whether
+    `createProject` must name one.
+
+    A residency is the legal area a project's data is kept in, such as `eu` or
+    `us`. The server picks where inside it the project runs. A server that
+    keeps every project where it runs, such as a self-hosted one, answers an
+    empty list and `required: false`; `createProject` then takes no residency.
+    Zitadel Cloud answers its residencies and `required: true`.
+
+    The request needs no credential: the CLI and the console ask before
+    anyone has signed in, to offer the choice.
+  tags:
+    - Projects
+  security: []
+  responses:
+    '200':
+      description: The residencies, and whether a create must name one.
+      content:
+        application/json:
+          schema:
+            $ref: residencies-response.yaml
+    default:
+      $ref: getResidencies-error-response.yaml

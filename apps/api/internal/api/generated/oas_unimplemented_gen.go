@@ -1223,6 +1223,24 @@ func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleasePar
 	return r, ht.ErrNotImplemented
 }
 
+// GetResidencies implements getResidencies operation.
+//
+// Returns the data residencies a new project can be created in, and whether `createProject` must name
+// one.
+//
+// A residency is the legal area a project's data is kept in, such as `eu` or `us`. The server picks
+// where inside it the project runs. A server that keeps every project where it runs, such as a
+// self-hosted one, answers an empty list and `required: false`; `createProject` then takes no
+// residency. Zitadel Cloud answers its residencies and `required: true`.
+//
+// The request needs no credential: the CLI and the console ask before anyone has signed in, to offer
+// the choice.
+//
+// GET /residencies
+func (UnimplementedHandler) GetResidencies(ctx context.Context) (r GetResidenciesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetSchema implements getSchema operation.
 //
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that

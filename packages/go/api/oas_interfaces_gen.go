@@ -321,6 +321,10 @@ type GetReleaseRes interface {
 	getReleaseRes()
 }
 
+type GetResidenciesRes interface {
+	getResidenciesRes()
+}
+
 type GetSchemaRes interface {
 	getSchemaRes()
 }

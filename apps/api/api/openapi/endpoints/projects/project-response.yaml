@@ -28,6 +28,12 @@ properties:
     type: string
     format: date-time
     description: The time when the project was last updated.
+  residency:
+    $ref: ../../components/schemas/residency-id.yaml
+    description: |
+      The data residency the project's data is kept in. Absent where the
+      server keeps every project where it runs, as on a self-hosted server.
+      It cannot be changed.
   password_hash:
     description: |
       The method this project's passwords are hashed with. Null when the project

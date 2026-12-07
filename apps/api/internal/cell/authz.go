@@ -165,11 +165,17 @@ const checkBearerTTL = 30 * time.Second
 // SignCheck returns the bearer this cell asks the control plane's Check with,
 // for the question body.
 func (c Config) SignCheck(now time.Time, question []byte) (string, error) {
+	return c.signAsk("cell-authz:", now, question)
+}
+
+// signAsk signs a cell's question to the control plane for one purpose, so a
+// bearer for one kind of question is no bearer for another.
+func (c Config) signAsk(purpose string, now time.Time, question []byte) (string, error) {
 	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
-		return "", errors.New("cell: no hop key to sign the check request with")
+		return "", errors.New("cell: no hop key to sign the request with")
 	}
 	body := c.Self + "." + strconv.FormatInt(now.Unix(), 10)
-	return CheckPrefix + body + "." + sign(c.hopKey(c.Self), "cell-authz:"+body+"."+bodyHash(question)), nil
+	return CheckPrefix + body + "." + sign(c.hopKey(c.Self), purpose+body+"."+bodyHash(question)), nil
 }
 
 func bodyHash(b []byte) string {
@@ -179,6 +185,10 @@ func bodyHash(b []byte) string {
 
 // VerifyCheck returns the cell a Check bearer for question was signed by.
 func (c Config) VerifyCheck(bearer string, now time.Time, question []byte) (string, error) {
+	return c.verifyAsk("cell-authz:", bearer, now, question)
+}
+
+func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte) (string, error) {
 	rest, ok := strings.CutPrefix(bearer, CheckPrefix)
 	if !ok || len(c.Secret) == 0 {
 		return "", errors.New("cell: not a check bearer")
@@ -198,7 +208,7 @@ func (c Config) VerifyCheck(bearer string, now time.Time, question []byte) (stri
 	if d := now.Sub(time.Unix(unix, 0)); d > checkBearerTTL || d < -checkBearerTTL {
 		return "", errors.New("cell: check bearer expired")
 	}
-	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-authz:"+cellID+"."+ts+"."+bodyHash(question)))) {
+	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), purpose+cellID+"."+ts+"."+bodyHash(question)))) {
 		return "", errors.New("cell: check signature does not hold")
 	}
 	for _, known := range c.Cells {

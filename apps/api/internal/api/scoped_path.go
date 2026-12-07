@@ -101,7 +101,7 @@ func platformPath(p string) (string, string, bool) {
 	switch {
 	case p == "/me" || strings.HasPrefix(p, "/me/"):
 		return client.PathPrefix + "/users" + p, "", true
-	case p == "/search", p == "/invitations/lookup", p == "/invitations/accept", p == "/invitations/reject":
+	case p == "/search", p == "/residencies", p == "/invitations/lookup", p == "/invitations/accept", p == "/invitations/reject":
 		return client.PathPrefix + p, "", true
 	case p == "/teams" || strings.HasPrefix(p, "/teams/"):
 		return client.PathPrefix + p, domain.PlatformProjectID, true

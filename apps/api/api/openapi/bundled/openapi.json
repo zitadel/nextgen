@@ -3270,6 +3270,33 @@
         }
       }
     },
+    "/residencies": {
+      "get": {
+        "operationId": "getResidencies",
+        "x-zitadel-lists": "residencies",
+        "summary": "Get the residencies a project can be created in",
+        "description": "Returns the data residencies a new project can be created in, and whether\n`createProject` must name one.\n\nA residency is the legal area a project's data is kept in, such as `eu` or\n`us`. The server picks where inside it the project runs. A server that\nkeeps every project where it runs, such as a self-hosted one, answers an\nempty list and `required: false`; `createProject` then takes no residency.\nZitadel Cloud answers its residencies and `required: true`.\n\nThe request needs no credential: the CLI and the console ask before\nanyone has signed in, to offer the choice.\n",
+        "tags": [
+          "Projects"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The residencies, and whether a create must name one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/residencies-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getResidencies-error-response"
+          }
+        }
+      }
+    },
     "/projects/query": {
       "post": {
         "operationId": "queryProjects",
@@ -16149,6 +16176,12 @@
           "kind": "preview"
         }
       },
+      "residency-id": {
+        "type": "string",
+        "description": "A data residency, such as `eu` or `us`: the legal area a project's data is\nkept in. `getResidencies` lists the ones a server offers.\n",
+        "pattern": "^[a-z]{2,8}$",
+        "x-zitadel-pattern-message": "must be a residency such as eu or us, 2 to 8 lowercase letters"
+      },
       "password-hash-policy": {
         "type": "object",
         "description": "The method a project's passwords are hashed with. A project that has not set\none hashes with the server default, which is argon2id unless the deployment\nconfigured otherwise.\n\nThis governs hashing only. Passwords already stored keep verifying under the\nmethod they were written with. A policy change rewrites no stored password.\nA password moves to the new method on its owner's next successful sign-in,\nor when its owner sets a new one.\n",
@@ -16250,6 +16283,10 @@
             "type": "string",
             "format": "date-time",
             "description": "The time when the project was last updated."
+          },
+          "residency": {
+            "$ref": "#/components/schemas/residency-id",
+            "description": "The data residency the project's data is kept in. Absent where the\nserver keeps every project where it runs, as on a self-hosted server.\nIt cannot be changed.\n"
           },
           "password_hash": {
             "description": "The method this project's passwords are hashed with. Null when the project\nuses the server default.\n",
@@ -19118,6 +19155,10 @@
             "type": "boolean",
             "default": true,
             "description": "Whether the server creates a default user schema and flow for the project.\nCLI-managed projects set this to `false` and upload their local `.zitadel/`\nfiles through the schema and flow APIs.\n"
+          },
+          "residency": {
+            "$ref": "#/components/schemas/residency-id",
+            "description": "The data residency to create the project in, one `getResidencies`\nlists. Required where `getResidencies` answers `required: true`, as on\nZitadel Cloud; refused where it lists none, as on a self-hosted server.\nA project keeps its residency: it cannot be changed later.\n"
           }
         }
       },
@@ -19241,6 +19282,26 @@
           }
         ]
       },
+      "proj-cell_forbidden": {
+        "description": "Only a platform operator places a project in a named cell. Name a residency instead.\n\nError code: proj.cell_forbidden\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.cell_forbidden"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-name_invalid": {
         "description": "The project name is invalid. Expected a non-empty string.\n\nError code: proj.name_invalid\n",
         "allOf": [
@@ -19253,6 +19314,66 @@
               "code": {
                 "type": "string",
                 "const": "proj.name_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-residency_required": {
+        "description": "Name the residency to keep the project's data in.\n\nError code: proj.residency_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.residency_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-residency_unknown": {
+        "description": "This server offers no such residency.\n\nError code: proj.residency_unknown\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.residency_unknown"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-residency_unsupported": {
+        "description": "This server keeps every project where it runs and takes no residency.\n\nError code: proj.residency_unsupported\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.residency_unsupported"
               }
             },
             "required": [
@@ -19303,6 +19424,53 @@
           "team_id": {
             "$ref": "#/components/schemas/team-id",
             "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+          },
+          "residency": {
+            "$ref": "#/components/schemas/residency-id",
+            "description": "The data residency the project was created in. Absent on a server that\nkeeps every project where it runs.\n"
+          }
+        }
+      },
+      "residency": {
+        "type": "object",
+        "description": "A legal area a project's data can be kept in.",
+        "required": [
+          "id",
+          "name",
+          "jurisdiction"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/residency-id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The residency's name, for a person to choose by, such as `Europe (EU + UK)`."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "The legal area the data stays in, such as `EU` or `US`."
+          }
+        }
+      },
+      "residencies-response": {
+        "type": "object",
+        "description": "The residencies a project can be created in.",
+        "required": [
+          "residencies",
+          "required"
+        ],
+        "properties": {
+          "residencies": {
+            "type": "array",
+            "description": "The residencies, ordered by `id`. Empty when the server keeps every\nproject where it runs.\n",
+            "items": {
+              "$ref": "#/components/schemas/residency"
+            }
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether `createProject` must name a residency. When false, it takes none.\n"
           }
         }
       },
@@ -30276,11 +30444,39 @@
           "message": "The user's personal team in the platform project is not active."
         }
       },
+      "proj-cell_forbidden": {
+        "summary": "proj.cell_forbidden",
+        "value": {
+          "code": "proj.cell_forbidden",
+          "message": "Only a platform operator places a project in a named cell. Name a residency instead."
+        }
+      },
       "proj-name_invalid": {
         "summary": "proj.name_invalid",
         "value": {
           "code": "proj.name_invalid",
           "message": "The project name is invalid. Expected a non-empty string."
+        }
+      },
+      "proj-residency_required": {
+        "summary": "proj.residency_required",
+        "value": {
+          "code": "proj.residency_required",
+          "message": "Name the residency to keep the project's data in."
+        }
+      },
+      "proj-residency_unknown": {
+        "summary": "proj.residency_unknown",
+        "value": {
+          "code": "proj.residency_unknown",
+          "message": "This server offers no such residency."
+        }
+      },
+      "proj-residency_unsupported": {
+        "summary": "proj.residency_unsupported",
+        "value": {
+          "code": "proj.residency_unsupported",
+          "message": "This server keeps every project where it runs and takes no residency."
         }
       },
       "proj-permission_denied": {
@@ -35074,7 +35270,19 @@
                   "$ref": "#/components/schemas/claim-personal_team_not_active"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-cell_forbidden"
+                },
+                {
                   "$ref": "#/components/schemas/proj-name_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-residency_required"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-residency_unknown"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-residency_unsupported"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -35104,7 +35312,11 @@
                   "origin.kind_conflict": "#/components/schemas/origin-kind_conflict",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
                   "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
+                  "proj.cell_forbidden": "#/components/schemas/proj-cell_forbidden",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.residency_required": "#/components/schemas/proj-residency_required",
+                  "proj.residency_unknown": "#/components/schemas/proj-residency_unknown",
+                  "proj.residency_unsupported": "#/components/schemas/proj-residency_unsupported",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
@@ -35157,8 +35369,20 @@
               "claim.personal_team_not_active": {
                 "$ref": "#/components/examples/claim-personal_team_not_active"
               },
+              "proj.cell_forbidden": {
+                "$ref": "#/components/examples/proj-cell_forbidden"
+              },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
+              },
+              "proj.residency_required": {
+                "$ref": "#/components/examples/proj-residency_required"
+              },
+              "proj.residency_unknown": {
+                "$ref": "#/components/examples/proj-residency_unknown"
+              },
+              "proj.residency_unsupported": {
+                "$ref": "#/components/examples/proj-residency_unsupported"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -35168,6 +35392,38 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getResidencies-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "internal": "#/components/schemas/internal",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               }
             }
           }

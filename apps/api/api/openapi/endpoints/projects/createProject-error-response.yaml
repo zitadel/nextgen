@@ -19,7 +19,11 @@ content:
         - $ref: '../../components/schemas/errors/origin-kind_conflict.yaml'
         - $ref: '../../components/schemas/errors/origin-primary_not_exact.yaml'
         - $ref: '../../components/schemas/errors/claim-personal_team_not_active.yaml'
+        - $ref: '../../components/schemas/errors/proj-cell_forbidden.yaml'
         - $ref: '../../components/schemas/errors/proj-name_invalid.yaml'
+        - $ref: '../../components/schemas/errors/proj-residency_required.yaml'
+        - $ref: '../../components/schemas/errors/proj-residency_unknown.yaml'
+        - $ref: '../../components/schemas/errors/proj-residency_unsupported.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
@@ -41,7 +45,11 @@ content:
           origin.kind_conflict: '../../components/schemas/errors/origin-kind_conflict.yaml'
           origin.primary_not_exact: '../../components/schemas/errors/origin-primary_not_exact.yaml'
           claim.personal_team_not_active: '../../components/schemas/errors/claim-personal_team_not_active.yaml'
+          proj.cell_forbidden: '../../components/schemas/errors/proj-cell_forbidden.yaml'
           proj.name_invalid: '../../components/schemas/errors/proj-name_invalid.yaml'
+          proj.residency_required: '../../components/schemas/errors/proj-residency_required.yaml'
+          proj.residency_unknown: '../../components/schemas/errors/proj-residency_unknown.yaml'
+          proj.residency_unsupported: '../../components/schemas/errors/proj-residency_unsupported.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
@@ -76,8 +84,16 @@ content:
         $ref: '../../components/examples/errors/origin-primary_not_exact.yaml'
       claim.personal_team_not_active:
         $ref: '../../components/examples/errors/claim-personal_team_not_active.yaml'
+      proj.cell_forbidden:
+        $ref: '../../components/examples/errors/proj-cell_forbidden.yaml'
       proj.name_invalid:
         $ref: '../../components/examples/errors/proj-name_invalid.yaml'
+      proj.residency_required:
+        $ref: '../../components/examples/errors/proj-residency_required.yaml'
+      proj.residency_unknown:
+        $ref: '../../components/examples/errors/proj-residency_unknown.yaml'
+      proj.residency_unsupported:
+        $ref: '../../components/examples/errors/proj-residency_unsupported.yaml'
       req.invalid:
         $ref: '../../components/examples/errors/req-invalid.yaml'
       enc_key.unknown_alg:

@@ -1074,6 +1074,21 @@ type Invoker interface {
 	//
 	// GET /releases/{release_id}
 	GetRelease(ctx context.Context, params GetReleaseParams) (GetReleaseRes, error)
+	// GetResidencies invokes getResidencies operation.
+	//
+	// Returns the data residencies a new project can be created in, and whether `createProject` must name
+	// one.
+	//
+	// A residency is the legal area a project's data is kept in, such as `eu` or `us`. The server picks
+	// where inside it the project runs. A server that keeps every project where it runs, such as a
+	// self-hosted one, answers an empty list and `required: false`; `createProject` then takes no
+	// residency. Zitadel Cloud answers its residencies and `required: true`.
+	//
+	// The request needs no credential: the CLI and the console ask before anyone has signed in, to offer
+	// the choice.
+	//
+	// GET /residencies
+	GetResidencies(ctx context.Context) (GetResidenciesRes, error)
 	// GetSchema invokes getSchema operation.
 	//
 	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
@@ -11128,6 +11143,95 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 
 	stage = "DecodeResponse"
 	result, err := decodeGetReleaseResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetResidencies invokes getResidencies operation.
+//
+// Returns the data residencies a new project can be created in, and whether `createProject` must name
+// one.
+//
+// A residency is the legal area a project's data is kept in, such as `eu` or `us`. The server picks
+// where inside it the project runs. A server that keeps every project where it runs, such as a
+// self-hosted one, answers an empty list and `required: false`; `createProject` then takes no
+// residency. Zitadel Cloud answers its residencies and `required: true`.
+//
+// The request needs no credential: the CLI and the console ask before anyone has signed in, to offer
+// the choice.
+//
+// GET /residencies
+func (c *Client) GetResidencies(ctx context.Context) (GetResidenciesRes, error) {
+	res, err := c.sendGetResidencies(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetResidencies(ctx context.Context) (res GetResidenciesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getResidencies"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/residencies"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetResidenciesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/residencies"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetResidenciesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

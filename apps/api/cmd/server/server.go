@@ -368,7 +368,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
-	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	var claimService service.ClaimService = service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	if cell.Load().IsControlPlane() {
+		// A cell checks a claim's project secret, then asks the control
+		// plane, which keeps the claim next to the project's stub (cell POC).
+		cell.SetClaimAnswerer(api.CellClaimAnswerer(claimService))
+	} else if cell.Load().IsCell() {
+		claimService = api.RemoteClaims(claimService)
+	}
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)

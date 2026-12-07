@@ -287,6 +287,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.serveCheck(w, r)
 		return
 	}
+	if r.URL.Path == ClaimPath && r.Method == http.MethodPost {
+		c.serveClaim(w, r)
+		return
+	}
 	// Every write the control plane answers carries the authz revision it
 	// committed at, so a console can ask a cell for Checks at least that
 	// fresh (a write that changed no grant only costs a cache miss).
@@ -390,21 +394,23 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		id = strings.TrimSpace(r.Header.Get(RequestedCellHeader))
 	}
-	if id == "" {
-		c.next.ServeHTTP(w, r)
-		return
+	ctx := r.Context()
+	if id != "" {
+		// Naming a cell is a platform operator's call (the handler checks);
+		// everyone else names a residency and the handler picks the cell.
+		if !c.cfg.Knows(id) {
+			writeError(w, http.StatusBadRequest, "cell.unknown", "there is no such cell")
+			return
+		}
+		ctx = WithRequestedCell(ctx, id)
 	}
-	if !c.cfg.Knows(id) {
-		writeError(w, http.StatusBadRequest, "cell.unknown", "there is no such cell; cells: "+strings.Join(c.cfg.Cells, ", "))
-		return
-	}
-	ctx := WithRequestedCell(r.Context(), id)
 	// The console signs people in with a session cookie, which createProject
 	// takes no part in (it takes a person's token or nothing). For the POC
 	// the control plane asks itself who the cookie's person is, so a console
-	// session can place a project; an unsafe cookie request must come from
-	// the page's own origin.
-	if r.Header.Get("Authorization") == "" && r.Header.Get("Cookie") != "" {
+	// session owns the project it places; an unsafe cookie request must come
+	// from the page's own origin. Without a session (the CLI's setup before
+	// sign-in) the project is unowned until it is claimed.
+	if r.Header.Get("Authorization") == "" && hasSessionCookie(r) {
 		if origin := r.Header.Get("Origin"); origin == "" || !sameHost(origin, r.Host) {
 			writeError(w, http.StatusForbidden, "cell.origin", "a cookie request must come from this origin")
 			return
@@ -910,4 +916,15 @@ func (c *controlPlane) ticket(w http.ResponseWriter, r *http.Request, projectID 
 		Cell      string `json:"cell"`
 		ExpiresAt int64  `json:"expires_at"`
 	}{ticket, cellID, exp.Unix()})
+}
+
+// hasSessionCookie says the request carries a platform session cookie (other
+// cookies, such as a hosting provider's, sign no one in).
+func hasSessionCookie(r *http.Request) bool {
+	for _, name := range []string{"__Host-zitadel_session", "zitadel_session"} {
+		if c, err := r.Cookie(name); err == nil && c.Value != "" {
+			return true
+		}
+	}
+	return false
 }

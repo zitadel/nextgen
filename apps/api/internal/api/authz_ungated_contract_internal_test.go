@@ -118,6 +118,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person's token makes their personal team the owner at once (ADR 094 §5)"},
 	"GetProjectClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
+	"GetResidencies":        {classPublic, "lists where a project's data can be kept, which a sign-up asks before anyone signs in"},
 
 	"AcceptInvitation":     {classTokenCredential, "the invitation token is the credential"},
 	"LookupInvitation":     {classTokenCredential, "the invitation token is the credential"},

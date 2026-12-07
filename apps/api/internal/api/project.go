@@ -19,14 +19,15 @@ import (
 // personal team owns it from the start (ADR 094 §5). With no credential it is
 // the cloud sign-up's project, unowned until it is claimed.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
-	if cellID := cell.RequestedCell(ctx); cellID != "" {
+	cellID, err := h.placeProject(ctx, req.Residency)
+	if err != nil {
+		return nil, err
+	}
+	if cellID != "" {
 		return h.createProjectInCell(ctx, cellID, req)
 	}
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
-	var (
-		project *domain.Project
-		err     error
-	)
+	var project *domain.Project
 	if person, ok := projectCreator(ctx); ok {
 		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
 	} else {
@@ -95,7 +96,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return projectDetailResponse(ctx, project), nil
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -120,7 +121,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return projectDetailResponse(ctx, project), nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the
@@ -139,7 +140,7 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 
 	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(project))
+		projects = append(projects, *projectResponse(ctx, project))
 	}
 	resp := &api.QueryProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -197,7 +198,7 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 
 	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(project))
+		projects = append(projects, *projectResponse(ctx, project))
 	}
 	resp := api.ListMyProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -365,12 +366,13 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 // projectResponse is the project body every item in queryProjects and
 // listMyProjects answers with. getProject and updateProject answer with
 // projectDetailResponse, which carries the same fields.
-func projectResponse(project *domain.Project) *api.ProjectResponse {
+func projectResponse(ctx context.Context, project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
 		ID:           project.ID,
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		Residency:    projectResidency(ctx, project.ID),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -379,12 +381,13 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 // projectDetailResponse is projectResponse plus the owning team, which only the
 // single-project reads carry: a listing would need one owning-team read per
 // row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
-func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
+func projectDetailResponse(ctx context.Context, project *domain.Project) *api.ProjectDetailResponse {
 	resp := &api.ProjectDetailResponse{
 		ID:           project.ID,
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		Residency:    projectResidency(ctx, project.ID),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -405,10 +408,14 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrProjectPermissionDenied().Code,
 		domain.ErrProjectOriginNotAllowed(nil).Code,
 		domain.ErrProjectPreviewNotLive(nil).Code,
-		domain.ErrProjectMismatch().Code:
+		domain.ErrProjectMismatch().Code,
+		domain.ErrProjectCellForbidden().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectResidencyRequired(nil).Code,
+		domain.ErrProjectResidencyUnknown(nil).Code,
+		domain.ErrProjectResidencyUnsupported().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:
@@ -443,6 +450,7 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 // cellStubCreator is what the cell POC needs of the project service: the
 // control plane's stub takes the id the cell minted.
 type cellStubCreator interface {
+	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 	CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
 }
 
@@ -455,10 +463,6 @@ func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *a
 	person, ok := projectCreator(ctx)
 	if !ok {
 		person = cell.Creator(ctx)
-		ok = person != ""
-	}
-	if !ok {
-		return nil, domain.ErrRequestInvalid().WithMessage("only a signed-in person can place a project in a cell")
 	}
 	stubs, ok := h.projectService.(cellStubCreator)
 	dir := cell.DefaultDirectory()
@@ -476,14 +480,25 @@ func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *a
 	if err := resp.UnmarshalJSON(body); err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("the cell's answer could not be read")
 	}
-	stub, err := stubs.CreateOwnedWithID(ctx, string(resp.ID), req.Name, apiOriginsToDomain(req.Origins), false, h.platformProjectID, person)
+	// With no person (the CLI's setup creates before anyone signs in) the
+	// stub is unowned until it is claimed, as a project created here would be.
+	var stub *domain.Project
+	if person != "" {
+		stub, err = stubs.CreateOwnedWithID(ctx, string(resp.ID), req.Name, apiOriginsToDomain(req.Origins), false, h.platformProjectID, person)
+	} else {
+		stub, err = stubs.CreateWithID(ctx, string(resp.ID), req.Name, apiOriginsToDomain(req.Origins), false)
+	}
 	if err != nil {
 		return nil, err
+	}
+	if stub.OwningTeamID == "" {
+		audit.BindPublicRequest(ctx, stub.ID, "", "")
 	}
 	if err := dir.Put(ctx, string(resp.ID), cellID); err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("the project's cell could not be recorded")
 	}
 	resp.TeamID = optTeamID(stub.OwningTeamID)
+	resp.Residency = api.NewOptResidencyID(api.ResidencyID(cell.ResidencyOf(cellID)))
 	return &resp, nil
 }
 

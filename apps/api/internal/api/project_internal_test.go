@@ -180,9 +180,12 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 			Params:    map[string]any{"cost": float64(10)},
 		},
 	}
-	base := reflect.ValueOf(*projectResponse(project))
+	prev := projectResidency
+	projectResidency = func(context.Context, string) api.OptResidencyID { return api.NewOptResidencyID("eu") }
+	t.Cleanup(func() { projectResidency = prev })
+	base := reflect.ValueOf(*projectResponse(context.Background(), project))
 	project.OwningTeamID = "team_owner"
-	detail := reflect.ValueOf(*projectDetailResponse(project))
+	detail := reflect.ValueOf(*projectDetailResponse(context.Background(), project))
 	for i := range base.NumField() {
 		name := base.Type().Field(i).Name
 		require.False(t, base.Field(i).IsZero(), "the fixture must set %s so the comparison covers it", name)
@@ -192,5 +195,5 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 	}
 	assert.Equal(t, api.NewNilTeamID("team_owner"), detail.FieldByName("OwningTeamID").Interface())
 	project.OwningTeamID = ""
-	assert.True(t, projectDetailResponse(project).OwningTeamID.IsNull(), "no owning team is null")
+	assert.True(t, projectDetailResponse(context.Background(), project).OwningTeamID.IsNull(), "no owning team is null")
 }

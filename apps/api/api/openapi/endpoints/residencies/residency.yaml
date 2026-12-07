@@ -1,0 +1,15 @@
+type: object
+description: A legal area a project's data can be kept in.
+required:
+  - id
+  - name
+  - jurisdiction
+properties:
+  id:
+    $ref: ../../components/schemas/residency-id.yaml
+  name:
+    type: string
+    description: The residency's name, for a person to choose by, such as `Europe (EU + UK)`.
+  jurisdiction:
+    type: string
+    description: The legal area the data stays in, such as `EU` or `US`.

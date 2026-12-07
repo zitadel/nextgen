@@ -1,0 +1,17 @@
+type: object
+description: The residencies a project can be created in.
+required:
+  - residencies
+  - required
+properties:
+  residencies:
+    type: array
+    description: |
+      The residencies, ordered by `id`. Empty when the server keeps every
+      project where it runs.
+    items:
+      $ref: residency.yaml
+  required:
+    type: boolean
+    description: |
+      Whether `createProject` must name a residency. When false, it takes none.

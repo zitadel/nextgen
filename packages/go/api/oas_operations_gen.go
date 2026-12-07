@@ -61,6 +61,7 @@ const (
 	GetProjectClaimWindowOperation           OperationName = "GetProjectClaimWindow"
 	GetReadyOperation                        OperationName = "GetReady"
 	GetReleaseOperation                      OperationName = "GetRelease"
+	GetResidenciesOperation                  OperationName = "GetResidencies"
 	GetSchemaOperation                       OperationName = "GetSchema"
 	GetSessionOperation                      OperationName = "GetSession"
 	GetTeamOperation                         OperationName = "GetTeam"
