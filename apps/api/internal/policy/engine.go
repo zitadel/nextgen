@@ -438,7 +438,7 @@ func (r *compiledRule) eval(ctx context.Context, vars map[string]any) (bool, err
 }
 
 func configActivation(values map[string]any) map[string]any {
-	vars := make(map[string]any, len(values)+2)
+	vars := make(map[string]any, len(values))
 	for name, value := range values {
 		vars[configVariable+"."+name] = value
 	}
