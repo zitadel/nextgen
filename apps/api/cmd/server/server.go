@@ -1457,8 +1457,10 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			PathPrefix: client.PathPrefix,
 			MountPath:  mcp.Path,
 			// Marked as the endpoint's own, so a token issued for the
-			// endpoint is taken on these calls and on no other.
-			API: api.ThroughEndpoint(chain(servers.API)),
+			// endpoint is taken on these calls and on no other. On the
+			// control plane a person's call about a cell project goes on to
+			// that cell as them, not to the control plane's stub.
+			API: api.ThroughEndpoint(cell.ForwardPersons(chain(servers.API))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
