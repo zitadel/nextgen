@@ -4,7 +4,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { describe, expect } from "vitest";
 
-import { zitadelUser } from "../../../lib/hooks/user";
+import { useUser } from "../../../lib/hooks/user";
 
 const PROJECT_ID = "svelte-user";
 
@@ -16,13 +16,13 @@ const SIGNED_IN = {
   user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
 };
 
-describe("zitadelUser()", () => {
+describe("useUser()", () => {
   it("renders the signed-out status the mock answers", async () => {
     applySession(null);
     await sessionStore().refresh();
     const statuses: string[] = [];
 
-    const unsubscribe = zitadelUser().subscribe((value) => {
+    const unsubscribe = useUser().subscribe((value) => {
       statuses.push(value.status);
     });
 
@@ -34,10 +34,10 @@ describe("zitadelUser()", () => {
     applySession(null);
     await sessionStore().refresh();
     const seen: string[] = [];
-    const first = zitadelUser().subscribe((value) => {
+    const first = useUser().subscribe((value) => {
       seen.push(`first:${value.status}`);
     });
-    const second = zitadelUser().subscribe((value) => {
+    const second = useUser().subscribe((value) => {
       seen.push(`second:${value.status}`);
     });
 
@@ -50,12 +50,12 @@ describe("zitadelUser()", () => {
   it("refresh() updates every component and resolves with the new snapshot", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const first = zitadelUser();
+    const first = useUser();
     let latest = "";
     const unsubscribe = first.subscribe((value) => {
       latest = value.status;
     });
-    const second = zitadelUser();
+    const second = useUser();
     let other = "";
     const unsubscribeOther = second.subscribe((value) => {
       other = value.status;
@@ -77,7 +77,7 @@ describe("zitadelUser()", () => {
     await sessionStore().refresh();
     const seen: { status: string; display: string | null | undefined }[] = [];
 
-    const unsubscribe = zitadelUser().subscribe((next) => {
+    const unsubscribe = useUser().subscribe((next) => {
       seen.push({ status: next.status, display: next.user?.display });
     });
 
@@ -89,10 +89,10 @@ describe("zitadelUser()", () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
     const seen: string[] = [];
-    const first = zitadelUser().subscribe((value) => {
+    const first = useUser().subscribe((value) => {
       seen.push(`first:${value.user?.display ?? ""}`);
     });
-    const second = zitadelUser().subscribe((value) => {
+    const second = useUser().subscribe((value) => {
       seen.push(`second:${value.user?.display ?? ""}`);
     });
 
