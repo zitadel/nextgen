@@ -11,32 +11,31 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// OperationClientAdmit is the policy operation a client nobody registered is
+// PolicyClientAdmission is the policy a client nobody registered is
 // evaluated against before it is served: one that presents a client ID
-// metadata document (ADR 082 §9). It precedes no event, so it is named by
-// the operation grammar alone (ADR 066).
-const OperationClientAdmit = "auth.client.admit"
+// metadata document (ADR 082 §9).
+const PolicyClientAdmission = "client_admission"
 
 // clientAdmitDocumentHosts is the setting, and the rule named after it, that
 // lists the hosts whose documents are admitted.
 const clientAdmitDocumentHosts = "document_hosts"
 
-// ClientAdmissionConfig is the config of an [OperationClientAdmit] policy
+// ClientAdmissionConfig is the config of an [PolicyClientAdmission] policy
 // that admits a client's document from hosts and from no other.
 func ClientAdmissionConfig(hosts []string) map[string]any {
 	return map[string]any{clientAdmitDocumentHosts: slices.Clone(hosts)}
 }
 
 // DeploymentPolicyResolver resolves the policy a deployment's release pins
-// for an operation, nil when it pins none. It is [PolicyResolver] for a
+// for a policy name, nil when it pins none. It is [PolicyResolver] for a
 // caller that knows its deployment and not its request's release: the OAuth
 // endpoints resolve a deployment from the issuer or from a code, where an
 // API request resolves a release from its origin.
 type DeploymentPolicyResolver interface {
-	ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, operation string) (*policy.Instance, error)
+	ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, name string) (*policy.Instance, error)
 }
 
-// ClientAdmissionPolicy is the gate for [OperationClientAdmit]: whether the
+// ClientAdmissionPolicy is the gate for [PolicyClientAdmission]: whether the
 // project's policy admits a client by its document. It is asked before the
 // document is fetched, so a host the policy does not name is never
 // contacted. Without a policy, or with one that sets nothing, every
@@ -56,10 +55,10 @@ type CurrentDeployment interface {
 }
 
 // NewClientAdmissionPolicy builds the gate. It fails when the catalog has no
-// template for [OperationClientAdmit], so a renamed template stops the
+// template for [PolicyClientAdmission], so a renamed template stops the
 // server at startup instead of failing every sign-in.
 func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyResolver, current CurrentDeployment) (*ClientAdmissionPolicy, error) {
-	if _, err := engine.Template(OperationClientAdmit); err != nil {
+	if _, err := engine.Template(PolicyClientAdmission); err != nil {
 		return nil, fmt.Errorf("client admission policy: %w", err)
 	}
 	return &ClientAdmissionPolicy{engine: engine, resolver: resolver, current: current}, nil
@@ -104,7 +103,7 @@ func (p *ClientAdmissionPolicy) CheckCurrent(ctx context.Context, projectID, cli
 // spells it. With no deployment named, the policy is the one of the release
 // the context resolved.
 func (p *ClientAdmissionPolicy) check(ctx context.Context, projectID, deploymentID, host string) error {
-	inst, err := p.resolver.ResolveDeploymentPolicy(ctx, projectID, deploymentID, OperationClientAdmit)
+	inst, err := p.resolver.ResolveDeploymentPolicy(ctx, projectID, deploymentID, PolicyClientAdmission)
 	if err != nil {
 		// A deployment the project does not have, or a revoked release, is
 		// the caller's answer, as for a declared client.
@@ -116,7 +115,7 @@ func (p *ClientAdmissionPolicy) check(ctx context.Context, projectID, deployment
 		}
 		return domain.ErrInternal(err).WithMessage("failed to resolve the client admission policy")
 	}
-	bound, err := p.engine.Bind(ctx, OperationClientAdmit, inst)
+	bound, err := p.engine.Bind(ctx, PolicyClientAdmission, inst)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to bind the client admission policy")
 	}
@@ -144,7 +143,7 @@ func (p *ClientAdmissionPolicy) check(ctx context.Context, projectID, deployment
 
 // maxHostLength is how long an entry of the hosts list may be.
 func (p *ClientAdmissionPolicy) maxHostLength() int64 {
-	template, err := p.engine.Template(OperationClientAdmit)
+	template, err := p.engine.Template(PolicyClientAdmission)
 	if err != nil {
 		return 0
 	}

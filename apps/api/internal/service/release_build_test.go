@@ -315,7 +315,7 @@ func TestBuildRelease_PolicyForAMissingProjectIsProjectNotFound(t *testing.T) {
 
 	_, err := svc.Build(t.Context(), service.BuildReleaseInput{
 		ProjectID: "proj_gone",
-		Policies:  []service.BuildPolicy{{Operation: service.OperationPasswordSet, Config: map[string]any{}}},
+		Policies:  []service.BuildPolicy{{Name: service.PolicyPassword, Config: map[string]any{}}},
 	})
 	assert.ErrorIs(t, err, domain.ErrReleaseProjectNotFound())
 }

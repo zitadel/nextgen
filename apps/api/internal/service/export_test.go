@@ -57,6 +57,7 @@ func EnsureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID,
 // GateEvaluation is one evaluation through the shared policy gate, as an
 // operation's gate runs it.
 type GateEvaluation struct {
+	Name      string
 	Operation string
 	ProjectID string
 	// UserID and Confirmed are the decision's subject.
@@ -75,7 +76,7 @@ const (
 )
 
 func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder, in GateEvaluation) (policy.Decision, error) {
-	gate := operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: in.Operation, label: "test"}
+	gate := operationGate{engine: engine, resolver: resolver, decisions: decisions, name: in.Name, operation: in.Operation, label: "test"}
 	bound, err := gate.bind(ctx, in.ProjectID)
 	if err != nil {
 		return policy.Decision{}, err

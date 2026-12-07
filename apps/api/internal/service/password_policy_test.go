@@ -37,7 +37,7 @@ func TestNewPasswordPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
 	_, err = service.NewPasswordPolicy(empty, service.NoPolicyResolver{}, nil, nil, nil)
-	require.ErrorIs(t, err, policy.ErrUnknownOperation)
+	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
 }
 
 func mustPolicyEngine(t testing.TB) *policy.Engine {
@@ -52,7 +52,7 @@ type fixedPolicy struct{ config map[string]any }
 
 func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (service.ResolvedPolicy, error) {
 	return service.ResolvedPolicy{
-		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationPasswordSet, Config: f.config},
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Name: service.PolicyPassword, Config: f.config},
 		PolicyID:   "pol_1",
 		RevisionID: "polrev_1",
 	}, nil

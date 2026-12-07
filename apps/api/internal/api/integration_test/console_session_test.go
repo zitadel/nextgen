@@ -184,7 +184,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		published := passwordSetPolicy(t, publishPolicy(t, secret, owned.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 
 		listed, err := session.ListPolicies(t.Context(), api.ListPoliciesParams{
-			ProjectID: ownedID, Operation: api.NewOptPolicyOperation(passwordSetOperation),
+			ProjectID: ownedID, Policy: api.NewOptPolicyName(passwordSetOperation),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, listed, helpers.MustMarshal(t, listed))
@@ -743,7 +743,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		// session, even with the CSRF token the console would send.
 		status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost,
 			"/policies?project_id="+customer.ID,
-			`{"operation": "auth.factor.password.set", "config": {"min_length": 1}}`)
+			`{"policy": "password", "config": {"min_length": 1}}`)
 		assert.Equal(t, http.StatusUnauthorized, status, body)
 		got, err = session.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: customerProjectID, PolicyID: published.ID})
 		require.NoError(t, err)

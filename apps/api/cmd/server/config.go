@@ -108,7 +108,7 @@ type OAuthConfig struct {
 	// listed here, spelled as its client IDs spell it (`claude.ai`, with
 	// `:port` when they name one). Empty, the default, admits a document
 	// from any host. The list becomes the platform project's
-	// `auth.client.admit` policy, deployed with its release at start.
+	// `client_admission` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
 	// ConsentSkip lets a remembered consent skip the consent step for a
 	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
@@ -159,7 +159,7 @@ func (c OAuthConfig) validateFirstPartyClients() error {
 	return nil
 }
 
-// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// validateClientDocumentHosts holds the hosts to what the client_admission
 // policy takes, with the policy's own template, since the start makes that
 // policy of them. Checked here, a list the policy refuses stops the server
 // before it touches the database, and the error names the setting.
@@ -172,9 +172,9 @@ func (c OAuthConfig) validateClientDocumentHosts() error {
 		return fmt.Errorf("oauth.client_document_hosts: %w", err)
 	}
 	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
-		Kind:      policy.KindPolicy,
-		Operation: service.OperationClientAdmit,
-		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+		Kind:   policy.KindPolicy,
+		Name:   service.PolicyClientAdmission,
+		Config: service.ClientAdmissionConfig(c.ClientDocumentHosts),
 	}); err != nil {
 		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
 			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",

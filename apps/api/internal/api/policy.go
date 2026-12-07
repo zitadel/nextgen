@@ -27,13 +27,13 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	if h.policyService == nil {
 		return nil, domain.ErrInternal(errors.New("policy service not configured"))
 	}
-	operation, config, err := fromAPIPublishPolicy(req)
+	name, config, err := fromAPIPublishPolicy(req)
 	if err != nil {
 		return nil, err
 	}
 	entity, err := h.policyService.Publish(ctx, service.PublishPolicyInput{
 		ProjectID: string(params.ProjectID),
-		Operation: operation,
+		Name:      name,
 		Config:    config,
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func (h *Handler) ListPolicies(ctx context.Context, params api.ListPoliciesParam
 	}
 	result, err := h.policyService.List(ctx, service.ListPoliciesInput{
 		ProjectID: string(params.ProjectID),
-		Operation: string(params.Policy.Or("")),
+		Name:      string(params.Policy.Or("")),
 		Limit:     int(params.Limit.Or(0)),
 		PageToken: string(params.PageToken.Or("")),
 	})
@@ -156,7 +156,7 @@ func (h *Handler) ListPolicyRevisions(ctx context.Context, params api.ListPolicy
 	return resp, nil
 }
 
-// fromAPIPublishPolicy reads the operation and its settings from the typed
+// fromAPIPublishPolicy reads the policy name and its settings from the typed
 // request. A setting left out stays out of the map: it is off, not zero.
 func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any, error) {
 	switch req.Type {
@@ -170,7 +170,7 @@ func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any,
 		in := req.UserCreatePolicyInput
 		return string(in.Policy), fromAPIUserCreateConfig(in.Config), nil
 	default:
-		return "", nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown operation")
+		return "", nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown policy")
 	}
 }
 
@@ -179,7 +179,7 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 	case api.ClientAdmitEvaluateRequestEvaluatePolicyRequest:
 		in := req.ClientAdmitEvaluateRequest
 		return service.EvaluatePolicyInput{
-			Operation:   string(in.Policy),
+			Name:        string(in.Policy),
 			Config:      fromAPIClientAdmitConfig(in.Config),
 			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: in.Input.ClientID},
 		}, nil
@@ -197,19 +197,19 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 			}
 		}
 		return service.EvaluatePolicyInput{
-			Operation:   string(in.Policy),
+			Name:        string(in.Policy),
 			Config:      fromAPIPasswordSetConfig(in.Config),
 			PasswordSet: evaluation,
 		}, nil
 	case api.UserCreateEvaluateRequestEvaluatePolicyRequest:
 		in := req.UserCreateEvaluateRequest
 		return service.EvaluatePolicyInput{
-			Operation:  string(in.Policy),
+			Name:       string(in.Policy),
 			Config:     fromAPIUserCreateConfig(in.Config),
 			UserCreate: &service.UserCreateEvaluation{SolvedChallenge: string(in.Input.SolvedChallenge)},
 		}, nil
 	default:
-		return service.EvaluatePolicyInput{}, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown operation")
+		return service.EvaluatePolicyInput{}, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown policy")
 	}
 }
 
@@ -264,10 +264,10 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 	return config
 }
 
-// toAPIPolicy types a stored revision by its operation. A stored operation
+// toAPIPolicy types a stored revision by its policy name. A stored name
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
-	switch entity.Operation {
+	switch entity.Name {
 	case string(api.ClientAdmissionPolicyNameClientAdmission):
 		var config api.ClientAdmitConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
@@ -314,7 +314,7 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 		})
 		return &policy, nil
 	default:
-		return nil, domain.ErrInternal(fmt.Errorf("stored policy has unknown operation %q", entity.Operation)).WithMessage("failed to read policy")
+		return nil, domain.ErrInternal(fmt.Errorf("stored policy has unknown policy %q", entity.Name)).WithMessage("failed to read policy")
 	}
 }
 

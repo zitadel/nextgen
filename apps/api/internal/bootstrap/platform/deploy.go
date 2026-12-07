@@ -197,8 +197,8 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 		// not published empty, which would admit none.
 		if len(oauth.ClientDocumentHosts) > 0 {
 			bundle.Policies = append(bundle.Policies, service.BuildPolicy{
-				Operation: service.OperationClientAdmit,
-				Config:    service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
+				Name:   service.PolicyClientAdmission,
+				Config: service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
 			})
 		}
 	}
@@ -235,13 +235,13 @@ func platformPolicies() ([]service.BuildPolicy, error) {
 		{"sign-up policy", configdefaults.DefaultUserCreatePolicy()},
 	} {
 		var policy struct {
-			Operation string         `json:"operation"`
-			Config    map[string]any `json:"config"`
+			Name   string         `json:"policy"`
+			Config map[string]any `json:"config"`
 		}
 		if err := json.Unmarshal(def.doc, &policy); err != nil {
 			return nil, fmt.Errorf("platform %s: %w", def.name, err)
 		}
-		out = append(out, service.BuildPolicy{Operation: policy.Operation, Config: policy.Config})
+		out = append(out, service.BuildPolicy{Name: policy.Name, Config: policy.Config})
 	}
 	return out, nil
 }

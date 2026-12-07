@@ -24,13 +24,13 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-const passwordSetOperation = "auth.factor.password.set"
+const passwordSetOperation = "password"
 
 func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
 	t.Helper()
 	resp, err := client.PublishPolicy(t.Context(), api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	}), api.PublishPolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -79,7 +79,7 @@ func TestPolicies(t *testing.T) {
 	rev1 := passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	assert.True(t, strings.HasPrefix(string(rev1.ID), "pol_"))
 	assert.True(t, strings.HasPrefix(string(rev1.RevisionID), "polrev_"))
-	assert.Equal(t, api.PasswordSetPolicyOperationAuthFactorPasswordSet, rev1.Operation)
+	assert.Equal(t, api.PasswordPolicyNamePassword, rev1.Policy)
 	assert.Equal(t, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}, rev1.Config)
 	assert.True(t, rev1.CreatedAt.Equal(rev1.UpdatedAt))
 
@@ -111,7 +111,7 @@ func TestPolicies(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				status, code := publishRawPolicy(t, client.Token(), project.ID,
-					`{"operation": "auth.factor.password.set", "config": `+config+`}`)
+					`{"policy": "password", "config": `+config+`}`)
 				assert.Equal(t, http.StatusBadRequest, status)
 				assert.Equal(t, api.ErrorCode("req.invalid"), code)
 			})
@@ -120,7 +120,7 @@ func TestPolicies(t *testing.T) {
 
 	t.Run("an unknown operation is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"operation": "auth.factor.passkey.enroll", "config": {}}`)
+			`{"policy": "passkey", "config": {}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})
@@ -157,7 +157,7 @@ func TestPolicies(t *testing.T) {
 
 		resp, err = client.ListPolicies(t.Context(), api.ListPoliciesParams{
 			ProjectID: api.ProjectID(project.ID),
-			Operation: api.NewOptPolicyOperation(api.PolicyOperation(passwordSetOperation)),
+			Policy:    api.NewOptPolicyName(api.PolicyName(passwordSetOperation)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -614,10 +614,10 @@ func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, po
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {
 	t.Helper()
 	resp, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(api.PasswordSetEvaluateRequest{
-		Operation: api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-		Config:    config,
-		Input:     api.PasswordSetEvaluateInput{Password: password},
-		Facts:     facts,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
+		Input:  api.PasswordSetEvaluateInput{Password: password},
+		Facts:  facts,
 	}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -689,7 +689,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				req.Operation = api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
+				req.Policy = api.PasswordPolicyNamePassword
 				req.Config = config
 				_, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(req), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 				// The generated client validates its own request, so the bound

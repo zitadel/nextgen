@@ -1,5 +1,5 @@
 // Package policy evaluates operation policies (ADR 066). A Zitadel-defined
-// template per operation declares the settings a developer may configure,
+// template per policy declares the settings a developer may configure,
 // the context the rules receive and a list of named CEL rules; a
 // developer-authored instance sets some of those settings for a project.
 //
@@ -26,9 +26,9 @@ import (
 //go:embed templates/*.json
 var templateFS embed.FS
 
-// Template is the Zitadel-defined half of a policy for one operation.
+// Template is the Zitadel-defined half of a policy.
 type Template struct {
-	Operation string `json:"operation"`
+	Name string `json:"policy"`
 	// Config lists the settings an instance may set. A setting the instance
 	// omits switches off the rule that reads it.
 	Config map[string]Setting `json:"config"`
@@ -182,14 +182,14 @@ func ParseTemplate(data []byte) (*Template, error) {
 		return nil, fmt.Errorf("policy template: %w", err)
 	}
 	if err := t.validate(); err != nil {
-		return nil, fmt.Errorf("policy template %q: %w", t.Operation, err)
+		return nil, fmt.Errorf("policy template %q: %w", t.Name, err)
 	}
 	return &t, nil
 }
 
 func (t *Template) validate() error {
-	if !operationName.MatchString(t.Operation) {
-		return fmt.Errorf("operation %q: must be dotted snake_case segments, area.resource.verb", t.Operation)
+	if !policyName.MatchString(t.Name) {
+		return fmt.Errorf("policy %q: must be a snake_case name without dots", t.Name)
 	}
 	for name, setting := range t.Config {
 		if !publicName.MatchString(name) {
@@ -274,11 +274,10 @@ func (t *Template) validate() error {
 	return nil
 }
 
-// operationName is the shape of an operation: dot-separated snake_case
-// segments named after the event it precedes (`auth.check`,
-// `auth.factor.password.set`). It is the instance file name and the wire
-// discriminator.
-var operationName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
+// policyName is the shape of a policy name: snake_case without dots, so it
+// cannot be read as an operation name (ADR 066). It is the instance file name
+// and the wire discriminator.
+var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // publicName is the shape of a setting or rule name. Both reach clients as
 // keys of violations and constraints and as the suffix of login text keys,
@@ -307,9 +306,9 @@ func embeddedTemplates() ([]*Template, error) {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 		// The catalog index and the instance file name both rely on the
-		// file being named after its operation.
-		if want := t.Operation + ".json"; entry.Name() != want {
-			return nil, fmt.Errorf("%s: declares operation %q, so the file must be named %s", entry.Name(), t.Operation, want)
+		// file being named after its policy.
+		if want := t.Name + ".json"; entry.Name() != want {
+			return nil, fmt.Errorf("%s: declares policy %q, so the file must be named %s", entry.Name(), t.Name, want)
 		}
 		out = append(out, t)
 	}
@@ -355,14 +354,14 @@ func (c ContextSchema) clone() ContextSchema {
 
 // checkTemplateKeys requires the struct-backed keys of a template to be
 // spelled exactly. encoding/json matches field names without case, so
-// DisallowUnknownFields alone accepts "Operation" or "Maximum". The context
+// DisallowUnknownFields alone accepts "Policy" or "Maximum". The context
 // schema is a plain map and needs no check.
 func checkTemplateKeys(data []byte) error {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	if err := exactKeys("template", doc, "operation", "config", "config_rules", "context", "rules"); err != nil {
+	if err := exactKeys("template", doc, "policy", "config", "config_rules", "context", "rules"); err != nil {
 		return err
 	}
 	if raw, ok := doc["config"]; ok {

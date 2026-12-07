@@ -99,9 +99,9 @@ func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
 	}
 
 	require.Len(t, bundle.Policies, 2, "the recommended password policy and the default sign-up policy")
-	assert.Equal(t, "auth.factor.password.set", bundle.Policies[0].Operation)
+	assert.Equal(t, "password", bundle.Policies[0].Name)
 	assert.InDelta(t, 15, bundle.Policies[0].Config["min_length"], 0)
-	assert.Equal(t, "user.create", bundle.Policies[1].Operation)
+	assert.Equal(t, "sign_up", bundle.Policies[1].Name)
 	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, bundle.Policies[1].Config)
 	assert.Nil(t, bundle.OAuth, "oauth.enabled off: the platform issuer stays off")
 
@@ -121,7 +121,7 @@ func TestPlatformBundleCarriesTheClientAdmissionPolicy(t *testing.T) {
 	bundle, err := platformBundle(builtinBase, OAuth{Enabled: true, ClientDocumentHosts: hosts})
 	require.NoError(t, err)
 	require.Len(t, bundle.Policies, 3)
-	assert.Equal(t, service.OperationClientAdmit, bundle.Policies[2].Operation)
+	assert.Equal(t, service.PolicyClientAdmission, bundle.Policies[2].Name)
 	assert.Equal(t, map[string]any{"document_hosts": hosts}, bundle.Policies[2].Config)
 
 	bundle, err = platformBundle(builtinBase, OAuth{ClientDocumentHosts: hosts})

@@ -8,9 +8,12 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
-// OperationUserCreate is the policy operation a sign-up is evaluated against
-// (ADR 088). It is named after `user.created`, the event it precedes.
+// OperationUserCreate is the operation a sign-up is, which a recorded decision
+// has (ADR 088). It is named after `user.created`, the event it precedes.
 const OperationUserCreate = "user.create"
+
+// PolicySignUp is the policy a sign-up is evaluated against.
+const PolicySignUp = "sign_up"
 
 // UserCreatePolicy is the gate for [OperationUserCreate] on the public plane:
 // which challenge a sign-up must solve, and whether the one it solved is that
@@ -24,15 +27,15 @@ type UserCreatePolicy struct {
 }
 
 func userCreateGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
-	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationUserCreate, label: "user create"}
+	return operationGate{engine: engine, resolver: resolver, decisions: decisions, name: PolicySignUp, operation: OperationUserCreate, label: "user create"}
 }
 
 // NewUserCreatePolicy builds the gate. It fails when the catalog has no
-// template for [OperationUserCreate], so a renamed template stops the server
+// template for [PolicySignUp], so a renamed template stops the server
 // at startup instead of failing every sign-up. decisions records the gate's
 // decisions as events; nil records none.
 func NewUserCreatePolicy(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) (*UserCreatePolicy, error) {
-	if _, err := engine.Template(OperationUserCreate); err != nil {
+	if _, err := engine.Template(PolicySignUp); err != nil {
 		return nil, fmt.Errorf("user create policy: %w", err)
 	}
 	return &UserCreatePolicy{userCreateGate(engine, resolver, decisions)}, nil

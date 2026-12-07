@@ -1,5 +1,5 @@
 {
-  "operation": "user.create",
+  "policy": "sign_up",
   "config": {
     "challenge": { "type": "string", "enum": ["zitadel_pow"] }
   },

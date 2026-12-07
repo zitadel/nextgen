@@ -24,7 +24,7 @@ func mustTemplate(t *testing.T, doc string) *policy.Template {
 // testTemplate is a minimal valid template the failure cases below each
 // break in one place.
 const testTemplate = `{
-  "operation": "test.op",
+  "policy": "test_op",
   "config": {
     "min": { "type": "integer", "minimum": 1, "maximum": 10 },
     "max": { "type": "integer", "minimum": 1, "maximum": 10 }
@@ -46,7 +46,7 @@ func testEngine(t *testing.T) *policy.Engine {
 
 func bindTest(t *testing.T, e *policy.Engine, config map[string]any) *policy.Bound {
 	t.Helper()
-	b, err := e.Bind(t.Context(), "test.op", &policy.Instance{Kind: policy.KindPolicy, Operation: "test.op", Config: config})
+	b, err := e.Bind(t.Context(), "test_op", &policy.Instance{Kind: policy.KindPolicy, Name: "test_op", Config: config})
 	require.NoError(t, err)
 	return b
 }
@@ -140,9 +140,9 @@ func TestParseTemplate_RejectsStructure(t *testing.T) {
 		replace [2]string
 		wantErr string
 	}{
-		{"missing operation", [2]string{`"operation": "test.op"`, `"operation": ""`}, "area.resource.verb"},
-		{"operation without a dot", [2]string{`"operation": "test.op"`, `"operation": "testop"`}, "area.resource.verb"},
-		{"operation not snake_case", [2]string{`"operation": "test.op"`, `"operation": "Test.Op"`}, "area.resource.verb"},
+		{"missing policy", [2]string{`"policy": "test_op"`, `"policy": ""`}, "without dots"},
+		{"policy with a dot", [2]string{`"policy": "test_op"`, `"policy": "test.op"`}, "without dots"},
+		{"policy not snake_case", [2]string{`"policy": "test_op"`, `"policy": "Test_Op"`}, "without dots"},
 		{"duplicate rule name", [2]string{`{ "name": "max", "expression"`, `{ "name": "min", "expression"`}, "duplicate name"},
 		{"bounds on a boolean", [2]string{`"max": { "type": "integer"`, `"max": { "type": "boolean"`}, "bounds only apply to integers"},
 		{"minimum above maximum", [2]string{`"minimum": 1, "maximum": 10 },
@@ -185,7 +185,7 @@ func TestParseTemplate_RejectsDuplicateKeys(t *testing.T) {
 
 func TestParseTemplate_RejectsCaseVariantKeys(t *testing.T) {
 	for name, replace := range map[string][2]string{
-		"envelope": {`"operation": "test.op"`, `"Operation": "test.op"`},
+		"envelope": {`"policy": "test_op"`, `"Policy": "test_op"`},
 		"setting": {`"minimum": 1, "maximum": 10 },
     "max"`, `"minimum": 1, "Maximum": 10 },
     "max"`},
@@ -223,7 +223,7 @@ func TestParseTemplate_RejectsUnicodeCaseVariantKeys(t *testing.T) {
 
 func TestParseInstance_DuplicateKeysInNestedValues(t *testing.T) {
 	// Same key in different objects, and inside arrays, is fine.
-	_, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.op","config":{"a":{"x":1},"b":{"x":[{"x":1},{"x":2}]}}}`))
+	_, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_op","config":{"a":{"x":1},"b":{"x":[{"x":1},{"x":2}]}}}`))
 	require.NoError(t, err)
 }
 
@@ -233,43 +233,43 @@ func TestParseTemplate_RejectsTrailingData(t *testing.T) {
 	assert.Contains(t, err.Error(), "after top-level value")
 }
 
-func TestNew_RejectsDuplicateOperation(t *testing.T) {
+func TestNew_RejectsDuplicatePolicy(t *testing.T) {
 	_, err := policy.New(policy.WithTemplates(mustTemplate(t, testTemplate), mustTemplate(t, testTemplate)))
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "duplicate operation")
+	assert.Contains(t, err.Error(), "duplicate policy")
 }
 
 func TestNew_WithNoTemplatesIsAnEmptyCatalog(t *testing.T) {
 	e, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	assert.Empty(t, e.Operations())
+	assert.Empty(t, e.Names())
 }
 
 func TestEngine_TemplateReturnsACopy(t *testing.T) {
 	e := testEngine(t)
-	tpl, err := e.Template("test.op")
+	tpl, err := e.Template("test_op")
 	require.NoError(t, err)
 	*tpl.Config["min"].Maximum = 1000
 	tpl.Config["max"] = policy.Setting{Type: policy.SettingTypeInteger}
 
-	_, err = e.Bind(t.Context(), "test.op", &policy.Instance{Kind: policy.KindPolicy, Operation: "test.op", Config: map[string]any{"min": 11}})
+	_, err = e.Bind(t.Context(), "test_op", &policy.Instance{Kind: policy.KindPolicy, Name: "test_op", Config: map[string]any{"min": 11}})
 	require.ErrorIs(t, err, policy.ErrInvalidInstance, "the engine must still apply its own bounds")
 }
 
 func TestEngine_TemplateReturnsACopyOfTheEnum(t *testing.T) {
 	e := stringEngine(t, policy.DefaultLimits())
-	tpl, err := e.Template("test.choice")
+	tpl, err := e.Template("test_choice")
 	require.NoError(t, err)
 	tpl.Config["provider"].Enum[0] = "other"
 
-	_, err = e.Bind(t.Context(), "test.choice", choiceInstance("other"))
+	_, err = e.Bind(t.Context(), "test_choice", choiceInstance("other"))
 	require.ErrorIs(t, err, policy.ErrInvalidInstance, "the engine must still apply its own enum")
 }
 
 // stringTemplate has one string setting, the shape of a setting that picks
 // one of several providers.
 const stringTemplate = `{
-  "operation": "test.choice",
+  "policy": "test_choice",
   "config": { "provider": { "type": "string", "enum": ["builtin", "external_provider"] } },
   "context": { "solved": "string" },
   "rules": [ { "name": "provider", "expression": "solved == config.provider" } ]
@@ -283,12 +283,12 @@ func stringEngine(t *testing.T, limits policy.Limits) *policy.Engine {
 }
 
 func choiceInstance(provider any) *policy.Instance {
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: "test.choice", Config: map[string]any{"provider": provider}}
+	return &policy.Instance{Kind: policy.KindPolicy, Name: "test_choice", Config: map[string]any{"provider": provider}}
 }
 
 func TestStringSetting_EvaluatesAndProjects(t *testing.T) {
 	e := stringEngine(t, policy.DefaultLimits())
-	b, err := e.Bind(t.Context(), "test.choice", choiceInstance("builtin"))
+	b, err := e.Bind(t.Context(), "test_choice", choiceInstance("builtin"))
 	require.NoError(t, err)
 
 	d, err := b.Evaluate(t.Context(), map[string]any{"solved": "builtin"})
@@ -325,7 +325,7 @@ func TestStringSetting_RejectsValueOutsideTheEnum(t *testing.T) {
 }
 
 func TestStringSetting_ParsedFromAFile(t *testing.T) {
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.choice","config":{"provider":"external_provider"}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_choice","config":{"provider":"external_provider"}}`))
 	require.NoError(t, err)
 	require.NoError(t, stringEngine(t, policy.DefaultLimits()).ValidateInstance(t.Context(), inst))
 }
@@ -334,7 +334,7 @@ func TestStringSetting_ParsedFromAFile(t *testing.T) {
 // hosts an operation is allowed for: things the server cannot list in
 // advance.
 const arrayTemplate = `{
-  "operation": "test.hosts",
+  "policy": "test_hosts",
   "config": { "hosts": { "type": "array", "max_items": 3, "max_length": 16 } },
   "context": { "host": "string" },
   "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
@@ -348,7 +348,7 @@ func arrayEngine(t *testing.T) *policy.Engine {
 }
 
 func hostsInstance(hosts any) *policy.Instance {
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: "test.hosts", Config: map[string]any{"hosts": hosts}}
+	return &policy.Instance{Kind: policy.KindPolicy, Name: "test_hosts", Config: map[string]any{"hosts": hosts}}
 }
 
 func TestArraySetting_EvaluatesAndProjects(t *testing.T) {
@@ -356,7 +356,7 @@ func TestArraySetting_EvaluatesAndProjects(t *testing.T) {
 	// As a publish decodes it, and as Go code builds it.
 	for name, hosts := range map[string]any{"decoded": []any{"a.example", "b.example"}, "typed": []string{"a.example", "b.example"}} {
 		t.Run(name, func(t *testing.T) {
-			b, err := e.Bind(t.Context(), "test.hosts", hostsInstance(hosts))
+			b, err := e.Bind(t.Context(), "test_hosts", hostsInstance(hosts))
 			require.NoError(t, err)
 
 			d, err := b.Evaluate(t.Context(), map[string]any{"host": "b.example"})
@@ -379,7 +379,7 @@ func TestArraySetting_EvaluatesAndProjects(t *testing.T) {
 
 // What a caller is handed is a copy: changing it changes no decision.
 func TestArraySetting_ACallerCannotChangeTheList(t *testing.T) {
-	b, err := arrayEngine(t).Bind(t.Context(), "test.hosts", hostsInstance([]any{"a.example"}))
+	b, err := arrayEngine(t).Bind(t.Context(), "test_hosts", hostsInstance([]any{"a.example"}))
 	require.NoError(t, err)
 
 	b.Settings()["hosts"].([]string)[0] = "c.example"
@@ -401,7 +401,7 @@ func TestArraySetting_ACallerCannotChangeTheList(t *testing.T) {
 // holds for nothing. Leaving the setting out switches the rule off.
 func TestArraySetting_EmptyListAllowsNothing(t *testing.T) {
 	e := arrayEngine(t)
-	b, err := e.Bind(t.Context(), "test.hosts", hostsInstance([]any{}))
+	b, err := e.Bind(t.Context(), "test_hosts", hostsInstance([]any{}))
 	require.NoError(t, err)
 	active, err := b.Active("hosts")
 	require.NoError(t, err)
@@ -411,7 +411,7 @@ func TestArraySetting_EmptyListAllowsNothing(t *testing.T) {
 	assert.False(t, d.Allow)
 	assert.Equal(t, map[string]any{"hosts": []string{}}, d.Violations)
 
-	off, err := e.Bind(t.Context(), "test.hosts", &policy.Instance{Kind: policy.KindPolicy, Operation: "test.hosts", Config: map[string]any{}})
+	off, err := e.Bind(t.Context(), "test_hosts", &policy.Instance{Kind: policy.KindPolicy, Name: "test_hosts", Config: map[string]any{}})
 	require.NoError(t, err)
 	d, err = off.Evaluate(t.Context(), map[string]any{"host": "a.example"})
 	require.NoError(t, err)
@@ -450,7 +450,7 @@ func TestArraySetting_RejectsValues(t *testing.T) {
 }
 
 func TestArraySetting_ParsedFromAFile(t *testing.T) {
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.hosts","config":{"hosts":["a.example","b.example"]}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_hosts","config":{"hosts":["a.example","b.example"]}}`))
 	require.NoError(t, err)
 	require.NoError(t, arrayEngine(t).ValidateInstance(t.Context(), inst))
 }
@@ -462,7 +462,7 @@ func TestArraySetting_ParsedFromAFile(t *testing.T) {
 func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
 	hosts := func(setting string) string {
 		return `{
-  "operation": "test.hosts",
+  "policy": "test_hosts",
   "config": { "hosts": ` + setting + ` },
   "context": { "host": "string" },
   "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
@@ -485,7 +485,7 @@ func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
 
 	// The bounds belong to arrays alone.
 	_, err := policy.ParseTemplate([]byte(`{
-  "operation": "test.op",
+  "policy": "test_op",
   "config": { "min": { "type": "integer", "max_items": 3 } },
   "context": { "value": "int" },
   "rules": [ { "name": "min", "expression": "value >= config.min" } ]
@@ -511,7 +511,7 @@ func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
 
 func TestEngine_TemplateReturnsACopyOfAnArraysBounds(t *testing.T) {
 	e := arrayEngine(t)
-	tpl, err := e.Template("test.hosts")
+	tpl, err := e.Template("test_hosts")
 	require.NoError(t, err)
 	*tpl.Config["hosts"].MaxItems = 100
 
@@ -529,20 +529,20 @@ func TestNew_RejectsEnumValueLongerThanTheEstimate(t *testing.T) {
 	assert.Contains(t, err.Error(), `enum value "external_provider" is longer than the 8 bytes`)
 }
 
-func TestEngine_UnknownOperation(t *testing.T) {
+func TestEngine_UnknownPolicy(t *testing.T) {
 	e := testEngine(t)
 
 	_, err := e.Bind(t.Context(), "nope", nil)
-	require.ErrorIs(t, err, policy.ErrUnknownOperation)
+	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
 	_, err = e.Template("nope")
-	require.ErrorIs(t, err, policy.ErrUnknownOperation)
-	err = e.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Operation: "nope"})
-	require.ErrorIs(t, err, policy.ErrUnknownOperation)
+	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
+	err = e.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Name: "nope"})
+	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
 }
 
-func TestBind_InstanceForAnotherOperation(t *testing.T) {
+func TestBind_InstanceForAnotherPolicy(t *testing.T) {
 	e := testEngine(t)
-	_, err := e.Bind(t.Context(), "test.op", &policy.Instance{Kind: policy.KindPolicy, Operation: "other.op"})
+	_, err := e.Bind(t.Context(), "test_op", &policy.Instance{Kind: policy.KindPolicy, Name: "other_op"})
 	require.ErrorIs(t, err, policy.ErrInvalidInstance)
 }
 
@@ -551,7 +551,7 @@ func TestValidateInstance_Nil(t *testing.T) {
 }
 
 func TestBind_NilConfigIsNotEmpty(t *testing.T) {
-	_, err := testEngine(t).Bind(t.Context(), "test.op", &policy.Instance{Kind: policy.KindPolicy, Operation: "test.op"})
+	_, err := testEngine(t).Bind(t.Context(), "test_op", &policy.Instance{Kind: policy.KindPolicy, Name: "test_op"})
 	require.ErrorIs(t, err, policy.ErrInvalidInstance)
 }
 
@@ -611,7 +611,7 @@ func TestBound_Evaluate_StopsOnCancelledContext(t *testing.T) {
 func TestBind_WrongKind(t *testing.T) {
 	e := testEngine(t)
 	for _, kind := range []string{"", "branding"} {
-		_, err := e.Bind(t.Context(), "test.op", &policy.Instance{Kind: kind, Operation: "test.op"})
+		_, err := e.Bind(t.Context(), "test_op", &policy.Instance{Kind: kind, Name: "test_op"})
 		require.ErrorIs(t, err, policy.ErrInvalidInstance, "kind %q", kind)
 	}
 }
@@ -638,7 +638,7 @@ func TestBind_ReportsSettingAndConfigRuleProblemsTogether(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
 	err = e.ValidateInstance(t.Context(), &policy.Instance{
-		Kind: policy.KindPolicy, Operation: "auth.factor.password.set",
+		Kind: policy.KindPolicy, Name: "password",
 		Config: map[string]any{"min_length": 20, "max_length": 10, "history_depth": 9},
 	})
 	require.ErrorIs(t, err, policy.ErrInvalidInstance)
@@ -654,7 +654,7 @@ func TestBound_UnboundFailsClosed(t *testing.T) {
 	require.ErrorIs(t, err, policy.ErrUnbound)
 	_, err = zero.Active("min")
 	require.ErrorIs(t, err, policy.ErrUnbound)
-	assert.Empty(t, zero.Operation())
+	assert.Empty(t, zero.Name())
 
 	var none *policy.Bound
 	_, err = none.Evaluate(t.Context(), nil)
@@ -701,7 +701,7 @@ func TestBound_Evaluate_ContextMismatchFailsClosed(t *testing.T) {
 func TestBound_Evaluate_NamesTheBrokenPath(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	b, err := e.Bind(t.Context(), "auth.factor.password.set", &policy.Instance{Kind: policy.KindPolicy, Operation: "auth.factor.password.set", Config: map[string]any{"min_length": 3}})
+	b, err := e.Bind(t.Context(), "password", &policy.Instance{Kind: policy.KindPolicy, Name: "password", Config: map[string]any{"min_length": 3}})
 	require.NoError(t, err)
 
 	_, err = b.Evaluate(t.Context(), map[string]any{"candidate": map[string]int{"length": 9}})
@@ -730,17 +730,17 @@ func TestBound_Evaluate_ListOfIntShapes(t *testing.T) {
 }
 
 func TestParseInstance(t *testing.T) {
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.op","config":{"min":3}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_op","config":{"min":3}}`))
 	require.NoError(t, err)
-	assert.Equal(t, "test.op", inst.Operation)
+	assert.Equal(t, "test_op", inst.Name)
 
-	withSchema, err := policy.ParseInstance([]byte(`{"$schema":"../meta/policy.json","kind":"policy","operation":"test.op","config":{}}`))
+	withSchema, err := policy.ParseInstance([]byte(`{"$schema":"../meta/policy.json","kind":"policy","policy":"test_op","config":{}}`))
 	require.NoError(t, err, "an authored file carries an editor $schema pointer")
 	out, err := json.Marshal(withSchema)
 	require.NoError(t, err)
 	assert.NotContains(t, string(out), "$schema", "the editor pointer must not travel with the instance")
 
-	decimal, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.op","config":{"min":2.0,"max":1e1}}`))
+	decimal, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_op","config":{"min":2.0,"max":1e1}}`))
 	require.NoError(t, err)
 	require.NoError(t, testEngine(t).ValidateInstance(t.Context(), decimal), "2.0 and 1e1 are integers")
 
@@ -754,24 +754,24 @@ func TestParseInstance(t *testing.T) {
 		"long digit run":                       `{"min":` + strings.Repeat("1", 40) + `.0}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"test.op","config":` + config + `}`))
+			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"test_op","config":` + config + `}`))
 			require.NoError(t, err)
 			require.ErrorIs(t, testEngine(t).ValidateInstance(t.Context(), inst), policy.ErrInvalidInstance)
 		})
 	}
 
 	for name, doc := range map[string]string{
-		"unknown field":           `{"kind":"policy","operation":"test.op","config":{},"audience":{}}`,
-		"wrong kind":              `{"kind":"branding","operation":"test.op","config":{}}`,
-		"missing operation":       `{"kind":"policy","config":{}}`,
+		"unknown field":           `{"kind":"policy","policy":"test_op","config":{},"audience":{}}`,
+		"wrong kind":              `{"kind":"branding","policy":"test_op","config":{}}`,
+		"missing policy":          `{"kind":"policy","config":{}}`,
 		"not json":                `{`,
-		"trailing data":           `{"kind":"policy","operation":"test.op","config":{}} {"config":{"min":1}}`,
-		"duplicate setting":       `{"kind":"policy","operation":"test.op","config":{"min":5,"min":2}}`,
-		"duplicate envelope":      `{"kind":"policy","operation":"test.op","operation":"other.op","config":{}}`,
-		"case variant of a field": `{"kind":"policy","operation":"test.op","config":{"min":5},"Config":{}}`,
-		"field in another case":   `{"KIND":"policy","operation":"test.op","config":{}}`,
-		"missing config":          `{"kind":"policy","operation":"test.op"}`,
-		"null config":             `{"kind":"policy","operation":"test.op","config":null}`,
+		"trailing data":           `{"kind":"policy","policy":"test_op","config":{}} {"config":{"min":1}}`,
+		"duplicate setting":       `{"kind":"policy","policy":"test_op","config":{"min":5,"min":2}}`,
+		"duplicate envelope":      `{"kind":"policy","policy":"test_op","policy":"other_op","config":{}}`,
+		"case variant of a field": `{"kind":"policy","policy":"test_op","config":{"min":5},"Config":{}}`,
+		"field in another case":   `{"KIND":"policy","policy":"test_op","config":{}}`,
+		"missing config":          `{"kind":"policy","policy":"test_op"}`,
+		"null config":             `{"kind":"policy","policy":"test_op","config":null}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := policy.ParseInstance([]byte(doc))

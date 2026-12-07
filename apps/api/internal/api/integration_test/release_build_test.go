@@ -371,8 +371,8 @@ func TestBuildRelease(t *testing.T) {
 // passwordPolicyRequest is a bundled password policy with config.
 func passwordPolicyRequest(config api.PasswordSetConfig) api.PublishPolicyRequest {
 	return api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	})
 }
 

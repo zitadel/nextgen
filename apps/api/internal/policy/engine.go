@@ -64,14 +64,14 @@ func New(opts ...Option) (*Engine, error) {
 	}
 	e := &Engine{templates: make(map[string]*compiledTemplate, len(o.templates))}
 	for _, t := range o.templates {
-		if _, dup := e.templates[t.Operation]; dup {
-			return nil, fmt.Errorf("policy template %q: duplicate operation", t.Operation)
+		if _, dup := e.templates[t.Name]; dup {
+			return nil, fmt.Errorf("policy template %q: duplicate policy", t.Name)
 		}
 		ct, err := compileTemplate(t.clone(), o.limits)
 		if err != nil {
-			return nil, fmt.Errorf("policy template %q: %w", t.Operation, err)
+			return nil, fmt.Errorf("policy template %q: %w", t.Name, err)
 		}
-		e.templates[t.Operation] = ct
+		e.templates[t.Name] = ct
 	}
 	return e, nil
 }
@@ -161,24 +161,24 @@ func compileTemplate(t *Template, limits Limits) (*compiledTemplate, error) {
 	return ct, nil
 }
 
-// Operations lists the catalogued operations, sorted.
-func (e *Engine) Operations() []string {
+// Names lists the catalogued policy names, sorted.
+func (e *Engine) Names() []string {
 	return slices.Sorted(maps.Keys(e.templates))
 }
 
-// Template returns a copy of the template for an operation.
-func (e *Engine) Template(operation string) (*Template, error) {
-	ct, err := e.template(operation)
+// Template returns a copy of the template of a policy.
+func (e *Engine) Template(name string) (*Template, error) {
+	ct, err := e.template(name)
 	if err != nil {
 		return nil, err
 	}
 	return ct.Template.clone(), nil
 }
 
-func (e *Engine) template(operation string) (*compiledTemplate, error) {
-	ct, ok := e.templates[operation]
+func (e *Engine) template(name string) (*compiledTemplate, error) {
+	ct, ok := e.templates[name]
 	if !ok {
-		return nil, fmt.Errorf("%w: %q", ErrUnknownOperation, operation)
+		return nil, fmt.Errorf("%w: %q", ErrUnknownPolicy, name)
 	}
 	return ct, nil
 }
@@ -197,13 +197,13 @@ type Bound struct {
 	active     []*compiledRule
 }
 
-// Bind checks an instance against the operation's template: known settings,
+// Bind checks an instance against the template of the named policy: known settings,
 // values of the right type within bounds, and every config rule whose
 // settings are all set. A nil instance binds to no active rule. Publishing an
 // instance and validating a release run the same check through
 // [Engine.ValidateInstance].
-func (e *Engine) Bind(ctx context.Context, operation string, inst *Instance) (*Bound, error) {
-	ct, err := e.template(operation)
+func (e *Engine) Bind(ctx context.Context, name string, inst *Instance) (*Bound, error) {
+	ct, err := e.template(name)
 	if err != nil {
 		return nil, err
 	}
@@ -214,8 +214,8 @@ func (e *Engine) Bind(ctx context.Context, operation string, inst *Instance) (*B
 	if inst.Kind != KindPolicy {
 		return nil, fmt.Errorf("%w: kind must be %q, got %q", ErrInvalidInstance, KindPolicy, inst.Kind)
 	}
-	if inst.Operation != operation {
-		return nil, fmt.Errorf("%w: instance is for %q, not %q", ErrInvalidInstance, inst.Operation, operation)
+	if inst.Name != name {
+		return nil, fmt.Errorf("%w: instance is for %q, not %q", ErrInvalidInstance, inst.Name, name)
 	}
 	if inst.Config == nil {
 		return nil, fmt.Errorf("%w: config is required; use {} to switch every rule off", ErrInvalidInstance)
@@ -252,14 +252,14 @@ func (e *Engine) Bind(ctx context.Context, operation string, inst *Instance) (*B
 	return b, nil
 }
 
-// ValidateInstance runs [Engine.Bind] for the instance's own operation and
+// ValidateInstance runs [Engine.Bind] for the instance's own policy and
 // keeps only the verdict. An empty config is valid and switches every rule
 // off.
 func (e *Engine) ValidateInstance(ctx context.Context, inst *Instance) error {
 	if inst == nil {
 		return fmt.Errorf("%w: no instance", ErrInvalidInstance)
 	}
-	_, err := e.Bind(ctx, inst.Operation, inst)
+	_, err := e.Bind(ctx, inst.Name, inst)
 	return err
 }
 
@@ -267,13 +267,12 @@ func (b *Bound) bound() bool {
 	return b != nil && b.ct != nil
 }
 
-// Operation is the operation the instance guards, empty for an unbound
-// value.
-func (b *Bound) Operation() string {
+// Name is the name of the bound policy, empty for an unbound value.
+func (b *Bound) Name() string {
 	if !b.bound() {
 		return ""
 	}
-	return b.ct.Operation
+	return b.ct.Name
 }
 
 // Settings returns a copy of the instance's settings in their canonical types
@@ -309,7 +308,7 @@ func (b *Bound) Active(rule string) (bool, error) {
 		return false, ErrUnbound
 	}
 	if !slices.ContainsFunc(b.ct.rules, func(r *compiledRule) bool { return r.Name == rule }) {
-		return false, fmt.Errorf("%w: %q has no rule %q", ErrUnknownRule, b.ct.Operation, rule)
+		return false, fmt.Errorf("%w: %q has no rule %q", ErrUnknownRule, b.ct.Name, rule)
 	}
 	return slices.ContainsFunc(b.active, func(r *compiledRule) bool { return r.Name == rule }), nil
 }
@@ -378,8 +377,8 @@ func (b *Bound) Evaluate(ctx context.Context, requestContext map[string]any) (De
 // so a login form can render the requirements before the user types. With
 // no instance, Rules is empty.
 type Constraints struct {
-	Operation string         `json:"operation"`
-	Rules     map[string]any `json:"rules"`
+	Name  string         `json:"policy"`
+	Rules map[string]any `json:"rules"`
 }
 
 // Constraints computes the projection.
@@ -387,7 +386,7 @@ func (b *Bound) Constraints() (Constraints, error) {
 	if !b.bound() {
 		return Constraints{}, ErrUnbound
 	}
-	out := Constraints{Operation: b.ct.Operation, Rules: make(map[string]any, len(b.active))}
+	out := Constraints{Name: b.ct.Name, Rules: make(map[string]any, len(b.active))}
 	for _, rule := range b.active {
 		out.Rules[rule.Name] = b.value(rule.Name)
 	}

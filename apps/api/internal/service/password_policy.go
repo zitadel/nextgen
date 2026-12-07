@@ -15,9 +15,12 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// OperationPasswordSet is the policy operation every password set is
-// evaluated against (ADR 066). It is named after the event the set emits.
+// OperationPasswordSet is the operation a password set is, which a recorded
+// decision has (ADR 066). It is named after the event the set emits.
 const OperationPasswordSet = string(domain.EventTypeAuthFactorPasswordSet)
+
+// PolicyPassword is the policy every password set is evaluated against.
+const PolicyPassword = "password"
 
 // PasswordGate decides whether a candidate password may be stored. Every path
 // that stores a password a user or administrator chose calls it before
@@ -51,17 +54,17 @@ type PasswordPolicy struct {
 }
 
 func passwordGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
-	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationPasswordSet, label: "password"}
+	return operationGate{engine: engine, resolver: resolver, decisions: decisions, name: PolicyPassword, operation: OperationPasswordSet, label: "password"}
 }
 
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
 // verifier, which can check every stored hash whatever method wrote it; pool
 // reads the passwords a history check compares against. It fails when the
-// catalog has no template for [OperationPasswordSet], so a renamed event or
+// catalog has no template for [PolicyPassword], so a renamed
 // template stops the server at startup instead of failing every password set.
 // decisions records the gate's decisions as events; nil records none.
 func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier crypto.HashVerifier, pool StatementPool, decisions *PolicyDecisionRecorder) (*PasswordPolicy, error) {
-	if _, err := engine.Template(OperationPasswordSet); err != nil {
+	if _, err := engine.Template(PolicyPassword); err != nil {
 		return nil, fmt.Errorf("password policy: %w", err)
 	}
 	return &PasswordPolicy{

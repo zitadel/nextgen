@@ -1,5 +1,5 @@
 {
-  "operation": "auth.client.admit",
+  "policy": "client_admission",
   "config": {
     "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 }
   },

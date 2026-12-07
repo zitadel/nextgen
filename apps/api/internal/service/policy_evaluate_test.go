@@ -24,7 +24,7 @@ func newEvaluateService(t *testing.T) *service.PolicyService {
 
 func evaluatePassword(config map[string]any, password string, selfService bool, history ...bool) service.EvaluatePolicyInput {
 	return service.EvaluatePolicyInput{
-		Operation:   service.OperationPasswordSet,
+		Name:        service.PolicyPassword,
 		Config:      config,
 		PasswordSet: &service.PasswordSetEvaluation{Password: password, SelfService: selfService, HistoryMatches: history},
 	}
@@ -94,7 +94,7 @@ func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
 	ctx := context.Background()
 	evaluate := func(config map[string]any, clientID string) service.EvaluatePolicyInput {
 		return service.EvaluatePolicyInput{
-			Operation:   service.OperationClientAdmit,
+			Name:        service.PolicyClientAdmission,
 			Config:      config,
 			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: clientID},
 		}
@@ -146,7 +146,7 @@ func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
 		"a value outside the template's bounds": evaluatePassword(map[string]any{"min_length": int64(65)}, "x", true),
 		"an unknown setting":                    evaluatePassword(map[string]any{"min_lenght": int64(12)}, "x", true),
 		"no config":                             evaluatePassword(nil, "x", true),
-		"an unknown operation":                  {Operation: "auth.unknown", Config: map[string]any{}},
+		"an unknown operation":                  {Name: "unknown", Config: map[string]any{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := newEvaluateService(t).Evaluate(ctx, in)
@@ -159,15 +159,15 @@ func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
 // without its case in Evaluate fails here rather than refusing every request.
 func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 	engine := mustPolicyEngine(t)
-	for _, operation := range engine.Operations() {
+	for _, operation := range engine.Names() {
 		t.Run(operation, func(t *testing.T) {
-			in := service.EvaluatePolicyInput{Operation: operation, Config: map[string]any{}}
+			in := service.EvaluatePolicyInput{Name: operation, Config: map[string]any{}}
 			switch operation {
-			case service.OperationPasswordSet:
+			case service.PolicyPassword:
 				in.PasswordSet = &service.PasswordSetEvaluation{Password: "x", SelfService: true}
-			case service.OperationUserCreate:
+			case service.PolicySignUp:
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
-			case service.OperationClientAdmit:
+			case service.PolicyClientAdmission:
 				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)

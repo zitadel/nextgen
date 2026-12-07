@@ -139,7 +139,7 @@ func TestEnsureDeployedSQLiteDeploysTheClientAdmissionPolicy(t *testing.T) {
 		require.Len(t, served, 1)
 		release, err := releases.Get(ctx, domain.PlatformProjectID, served[0].ReleaseID)
 		require.NoError(t, err)
-		pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[service.OperationClientAdmit]
+		pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[service.PolicyClientAdmission]
 		if !ok {
 			return nil
 		}

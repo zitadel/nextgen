@@ -17,11 +17,11 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/policystore"
 )
 
-const testPolicyOperation = "auth.factor.password.set"
+const testPolicyOperation = "password"
 
 func createPolicy(t *testing.T, stmts service.AllStatements, projectID, operation, config string) *domain.Policy {
 	t.Helper()
-	entity := &domain.Policy{ProjectID: projectID, Operation: operation, Config: []byte(config)}
+	entity := &domain.Policy{ProjectID: projectID, Name: operation, Config: []byte(config)}
 	require.NoError(t, stmts.CreatePolicy(t.Context(), entity))
 	return entity
 }
@@ -72,11 +72,11 @@ func TestPolicyStatements_CreateAndGet(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, projectID, scope.ProjectID)
 
-		got, err := d.stmts.GetPolicy(t.Context(), policystore.ByOperation(projectID, testPolicyOperation))
+		got, err := d.stmts.GetPolicy(t.Context(), policystore.ByName(projectID, testPolicyOperation))
 		require.NoError(t, err)
 		assert.Equal(t, entity.ID, got.ID)
 		assert.Equal(t, entity.RevisionID, got.RevisionID)
-		assert.Equal(t, testPolicyOperation, got.Operation)
+		assert.Equal(t, testPolicyOperation, got.Name)
 		// Spanner re-serializes JSON, so compare JSON rather than bytes.
 		assert.JSONEq(t, config, string(got.Config))
 		assert.True(t, got.UpdatedAt.Equal(entity.UpdatedAt), "create must report the timestamp a read serves")
@@ -96,7 +96,7 @@ func TestPolicyStatements_OperationUniquePerProject(t *testing.T) {
 		projectID := ensureProject(t, d.stmts)
 		createPolicy(t, d.stmts, projectID, testPolicyOperation, `{}`)
 
-		err := d.stmts.CreatePolicy(t.Context(), &domain.Policy{ProjectID: projectID, Operation: testPolicyOperation, Config: []byte(`{}`)})
+		err := d.stmts.CreatePolicy(t.Context(), &domain.Policy{ProjectID: projectID, Name: testPolicyOperation, Config: []byte(`{}`)})
 		assert.ErrorIs(t, err, new(database.UniqueError))
 
 		other := createPolicy(t, d.stmts, ensureProject(t, d.stmts), testPolicyOperation, `{}`)
@@ -123,7 +123,7 @@ func TestPolicyStatements_ReviseAppendsRevision(t *testing.T) {
 		assert.True(t, domain.PrefixPolicyRevision.Matches(entity.RevisionID))
 		assert.False(t, entity.UpdatedAt.Before(entity.CreatedAt))
 
-		newest, err := d.stmts.GetPolicy(t.Context(), policystore.ByOperation(projectID, testPolicyOperation))
+		newest, err := d.stmts.GetPolicy(t.Context(), policystore.ByName(projectID, testPolicyOperation))
 		require.NoError(t, err)
 		assert.Equal(t, entity.RevisionID, newest.RevisionID)
 		assert.JSONEq(t, `{"min_length":15}`, string(newest.Config))
@@ -139,7 +139,7 @@ func TestPolicyStatements_NotFound(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 
-		_, err := d.stmts.GetPolicy(t.Context(), policystore.ByOperation(projectID, testPolicyOperation))
+		_, err := d.stmts.GetPolicy(t.Context(), policystore.ByName(projectID, testPolicyOperation))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
 		_, err = d.stmts.GetPolicyRevision(t.Context(), projectID, "polrev_unknown")
@@ -169,12 +169,12 @@ func TestPolicyStatements_FailedCreateLeavesNothing(t *testing.T) {
 
 		// Valid JSON of the wrong shape: the policy insert succeeds and the
 		// revision's config CHECK rejects the array, in every dialect.
-		entity := &domain.Policy{ProjectID: projectID, Operation: testPolicyOperation, Config: []byte(`[]`)}
+		entity := &domain.Policy{ProjectID: projectID, Name: testPolicyOperation, Config: []byte(`[]`)}
 		require.Error(t, d.stmts.CreatePolicy(t.Context(), entity))
 		require.NotEmpty(t, entity.ID)
 		require.NotEmpty(t, entity.RevisionID)
 
-		_, err := d.stmts.GetPolicy(t.Context(), policystore.ByOperation(projectID, testPolicyOperation))
+		_, err := d.stmts.GetPolicy(t.Context(), policystore.ByName(projectID, testPolicyOperation))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		_, err = d.stmts.GetPolicyRevision(t.Context(), projectID, entity.RevisionID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
@@ -246,7 +246,7 @@ func TestPolicyStatements_LateReviseInEarlyTransactionStampsLast(t *testing.T) {
 
 		assert.True(t, late.UpdatedAt.After(early.UpdatedAt),
 			"the late revise stamped %s, not after the revision it followed (%s)", late.UpdatedAt, early.UpdatedAt)
-		newest, err := d.stmts.GetPolicy(t.Context(), policystore.ByOperation(projectID, testPolicyOperation))
+		newest, err := d.stmts.GetPolicy(t.Context(), policystore.ByName(projectID, testPolicyOperation))
 		require.NoError(t, err)
 		assert.Equal(t, late.RevisionID, newest.RevisionID, "the late revise must be the newest revision")
 	})
@@ -262,7 +262,7 @@ func TestPolicyStatements_GetPolicyByID(t *testing.T) {
 		got, err := d.stmts.GetPolicy(t.Context(), policystore.ByID(projectID, entity.ID))
 		require.NoError(t, err)
 		assert.Equal(t, entity.RevisionID, got.RevisionID)
-		assert.Equal(t, testPolicyOperation, got.Operation)
+		assert.Equal(t, testPolicyOperation, got.Name)
 		assert.JSONEq(t, `{"min_length":15}`, string(got.Config))
 		assert.True(t, got.CreatedAt.Equal(entity.CreatedAt), "CreatedAt stays the first publish")
 		assert.True(t, got.UpdatedAt.Equal(entity.UpdatedAt))
