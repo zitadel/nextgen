@@ -47,7 +47,7 @@ The manual setup calls `configureZitadel()` only inside the login component, and
 <!-- src/routes/+layout.svelte -->
 <script lang="ts">
   import { browser } from "$app/environment";
-  import { configureZitadel } from "@zitadel/sdk-sveltekit/components";
+  import { configureZitadel } from "@zitadel/sdk-sveltekit/client";
 
   let { children } = $props();
 
