@@ -1,0 +1,13 @@
+---
+title: Qwik hooks
+description: Every Qwik hook in @zitadel/sdk-qwik, one page per hook.
+---
+
+Qwik hooks read the signed-in session in your own UI, without rendering the stock session card. All of them share one store, so any number of components cause one request.
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`useSession`](/docs/sdks/qwik/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`useUser`](/docs/sdks/qwik/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-qwik`. The package also exports `sessionStore` for code outside components, such as a route guard that awaits `sessionStore().settled()` in the browser.

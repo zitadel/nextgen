@@ -1,0 +1,67 @@
+---
+title: React components
+description: The props, events and attributes of the React login, logout and session components.
+---
+
+The React SDK exports three components: `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession`. They are wrappers around the shared web components, so their props and events match the other SPA SDKs, except where a section below says otherwise.
+
+## Props and events
+
+`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below, spelled the same in every SPA SDK. This SDK adds a few React-only props and session helpers, which the sections [React-only props](#react-only-props) and [Reading the session in your own UI](#reading-the-session-in-your-own-ui) list. An unset prop keeps the component's own default.
+
+| Prop | Type | Default | Components | Description |
+| --- | --- | --- | --- | --- |
+| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
+| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
+| `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |
+| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
+| `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. If the page's `next` query parameter names a path on the same origin, the component goes there instead. The server SDKs' middleware sets `next` when a signed-out visitor requests a protected route. |
+| `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when `next` names a path. Use it on a page that uses `next` for something of its own. |
+| `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
+| `resumeFlowId` | `string` or `null` | unset | Login | The ID of an existing flow to resume instead of starting a new one. Unset, `null` or `""` falls back to the `flow` query parameter. An ID that no longer resolves starts a new flow. |
+| `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome. `page` claims the viewport, paints the surface background and loads the brand font. On Login, `page` also focuses the first field. |
+| `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | The colour mode. Unset on Login follows the project's branding theme, then the variant default: `dark` for `page`, `auto` for `widget`. Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
+| `suppressHeader` | `boolean` | `false` | Login, Session | Hides the component's own heading block visually but keeps it in the accessibility tree. Use it on pages that already carry the heading. |
+| `suppressPasswordToggle` | `boolean` | `false` | Login | Hides the show/hide button on password fields. |
+| `heading` | `string` | `"Signed in as"` | Session | Overrides the heading text. |
+| `logoutLabel` | `string` | `"Sign out"` | Session | Overrides the label of the sign-out action. |
+| `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
+| `lang` | `string` | browser language | Login | A BCP-47 language override. |
+
+Each component event reaches the callback in the last column. The callback receives the event's `detail` payload.
+
+| Event | Fires when | Detail | Components | Callback |
+| --- | --- | --- | --- | --- |
+| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
+| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
+| `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
+| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
+
+`handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
+
+```tsx
+<ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />
+```
+
+## Standard HTML attributes
+
+`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`className`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`) and pass them to the component element. You can position, style and label a component without an extra wrapper element. Nothing else reaches the element, so any other prop is ignored.
+
+```tsx
+<ZitadelLogin project={project} className="login" data-testid="login" aria-label="Sign in" />
+```
+
+## React-only props
+
+Only `ZitadelLogin` takes these, and no other SPA SDK has them.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `ReactNode` | unset | Content for the component's slots, such as `attribution-trailing`. It never changes what the component submits. |
+| `previewState` | `ZitadelLoginElement["previewState"]` | unset | The state to preview, for an admin tool that shows how a step looks. Never use it on a page where real users sign in. |
+| `previewSuccessStep` | `string` | unset | The terminal step that the `success` preview paints. Ignored for every other state. |
+

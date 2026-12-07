@@ -1,0 +1,13 @@
+---
+title: Solid hooks
+description: Every Solid hook in @zitadel/sdk-solid, one page per hook.
+---
+
+Solid hooks read the signed-in session in your own UI, without rendering the stock session card. All of them share one store, so any number of components cause one request.
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`createSession`](/docs/sdks/solid/hooks/create-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`createUser`](/docs/sdks/solid/hooks/create-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-solid`. The package also exports `sessionStore` for code outside components, such as a route guard that awaits `sessionStore().settled()` in the browser.

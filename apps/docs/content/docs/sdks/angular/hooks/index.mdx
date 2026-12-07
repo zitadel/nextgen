@@ -1,0 +1,13 @@
+---
+title: Angular hooks
+description: Every Angular hook in @zitadel/sdk-angular, one page per hook.
+---
+
+Angular hooks read the signed-in session in your own UI, without rendering the stock session card. All of them share one store, so any number of components cause one request.
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`injectSession`](/docs/sdks/angular/hooks/inject-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`injectUser`](/docs/sdks/angular/hooks/inject-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-angular`. The package also exports `sessionStore` for code outside components, such as a route guard that awaits `sessionStore().settled()` in the browser.
