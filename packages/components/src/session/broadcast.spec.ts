@@ -43,10 +43,11 @@ const outside: BroadcastChannel[] = [];
  * @param target - The target the broadcast fires on.
  * @returns The broadcast.
  */
-function listening(target: SessionBroadcastTarget): SessionBroadcast {
+function listening(target: SessionBroadcastTarget, view?: EventTarget): SessionBroadcast {
   const broadcast = new SessionBroadcast({
     channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
     target,
+    view,
   });
   open.push(broadcast);
   return broadcast;
@@ -188,6 +189,53 @@ describe("SessionBroadcast", () => {
       expect(events).toEqual(heard);
     },
   );
+
+  it("hears no message while the page sits in the back-forward cache", async () => {
+    const cachedTarget = page();
+    const cachedHeard = heardOn(cachedTarget);
+    const view = new EventTarget();
+    listening(cachedTarget, view);
+    const liveTarget = page();
+    const liveHeard = heardOn(liveTarget);
+    listening(liveTarget);
+
+    view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    otherTab().postMessage({ change: "signed-out" });
+
+    await vi.waitFor(() => {
+      expect(liveHeard).toEqual([{ change: "signed-out" }]);
+    });
+    expect(cachedHeard).toEqual([]);
+  });
+
+  it("hears messages again once the page comes back from the back-forward cache", async () => {
+    const target = page();
+    const heard = heardOn(target);
+    const view = new EventTarget();
+    listening(target, view);
+
+    view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    view.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    otherTab().postMessage({ change: "signed-in" });
+
+    await vi.waitFor(() => {
+      expect(heard).toEqual([undefined, { change: "signed-in" }]);
+    });
+  });
+
+  it("keeps hearing messages when the page hides without going into the cache", async () => {
+    const target = page();
+    const heard = heardOn(target);
+    const view = new EventTarget();
+    listening(target, view);
+
+    view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
+    otherTab().postMessage({ change: "signed-out" });
+
+    await vi.waitFor(() => {
+      expect(heard).toEqual([{ change: "signed-out" }]);
+    });
+  });
 
   it("shares one broadcast per page", () => {
     expect(SessionBroadcast.shared()).toBe(SessionBroadcast.shared());

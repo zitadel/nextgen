@@ -81,9 +81,10 @@ const SHARED_SLOT = Symbol.for("@zitadel/components/session-broadcast");
  */
 export class SessionBroadcast {
   /**
-   * The channel to post on and listen to, or `null` where the browser has none.
+   * The channel to post on and listen to, or `null` where the browser has none. It is replaced by a
+   * new one when the page comes back from the back-forward cache.
    */
-  private readonly channel: BroadcastChannel | null;
+  private channel: BroadcastChannel | null;
 
   /**
    * Where the changed event fires and, without a channel, visibility is watched.
@@ -104,6 +105,7 @@ export class SessionBroadcast {
     this.channel = options.channel;
     this.target = options.target;
     this.view = options.view;
+    this.view?.addEventListener("pagehide", this.onPageHide);
     this.view?.addEventListener("pageshow", this.onPageShow);
     if (this.channel === null) {
       this.target.addEventListener("visibilitychange", this.onVisibility);
@@ -157,6 +159,7 @@ export class SessionBroadcast {
     this.channel?.removeEventListener("message", this.onMessage);
     this.channel?.close();
     this.target.removeEventListener("visibilitychange", this.onVisibility);
+    this.view?.removeEventListener("pagehide", this.onPageHide);
     this.view?.removeEventListener("pageshow", this.onPageShow);
   }
 
@@ -176,15 +179,40 @@ export class SessionBroadcast {
   };
 
   /**
-   * Fires the changed event, with no detail, when the Back or Forward button restores the page from
-   * the back-forward cache. A cached page receives no channel messages, so it reads the session.
+   * Closes the channel while the page sits in the back-forward cache.
+   *
+   * @remarks
+   * Chrome throws a cached page away when its open channel receives a message. The Back button
+   * then loads the page again instead of restoring it, and a fresh load does not leave a page whose
+   * session is gone. With the channel closed, the message never arrives, the page stays cached, and
+   * {@link SessionBroadcast.onPageShow} reads the session when it comes back.
+   *
+   * @param event - The `pagehide` event; `persisted` is set when the page goes into the cache.
+   */
+  private readonly onPageHide = (event: Event): void => {
+    if (!(event as PageTransitionEvent).persisted || this.channel === null) {
+      return;
+    }
+    this.channel.removeEventListener("message", this.onMessage);
+    this.channel.close();
+  };
+
+  /**
+   * Opens the channel again and fires the changed event, with no detail, when the Back or Forward
+   * button restores the page from the back-forward cache. The page heard nothing while it was
+   * cached, so it reads the session.
    *
    * @param event - The `pageshow` event; `persisted` is set for a restore from the cache.
    */
   private readonly onPageShow = (event: Event): void => {
-    if ((event as PageTransitionEvent).persisted) {
-      this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
+    if (!(event as PageTransitionEvent).persisted) {
+      return;
     }
+    if (this.channel !== null) {
+      this.channel = new BroadcastChannel(this.channel.name);
+      this.channel.addEventListener("message", this.onMessage);
+    }
+    this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
   };
 
   /**
