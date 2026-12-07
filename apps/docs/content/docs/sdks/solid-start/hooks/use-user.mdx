@@ -21,7 +21,7 @@ import { useUser } from "@zitadel/sdk-solid-start/components";
 import { useUser } from "@zitadel/sdk-solid-start/components";
 import { Show } from "solid-js";
 
-export function Greeting() {
+export default function Greeting() {
   const user = useUser();
   return (
     <Show when={user.status === "authenticated"}>
@@ -53,7 +53,7 @@ Load a component that calls the hook with `clientOnly`, because `@zitadel/sdk-so
 ```tsx
 import { clientOnly } from "@solidjs/start";
 
-const Greeting = clientOnly(() => import("./Greeting").then((module) => ({ default: module.Greeting })));
+const Greeting = clientOnly(() => import("./Greeting"));
 ```
 
 ## Result

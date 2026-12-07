@@ -18,17 +18,10 @@ import { useSession } from "@zitadel/sdk-qwik-router/components";
 ## Usage
 
 ```tsx
-import { component$, useVisibleTask$ } from "@qwik.dev/core";
-import { configureZitadel } from "@zitadel/sdk-qwik-router/client";
+import { component$ } from "@qwik.dev/core";
 import { useSession } from "@zitadel/sdk-qwik-router/components";
 
 export const AccountMenu = component$(() => {
-  useVisibleTask$(
-    () => {
-      configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
-    },
-    { strategy: "document-ready" },
-  );
   const session = useSession();
   if (session.status === "loading") return null;
   if (session.status === "error") return <span role="alert">Session unavailable</span>;
