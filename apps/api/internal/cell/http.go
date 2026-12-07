@@ -119,8 +119,26 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.unknown", fmt.Sprintf("there is no cell %q; cells: %s", id, strings.Join(c.cfg.Cells, ", ")))
 		return
 	}
+	ctx := WithRequestedCell(r.Context(), id)
+	// The console signs people in with a session cookie, which createProject
+	// takes no part in (it takes a person's token or nothing). For the POC
+	// the control plane asks itself who the cookie's person is, so a console
+	// session can place a project; an unsafe cookie request must come from
+	// the page's own origin.
+	if r.Header.Get("Authorization") == "" && r.Header.Get("Cookie") != "" {
+		if origin := r.Header.Get("Origin"); origin == "" || !sameHost(origin, r.Host) {
+			writeError(w, http.StatusForbidden, "cell.origin", "a cookie request must come from this origin")
+			return
+		}
+		userID, err := c.sessionPerson(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "cell.session", err.Error())
+			return
+		}
+		ctx = WithCreator(ctx, userID)
+	}
 	q.Del("cell")
-	r = r.WithContext(WithRequestedCell(r.Context(), id))
+	r = r.WithContext(ctx)
 	r.URL.RawQuery = q.Encode()
 	c.next.ServeHTTP(w, r)
 }
@@ -175,6 +193,33 @@ func (c *controlPlane) authorized(r *http.Request, projectID string) bool {
 	rec := httptest.NewRecorder()
 	c.next.ServeHTTP(rec, sub)
 	return rec.Code == http.StatusOK
+}
+
+// sessionPerson is the person the request's session cookie signs in, as the
+// control plane's own GET /users/me answers.
+func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
+	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/users/me", nil)
+	if err != nil {
+		return "", err
+	}
+	sub.Host = r.Host
+	for _, h := range []string{"Cookie", "User-Agent", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto"} {
+		if v := r.Header.Values(h); len(v) > 0 {
+			sub.Header[h] = v
+		}
+	}
+	rec := httptest.NewRecorder()
+	c.next.ServeHTTP(rec, sub)
+	if rec.Code != http.StatusOK {
+		return "", fmt.Errorf("the session does not sign a person in (users/me answered %d)", rec.Code)
+	}
+	var me struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil || me.ID == "" {
+		return "", fmt.Errorf("users/me named no person")
+	}
+	return me.ID, nil
 }
 
 func sameHost(origin, host string) bool {

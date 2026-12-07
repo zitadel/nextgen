@@ -454,6 +454,10 @@ type cellStubCreator interface {
 func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
 	person, ok := projectCreator(ctx)
 	if !ok {
+		person = cell.Creator(ctx)
+		ok = person != ""
+	}
+	if !ok {
 		return nil, domain.ErrRequestInvalid().WithMessage("only a signed-in person can place a project in a cell")
 	}
 	stubs, ok := h.projectService.(cellStubCreator)

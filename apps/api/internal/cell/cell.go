@@ -176,3 +176,17 @@ func RequestedCell(ctx context.Context) string {
 	id, _ := ctx.Value(requestedCellKey{}).(string)
 	return id
 }
+
+type creatorKey struct{}
+
+// WithCreator records the person a console session signs in, for a create
+// the control plane places in a cell.
+func WithCreator(ctx context.Context, userID string) context.Context {
+	return context.WithValue(ctx, creatorKey{}, userID)
+}
+
+// Creator is the person WithCreator recorded, if any.
+func Creator(ctx context.Context) string {
+	id, _ := ctx.Value(creatorKey{}).(string)
+	return id
+}
