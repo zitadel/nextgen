@@ -836,30 +836,47 @@ the server does not start if the template does not list the operation. An
 evaluation therefore always runs a known list of rules, and the engine does
 not fall back to all rules or to none.
 
-A dry run (`POST /policies/evaluate`) says which operation it evaluates, in
-an `operation` key beside `policy`. The server runs the check of that
-operation with the rules listed for it, and `input` and `facts` have the
-shape of that operation. A policy test file has the `operation` key on each
-case, because one file holds the cases of every operation of its policy.
+A dry run (`POST /policies/evaluate`) names the operation to evaluate in an
+`operation` key beside `policy`. The server evaluates only the rules listed
+for that operation, and `input` and `facts` have the shape of that
+operation. This dry run of the `authentication` policy evaluates `mfa` and
+`phishing_resistant`, the two rules that the template lists for
+`token.refresh`.
 
-The `operation` key can be omitted when the template lists one operation, so
-the dry runs and test files of the three existing policies stay valid. For a
-policy with more than one operation, a dry run or a case without `operation`
-is invalid, and so is an operation that the template does not list.
+```json
+{
+  "policy": "authentication",
+  "operation": "token.refresh",
+  "config": { "mfa": true, "phishing_resistant": true }
+}
+```
 
-When a server upgrade gives a policy its second operation, the dry runs and
-test cases of that policy must add the `operation` key. Such an upgrade is a
-breaking change.
+In a policy test file each case has its own `operation` key, because one
+file holds the cases of all operations of its policy.
 
-The rule for a server upgrade in [Data model](#data-model) also covers the
-`operations` lists. A server upgrade never adds a rule of an earlier server
-version to the list of an operation, and never adds an operation that lists
-such a rule. Either change would evaluate a setting of a stored policy in an
-operation that did not evaluate the setting before, so a deployed policy
-would become stricter without a change by its project. A new rule can be
-listed for any operation, because no stored policy has its setting yet. A
-server upgrade may remove a rule from a list, which makes a deployed policy
-less strict.
+The `operation` key is optional while the template lists one operation, so
+the dry runs and test files of the three existing policies stay valid. Once
+the template lists more than one operation, the key is required and must
+name an operation that the template lists.
+
+A server upgrade that gives a policy its second operation is therefore a
+breaking change: the dry runs and test cases of that policy must add the
+`operation` key.
+
+A server upgrade must not make a deployed policy stricter
+([Data model](#data-model)), and the same holds for the `operations` lists.
+An upgrade therefore never adds a rule that an earlier server version
+shipped to the list of an operation, whether the operation is new or not.
+In the `authentication` template, `max_age_seconds` is listed only for
+`auth.attempt.hand_off`. If a later version listed it for `token.refresh`
+too, a project that set `max_age_seconds` for sign-in would have its token
+refreshes refused by the same limit after the upgrade, without a change to
+its policy file.
+
+A rule that is new in the upgrade can be listed for any operation, because
+no stored policy sets its setting yet. A rule can also be removed from a
+list: an upgrade that drops `phishing_resistant` from `session.read` makes
+a deployed policy less strict, and that is allowed.
 
 The compatibility record (`internal/policy/testdata/settings_compat.json`)
 holds the `operations` lists of each policy beside its settings and config
@@ -881,8 +898,9 @@ settings that need different context. The `operations` key removes the
 concern, because each operation evaluates only its own rules and supplies
 only the context for those rules.
 
-This ADR also lists "Duplication across operations" as a risk. The risk no
-longer applies to the operations that list a rule when its setting ships:
-one setting serves all of them. An operation cannot be added to that list
-later, because of the rule for a server upgrade, and needs a setting of its
-own.
+This ADR also lists "Duplication across operations" as a risk. The risk is
+smaller now. The operations that list a rule from the server version that
+ships it share one setting: `mfa` is set once for the hand-off, the token
+refresh and the session read. An operation that needs the same control later
+cannot list the rule, because a server upgrade never adds an earlier rule to
+a list, and gets a setting of its own.
