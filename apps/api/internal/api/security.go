@@ -93,7 +93,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return s.handleCellHop(ctx, operationName, t)
 	}
 	if strings.HasPrefix(t.Token, cell.TicketPrefix) && cell.Load().IsCell() {
-		return s.handleCellTicket(ctx, t.Token)
+		return s.handleCellTicket(ctx, operationName, t.Token)
 	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
@@ -149,12 +149,24 @@ func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.Op
 	if pathProject, ok := PathProject(ctx); ok && pathProject != hop.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
 	}
-	if hop.Person.Limited {
-		if err := admitPersonToken(operationName, t.Scopes, hop.Person.Ceiling); err != nil {
-			return nil, err
-		}
+	if err := admitCellPerson(operationName, t.Scopes, hop.Person); err != nil {
+		return nil, err
 	}
 	return s.asCellPerson(ctx, hop.Person)
+}
+
+// admitCellPerson holds a person's hop or ticket to what the person could
+// call at the control plane: only where a Console session may, and a token's
+// scopes as its ceiling. Every other operation (a project secret's, a
+// sign-in's) is refused, whatever the cell would otherwise make of it.
+func admitCellPerson(operationName api.OperationName, needed []string, person cell.Person) error {
+	if !userBoundSessionOperations[operationName] {
+		return ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if person.Limited {
+		return admitPersonToken(operationName, needed, person.Ceiling)
+	}
+	return nil
 }
 
 // asCellPerson makes ctx the context of person's request on a cell: their
@@ -187,7 +199,7 @@ func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (
 // briefly), so a viewer gets what a viewer gets and resource relations count.
 // The cell's HTTP layer (cell.Wrap) refuses a ticket on anything but a read
 // of the ticket's project.
-func (s SecurityHandler) handleCellTicket(ctx context.Context, bearer string) (context.Context, error) {
+func (s SecurityHandler) handleCellTicket(ctx context.Context, operationName api.OperationName, bearer string) (context.Context, error) {
 	ticket, err := cell.Load().VerifyTicket(bearer, time.Now())
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -195,7 +207,11 @@ func (s SecurityHandler) handleCellTicket(ctx context.Context, bearer string) (c
 	if pathProject, ok := PathProject(ctx); ok && pathProject != ticket.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The ticket names another project than the path.")
 	}
-	return s.asCellPerson(ctx, cell.Person{User: ticket.User, Home: ticket.Home})
+	person := cell.Person{User: ticket.User, Home: ticket.Home}
+	if err := admitCellPerson(operationName, nil, person); err != nil {
+		return nil, err
+	}
+	return s.asCellPerson(ctx, person)
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

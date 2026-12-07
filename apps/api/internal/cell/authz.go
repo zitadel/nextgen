@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -151,17 +153,27 @@ func currentAnswerer() Answerer {
 	return answerer
 }
 
-// SignCheck returns the bearer this cell asks the control plane's Check with.
-func (c Config) SignCheck(now time.Time) (string, error) {
+// checkBearerTTL is how long a Check bearer is good for: it is signed for
+// one question (its body's hash), so a replay can only ask that again.
+const checkBearerTTL = 30 * time.Second
+
+// SignCheck returns the bearer this cell asks the control plane's Check with,
+// for the question body.
+func (c Config) SignCheck(now time.Time, question []byte) (string, error) {
 	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
 		return "", errors.New("cell: no hop key to sign the check request with")
 	}
 	body := c.Self + "." + strconv.FormatInt(now.Unix(), 10)
-	return CheckPrefix + body + "." + sign(c.hopKey(c.Self), "cell-authz:"+body), nil
+	return CheckPrefix + body + "." + sign(c.hopKey(c.Self), "cell-authz:"+body+"."+bodyHash(question)), nil
 }
 
-// VerifyCheck returns the cell a Check bearer was signed by.
-func (c Config) VerifyCheck(bearer string, now time.Time) (string, error) {
+func bodyHash(b []byte) string {
+	h := sha256.Sum256(b)
+	return base64.RawURLEncoding.EncodeToString(h[:])
+}
+
+// VerifyCheck returns the cell a Check bearer for question was signed by.
+func (c Config) VerifyCheck(bearer string, now time.Time, question []byte) (string, error) {
 	rest, ok := strings.CutPrefix(bearer, CheckPrefix)
 	if !ok || len(c.Secret) == 0 {
 		return "", errors.New("cell: not a check bearer")
@@ -178,10 +190,10 @@ func (c Config) VerifyCheck(bearer string, now time.Time) (string, error) {
 	if err != nil {
 		return "", errors.New("cell: malformed check bearer")
 	}
-	if d := now.Sub(time.Unix(unix, 0)); d > feedTTL || d < -feedTTL {
+	if d := now.Sub(time.Unix(unix, 0)); d > checkBearerTTL || d < -checkBearerTTL {
 		return "", errors.New("cell: check bearer expired")
 	}
-	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-authz:"+cellID+"."+ts))) {
+	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), "cell-authz:"+cellID+"."+ts+"."+bodyHash(question)))) {
 		return "", errors.New("cell: check signature does not hold")
 	}
 	for _, known := range c.Cells {
@@ -196,8 +208,13 @@ func (c Config) VerifyCheck(bearer string, now time.Time) (string, error) {
 // holds: the directory must place every project the question names there.
 func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "cell.check_invalid", "the question could not be read")
+		return
+	}
 	bearer, _ := cutBearer(r.Header.Get("Authorization"))
-	cellID, err := c.cfg.VerifyCheck(bearer, time.Now())
+	cellID, err := c.cfg.VerifyCheck(bearer, time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.check_unauthorized", "the authz check is for cells only")
 		return
@@ -208,7 +225,7 @@ func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q CheckQuestion
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&q); err != nil {
+	if err := json.Unmarshal(raw, &q); err != nil {
 		writeError(w, http.StatusBadRequest, "cell.check_invalid", "the question could not be read")
 		return
 	}
@@ -220,8 +237,8 @@ func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 	case "check":
 		projects = []string{q.Context.ProjectID}
 	case "batch_check":
-		if len(projects) == 0 || len(projects) > 100 {
-			writeError(w, http.StatusBadRequest, "cell.check_invalid", "a batch names 1 to 100 projects")
+		if len(projects) == 0 || len(projects) > 100 || q.Context.ProjectID != "" || !q.Context.ProjectWide {
+			writeError(w, http.StatusBadRequest, "cell.check_invalid", "a batch names 1 to 100 projects and no other")
 			return
 		}
 	case "platform_operator":
@@ -436,7 +453,10 @@ func (rm *Remote) ask(ctx context.Context, q CheckQuestion, keep func(CheckAnswe
 	if len(rm.cache) >= authzCacheMax {
 		rm.cache = map[string]cachedCheck{}
 	}
-	rm.cache[key] = cachedCheck{answer: a, until: now.Add(ttl)}
+	// A slower, older answer never replaces a newer one.
+	if e, ok := rm.cache[key]; !ok || e.answer.Revision <= a.Revision {
+		rm.cache[key] = cachedCheck{answer: a, until: now.Add(ttl)}
+	}
 	rm.mu.Unlock()
 	return a, nil
 }
@@ -447,7 +467,7 @@ func (rm *Remote) call(ctx context.Context, body []byte) (CheckAnswer, error) {
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
 		Start(ctx, "cell.authz_check", trace.WithSpanKind(trace.SpanKindClient))
 	defer span.End()
-	bearer, err := rm.cfg.SignCheck(time.Now())
+	bearer, err := rm.cfg.SignCheck(time.Now(), body)
 	if err != nil {
 		return CheckAnswer{}, err
 	}

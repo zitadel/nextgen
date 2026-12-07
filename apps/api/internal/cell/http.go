@@ -92,6 +92,20 @@ func Wrap(next http.Handler) http.Handler {
 			// A secret another cell issued reached this one (an edge without
 			// the prefix rules, or a stale route): send it on once, as it
 			// came. The other cell authenticates it; this one cannot.
+			// A hop serves the one project the control plane forwarded it for.
+			if strings.HasPrefix(bearerOf(r), HopPrefix) {
+				if h, err := cfg.VerifyHop(bearerOf(r)); err == nil {
+					if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != h.Project {
+						writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
+						return
+					}
+					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
+					if rev := requestRevision(r, time.Now()); rev > 0 {
+						r = r.WithContext(WithMinRevision(r.Context(), rev))
+						span.SetAttributes(attribute.Int64("zitadel.authz.min_revision", rev))
+					}
+				}
+			}
 			other, hasSecret := secretCell(r)
 			if hasSecret && other == cfg.Self && strings.HasPrefix(bearerOf(r), TicketPrefix) {
 				// A ticket reads one project: no write, no other project.
@@ -258,7 +272,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// (the CSRF token stays in the control plane, which never reads it
 	// here). What the person may do is the cell's to ask the Check.
 	if !safeOrigin(r) {
-		c.next.ServeHTTP(w, r)
+		writeError(w, http.StatusForbidden, "cell.origin", "a cookie request must come from this origin")
 		return
 	}
 	c.forward(w, r, cellID, projectID)
@@ -435,7 +449,7 @@ func currentPersonOf() PersonOf {
 // names the person in place of the caller's credential, and copies the
 // answer back. The hop grants nothing: the cell asks the control plane's
 // Check what the person may do, as for a ticket. A caller who is no person
-// is answered by the control plane itself.
+// is refused: the control plane's stub of the project is not the project.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
 	find := currentPersonOf()
 	if find == nil {
@@ -449,7 +463,14 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		return
 	}
 	if !ok {
-		c.next.ServeHTTP(w, r)
+		// No credential at all: the control plane's own 401. Anything else
+		// (a secret, a team key, a credential it refused) is not served from
+		// its stub of a cell project.
+		if r.Header.Get("Authorization") == "" && len(r.Cookies()) == 0 {
+			c.next.ServeHTTP(w, r)
+			return
+		}
+		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's request is forwarded to the project's cell")
 		return
 	}
 	hop, err := c.cfg.SignHop(projectID, cellID, person)
@@ -486,7 +507,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
-	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"}
+	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe", AuthzRevisionHeader}
 	if asCame {
 		// The forwarded headers and the login path decide the issuer and
 		// the redirects an OAuth answer names (the SDK proxy's origin and

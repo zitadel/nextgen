@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"strings"
@@ -20,7 +21,13 @@ import (
 // a failure to decide is an error, never a "no".
 func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) {
 	ctx := r.Context()
-	if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+	if authz := r.Header.Get("Authorization"); authz != "" {
+		// A request with any Authorization is judged by it alone, never by a
+		// cookie beside it: the control plane let it skip the origin test.
+		bearer, ok := strings.CutPrefix(authz, "Bearer ")
+		if !ok {
+			return cell.Person{}, false, nil
+		}
 		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: strings.TrimSpace(bearer)})
 		if err != nil {
 			if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) || errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
@@ -40,6 +47,13 @@ func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) 
 	c, err := r.Cookie(sessionCookieName)
 	if err != nil || c.Value == "" {
 		return cell.Person{}, false, nil
+	}
+	// A state-changing request with the cookie carries the CSRF token, as
+	// the API asks of it (ADR 053 §5); the control plane checked the origin.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get(CSRFHeader)), []byte(CSRFToken(c.Value))) != 1 {
+			return cell.Person{}, false, nil
+		}
 	}
 	token, err := s.tokenService.IntrospectToken(ctx, c.Value)
 	if err != nil {

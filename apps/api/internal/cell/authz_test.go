@@ -151,22 +151,26 @@ func TestControlPlaneAnswersACellOnlyAboutItsProjects(t *testing.T) {
 	}
 }
 
-func TestCheckBearerIsTheCellsOwn(t *testing.T) {
+func TestCheckBearerIsTheCellsOwnForOneQuestion(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
+	q := []byte(`{"kind":"check"}`)
 	eu := Config{Self: "eu1", Secret: []byte("hop-secret")}
-	bearer, err := eu.SignCheck(now)
+	bearer, err := eu.SignCheck(now, q)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cp := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1", "us1"}}
-	if got, err := cp.VerifyCheck(bearer, now); err != nil || got != "eu1" {
+	if got, err := cp.VerifyCheck(bearer, now, q); err != nil || got != "eu1" {
 		t.Fatalf("verify = %q %v", got, err)
 	}
-	if _, err := cp.VerifyCheck(bearer, now.Add(feedTTL+time.Second)); err == nil {
+	if _, err := cp.VerifyCheck(bearer, now, []byte(`{"kind":"platform_operator"}`)); err == nil {
+		t.Fatal("a check bearer verified for another question")
+	}
+	if _, err := cp.VerifyCheck(bearer, now.Add(checkBearerTTL+time.Second), q); err == nil {
 		t.Fatal("an old check bearer verified")
 	}
 	feed, _ := eu.SignFeed(now)
-	if _, err := cp.VerifyCheck(CheckPrefix+feed[len(FeedPrefix):], now); err == nil {
+	if _, err := cp.VerifyCheck(CheckPrefix+feed[len(FeedPrefix):], now, q); err == nil {
 		t.Fatal("a feed signature verified as a check")
 	}
 }

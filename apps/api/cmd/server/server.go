@@ -655,7 +655,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// A control plane answers its cells' Checks from its own grants (cell POC).
 	if cell.Load().IsControlPlane() {
-		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool))
+		cell.SetAnswerer(api.CellAuthzAnswerer(serviceDBPool, cfg.Platform.ResolvedProjectID()))
 		// The hop names the person the control plane authenticated.
 		cell.SetPersonOf(securityHandler.CellPerson)
 	}

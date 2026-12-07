@@ -14,7 +14,10 @@ import (
 // the same storage questions the resolver asks of its own database, answered
 // from the control plane's grants. A cell asks only about people: what a
 // project secret or a team key may do is the cell's own to decide.
-func CellAuthzAnswerer(db *service.DB) cell.Answerer {
+//
+// The platform project is the control plane's own, never the cell's word:
+// the operator path is asked only for a person homed there.
+func CellAuthzAnswerer(db *service.DB, platformProjectID string) cell.Answerer {
 	return func(ctx context.Context, q cell.CheckQuestion) (cell.CheckAnswer, error) {
 		answer := cell.CheckAnswer{Revision: time.Now().UnixMilli()}
 		p, err := q.Params()
@@ -23,6 +26,10 @@ func CellAuthzAnswerer(db *service.DB) cell.Answerer {
 		}
 		if p.PrincipalType != domain.AuthzPrincipalTypeUser {
 			return answer, errors.New("cell authz: a cell asks only about people")
+		}
+		p.PlatformProjectID = ""
+		if platformProjectID != "" && p.PrincipalHomeProjectID == platformProjectID {
+			p.PlatformProjectID = platformProjectID
 		}
 		stmts := db.Statements()
 		p.CatalogID, err = stmts.ActiveSystemCatalogID(ctx)
