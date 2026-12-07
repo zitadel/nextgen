@@ -103,6 +103,7 @@ describe("<zitadel-logout>", () => {
 
   afterEach(() => {
     host.innerHTML = "";
+    window.history.replaceState(null, "", "/");
     if (originalLocation) {
       Object.defineProperty(window, "location", originalLocation);
     }
@@ -222,18 +223,18 @@ describe("<zitadel-logout>", () => {
     window.history.replaceState(null, "", "/app/settings?tab=profile");
     const element = mount('<zitadel-logout post-sign-out-url="/login"></zitadel-logout>');
     await flush(element);
+    const assigned: string[] = [];
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { ...window.location },
+      value: { ...window.location, assign: (url: string) => assigned.push(url) },
       writable: true,
     });
     clearSession();
     document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
 
     await vi.waitFor(() =>
-      expect(window.location.href).toBe("/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile"),
+      expect(assigned).toEqual(["/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile"]),
     );
-    window.history.replaceState(null, "", "/");
   });
 
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {

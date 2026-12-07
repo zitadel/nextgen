@@ -48,27 +48,34 @@ export function returnPathFromLocation(): string | undefined {
  * Where a tab goes once another tab ended its session: `target` with the page the visitor was on
  * as its `next` parameter, so signing in again returns to that page.
  *
- * A target on another origin is returned as it is, without the page's path, so the path never
- * leaves the site. `undefined` means stay: the page already is the target, and going there again
- * would only reload it.
+ * `target` resolves against `base`, the document's base URL, as the browser resolves a link, so
+ * a relative URL under a `<base href>` lands where a click on Sign out lands. A target on another
+ * origin goes as it is, without the page's path, so the path never leaves the site. A target that
+ * names this page, by its path and hash, gives `undefined`, so the page does not reload itself.
+ * The hash counts because a hash router keeps its route there: `#/login` is another page than
+ * `#/dashboard`. A target that is not a URL resolves to nothing and gives `undefined`.
  *
  * @param target - The app's `postSignOutUrl`.
  * @param current - The page's own URL.
- * @returns The URL to navigate to, or `undefined` when the page already is the target.
+ * @param base - The document's base URL.
+ * @returns The URL to navigate to, or `undefined` to stay.
  */
-export function signedOutDestination(target: string, current: string): string | undefined {
+export function signedOutDestination(
+  target: string,
+  current: string,
+  base: string,
+): string | undefined {
   let destination: URL;
-  let page: URL;
   try {
-    destination = new URL(target, current);
-    page = new URL(current);
+    destination = new URL(target, base);
   } catch {
-    return target;
+    return undefined;
   }
+  const page = new URL(current);
   if (destination.origin !== page.origin) {
-    return target;
+    return destination.href;
   }
-  if (destination.pathname === page.pathname) {
+  if (destination.pathname === page.pathname && destination.hash === page.hash) {
     return undefined;
   }
   destination.searchParams.set(RETURN_PATH_PARAM, `${page.pathname}${page.search}${page.hash}`);

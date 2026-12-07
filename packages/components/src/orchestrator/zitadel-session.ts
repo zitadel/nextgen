@@ -3,7 +3,6 @@ import { customElement } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
-import { signedOutDestination } from "./return-path.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelSurface } from "./surface.js";
 import { baseHostStyles, t } from "../styles/index.js";
@@ -121,7 +120,7 @@ export class ZitadelSession extends ZitadelSurface {
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
     undefined,
-    () => this.leaveForSignIn(),
+    () => this.postSignOutUrl,
   );
 
   override willUpdate(): void {
@@ -135,20 +134,6 @@ export class ZitadelSession extends ZitadelSurface {
     if (!(await this.session.signOut())) return;
     if (this.postSignOutUrl && typeof window !== "undefined") {
       this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
-    }
-  }
-
-  /**
-   * Leaves for `postSignOutUrl` once another tab ended the session, carrying the current page as
-   * `next` so signing in again returns here. Without a `postSignOutUrl` the card only updates.
-   */
-  private leaveForSignIn(): void {
-    if (!this.postSignOutUrl || typeof window === "undefined") {
-      return;
-    }
-    const destination = signedOutDestination(this.postSignOutUrl, window.location.href);
-    if (destination !== undefined) {
-      this.navigateTo(destination, (url) => window.location.assign(url));
     }
   }
 

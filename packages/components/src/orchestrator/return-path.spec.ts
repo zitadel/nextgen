@@ -67,28 +67,54 @@ describe("returnPathFromLocation", () => {
 });
 
 describe("signedOutDestination", () => {
+  const SITE = "https://app.example.com";
+
   it.each([
-    ["/login", "https://app.example.com/app/settings", "/login?next=%2Fapp%2Fsettings"],
     [
+      "an absolute path",
       "/login",
-      "https://app.example.com/app/reports?tab=open#top",
-      "/login?next=%2Fapp%2Freports%3Ftab%3Dopen%23top",
+      "/app/settings?tab=a",
+      "/",
+      "/login?next=%2Fapp%2Fsettings%3Ftab%3Da",
     ],
-    ["/login?lang=de", "https://app.example.com/app", "/login?lang=de&next=%2Fapp"],
-    ["/login?next=%2Fold", "https://app.example.com/app", "/login?next=%2Fapp"],
-  ])("sends %j from %j to %j", (target, page, expected) => {
-    expect(signedOutDestination(target, page)).toBe(expected);
+    [
+      "a path on a page with a hash",
+      "/login",
+      "/app/reports#top",
+      "/",
+      "/login?next=%2Fapp%2Freports%23top",
+    ],
+    ["a path with its own query", "/login?lang=de", "/app", "/", "/login?lang=de&next=%2Fapp"],
+    ["a path that already has a next", "/login?next=%2Fold", "/app", "/", "/login?next=%2Fapp"],
+    ["a hash route", "#/login", "/#/dashboard", "/", "/?next=%2F%23%2Fdashboard#/login"],
+    ["a path to a hash route", "/#/login", "/#/settings", "/", "/?next=%2F%23%2Fsettings#/login"],
+    [
+      "a relative path under a base href",
+      "login",
+      "/app/admin/users",
+      "/app/",
+      "/app/login?next=%2Fapp%2Fadmin%2Fusers",
+    ],
+    ["an absolute URL on this site", `${SITE}/login`, "/app", "/", "/login?next=%2Fapp"],
+  ])("sends %s to the target with this page as next", (_, target, page, base, expected) => {
+    expect(signedOutDestination(target, `${SITE}${page}`, `${SITE}${base}`)).toBe(expected);
   });
 
-  it("keeps the page's path out of a target on another origin", () => {
-    expect(
-      signedOutDestination("https://id.example.com/login", "https://app.example.com/app"),
-    ).toBe("https://id.example.com/login");
-  });
-
-  it("stays when the page already is the target", () => {
-    expect(signedOutDestination("/login", "https://app.example.com/login?next=%2Fapp")).toBe(
-      undefined,
+  it("sends a target on another origin as it is, without this page", () => {
+    expect(signedOutDestination("https://id.example.com/login", `${SITE}/app`, `${SITE}/`)).toBe(
+      "https://id.example.com/login",
     );
+  });
+
+  it.each([
+    ["the page is the target", "/login", "/login?next=%2Fapp"],
+    ["the hash route is the target", "#/login", "/#/login"],
+    ["the target differs only by its query", "/login?lang=de", "/login"],
+  ])("stays when %s", (_, target, page) => {
+    expect(signedOutDestination(target, `${SITE}${page}`, `${SITE}/`)).toBeUndefined();
+  });
+
+  it("stays when the target is not a URL", () => {
+    expect(signedOutDestination("http://[", `${SITE}/app`, `${SITE}/`)).toBeUndefined();
   });
 });

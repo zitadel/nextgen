@@ -277,6 +277,24 @@ describe("<zitadel-session>", () => {
       expect(loc.current).toBe("");
     });
 
+    it("stays on the page once the card was removed", async () => {
+      history.replaceState(null, "", "/app/settings");
+      const element = mount('<zitadel-session post-sign-out-url="/login"></zitadel-session>');
+      await flush(element);
+      const loc = stubLocation();
+      sessionStatus = 401;
+      let release = () => {};
+      sessionHeld = new Promise((resolve) => {
+        release = resolve;
+      });
+      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+      element.remove();
+      release();
+      await flush(element);
+
+      expect(loc.current).toBe("");
+    });
+
     it("stays on the page when the session is still there", async () => {
       history.replaceState(null, "", "/app/settings");
       const element = mount('<zitadel-session post-sign-out-url="/login"></zitadel-session>');
