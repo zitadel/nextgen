@@ -6,6 +6,7 @@ import { isObject } from "@/lib/json";
 import { readState, updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldManifest, ScaffoldPosture } from "@/lib/sync/types";
 
+import { ManagedFile } from "./managed-file";
 import type { EjectActions } from "./patchers/types";
 
 /**
@@ -83,8 +84,9 @@ export class ScaffoldManifestFile {
    * Record which managed app files `zitadel setup` actually wrote (or found
    * already matching), keyed by project-root-relative posix path with the
    * content hash and ownership class. Only marked files that the scaffold run
-   * touched are recorded — a conditional file whose op never ran (e.g. the
-   * framework home page on a pre-existing app) is simply absent, which is what
+   * touched and that still carry the managed-file marker are recorded — a
+   * conditional file whose op never ran (e.g. the framework home page on a
+   * pre-existing app) or kept the user's own content is simply absent, which is what
    * lets `doctor` later distinguish "CLI wrote this and it vanished" from "the
    * CLI never owned this".
    */
@@ -123,7 +125,7 @@ export class ScaffoldManifestFile {
     );
     const files: ScaffoldManifest["files"] = Object.fromEntries(
       read.flatMap(({ path, key, contents }) => {
-        return contents === undefined
+        return contents === undefined || !contents.includes(ManagedFile.MARKER)
           ? []
           : [
               [
