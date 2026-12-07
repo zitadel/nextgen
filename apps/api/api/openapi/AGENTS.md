@@ -166,6 +166,12 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## Operations kept out of the MCP tool list — `x-zitadel-no-tool`
+
+- `x-zitadel-no-tool: true` keeps an operation off the MCP endpoint's tool list:
+  a surface people drive from the console that is not offered to agents yet,
+  such as the logins proof of concept. Everything else about it stays as declared.
+
 ## Operations only a project secret calls — `x-zitadel-secret-only`
 
 - An operator's operation that names a scope under `oauth2` and still refuses a

@@ -5191,7 +5191,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = RollbackLoginOperation
-										r.summary = "Roll a login back"
+										r.summary = "Roll back a login"
 										r.operationID = "rollbackLogin"
 										r.operationGroup = ""
 										r.pathPattern = "/logins/{login_slug}/rollback"

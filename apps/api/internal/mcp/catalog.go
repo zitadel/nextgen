@@ -65,6 +65,9 @@ type operation struct {
 	returnsSecret  bool
 	takesSecret    bool
 	appPlane       bool
+	// noTool keeps an operation out of the tool list (x-zitadel-no-tool):
+	// a surface people drive from the console, not yet offered to agents.
+	noTool bool
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
 	// no project secret can.
@@ -167,6 +170,7 @@ type documentOperation struct {
 	TakesSecret   bool                        `json:"x-zitadel-takes-secret"`
 	Self          bool                        `json:"x-zitadel-self"`
 	Plane         string                      `json:"x-zitadel-plane"`
+	NoTool        bool                        `json:"x-zitadel-no-tool"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
 	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
@@ -255,6 +259,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		returnsSecret:  declared.ReturnsSecret,
 		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
+		noTool:         declared.NoTool,
 		self:           declared.Self,
 		tags:           declared.Tags,
 	}
@@ -438,7 +443,7 @@ func objectSchema(schema map[string]any) bool {
 // decides who is shown it: a person's own reads are a person's token's, never
 // a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.bearer && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane && !op.noTool
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.

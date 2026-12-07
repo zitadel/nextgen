@@ -1,5 +1,6 @@
 get:
   operationId: listLoginRevisions
+  x-zitadel-no-tool: true
   summary: List the revisions of a login
   description: |
     Lists the login's revisions, newest first, at most 100: what changed,

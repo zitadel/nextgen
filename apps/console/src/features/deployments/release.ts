@@ -46,6 +46,7 @@ const POINTER_KIND_LABELS: Record<ReleasePointerKind, { label: string; noun: str
   application: { label: "Applications", noun: "application" },
   policy: { label: "Policies", noun: "policy" },
   oauth: { label: "OAuth settings", noun: "settings" },
+  login: { label: "Logins", noun: "login" },
 };
 
 /** The pointer kinds in the order the detail lists them. */

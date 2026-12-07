@@ -24760,7 +24760,7 @@ func (s *Server) handleRollbackLoginRequest(args [1]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RollbackLoginOperation,
-			OperationSummary: "Roll a login back",
+			OperationSummary: "Roll back a login",
 			OperationID:      "rollbackLogin",
 			Body:             request,
 			RawBody:          rawBody,

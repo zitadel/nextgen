@@ -1,6 +1,7 @@
 post:
   operationId: rollbackLogin
-  summary: Roll a login back
+  x-zitadel-no-tool: true
+  summary: Roll back a login
   description: |
     Publishes the content of an earlier revision as the login's newest
     revision and makes it live. The history keeps every revision in between.

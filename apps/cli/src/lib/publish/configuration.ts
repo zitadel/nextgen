@@ -111,7 +111,8 @@ export class PublishedConfiguration {
       case "idp":
       case "policy":
       case "oauth":
-      case "application": {
+      case "application":
+      case "login": {
         return undefined;
       }
     }

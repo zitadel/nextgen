@@ -1,5 +1,6 @@
 get:
   operationId: listLogins
+  x-zitadel-no-tool: true
   summary: List logins
   description: |
     Lists every login of the project at its newest revision, by slug.
@@ -27,6 +28,7 @@ get:
       $ref: listLogins-error-response.yaml
 post:
   operationId: publishLogin
+  x-zitadel-no-tool: true
   summary: Publish a login
   description: |
     Publishes the whole content of a login as its newest revision and makes

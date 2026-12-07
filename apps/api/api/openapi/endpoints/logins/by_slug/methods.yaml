@@ -1,5 +1,6 @@
 get:
   operationId: getLogin
+  x-zitadel-no-tool: true
   summary: Get a login
   description: Returns a login at its newest revision, and whether that revision is live.
   tags:

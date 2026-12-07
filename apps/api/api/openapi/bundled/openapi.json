@@ -9111,6 +9111,7 @@
     "/logins": {
       "get": {
         "operationId": "listLogins",
+        "x-zitadel-no-tool": true,
         "summary": "List logins",
         "description": "Lists every login of the project at its newest revision, by slug.\n\nA login is the sign-in experience some URLs of a project serve: the flow\ndefinitions it runs, its branding, the connections it offers and the\npolicies it tightens. Every publish is a revision and goes live at once;\nthere is no release or deployment to manage.\n",
         "tags": [
@@ -9149,6 +9150,7 @@
       },
       "post": {
         "operationId": "publishLogin",
+        "x-zitadel-no-tool": true,
         "summary": "Publish a login",
         "description": "Publishes the whole content of a login as its newest revision and makes\nit live on its targets in the same call, creating the login on its first\npublish. A sign-in already running stays on the revision it started on.\n\nNothing is stored when a check fails: a target another login serves\n(`lgn.target_taken`), a connection the project does not have\n(`lgn.connection_not_found`), or a policy weaker than the project's floor\n(`lgn.loosens_floor`).\n\nTo try a change safely, publish a second login on a preview URL, then\npublish the same content on the primary login once it works.\n",
         "tags": [
@@ -9225,6 +9227,7 @@
     "/logins/{login_slug}": {
       "get": {
         "operationId": "getLogin",
+        "x-zitadel-no-tool": true,
         "summary": "Get a login",
         "description": "Returns a login at its newest revision, and whether that revision is live.",
         "tags": [
@@ -9268,6 +9271,7 @@
     "/logins/{login_slug}/revisions": {
       "get": {
         "operationId": "listLoginRevisions",
+        "x-zitadel-no-tool": true,
         "summary": "List the revisions of a login",
         "description": "Lists the login's revisions, newest first, at most 100: what changed,\nwho saved it (a person, a service such as `zitadel apply` from git, or an\nagent through MCP) and when.\n",
         "tags": [
@@ -9311,7 +9315,8 @@
     "/logins/{login_slug}/rollback": {
       "post": {
         "operationId": "rollbackLogin",
-        "summary": "Roll a login back",
+        "x-zitadel-no-tool": true,
+        "summary": "Roll back a login",
         "description": "Publishes the content of an earlier revision as the login's newest\nrevision and makes it live. The history keeps every revision in between.\nThe earlier revision's flow definitions and branding come back as it\npinned them; its connections and the project's floor apply at their\nnewest, as for any publish.\n",
         "tags": [
           "Logins"
