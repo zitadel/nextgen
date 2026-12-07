@@ -849,7 +849,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
 			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
 		} {
 			if err := setDefault(key, value); err != nil {
@@ -890,6 +890,23 @@ func prepareServer(extra []string) ([]string, error) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
 				return nil, err
 			}
+			// Vercel pauses an instance once no request is in flight, and
+			// an export it pauses in is lost. No response waits for
+			// telemetry: the request after the one that left the server
+			// idle starts the export, which then runs while that request
+			// holds the instance, bounded by a minute so an export paused
+			// for less still finishes. The OTLP exporters (10 s) and the
+			// span batcher (30 s) bound each export on their own, so they
+			// get the same minute, or a shorter pause still drops it.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
+				return nil, err
+			}
+			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+				// Milliseconds, as OpenTelemetry reads them.
+				if err := setDefault(key, "60000"); err != nil {
+					return nil, err
+				}
+			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
@@ -897,6 +914,18 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+		}
+	}
+	// An error line carries the stack where its error was raised, so the
+	// backend groups errors by code location and links each frame to the
+	// commit on GitHub (Datadog's Error Tracking and source code
+	// integration). On Vercel the log drain carries the lines whatever the
+	// server exports, so this holds without an exporter too. Only Error lines
+	// print it, a 5xx or a panic; the capture is one debug.Stack() per
+	// constructed error (ADR 030).
+	if deployed(r.env) {
+		if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
+			return nil, err
 		}
 	}
 	return append(args, extra...), nil

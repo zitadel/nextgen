@@ -10,14 +10,14 @@ import type { ZitadelSessionResult } from "./types.js";
  *
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates. Outside a component it starts at the
- * store's current answer, so a one-shot `get(zitadelSession())` returns it.
+ * store's current answer, so a one-shot `get(useSession())` returns it.
  *
  * @example
  * ```html
  * <script lang="ts">
- *   import { zitadelSession } from "@zitadel/sdk-svelte";
+ *   import { useSession } from "@zitadel/sdk-svelte";
  *
- *   const session = zitadelSession();
+ *   const session = useSession();
  * </script>
  *
  * {#if $session.status === "error"}
@@ -31,7 +31,7 @@ import type { ZitadelSessionResult } from "./types.js";
  *
  * @returns A readable of the session, with `refresh`.
  */
-export function zitadelSession(): Readable<ZitadelSessionResult> &
+export function useSession(): Readable<ZitadelSessionResult> &
   Pick<ZitadelSessionResult, "refresh"> {
-  return bindResource("zitadelSession", resourceStore("session"));
+  return bindResource("useSession", resourceStore("session"));
 }
