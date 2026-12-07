@@ -198,7 +198,8 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
-	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
+	// POST /projects is today's create; /platform/projects is its scoped name.
+	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/" || rest == "/platform/projects" || rest == "/platform/projects/") {
 		c.create(w, r)
 		return
 	}
