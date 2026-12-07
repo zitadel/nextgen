@@ -43,6 +43,7 @@
     "@zitadel/sdk-nuxt": "workspace:*",
     "@zitadel/testing": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
+    "oauth4webapi": "catalog:",
     "p-map": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
