@@ -83,6 +83,8 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 		"primary moving, copy 93 s": {st: platformState{replicaOK: true, staleMs: 93_000}},
 		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 121_000}, failClosed: true},
 		"both down":                 {st: platformState{staleMs: -1}, failClosed: true},
+		"lag unknown, primary blip": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
+		"lag unknown, primary gone": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -216,7 +218,8 @@ func TestControlPlaneServesWhatItWouldNotForward(t *testing.T) {
 }
 
 // TestPlatformRouteCookieIsSetOnce: set when the request lacks it, left
-// alone when it carries it.
+// alone when it carries it; the control plane sets it only for someone
+// signed in, so a public answer carries no cookie a cache would keep.
 func TestPlatformRouteCookieIsSetOnce(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/teams", nil)
 	w := httptest.NewRecorder()
@@ -227,6 +230,16 @@ func TestPlatformRouteCookieIsSetOnce(t *testing.T) {
 	w = httptest.NewRecorder()
 	setPlatformRouteCookie(w, r)
 	assert.Empty(t, w.Header().Get("Set-Cookie"), "already set")
+
+	cp := &controlPlane{next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}
+	w = httptest.NewRecorder()
+	cp.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/oauth/proj_x/jwks", nil))
+	assert.Empty(t, w.Header().Get("Set-Cookie"), "nobody signed in")
+	r = httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil)
+	r.AddCookie(&http.Cookie{Name: "zitadel_session", Value: "s"})
+	w = httptest.NewRecorder()
+	cp.ServeHTTP(w, r)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), PlatformRouteCookie+"=local")
 }
 
 // TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres
@@ -275,12 +288,18 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	assert.Zero(t, st.staleMs)
 	assert.False(t, p.Source(ctx).Primary)
 
-	_, found := p.Placement(ctx, "proj_unknown")
+	_, found, err := p.Placement(ctx, "proj_unknown")
+	require.NoError(t, err)
 	assert.False(t, found)
 	assert.False(t, p.confirm.allow("placement:proj_unknown", time.Now()), "the primary's no is remembered briefly")
 
 	require.NoError(t, dir.Put(ctx, "proj_new", "us1"))
-	pl, found := p.Placement(ctx, "proj_new")
+	// A project no cell held is remembered briefly; a fresh reader finds it.
+	p.plMu.Lock()
+	delete(p.pl, "proj_new")
+	p.plMu.Unlock()
+	pl, found, err := p.Placement(ctx, "proj_new")
+	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
 	assert.Equal(t, "US", pl.Jurisdiction)
@@ -290,13 +309,19 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	var source string
 	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
 	assert.Equal(t, "app", source)
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '8 seconds'`)
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '3 seconds'`)
 	require.NoError(t, err)
 	require.NoError(t, dir.beat(ctx))
 	st = p.probeReplica(ctx)
 	assert.True(t, st.dbBeat)
-	assert.InDelta(t, 8000, st.staleMs, 1500, "the app writer leaves a database beat alone")
-	assert.True(t, p.Source(ctx).Primary)
+	assert.InDelta(t, 3000, st.staleMs, 1500, "the app writer leaves a running database beat alone")
+	// A database beat that stopped is kept fresh by the control plane.
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '8 seconds'`)
+	require.NoError(t, err)
+	require.NoError(t, dir.beat(ctx))
+	st = p.probeReplica(ctx)
+	assert.True(t, st.dbBeat)
+	assert.Less(t, st.staleMs, int64(1500), "the app writer takes over a stopped database beat")
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
 	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")

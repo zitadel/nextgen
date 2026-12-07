@@ -15,15 +15,24 @@ import (
 // fakePlatformData is a cell's platform reader with a fixed source, an
 // unlimited rate and a negative cache of its own.
 type fakePlatformData struct {
-	src   cell.PlatformSource
-	neg   map[string]bool
-	epoch time.Time
+	src        cell.PlatformSource
+	neg        map[string]bool
+	epoch      time.Time
+	overBudget bool
 }
 
 func (f *fakePlatformData) Source(context.Context) cell.PlatformSource { return f.src }
-func (f *fakePlatformData) ConfirmAllowed(key string) bool             { return !f.neg[key] }
-func (f *fakePlatformData) ConfirmedNegative(key string)               { f.neg[key] = true }
-func (f *fakePlatformData) EpochAt(context.Context) time.Time          { return f.epoch }
+func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, key string) cell.ConfirmVerdict {
+	switch {
+	case f.neg[key]:
+		return cell.ConfirmKnownNegative
+	case f.overBudget:
+		return cell.ConfirmOverBudget
+	}
+	return cell.ConfirmAsk
+}
+func (f *fakePlatformData) ConfirmedNegative(key string)      { f.neg[key] = true }
+func (f *fakePlatformData) EpochAt(context.Context) time.Time { return f.epoch }
 
 // A credential the copy refuses is looked at once more on the primary; the
 // primary's answer wins, its refusal is remembered, and a primary that cannot
@@ -68,6 +77,13 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	assert.NoError(t, err, "a copy that cannot be read is read on the primary")
 	assert.Equal(t, "primary", got)
 	assert.Equal(t, []string{"replica", "primary"}, asked)
+
+	pf.overBudget = true
+	asked = nil
+	_, err = cellPlatformCheck(ctx, cp, "flooded", verify(domain.ErrInvalidToken(), nil))
+	assert.True(t, errors.Is(err, domain.ErrUnavailable()), "past the rate of second looks a refusal is 503, never a false 401")
+	assert.Equal(t, []string{"replica"}, asked)
+	pf.overBudget = false
 
 	pf.src = cell.PlatformSource{FailClosed: true}
 	asked = nil

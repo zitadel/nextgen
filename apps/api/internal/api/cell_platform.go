@@ -51,7 +51,7 @@ type CellPlatform struct {
 // the primary, and the platform epoch.
 type platformData interface {
 	Source(ctx context.Context) cell.PlatformSource
-	ConfirmAllowed(key string) bool
+	Confirm(kind cell.ConfirmKind, key string) cell.ConfirmVerdict
 	ConfirmedNegative(key string)
 	EpochAt(ctx context.Context) time.Time
 }
@@ -128,10 +128,16 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 		return verify(cp.primary)
 	}
 	key := "credential:" + credentialKey(credential)
-	if !cp.platform.ConfirmAllowed(key) {
-		// Confirmed a moment ago, or past the instance's rate of second
-		// looks (a flood of made-up credentials): the copy's refusal stands.
+	switch cp.platform.Confirm(cell.ConfirmCredential, key) {
+	case cell.ConfirmKnownNegative:
+		// The primary refused it a moment ago: the copy's refusal stands.
 		return got, err
+	case cell.ConfirmOverBudget:
+		// Past the instance's rate of second looks (a flood of made-up
+		// credentials): nobody can tell whether this one is new, so 503,
+		// which clients retry, never a false 401.
+		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
+		return zero, cell.ErrPlatformUnavailable()
 	}
 	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
 	confirmed, cerr := verify(cp.primary)

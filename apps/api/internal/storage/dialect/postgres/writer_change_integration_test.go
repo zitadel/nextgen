@@ -47,7 +47,8 @@ func readOnlyFirstPool(t *testing.T) (*Pool, *atomic.Int32) {
 
 // TestAWriteTheOldWriterRefusedRunsOnTheNewOne: a statement and a
 // transaction the old writer refused (read-only, 25006) run once more on a
-// fresh connection, which reaches the new writer, and succeed.
+// fresh connection, which reaches the new writer, and succeed; a
+// transaction only where replay is turned on.
 func TestAWriteTheOldWriterRefusedRunsOnTheNewOne(t *testing.T) {
 	if os.Getenv("ZITADEL_TEST_POSTGRES_URL") == "" {
 		t.Skip("needs a database whose sessions can be set read-only")
@@ -74,8 +75,20 @@ func TestAWriteTheOldWriterRefusedRunsOnTheNewOne(t *testing.T) {
 		assert.Equal(t, 1, v)
 		assert.Equal(t, int32(2), conns.Load())
 	})
+	t.Run("transaction without replay", func(t *testing.T) {
+		p, _ := readOnlyFirstPool(t)
+		runs := 0
+		err := p.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			runs++
+			_, err := tx.(transaction).tx.Exec(ctx, insert)
+			return err
+		})
+		require.Error(t, err, "off by default: a callback may act outside the database")
+		assert.Equal(t, 1, runs)
+	})
 	t.Run("transaction", func(t *testing.T) {
 		p, conns := readOnlyFirstPool(t)
+		p.replay = true
 		runs := 0
 		err := p.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
 			runs++

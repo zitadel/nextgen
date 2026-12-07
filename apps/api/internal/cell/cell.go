@@ -72,11 +72,6 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-// HopScope is what a project secret may do. A hop does not act as one: it
-// names the person the control plane authenticated, and the cell's Check
-// decides what they may do. Kept for the cell's own create.
-var HopScope = []string{"project.write", "project.read"}
-
 const hopTTL = 30 * time.Second
 
 // Config is the environment's cell configuration.
@@ -294,9 +289,15 @@ func (c Config) MintSecret(projectID, jwe string) string {
 
 // hopKey is the key hops for cellID are signed with: NEXTGEN_CELL_HOP_KEY on
 // the cell itself when set, otherwise HMAC(secret, "cell-hop:"+cellID).
+//
+// Without either it is nil, never a key derived from an empty secret (which
+// anyone could compute): every verifier refuses a nil key.
 func (c Config) hopKey(cellID string) []byte {
 	if cellID == c.Self && len(c.HopKey) > 0 {
 		return c.HopKey
+	}
+	if len(c.Secret) == 0 {
+		return nil
 	}
 	m := hmac.New(sha256.New, c.Secret)
 	m.Write([]byte("cell-hop:" + cellID))

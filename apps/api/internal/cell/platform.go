@@ -30,7 +30,7 @@ import (
 //
 //   - A copy cannot tell "not arrived yet" from "does not exist". A negative
 //     answer about a credential, a grant or a placement is read once more on
-//     the primary (ConfirmAllowed), behind a short negative cache and a rate
+//     the primary (Confirm), behind a short negative cache and a rate
 //     limit. A false 401 would make the console drop every cookie of ours.
 //   - The staleness fuse. The control plane's database writes a heartbeat
 //     row every second (pg_cron; the control plane's own writer where the
@@ -62,6 +62,9 @@ const (
 	// primaryProbeTimeout allows a new connection across regions (TLS from
 	// Singapore to Virginia takes several round trips).
 	primaryProbeTimeout = 5 * time.Second
+	// primaryProbeEvery is how often an instance reads the primary's beat in
+	// the background: one cross-region read per instance every few seconds.
+	primaryProbeEvery = 5 * time.Second
 	// primaryFresh is how long a primary probe counts: an instance frozen
 	// longer knows nothing about the primary until the next one.
 	primaryFresh = 10 * time.Second
@@ -81,7 +84,11 @@ const (
 	confirmBurst = 40.0
 	// placementTTL is how long a cell keeps a project's cell from the copy.
 	placementTTL = 30 * time.Second
-	placementMax = 50000
+	// placementMissTTL is how long a project no cell holds stays so: a
+	// platform project, or one created a moment ago, which the control plane
+	// relays on if its directory names a cell by now.
+	placementMissTTL = 10 * time.Second
+	placementMax     = 50000
 )
 
 // PlatformRouteCookie tells the edge that the console's project calls go to
@@ -148,8 +155,7 @@ const readViewsDDL = `CREATE SCHEMA IF NOT EXISTS cp_read_v1;
 DO $$
 DECLARE t text;
 BEGIN
-	FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'zitadel_nextgen'
-		AND tablename NOT IN ('cell_cache', 'cell_placements', 'cell_placements_epoch', 'cell_directory_head') LOOP
+	FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'zitadel_nextgen' LOOP
 		EXECUTE format('DROP VIEW IF EXISTS cp_read_v1.%I', t);
 		EXECUTE format('CREATE VIEW cp_read_v1.%I AS SELECT * FROM zitadel_nextgen.%I', t, t);
 	END LOOP;
@@ -189,10 +195,14 @@ type platformState struct {
 	dbBeat bool
 	// epochAt is when the platform epoch was last raised.
 	epochAt time.Time
+	// primaryDownFor is how long the primary's probes have failed in a row,
+	// zero while it answers or is not known.
+	primaryDownFor time.Duration
 }
 
 type placementEntry struct {
 	pl    Placement
+	found bool
 	until time.Time
 }
 
@@ -344,7 +354,9 @@ func (p *Platform) Source(ctx context.Context) PlatformSource {
 // closed only when the primary is unreachable too. A copy that answers but
 // is behind is used up to failClosedAfter while the primary is unreachable.
 // An unknown lag (-1) is not a lag: without a database heartbeat and with
-// the primary unknown, the copy is used and nothing fails closed.
+// the primary unknown, the copy is used. With the primary unreachable for
+// longer than failClosedAfter, though, nothing bounds how old the copy is,
+// and the reader fails closed.
 func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	if failClosedAfter <= 0 {
 		failClosedAfter = DefaultPlatformFailClosedAfter
@@ -356,6 +368,8 @@ func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 		src.FailClosed = !st.primaryOK
 	case st.primaryOK:
 		src.Primary = st.staleMs > staleSwitch.Milliseconds()
+	case st.staleMs < 0:
+		src.FailClosed = st.primaryDownFor > failClosedAfter
 	default:
 		src.FailClosed = st.staleMs > failClosedAfter.Milliseconds()
 	}
@@ -375,6 +389,9 @@ const (
 	// AttrPlatformUnconfirmed marks a refusal the primary could not confirm,
 	// answered 503 instead.
 	AttrPlatformUnconfirmed = "zitadel.platform.unconfirmed"
+	// AttrPlatformStalePlacement marks a placement served from an expired
+	// entry because neither database could be read.
+	AttrPlatformStalePlacement = "zitadel.platform.stale_placement"
 )
 
 // RequestSpan is the span a request's attributes go on: its server span
@@ -436,9 +453,9 @@ func (p *Platform) probe(ctx context.Context) platformState {
 }
 
 // refreshPrimary starts a read of the primary when the last is older than
-// probeEvery and none runs.
+// primaryProbeEvery and none runs.
 func (p *Platform) refreshPrimary() {
-	if pr := p.primaryState.Load(); pr != nil && time.Since(pr.probedAt) < probeEvery {
+	if pr := p.primaryState.Load(); pr != nil && time.Since(pr.probedAt) < primaryProbeEvery {
 		return
 	}
 	if !p.primaryProbing.CompareAndSwap(false, true) {
@@ -452,7 +469,15 @@ func (p *Platform) refreshPrimary() {
 
 func (p *Platform) storePrimary(b heartbeatRead) {
 	pr := &primaryProbe{probedAt: time.Now(), heartbeatRead: b}
-	if prev := p.primaryState.Load(); prev == nil || (prev.err == nil) != (b.err == nil) {
+	prev := p.primaryState.Load()
+	if b.err != nil {
+		// Down since the first of an unbroken run of failed probes.
+		pr.downSince = pr.probedAt
+		if prev != nil && prev.err != nil && !prev.downSince.IsZero() {
+			pr.downSince = prev.downSince
+		}
+	}
+	if prev == nil || (prev.err == nil) != (b.err == nil) {
 		slog.Info("cell: platform primary", slog.Bool("primary_ok", b.err == nil), slog.Any("primary_err", b.err))
 	}
 	p.primaryState.Store(pr)
@@ -469,6 +494,9 @@ type heartbeatRead struct {
 
 type primaryProbe struct {
 	probedAt time.Time
+	// downSince is when the primary's probes started to fail, zero while
+	// they succeed.
+	downSince time.Time
 	heartbeatRead
 }
 
@@ -522,6 +550,9 @@ func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 	st.dbBeat = replica.dbBeat
 	primaryKnown := primary != nil && time.Since(primary.probedAt) < primaryFresh
 	st.primaryOK = primaryKnown && primary.err == nil
+	if primaryKnown && primary.err != nil && !primary.downSince.IsZero() {
+		st.primaryDownFor = time.Since(primary.downSince)
+	}
 	switch {
 	case !st.replicaOK:
 		st.staleMs = -1
@@ -540,12 +571,42 @@ func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 	}
 }
 
-// ConfirmAllowed says whether a negative answer about key (a hash of the
+// ConfirmKind names a budget of second looks at the primary. Each kind has
+// its own, so a flood of made-up project ids cannot spend the looks a
+// signed-in person's credential needs.
+type ConfirmKind int
+
+const (
+	ConfirmCredential ConfirmKind = iota
+	ConfirmCheck
+	confirmPlacement
+	confirmKinds
+)
+
+// ConfirmVerdict says whether a negative answer may be read again on the
+// primary.
+type ConfirmVerdict int
+
+const (
+	// ConfirmAsk: read it on the primary.
+	ConfirmAsk ConfirmVerdict = iota
+	// ConfirmKnownNegative: the primary said no a moment ago; the copy's
+	// answer stands.
+	ConfirmKnownNegative
+	// ConfirmOverBudget: the instance's rate of second looks for the kind is
+	// spent; nobody can tell, so the caller answers 503, never a refusal.
+	ConfirmOverBudget
+)
+
+// Confirm says whether a negative answer about key (a hash of the
 // credential, a grant question, a project id) may be read again on the
-// primary: not when the primary confirmed it a moment ago, and not past the
-// instance's rate.
-func (p *Platform) ConfirmAllowed(key string) bool {
-	return p.confirm.allow(key, time.Now())
+// primary.
+func (p *Platform) Confirm(kind ConfirmKind, key string) ConfirmVerdict {
+	return p.confirm.decide(kind, key, time.Now())
+}
+
+func (p *Platform) allowConfirm(kind ConfirmKind, key string) bool {
+	return p.Confirm(kind, key) == ConfirmAsk
 }
 
 // ConfirmedNegative records that the primary said no to key too.
@@ -554,32 +615,42 @@ func (p *Platform) ConfirmedNegative(key string) {
 }
 
 type confirmer struct {
-	mu     sync.Mutex
-	tokens float64
-	last   time.Time
-	neg    map[string]time.Time
+	mu      sync.Mutex
+	buckets [confirmKinds]bucket
+	neg     map[string]time.Time
 }
 
-func (c *confirmer) allow(key string, now time.Time) bool {
+type bucket struct {
+	tokens float64
+	last   time.Time
+}
+
+func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmVerdict {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if until, ok := c.neg[key]; ok {
 		if now.Before(until) {
-			return false
+			return ConfirmKnownNegative
 		}
 		delete(c.neg, key)
 	}
-	if c.last.IsZero() {
-		c.tokens = confirmBurst
+	b := &c.buckets[kind]
+	if b.last.IsZero() {
+		b.tokens = confirmBurst
 	} else {
-		c.tokens = min(confirmBurst, c.tokens+now.Sub(c.last).Seconds()*confirmRate)
+		b.tokens = min(confirmBurst, b.tokens+now.Sub(b.last).Seconds()*confirmRate)
 	}
-	c.last = now
-	if c.tokens < 1 {
-		return false
+	b.last = now
+	if b.tokens < 1 {
+		return ConfirmOverBudget
 	}
-	c.tokens--
-	return true
+	b.tokens--
+	return ConfirmAsk
+}
+
+// allow is decide for tests: true only for ConfirmAsk.
+func (c *confirmer) allow(key string, now time.Time) bool {
+	return c.decide(ConfirmCredential, key, now) == ConfirmAsk
 }
 
 func (c *confirmer) negative(key string, now time.Time) {
@@ -593,14 +664,18 @@ func (c *confirmer) negative(key string, now time.Time) {
 
 // Placement is the cell of projectID from the copy of the directory, read
 // once more on the primary when the copy does not have it (a project created
-// a moment ago).
-func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool) {
+// a moment ago). found=false with err=nil means no cell holds the project;
+// err means neither database could say, and then a placement this instance
+// read before is served however old it is: a project's cell changes only by
+// a move, and a control plane database that cannot be read must not stop a
+// cell from serving its own projects.
+func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
 	now := time.Now()
 	p.plMu.RLock()
-	e, ok := p.pl[projectID]
+	e, cached := p.pl[projectID]
 	p.plMu.RUnlock()
-	if ok && now.Before(e.until) {
-		return e.pl, true
+	if cached && now.Before(e.until) {
+		return e.pl, e.found, nil
 	}
 	src := p.Source(ctx)
 	open := p.replicaPool
@@ -611,26 +686,44 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	if err != nil {
 		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", err))
 	}
-	if !found && !src.Primary && p.ConfirmAllowed("placement:"+projectID) {
-		pl, found, err = p.readPlacement(ctx, p.primaryPool, projectID)
-		if err != nil {
-			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", err))
+	if !found && !src.Primary && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
+		var perr error
+		pl, found, perr = p.readPlacement(ctx, p.primaryPool, projectID)
+		if perr != nil {
+			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", perr))
 		}
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-		if !found && err == nil {
-			p.ConfirmedNegative("placement:" + projectID)
+		switch {
+		case perr == nil:
+			err = nil
+			if !found {
+				p.ConfirmedNegative("placement:" + projectID)
+			}
+		case err == nil:
+			// The copy said "not here", the primary could not confirm it:
+			// the copy's answer stands.
+		default:
+			err = perr
 		}
 	}
+	if err != nil {
+		if cached {
+			RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+			return e.pl, e.found, nil
+		}
+		return Placement{}, false, err
+	}
+	ttl := placementTTL
 	if !found {
-		return Placement{}, false
+		ttl = placementMissTTL
 	}
 	p.plMu.Lock()
 	if len(p.pl) >= placementMax {
 		p.pl = map[string]placementEntry{}
 	}
-	p.pl[projectID] = placementEntry{pl: pl, until: now.Add(placementTTL)}
+	p.pl[projectID] = placementEntry{pl: pl, found: found, until: now.Add(ttl)}
 	p.plMu.Unlock()
-	return pl, true
+	return pl, found, nil
 }
 
 func (p *Platform) readPlacement(ctx context.Context, open func(context.Context) (*pgxpool.Pool, error), projectID string) (Placement, bool, error) {
@@ -687,9 +780,12 @@ func (d *Directory) beat(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A row the database beats (pg_cron, source 'db') is left alone.
+	// A row the database beats (pg_cron, source 'db') is left alone while
+	// that beat runs; one it stopped beating (a job that failed) is kept
+	// fresh here, so cells do not read a stopped job as a lagging copy.
 	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'app')
-		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at WHERE cell_platform_heartbeat.source = 'app'`)
+		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at
+		WHERE cell_platform_heartbeat.source = 'app' OR cell_platform_heartbeat.at < clock_timestamp() - interval '5 seconds'`)
 	return err
 }
 

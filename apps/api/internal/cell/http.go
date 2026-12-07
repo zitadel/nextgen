@@ -32,7 +32,8 @@ const (
 	// RegionHeader says which Vercel region ran the answering function.
 	RegionHeader = "X-Zitadel-Served-Region"
 	// RelayedHeader marks a request one server already relayed to a cell, so
-	// it is never relayed a second time.
+	// it is never relayed a second time. Its value is signed for the
+	// receiver (signRelayed); one that does not verify is ignored.
 	RelayedHeader = "X-Zitadel-Cell-Relayed"
 	// ControlPlanePath is the control plane's explicit path prefix: a cell
 	// relays what belongs to the platform to Base + "/cp" + path, since the
@@ -74,6 +75,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 	case cfg.IsCell():
 		prefix := "/" + cfg.Self
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
+		if len(cfg.Secret) == 0 && len(cfg.HopKey) == 0 {
+			slog.Error("cell: no hop secret: this cell believes no relay, hop, signed create or client address")
+		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// A path under the cell's own prefix was sent to this cell by
 			// name; anything else entered here as the deployment's entry
@@ -97,7 +101,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				r = r2
 			}
 			route := "edge"
-			if r.Header.Get(RelayedHeader) != "" {
+			if cfg.relayedTo(r, cfg.Self, time.Now()) {
 				route = "relay"
 			}
 			r = cfg.trustClientIP(r, cfg.Self, time.Now())
@@ -138,7 +142,12 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// one the placements say, or the control plane's to find.
 				if route == "relay" {
 					other = cfg.Self
-				} else if pl, found := lookupPlacement(r.Context(), secretProject); found {
+				} else if pl, found, err := lookupPlacement(r.Context(), secretProject); err != nil {
+					// Nothing can say where the project is: serve it here,
+					// where it is if it is anywhere near. A secret of
+					// another cell's project is refused, as any unknown one.
+					other = cfg.Self
+				} else if found {
 					other = pl.Cell
 				}
 				if other == "" {
@@ -148,7 +157,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 			}
 			if hasSecret && other != cfg.Self {
-				if route == "relay" {
+				// An older secret names its cell (zsk_<cell>_...): this cell
+				// sends no request to a cell a caller names.
+				if route == "relay" || secretProject == "" {
 					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
 					return
 				}
@@ -183,8 +194,15 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 				known := false
 				if ok {
-					pl, found := lookupPlacement(r.Context(), projectID)
-					known = found
+					pl, found, err := lookupPlacement(r.Context(), projectID)
+					// Nothing could say where the project is (the control
+					// plane's databases cannot be read): serve it here
+					// rather than send it to a control plane that cannot
+					// either. This cell's own projects keep working.
+					known = found || err != nil
+					if err != nil {
+						span.SetAttributes(attribute.Bool("zitadel.cell.placement_unknown", true))
+					}
 					if found && pl.Cell != cfg.Self {
 						span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
 							attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
@@ -211,7 +229,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// cache keeps it unless the project allows that everywhere.
 			policy, jurisdiction := EdgeCacheNone, ""
 			if projectID := servedProject(r, secretProject); projectID != "" {
-				if pl, found := lookupPlacement(r.Context(), projectID); found && pl.Cell == cfg.Self {
+				if pl, found, _ := lookupPlacement(r.Context(), projectID); found && pl.Cell == cfg.Self {
 					policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
 				}
 			}
@@ -228,6 +246,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 	case cfg.IsControlPlane():
 		slog.Info("cell: serving as the control plane", slog.Any("cells", cfg.Cells), slog.String("base", cfg.Base),
 			slog.Bool("bypass", cfg.Bypass != ""), slog.Bool("hop_secret", len(cfg.Secret) > 0))
+		if len(cfg.Secret) == 0 {
+			slog.Error("cell: no hop secret: the control plane can sign nothing a cell believes")
+		}
 		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: region}
 	default:
 		return next
@@ -260,7 +281,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
 	// The edge sends the console's project calls to a cell directly
 	// (PlatformRouteCookie).
-	setPlatformRouteCookie(w, r)
+	if hasSessionCookie(r) {
+		setPlatformRouteCookie(w, r)
+	}
+	relayed := c.cfg.relayedTo(r, ControlPlanePath, time.Now())
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
 		if p == "" {
@@ -304,7 +328,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if hasSecret && other != "" && !isPlatformPath(r.URL.Path) && r.Header.Get(RelayedHeader) == "" && c.cfg.Knows(other) {
+	if hasSecret && other != "" && !isPlatformPath(r.URL.Path) && !relayed && c.cfg.Knows(other) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
 		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
@@ -666,7 +690,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
-	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"}
+	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent"}
 	if asCame {
 		// The forwarded headers and the login path decide the issuer and
 		// the redirects an OAuth answer names (the SDK proxy's origin and
@@ -681,7 +705,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	if authorization != "" {
 		out.Header.Set("Authorization", authorization)
 	}
-	out.Header.Set(RelayedHeader, "1")
+	out.Header.Set(RelayedHeader, cfg.signRelayed(cellID, time.Now()))
 	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {
 		out.Header.Set(ClientIPHeader, v)
 	}
@@ -864,15 +888,18 @@ func controlPlaneServes(r *http.Request) bool {
 }
 
 // lookupPlacement is the cell of projectID from the cell's copy of the
-// control plane's directory: false when this server reads no copy or the
-// project is in no cell.
-func lookupPlacement(ctx context.Context, projectID string) (Placement, bool) {
+// control plane's directory (Platform.Placement): found=false when the
+// project is in no cell, an error when nothing could say, also on a cell
+// that reads no copy.
+func lookupPlacement(ctx context.Context, projectID string) (Placement, bool, error) {
 	pf := DefaultPlatform()
 	if pf == nil {
-		return Placement{}, false
+		return Placement{}, false, errNoPlatform
 	}
 	return pf.Placement(ctx, projectID)
 }
+
+var errNoPlatform = errors.New("cell: no platform databases")
 
 // bearerOf is the request's bearer token, "" without one.
 func bearerOf(r *http.Request) string {

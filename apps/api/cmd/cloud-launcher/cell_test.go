@@ -149,3 +149,31 @@ func TestNoPoolerServesDirectly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestCellDeploymentsReplayTransactions: a cell deployment turns transaction
+// replay on unless it is set; nothing else does.
+func TestCellDeploymentsReplayTransactions(t *testing.T) {
+	t.Setenv("NEXTGEN_CELLS", "")
+	t.Setenv("NEXTGEN_CELL_ID", "")
+	t.Setenv(transactionReplayVar, "")
+	if err := setCellDirectory("postgres://db.example/zitadel"); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(transactionReplayVar); got != "" {
+		t.Fatalf("outside cells: %q", got)
+	}
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
+	if err := setCellDirectory("postgres://db.example/zitadel"); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(transactionReplayVar); got != "on" {
+		t.Fatalf("cell deployment: %q", got)
+	}
+	t.Setenv(transactionReplayVar, "off")
+	if err := setCellDirectory("postgres://db.example/zitadel"); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(transactionReplayVar); got != "off" {
+		t.Fatalf("an explicit setting stays: %q", got)
+	}
+}

@@ -99,8 +99,9 @@ func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 		})}
 
 	// A cell project the relaying cell's copy did not have yet.
+	relayed := Config{Secret: []byte("hop-secret")}.signRelayed(ControlPlanePath, time.Now())
 	req := httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_eu/jwks", nil)
-	req.Header.Set(RelayedHeader, "1")
+	req.Header.Set(RelayedHeader, relayed)
 	rec := httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || gotPath != "/eu1/oauth/proj_eu/jwks" || gotRelayed == "" {
@@ -109,7 +110,7 @@ func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 
 	// The platform's own login is the control plane's.
 	req = httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_platform/jwks", nil)
-	req.Header.Set(RelayedHeader, "1")
+	req.Header.Set(RelayedHeader, relayed)
 	rec = httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTeapot || localPath != "/oauth/proj_platform/jwks" {
@@ -143,7 +144,7 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/cp/api/v1/users/usr_1", nil)
 		req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
 		if relayed {
-			req.Header.Set(RelayedHeader, "1")
+			req.Header.Set(RelayedHeader, Config{Secret: []byte("hop-secret")}.signRelayed(ControlPlanePath, time.Now()))
 		}
 		rec := httptest.NewRecorder()
 		cp.ServeHTTP(rec, req)

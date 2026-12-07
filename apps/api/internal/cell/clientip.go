@@ -64,3 +64,34 @@ func (c Config) trustClientIP(r *http.Request, self string, now time.Time) *http
 func requestClientIP(r *http.Request) string {
 	return httputil.ClientIP(r)
 }
+
+// signRelayed is the RelayedHeader value for a relay to target: a time and
+// its signature, keyed for the receiver. Without the hop secret it is a bare
+// marker no receiver believes.
+func (c Config) signRelayed(target string, now time.Time) string {
+	key := c.hopKey(target)
+	if len(key) == 0 {
+		return "1"
+	}
+	ts := strconv.FormatInt(now.Unix(), 10)
+	return ts + " " + sign(key, "relayed:"+target+"."+ts)
+}
+
+// relayedTo says r carries a RelayedHeader signed for self within
+// clientIPTTL: a server holding the hop secret relayed it. Any caller can
+// send the header; one that does not verify leaves r routed as it entered.
+func (c Config) relayedTo(r *http.Request, self string, now time.Time) bool {
+	ts, sig, ok := strings.Cut(r.Header.Get(RelayedHeader), " ")
+	if !ok {
+		return false
+	}
+	unix, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil {
+		return false
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > clientIPTTL || d < -clientIPTTL {
+		return false
+	}
+	key := c.hopKey(self)
+	return len(key) > 0 && hmac.Equal([]byte(sig), []byte(sign(key, "relayed:"+self+"."+ts)))
+}

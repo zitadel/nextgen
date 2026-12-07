@@ -74,15 +74,28 @@ func applyCell() error {
 }
 
 // setCellDirectory names the database of the control plane's cell tables:
-// its project directory, heartbeat and epoch (internal/cell). It is the deployment's database, the direct URL for
-// launcher migrate (which creates the tables) and the pooled one for the
-// function. Nothing outside a cell deployment.
+// its project directory, heartbeat and epoch (internal/cell). It is the
+// deployment's database: the migrator URL for launcher migrate (which creates
+// the tables) and the serving URL for the function. Nothing outside a cell
+// deployment.
+//
+// A cell deployment also runs a transaction a writer change broke once more
+// (NEXTGEN_POSTGRES_TRANSACTION_REPLAY, internal/storage/dialect/postgres):
+// its databases switch writers across regions. The callbacks of the
+// transactions it serves are meant to act only on the database; one that
+// does more must not run under a cell deployment.
 func setCellDirectory(dsn string) error {
 	if cellID() == "" && os.Getenv("NEXTGEN_CELLS") == "" {
 		return nil
 	}
+	if err := setDefault(transactionReplayVar, "on"); err != nil {
+		return err
+	}
 	return os.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", dsn)
 }
+
+// transactionReplayVar is postgres.TransactionReplayEnv.
+const transactionReplayVar = "NEXTGEN_POSTGRES_TRANSACTION_REPLAY"
 
 // errCellNotProvisioned: this build is a cell the deployment has not set up
 // yet. All services of a Vercel project build on every push, so a cell added

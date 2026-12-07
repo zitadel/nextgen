@@ -1,9 +1,12 @@
 package cell
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,4 +83,30 @@ func TestSignedCreateWithoutPrefixIsServedByTheCell(t *testing.T) {
 	assert.True(t, served, "served by the cell, not relayed")
 	assert.Equal(t, http.StatusCreated, rec.Code)
 	assert.Equal(t, "us1", rec.Header().Get(ServedByHeader))
+}
+
+// TestNoHopSecretTrustsNothing: a cell without a hop secret or key takes no
+// signed create or client IP, whoever computed a key from the empty secret.
+func TestNoHopSecretTrustsNothing(t *testing.T) {
+	bare := Config{Self: "eu1"}
+	forged := func(purpose string) string {
+		m := hmac.New(sha256.New, nil)
+		m.Write([]byte("cell-hop:eu1"))
+		return sign(m.Sum(nil), purpose)
+	}
+	now := time.Now()
+	ts := strconv.FormatInt(now.Unix(), 10)
+	body := []byte(`{"name":"x"}`)
+	create := "eu1." + ts + "." + forged("cell-create:eu1."+ts+"."+bodyHash(body))
+	if err := bare.VerifyCreate(create, now, body); err == nil {
+		t.Fatal("a create signed with the empty secret's key was taken")
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set(ClientIPHeader, "203.0.113.7 "+ts+" "+forged("client-ip:eu1.203.0.113.7."+ts))
+	if got := bare.trustClientIP(r, "eu1", now); got.Header.Get("X-Forwarded-For") == "203.0.113.7" {
+		t.Fatal("a client IP signed with the empty secret's key was taken")
+	}
+	if bare.hopKey("us1") != nil || bare.hopKey("eu1") != nil {
+		t.Fatal("a key without a secret")
+	}
 }

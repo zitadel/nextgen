@@ -15,12 +15,11 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// PlatformRemote answers a cell's grant questions in the global control
-// plane mode: the control plane's own Check code (the Answerer it serves
-// cells with) run on the cell, over its copy of the control plane's database,
-// and over the primary for a denial the copy may only not have caught up on.
-// It is a resolver.Remote, so the resolver works as it does with the remote
-// Check (Remote); nothing goes over the network but the database reads.
+// PlatformRemote answers a cell's grant questions about platform people: the
+// control plane's own Check code (an Answerer) run on the cell, over its
+// copy of the control plane's database, and over the primary for a denial
+// the copy may only not have caught up on. It implements resolver.Remote;
+// nothing goes over the network but the database reads.
 type PlatformRemote struct {
 	platform *Platform
 	// reader answers from the source the platform picks (the copy, or the
@@ -138,8 +137,14 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 		return a, err
 	}
 	key := "check:" + questionKey(q)
-	if !pr.platform.ConfirmAllowed(key) {
+	switch pr.platform.Confirm(ConfirmCheck, key) {
+	case ConfirmKnownNegative:
 		return a, nil
+	case ConfirmOverBudget:
+		// A denial nobody could confirm may be the copy's lag: 503, which
+		// clients retry, not 403.
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
 	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 	confirmed, err := pr.primary(ctx, q)
