@@ -37,7 +37,10 @@ const (
 	RouteHeader  = "X-Zitadel-Cell-Route"
 	bypassHeader = "x-vercel-protection-bypass"
 	apiPrefix    = "/api/v1"
-	maxBody      = 4 << 20
+	// oauthLoginPathHeader is oauth.LoginPathHeader (the oauth package
+	// imports far more than a router should).
+	oauthLoginPathHeader = "X-Zitadel-Login-Path"
+	maxBody              = 4 << 20
 )
 
 // cpOnly are the first path segments a control plane always serves itself,
@@ -102,7 +105,17 @@ func Wrap(next http.Handler) http.Handler {
 			// came, by the cell's own copy of the placements. The home cell
 			// authenticates it.
 			if route == "edge" {
-				if projectID, ok := requestProject(r.URL.Path, r.URL.Query()); ok {
+				projectID, flowCell := publicRoute(r)
+				if flowCell != "" && flowCell != cfg.Self && cfg.Knows(flowCell) {
+					span.SetAttributes(attribute.String("zitadel.cell.route", "flow_relay"))
+					relay(w, r, cfg, flowCell, r.Header.Get("Authorization"), true)
+					return
+				}
+				ok := projectID != ""
+				if !ok {
+					projectID, ok = requestProject(r.URL.Path, r.URL.Query())
+				}
+				if ok {
 					if p := DefaultPlacements(); p != nil {
 						if pl, ok := p.Lookup(r.Context(), projectID); ok && pl.Cell != cfg.Self {
 							span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
@@ -159,6 +172,28 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
 		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
+	}
+	// What a browser or an SDK proxy calls without a credential for a cell
+	// project (its OAuth server, its end-user session, its flows): the
+	// control plane holds none of it, so it goes on once, as it came, to the
+	// project's cell, which answers as if it had been called directly.
+	if r.Header.Get(RelayedHeader) == "" {
+		if projectID, cellID := publicRoute(r); projectID != "" || cellID != "" {
+			if projectID != "" && c.dir != nil {
+				got, err := c.dir.Get(r.Context(), projectID)
+				if err != nil {
+					slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
+					writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+					return
+				}
+				cellID = got
+			}
+			if cellID != "" && c.cfg.Knows(cellID) {
+				span.SetAttributes(attribute.String("zitadel.cell.route", "public_relay"), attribute.String("zitadel.project_id", projectID))
+				relay(w, r, c.cfg, cellID, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
+				return
+			}
+		}
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
 	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
@@ -364,7 +399,10 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	}
 	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent", "X-Zitadel-Probe"}
 	if asCame {
-		pass = append(pass, "Cookie", "Origin", "X-Zitadel-CSRF")
+		// The forwarded headers and the login path decide the issuer and
+		// the redirects an OAuth answer names (the SDK proxy's origin and
+		// prefix), so the cell answers as it would have directly.
+		pass = append(pass, "Cookie", "Origin", "X-Zitadel-CSRF", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Prefix", oauthLoginPathHeader)
 	}
 	for _, h := range pass {
 		if v := r.Header.Values(h); len(v) > 0 {

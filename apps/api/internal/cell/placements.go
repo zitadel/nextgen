@@ -29,6 +29,13 @@ const (
 	// for a refresh: a project created a moment ago in another cell must be
 	// found, and a flood of made-up ids must not reach the control plane.
 	missRefresh = 5 * time.Second
+	// fullResync is how often a cell reads the whole directory again, a few
+	// pages per refresh. The feed reads rows by sequence number, and a
+	// sequence number is taken before its transaction commits: a row that
+	// commits after a higher one was already read is skipped by the
+	// incremental feed, and only the full pass picks it up.
+	fullResync  = time.Hour
+	fullPages   = 5
 	syncTimeout = 3 * time.Second
 )
 
@@ -48,6 +55,8 @@ type Placements struct {
 	seq      int64
 	synced   time.Time
 	missSync time.Time
+	fullAt   time.Time
+	fullSeq  int64
 
 	syncing sync.Mutex
 }
@@ -115,6 +124,10 @@ func (p *Placements) apply(batch []Placement) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, pl := range batch {
+		// A full pass can bring an older row than an incremental one did.
+		if old, ok := p.cells[pl.ProjectID]; ok && old.Seq > pl.Seq {
+			continue
+		}
 		p.cells[pl.ProjectID] = pl
 		if pl.Seq > p.seq {
 			p.seq = pl.Seq
@@ -182,8 +195,44 @@ func (p *Placements) refresh(ctx context.Context) {
 			p.mu.Lock()
 			p.synced = time.Now()
 			p.mu.Unlock()
+			break
+		}
+	}
+	p.fullPass(ctx)
+}
+
+// fullPass reads up to fullPages pages of the whole directory, from where the
+// last pass stopped, once fullResync has passed since the last complete one.
+func (p *Placements) fullPass(ctx context.Context) {
+	p.mu.RLock()
+	due := time.Since(p.fullAt) > fullResync
+	cursor := p.fullSeq
+	p.mu.RUnlock()
+	if !due {
+		return
+	}
+	for range fullPages {
+		batch, err := p.fetch(ctx, cursor)
+		if err != nil {
+			slog.WarnContext(ctx, "cell: placement full pass stopped", slog.Any("err", err))
 			return
 		}
+		if err := p.store(ctx, batch); err != nil {
+			slog.WarnContext(ctx, "cell: placements not stored", slog.Any("err", err))
+			return
+		}
+		p.apply(batch)
+		for _, pl := range batch {
+			cursor = max(cursor, pl.Seq)
+		}
+		p.mu.Lock()
+		if len(batch) < feedPage {
+			p.fullAt, p.fullSeq = time.Now(), 0
+			p.mu.Unlock()
+			return
+		}
+		p.fullSeq = cursor
+		p.mu.Unlock()
 	}
 }
 
