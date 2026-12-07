@@ -106,7 +106,7 @@ func (h *Handler) ListPolicies(ctx context.Context, params api.ListPoliciesParam
 	}
 	result, err := h.policyService.List(ctx, service.ListPoliciesInput{
 		ProjectID: string(params.ProjectID),
-		Operation: string(params.Operation.Or("")),
+		Operation: string(params.Policy.Or("")),
 		Limit:     int(params.Limit.Or(0)),
 		PageToken: string(params.PageToken.Or("")),
 	})
@@ -162,13 +162,13 @@ func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any,
 	switch req.Type {
 	case api.ClientAdmitPolicyInputPublishPolicyRequest:
 		in := req.ClientAdmitPolicyInput
-		return string(in.Operation), fromAPIClientAdmitConfig(in.Config), nil
+		return string(in.Policy), fromAPIClientAdmitConfig(in.Config), nil
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		in := req.PasswordSetPolicyInput
-		return string(in.Operation), fromAPIPasswordSetConfig(in.Config), nil
+		return string(in.Policy), fromAPIPasswordSetConfig(in.Config), nil
 	case api.UserCreatePolicyInputPublishPolicyRequest:
 		in := req.UserCreatePolicyInput
-		return string(in.Operation), fromAPIUserCreateConfig(in.Config), nil
+		return string(in.Policy), fromAPIUserCreateConfig(in.Config), nil
 	default:
 		return "", nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown operation")
 	}
@@ -179,7 +179,7 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 	case api.ClientAdmitEvaluateRequestEvaluatePolicyRequest:
 		in := req.ClientAdmitEvaluateRequest
 		return service.EvaluatePolicyInput{
-			Operation:   string(in.Operation),
+			Operation:   string(in.Policy),
 			Config:      fromAPIClientAdmitConfig(in.Config),
 			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: in.Input.ClientID},
 		}, nil
@@ -197,14 +197,14 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 			}
 		}
 		return service.EvaluatePolicyInput{
-			Operation:   string(in.Operation),
+			Operation:   string(in.Policy),
 			Config:      fromAPIPasswordSetConfig(in.Config),
 			PasswordSet: evaluation,
 		}, nil
 	case api.UserCreateEvaluateRequestEvaluatePolicyRequest:
 		in := req.UserCreateEvaluateRequest
 		return service.EvaluatePolicyInput{
-			Operation:  string(in.Operation),
+			Operation:  string(in.Policy),
 			Config:     fromAPIUserCreateConfig(in.Config),
 			UserCreate: &service.UserCreateEvaluation{SolvedChallenge: string(in.Input.SolvedChallenge)},
 		}, nil
@@ -268,7 +268,7 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 	switch entity.Operation {
-	case string(api.ClientAdmitPolicyOperationAuthClientAdmit):
+	case string(api.ClientAdmissionPolicyNameClientAdmission):
 		var config api.ClientAdmitConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
@@ -277,13 +277,13 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 			ID:         api.PolicyID(entity.ID),
 			RevisionID: api.PolicyRevisionID(entity.RevisionID),
 			ProjectID:  api.ProjectID(entity.ProjectID),
-			Operation:  api.ClientAdmitPolicyOperationAuthClientAdmit,
+			Policy:     api.ClientAdmissionPolicyNameClientAdmission,
 			Config:     config,
 			CreatedAt:  entity.CreatedAt,
 			UpdatedAt:  entity.UpdatedAt,
 		})
 		return &policy, nil
-	case string(api.PasswordSetPolicyOperationAuthFactorPasswordSet):
+	case string(api.PasswordPolicyNamePassword):
 		var config api.PasswordSetConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
@@ -292,13 +292,13 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 			ID:         api.PolicyID(entity.ID),
 			RevisionID: api.PolicyRevisionID(entity.RevisionID),
 			ProjectID:  api.ProjectID(entity.ProjectID),
-			Operation:  api.PasswordSetPolicyOperationAuthFactorPasswordSet,
+			Policy:     api.PasswordPolicyNamePassword,
 			Config:     config,
 			CreatedAt:  entity.CreatedAt,
 			UpdatedAt:  entity.UpdatedAt,
 		})
 		return &policy, nil
-	case string(api.UserCreatePolicyOperationUserCreate):
+	case string(api.SignUpPolicyNameSignUp):
 		var config api.UserCreateConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
@@ -307,7 +307,7 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 			ID:         api.PolicyID(entity.ID),
 			RevisionID: api.PolicyRevisionID(entity.RevisionID),
 			ProjectID:  api.ProjectID(entity.ProjectID),
-			Operation:  api.UserCreatePolicyOperationUserCreate,
+			Policy:     api.SignUpPolicyNameSignUp,
 			Config:     config,
 			CreatedAt:  entity.CreatedAt,
 			UpdatedAt:  entity.UpdatedAt,
