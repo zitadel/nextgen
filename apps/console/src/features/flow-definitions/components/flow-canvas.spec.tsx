@@ -194,11 +194,14 @@ describe("FlowCanvas", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Sign in" }));
     expect(dialog.getByRole("button", { name: "Exit full screen" })).toHaveFocus();
     expect(dialog.getByRole("status", { name: "Zoom" })).toHaveTextContent("100%");
+    // The page behind it does not scroll.
+    expect(document.body).toHaveAttribute("data-scroll-locked");
     // The zoom keys work from anywhere in full screen.
     await user.keyboard("-");
     expect(dialog.getByRole("status", { name: "Zoom" })).toHaveTextContent("90%");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveAttribute("data-scroll-locked");
     expect(open).toHaveFocus();
 
     await user.click(open);
