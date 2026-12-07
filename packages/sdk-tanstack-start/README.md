@@ -96,10 +96,10 @@ carries the raw session token (`session.token`), and a server function's result
 reaches browser scripts. Return only `userId` and other client-safe fields.
 
 `protectedRoutes` alone only guards full document requests (a hard load or
-reload), not client-side `<Link>` navigation. Without a `beforeLoad` guard, the
-`ZitadelSession` card is the guard on client-side navigation: when it finds no
-session it navigates to its `postSignOutUrl`, so a signed-out visitor still ends
-at `/login`. The `beforeLoad` guard above keeps the route from rendering at all.
+reload), not client-side `<Link>` navigation. Nothing else redirects there: the
+`ZitadelSession` card shows no one signed in and stays on the page, and it goes
+to its `postSignOutUrl` only after its sign-out button is pressed. The
+`beforeLoad` guard above keeps the route from rendering at all.
 
 ### 3. Render the login widget
 
