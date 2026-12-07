@@ -1,3 +1,5 @@
+[![codecov](https://codecov.io/gh/zitadel/nextgen/graph/badge.svg?token=PzTbkDryfs)](https://codecov.io/gh/zitadel/nextgen)
+
 # Zitadel — next generation
 
 The next generation of the Zitadel identity platform, built for developers

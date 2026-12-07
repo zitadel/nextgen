@@ -35,6 +35,23 @@ function writeContents(plan: ScaffoldPlan, path: string): string | undefined {
   return op?.contents;
 }
 
+function editContents(plan: ScaffoldPlan, path: string, source = ""): string | undefined {
+  const op = plan.ops.find(
+    (candidate): candidate is Extract<FileOp, { kind: "edit" }> =>
+      candidate.kind === "edit" && candidate.path === path,
+  );
+  return op?.edit(source);
+}
+
+/** The `app.vue` that `npm create nuxt` writes. */
+const NUXT_STARTER = `<template>
+  <div>
+    <NuxtRouteAnnouncer />
+    <NuxtWelcome />
+  </div>
+</template>
+`;
+
 describe("NuxtPatcher.plan", () => {
   it("writes the managed app + pages under the Nuxt 4 app/ srcDir", () => {
     const plan = new NuxtPatcher().plan(ctx("app"));
@@ -122,6 +139,21 @@ describe("NuxtPatcher.plan", () => {
     expect(writeContents(plan, "app/app.vue")).toBeUndefined();
     expect(writeContents(plan, "app/pages/index.vue")).toBeUndefined();
     expect(writeContents(plan, "app/pages/login.vue")).toContain(ManagedFile.MARKER);
+  });
+
+  it("replaces Nuxt's starter app.vue in a pre-existing app", () => {
+    const plan = new NuxtPatcher().plan(ctx("app", false));
+    const shell = editContents(plan, "app/app.vue", NUXT_STARTER);
+
+    expect(shell).toContain(ManagedFile.MARKER);
+    expect(shell).toContain("<NuxtPage />");
+  });
+
+  it("keeps a pre-existing app's own app.vue", () => {
+    const plan = new NuxtPatcher().plan(ctx("app", false));
+    const own = "<template><header>Acme</header></template>\n";
+
+    expect(editContents(plan, "app/app.vue", own)).toBe(own);
   });
 
   it("embeds widget cards with theme=auto for the widget posture (ADR 044)", () => {
