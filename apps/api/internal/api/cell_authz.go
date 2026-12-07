@@ -41,6 +41,14 @@ func CellAuthzAnswerer(db *service.DB, platformProjectID string) cell.Answerer {
 			answer.Allowed, answer.Foothold, err = stmts.CheckAuthz(ctx, p)
 		case "batch_check":
 			answer.Results, err = stmts.CheckAuthzProjects(ctx, p, q.ProjectIDs)
+		case "grant_scopes":
+			lister, ok := stmts.(service.AuthzGrantScopesLister)
+			if !ok {
+				return answer, errors.New("cell authz: this database lists no grant scopes")
+			}
+			var scopes domain.AuthzGrantScopes
+			scopes, err = lister.ListAuthzGrantScopes(ctx, p)
+			answer.Scopes = &scopes
 		case "platform_operator":
 			if p.PlatformOperatorEligible() {
 				answer.Allowed, err = stmts.CheckPlatformOperator(ctx, p.PlatformCheckParams())

@@ -959,9 +959,16 @@ func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts servic
 	if err != nil {
 		return ctx, err
 	}
+	// On a cell the person's grants are the control plane's: the filter
+	// narrows by the scopes it names instead of the local grant tables.
+	scopes, err := resolver.ListFilterScopes(ctx, params)
+	if err != nil {
+		return ctx, domain.ErrInternal(err).WithMessage("authz grant scopes lookup failed")
+	}
 	return service.WithAuthzListFilter(ctx, service.AuthzListFilter{
 		AuthzCheckParams: params,
 		ResourceKind:     kind,
+		Scopes:           scopes,
 	}), nil
 }
 

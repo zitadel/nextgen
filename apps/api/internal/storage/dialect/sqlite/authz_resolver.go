@@ -129,3 +129,28 @@ func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params 
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)
+
+// ListAuthzGrantScopes implements [service.AuthzGrantScopesLister].
+func (s authzResolverStatements) ListAuthzGrantScopes(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantScopes, error) {
+	var c statementCompiler
+	authz.WriteListAuthzGrantScopes(&c, sqliteAuthzEnv(), params)
+	rows, err := s.client.Query(ctx, c.String(), c.args...)
+	if err != nil {
+		return domain.AuthzGrantScopes{}, wrapError(err)
+	}
+	defer rows.Close()
+	var kinds, ids []string
+	for rows.Next() {
+		var kind, id string
+		if err := rows.Scan(&kind, &id); err != nil {
+			return domain.AuthzGrantScopes{}, wrapError(err)
+		}
+		kinds, ids = append(kinds, kind), append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return domain.AuthzGrantScopes{}, wrapError(err)
+	}
+	return service.GrantScopesFromRows(kinds, ids), nil
+}
+
+var _ service.AuthzGrantScopesLister = (*authzResolverStatements)(nil)

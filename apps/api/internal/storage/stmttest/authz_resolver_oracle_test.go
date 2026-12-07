@@ -12,6 +12,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 func TestAuthzResolver_OracleAgreement(t *testing.T) {
@@ -79,6 +80,14 @@ func TestAuthzResolver_OracleAgreement(t *testing.T) {
 		aScoped := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, scopedUser, "project", "viewer", domain.NewTeamAssignmentScope(teamA))
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), aScoped))
 		assignments = append(assignments, aScoped)
+		// Scoped grants of active users, so a list a cell narrows by grant
+		// scopes read elsewhere has team and resource scopes to agree on.
+		aScopedActive := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, users[1], "project", "viewer", domain.NewTeamAssignmentScope(teamA))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), aScopedActive))
+		assignments = append(assignments, aScopedActive)
+		aResource := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, users[2], "project", "editor", domain.NewResourceAssignmentScope(users[4]))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), aResource))
+		assignments = append(assignments, aResource)
 
 		// Deactivate two users through the product statement: it deletes their
 		// membership edges and leaves their assignments, users[0]'s direct
@@ -153,6 +162,21 @@ func TestAuthzResolver_OracleAgreement(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.ElementsMatchf(t, wantList, gotList, "list user=%s", u)
+
+			// A cell lists by the scopes its control plane names (cell POC):
+			// the same rows as the list on the grant tables.
+			listParams := domain.AuthzCheckParams{
+				CatalogID: domain.SystemCatalogID, ProjectID: projectID,
+				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: u,
+				ObjectType: "project", Relation: "viewer",
+			}
+			scopes, err := d.stmts.(service.AuthzGrantScopesLister).ListAuthzGrantScopes(t.Context(), listParams)
+			require.NoError(t, err)
+			viaScopes, err := d.stmts.ListAuthzObjectIDs(t.Context(), domain.AuthzListObjectsParams{
+				AuthzCheckParams: listParams, ResourceKind: domain.ResourceKindUser, Scopes: &scopes,
+			})
+			require.NoError(t, err)
+			assert.ElementsMatchf(t, wantList, viaScopes, "list by grant scopes user=%s scopes=%+v", u, scopes)
 		}
 
 		require.True(t, allowedAny, "some active user must be allowed, or agreement proves nothing")

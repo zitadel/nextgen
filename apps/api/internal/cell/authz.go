@@ -67,7 +67,10 @@ const (
 // stay one contract.
 type CheckQuestion struct {
 	// Kind is "check", "batch_check" (the tuple across ProjectIDs, the
-	// object being each project) or "platform_operator".
+	// object being each project), "platform_operator" or "grant_scopes"
+	// (where the user holds the relation on objects of the type in the
+	// project: OpenFGA's ListObjects, answered as scopes, so the cell lists
+	// its own resources by them).
 	Kind     string        `json:"kind"`
 	TupleKey CheckTupleKey `json:"tuple_key"`
 	Context  CheckContext  `json:"context"`
@@ -126,6 +129,8 @@ type CheckAnswer struct {
 	Allowed  bool                      `json:"allowed"`
 	Foothold bool                      `json:"foothold"`
 	Results  []domain.AuthzCheckResult `json:"results,omitempty"`
+	// Scopes answer "grant_scopes".
+	Scopes *domain.AuthzGrantScopes `json:"scopes,omitempty"`
 	// Revision is the control plane's clock when it started to answer: the
 	// answer saw every write that committed before it.
 	Revision int64 `json:"revision"`
@@ -236,6 +241,12 @@ func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 	switch q.Kind {
 	case "check":
 		projects = []string{q.Context.ProjectID}
+	case "grant_scopes":
+		if q.Context.ProjectID == "" || !q.Context.ProjectWide {
+			writeError(w, http.StatusBadRequest, "cell.check_invalid", "grant_scopes names one project and no object in it")
+			return
+		}
+		projects = []string{q.Context.ProjectID}
 	case "batch_check":
 		if len(projects) == 0 || len(projects) > 100 || q.Context.ProjectID != "" || !q.Context.ProjectWide {
 			writeError(w, http.StatusBadRequest, "cell.check_invalid", "a batch names 1 to 100 projects and no other")
@@ -244,7 +255,7 @@ func (c *controlPlane) serveCheck(w http.ResponseWriter, r *http.Request) {
 	case "platform_operator":
 		projects = nil
 	default:
-		writeError(w, http.StatusBadRequest, "cell.check_invalid", "kind is check, batch_check or platform_operator")
+		writeError(w, http.StatusBadRequest, "cell.check_invalid", "kind is check, batch_check, platform_operator or grant_scopes")
 		return
 	}
 	for _, p := range projects {
@@ -404,6 +415,22 @@ func (rm *Remote) CheckPlatformOperator(ctx context.Context, p domain.AuthzPlatf
 	}
 	a, err := rm.ask(ctx, q, func(a CheckAnswer) bool { return a.Allowed })
 	return a.Allowed, err
+}
+
+// GrantScopes asks where the person holds the relation in the project.
+func (rm *Remote) GrantScopes(ctx context.Context, p domain.AuthzCheckParams) (domain.AuthzGrantScopes, error) {
+	p.ResourceID, p.ResourceTeamID = "", ""
+	q := question("grant_scopes", p)
+	a, err := rm.ask(ctx, q, func(a CheckAnswer) bool {
+		return a.Scopes != nil && (a.Scopes.Project || len(a.Scopes.TeamIDs) > 0 || len(a.Scopes.ResourceIDs) > 0)
+	})
+	if err != nil {
+		return domain.AuthzGrantScopes{}, err
+	}
+	if a.Scopes == nil {
+		return domain.AuthzGrantScopes{}, errors.New("cell authz: the control plane answered no scopes")
+	}
+	return *a.Scopes, nil
 }
 
 func question(kind string, p domain.AuthzCheckParams) CheckQuestion {

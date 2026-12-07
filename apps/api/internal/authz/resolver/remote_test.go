@@ -18,6 +18,13 @@ type fakeRemote struct {
 	allowed, foothold, operator bool
 	checks                      []domain.AuthzCheckParams
 	operators                   int
+	scopes                      domain.AuthzGrantScopes
+	scopeAsks                   []domain.AuthzCheckParams
+}
+
+func (f *fakeRemote) GrantScopes(_ context.Context, p domain.AuthzCheckParams) (domain.AuthzGrantScopes, error) {
+	f.scopeAsks = append(f.scopeAsks, p)
+	return f.scopes, nil
 }
 
 func (f *fakeRemote) CheckAuthz(_ context.Context, p domain.AuthzCheckParams) (bool, bool, error) {
@@ -74,15 +81,32 @@ func TestRemoteAnswersTheGrantQuestions(t *testing.T) {
 		assert.Equal(t, resolver.PathPlatformOperator, p)
 	})
 
-	t.Run("a list predicate matches nothing locally", func(t *testing.T) {
+	t.Run("a list narrows the local index by the remote's scopes", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		local := mocks.NewMockAuthzResolverStatements(ctrl)
-		ctx := resolver.WithRemote(context.Background(), &fakeRemote{})
+		remote := &fakeRemote{scopes: domain.AuthzGrantScopes{TeamIDs: []string{"team_1"}, ResourceIDs: []string{"usr_2"}}}
+		ctx := resolver.WithRemote(context.Background(), remote)
 		params, err := resolver.New().CheckParams(ctx, local, req)
 		require.NoError(t, err)
-		assert.Equal(t, resolver.RemoteCatalogID, params.CatalogID)
-		_, err = resolver.New().ListObjects(ctx, local, resolver.ListRequest{Request: req, ResourceKind: domain.ResourceKindUser})
-		assert.ErrorIs(t, err, resolver.ErrRemoteList)
+		assert.Equal(t, resolver.RemoteCatalogID, params.CatalogID, "the local grant tables match nothing")
+		local.EXPECT().ListAuthzObjectIDs(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, p domain.AuthzListObjectsParams) ([]string, error) {
+				require.NotNil(t, p.Scopes)
+				assert.Equal(t, remote.scopes, *p.Scopes)
+				return []string{"usr_2"}, nil
+			})
+		ids, err := resolver.New().ListObjects(ctx, local, resolver.ListRequest{Request: req, ResourceKind: domain.ResourceKindUser})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"usr_2"}, ids)
+		require.Len(t, remote.scopeAsks, 1)
+		assert.Empty(t, remote.scopeAsks[0].CatalogID)
+
+		scopes, err := resolver.ListFilterScopes(ctx, params)
+		require.NoError(t, err)
+		assert.Equal(t, &remote.scopes, scopes)
+		none, err := resolver.ListFilterScopes(context.Background(), params)
+		require.NoError(t, err)
+		assert.Nil(t, none, "without a Remote the filter joins the local grants")
 	})
 
 	t.Run("without a Remote the local database answers", func(t *testing.T) {

@@ -18,6 +18,9 @@ type Remote interface {
 	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed, foothold bool, err error)
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
 	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	// GrantScopes is where the principal holds the relation in the project:
+	// what a list narrows the local resource index by.
+	GrantScopes(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantScopes, error)
 }
 
 // RemoteCatalogID stands in for the catalog of a Check a Remote answers: the
@@ -26,8 +29,8 @@ type Remote interface {
 // have to narrow fails closed.
 const RemoteCatalogID = "remote"
 
-// ErrRemoteList is the answer to a question a Remote cannot take: one that
-// reads the local resource index together with the grants (ListObjects).
+// ErrRemoteList is the answer to a list a Remote cannot take: one without a
+// project to ask the grants of.
 var ErrRemoteList = errors.New("resolver: listing objects is not answered remotely")
 
 type remoteKey struct{}
@@ -78,8 +81,38 @@ func (s remoteStatements) HasAuthzProjectFoothold(ctx context.Context, projectID
 	return foothold, err
 }
 
-func (s remoteStatements) ListAuthzObjectIDs(context.Context, domain.AuthzListObjectsParams) ([]string, error) {
-	return nil, ErrRemoteList
+// ListAuthzObjectIDs asks the Remote where the principal holds the relation,
+// then lists the local resource index by that.
+func (s remoteStatements) ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error) {
+	if params.ProjectID == "" {
+		return nil, ErrRemoteList
+	}
+	if params.Scopes == nil {
+		params.CatalogID = ""
+		scopes, err := s.remote.GrantScopes(ctx, params.AuthzCheckParams)
+		if err != nil {
+			return nil, err
+		}
+		params.Scopes = &scopes
+	}
+	return s.AuthzResolverStatements.ListAuthzObjectIDs(ctx, params)
+}
+
+// ListFilterScopes are the grant scopes a list filter narrows by when ctx
+// asks a Remote (a cell): the local grant tables do not hold the
+// principal's grants there. nil without a Remote: the filter joins the local
+// grants as usual.
+func ListFilterScopes(ctx context.Context, params domain.AuthzCheckParams) (*domain.AuthzGrantScopes, error) {
+	r, ok := RemoteFrom(ctx)
+	if !ok {
+		return nil, nil
+	}
+	params.CatalogID = ""
+	scopes, err := r.GrantScopes(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	return &scopes, nil
 }
 
 // statementsFor is stmts, or stmts asking ctx's Remote its grant questions.

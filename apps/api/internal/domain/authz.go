@@ -672,4 +672,20 @@ func (p AuthzCheckParams) HomeProjectID() string {
 type AuthzListObjectsParams struct {
 	AuthzCheckParams
 	ResourceKind ResourceKind
+	// Scopes, when set, are the principal's grants for the relation, read
+	// elsewhere (a cell asks its control plane, which holds the platform's
+	// people and their grants): the list then narrows the local resource
+	// index by them instead of joining the local grant tables.
+	Scopes *AuthzGrantScopes
+}
+
+// AuthzGrantScopes is where a principal holds a relation in one project:
+// on the project as a whole (any project-wide path: a project-scoped
+// assignment, a tuple-to-userset edge, the platform operator), on teams, or
+// on single resources. A list shows a resource the project-wide grant covers,
+// one in a listed team, or a listed resource.
+type AuthzGrantScopes struct {
+	Project     bool     `json:"project"`
+	TeamIDs     []string `json:"team_ids"`
+	ResourceIDs []string `json:"resource_ids"`
 }
