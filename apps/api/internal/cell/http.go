@@ -350,13 +350,16 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
 	resp, err := client.Do(out)
 	if err != nil {
-		slog.ErrorContext(r.Context(), "cell: forward failed", slog.String("cell", logSafe(cellID)), slog.Any("err", err))
+		// The target cell can come from the caller's bearer, so it stays off
+		// the log line; the span names it (zitadel.cell.target) and keeps
+		// the error.
+		span.RecordError(err)
+		slog.ErrorContext(r.Context(), "cell: forward failed", slog.Bool("timeout", os.IsTimeout(err)))
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the project's cell did not answer")
 		return
 	}
 	defer resp.Body.Close()
-	slog.InfoContext(r.Context(), "cell: forwarded", slog.String("cell", logSafe(cellID)),
-		slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
+	slog.InfoContext(r.Context(), "cell: forwarded", slog.Int("status", resp.StatusCode), slog.Duration("took", time.Since(start)))
 	for k, v := range resp.Header {
 		switch http.CanonicalHeaderKey(k) {
 		case "Connection", "Keep-Alive", "Transfer-Encoding", "Set-Cookie", "Content-Length", "Strict-Transport-Security":
@@ -417,9 +420,4 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
-}
-
-// logSafe drops line breaks from a request-derived value before it is logged.
-func logSafe(v string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(v, "\n", ""), "\r", "")
 }
