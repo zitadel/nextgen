@@ -1,20 +1,24 @@
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm, SHEET_SECTION } from "@/components/form-sheet";
-import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
-import { type SchemaOption, SchemaPicker } from "@/features/schemas/components/schema-picker";
+import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { useSchemaForm } from "@/features/schemas/use-schema-form";
-import { useSubmit } from "@/hooks/use-submit";
-import { userIdentity } from "@/features/users/model";
-import { describeError } from "@/lib/api-error";
+import { createUserActivationInvitation } from "@/features/invitations/api";
+import {
+  CREATED_DESCRIPTION,
+  CREATED_TITLE,
+  InvitationCreated,
+} from "@/features/invitations/components/invitation-created";
+import type { CreatedInvitation } from "@/features/invitations/model";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
-import { TEAM_RELATION_FIELD, type TeamUserRelation } from "@/features/users/api";
+import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
+import { type SchemaOption, SchemaPicker } from "@/features/schemas/components/schema-picker";
 import { schemaDisplayName, schemaFields, schemaPropertyNames } from "@/features/schemas/model";
 import {
   draftValue,
@@ -23,6 +27,11 @@ import {
   unwritableMessage,
   unwritableRequired,
 } from "@/features/schemas/schema-form";
+import { useSchemaForm } from "@/features/schemas/use-schema-form";
+import { useSubmit } from "@/hooks/use-submit";
+import { TEAM_RELATION_FIELD, type TeamUserRelation } from "@/features/users/api";
+import { userIdentity } from "@/features/users/model";
+import { describeError } from "@/lib/api-error";
 
 // The design wraps the label in a row so a marker can sit beside it, rather
 // than appending to the label text itself.
@@ -38,6 +47,9 @@ const SHEET_LAYOUT: SchemaFieldsLayout = { orientation: "vertical", labelRow: LA
  * built from the chosen schema's `properties` rather than hardcoded. That is the
  * whole point of the screen — a project with a `minimal` schema asks only for an
  * email, a `business` one also asks for names and a company.
+ *
+ * After a successful create, the drawer offers an activation invite for the new
+ * user (root ADR 086), then shows the one-shot link to copy.
  *
  * The design also specifies a "Projects (optional)" block granting the new user
  * project roles. It is deliberately omitted rather than mocked: design removed
@@ -59,7 +71,7 @@ export interface AddUserTeam {
 export function AddUserSheet({
   children,
   team,
-  open,
+  open: openProp,
   onOpenChange,
   onCreated,
 }: {
@@ -72,20 +84,98 @@ export function AddUserSheet({
   /** Called with the new user after a successful create, so the caller can refresh or open them. */
   onCreated: (user: { id: string }) => void | Promise<void>;
 }) {
+  // Own the open bit when the caller does not, so this sheet can intercept
+  // Escape / backdrop without stealing FormSheet's uncontrolled path.
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = onOpenChange ?? setOpenState;
+
+  // Creation is reported as soon as POST /users succeeds. Escape / backdrop /
+  // header X still settle through the same once-only path so the Users list
+  // cannot stay stale if create's notify races with dismiss.
+  const createdId = useRef<string | undefined>(undefined);
+  const completed = useRef(false);
+
+  const notifyCreated = useCallback(
+    async (userId: string) => {
+      if (completed.current) return;
+      completed.current = true;
+      await onCreated({ id: userId });
+    },
+    [onCreated],
+  );
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (next) {
+        createdId.current = undefined;
+        completed.current = false;
+        setOpen(true);
+        return;
+      }
+      const id = createdId.current;
+      if (id && !completed.current) {
+        void notifyCreated(id).finally(() => setOpen(false));
+        return;
+      }
+      setOpen(false);
+    },
+    [notifyCreated, setOpen],
+  );
+
   return (
-    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange}>
-      {(close) => <AddUserForm team={team} onCreated={onCreated} onClose={close} />}
+    <FormSheet trigger={children} open={open} onOpenChange={handleOpenChange}>
+      {(close) => (
+        <AddUserForm
+          team={team}
+          onUserCreated={(id) => {
+            createdId.current = id;
+          }}
+          notifyCreated={notifyCreated}
+          refreshCreated={(userId) => onCreated({ id: userId })}
+          onClose={close}
+        />
+      )}
     </FormSheet>
   );
 }
 
+type Step =
+  | { kind: "form" }
+  | {
+      kind: "invite";
+      userId: string;
+      projectName: string;
+      /** Present when `getProject` succeeded; absent means the read failed. */
+      invitationLoginUrl?: string | null;
+      /** False when `getProject` failed — not the same as an empty login URL. */
+      projectReadable: boolean;
+    }
+  | {
+      kind: "created";
+      userId: string;
+      projectName: string;
+      created: CreatedInvitation;
+    };
+
 function AddUserForm({
   team,
-  onCreated,
+  notifyCreated,
+  refreshCreated,
+  onUserCreated,
   onClose,
 }: {
   team?: AddUserTeam;
-  onCreated: (user: { id: string }) => void | Promise<void>;
+  /** Reports the new user to the list exactly once. */
+  notifyCreated: (userId: string) => void | Promise<void>;
+  /**
+   * Refreshes the caller after an activation invite is minted (e.g. the user
+   * detail page already opened behind this sheet from search). Unlike
+   * `notifyCreated`, this may run again after create already notified.
+   */
+  refreshCreated: (userId: string) => void | Promise<void>;
+  /** Remembers the id as soon as create succeeds, before the invite step. */
+  onUserCreated: (userId: string) => void;
   onClose: () => void;
 }) {
   const projectId = useRequiredProjectScope();
@@ -93,6 +183,7 @@ function AddUserForm({
   const [schemas, setSchemas] = useState<SchemaOption[] | undefined>(undefined);
   const [schemaId, setSchemaId] = useState<string | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
+  const [step, setStep] = useState<Step>({ kind: "form" });
 
   useEffect(() => {
     let cancelled = false;
@@ -138,6 +229,14 @@ function AddUserForm({
     [root, form.draft],
   );
 
+  const finish = useCallback(
+    async (userId: string) => {
+      await notifyCreated(userId);
+      onClose();
+    },
+    [notifyCreated, onClose],
+  );
+
   const create = useSubmit(async () => {
     if (!selected) return;
     // Built from the field descriptors rather than the raw values so a
@@ -160,9 +259,38 @@ function AddUserForm({
     // toasts without each caller doing it. The root-mounted toaster outlives a
     // caller that navigates to the new user.
     toast.success(`${userIdentity(user)} added`);
-    await onCreated(user);
-    onClose();
+    // Remember first, then notify: Escape / backdrop during the invite steps
+    // can settle through the same once-only path if this notify is still in
+    // flight.
+    onUserCreated(user.id);
+    await notifyCreated(user.id);
+    // Offer activation next: the project name and login URL come from the
+    // same read so a missing URL can point at settings before minting. A
+    // failed read is not "URL unset" — keep the invite offer and let the
+    // server's ErrInvitationLoginURLRequired speak if needed.
+    const project = await api.getProject(projectId).catch(() => undefined);
+    setStep({
+      kind: "invite",
+      userId: user.id,
+      projectName: project?.name ?? projectId,
+      projectReadable: project !== undefined,
+      invitationLoginUrl: project?.invitation_login_url,
+    });
   }, "Could not create the user.");
+
+  const invite = useSubmit(async () => {
+    if (step.kind !== "invite") return;
+    const created = await createUserActivationInvitation(projectId, { userId: step.userId });
+    // The user detail behind this sheet (search palette) already navigated
+    // on create; refresh so it shows the pending invite instead of minting again.
+    await refreshCreated(step.userId);
+    setStep({
+      kind: "created",
+      userId: step.userId,
+      projectName: step.projectName,
+      created,
+    });
+  }, "Could not create the activation invitation.");
 
   const { clearError } = create;
   const selectSchema = useCallback(
@@ -173,6 +301,82 @@ function AddUserForm({
     },
     [clearError],
   );
+
+  if (step.kind === "created") {
+    return (
+      <FormSheetForm
+        title={CREATED_TITLE}
+        submitLabel="Done"
+        canSubmit
+        pending={false}
+        error={undefined}
+        onSubmit={() => void finish(step.userId)}
+        onClose={() => void finish(step.userId)}
+      >
+        <div className={SHEET_SECTION}>
+          <p className="text-muted-foreground text-sm leading-5">{CREATED_DESCRIPTION}</p>
+          <InvitationCreated projectName={step.projectName} created={step.created} />
+        </div>
+      </FormSheetForm>
+    );
+  }
+
+  if (step.kind === "invite") {
+    const projectUnread = !step.projectReadable;
+    const loginUrlSet = Boolean(step.invitationLoginUrl?.trim());
+    // Offer mint when the URL is set, or when the project could not be read —
+    // the server refuses a missing URL. Only a confirmed empty URL blocks mint.
+    const canInvite = loginUrlSet || projectUnread;
+    return (
+      <FormSheetForm
+        title="Invite to activate"
+        submitLabel={canInvite ? "Invite to activate" : "Done"}
+        canSubmit
+        pending={invite.pending}
+        error={invite.error}
+        onSubmit={() => {
+          if (canInvite) void invite.run();
+          else void finish(step.userId);
+        }}
+        onClose={() => void finish(step.userId)}
+      >
+        <div className={SHEET_SECTION}>
+          {canInvite ? (
+            <>
+              <p className="text-muted-foreground text-sm leading-5">
+                {projectUnread
+                  ? "The user was created with no sign-in method. The project could not be read to check the invitation login URL; you can still invite, and the server will refuse if it is unset."
+                  : "The user was created with no sign-in method. Invite them to set a password or passkey with a one-shot link."}
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={invite.pending}
+                  onClick={() => void finish(step.userId)}
+                >
+                  Skip
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm leading-5">
+              The user was created. Set the{" "}
+              <Link
+                to="/project/general"
+                className="text-foreground underline-offset-2 hover:underline"
+                onClick={() => void finish(step.userId)}
+              >
+                invitation login URL
+              </Link>{" "}
+              in project settings, then invite them from the user&apos;s Authentication tab.
+            </p>
+          )}
+        </div>
+      </FormSheetForm>
+    );
+  }
 
   return (
     <FormSheetForm

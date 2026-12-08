@@ -61,6 +61,10 @@ function UserDetail() {
     identityLinks,
     idps,
     passwordSetAt,
+    pendingActivation,
+    projectId,
+    projectName,
+    invitationLoginUrl,
   } = Route.useLoaderData();
   const { userId } = Route.useParams();
   const router = useRouter();
@@ -152,9 +156,16 @@ function UserDetail() {
             }
           >
             <UserAuthentication
+              projectId={projectId}
+              projectName={projectName}
+              invitationLoginUrl={invitationLoginUrl}
+              userId={userId}
               passwordSetAt={passwordSetAt}
+              passkeys={passkeys}
               identityLinks={identityLinks}
               idps={idps}
+              pendingActivation={pendingActivation}
+              onActivationChanged={() => router.invalidate()}
             />
           </DetailSection>
           <UserPasskeys passkeys={passkeys} />

@@ -257,7 +257,17 @@ connected to it always reads the ones that match the server.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--relation`.
+  `create` asks nothing and needs `--relation` (or `--type user_activation
+  --user`).
+  - `zitadel invitation create --type user_activation --user <user_id>` invites
+    an existing user who has no durable sign-in method yet to set a password or
+    passkey. The project's `invitation_login_url` must already be set
+    (`zitadel project update <project_id> --invitation-login-url
+    https://app.example.com/login`). The link opens that URL with
+    `purpose=invite` and the redeem token in the fragment.
+  - After `zitadel user create`, point the person at a user-activation
+    invitation when they should choose their own password or passkey rather
+    than an admin setting one.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
@@ -265,8 +275,9 @@ connected to it always reads the ones that match the server.
     one fails with `E_VALIDATION`.
   - `invitation list` leaves accepted invitations out, as the console does;
     repeat `--status` to pick statuses (`--status accepted` lists them).
-    `invitation get <invitation_id>` reads one; `responded_by` and
-    `responded_at` say who accepted or declined it, and when.
+    `--type user_activation` lists activation invites. `invitation get
+    <invitation_id>` reads one; `responded_by` and `responded_at` say who
+    accepted or declined it, and when.
   - `invitation cancel <invitation_id>` stops a pending link, or removes an
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
@@ -328,7 +339,7 @@ connected to it always reads the ones that match the server.
   often simplest. An `update` body holding a `null` removes what it names
   (a user attribute, a project's own password hash), so it asks first on a
   terminal and needs `--force` when non-interactive, as a deletion does.
-  `user create` and `user update` refuse an attribute that fails its schema's `format` (`email`, `uri`, `uuid`, `date`, `date-time` and the other standard names). `user update` validates the whole merged user, so a stored value that fails must be corrected in the same request.
+  `user create` and `user update` refuse an attribute that fails its schema's `format` (`email`, `uri`, `uuid`, `date`, `date-time` and the other standard names). `user update` validates the whole merged user, so a stored value that fails must be corrected in the same request. After `user create`, invite the person to choose a password or passkey with `invitation create --type user_activation --user <id>` once the project's `invitation_login_url` is set.
   Setting a user's password, changing the attribute a sign-in identifies them by
   (the schema's `x-identifier`, such as `email`) and `user delete` are refused
   with `user.permission_denied` and `details.details.reason`

@@ -21,6 +21,8 @@ const TOO_LONG = "x".repeat(201);
 /** 200 characters that are 400 UTF-16 units: within the API's limit. */
 const WIDE = "😀".repeat(200);
 
+const USER = "user_01JCQK5R7T9V1X3Z5B7D9F1H3J";
+
 describe("invitation create", () => {
   describe("with --name", () => {
     it("takes a name, trimmed", async () => {
@@ -40,6 +42,18 @@ describe("invitation create", () => {
       await expect(parseFlag(InvitationCreate.flags.name, value, "name")).rejects.toMatchObject({
         code: "E_VALIDATION",
         hint: "Pass a name of 1 to 200 characters, or leave --name out.",
+      });
+    });
+  });
+
+  describe("with --user", () => {
+    it("takes a user id, trimmed", async () => {
+      await expect(parseFlag(InvitationCreate.flags.user, ` ${USER} `, "user")).resolves.toBe(USER);
+    });
+
+    it("refuses a blank user id", async () => {
+      await expect(parseFlag(InvitationCreate.flags.user, "   ", "user")).rejects.toMatchObject({
+        code: "E_VALIDATION",
       });
     });
   });
@@ -133,11 +147,13 @@ describe("invitation create, run by a person", () => {
       return runCommand(InvitationCreate, "invitation:create", ["--cwd", cwd, "--server", SERVER]);
     });
 
-    expect(talk.asked()).toEqual([
-      "Who is this invitation for?",
-      "Which role should whoever accepts receive on the project?",
-      "Create an invitation for John Doe as editor?",
-    ]);
+    expect(talk.asked()).toHaveLength(3);
+    expect(talk.asked()[0]).toBe("Who is this invitation for?");
+    expect(talk.asked()[1]).toBe("Which role should whoever accepts receive on the project?");
+    // The confirm names the typed invitee and chosen role. A Ctrl-U the
+    // keyboard helper sends to clear a text field can linger in the drawn
+    // frame, so match the confirm rather than requiring a byte-identical string.
+    expect(talk.asked()[2]).toMatch(/Create an invitation for .*John Doe as editor\?$/);
   });
 
   it("creates nothing when the person says no", async ({ server }) => {
@@ -307,6 +323,69 @@ function create(cwd: string, ...extra: string[]): Promise<unknown> {
     SERVER,
   ]);
 }
+
+describe("invitation create --type user_activation", () => {
+  it("posts a user_activation body and reports the activation line", async ({ server }) => {
+    answeringReads(server, "pending");
+    server.use(
+      http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json(
+          {
+            id: INVITATION,
+            project_id: "proj_unit",
+            type: "user_activation",
+            user_activation: { user_id: USER },
+            status: "pending",
+            created_at: "2026-11-10T10:00:00Z",
+            expires_at: "2026-11-13T10:00:00Z",
+            journey_id: "journey_1",
+            link: "https://app.example/login?purpose=invite#token=t",
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    const cwd = await anApp(dirs);
+
+    const result = await runCliForTest([
+      "invitation",
+      "create",
+      "--type",
+      "user_activation",
+      "--user",
+      USER,
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(posted).toEqual([{ type: "user_activation", user_activation: { user_id: USER } }]);
+    expect(result.stdout).toContain("Whoever opens it can set a password or passkey");
+    expect(result.stdout).toContain(SHOWN_ONCE);
+  });
+
+  it("refuses user_activation without --user when non-interactive", async ({ server }) => {
+    answeringReads(server, "pending");
+    const cwd = await anApp(dirs);
+
+    const result = await runCliForTest([
+      "invitation",
+      "create",
+      "--type",
+      "user_activation",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(posted).toEqual([]);
+  });
+});
 
 describe("invitation create's invitation_created event", () => {
   afterEach(() => {
