@@ -804,9 +804,9 @@ existing policies get these names.
 
 Operation names keep the grammar of
 [Naming an operation](#naming-an-operation), and an operation name now says
-where a policy is evaluated. The template lists the operations of its policy
-under `operations`, each with the rules that the operation evaluates. This is
-the `operations` key of the `authentication` template.
+where a policy is evaluated. The template has an `operations` key. It lists
+each operation with the names of the rules that the operation evaluates. The
+following example illustrates `operations` in the `authentication` template.
 
 ```json
 {
@@ -825,11 +825,11 @@ the `operations` key of the `authentication` template.
 ```
 
 An operation evaluates only the rules listed for it, and its request context
-needs only the fields that those rules read. Each name in a list is a rule,
-and a rule has the name of the setting it reads, so the list also says which
-settings the operation enforces. A template of an existing policy lists its
-one operation with every rule, so the three existing policies behave as
-before. `policy.New()` checks the lists when the server
+needs only the fields that those rules read. A rule and the setting it reads
+have the same name, so `token.refresh` enforces `mfa_enabled` and
+`phishing_resistance_enabled` and no other setting. A template of an existing
+policy lists its one operation with every rule, so the three existing
+policies behave as before. `policy.New()` checks the lists when the server
 starts, so every listed name must be a rule of the template and every rule
 must be listed for at least one operation.
 
