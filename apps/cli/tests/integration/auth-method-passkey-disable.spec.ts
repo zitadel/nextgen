@@ -211,7 +211,7 @@ describe("auth-method passkey disable", () => {
             command: "auth-method:passkey:disable",
             source: "",
             code: "E_VALIDATION",
-            message: `Disabling passkey in ${SCHEMA_FILE} would break a login flow that still uses it:\n  - ${FLOW_FILE}: step "passkey-first" offers passkey (action "passkey")\n    Left with no field or sign-in method. Entry step of purposes.login. Targeted by register.sign_in (via purposes.login).\n  - ${FLOW_FILE}: step "identifier" offers passkey (action "passkey")\n    Still has field "email".\n  - ${FLOW_FILE}: step "password" offers passkey (action "passkey")\n    Still has field "x-auth-methods#password".\n  - ${FLOW_FILE}: step "register" offers passkey (action "passkey_register")\n    Still has field "email".`,
+            message: `Disabling passkey in ${SCHEMA_FILE} would break a login flow that still uses it:\n  - ${FLOW_FILE}: step "passkey-first" offers passkey (action "passkey")\n    Left with no field or sign-in method. Entry step of purposes.login. Targeted by register.sign_in (via purposes.login).\n  - ${FLOW_FILE}: step "identifier" offers passkey (action "passkey")\n    Still has field "email".\n  - ${FLOW_FILE}: step "password" offers passkey (action "passkey")\n    Still has field "x-auth-methods#password".\n  - ${FLOW_FILE}: step "register" offers passkey (action "passkey_register")\n    Still has field "email".\n  - ${FLOW_FILE}: step "invite-passkey" offers passkey (action "passkey_register")\n    Left with no field or sign-in method. Targeted by invite.submit.`,
             hint: `Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. Delete a step left with no field or sign-in method: retarget the transitions listed for it (one marked via purposes.<key> follows that key instead), and point the purposes key it is the entry step of at another step. ${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
             next_commands: [
               expectedPublicCliCommand(
@@ -248,6 +248,13 @@ describe("auth-method passkey disable", () => {
                   message:
                     'step "register": action "passkey_register" offers passkey but "passkey" is not an enabled authentication method',
                   step: "register",
+                },
+                {
+                  path: FLOW_FILE,
+                  rule: "schema/passkey-actions",
+                  message:
+                    'step "invite-passkey": action "passkey_register" offers passkey but "passkey" is not an enabled authentication method',
+                  step: "invite-passkey",
                 },
               ],
               steps: [
@@ -286,6 +293,13 @@ describe("auth-method passkey disable", () => {
                     { step: "identifier", transition: "register", purpose: "register" },
                     { step: "identifier", transition: "user_not_found" },
                   ],
+                },
+                {
+                  path: FLOW_FILE,
+                  step: "invite-passkey",
+                  keeps: [],
+                  entry_for: [],
+                  targeted_by: [{ step: "invite", transition: "submit" }],
                 },
               ],
             },
