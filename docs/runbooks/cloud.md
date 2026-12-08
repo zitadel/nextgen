@@ -351,33 +351,42 @@ platform's.
 | A cell's own variable | In place of |
 | --- | --- |
 | `CLOUD_<CELL>_MASTER_KEY_PEM_B64`, `CLOUD_<CELL>_MASTER_KEY_ID` (and `CLOUD_<CELL>_MASTER_KEY_PREVIOUS_PEM_B64`, `CLOUD_<CELL>_MASTER_KEY_PREVIOUS_ID` during a rotation) | `MASTER_KEY_*`, as a set: a cell with a key of its own takes nothing of the shared one, not even its previous key, and a cell's id or previous key without its key fails the build |
-| `CLOUD_<CELL>_HOP_KEY` | `NEXTGEN_CELL_HOP_SECRET`: the key the hop secret derives for the cell, in base64 |
+| `CLOUD_<CELL>_HOP_KEY` | `NEXTGEN_CELL_HOP_KEY`: the key the hop secret derives for the cell, in base64. The hop secret itself stays where it is (relays, the lead) |
 | `CLOUD_<CELL>_PLATFORM_PRIMARY_DSN` | `NEXTGEN_CELL_PLATFORM_PRIMARY_DSN`: the cell's login to the control plane's writer |
 | `CLOUD_<CELL>_DATABASE_URL`, `CLOUD_<CELL>_MIGRATOR_DATABASE_URL`, `CLOUD_<CELL>_PLATFORM_DSN` | already the cell's own |
 
-- **Names are not a boundary.** The services of one Vercel project share one
-  environment, so every region's function still receives every region's
-  values. The names let each region's environment hold only its own once
-  the regions are deployed with environments of their own, and let the
-  lead's hold the platform's and its cell's side by side. Until then the
-  `cell_auth` role (What a cell reads) narrows what a cell's checks read,
-  not what a function could read with the logins it was given.
+- **What it protects.** One leaked secret stays one cell's: a cell's own
+  master key decrypts nothing of another cell's database, and a cell's own
+  hop key signs nothing for another cell. It is not a boundary between
+  regions' functions: the services of one Vercel project share one
+  environment, so every function still receives every value, and all of
+  them run the same build. Narrower keys (signatures each component makes
+  with a key of its own) and narrower logins (the `cell_auth` role, What a
+  cell reads) are the next steps, not a project per region.
+- **`MASTER_KEY_*` is always the platform's.** The control plane and every
+  region's read side render it as the platform's key, so never set it to a
+  cell's key, also not in an environment of its own.
 - **A cell's own master key is a rotation.** Its projects' keys are wrapped
   with the shared key, so set the cell's new key as
-  `CLOUD_<CELL>_MASTER_KEY_*` and the shared one as its
+  `CLOUD_<CELL>_MASTER_KEY_*`, with an id of its own (the build refuses the
+  shared key's id), and the shared one as its
   `CLOUD_<CELL>_MASTER_KEY_PREVIOUS_*`, redeploy, and drop the previous
   key once the server has re-wrapped them (as for the shared key's own
-  rotation).
-- **The hop key.** Derive it from the hop secret:
-  `printf %s "cell-hop:us1" | openssl dgst -sha256 -hmac "$NEXTGEN_CELL_HOP_SECRET" -binary | base64`.
-  A function that has the secret too refuses a key the secret does not
-  derive for its cell, at build time. With its key alone a cell verifies
-  what the control plane signs for it and signs what it asks the control
-  plane (claims, queued audit events); it cannot sign for another cell.
-  It also cannot sign the caller's address and host on a request it relays
-  (to the lead or another cell), whose receiver then sees the relaying
-  function's. Leave the hop secret in a region's environment until relays
-  are signed per sender.
+  rotation). A deployment built before the cell had its key cannot read
+  the re-wrapped keys: do not roll back past the rotation.
+- **The hop key.** Derive it from the hop secret, without putting the
+  secret on a command line:
+  `python3 -c 'import base64,hashlib,hmac,os,sys; print(base64.b64encode(hmac.new(os.environb[b"NEXTGEN_CELL_HOP_SECRET"], b"cell-hop:" + sys.argv[1].encode(), hashlib.sha256).digest()).decode())' us1`.
+  `NEXTGEN_CELL_HOP_KEY` takes the key in base64 (no longer its raw
+  bytes); a server that cannot decode it logs an error and holds no key of
+  its own, and the launcher fails the build instead. A function that has
+  the secret too refuses a key the secret does not derive for its cell, at
+  build time. With its key alone a cell verifies what the control plane
+  signs for it and signs what it asks the control plane (claims, queued
+  audit events); it cannot sign for another cell. It also cannot sign the
+  caller's address and host on a request it relays (to the lead or another
+  cell), whose receiver then sees the relaying function's. Leave the hop
+  secret in a region's environment until relays are signed per sender.
 - **The read side needs the platform's master key.** A region whose
   environment has no `MASTER_KEY_*` cannot render the control plane's read
   side, and its platform reads go to the lead.

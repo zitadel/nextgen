@@ -34,11 +34,11 @@ import (
 // side of every other region's, start from the deployment's environment as
 // it came, so they keep the shared values: those are the platform's.
 //
-// Names alone are no boundary: where one environment feeds every region's
-// function, as the services of one Vercel project share theirs, each
-// function still receives every region's values. They are what lets each
-// region's environment hold only its own, and the lead's hold the
-// platform's and its cell's side by side.
+// What it buys is that one leaked secret stays one cell's. It is no
+// boundary between regions' functions: the services of one Vercel project
+// share one environment, so each function still receives every region's
+// values. It lets the lead's environment hold the platform's key and its
+// cell's side by side.
 
 // regionMasterKey maps a cell's master key variables onto the ones parseServing reads.
 var regionMasterKey = []struct{ shared, suffix string }{
