@@ -103,7 +103,9 @@ type accessTokenVerifier struct {
 // NewAccessTokenVerifier verifies the access tokens projectID's issuer
 // signs. issuer is the exact `iss` they carry. The keys are the project's
 // own, so another project's token cannot pass as one of these, whatever
-// issuer it names.
+// issuer it names. An empty issuer takes a token from any of the project's
+// issuers: a customer project has one per origin that serves its login,
+// and the signature already says the project issued it.
 func NewAccessTokenVerifier(keys KeyService, db StatementPool, projectID, issuer string) AccessTokenVerifier {
 	return &accessTokenVerifier{keys: keys, db: db, projectID: projectID, issuer: issuer, now: time.Now}
 }
@@ -162,7 +164,8 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	}
 	now := v.now()
 	switch {
-	case claims.Issuer != v.issuer,
+	case claims.Issuer == "",
+		v.issuer != "" && claims.Issuer != v.issuer,
 		claims.Subject == "",
 		claims.SessionID == "",
 		claims.Expiry == nil || !now.Before(claims.Expiry.Time()):

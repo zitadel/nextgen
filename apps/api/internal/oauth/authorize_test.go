@@ -661,18 +661,6 @@ func assertErrorPage(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 	assert.NotContains(t, rec.Body.String(), `"error":`, "the library's JSON is dropped")
 }
 
-// The Basic challenge belongs to the token endpoint's 401 only. Userinfo,
-// which takes a bearer token (RFC 6750), gets none.
-func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
-	t.Parallel()
-	mux := newMux(t, Config{Clients: shop, AuthRequests: &codes{}})
-
-	rec := send(t, mux, http.MethodGet, "/oauth/proj_123/userinfo", "api.example.com", nil)
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
-	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
-}
-
 // platformAPI is the server's own API as the platform issuer signs for it.
 var platformAPI = &ProtectedAPI{
 	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},

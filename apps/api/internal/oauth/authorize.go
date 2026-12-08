@@ -77,7 +77,10 @@ type errorWriter struct {
 	// token is set at the endpoints that authenticate clients with HTTP
 	// Basic, the token endpoint and /revoke (RFC 7009 §2.1 authenticates
 	// as RFC 6749 §2.3 does), which answer a failed authentication alike.
-	token  bool
+	token bool
+	// bearer is set at userinfo, which takes an access token (RFC 6750) and
+	// names the challenge of each refusal.
+	bearer bool
 	status int
 	body   bytes.Buffer
 }
@@ -592,7 +595,12 @@ func withErrorPages(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept")
 		var answered error
-		ew := &errorWriter{ResponseWriter: w, page: errorpage.Wants(r), token: strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath)}
+		ew := &errorWriter{
+			ResponseWriter: w,
+			page:           errorpage.Wants(r),
+			token:          strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath),
+			bearer:         strings.HasSuffix(r.URL.Path, UserinfoPath),
+		}
 		next.ServeHTTP(ew, r.WithContext(context.WithValue(r.Context(), answeredErrorKey{}, &answered)))
 		refusal := new(oidc.Error)
 		// A body that is not the library's JSON leaves the line and the page without a description.
@@ -610,8 +618,21 @@ func withErrorPages(next http.Handler) http.Handler {
 				w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
 			}
 		}
+		// RFC 6750 §3: a refusal names the scheme, and the error code unless
+		// the request carried no token at all, which the library answers with
+		// a 401 of its own.
+		if ew.bearer {
+			switch {
+			case refusal.ErrorType == invalidToken:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth", error="invalid_token"`)
+			case ew.status == http.StatusUnauthorized:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth"`)
+			case ew.status == http.StatusBadRequest:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth", error="invalid_request"`)
+			}
+		}
 		logError(r.Context(), answered, ew.status, refusal)
-		if ew.token && !ew.page && ew.status != 0 {
+		if (ew.token || ew.bearer) && !ew.page && ew.status != 0 {
 			w.WriteHeader(ew.status)
 			_, _ = w.Write(ew.body.Bytes())
 		}
@@ -629,7 +650,7 @@ func withErrorPages(next http.Handler) http.Handler {
 func (w *errorWriter) WriteHeader(status int) {
 	if status >= http.StatusBadRequest {
 		w.status = status
-		if w.page || w.token {
+		if w.page || w.token || w.bearer {
 			return
 		}
 	}
@@ -639,7 +660,7 @@ func (w *errorWriter) WriteHeader(status int) {
 func (w *errorWriter) Write(b []byte) (int, error) {
 	if w.status != 0 {
 		w.body.Write(b)
-		if w.page || w.token {
+		if w.page || w.token || w.bearer {
 			return len(b), nil
 		}
 	}

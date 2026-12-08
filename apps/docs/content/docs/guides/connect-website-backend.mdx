@@ -178,6 +178,8 @@ curl -sS -X POST "<token-endpoint>" \
 
 Then verify the access token (`aud`, expiry) and read `sub`. This is OAuth only — ID tokens and the `openid` scope are not the path yet.
 
+To ask Zitadel instead, send the access token to the metadata's `userinfo_endpoint` as `Authorization: Bearer <access-token>`. It answers `{"sub": "<user-id>"}` while the user's sign-in, or the client's refresh grant, still stands, and `401` with `invalid_token` once it has ended. It releases no other claim yet.
+
 Registered Applications via the API are a separate path ([Applications API](/docs/reference/api/applications)); this guide is the declared file + deploy path.
 
 ## Check it works

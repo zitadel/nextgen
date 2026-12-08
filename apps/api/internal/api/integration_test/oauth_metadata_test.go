@@ -34,10 +34,11 @@ const (
 )
 
 // rfc8414Fields are the metadata names RFC 8414 §2 defines, and those
-// registered for it since: RFC 8628's device_authorization_endpoint, RFC
-// 9207's authorization_response_iss_parameter_supported and the client ID
-// metadata document draft's client_id_metadata_document_supported. Every
-// field the server emits must be one of them.
+// registered for it since: OpenID Connect Discovery's userinfo_endpoint,
+// RFC 8628's device_authorization_endpoint, RFC 9207's
+// authorization_response_iss_parameter_supported and the client ID metadata
+// document draft's client_id_metadata_document_supported. Every field the
+// server emits must be one of them.
 var rfc8414Fields = map[string]bool{
 	"issuer": true, "authorization_endpoint": true, "token_endpoint": true, "jwks_uri": true,
 	"registration_endpoint": true, "scopes_supported": true, "response_types_supported": true,
@@ -51,6 +52,7 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	"userinfo_endpoint":                              true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -105,6 +107,7 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, issuer+"/authorize", doc["authorization_endpoint"])
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
+	assert.Equal(t, backChannel+"/userinfo", doc["userinfo_endpoint"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
 	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])

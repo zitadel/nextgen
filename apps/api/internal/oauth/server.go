@@ -32,7 +32,10 @@ type Config struct {
 	AuthRequests    AuthRequestStore
 	// RefreshTokens renews grants. Nil, the refresh grant is not served.
 	RefreshTokens RefreshStore
-	SigningKeys   SigningKeys
+	// AccessTokens verifies the access tokens userinfo is called with. Nil,
+	// userinfo is not served.
+	AccessTokens AccessTokenVerifiers
+	SigningKeys  SigningKeys
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
@@ -73,10 +76,14 @@ type opServer struct {
 	clients         ClientResolver
 	authRequests    AuthRequestStore
 	refreshTokens   RefreshStore
-	signingKeys     SigningKeys
-	jwksMaxAge      time.Duration
-	platformAPI     *ProtectedAPI
-	platformLogin   string
+	accessTokens    AccessTokenVerifiers
+	// platformIssuer is the `iss` of the platform project's tokens; empty
+	// without a public base.
+	platformIssuer string
+	signingKeys    SigningKeys
+	jwksMaxAge     time.Duration
+	platformAPI    *ProtectedAPI
+	platformLogin  string
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -85,17 +92,29 @@ type opServer struct {
 func New(cfg Config) *Handlers {
 	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
+		metadataServer{
+			settings:        cfg.Settings,
+			endpoints:       NewEndpointFactory(cfg.PublicBase),
+			platformAPI:     cfg.PlatformAPI,
+			clientDocuments: cfg.ClientDocuments,
+			userinfo:        cfg.AccessTokens != nil,
+		},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
 	)
+	platformIssuer := ""
+	if cfg.PublicBase != nil {
+		platformIssuer = PlatformIssuer(cfg.PublicBase)
+	}
 	ops := opServer{
 		platformEnabled: cfg.PlatformEnabled,
 		settings:        cfg.Settings,
 		clients:         cfg.Clients,
 		authRequests:    cfg.AuthRequests,
 		refreshTokens:   cfg.RefreshTokens,
+		accessTokens:    cfg.AccessTokens,
+		platformIssuer:  platformIssuer,
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,

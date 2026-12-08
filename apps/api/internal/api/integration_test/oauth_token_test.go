@@ -149,6 +149,44 @@ func TestOAuthToken(t *testing.T) {
 		})
 	}
 
+	// userinfo asks the back channel's userinfo who token is for.
+	userinfo := func(t *testing.T, token string) (*http.Response, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.EnsureTestServer(t).URL+"/oauth/"+project.ID+"/userinfo", nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+token)
+		//egress:allow integration-test harness talking to the server under test
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(raw, &body), string(raw))
+		return resp, body
+	}
+
+	// The token names the app's origin as its issuer, and comes to the
+	// server's own base, which is none of the project's issuers.
+	t.Run("userinfo answers who the access token is for", func(t *testing.T) {
+		code, userID := issue(t, false)
+		resp, body := exchange(t, url.Values{"code": {code}, "redirect_uri": {redirectURI}}, true, web.Secret)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		token, ok := body["access_token"].(string)
+		require.True(t, ok, body)
+
+		resp, body = userinfo(t, token)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		assert.Equal(t, map[string]any{"sub": userID}, body)
+
+		resp, body = userinfo(t, token+"x")
+
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		assert.Equal(t, "invalid_token", body["error"])
+		assert.Equal(t, `Bearer realm="oauth", error="invalid_token"`, resp.Header.Get("WWW-Authenticate"))
+	})
+
 	t.Run("a wrong secret is refused without using up the code", func(t *testing.T) {
 		code, _ := issue(t, false)
 

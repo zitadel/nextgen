@@ -697,8 +697,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			ClientDocuments: clientDirectory,
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
-			SigningKeys:     keyService,
-			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
+				return service.NewAccessTokenVerifier(keyService, serviceDBPool, projectID, issuer)
+			},
+			SigningKeys: keyService,
+			JWKSMaxAge:  cfg.OAuth.JWKSMaxAge,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's

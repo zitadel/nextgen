@@ -48,8 +48,11 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			ClientDocuments: h.EnsureClientDirectory(t),
 			AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-			SigningKeys:     h.EnsureKeyService(t),
-			JWKSMaxAge:      5 * time.Minute,
+			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
+				return service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), projectID, issuer)
+			},
+			SigningKeys: h.EnsureKeyService(t),
+			JWKSMaxAge:  5 * time.Minute,
 		})
 	}
 	return h.oauthHandlers.value

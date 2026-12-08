@@ -111,6 +111,16 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
+>
+> **Amended 2026-12-08** (§2, §5, §7): userinfo is served before OpenID
+> Connect ships, and answers `sub` alone until step 3 grants the standard
+> scopes and releases their claims (§6). It takes an access token issued
+> without `resource`, in the Authorization header or the form body, never
+> the URL ([RFC 6750 §2](https://www.rfc-editor.org/rfc/rfc6750#section-2)),
+> and refuses a token for an API with `invalid_token`. Every access token
+> names its session in `sid`, and its grant when it has one, so userinfo
+> checks them as an API does. The RFC 8414 metadata names
+> `userinfo_endpoint`; `openid-configuration` still answers 404.
 
 ## TL;DR
 
@@ -216,8 +226,8 @@ writes. Each path has one writer: a declared resource is read-only outside
 [Recommended sequence](#recommended-sequence)), the server is an OAuth server
 only:
 
-- It issues no ID token and serves no userinfo.
-  `/.well-known/openid-configuration` stays reserved (ADR 081 §7) and answers
+- It issues no ID token, and userinfo answers `sub` alone (amendment of
+  2026-12-08). `/.well-known/openid-configuration` stays reserved (ADR 081 §7) and answers
   404, while `/.well-known/oauth-authorization-server`
   ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) answers from step 2.
 - `openid` is not in `scopes_supported`. A standard scope the server does not
@@ -370,8 +380,8 @@ are in the release (§3), and the flow it opens seals that deployment.
   always send, and the token's `aud` is the API's identifier. A request
   without `resource` gets an access token whose `aud` is the client's
   `client_id`. Its `sub` is the user, or the client under client
-  credentials. It is for the client's own backend and, once OpenID Connect
-  ships, for userinfo. ID tokens never carry `typ: at+jwt`, so
+  credentials. It is for the client's own backend and for userinfo, which
+  refuses a token for an API. ID tokens never carry `typ: at+jwt`, so
   `protectResource` and any verifier of a no-resource token require it
   ([RFC 9068 §4](https://www.rfc-editor.org/rfc/rfc9068#section-4)). A
   request that names several resources fails.
@@ -420,7 +430,8 @@ access tokens stay out of scope. Tokens are signed with the project's keys
 ID tokens ship, since OpenID Connect Discovery requires it, and a client or
 an API may choose ES256. `sub` is
 the user's ID, and ID tokens carry `sid` so that back-channel logout can
-follow.
+follow. Access tokens carry it too, so that an API and userinfo check the
+session, or the grant the token names, on every call.
 
 An authorization code lives one minute and is redeemed once: a redemption
 that finds the code uses it up, whether it succeeds or is refused. The token

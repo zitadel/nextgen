@@ -99,6 +99,9 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		name    string
 		fixture accessTokenFixture
 		wantErr error
+		// anyIssuer builds the verifier with no issuer, so that it takes a
+		// token from any of the project's issuers.
+		anyIssuer bool
 		// How far the verifier gets: the keys, then the session. A bearer that
 		// is not a token of this issuer's kind reads neither.
 		readsKeys, readsSession bool
@@ -138,6 +141,19 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		{
 			name:      "another issuer",
 			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { c["iss"] = "https://zitadel.example/oauth/proj_customer" })},
+			wantErr:   domain.ErrInvalidToken(),
+			readsKeys: true,
+		},
+		{
+			name:      "another issuer of the project, when any is taken",
+			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { c["iss"] = "https://app.example.com/oauth/proj_platform" }), session: activeSession()},
+			anyIssuer: true,
+			readsKeys: true, readsSession: true,
+		},
+		{
+			name:      "no issuer, when any is taken",
+			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { delete(c, "iss") })},
+			anyIssuer: true,
 			wantErr:   domain.ErrInvalidToken(),
 			readsKeys: true,
 		},
@@ -247,7 +263,11 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 				token = signAccessToken(t, signer, keyID, typ, f.claims)
 			}
 
-			verifier := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, accessTokenIssuer)
+			issuer := accessTokenIssuer
+			if tt.anyIssuer {
+				issuer = ""
+			}
+			verifier := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, issuer)
 			got, err := verifier.Verify(context.Background(), token)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
