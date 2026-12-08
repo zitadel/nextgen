@@ -21,11 +21,12 @@ const warmTimeout = 5 * time.Second
 // sign-in, tens of milliseconds) for every one of them it touched. Warm runs
 // them at once, beside the rest of the server's start, and returns when all
 // are open or have failed; a failure is left to the request that needs the
-// pool, which retries it.
-func (rt *Runtime) Warm(ctx context.Context) {
+// pool, which retries it. It reports whether there was anything to open: a
+// server without cells has none.
+func (rt *Runtime) Warm(ctx context.Context) bool {
 	cfg := rt.Config()
-	if cfg.s == nil {
-		return
+	if cfg.s == nil || cfg.s.dir == nil && cfg.s.outbox == nil && cfg.s.platform == nil {
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), warmTimeout)
 	defer cancel()
@@ -56,4 +57,5 @@ func (rt *Runtime) Warm(ctx context.Context) {
 		})
 	}
 	wg.Wait()
+	return true
 }

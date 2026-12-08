@@ -2,7 +2,13 @@
 
 package instance
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+// packageInit is when this package's variables were set.
+var packageInit = time.Now()
 
 func TestStartTicksCountsFromTheLastParenthesis(t *testing.T) {
 	// The command name holds a space and a parenthesis of its own.
@@ -16,18 +22,23 @@ func TestStartTicksCountsFromTheLastParenthesis(t *testing.T) {
 	}
 }
 
-func TestBootTime(t *testing.T) {
-	got, ok := bootTime([]byte("cpu  1 2 3\nintr 5\nbtime 1765000000\nprocesses 9\n"))
-	if !ok || got != 1765000000 {
-		t.Fatalf("bootTime = %d, %v", got, ok)
+func TestUptimeSince(t *testing.T) {
+	got, ok := uptimeSince([]byte("12345.67 54321.00\n"))
+	if !ok || got != 12345*time.Second+670*time.Millisecond {
+		t.Fatalf("uptimeSince = %s, %v", got, ok)
 	}
-	if _, ok := bootTime([]byte("cpu 1\n")); ok {
-		t.Fatal("bootTime read a file without btime")
+	if _, ok := uptimeSince([]byte("")); ok {
+		t.Fatal("uptimeSince read an empty file")
 	}
 }
 
+// The process started a moment before its packages did, not up to a second
+// before (the boot time's whole seconds).
 func TestReadProcessStartHere(t *testing.T) {
 	if _, ok := readProcessStart(); !ok {
 		t.Skip("this system does not say when the process started")
+	}
+	if early := packageInit.Sub(Started()); early < 0 || early > 100*time.Millisecond {
+		t.Fatalf("the process started %s before its packages", early)
 	}
 }

@@ -38,7 +38,11 @@ func TestOnlyTheFirstRequestCarriesTheStart(t *testing.T) {
 
 	for range 2 {
 		_, span := tracer.Start(context.Background(), "GET")
-		Annotate(span, time.Now())
+		if Annotate(span, time.Now()) {
+			// A step that ends while the first request waits is on it too.
+			Mark(StepControlPlane)
+			Steps(span)
+		}
 		span.End()
 	}
 
@@ -55,7 +59,7 @@ func TestOnlyTheFirstRequestCarriesTheStart(t *testing.T) {
 	if !first["faas.coldstart"].AsBool() {
 		t.Error("the first request is not marked as a cold start")
 	}
-	for _, key := range []string{AttrRequest, AttrStartPrefix + StepMain + AttrStartSuffix, AttrStartPrefix + StepListening + AttrStartSuffix} {
+	for _, key := range []string{AttrRequest, AttrStartPrefix + StepMain + AttrStartSuffix, AttrStartPrefix + StepListening + AttrStartSuffix, AttrStartPrefix + StepControlPlane + AttrStartSuffix} {
 		v, ok := first[attribute.Key(key)]
 		if !ok || v.AsInt64() < 0 {
 			t.Errorf("%s = %v (set %v), want a duration", key, v.AsInt64(), ok)

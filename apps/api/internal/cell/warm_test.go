@@ -11,8 +11,8 @@ import (
 // A server without cells has nothing to open ahead of its requests.
 func TestWarmWithoutCellsDoesNothing(t *testing.T) {
 	var none *Runtime
-	none.Warm(context.Background())
-	New(Config{}).Warm(context.Background())
+	assert.False(t, none.Warm(context.Background()))
+	assert.False(t, New(Config{}).Warm(context.Background()))
 }
 
 // A database that refuses at start leaves the pool to the first request that
@@ -26,7 +26,7 @@ func TestWarmLeavesAnUnreachableDatabaseToTheRequests(t *testing.T) {
 	}
 
 	done := make(chan struct{})
-	go func() { rt.Warm(context.Background()); close(done) }()
+	go func() { assert.True(t, rt.Warm(context.Background())); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(warmTimeout + time.Second):

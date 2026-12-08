@@ -13,9 +13,11 @@ import (
 // /proc: 100 on every architecture Linux builds for today.
 const clockTicks = 100
 
-// processStart reads when this process started: its start time after boot
-// (/proc/self/stat, field 22) on top of the boot time (/proc/stat, btime).
-// The kernel counts in clock ticks, so it is right to ten milliseconds.
+// processStart reads when this process started: its start after boot
+// (/proc/self/stat, field 22) against the time since boot now
+// (/proc/uptime). Both count from the same boot to the hundredth of a
+// second; /proc/stat's btime would not do, being whole seconds, which puts
+// every start up to a second early.
 func processStart() time.Time {
 	if t, ok := readProcessStart(); ok {
 		return t
@@ -32,21 +34,51 @@ func readProcessStart() (time.Time, bool) {
 	if !ok {
 		return time.Time{}, false
 	}
-	system, err := os.ReadFile("/proc/stat")
+	now := time.Now()
+	up, err := os.ReadFile("/proc/uptime")
 	if err != nil {
 		return time.Time{}, false
 	}
-	boot, ok := bootTime(system)
+	uptime, ok := uptimeSince(up)
 	if !ok {
 		return time.Time{}, false
 	}
-	t := time.Unix(boot, 0).Add(time.Duration(ticks) * time.Second / clockTicks)
-	// A clock that moved since boot (or a container that reports the
-	// host's boot) can put the start in the future: then nothing is known.
-	if now := time.Now(); t.After(now) || now.Sub(t) > 24*time.Hour {
+	age := uptime - time.Duration(ticks)*time.Second/clockTicks
+	// Read once, as the process starts: an age that is negative or long is
+	// arithmetic gone wrong, not a process that old.
+	if age < 0 || age > time.Hour {
 		return time.Time{}, false
 	}
-	return t, true
+	return now.Add(-age), true
+}
+
+// uptimeSince is the first field of /proc/uptime, the time since boot, in
+// seconds with two decimals.
+func uptimeSince(uptime []byte) (time.Duration, bool) {
+	fields := bytes.Fields(uptime)
+	if len(fields) == 0 {
+		return 0, false
+	}
+	whole, frac, _ := bytes.Cut(fields[0], []byte("."))
+	secs, err := strconv.ParseInt(string(whole), 10, 64)
+	if err != nil || secs < 0 {
+		return 0, false
+	}
+	d := time.Duration(secs) * time.Second
+	if len(frac) > 0 {
+		if len(frac) > 9 {
+			frac = frac[:9]
+		}
+		n, err := strconv.ParseInt(string(frac), 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		for range 9 - len(frac) {
+			n *= 10
+		}
+		d += time.Duration(n)
+	}
+	return d, true
 }
 
 // startTicks is field 22 of /proc/<pid>/stat. The second field, the command
@@ -64,14 +96,4 @@ func startTicks(stat []byte) (int64, bool) {
 	}
 	ticks, err := strconv.ParseInt(string(fields[19]), 10, 64)
 	return ticks, err == nil
-}
-
-func bootTime(stat []byte) (int64, bool) {
-	for line := range bytes.Lines(stat) {
-		if rest, ok := bytes.CutPrefix(line, []byte("btime ")); ok {
-			boot, err := strconv.ParseInt(string(bytes.TrimSpace(rest)), 10, 64)
-			return boot, err == nil
-		}
-	}
-	return 0, false
 }

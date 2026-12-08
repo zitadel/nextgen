@@ -431,8 +431,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	// the start, not on the first request that needs each.
 	if do.serve {
 		go func() {
-			cellRT.Warm(ctx)
-			if !do.beside {
+			if cellRT.Warm(ctx) && !do.beside {
 				instance.Mark(instance.StepWarm)
 			}
 		}()
@@ -1852,8 +1851,8 @@ func withTracing(cfg instrumentation.TraceConfig, propagator propagation.TextMap
 // (instance.Annotate): a cold start is told from a warm one by its spans.
 func withInstance(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if span, ok := middleware.ServerSpan(r.Context()); ok {
-			instance.Annotate(span, time.Now())
+		if span, ok := middleware.ServerSpan(r.Context()); ok && instance.Annotate(span, time.Now()) {
+			defer instance.Steps(span)
 		}
 		next.ServeHTTP(w, r)
 	})

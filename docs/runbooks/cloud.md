@@ -958,10 +958,12 @@ the root admin.
 - **Cold starts:** the first request of a function instance waits for
   Vercel to start the instance and for the server's own start. Its server
   span carries `faas.coldstart: true` and, in milliseconds after the
-  process started, the end of each step of the start
-  (`zitadel.start.main_ms`, `listening_ms`, `warm_ms`, and
-  `control_plane_ms` or `platform_reader_ms` once the app beside the cell
-  is ready) and the request's own start (`zitadel.start.request_ms`). Every
+  process started (read from `/proc`, to the hundredth of a second), the
+  end of each step of the start that ended before the request was answered
+  (`zitadel.start.main_ms`, `listening_ms`, `warm_ms` where there are cell
+  connections to open, and `control_plane_ms` or `platform_reader_ms` once
+  the app beside the cell is ready) and the request's own start
+  (`zitadel.start.request_ms`). Every
   server span names its instance (`zitadel.instance.id`), so grouping by it
   shows how many requests an instance answered, and how many at once. In
   Datadog, `service:zitadel.server @faas.coldstart:true` finds them; the

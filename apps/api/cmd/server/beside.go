@@ -110,14 +110,19 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 			b.app = a
 			b.mu.Unlock()
 			b.handler = a.handler
-			close(b.ready)
+			// Marked before the requests waiting for it go on, so the first
+			// of them can carry it.
 			if do.queue != nil {
 				instance.Mark(instance.StepPlatformReader)
+			} else {
+				instance.Mark(instance.StepControlPlane)
+			}
+			close(b.ready)
+			if do.queue != nil {
 				// A copy takes no key migration either: the lead's does it.
 				slog.Info("the control plane's read side runs beside this cell, over the region's copy")
 				return
 			}
-			instance.Mark(instance.StepControlPlane)
 			slog.Info("the control plane runs beside this cell")
 			go func() {
 				if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {

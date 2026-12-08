@@ -87,23 +87,35 @@ func Mark(step string) {
 }
 
 // Annotate puts the process on span, a request's server span, and on the
-// first request of the process its start: faas.coldstart and every step
-// marked by then. Only the first caller of a process gets the start, whether
-// or not its span records.
-func Annotate(span trace.Span, requestStart time.Time) {
-	first := claimed.CompareAndSwap(false, true)
+// first request of the process marks it as the cold start, with the
+// request's own start after the process's. It reports whether span is the
+// first: its caller then calls Steps once the request is answered. Only the
+// first caller of a process gets the start, whether or not its span records.
+func Annotate(span trace.Span, requestStart time.Time) (first bool) {
+	first = claimed.CompareAndSwap(false, true)
+	if !span.IsRecording() {
+		return first
+	}
+	span.SetAttributes(attribute.String(AttrID, id))
+	if first {
+		span.SetAttributes(
+			semconv.FaaSColdstart(true),
+			attribute.Int64(AttrRequest, requestStart.Sub(started).Milliseconds()),
+		)
+	}
+	return first
+}
+
+// Steps puts every step marked by now on span, the first request's server
+// span, once that request is answered: a step that ended while the request
+// waited for it (the app beside the cell, the connections opened ahead) is
+// on it too.
+func Steps(span trace.Span) {
 	if !span.IsRecording() {
 		return
 	}
-	span.SetAttributes(attribute.String(AttrID, id))
-	if !first {
-		return
-	}
-	attrs := []attribute.KeyValue{
-		semconv.FaaSColdstart(true),
-		attribute.Int64(AttrRequest, requestStart.Sub(started).Milliseconds()),
-	}
 	mu.Lock()
+	attrs := make([]attribute.KeyValue, 0, len(steps))
 	for step, d := range steps {
 		attrs = append(attrs, attribute.Int64(AttrStartPrefix+step+AttrStartSuffix, d.Milliseconds()))
 	}
