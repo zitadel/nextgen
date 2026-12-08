@@ -5,7 +5,7 @@ const grace = { user_id: "usr_picker_grace", display: "Grace Picker" };
 const shop = { id: "proj_picker_shop", name: "Shop" };
 const store = { id: "proj_picker_store", name: "Store" };
 
-/** Where the page reads the reader's session: the platform's project. */
+/** Where the page reads the reader's session: the platform's own. */
 const sessionRead = "/api/v1/platform/sessions/me";
 
 /** The project a sent request's path names. */

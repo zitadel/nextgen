@@ -24,9 +24,9 @@ const grace: Reader = { user_id: "usr_docs_grace", display: "Grace from the docs
 
 /** The API's paths these tests send to; the stub answers each of them. */
 const stubbed =
-  /^\/api\/v1\/projects\/[^/]*\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+)$/;
+  /^\/api\/v1\/(?:platform\/sessions\/me|projects\/[^/]*\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+))$/;
 
-/** Where the page reads the reader's session: the platform's project. */
+/** Where the page reads the reader's session: the platform's own. */
 const sessionRead = "/api/v1/platform/sessions/me";
 
 /** A sent path with its project left out, which the operation's example fills. */
