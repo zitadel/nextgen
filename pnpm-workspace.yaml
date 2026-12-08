@@ -47,7 +47,7 @@ catalog:
   "@fumadocs/story": ^1.5.3
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/server": ^2.4.0
-  "@mridang/vite-plugin-nuxt-module": ^0.3.10
+  "@mridang/vite-plugin-nuxt-module": ^0.3.12
   "@mswjs/http-middleware": ^0.10.3
   "@nuxt/kit": ^4.7.0
   "@nuxt/schema": ^4.7.0
