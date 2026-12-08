@@ -2680,7 +2680,8 @@ function teamField(team: TeamRecord, field: string): string {
 /**
  * Whether a user leaving a team, or every team, leaves a project with no
  * owner, as `ensureProjectOwnerRemains` in `internal/service` refuses it: the
- * user is the one active member of a team that owns a project.
+ * user is the one active member, who is an active user, of a team that owns
+ * a project.
  *
  * @param userId - The user who leaves.
  * @param teamId - The one team they leave, or undefined when they leave every team.
@@ -2692,7 +2693,11 @@ function leavesNoOwner(userId: string, teamId?: string): boolean {
       return false;
     }
     const active = [...store.memberships.values()].filter((membership) => {
-      return membership.teamId === claim.teamId && membership.status === "active";
+      return (
+        membership.teamId === claim.teamId &&
+        membership.status === "active" &&
+        store.users.get(membership.userId)?.status === "active"
+      );
     });
     return active.length === 1 && active[0]?.userId === userId;
   });
