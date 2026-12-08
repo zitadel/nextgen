@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/maputil"
@@ -61,7 +62,7 @@ func importFile(
 		return err
 	}
 
-	if err := ensureDependencies(ctx, v2Pool.Statements(), doc.Header); err != nil {
+	if err := ensureDependencies(ctx, v2Pool, doc.Header); err != nil {
 		return err
 	}
 
@@ -89,24 +90,79 @@ func importFile(
 		participationTeamID = &tid
 	}
 
+	schemaJSON, err := json.Marshal(schema)
+	if err != nil {
+		return fmt.Errorf("marshal user schema for audit: %w", err)
+	}
+
 	if err := v2Pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		if err := tx.Statements().CreateUser(ctx, &domain.CreateUser{
+		createUser := &domain.CreateUser{
 			ProjectID:               doc.Header.ProjectID,
 			SchemaURL:               doc.Header.SchemaURL,
 			ID:                      doc.Header.ID,
 			InitialMembershipTeamID: participationTeamID,
 			Attributes:              attrs,
-		}); err != nil {
+		}
+		if err := tx.Statements().CreateUser(ctx, createUser); err != nil {
 			return fmt.Errorf("create user: %w", err)
 		}
-		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{
+		attrMap, err := attrs.Attributes().ToMap()
+		if err != nil {
+			return fmt.Errorf("flatten user attributes for audit: %w", err)
+		}
+		attrKeys, attrValues := audit.UserAttributeAuditFields(attrMap, schemaJSON)
+		if err := emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeUserCreated,
+			Category:   domain.EventCategoryEntity,
+			ProjectID:  createUser.ProjectID,
+			EntityType: "user",
+			EntityID:   createUser.ID,
+			UserID:     createUser.ID,
+			Payload: domain.UserCreatedPayload{
+				SchemaID:      createUser.SchemaURL,
+				AttributeKeys: attrKeys,
+				Attributes:    attrValues,
+			},
+		}); err != nil {
+			return err
+		}
+		if participationTeamID != nil {
+			if err := emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+				Type:       domain.EventTypeTeamMembershipUpdated,
+				Category:   domain.EventCategoryAdmin,
+				ProjectID:  createUser.ProjectID,
+				EntityType: "team",
+				EntityID:   *participationTeamID,
+				UserID:     createUser.ID,
+				Payload: domain.TeamMembershipUpdatedPayload{
+					UserID: createUser.ID,
+					TeamID: *participationTeamID,
+					Status: domain.MembershipStatusActive.String(),
+				},
+			}); err != nil {
+				return err
+			}
+		}
+		pwSet := &domain.SetUserPassword{
 			ProjectID:   doc.Header.ProjectID,
 			UserID:      doc.Header.ID,
 			EncodedHash: pw.EncodedHash,
-		}); err != nil {
+		}
+		if err := tx.Statements().SetUserPassword(ctx, pwSet); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		return nil
+		return emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthFactorPasswordSet,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  pwSet.ProjectID,
+			EntityType: "user_password",
+			EntityID:   pwSet.ID,
+			UserID:     pwSet.UserID,
+			Payload: domain.AuthFactorPayload{
+				UserID:   pwSet.UserID,
+				FactorID: pwSet.ID,
+			},
+		})
 	}); err != nil {
 		// Several replicas starting at once (a serverless platform brings up
 		// one process per request from cold, all reading the same document)

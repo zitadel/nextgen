@@ -144,7 +144,23 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		if err := tx.Statements().CreateAuthzAssignment(ctx, owner); err != nil {
 			return err
 		}
-		return emitAuthzGranted(ctx, tx.Statements(), owner)
+		// The exchange's caller is the app, so name the user as actor the
+		// way team.created and team.membership.updated do in this TX.
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthzGranted,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  owner.ProjectID,
+			EntityType: "authz_assignment",
+			EntityID:   owner.ID,
+			UserID:     owner.PrincipalUserID(),
+			ActorID:    &userID,
+			ActorType:  &actorHuman,
+			Payload: domain.AuthzGrantedPayload{
+				PrincipalType: owner.PrincipalType.String(),
+				PrincipalID:   owner.PrincipalID,
+				Relation:      owner.Relation,
+			},
+		})
 	})
 
 	if err != nil {

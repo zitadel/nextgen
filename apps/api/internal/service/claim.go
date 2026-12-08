@@ -198,7 +198,11 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 		})
 	})
 	if err != nil {
-		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to create claim challenge")
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to create claim challenge")
 	}
 	return &ClaimInitResult{
 		ClaimURL: s.consoleBaseURL +
@@ -392,6 +396,9 @@ func (s *claimService) Window(ctx context.Context, projectID, challengeID string
 		}
 		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to load claim challenge")
 	}
+	// Bind only after the challenge resolves so a made-up project ID writes
+	// no request.api, and join its chain before the response is observed.
+	audit.BindPublicRequest(ctx, projectID, "", "")
 	audit.JoinCorrelation(ctx, challenge.CorrelationID)
 	project, err := stmts.GetProjectByID(ctx, projectID)
 	if err != nil {

@@ -142,7 +142,7 @@ included.
 |-------|-------------|-----------|
 | A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
 | An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
-| A project claim | the init's `request.api` | the completion's `authz.granted` |
+| A project claim | `claim.challenge_created` at `claim/init` | the completion's `authz.granted` |
 
 An event of a request that reads no carrier has none: `request_id` joins the
 events of that request. A session and a token are no carriers, so what they
@@ -241,6 +241,7 @@ tracked below.
 | `PersonalAccessTokenService.Create`: a person created a personal access token (ADR 095) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (the client of the access token that created it; none from a Console session), `type` (`personal_access_token`), `expires_at`; the owner is the actor and the `user_id` |
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
+| `ExchangeSession` replaced a previous session token (`PreviousTokenID`) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set)_ |
 | A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
 | A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
 | A person disconnected one app (`revokeMyConsent`, `RevokeConsent`): its consent, refresh grants and unredeemed codes end | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`app_disconnected`); `user_id` and `client_id` columns set, `entity_id` empty |
@@ -249,10 +250,11 @@ tracked below.
 | A client revoked one of its grant's refresh tokens at the revocation endpoint (`RefreshService.Revoke`, RFC 7009) | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`client_revoked`); `user_id` and `session_id` columns set |
 | Session delete token peers (`DeleteTokensBySessionID`; ids unavailable). A session delete leaves the session's refresh grants (ADR 082, amendment 2026-12-03) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired (30 days idle or 90 days since it was given), or its user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
-| `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |
+| `CreateSession` / `ExchangeSession` / the anonymous session a login flow mints when none is supplied (`resolveFlowSession`) | `session.established` | `session` | `session` | `user_id` (secondary; empty for an anonymous shell) |
+| Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
-| sessions.gc reaper (SessionsGC.Perform) | `session.expired` | `session` | `session` | _(empty; actor type system) |
+| sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |

@@ -1163,8 +1163,9 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 				}, nil),
 		)
 
-		err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_platform", UserID: "user_1"}).
-			Apply(t.Context(), stmts)
+		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_platform", UserID: "user_1"})
+		action.EndPersonalAccessTokensIn("proj_platform")
+		err := action.Apply(t.Context(), stmts)
 		require.NoError(t, err)
 
 		require.Len(t, events, 3)
@@ -1209,8 +1210,9 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
 		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
 
-		err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"}).
-			Apply(t.Context(), stmts)
+		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"})
+		action.EndPersonalAccessTokensIn("proj_1")
+		err := action.Apply(t.Context(), stmts)
 		require.NoError(t, err)
 
 		type recorded struct{ eventType, sessionID, payload string }

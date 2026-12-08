@@ -161,18 +161,27 @@ func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 	assert.Equal(t, domain.MembershipStatusActive, membership.Status)
 	// The owner grant: editor on that one team, for that user.
 	assert.Equal(t, domain.NewPersonalTeamOwnerAssignment(ensureTestPlatform, "team_minted", "user_1"), owner)
-	// The membership is recorded like one the membership API writes.
-	var joined *domain.Event
+	// The membership and the owner grant are recorded with the user as actor,
+	// the way team.created is: the exchange's caller is the app.
+	var joined, granted *domain.Event
 	for _, ev := range events {
-		if ev.EventType == domain.EventTypeTeamMembershipUpdated {
+		switch ev.EventType {
+		case domain.EventTypeTeamMembershipUpdated:
 			joined = ev
+		case domain.EventTypeAuthzGranted:
+			granted = ev
 		}
 	}
 	require.NotNil(t, joined, "the membership is recorded")
 	assert.Equal(t, ensureTestPlatform, joined.ProjectID)
 	assert.Equal(t, "team_minted", *joined.EntityID)
 	assert.Equal(t, "user_1", *joined.UserID)
+	assert.Equal(t, "user_1", *joined.ActorID)
+	assert.Equal(t, domain.EventActorTypeHuman, *joined.ActorType)
 	assert.JSONEq(t, `{"user_id":"user_1","team_id":"team_minted","status":"active"}`, string(joined.Payload))
+	require.NotNil(t, granted, "the owner grant is recorded")
+	assert.Equal(t, "user_1", *granted.ActorID)
+	assert.Equal(t, domain.EventActorTypeHuman, *granted.ActorType)
 }
 
 func TestEnsurePersonalTeam_TheNameIsAPureFunctionOfTheUserID(t *testing.T) {

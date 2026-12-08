@@ -499,7 +499,9 @@ type TokenStatements interface {
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
-	DeleteTokenByID(ctx context.Context, projectID, tokenID string) error
+	// DeleteTokenByID deletes the token. deleted is false when no row matched;
+	// that is no error, so callers that emit auth.token.revoked skip the event.
+	DeleteTokenByID(ctx context.Context, projectID, tokenID string) (deleted bool, err error)
 	DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error
 	// DeletePersonalAccessTokensByUserID ends the personal access tokens of
 	// userID in projectID that have not expired at now, and answers how
@@ -912,8 +914,10 @@ type RefreshGrantStatements interface {
 	// A grant whose current token is no longer tokenID, or an unknown one, is
 	// left as it is and returns a [database.NoRowFoundError].
 	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
-	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
-	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrant deletes the grant. deleted is false when no row
+	// matched; that is no error, so callers that emit auth.token.revoked skip
+	// the event under concurrent revoke.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
 }

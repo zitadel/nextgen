@@ -45,7 +45,20 @@ func stubDBWithSchemas(t *testing.T, schemas ...*domain.JSONSchema) *service.DB 
 	}).AnyTimes()
 	stubUserSchemas(stmts, schemas...)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 	return service.NewPool(pool)
+}
+
+// allowAnonymousSessionTransaction lets resolveFlowSession create a session
+// inside a transaction and write session.established / auth.token.issued.
+func allowAnonymousSessionTransaction(ctrl *gomock.Controller, pool *servicemocks.MockPool, stmts *servicemocks.MockAllStatements) {
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		}).AnyTimes()
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 }
 
 // testUserSchema is the schema newDef's definitions name.
@@ -519,6 +532,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 			}
 		}
 		pool.EXPECT().Statements().Return(stmts).AnyTimes()
+		allowAnonymousSessionTransaction(ctrl, pool, stmts)
 		svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, requestClients{
 			"client_1": {ApplicationID: "app_1", Name: "Acme Reports", FirstParty: true},
 		})
@@ -693,6 +707,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 				}
 			}
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 			_, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
@@ -822,6 +837,7 @@ func TestFlowService_Start_PersistsSession(t *testing.T) {
 		return nil
 	}).Times(1)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil)
 
@@ -851,6 +867,7 @@ func TestFlowService_Start_RecordsUserAgent(t *testing.T) {
 		return nil
 	}).Times(1)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil)
 
@@ -1159,6 +1176,7 @@ func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
 			}
 			stubUserSchemas(stmts, testUserSchema)
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 			result, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{

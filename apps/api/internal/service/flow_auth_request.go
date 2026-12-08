@@ -257,8 +257,9 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
 		})
 	}); err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
 		}
 		return domain.ErrInternal(err).WithMessage("failed to store the consent")
 	}
@@ -305,6 +306,9 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if err != nil {
 		return "", err
 	}
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
 	// RFC 6749 §4.1.2.1: the resource owner denied the request.
 	const denied = "access_denied"
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
@@ -329,6 +333,9 @@ func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequest
 	if err != nil {
 		return "", err
 	}
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
 	var answer string
 	err = a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if answer, err = refuseAuthRequest(ctx, tx.Statements(), request, refusal); err != nil {
@@ -342,7 +349,6 @@ func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequest
 // emitAuthRequestRefused writes the auth.request.refused event of request,
 // which its client is told it was refused with refusal.
 func emitAuthRequestRefused(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, in flowengine.AuthRequestInput, refusal string) error {
-	audit.JoinCorrelation(ctx, request.CorrelationID)
 	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthRequestRefused,
 		Category:   domain.EventCategoryAuth,
@@ -354,8 +360,9 @@ func emitAuthRequestRefused(ctx context.Context, stmts AllStatements, request *d
 		ClientID:   request.ClientID,
 		Payload:    domain.AuthRequestRefusedPayload{Error: refusal},
 	}); err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
 		}
 		return domain.ErrInternal(err).WithMessage("failed to record the refused authorization request")
 	}

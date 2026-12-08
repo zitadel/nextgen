@@ -7,6 +7,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // FlowCreateUserWithPasswordHandler implements the `create_user` on_success:
@@ -107,6 +108,9 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	err = h.userService.ApplyActions(ctx, createUserAction, setPasswordAction, recordFactorsAction)
 	if err != nil {
 		if derr, ok := errors.AsType[domain.Error](err); ok && derr.Code == domain.ErrUserAlreadyExists().Code {
+			if unique, ok := errors.AsType[*database.UniqueError](err); ok {
+				emitUserCreateFailedBestEffort(ctx, h.db.Statements(), in.ProjectID, unique)
+			}
 			return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(flowengine.StepErrorUserAlreadyExists, err)}, nil
 		}
 		// A password the policy rejects stays on the step, next to the field,

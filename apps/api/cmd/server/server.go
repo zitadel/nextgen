@@ -1469,9 +1469,12 @@ func buildHTTPMux(
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
 	// A request a project admitted writes its request.api like the API's.
+	// WithUserAgentMiddleware is what fills metadata.client.ip on that event.
 	if oauthHandlers != nil {
 		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
-			return observe(audit.WithRequestEventMiddleware(requestEvents, h))
+			return observe(middleware.WithUserAgentMiddleware(
+				audit.WithRequestEventMiddleware(requestEvents, h),
+			))
 		})
 	}
 	// What the configuration switched on beside the API, each at a path of

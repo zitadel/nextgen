@@ -171,6 +171,7 @@ func (s *SchemaService) classifyCreateConflict(ctx context.Context, projectID, s
 // return position, which the OpenAPI error analysis needs: it cannot see
 // through the resolver's $ref loader indirection (domain.classifyFetchError).
 func resolveSchemaError(err error) error {
+	err = mapStorageError(err)
 	de, ok := errors.AsType[domain.Error](err)
 	if !ok {
 		// The resolver reports an envelope that expired after the last

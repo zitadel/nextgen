@@ -172,6 +172,7 @@ func TestListEventsByUser(t *testing.T) {
 			"auth.check.failed",    // the rejected password
 			"auth.check.succeeded", // the accepted one
 			"auth.attempt.handed_off",
+			"auth.token.revoked", // the anonymous session token the exchange replaced
 			"session.established",
 			"auth.token.issued",
 		}, types(events))
@@ -201,6 +202,7 @@ func TestListEventsByUser(t *testing.T) {
 			"auth.check.succeeded",
 			"auth.check.succeeded",
 			"auth.attempt.handed_off",
+			"auth.token.revoked", // the anonymous session token the exchange replaced
 			"session.established",
 			"auth.token.issued",
 		}, types(events))

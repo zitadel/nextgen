@@ -195,15 +195,18 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			result.RemovedMemberships = append(result.RemovedMemberships, removed...)
 			return nil
 		}
-		if err := memberships(deactivateTeamMembershipsStmt, membershipRemoved, projectID, id); err != nil {
-			return err
-		}
+		// Users before memberships: LockUserAccess locks a deleted user's row
+		// then their memberships, so locking owned users here first keeps the
+		// two cascades from deadlocking on Postgres.
 		rows, err := tx.Query(ctx, deactivateTeamOwnedUsersStmt, userDeactivated, projectID, id)
 		if err != nil {
 			return wrapError(err)
 		}
 		if result.DeactivatedUserIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 			return wrapError(err)
+		}
+		if err := memberships(deactivateTeamMembershipsStmt, membershipRemoved, projectID, id); err != nil {
+			return err
 		}
 		if err := memberships(deactivateOwnedUsersMembershipsStmt, membershipRemoved, projectID, projectID, id); err != nil {
 			return err

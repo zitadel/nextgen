@@ -90,6 +90,11 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 		return nil, exchangeConflict(err)
 	}
 	oldTokenID := target.TokenID
+	// A token the client could already hold is one on a session the attempt
+	// named. InsertSession mints a throwaway token for a brand-new session
+	// that CreateSessionToken immediately replaces in this same exchange —
+	// that is not a rotation a client observed, so it is not revoked in events.
+	hadClientToken := attempt.SessionID != nil && HasRealSessionToken(oldTokenID)
 	if err := store.UpdateSessionAfterExchange(ctx, projectID, target.ID, userID, ttl); err != nil {
 		return nil, exchangeConflict(err)
 	}
@@ -102,6 +107,9 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	}
 	if err := store.CreateSessionToken(ctx, refreshed, oldTokenID); err != nil {
 		return nil, exchangeConflict(err)
+	}
+	if hadClientToken {
+		refreshed.PreviousTokenID = oldTokenID
 	}
 	refreshed.FlowID = attempt.FlowID
 	refreshed.CorrelationID = attempt.CorrelationID

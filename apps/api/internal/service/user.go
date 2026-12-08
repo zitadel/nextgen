@@ -279,6 +279,9 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 		if setPassword, ok := action.(*SetPasswordUserAction); ok {
 			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
+		if deleteUser, ok := action.(*DeleteUserAction); ok {
+			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -303,13 +306,15 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 }
 
 func emitUserCreateFailedBestEffort(ctx context.Context, stmts AllStatements, projectID string, unique *database.UniqueError) {
-	_ = audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreateFailed,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  projectID,
 		EntityType: "user",
 		Payload:    domain.UserCreateFailedPayload{KeyName: unique.Constraint()},
-	})
+	}); err != nil {
+		slog.WarnContext(ctx, "failed to emit user.create.failed", slog.String("project_id", projectID), slog.Any("error", err))
+	}
 }
 
 func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ *domain.User, err error) {
@@ -1620,12 +1625,23 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 
 type DeleteUserAction struct {
 	DeleteUserInput
+	// tokenProjectID is the project whose people hold personal access
+	// tokens; [userService.ApplyActions] sets it.
+	tokenProjectID string
 }
 
 func NewDeleteUserAction(input DeleteUserInput) *DeleteUserAction {
 	return &DeleteUserAction{
 		DeleteUserInput: input,
 	}
+}
+
+// EndPersonalAccessTokensIn names the project whose people hold personal
+// access tokens: deleting a user of that project ends their tokens in its
+// transaction (ADR 095 §3). Outside that project the delete is skipped, so
+// Spanner never scans tokens.user_id without an index for a customer project.
+func (o *DeleteUserAction) EndPersonalAccessTokensIn(projectID string) {
+	o.tokenProjectID = projectID
 }
 
 func (o *DeleteUserAction) Prepare(_ context.Context) error {
@@ -1645,7 +1661,7 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
 			return err
 		}
-		if trail, err = endUserAccess(ctx, stmts, o.ProjectID, o.UserID); err != nil {
+		if trail, err = endUserAccess(ctx, stmts, o.ProjectID, o.UserID, o.tokenProjectID); err != nil {
 			return err
 		}
 	}
@@ -1699,8 +1715,9 @@ type deletedUserTrail struct {
 // personal access tokens, each one auth.token.revoked with reason
 // user_deleted when any ended. It first locks the user's sessions and
 // memberships, which the delete then removes, for [deletedUserTrail.emit]
-// to record once it has.
-func endUserAccess(ctx context.Context, stmts AllStatements, projectID, userID string) (*deletedUserTrail, error) {
+// to record once it has. tokenProjectID is the project whose people hold
+// personal access tokens; empty, or a different project, ends none.
+func endUserAccess(ctx context.Context, stmts AllStatements, projectID, userID, tokenProjectID string) (*deletedUserTrail, error) {
 	access, err := stmts.LockUserAccess(ctx, projectID, userID)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the user's sessions and memberships")
@@ -1708,8 +1725,10 @@ func endUserAccess(ctx context.Context, stmts AllStatements, projectID, userID s
 	if err := endUserGrants(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted); err != nil {
 		return nil, err
 	}
-	if err := endPersonalAccessTokens(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted, time.Now().UTC()); err != nil {
-		return nil, err
+	if tokenProjectID != "" && projectID == tokenProjectID {
+		if err := endPersonalAccessTokens(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted, time.Now().UTC()); err != nil {
+			return nil, err
+		}
 	}
 	return &deletedUserTrail{access: access}, nil
 }

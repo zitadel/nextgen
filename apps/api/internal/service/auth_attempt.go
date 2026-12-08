@@ -604,6 +604,9 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 		// explicitly also puts user.already_exists into the generated error
 		// unions: erroranalysis cannot look into the txExtra closure.
 		if errors.Is(err, domain.ErrUserAlreadyExists()) {
+			if unique, ok := errors.AsType[*database.UniqueError](err); ok {
+				emitUserCreateFailedBestEffort(ctx, s.stmts.Statements(), input.ProjectID, unique)
+			}
 			return nil, domain.ErrUserAlreadyExists().WithParent(err)
 		}
 		if de, ok := errors.AsType[domain.Error](err); ok {

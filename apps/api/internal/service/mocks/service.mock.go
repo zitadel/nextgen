@@ -2550,11 +2550,12 @@ func (c *MockAllStatementsDeleteProjectByIDCall) DoAndReturn(f func(context.Cont
 }
 
 // DeleteRefreshGrant mocks base method.
-func (m *MockAllStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) error {
+func (m *MockAllStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DeleteRefreshGrant", ctx, projectID, id)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // DeleteRefreshGrant indicates an expected call of DeleteRefreshGrant.
@@ -2570,19 +2571,19 @@ type MockAllStatementsDeleteRefreshGrantCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsDeleteRefreshGrantCall) Return(arg0 error) *MockAllStatementsDeleteRefreshGrantCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsDeleteRefreshGrantCall) Return(deleted bool, err error) *MockAllStatementsDeleteRefreshGrantCall {
+	c.Call = c.Call.Return(deleted, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteRefreshGrantCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantCall {
+func (c *MockAllStatementsDeleteRefreshGrantCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteRefreshGrantCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteRefreshGrantCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantCall {
+func (c *MockAllStatementsDeleteRefreshGrantCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteRefreshGrantCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -2779,11 +2780,12 @@ func (c *MockAllStatementsDeleteSessionsCall) DoAndReturn(f func(context.Context
 }
 
 // DeleteTokenByID mocks base method.
-func (m *MockAllStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) error {
+func (m *MockAllStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DeleteTokenByID", ctx, projectID, tokenID)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // DeleteTokenByID indicates an expected call of DeleteTokenByID.
@@ -2799,19 +2801,19 @@ type MockAllStatementsDeleteTokenByIDCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsDeleteTokenByIDCall) Return(arg0 error) *MockAllStatementsDeleteTokenByIDCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsDeleteTokenByIDCall) Return(deleted bool, err error) *MockAllStatementsDeleteTokenByIDCall {
+	c.Call = c.Call.Return(deleted, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteTokenByIDCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteTokenByIDCall {
+func (c *MockAllStatementsDeleteTokenByIDCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteTokenByIDCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteTokenByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteTokenByIDCall {
+func (c *MockAllStatementsDeleteTokenByIDCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteTokenByIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11953,11 +11955,12 @@ func (c *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall) DoAndReturn(
 }
 
 // DeleteTokenByID mocks base method.
-func (m *MockTokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) error {
+func (m *MockTokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DeleteTokenByID", ctx, projectID, tokenID)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // DeleteTokenByID indicates an expected call of DeleteTokenByID.
@@ -11973,19 +11976,19 @@ type MockTokenStatementsDeleteTokenByIDCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockTokenStatementsDeleteTokenByIDCall) Return(arg0 error) *MockTokenStatementsDeleteTokenByIDCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockTokenStatementsDeleteTokenByIDCall) Return(deleted bool, err error) *MockTokenStatementsDeleteTokenByIDCall {
+	c.Call = c.Call.Return(deleted, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockTokenStatementsDeleteTokenByIDCall) Do(f func(context.Context, string, string) error) *MockTokenStatementsDeleteTokenByIDCall {
+func (c *MockTokenStatementsDeleteTokenByIDCall) Do(f func(context.Context, string, string) (bool, error)) *MockTokenStatementsDeleteTokenByIDCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockTokenStatementsDeleteTokenByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockTokenStatementsDeleteTokenByIDCall {
+func (c *MockTokenStatementsDeleteTokenByIDCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockTokenStatementsDeleteTokenByIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

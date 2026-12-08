@@ -34,7 +34,7 @@ func TestTokenStatements_CreateKeepsPresetTokenID(t *testing.T) {
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		t.Cleanup(func() {
-			_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+			_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 		})
 		assert.Equal(t, wantID, tok.TokenID)
 		got, err := d.stmts.GetTokenByID(t.Context(), projectID, wantID)
@@ -63,7 +63,7 @@ func TestTokenStatements_GetByID(t *testing.T) {
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			require.NotEmpty(t, tok.TokenID)
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+				_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 			})
 
 			got, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -108,7 +108,7 @@ func TestTokenStatements_List_CursorNilExpiresAt(t *testing.T) {
 			ids = append(ids, tok.TokenID)
 			tokenID := tok.TokenID
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID)
+				_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID)
 			})
 		}
 
@@ -169,7 +169,7 @@ func TestTokenStatements_Revocation(t *testing.T) {
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+				_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 			})
 
 			// A fresh record is active.
@@ -177,14 +177,16 @@ func TestTokenStatements_Revocation(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, got.Active(time.Now()), "a fresh record grants its token")
 
-			require.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID))
+			_, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+			require.NoError(t, err)
 
 			// The record is gone, so the verifier resolves nothing.
 			_, err = d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
 			// Revoking again is a no-op rather than an error.
-			require.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID))
+			_, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+			require.NoError(t, err)
 		})
 
 		t.Run("revoking_a_session_deletes_the_tokens_it_issued", func(t *testing.T) {
@@ -204,7 +206,7 @@ func TestTokenStatements_Revocation(t *testing.T) {
 				}
 				require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 				t.Cleanup(func() {
-					_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+					_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 				})
 				return tok
 			}
@@ -241,7 +243,7 @@ func TestTokenStatements_Revocation(t *testing.T) {
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+				_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 			})
 
 			got, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -251,7 +253,8 @@ func TestTokenStatements_Revocation(t *testing.T) {
 
 		t.Run("revoking_an_unknown_token_is_a_no_op", func(t *testing.T) {
 			projectID := ensureProject(t, d.stmts)
-			assert.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, "tkn-does-not-exist"))
+			_, err := d.stmts.DeleteTokenByID(t.Context(), projectID, "tkn-does-not-exist")
+			assert.NoError(t, err)
 		})
 
 		t.Run("project_credentials_are_storable_and_revocable", func(t *testing.T) {
@@ -271,7 +274,7 @@ func TestTokenStatements_Revocation(t *testing.T) {
 					require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 					require.NotEmpty(t, tok.TokenID, "persisting mints the jti that makes the secret revocable")
 					t.Cleanup(func() {
-						_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+						_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 					})
 
 					got, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -281,7 +284,8 @@ func TestTokenStatements_Revocation(t *testing.T) {
 					assert.Nil(t, got.SessionID)
 					assert.True(t, got.Active(time.Now()))
 
-					require.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID))
+					_, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+					require.NoError(t, err)
 					_, err = d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
 					assert.ErrorIs(t, err, new(database.NoRowFoundError))
 				})
@@ -306,7 +310,7 @@ func TestTokenStatements_ListProjectPreview(t *testing.T) {
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+				_, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 			})
 			return tok
 		}
@@ -339,7 +343,8 @@ func TestTokenStatements_ListProjectPreview(t *testing.T) {
 		assert.Equal(t, domain.TokenTypeProjectPreview, found.Items[0].Type)
 
 		// Revoked, the lookup comes back empty and the caller mints a new one.
-		require.NoError(t, d.stmts.DeleteTokenByID(t.Context(), projectID, preview.TokenID))
+		_, err := d.stmts.DeleteTokenByID(t.Context(), projectID, preview.TokenID)
+		require.NoError(t, err)
 		assert.Empty(t, listPreview().Items)
 	})
 }
@@ -454,7 +459,7 @@ func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
 				SecretHash: domain.HashSecret(uniqueSuffix(t)),
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
-			t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })
+			t.Cleanup(func() { _, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })
 			return tok
 		}
 		live := []*domain.Token{newPAT(owner, now.Add(time.Hour)), newPAT(owner, now.Add(48*time.Hour))}
@@ -464,7 +469,7 @@ func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
 		sessionID := "sess-pat-end-" + uniqueSuffix(t)
 		sessionToken := &domain.Token{ProjectID: projectID, UserID: owner, Type: domain.TokenTypeSessionToken, SessionID: &sessionID, Scope: []string{}}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), sessionToken))
-		t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, sessionToken.TokenID) })
+		t.Cleanup(func() { _, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, sessionToken.TokenID) })
 
 		ended, err := d.stmts.DeletePersonalAccessTokensByUserID(t.Context(), projectID, owner, now)
 		require.NoError(t, err)

@@ -135,6 +135,21 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		// them alike.
 		audit.BindFlow(ctx, session.FlowID)
 		audit.JoinCorrelation(ctx, session.CorrelationID)
+		if session.PreviousTokenID != "" {
+			sid := session.ID
+			if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+				Type:       domain.EventTypeAuthTokenRevoked,
+				Category:   domain.EventCategoryAuth,
+				ProjectID:  session.ProjectID,
+				EntityType: "token",
+				EntityID:   session.PreviousTokenID,
+				UserID:     stringValue(session.UserID),
+				SessionID:  &sid,
+				Payload:    domain.AuthTokenRevokedPayload{},
+			}); err != nil {
+				return err
+			}
+		}
 		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
 			return err
 		}

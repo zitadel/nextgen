@@ -131,8 +131,10 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
 	// A back-channel request derives no issuer, so the authenticated client
-	// is what names the project its request.api belongs to.
+	// is what names the project its request.api belongs to, and the client
+	// itself is what names client_id on that event.
 	audit.BindPublicRequest(ctx, projectID, "", "")
+	audit.BindPublicClient(ctx, r.Data.ClientID)
 	c.refreshing = refreshing
 	return c, nil
 }
