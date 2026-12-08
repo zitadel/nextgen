@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { appendFile, mkdir, symlink, writeFile } from "node:fs/promises";
@@ -12,6 +12,7 @@ import { ManualClock } from "@tests/fixtures/clock";
 import type { Daemons } from "@tests/fixtures/daemon";
 import { it } from "@tests/fixtures";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const resolver = vi.hoisted(() => ({ missing: false }));
 
@@ -506,6 +507,37 @@ describe("reading a server's log file", () => {
 
     await expect(log.next()).resolves.toBe("level=INFO msg=b\n");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to read a log that is a link to another file",
+    async ({ dir, other }) => {
+      await writeFile(join(other, "id_ed25519"), "secret");
+      const path = await aLogFile(dir);
+      await symlink(join(other, "id_ed25519"), path);
+
+      const error = await rejectionOf(() => {
+        return new AppendedLog(path).next();
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "ELINK" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to read a log that is a named pipe",
+    async ({ dir }) => {
+      const path = await aLogFile(dir);
+      execFileSync("mkfifo", [path]);
+
+      const error = await rejectionOf(() => {
+        return new AppendedLog(path).next();
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
 
   it("follows the file until it is stopped, handing over what was there apart from what came after", async ({
     dir,

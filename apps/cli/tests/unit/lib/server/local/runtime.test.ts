@@ -78,6 +78,31 @@ describe("local server runtime metadata", () => {
     await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
   });
 
+  it("reads a binary record's log as the directory's own, whatever path the record holds", async ({
+    dir: cwd,
+  }) => {
+    const paths = localRuntimePaths(cwd);
+    const metadata: RuntimeMetadata = {
+      schema_version: 1,
+      backend: "binary",
+      pid: 12345,
+      command: "node /path/to/zitadel-server.js",
+      log_path: "/dev/zero",
+      server_package: "@zitadel/server",
+      server_version: "0.1.0-alpha.5",
+      port: 8081,
+      server_url: "http://localhost:8081",
+      data_dir: paths.dataDir,
+      created_at: "2026-06-09T00:00:00.000Z",
+      cli_version: "0.0.0-test",
+    };
+    await writeRuntimeMetadata(cwd, metadata);
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual({ ...metadata, log_path: paths.logFile });
+  });
+
   it("treats legacy runtime metadata without backend as Docker metadata", async ({ dir: cwd }) => {
     const paths = await ensureLocalState(cwd);
     const metadata = runtimeFor(cwd);

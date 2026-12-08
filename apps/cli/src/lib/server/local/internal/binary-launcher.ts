@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { constants, createReadStream, readFileSync, readdirSync } from "node:fs";
-import { type FileHandle, open, stat } from "node:fs/promises";
+import { constants, readFileSync, readdirSync } from "node:fs";
+import { type FileHandle, open } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -451,25 +451,61 @@ export class AppendedLog {
    * @returns The new text, or an empty string when there is none or the file is missing. A file
    *   shorter than what was read of it is another one, as after it was deleted, and is read
    *   from the top.
-   * @throws When the file exists and cannot be read.
+   * @throws `ELINK` when the log is a link, `ENOTFILE` when it is not a regular file, such as
+   *   a named pipe or a device, and any other error reading it.
    */
   async next(): Promise<string> {
+    const handle = await AppendedLog.opened(this.path);
+    if (handle === undefined) {
+      return "";
+    }
     try {
-      const { size } = await stat(this.path);
-      if (size < this.offset) {
+      const opened = await handle.stat();
+      if (!opened.isFile()) {
+        throw Object.assign(
+          new Error(`${this.path} is not a regular file, and the CLI reads only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
+      if (opened.size < this.offset) {
         this.offset = 0;
       }
-      if (size === this.offset) {
+      if (opened.size === this.offset) {
         return "";
       }
       const bytes = await buffer(
-        createReadStream(this.path, { start: this.offset, end: size - 1 }),
+        handle.createReadStream({ start: this.offset, end: opened.size - 1, autoClose: false }),
       );
       this.offset += bytes.length;
       return this.decoder.write(bytes);
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /**
+   * Opens the log for reading without following a link at its name, as the server's log is
+   * never written through one, and without waiting on a named pipe.
+   *
+   * @param path - The log file.
+   * @returns The open log, or `undefined` when it does not exist.
+   * @throws `ELINK` when the log is a link, and any other error opening it.
+   */
+  private static async opened(path: string): Promise<FileHandle | undefined> {
+    try {
+      return await open(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+      );
     } catch (error) {
       if (isErrno(error, "ENOENT")) {
-        return "";
+        return undefined;
+      }
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(`${path} is a link, and the CLI does not read the server's log through a link`),
+          { code: "ELINK" },
+        );
       }
       throw error;
     }

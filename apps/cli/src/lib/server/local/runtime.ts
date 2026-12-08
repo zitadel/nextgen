@@ -128,6 +128,10 @@ export type BinaryRuntimeMetadata = RuntimeMetadataBase & {
   backend: "binary";
   pid: number;
   command: string;
+  /**
+   * The server's log. A record read back names the log of the directory it was read from,
+   * whatever path the file holds: a project's own record must not send `logs` to another file.
+   */
   log_path: string;
   server_package: string;
   server_version: string;
@@ -512,6 +516,15 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
   }
 }
 
+/**
+ * A runtime record as the CLI uses it, checked field by field. A binary server's log is
+ * the directory's own `.zitadel/local/server.log`, never the path the record holds.
+ *
+ * @param input - The record as parsed from the file.
+ * @param directory - The directory the record was read from.
+ * @returns The record.
+ * @throws {LocalServerError} `record-malformed` when a field is missing or has the wrong type.
+ */
 function normalizeRuntimeMetadata(
   input: Record<string, unknown>,
   directory: string,
@@ -560,7 +573,7 @@ function normalizeRuntimeMetadata(
       backend: "binary",
       pid: input.pid,
       command: input.command,
-      log_path: input.log_path,
+      log_path: localRuntimePaths(directory).logFile,
       server_package: input.server_package,
       server_version: input.server_version,
     };

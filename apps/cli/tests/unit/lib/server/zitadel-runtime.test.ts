@@ -74,7 +74,7 @@ async function directoryRecording(cwd: string, pid: number, command: string): Pr
     aBinaryRecord({
       pid,
       command,
-      log_path: join(cwd, "server.log"),
+      log_path: localRuntimePaths(cwd).logFile,
       data_dir: join(cwd, LOCAL_DATA_DIR),
     }),
   );
@@ -404,7 +404,7 @@ describe("LocalRuntime", () => {
 
     it("reads the end of the server's log", async ({ dir: cwd }) => {
       await directoryWithAGoneServer(cwd);
-      await writeFile(join(cwd, "server.log"), "one\ntwo\nthree\n");
+      await writeFile(localRuntimePaths(cwd).logFile, "one\ntwo\nthree\n");
 
       const { lines } = await at(cwd).logs({ tail: 2 });
 
@@ -414,7 +414,7 @@ describe("LocalRuntime", () => {
     it("picks the last lines at a level from the whole log", async ({ dir: cwd }) => {
       await directoryWithAGoneServer(cwd);
       await writeFile(
-        join(cwd, "server.log"),
+        localRuntimePaths(cwd).logFile,
         "level=WARN msg=first\nlevel=WARN msg=second\nlevel=INFO msg=a\nlevel=INFO msg=b\n",
       );
 
@@ -470,7 +470,10 @@ describe("LocalRuntime", () => {
       dir: cwd,
     }) => {
       await directoryWithAGoneServer(cwd);
-      await writeFile(join(cwd, "server.log"), "level=INFO msg=first\nlevel=INFO msg=last\n");
+      await writeFile(
+        localRuntimePaths(cwd).logFile,
+        "level=INFO msg=first\nlevel=INFO msg=last\n",
+      );
       const printed: string[] = [];
 
       await at(cwd).follow({
