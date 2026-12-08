@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AppWindow, EllipsisVertical } from "lucide-react";
+import { AppWindow } from "lucide-react";
 
 import { api } from "@/api/zitadel";
 import { CLI, CliCommand } from "@/components/cli-hint";
@@ -9,18 +9,18 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_MENU_CELL_NARROW,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -98,7 +98,7 @@ function ApplicationsScreen() {
         {applications.length === 0 ? (
           <NoApplications />
         ) : (
-          <div className={RESOURCE_TABLE_WRAP}>
+          <ResourceScrollCard>
             {/* The design's widths; Clients takes what the others leave, at
                 least 200px, and below that the table scrolls. */}
             <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[52rem]")}>
@@ -117,7 +117,7 @@ function ApplicationsScreen() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </ResourceScrollCard>
         )}
       </div>
       <LoadMore paging={paging} />
@@ -145,15 +145,15 @@ function ApplicationTableRow({ application }: { application: ApplicationRow }) {
         <Badge variant="secondary">{applicationSourceLabel(application.declared)}</Badge>
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(application.updated_at)}</TableCell>
-      <TableCell className={`${RESOURCE_MENU_CELL_NARROW} text-right`}>
-        <RowMenu name={application.slug} icon={EllipsisVertical}>
+      <ResourceMenuCell narrow>
+        <RowMenu name={application.slug}>
           <DropdownMenuItem asChild>
             <Link to="/applications/$applicationId" params={params}>
               View application
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

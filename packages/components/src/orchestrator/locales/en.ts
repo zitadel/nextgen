@@ -259,6 +259,8 @@ export const en: Record<string, string> = {
   "error.sso_creation_disabled":
     "There is no account for this sign-in, and new accounts cannot be created with this provider.",
   "error.flow_restart_required": "Your sign-in could not be continued. Please start again.",
+  "error.flow_cookie_missing":
+    "Your sign-in could not continue because this browser did not send its sign-in cookie. Reload the page, or open the sign-in page in its own tab. If this keeps happening, allow cookies for this site.",
   "error.passkey_registration_invalid":
     "The new passkey could not be verified. Please try registering it again.",
   "error.sso_user_schema_mismatch":

@@ -72,7 +72,13 @@ type Props = {
  * blank.
  */
 export function SettingsPanel({ revision }: Props) {
-  const issues = useMemo(() => publishedContrastIssues(revision), [revision]);
+  const sides = paletteSides(revision.theme?.mode);
+  // Only the palettes the theme mode renders: an issue on a side the login
+  // never shows is not one the operator can hit.
+  const issues = useMemo(
+    () => publishedContrastIssues(revision).filter((issue) => sides.includes(issue.theme)),
+    [revision, sides],
+  );
   const radius = revision.shape?.radius;
 
   return (
@@ -139,12 +145,31 @@ export function SettingsPanel({ revision }: Props) {
       </section>
 
       <Separator />
-      <PaletteSection side="dark" revision={revision} issues={issues} />
-      <PaletteSection side="light" revision={revision} issues={issues} />
+      {sides.map((side) => (
+        <PaletteSection
+          key={`${side}-${sides.length}`}
+          side={side}
+          revision={revision}
+          issues={issues}
+          // Open when it is the only palette, as dark is when both show.
+          defaultOpen={side === "dark" || sides.length === 1}
+        />
+      ))}
       <Separator />
     </section>
   );
 }
+
+/** Which palettes a theme mode renders (D81): auto shows both. */
+function paletteSides(mode: ThemeMode | undefined): readonly ThemeSide[] {
+  if (mode === "light") return LIGHT_ONLY;
+  if (mode === "dark") return DARK_ONLY;
+  return BOTH_SIDES;
+}
+const LIGHT_ONLY: readonly ThemeSide[] = ["light"];
+const DARK_ONLY: readonly ThemeSide[] = ["dark"];
+// Dark is listed first.
+const BOTH_SIDES: readonly ThemeSide[] = ["dark", "light"];
 
 /**
  * Contrast measured on what renders — the revision over the maintained
@@ -168,12 +193,14 @@ function PaletteSection({
   side,
   revision,
   issues,
+  defaultOpen,
 }: {
   side: ThemeSide;
   revision: BrandingRevision;
   issues: ContrastIssue[];
+  defaultOpen: boolean;
 }) {
-  const [open, setOpen] = useState(side === "dark");
+  const [open, setOpen] = useState(defaultOpen);
   const sideIssues = issues.filter((issue) => issue.theme === side);
   const palette = revision.theme?.[side]?.palette ?? {};
   const defaults = maintainedPalette(side);

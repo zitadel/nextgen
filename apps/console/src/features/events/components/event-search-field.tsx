@@ -1,8 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Search, UserRound, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 
 import {
@@ -49,9 +50,12 @@ export function EventSearchField({
   current,
   me,
   besideEvent = false,
+  inputRef: field,
 }: {
   current: EventsSearch;
   me?: string;
+  /** The field's input: the caller moves focus to it. */
+  inputRef: RefObject<HTMLInputElement | null>;
   /**
    * An event is open in its drawer. Where the drawer covers the list's right
    * it covers the field's too, and the list under the field keeps to the part
@@ -62,7 +66,6 @@ export function EventSearchField({
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
   const firstOption = useRef<HTMLButtonElement>(null);
   const chips = chipFilters(current);
   const mine = me !== undefined && current.actor === me;
@@ -114,7 +117,7 @@ export function EventSearchField({
         >
           {/* A label, so a click anywhere in the box but on a chip's button
               puts the caret in the field. */}
-          <label className="border-input bg-background focus-within:border-ring focus-within:ring-ring/50 dark:bg-input/30 flex min-h-9 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border py-1 pr-1 pl-2.5 shadow-xs focus-within:ring-[3px]">
+          <label className="border-input bg-background focus-within:border-ring focus-within:ring-ring/50 dark:bg-input/30 flex min-h-9 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border py-1 pr-1 pl-2.5 shadow-xs focus-within:ring-[3px]">
             <Search
               aria-hidden
               strokeWidth={1.5}
@@ -232,9 +235,9 @@ function Chip({
   removeLabel: string;
 }) {
   return (
-    <span className="bg-muted text-foreground flex h-6 max-w-64 min-w-0 items-center gap-1 rounded-sm pl-1.5 text-xs">
+    <span className="bg-muted text-foreground flex h-6 max-w-80 min-w-0 items-center gap-1 rounded-sm pl-1.5 text-xs">
       <span className="text-muted-foreground shrink-0">{name}:</span>
-      <IdText id={value} title={value} className="min-w-0" />
+      <IdText id={value} title={value} className={`min-w-0 ${MONO_VALUE}`} />
       <button
         type="button"
         aria-label={removeLabel}
@@ -292,7 +295,7 @@ function Meaning({ meaning }: { meaning: SearchMeaning }) {
     return (
       <>
         <span className="text-muted-foreground shrink-0">Open event</span>
-        <IdText id={meaning.id} title={meaning.id} className="text-foreground" />
+        <IdText id={meaning.id} title={meaning.id} className={`${MONO_VALUE} text-foreground`} />
       </>
     );
   }
@@ -300,7 +303,11 @@ function Meaning({ meaning }: { meaning: SearchMeaning }) {
   return (
     <>
       <span className="text-muted-foreground shrink-0">{meaning.filter.label}</span>
-      <IdText id={meaning.value} title={meaning.value} className="text-foreground" />
+      <IdText
+        id={meaning.value}
+        title={meaning.value}
+        className={`${MONO_VALUE} text-foreground`}
+      />
       {reading && <span className="text-muted-foreground shrink-0 text-xs">{reading}</span>}
     </>
   );

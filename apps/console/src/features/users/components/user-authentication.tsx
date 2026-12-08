@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { IdText } from "@/components/id-text";
+import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { DETAIL_VALUE, DetailRow, DetailRows } from "@/components/detail-page";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/date";
@@ -90,14 +92,14 @@ function identityLinkRows(
         <Link
           to="/authentication/idps/$idpId"
           params={{ idpId: idp.id }}
-          className="hover:text-foreground hover:underline"
+          className={SECONDARY_LINK}
         >
           {idp.definition.display_name}
         </Link>
       ) : (
         // The connection list may be refused (`idp.read`); the id is still
         // the honest name for it.
-        <span className="font-mono">{link.connection_id}</span>
+        <IdText id={link.connection_id} title={link.connection_id} className={MONO_VALUE} />
       ),
       value: `Linked ${formatDate(link.created_at)}`,
     };
