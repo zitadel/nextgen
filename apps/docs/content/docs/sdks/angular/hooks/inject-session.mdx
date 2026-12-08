@@ -1,0 +1,40 @@
+---
+title: injectSession
+description: Read whether a user is signed in, and who, from Angular components.
+---
+
+`injectSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```ts
+import { Component } from "@angular/core";
+import { injectSession } from "@zitadel/sdk-angular";
+
+@Component({
+  selector: "app-account-menu",
+  template: `
+    @switch (session.status()) {
+      @case ("loading") {}
+      @case ("error") { <span role="alert">Session unavailable</span> }
+      @case ("authenticated") {
+        <a href="/profile">{{ session.session()?.display ?? session.session()?.identifier ?? "Account" }}</a>
+      }
+      @default { <a href="/login">Sign in</a> }
+    }
+  `,
+})
+export class AccountMenu {
+  protected readonly session = injectSession();
+}
+```
+
+Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals, so you read them as `session.status()`.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/angular#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.

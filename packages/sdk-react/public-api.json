@@ -10,7 +10,20 @@
       "user": {
         "name": "useUser",
         "why": "React hooks are named use*, and useUser reads the signed-in user from the same shared store as useSession."
-      }
+      },
+      "extras": [
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
+      ]
     }
   }
 }

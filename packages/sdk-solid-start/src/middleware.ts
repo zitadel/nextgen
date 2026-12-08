@@ -3,6 +3,7 @@ import type {
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
+  ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -75,6 +76,14 @@ export interface ZitadelSolidFetchEvent {
      * or proxied, and {@link getAuth} reads an absent verdict as signed out.
      */
     zitadelAuth?: ZitadelAuthResult;
+    /**
+     * The backend and the project the middleware judged this request's session by.
+     *
+     * The middleware writes it beside `zitadelAuth`, so `getMe` reads the signed-in user's data
+     * from the same backend for the same project. It is absent where `zitadelAuth` is, and
+     * `getMe` then answers `null`.
+     */
+    zitadelConnection?: ZitadelServerConnection;
   };
   /**
    * The direct client address, when the platform adapter resolves one.
@@ -319,8 +328,8 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 }
 
 /**
- * Judges the session, writes the verdict to the event's `locals`, and redirects signed-out
- * visitors away from protected routes.
+ * Judges the session, writes the verdict and the backend and project it judged it by to the
+ * event's `locals`, and redirects signed-out visitors away from protected routes.
  *
  * Either way the response carries the session cookies that the judgement asks for. When the
  * Zitadel server cannot say whether the session is live, a protected route answers `503`
@@ -358,6 +367,7 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
   // A dead session's cookie is cleared so the browser stops replaying it (each
   // replay costs a backend session check), and a session of this project still
   // under the shared name is copied to the project's own cookie. A live session
