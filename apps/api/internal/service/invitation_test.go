@@ -631,13 +631,13 @@ func TestInvitationService_Replace(t *testing.T) {
 				expectActivationUser(s, "user_b")
 				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").Return(&domain.Invitation{
-					ProjectID:         invitationProjectID,
-					ID:                "inv_old",
-					Type:              domain.InvitationTypeUserActivation,
-					UserActivation:    &domain.InvitationUserActivation{UserID: "user_a"},
-					Status:            domain.InvitationStatusPending,
-					ExpiresAt:         now.Add(time.Hour),
-					JourneyID:         "journey_old",
+					ProjectID:      invitationProjectID,
+					ID:             "inv_old",
+					Type:           domain.InvitationTypeUserActivation,
+					UserActivation: &domain.InvitationUserActivation{UserID: "user_a"},
+					Status:         domain.InvitationStatusPending,
+					ExpiresAt:      now.Add(time.Hour),
+					JourneyID:      "journey_old",
 				}, nil).Times(2)
 			},
 			wantErr: domain.ErrInvitationInvalid(),
