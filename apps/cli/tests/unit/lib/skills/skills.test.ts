@@ -30,6 +30,10 @@ describe("Skills.bundled", () => {
   it("names the skills the package carries", async ({ dir: packageRoot }) => {
     expect(await Skills.bundled(packageRoot)).toEqual(["zitadel", "zitadel-cli"]);
   });
+
+  it("refuses a package that carries no bundle", async ({ other: packageRoot }) => {
+    await expect(Skills.bundled(packageRoot)).rejects.toThrow("The skills bundle was not found");
+  });
 });
 
 describe("Skills.dirs", () => {

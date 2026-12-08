@@ -206,14 +206,8 @@ export class Workspace {
    * Writes the file, and the directories above it that do not exist yet.
    */
   private async store(change: FileChange): Promise<void> {
-    const { path, next, mode, atomic = false } = change;
-    const inside = this.within(path);
-
-    if (atomic) {
-      await this.files.replaceText(inside, next, { mode });
-    } else {
-      await this.files.writeText(inside, next, { mode });
-    }
+    const { path, next, mode } = change;
+    await this.files.writeText(this.within(path), next, { mode });
     if (mode !== undefined) {
       await SecretFile.enforceMode(path, mode);
     }

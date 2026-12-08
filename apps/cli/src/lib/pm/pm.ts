@@ -1,6 +1,6 @@
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { Output } from "@/lib/ui/output";
 
 import { Manifest, type PackageJson } from "./manifest";
@@ -302,7 +302,7 @@ export class PM {
   ): Promise<readonly string[]> {
     const dir = resolve(cwd);
     const dirs = [...below, dir];
-    if (await pathExists(join(dir, ".git"))) {
+    if (await PM.holds(dir, ".git")) {
       return dirs;
     }
     const parent = dirname(dir);
@@ -311,6 +311,22 @@ export class PM {
       return [below[0] ?? dir];
     }
     return PM.projectDirectories(parent, dirs);
+  }
+
+  /**
+   * Whether `dir` holds an entry called `name`. Any failure to look, such as a link in the way,
+   * reads as "no": it chooses between two ways forward and decides nothing about safety.
+   *
+   * @param dir - A directory.
+   * @param name - The entry to look for in it.
+   * @returns Whether it is there.
+   */
+  private static async holds(dir: string, name: string): Promise<boolean> {
+    try {
+      return (await new Folder(dir).stat(name)) !== undefined;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -326,7 +342,7 @@ export class PM {
       return declared;
     }
     for (const [lockfile, name] of LOCKFILES) {
-      if (await pathExists(join(dir, lockfile))) {
+      if (await PM.holds(dir, lockfile)) {
         return name;
       }
     }
@@ -342,16 +358,17 @@ export class PM {
    *   manifest or it names none.
    */
   private static async declaredIn(dir: string): Promise<PMName | undefined> {
-    const manifest = await Manifest.read(dir).catch(() => {
-      return undefined;
-    });
-    const declared = manifest?.json.packageManager;
-    if (typeof declared !== "string") {
+    try {
+      const declared = (await Manifest.read(dir)).json.packageManager;
+      if (typeof declared !== "string") {
+        return undefined;
+      }
+      const name = declared.split("@")[0];
+      return name === "npm" || name === "pnpm" || name === "yarn" || name === "bun"
+        ? name
+        : undefined;
+    } catch {
       return undefined;
     }
-    const name = declared.split("@")[0];
-    return name === "npm" || name === "pnpm" || name === "yarn" || name === "bun"
-      ? name
-      : undefined;
   }
 }

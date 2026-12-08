@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 import semver from "semver";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { mapBounded } from "@/lib/map-bounded";
 import { ZITADEL_SCOPE } from "@/lib/upgrade/defaults";
 import { Dependencies } from "@/lib/upgrade/dependencies";
@@ -109,7 +108,7 @@ export class SchemaWriter {
       ),
     ];
     const existing = await mapBounded(directories, 1, async (directory) => {
-      return pathExists(join(cwd, directory));
+      return (await new Folder(cwd).stat(directory)) !== undefined;
     });
     const created = new Set(
       directories.filter((_directory, index) => {
@@ -133,8 +132,7 @@ export class SchemaWriter {
     });
     if (!options.dryRun) {
       await mapBounded(stale, 1, async (entry) => {
-        await mkdir(join(cwd, dirname(entry.file.path)), { recursive: true });
-        await writeFile(join(cwd, entry.file.path), entry.file.contents);
+        await new Folder(cwd).writeText(entry.file.path, entry.file.contents);
       });
     }
     return {
@@ -168,16 +166,18 @@ export class SchemaWriter {
     if (semver.valid(cliVersion) === null) {
       return undefined;
     }
-    const dependencies = await Dependencies.read(cwd, ZITADEL_SCOPE).catch(() => {
-      return undefined;
-    });
-    const pin = dependencies?.exact().find((dependency) => {
-      return dependency.isAhead(cliVersion);
-    });
-    if (pin === undefined) {
+    try {
+      const dependencies = await Dependencies.read(cwd, ZITADEL_SCOPE);
+      const pin = dependencies?.exact().find((dependency) => {
+        return dependency.isAhead(cliVersion);
+      });
+      if (pin === undefined) {
+        return undefined;
+      }
+      return { name: pin.name, version: pin.specifier };
+    } catch {
       return undefined;
     }
-    return { name: pin.name, version: pin.specifier };
   }
 
   /**

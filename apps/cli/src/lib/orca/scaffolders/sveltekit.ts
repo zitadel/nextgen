@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -48,7 +47,7 @@ export class SvelteKitScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await rm(join(cwd, "src/routes/+page.svelte"), { force: true });
-    await rm(join(cwd, "src/routes/+layout.svelte"), { force: true });
+    await new Folder(cwd).remove("src/routes/+page.svelte", { force: true });
+    await new Folder(cwd).remove("src/routes/+layout.svelte", { force: true });
   }
 }

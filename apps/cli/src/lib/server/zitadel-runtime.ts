@@ -1,10 +1,11 @@
-import { readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
 
 import { ZitadelError, errorMessage } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { currentUser } from "@/lib/uidgid";
 
 import {
@@ -1273,28 +1274,23 @@ export class LocalRuntime extends ZitadelRuntime {
       // running on this folder's data are found by their command lines, and
       // stopped before the data is deleted from under them.
       const discovery = await this.directory.servers.current();
-      if (!discovery.supported) {
-        const recordExists = await readFile(localRuntimePaths(this.cwd).runtimeFile, "utf8").then(
-          () => {
-            return true;
-          },
-          () => {
-            return false;
-          },
+      if (
+        !discovery.supported &&
+        (await new Folder(this.cwd).readIfExists(LOCAL_RUNTIME_FILE)) !== undefined
+      ) {
+        throw new LocalServerError(
+          "processes-unlistable",
+          "E_VALIDATION",
+          "The local runtime record cannot be read and the machine's processes cannot be listed",
+          { error: discovery.error },
         );
-        if (recordExists) {
-          throw new LocalServerError(
-            "processes-unlistable",
-            "E_VALIDATION",
-            "The local runtime record cannot be read and the machine's processes cannot be listed",
-            { error: discovery.error },
-          );
-        }
       }
-      const realPath = (path: string): Promise<string> => {
-        return realpath(path).catch(() => {
+      const realPath = async (path: string): Promise<string> => {
+        try {
+          return await realpath(path);
+        } catch {
           return resolve(path);
-        });
+        }
       };
       const dataDir = await realPath(localRuntimePaths(this.cwd).dataDir);
       const listed = await Promise.all(

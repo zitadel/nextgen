@@ -1,7 +1,7 @@
 import { basename, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isFile } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
@@ -80,7 +80,7 @@ export class NextPatcher extends AbstractRulePatcher {
       for (const name of names) {
         for (const extension of BOUNDARY_EXTENSIONS) {
           const path = join(dir, `${name}.${extension}`);
-          if (path !== target && (await isFile(join(cwd, path)))) {
+          if (path !== target && (await new Folder(cwd).stat(path))?.isFile === true) {
             throw boundaryConflict(path, target, unknownVersion);
           }
         }

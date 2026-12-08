@@ -1,6 +1,6 @@
-import { join } from "node:path";
+import { posix } from "node:path";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp, ScaffoldPlan } from "./file-writer/types";
@@ -59,9 +59,11 @@ export async function withoutExistingTargets(
   cwd: string,
 ): Promise<FileOp[]> {
   const kept: FileOp[] = [];
+  const folder = new Folder(cwd);
   for (const op of ops) {
     if (op.kind === "write") {
-      if (!(await pathExists(join(cwd, op.path)))) {
+      const names = await folder.list(posix.dirname(op.path));
+      if (!names?.includes(posix.basename(op.path))) {
         kept.push(op);
       }
       continue;
@@ -69,8 +71,9 @@ export async function withoutExistingTargets(
     if (op.kind === "edit" && op.overwrites) {
       const candidates = typeof op.path === "string" ? [op.path] : op.path;
       const present = await Promise.all(
-        candidates.map((candidate) => {
-          return pathExists(join(cwd, candidate));
+        candidates.map(async (candidate) => {
+          const names = await folder.list(posix.dirname(candidate));
+          return names?.includes(posix.basename(candidate)) === true;
         }),
       );
       if (!present.includes(true)) {

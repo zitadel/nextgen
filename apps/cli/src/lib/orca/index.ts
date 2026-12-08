@@ -1,9 +1,10 @@
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { readdir } from "node:fs/promises";
+import { basename, dirname, relative, resolve } from "node:path";
+
+import { FsSafeError } from "@openclaw/fs-safe";
 
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { readDirIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 
 import { detectors } from "./detectors";
 import { detectDevPort } from "./detectors/port";
@@ -262,37 +263,49 @@ export class Orca {
     // A directory that does not exist yet is created only now, so a refusal or
     // a dry run leaves no trace of it, and an undo removes it again with any
     // parent it took to create it.
-    const created = await mkdir(cwd, { recursive: true });
+    const created = await this.topmostMissing(resolve(cwd));
+    if (created !== undefined) {
+      await new Folder(dirname(created)).mkdir(relative(dirname(created), resolve(cwd)));
+    }
     const before = await listEntries(cwd);
     const workspace = await ScaffoldWorkspace.open(cwd, target.entries);
     const undo = () => {
       return created === undefined
         ? undoScaffold(cwd, before, workspace)
-        : rm(created, { recursive: true, force: true });
+        : new Folder(dirname(created)).remove(basename(created), { recursive: true, force: true });
     };
-    // Starting from a resolved promise puts the scaffolder lookup, which throws
-    // for an unknown framework, under the same undo as the scaffold itself.
-    const facts = await Promise.resolve()
-      .then(() => {
-        return this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
-      })
-      .then(() => {
-        return workspace?.moveInto(cwd);
-      })
-      .then(() => {
-        return this.detect(cwd, framework);
-      })
-      .catch(async (error: unknown) => {
-        await undo();
-        throw error;
-      });
-    return {
-      facts,
-      undo,
-      keep: async () => {
-        await workspace?.drop();
-      },
-    };
+    // The scaffolder lookup, which throws for an unknown framework, is inside
+    // the same undo as the scaffold itself.
+    try {
+      await this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
+      await workspace?.moveInto(cwd);
+      return {
+        facts: await this.detect(cwd, framework),
+        undo,
+        keep: async () => {
+          await workspace?.drop();
+        },
+      };
+    } catch (error) {
+      await undo();
+      throw error;
+    }
+  }
+
+  /**
+   * The topmost folder on the way to `path` that does not exist yet, which creating
+   * `path` makes first.
+   *
+   * @param path - An absolute path.
+   * @returns The topmost missing folder, or `undefined` when `path` exists.
+   * @throws A refusal when a link is in the way, and any other failure to look.
+   */
+  private async topmostMissing(path: string): Promise<string | undefined> {
+    const parent = dirname(path);
+    if (parent === path || (await new Folder(parent).stat(basename(path))) !== undefined) {
+      return undefined;
+    }
+    return (await this.topmostMissing(parent)) ?? path;
   }
 
   /**
@@ -404,7 +417,7 @@ export async function inspectScaffoldTarget(
   // A scaffold target that does not exist yet has no entries: the scaffold
   // creates it, as a framework's own generator creates `my-app`, so a `--cwd`
   // naming the new app's directory works before that directory does.
-  const names = [...(await readDirIfExists(cwd))].sort();
+  const names = [...((await new Folder(cwd).list(".")) ?? [])].sort();
   const others: string[] = [];
   for (const name of names) {
     if (!(await isLocalRuntimeEntry(cwd, name, localDirectory))) {
@@ -424,22 +437,26 @@ export async function inspectScaffoldTarget(
 /**
  * Whether a project directory is a directory, or does not exist yet, which a
  * scaffold creates. One that is a file, or lies under one, is not.
+ *
+ * @param cwd - The project directory.
+ * @returns Whether the directory can be scaffolded into, or created.
+ * @throws A refusal when the folder above it is a link, and any other failure to look.
  */
 export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
-  return stat(cwd).then(
-    (stats) => {
-      return stats.isDirectory();
-    },
-    (error: unknown) => {
-      if (isErrno(error, "ENOENT")) {
-        return true;
-      }
-      if (isErrno(error, "ENOTDIR")) {
-        return false;
-      }
-      throw error;
-    },
-  );
+  const path = resolve(cwd);
+  const parent = dirname(path);
+  if (parent === path) {
+    return true;
+  }
+  try {
+    const entry = await new Folder(parent).stat(basename(path));
+    return entry === undefined ? isDirectoryOrMissing(parent) : entry.isDirectory;
+  } catch (error) {
+    if (error instanceof FsSafeError && error.code === "invalid-path") {
+      return false;
+    }
+    throw error;
+  }
 }
 
 /**
@@ -447,27 +464,33 @@ export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
  * (`ensureLocalState`): a `.zitadel` that holds nothing but the local runtime,
  * or a `.gitignore` that holds nothing but the line ignoring it. Either may be
  * empty once `reset` has removed the runtime.
+ *
+ * @param cwd - The project directory.
+ * @param name - An entry in it.
+ * @param localDirectory - Where a started local server keeps its state.
+ * @returns Whether the entry is only what `start` wrote.
  */
 async function isLocalRuntimeEntry(
   cwd: string,
   name: string,
   localDirectory: string,
 ): Promise<boolean> {
-  try {
-    if (name === dirname(localDirectory)) {
-      const inside = await readdir(join(cwd, name));
-      return inside.every((entry) => {
+  const folder = new Folder(cwd);
+  if (name === dirname(localDirectory)) {
+    const inside = await folder.list(name);
+    return (
+      inside?.every((entry) => {
         return entry === basename(localDirectory);
-      });
-    }
-    if (name === ".gitignore") {
-      const lines = (await readFile(join(cwd, name), "utf8")).split(/\r?\n/);
-      return lines.every((line) => {
+      }) === true
+    );
+  }
+  if (name === ".gitignore") {
+    const text = await folder.readIfExists(name);
+    return (
+      text?.split(/\r?\n/).every((line) => {
         return ["", `${localDirectory}/`].includes(line.trim());
-      });
-    }
-  } catch {
-    // Not a directory, or not a readable file: not what `start` wrote.
+      }) === true
+    );
   }
   return false;
 }
@@ -478,15 +501,26 @@ async function isLocalRuntimeEntry(
  */
 type DirectoryListing = ReadonlyMap<string, ReadonlySet<string> | undefined>;
 
+/**
+ * Lists what a directory holds, and what each folder in it holds. A link counts
+ * as a file, whatever it points to.
+ *
+ * @param cwd - The project directory.
+ * @returns The listing to undo against.
+ */
 async function listEntries(cwd: string): Promise<DirectoryListing> {
-  const listing = new Map<string, ReadonlySet<string> | undefined>();
-  for (const entry of await readdir(cwd, { withFileTypes: true })) {
-    listing.set(
-      entry.name,
-      entry.isDirectory() ? new Set(await readdir(join(cwd, entry.name))) : undefined,
-    );
-  }
-  return listing;
+  const folder = new Folder(cwd);
+  // `Folder` has no answer for "is this a link", and `stat` refuses one, so the
+  // kind of each entry is read here, without following links.
+  const entries = await readdir(cwd, { withFileTypes: true });
+  return new Map(
+    await Promise.all(
+      entries.map(async (entry) => {
+        const inside = entry.isDirectory() ? await folder.list(entry.name) : undefined;
+        return [entry.name, inside === undefined ? undefined : new Set(inside)] as const;
+      }),
+    ),
+  );
 }
 
 /**
@@ -494,6 +528,10 @@ async function listEntries(cwd: string): Promise<DirectoryListing> {
  * it added, including entries added inside a directory `cwd` already held,
  * then moves back what is still in the backup, which the scaffold replaced or
  * a failure kept from coming back.
+ *
+ * @param cwd - The project directory.
+ * @param before - What the directory held before the scaffold.
+ * @param workspace - The workspace the scaffold ran in, when it had one.
  */
 async function undoScaffold(
   cwd: string,
@@ -501,14 +539,15 @@ async function undoScaffold(
   workspace: ScaffoldWorkspace | undefined,
 ): Promise<void> {
   const replaced = new Set(await workspace?.replaced());
-  for (const entry of await readdir(cwd)) {
+  const folder = new Folder(cwd);
+  for (const entry of (await folder.list(".")) ?? []) {
     const inside = before.get(entry);
     if (!before.has(entry) || replaced.has(entry)) {
-      await rm(join(cwd, entry), { recursive: true, force: true });
+      await folder.remove(entry, { recursive: true, force: true });
     } else if (inside !== undefined) {
-      for (const child of await readdir(join(cwd, entry))) {
+      for (const child of (await folder.list(entry)) ?? []) {
         if (!inside.has(child)) {
-          await rm(join(cwd, entry, child), { recursive: true, force: true });
+          await folder.remove(`${entry}/${child}`, { recursive: true, force: true });
         }
       }
     }

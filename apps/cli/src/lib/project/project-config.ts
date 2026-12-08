@@ -1,9 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { pathExistsStrict } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { isObject, parseJsonObject } from "@/lib/json";
 
 /**
@@ -30,7 +26,7 @@ export class ProjectConfig {
    * @returns `true` when the file exists.
    */
   static async exists(cwd: string): Promise<boolean> {
-    return pathExistsStrict(join(cwd, "zitadel.json"));
+    return (await new Folder(cwd).stat("zitadel.json")) !== undefined;
   }
 
   /**
@@ -43,19 +39,14 @@ export class ProjectConfig {
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
    */
   static async read(cwd: string): Promise<ProjectConfig> {
-    try {
-      return new ProjectConfig(
-        parseJsonObject(await readFile(join(cwd, "zitadel.json"), "utf8"), "zitadel.json"),
-      );
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
-          hint: "Set the project up first.",
-          nextCommands: [{ id: "setup" }],
-        });
-      }
-      throw error;
+    const text = await new Folder(cwd).readIfExists("zitadel.json");
+    if (text === undefined) {
+      throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
+        hint: "Set the project up first.",
+        nextCommands: [{ id: "setup" }],
+      });
     }
+    return new ProjectConfig(parseJsonObject(text, "zitadel.json"));
   }
 
   /**

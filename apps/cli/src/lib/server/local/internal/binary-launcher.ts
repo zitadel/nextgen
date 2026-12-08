@@ -1,10 +1,8 @@
 import { spawn } from "node:child_process";
-import { createReadStream, readFileSync, readdirSync } from "node:fs";
-import { mkdir, open, readFile, stat } from "node:fs/promises";
+import { readFileSync, readdirSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
-import { StringDecoder } from "node:string_decoder";
-import { buffer } from "node:stream/consumers";
 
 import { resolveServerBinary, serverBinaryPath } from "@zitadel/server/binary";
 import { execa } from "execa";
@@ -13,6 +11,7 @@ import pWaitFor from "p-wait-for";
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
+import { Folder } from "@/lib/folder";
 import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
 import type { BinaryRuntimeMetadata } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -107,7 +106,8 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
       return BinaryLauncher.command();
     });
     const env = spec.env ?? EMPTY_ENV;
-    await mkdir(dirname(spec.logPath), { recursive: true, mode: 0o700 });
+    await Folder.create(dirname(spec.logPath), { private: true });
+    // The child writes to the descriptor itself, so it is opened here and not through a Folder.
     const log = await open(spec.logPath, "a", 0o600);
     try {
       const userFileArgs: string[] = [];
@@ -340,14 +340,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * the file, not the process, so a stopped server's log is still there.
    */
   static async readLog(logPath: string): Promise<string> {
-    try {
-      return await readFile(logPath, "utf8");
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        return "";
-      }
-      throw error;
-    }
+    return (await new Folder(dirname(logPath)).readIfExists(basename(logPath))) ?? "";
   }
 
   /** The last `tail` lines of a server's log file, or an empty string if it has none yet. */
@@ -397,33 +390,38 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
 /**
  * A log file another process appends to, read a part at a time: each
  * {@link AppendedLog.next} returns what was written since the one before, the
- * first the whole file. Reading by byte offset, rather than by size after a
- * read, loses nothing written in between. A part ends where the file did when
- * it was read, which can be inside a character, so the decoder keeps a
- * character's first bytes until the rest are read.
+ * first the whole file. The file is read whole each time and the part already
+ * returned is cut off, so nothing written in between is lost. A read can end
+ * inside a character, which the file's text shows as a trailing replacement
+ * character; that is held back until the rest of the character is written.
  */
 export class AppendedLog {
+  /** The log file's path. */
   private readonly path: string;
-  private readonly decoder = new StringDecoder("utf8");
-  private offset = 0;
+  /** How many characters of the file have been returned. */
+  private returned = 0;
 
+  /**
+   * @param path - The log file. It need not exist yet.
+   */
   constructor(path: string) {
     this.path = path;
   }
 
+  /**
+   * Reads what was appended since the last call.
+   *
+   * @returns The new text, or an empty string when there is none or the file is missing. A file
+   *   shorter than what was returned of it is another one, as after it was deleted, and is
+   *   returned from the top.
+   * @throws When the file exists and cannot be read.
+   */
   async next(): Promise<string> {
-    const size = await fileSize(this.path);
-    // A file shorter than what was read of it is another one, as after it was
-    // deleted: it is read from the top.
-    if (size < this.offset) {
-      this.offset = 0;
-    }
-    if (size === this.offset) {
-      return "";
-    }
-    const bytes = await readBytes(this.path, this.offset, size - this.offset);
-    this.offset += bytes.length;
-    return this.decoder.write(bytes);
+    const text = await BinaryLauncher.readLog(this.path);
+    const whole = text.endsWith("\uFFFD") ? text.slice(0, -1) : text;
+    const from = whole.length < this.returned ? 0 : this.returned;
+    this.returned = whole.length;
+    return whole.slice(from);
   }
 }
 
@@ -543,29 +541,6 @@ function resolveServerPackageManifest(): string {
     return require.resolve(`${SERVER_NPM_PACKAGE}/package.json`);
   } catch (error) {
     throw new Error(`Missing ${SERVER_NPM_PACKAGE}. Reinstall @zitadel/cli.`, { cause: error });
-  }
-}
-
-async function fileSize(path: string): Promise<number> {
-  try {
-    return (await stat(path)).size;
-  } catch (error) {
-    if (isErrno(error, "ENOENT")) {
-      return 0;
-    }
-    throw error;
-  }
-}
-
-/** Up to `length` bytes of a file from `position` on; none for a file that is gone. */
-async function readBytes(path: string, position: number, length: number): Promise<Buffer> {
-  try {
-    return await buffer(createReadStream(path, { start: position, end: position + length - 1 }));
-  } catch (error) {
-    if (isErrno(error, "ENOENT")) {
-      return Buffer.alloc(0);
-    }
-    throw error;
   }
 }
 

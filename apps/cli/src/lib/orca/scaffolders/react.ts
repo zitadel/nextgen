@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -22,7 +21,7 @@ export class ReactScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "react-ts"],
       cwd,
     );
-    await rm(join(cwd, "src/App.tsx"), { force: true });
-    await rm(join(cwd, "src/App.css"), { force: true });
+    await new Folder(cwd).remove("src/App.tsx", { force: true });
+    await new Folder(cwd).remove("src/App.css", { force: true });
   }
 }

@@ -1,5 +1,4 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -39,25 +38,32 @@ export class NuxtDetector implements Detector {
   }
 }
 
+/**
+ * Finds where a Nuxt app keeps its source: `app` when that folder exists, `.` when the
+ * project holds one of Nuxt's own folders at its root, and `app` otherwise.
+ *
+ * @param cwd - The project folder.
+ * @returns The source folder, relative to `cwd`.
+ */
 async function detectSrcDir(cwd: string): Promise<string> {
-  if (await dirExists(join(cwd, "app"))) {
+  if (await dirExists(cwd, "app")) {
     return "app";
   }
   for (const dir of ["assets", "layouts", "middleware", "pages", "plugins"]) {
-    if (await dirExists(join(cwd, dir))) {
+    if (await dirExists(cwd, dir)) {
       return ".";
     }
   }
   return "app";
 }
 
-async function dirExists(path: string): Promise<boolean> {
-  return stat(path).then(
-    (s) => {
-      return s.isDirectory();
-    },
-    () => {
-      return false;
-    },
-  );
+/**
+ * Whether `path` is a folder inside `cwd`.
+ *
+ * @param cwd - The project folder.
+ * @param path - A path relative to `cwd`.
+ * @returns Whether a folder is there.
+ */
+async function dirExists(cwd: string, path: string): Promise<boolean> {
+  return (await new Folder(cwd).stat(path))?.isDirectory === true;
 }

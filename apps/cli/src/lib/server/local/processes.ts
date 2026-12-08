@@ -1,9 +1,9 @@
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 
 import { type Run, systemRun } from "./ports";
 
 import { errorMessage } from "@/lib/errors";
-import { isFile } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 
 export type ManagedRuntimeProcess = Readonly<{
   command: string;
@@ -253,8 +253,14 @@ async function isOnePath(words: readonly string[], end: number): Promise<boolean
   for (const length of Array.from({ length: end + 1 }, (_, index) => {
     return index + 1;
   })) {
-    if (await isFile(words.slice(0, length).join(" "))) {
-      return length === end + 1;
+    const candidate = words.slice(0, length).join(" ");
+    try {
+      const entry = await new Folder(dirname(candidate)).stat(basename(candidate));
+      if (entry?.isFile === true) {
+        return length === end + 1;
+      }
+    } catch {
+      // A path that cannot be looked at is not a file.
     }
   }
   return false;

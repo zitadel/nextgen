@@ -1,7 +1,8 @@
-import { readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import semver from "semver";
 
+import { Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { PM, type PackageJson } from "@/lib/pm";
 import { ancestors } from "@/lib/paths";
@@ -150,22 +151,29 @@ export type InstalledPackage = { version: string; path: string };
 
 /** Whether `dir` is the root of a workspace, above which no app's dependencies are installed. */
 async function isWorkspaceRoot(dir: string): Promise<boolean> {
-  if (
-    await readFile(join(dir, "pnpm-workspace.yaml")).then(
-      () => {
-        return true;
-      },
-      () => {
-        return false;
-      },
-    )
-  ) {
+  if ((await new Folder(dir).readIfExists("pnpm-workspace.yaml")) !== undefined) {
     return true;
   }
   const pkg = await readPackageJson(dir).catch(() => {
     return undefined;
   });
   return pkg?.workspaces !== undefined && pkg.workspaces !== null;
+}
+
+/**
+ * Reads the `package.json` of an installed package. The package folder is resolved
+ * first because package managers link `node_modules` entries; the read itself stays
+ * confined to the resolved folder.
+ *
+ * @param packageDir - The package's folder under `node_modules`.
+ * @returns The manifest's text, or `undefined` when it cannot be read.
+ */
+async function readInstalledManifest(packageDir: string): Promise<string | undefined> {
+  try {
+    return await new Folder(await realpath(packageDir)).readIfExists("package.json");
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -183,9 +191,7 @@ async function installedPackage(cwd: string, name: string): Promise<InstalledPac
   });
   for (const dir of ancestors(start)) {
     const path = join(dir, "node_modules", name, "package.json");
-    const contents = await readFile(path, "utf8").catch(() => {
-      return undefined;
-    });
+    const contents = await readInstalledManifest(join(dir, "node_modules", name));
     if (contents !== undefined) {
       const version = versionIn(contents);
       return version === undefined ? undefined : { version, path };

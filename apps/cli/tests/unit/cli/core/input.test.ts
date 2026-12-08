@@ -1,5 +1,5 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { symlink, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 
 import { Args, Command, Flags } from "@oclif/core";
 import { describe, expect } from "vitest";
@@ -478,6 +478,28 @@ describe("Input", () => {
       await expect(new Input(Declaring).verify("/no/such/in.json")).rejects.toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining("cannot read /no/such/in.json"),
+      });
+    });
+
+    it("reads a document through a link the person typed", async ({ dir }) => {
+      await writeFile(join(dir, "real.json"), '{"limit":3}');
+      await symlink(join(dir, "real.json"), join(dir, "link.json"));
+
+      expect(await expanded(["--input", join(dir, "link.json")])).toEqual(["--limit=3"]);
+    });
+
+    it("reads a document by a path that is relative to the working directory", async ({ dir }) => {
+      await writeFile(join(dir, "in.json"), '{"limit":3}');
+
+      expect(await expanded(["--input", relative(process.cwd(), join(dir, "in.json"))])).toEqual([
+        "--limit=3",
+      ]);
+    });
+
+    it("refuses a folder as a file that is not a small one", async ({ dir }) => {
+      await expect(new Input(Declaring).verify(dir)).rejects.toMatchObject({
+        code: "E_VALIDATION",
+        message: expect.stringContaining(dir),
       });
     });
 

@@ -1,8 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { Orca } from "@/lib/orca";
 import { it } from "@tests/fixtures";
 
@@ -19,9 +17,9 @@ describe("Orca.readManifest", () => {
   });
 
   it("reads the files setup recorded", async ({ dir }) => {
-    await mkdir(join(dir, ".zitadel"), { recursive: true });
-    await writeFile(
-      join(dir, ".zitadel/state.json"),
+    await new Folder(dir).mkdir(".zitadel");
+    await new Folder(dir).writeText(
+      ".zitadel/state.json",
       JSON.stringify({
         scaffold: { files: { "app/page.tsx": { hash: "abc", class: "presentation" } } },
       }),
@@ -41,8 +39,8 @@ describe("Orca.readManifest", () => {
 
   for (const [what, state] of MALFORMED) {
     it(`degrades to undefined for ${what}`, async ({ dir }) => {
-      await mkdir(join(dir, ".zitadel"), { recursive: true });
-      await writeFile(join(dir, ".zitadel/state.json"), JSON.stringify(state));
+      await new Folder(dir).mkdir(".zitadel");
+      await new Folder(dir).writeText(".zitadel/state.json", JSON.stringify(state));
 
       expect(await Orca.readManifest(dir)).toBeUndefined();
     });

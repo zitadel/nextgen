@@ -1,7 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
+import { basename, dirname, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -78,6 +80,28 @@ export class ApiCall {
   }
 
   /**
+   * Reads a UTF-8 file the user named on the command line. The path may be relative to the
+   * working directory, absolute, or climb out of the project, so a {@link Folder} is rooted at the
+   * folder that holds the file, after links in the path are resolved: a link the user typed
+   * is followed, as a shell would, and the read itself cannot be sent elsewhere.
+   *
+   * @param path - The path as typed.
+   * @returns The file's text.
+   * @throws An `ENOENT` error when the file does not exist, and the folder's refusal when the
+   *   path is not a file.
+   */
+  static async readFile(path: string): Promise<string> {
+    const real = await realpath(resolve(path));
+    const contents = await new Folder(dirname(real)).readIfExists(basename(real));
+    if (contents === undefined) {
+      throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
+        code: "ENOENT",
+      });
+    }
+    return contents;
+  }
+
+  /**
    * The `--file` document: a file, or stdin with `-`. Reading a terminal to
    * its end would look like a hang, so `-` with nothing piped in is refused.
    *
@@ -106,7 +130,7 @@ export class ApiCall {
       }
     }
     const name = source === "-" ? "stdin" : source;
-    const contents = source === "-" ? await text(process.stdin) : await readFile(source, "utf8");
+    const contents = source === "-" ? await text(process.stdin) : await ApiCall.readFile(source);
     try {
       return parseJsonObject(contents, name);
     } catch (error) {

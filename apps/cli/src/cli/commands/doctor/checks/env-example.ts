@@ -1,6 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
+import { Folder } from "@/lib/folder";
 import { AbstractSanityCheck, type CheckContext } from "./types";
 
 /** The keys `.env.example` must document for a Zitadel-managed project. */
@@ -12,8 +10,18 @@ export class EnvExampleCheck extends AbstractSanityCheck {
   readonly path = ".env.example";
   protected readonly summary = ".env.example references required keys";
 
+  /**
+   * Checks that `.env.example` names every key a managed project needs.
+   *
+   * @param ctx - The project to inspect.
+   * @returns Once every key is found.
+   * @throws When `.env.example` is missing, or a key is not in it.
+   */
   protected async verify(ctx: CheckContext): Promise<void> {
-    const contents = await readFile(join(ctx.cwd, ".env.example"), "utf8");
+    const contents = await new Folder(ctx.cwd).readIfExists(this.path);
+    if (contents === undefined) {
+      throw new Error(`${this.path} is missing`);
+    }
     for (const key of REQUIRED_KEYS) {
       if (!contents.includes(`${key}=`)) {
         throw new Error(`missing ${key}`);
@@ -21,11 +29,16 @@ export class EnvExampleCheck extends AbstractSanityCheck {
     }
   }
 
+  /**
+   * Adds the missing keys to `.env.example`, creating it when it is absent.
+   *
+   * @param ctx - The project to repair.
+   * @returns Once the keys are added, or at once when none is missing.
+   * @throws When `.env.example` is a link, or a folder where a file belongs.
+   */
   override async fix(ctx: CheckContext): Promise<void> {
-    const path = join(ctx.cwd, ".env.example");
-    const existing = await readFile(path, "utf8").catch(() => {
-      return "";
-    });
+    const folder = new Folder(ctx.cwd);
+    const existing = (await folder.readIfExists(this.path)) ?? "";
     const missing = REQUIRED_KEYS.filter((key) => {
       return !existing.includes(`${key}=`);
     });
@@ -33,8 +46,8 @@ export class EnvExampleCheck extends AbstractSanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await writeFile(
-      path,
+    await folder.writeText(
+      this.path,
       `${existing}${prefix}${missing
         .map((key) => {
           return `${key}=`;

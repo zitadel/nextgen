@@ -1,8 +1,8 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
+import { Folder } from "@/lib/folder";
 import { type Clock, SystemClock } from "@/lib/clock";
 
 type LockOptions = Readonly<{
@@ -43,7 +43,7 @@ export async function withStartLock<T>(
  * (see `TcpPorts.reserve`).
  */
 export async function tryLock(lockFile: string): Promise<(() => Promise<void>) | undefined> {
-  await mkdir(dirname(lockFile), { recursive: true, mode: 0o700 });
+  await Folder.create(dirname(lockFile), { private: true });
   for (;;) {
     try {
       await createOwned(lockFile);
@@ -51,11 +51,11 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
         // Only the owner's own lock is removed, so a release that comes after
         // someone else has taken the lock over cannot remove theirs.
         if ((await readOwner(lockFile)) === process.pid) {
-          await rm(lockFile, { force: true });
+          await new Folder(dirname(lockFile)).remove(basename(lockFile), { force: true });
         }
       };
     } catch (error) {
-      if (!isErrno(error, "EEXIST")) {
+      if (!isErrno(error, "already-exists")) {
         throw error;
       }
     }
@@ -69,16 +69,18 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
   }
 }
 
-/** Creates the file exclusively and writes the owner into it; a file that could not be written is not left behind empty. */
+/**
+ * Creates the file exclusively with the owner already in it, so only one process can create it and
+ * no one ever sees it empty.
+ *
+ * @param file - The path of the lock or guard.
+ * @throws An error with the code `already-exists` when the file is there.
+ */
 async function createOwned(file: string): Promise<void> {
-  try {
-    await writeFile(file, String(process.pid), { flag: "wx", mode: 0o600 });
-  } catch (error) {
-    if (!isErrno(error, "EEXIST")) {
-      await rm(file, { force: true });
-    }
-    throw error;
-  }
+  await new Folder(dirname(file)).writeText(basename(file), String(process.pid), {
+    mode: 0o600,
+    exclusive: true,
+  });
 }
 
 /** How long a lock may stay without an owner in it before it is taken to be abandoned: far longer than writing a pid takes. */
@@ -90,11 +92,8 @@ export const UNWRITTEN_LOCK_MS = 10_000;
  * is left alone; one that stays so is a start that died between the two.
  */
 async function isUnwritten(lockFile: string): Promise<boolean> {
-  try {
-    return Date.now() - (await stat(lockFile)).mtimeMs > UNWRITTEN_LOCK_MS;
-  } catch {
-    return false;
-  }
+  const entry = await new Folder(dirname(lockFile)).stat(basename(lockFile));
+  return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
 }
 
 /**
@@ -115,7 +114,7 @@ export async function clearStale(
   }
   try {
     if ((await readOwner(lockFile)) === staleOwner) {
-      await rm(lockFile, { force: true });
+      await new Folder(dirname(lockFile)).remove(basename(lockFile), { force: true });
     }
   } finally {
     await release();
@@ -149,10 +148,10 @@ async function takeGuard(guardFile: string): Promise<(() => Promise<void>) | und
     try {
       await createOwned(file);
       return async () => {
-        await rm(file, { force: true });
+        await new Folder(dirname(file)).remove(basename(file), { force: true });
       };
     } catch (error) {
-      if (!isErrno(error, "EEXIST")) {
+      if (!isErrno(error, "already-exists")) {
         throw error;
       }
     }
@@ -195,7 +194,8 @@ async function acquireLock(lockFile: string, options: LockOptions): Promise<() =
  */
 async function readOwner(lockFile: string): Promise<number | undefined> {
   try {
-    const pid = Number.parseInt(await readFile(lockFile, "utf8"), 10);
+    const text = await new Folder(dirname(lockFile)).readIfExists(basename(lockFile));
+    const pid = Number.parseInt(text ?? "", 10);
     if (Number.isInteger(pid) && pid > 0) {
       return pid;
     } else {

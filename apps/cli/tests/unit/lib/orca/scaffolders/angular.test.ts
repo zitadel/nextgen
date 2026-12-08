@@ -1,17 +1,22 @@
 import { execaSync } from "execa";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, vi, beforeEach } from "vitest";
+
+import { it } from "@tests/fixtures";
 
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { AngularScaffolder } from "@/lib/orca/scaffolders/angular";
-import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import {
+  SUPPORTED_NODE,
+  describeNodeEngines,
+  projectIn,
+  scaffoldingCalls,
+  seedFiles,
+  survivors,
+} from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
-vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const mockRm = vi.mocked(rm);
 
 function spawnOk(): ReturnType<typeof execaSync> {
   return { exitCode: 0, failed: false, stderr: "", stdout: "" } as ReturnType<typeof execaSync>;
@@ -19,14 +24,18 @@ function spawnOk(): ReturnType<typeof execaSync> {
 
 beforeEach(() => {
   mockSpawn.mockReset();
-  mockRm.mockReset();
   mockSpawn.mockReturnValue(spawnOk());
-  mockRm.mockResolvedValue(undefined);
 });
 
 describe("AngularScaffolder", () => {
-  it("runs ng new without an install, then removes the starter app.ts/app.html", async () => {
-    await new AngularScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "angular");
+  it("runs ng new without an install, then removes the starter app.ts/app.html", async ({
+    dir,
+  }) => {
+    const cwd = await projectIn(dir);
+    const starters = ["src/app/app.ts", "src/app/app.html", "src/app/app.css"];
+    await seedFiles(cwd, starters);
+
+    await new AngularScaffolder(SUPPORTED_NODE).scaffold(cwd, "angular");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");
@@ -45,10 +54,8 @@ describe("AngularScaffolder", () => {
       "--skip-git",
       "--skip-install",
     ]);
-    expect(opts).toMatchObject({ cwd: "/tmp/proj" });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/app/app.ts"), { force: true });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/app/app.html"), { force: true });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/app/app.css"), { force: true });
+    expect(opts).toMatchObject({ cwd });
+    expect(await survivors(cwd, starters)).toEqual([]);
   });
 
   describeNodeEngines({

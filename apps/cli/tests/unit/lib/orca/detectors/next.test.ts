@@ -1,10 +1,10 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { NextDetector } from "@/lib/orca/detectors/next";
 import { ZitadelError } from "@/lib/errors";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -15,17 +15,17 @@ async function writeNextPackageJson(
   dir: string,
   extra: Record<string, unknown> = {},
 ): Promise<void> {
-  await writeFile(
-    join(dir, "package.json"),
+  await new Folder(dir).writeText(
+    "package.json",
     JSON.stringify({ name: "demo", dependencies: { next: "15.2.3" }, ...extra }),
   );
 }
 
 /** Installs Next.js at `version` in the app's `node_modules`. */
 async function installNext(dir: string, version: string): Promise<void> {
-  await mkdir(join(dir, "node_modules", "next"), { recursive: true });
-  await writeFile(
-    join(dir, "node_modules", "next", "package.json"),
+  await new Folder(dir).mkdir("node_modules/next");
+  await new Folder(dir).writeText(
+    "node_modules/next/package.json",
     JSON.stringify({ name: "next", version }),
   );
 }
@@ -37,7 +37,7 @@ describe("NextDetector", () => {
 
   it("detects a top-level app/ project with default port and issuer", async ({ dir }) => {
     await writeNextPackageJson(dir);
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toEqual({
       id: "next",
       appDir: "app",
@@ -49,35 +49,35 @@ describe("NextDetector", () => {
 
   it("detects a src/app/ project", async ({ dir }) => {
     await writeNextPackageJson(dir);
-    await mkdir(join(dir, "src", "app"), { recursive: true });
+    await new Folder(dir).mkdir("src/app");
     expect(await detector.detect(dir)).toMatchObject({ id: "next", appDir: "src/app" });
   });
 
   it("prefers top-level app/ over src/app/ when both exist", async ({ dir }) => {
     await writeNextPackageJson(dir);
-    await mkdir(join(dir, "app"));
-    await mkdir(join(dir, "src", "app"), { recursive: true });
+    await new Folder(dir).mkdir("app");
+    await new Folder(dir).mkdir("src/app");
     expect(await detector.detect(dir)).toMatchObject({ appDir: "app" });
   });
 
   it("recognizes next as a devDependency", async ({ dir }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({ devDependencies: { next: "15.2.3" } }),
     );
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toMatchObject({ id: "next" });
   });
 
   it("captures the Next major version for scaffold decisions", async ({ dir }) => {
     await writeNextPackageJson(dir, { dependencies: { next: "^16.2.4" } });
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toMatchObject({ versionMajor: 16 });
   });
 
   it("extracts the dev-script port into devPort and url", async ({ dir }) => {
     await writeNextPackageJson(dir, { scripts: { dev: "next dev -p 4567" } });
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toMatchObject({
       devPort: 4567,
       url: "http://localhost:4567",
@@ -89,11 +89,11 @@ describe("NextDetector", () => {
   });
 
   it("returns null when next is not a dependency", async ({ dir }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({ dependencies: { react: "18.0.0" } }),
     );
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe("NextDetector", () => {
   it.for(["15.2.2", "~15.1.0", "15.1.7"])(
     "refuses next %s, which skips middleware for a forged subrequest header",
     async (spec, { dir }) => {
-      await mkdir(join(dir, "app"));
+      await new Folder(dir).mkdir("app");
       await writeNextPackageJson(dir, { dependencies: { next: spec } });
 
       await expect(detector.detect(dir)).rejects.toThrow(
@@ -133,7 +133,7 @@ describe("NextDetector", () => {
   it("points a refused Next 15 app at the release that fixes the middleware bypass", async ({
     dir,
   }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: "15.2.2" } });
 
     await expect(detector.detect(dir)).rejects.toMatchObject({
@@ -144,7 +144,7 @@ describe("NextDetector", () => {
   // A range that can resolve to a fixed release passes: the gate refuses only
   // a spec that provably cannot, so `^15.0.0` is accepted.
   it.for(["15.2.3", "^15.2.3", "^15.0.0", "16.0.0"])("accepts next %s", async (spec, { dir }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: spec } });
 
     expect(await detector.detect(dir)).toMatchObject({ id: "next" });
@@ -157,7 +157,7 @@ describe("NextDetector", () => {
   ])(
     "refuses next %s with %s installed, which skips middleware for a forged subrequest header",
     async ([spec, installed], { dir }) => {
-      await mkdir(join(dir, "app"));
+      await new Folder(dir).mkdir("app");
       await writeNextPackageJson(dir, { dependencies: { next: spec } });
       await installNext(dir, installed);
 
@@ -172,7 +172,7 @@ describe("NextDetector", () => {
   it("points an app with a vulnerable Next installed at the release that fixes it", async ({
     dir,
   }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: "^15.0.0" } });
     await installNext(dir, "15.2.2");
 
@@ -185,7 +185,7 @@ describe("NextDetector", () => {
   it("names the package.json it read, so a stale install above the app is traceable", async ({
     dir,
   }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: "^15.2.3" } });
     await installNext(dir, "15.2.2");
 
@@ -197,15 +197,15 @@ describe("NextDetector", () => {
   it("does not judge an app by a next installed above its workspace root", async ({ dir }) => {
     const root = join(dir, "repo");
     const app = join(root, "apps", "web");
-    await mkdir(join(app, "app"), { recursive: true });
-    await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
-    await writeFile(
-      join(app, "package.json"),
+    await Folder.create(join(app, "app"));
+    await new Folder(root).writeText("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
+    await new Folder(app).writeText(
+      "package.json",
       JSON.stringify({ name: "web", dependencies: { next: "^15.2.3" } }),
     );
-    await mkdir(join(dir, "node_modules", "next"), { recursive: true });
-    await writeFile(
-      join(dir, "node_modules", "next", "package.json"),
+    await new Folder(dir).mkdir("node_modules/next");
+    await new Folder(dir).writeText(
+      "node_modules/next/package.json",
       JSON.stringify({ name: "next", version: "15.0.0" }),
     );
 
@@ -215,7 +215,7 @@ describe("NextDetector", () => {
   it.for(["15.2.3", "15.5.4", "16.0.0"])(
     "accepts next ^15.0.0 with %s installed",
     async (installed, { dir }) => {
-      await mkdir(join(dir, "app"));
+      await new Folder(dir).mkdir("app");
       await writeNextPackageJson(dir, { dependencies: { next: "^15.0.0" } });
       await installNext(dir, installed);
 
@@ -224,14 +224,14 @@ describe("NextDetector", () => {
   );
 
   it("refuses the pinned canary of the fixed patch, which predates the fix", async ({ dir }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: "15.2.3-canary.0" } });
 
     await expect(detector.detect(dir)).rejects.toThrow("below the supported floor");
   });
 
   it("refuses a canary of the fixed patch installed under an accepting range", async ({ dir }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     await writeNextPackageJson(dir, { dependencies: { next: "^15.0.0" } });
     await installNext(dir, "15.2.3-canary.0");
 
@@ -241,7 +241,7 @@ describe("NextDetector", () => {
   it.for(["15.3.0-canary.1", "16.0.0-rc.1"])(
     "accepts the pinned prerelease %s, newer than the floor",
     async (version, { dir }) => {
-      await mkdir(join(dir, "app"));
+      await new Folder(dir).mkdir("app");
       await writeNextPackageJson(dir, { dependencies: { next: version } });
       expect(await detector.detect(dir)).toMatchObject({ id: "next" });
     },
@@ -250,13 +250,13 @@ describe("NextDetector", () => {
   it("lets an unparseable next version through the floor", async ({ dir }) => {
     // "latest" carries no provable major; blocking on it would be hostile.
     await writeNextPackageJson(dir, { dependencies: { next: "latest" } });
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     expect(await detector.detect(dir)).toMatchObject({ id: "next" });
     expect(await detector.detect(dir)).not.toHaveProperty("versionMajor");
   });
 
   it("judges the floor by range semantics, not by digits in the spec", async ({ dir }) => {
-    await mkdir(join(dir, "app"));
+    await new Folder(dir).mkdir("app");
     // "<15" contains the digits 15 yet admits only versions below the floor.
     await writeNextPackageJson(dir, { dependencies: { next: "<15" } });
     await expect(detector.detect(dir)).rejects.toThrow("below the supported floor");

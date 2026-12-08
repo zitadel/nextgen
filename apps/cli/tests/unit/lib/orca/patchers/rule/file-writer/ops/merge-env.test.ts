@@ -1,10 +1,8 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { MergeEnvOp } from "@/lib/orca/patchers/rule/file-writer/ops/merge-env";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -27,7 +25,7 @@ describe("MergeEnvOp", () => {
   });
 
   it("does not repeat the comment when the file already carries it", async ({ dir }) => {
-    await writeFile(join(dir, ".env"), "# Set by Zitadel.\nA=1\n");
+    await new Folder(dir).writeText(".env", "# Set by Zitadel.\nA=1\n");
 
     const change = await new MergeEnvOp({
       kind: "merge-env",
@@ -40,7 +38,7 @@ describe("MergeEnvOp", () => {
   });
 
   it("keeps the value the file holds, unless the op overwrites", async ({ dir }) => {
-    await writeFile(join(dir, ".env"), "A=old\n");
+    await new Folder(dir).writeText(".env", "A=old\n");
 
     const kept = await new MergeEnvOp({
       kind: "merge-env",
@@ -74,7 +72,7 @@ describe("MergeEnvOp", () => {
   it("does not quote a line it leaves alone, so an entry the file already holds cannot refuse the run", async ({
     dir,
   }) => {
-    await writeFile(join(dir, ".env"), "A=1\n");
+    await new Folder(dir).writeText(".env", "A=1\n");
 
     const change = await new MergeEnvOp({
       kind: "merge-env",
@@ -88,7 +86,7 @@ describe("MergeEnvOp", () => {
   it("matches a line to an entry only by its own key, never by an inherited one", async ({
     dir,
   }) => {
-    await writeFile(join(dir, ".env"), "constructor=1\n");
+    await new Folder(dir).writeText(".env", "constructor=1\n");
 
     const change = await new MergeEnvOp({
       kind: "merge-env",

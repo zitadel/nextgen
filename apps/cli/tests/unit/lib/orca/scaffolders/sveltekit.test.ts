@@ -1,17 +1,22 @@
 import { execaSync } from "execa";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, vi, beforeEach } from "vitest";
+
+import { it } from "@tests/fixtures";
 
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { SvelteKitScaffolder } from "@/lib/orca/scaffolders/sveltekit";
-import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import {
+  SUPPORTED_NODE,
+  describeNodeEngines,
+  projectIn,
+  scaffoldingCalls,
+  seedFiles,
+  survivors,
+} from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
-vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const mockRm = vi.mocked(rm);
 
 function spawnOk(): ReturnType<typeof execaSync> {
   return { exitCode: 0, failed: false, stderr: "", stdout: "" } as ReturnType<typeof execaSync>;
@@ -19,15 +24,18 @@ function spawnOk(): ReturnType<typeof execaSync> {
 
 beforeEach(() => {
   mockSpawn.mockReset();
-  mockRm.mockReset();
-  mockRm.mockResolvedValue(undefined);
 });
 
 describe("SvelteKitScaffolder", () => {
-  it("runs `sv create` without an install, then removes the starter +page.svelte", async () => {
+  it("runs `sv create` without an install, then removes the starter +page.svelte", async ({
+    dir,
+  }) => {
+    const cwd = await projectIn(dir);
+    const starters = ["src/routes/+page.svelte", "src/routes/+layout.svelte"];
+    await seedFiles(cwd, starters);
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new SvelteKitScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "sveltekit");
+    await new SvelteKitScaffolder(SUPPORTED_NODE).scaffold(cwd, "sveltekit");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");
@@ -43,13 +51,8 @@ describe("SvelteKitScaffolder", () => {
       "--no-add-ons",
       "--no-install",
     ]);
-    expect(opts).toMatchObject({ cwd: "/tmp/proj" });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/routes/+page.svelte"), {
-      force: true,
-    });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/routes/+layout.svelte"), {
-      force: true,
-    });
+    expect(opts).toMatchObject({ cwd: cwd });
+    expect(await survivors(cwd, starters)).toEqual([]);
   });
 
   describeNodeEngines({

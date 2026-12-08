@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 
+import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
 import { headSubject, worktreeIsDirty } from "./git";
@@ -71,7 +72,8 @@ async function pullRequestTitle(path: string | undefined): Promise<string | unde
     return undefined;
   }
   try {
-    const event: unknown = JSON.parse(await readFile(path, "utf8"));
+    const text = await new Folder(dirname(path)).readIfExists(basename(path));
+    const event: unknown = JSON.parse(text ?? "");
     if (!isObject(event) || !isObject(event.pull_request)) {
       return undefined;
     }

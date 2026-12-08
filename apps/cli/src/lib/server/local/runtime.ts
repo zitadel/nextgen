@@ -1,15 +1,11 @@
-import { createHash } from "node:crypto";
-import { access, mkdir, stat, writeFile } from "node:fs/promises";
-import { constants } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
-import { isErrno } from "@/lib/errno";
 
 import { Folder } from "@/lib/folder";
-import { readIfExists } from "@/lib/fs";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -195,20 +191,46 @@ export function defaultLocalServerImageForCliVersion(cliVersion: string): string
   return DEFAULT_LOCAL_SERVER_IMAGE;
 }
 
+/**
+ * Creates the server's data directory, owner-only, and ignores the runtime directory in git.
+ *
+ * @param cwd - The directory the server runs from.
+ * @returns Where the server keeps its state.
+ * @throws When the data directory cannot be created.
+ */
 export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> {
   const paths = localRuntimePaths(cwd);
-  await mkdir(paths.dataDir, { recursive: true, mode: 0o700 });
+  await new Folder(cwd).mkdir(LOCAL_DATA_DIR, { private: true });
   await appendGitignoreEntry(cwd, `${LOCAL_RUNTIME_DIR}/`);
   return paths;
 }
 
+/**
+ * Checks that the server's data directory can be created, by writing and removing a probe file
+ * in the closest directory above it that exists.
+ *
+ * @param cwd - The directory the server runs from.
+ * @returns The directory the state goes in and the directory the probe was written to.
+ * @throws When that directory cannot be written, or something that is not a directory is in the way.
+ */
 export async function assertLocalStateWritable(cwd: string): Promise<WritablePathProbe> {
   const paths = localRuntimePaths(cwd);
   const checkedPath = await nearestExistingDirectory(paths.dataDir);
-  await access(checkedPath, constants.W_OK);
+  const folder = new Folder(checkedPath);
+  const probe = `.writable-probe-${randomUUID()}`;
+  await folder.writeText(probe, "", { exclusive: true });
+  await folder.remove(probe, { force: true });
   return { targetPath: paths.dataDir, checkedPath };
 }
 
+/**
+ * Writes the passwd and group files that give a container the caller's user and group.
+ *
+ * @param cwd - The directory the server runs from.
+ * @param user - The user and group ids to give the container.
+ * @returns The identity and the files that hold it, or `undefined` for root or an unknown user.
+ * @throws When the files cannot be written.
+ */
 export async function ensureContainerIdentity(
   cwd: string,
   user: { uid?: number; gid?: number },
@@ -218,9 +240,10 @@ export async function ensureContainerIdentity(
   }
   const gid = user.gid ?? user.uid;
   const paths = localRuntimePaths(cwd);
-  await mkdir(paths.runtimeDir, { recursive: true, mode: 0o700 });
-  await writeFile(
-    paths.containerPasswdFile,
+  const folder = new Folder(cwd);
+  await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
+  await folder.writeText(
+    LOCAL_CONTAINER_PASSWD_FILE,
     [
       "root:x:0:0:root:/root:/bin/sh",
       "nonroot:x:65532:65532:nonroot:/nonexistent:/usr/sbin/nologin",
@@ -229,8 +252,8 @@ export async function ensureContainerIdentity(
     ].join("\n"),
     { mode: 0o644 },
   );
-  await writeFile(
-    paths.containerGroupFile,
+  await folder.writeText(
+    LOCAL_CONTAINER_GROUP_FILE,
     ["root:x:0:", "nonroot:x:65532:", `zitadel-local:x:${String(gid)}:`, ""].join("\n"),
     { mode: 0o644 },
   );
@@ -265,18 +288,25 @@ export async function findUpward(
   return undefined;
 }
 
+/**
+ * Whether a file exists and belongs to the current user.
+ *
+ * @param path - The file's absolute path.
+ * @returns `true` when the file is there and is the caller's own.
+ * @throws A {@link LocalServerError} when the file cannot be looked at for a reason other than being missing.
+ */
 async function isOwnFile(path: string): Promise<boolean> {
   try {
-    const { uid } = await stat(path);
+    const entry = await new Folder(dirname(path)).stat(basename(path));
+    if (entry === undefined) {
+      return false;
+    }
     // Windows reports no uid; existence is all there is to check.
-    return process.getuid === undefined || uid === process.getuid();
+    return process.getuid === undefined || entry.uid === process.getuid();
   } catch (error) {
     // Only a missing path means "not here". Local state that exists but
     // cannot be read is still the nearest one, and walking past it would
     // pick a parent's server or credential instead.
-    if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
-      return false;
-    }
     throw new LocalServerError("record-unreadable", "E_VALIDATION", `${path} cannot be read`, {
       path,
       cause: errorMessage(error),
@@ -359,9 +389,15 @@ export async function peekRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
   }
 }
 
+/**
+ * Reads the record of the server started in a directory.
+ *
+ * @param cwd - The directory the server was started in.
+ * @returns The record, or `undefined` when there is none.
+ * @throws When the record cannot be read or is malformed.
+ */
 export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata | undefined> {
-  const paths = localRuntimePaths(cwd);
-  const raw = await readIfExists(paths.runtimeFile);
+  const raw = await new Folder(cwd).readIfExists(LOCAL_RUNTIME_FILE);
   if (raw === undefined) {
     return undefined;
   }
@@ -440,9 +476,15 @@ export function localServerNotRunning(serverUrl?: string, directory?: string): L
   }
 }
 
+/**
+ * Adds a line to the directory's `.gitignore` unless it is already there.
+ *
+ * @param cwd - The directory that holds the `.gitignore`.
+ * @param entry - The line to add.
+ */
 async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
-  const path = join(cwd, ".gitignore");
-  const existing = (await readIfExists(path)) ?? "";
+  const folder = new Folder(cwd);
+  const existing = (await folder.readIfExists(".gitignore")) ?? "";
 
   const lines = existing.split(/\r?\n/).map((line) => {
     return line.trim();
@@ -451,9 +493,9 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
     return;
   }
   if (existing.length === 0 || existing.endsWith("\n")) {
-    await writeFile(path, `${existing}${entry}\n`);
+    await folder.writeText(".gitignore", `${existing}${entry}\n`);
   } else {
-    await writeFile(path, `${existing}\n${entry}\n`);
+    await folder.writeText(".gitignore", `${existing}\n${entry}\n`);
   }
 }
 
@@ -528,19 +570,20 @@ function normalizeRuntimeMetadata(
   };
 }
 
+/**
+ * The closest directory at or above a path that exists.
+ *
+ * @param path - The absolute path to start from.
+ * @returns The directory.
+ * @throws When the closest entry that exists is not a directory, or no directory exists above the path.
+ */
 async function nearestExistingDirectory(path: string): Promise<string> {
   for (const current of ancestors(path)) {
-    const info = await stat(current).catch((error: unknown) => {
-      // Missing is the only miss to walk past, and the root has nothing above it.
-      if (!isErrno(error, "ENOENT") || dirname(current) === current) {
-        throw error;
-      }
-      return undefined;
-    });
+    const info = await new Folder(dirname(current)).stat(basename(current));
     if (info === undefined) {
       continue;
     }
-    if (!info.isDirectory()) {
+    if (!info.isDirectory) {
       throw new Error(`${current} exists but is not a directory`);
     }
     return current;

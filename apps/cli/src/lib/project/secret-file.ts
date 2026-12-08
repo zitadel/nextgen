@@ -1,5 +1,4 @@
-import { chmod, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname } from "node:path";
 
 import { Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
@@ -57,8 +56,11 @@ export class SecretFile {
    * @throws Any `stat` error, such as the file being missing.
    */
   static async isSecure(path: string): Promise<boolean> {
-    const mode = (await stat(path)).mode & 0o777;
-    return mode === SECRET_MODE || !(await SecretFile.keepsModes(dirname(path)));
+    const entry = await new Folder(dirname(path)).stat(basename(path));
+    if (entry === undefined) {
+      throw new Error(`${path} does not exist`);
+    }
+    return entry.mode === SECRET_MODE || !(await SecretFile.keepsModes(dirname(path)));
   }
 
   /**
@@ -81,24 +83,24 @@ export class SecretFile {
    * @returns `true` when the mode a file is given is the mode it reads back.
    */
   private static async keepsModes(dir: string): Promise<boolean> {
-    const probe = join(dir, `.modes-probe-${process.pid}`);
+    const folder = new Folder(dir);
+    const probe = `.modes-probe-${process.pid}`;
     try {
-      await writeFile(probe, "", { mode: SECRET_MODE });
-      const accepted = await chmod(probe, 0o640).then(
-        () => {
-          return true;
-        },
-        () => {
-          return false;
-        },
-      );
-      return accepted && ((await stat(probe)).mode & 0o777) === 0o640;
+      await folder.writeText(probe, "", { mode: SECRET_MODE });
+      try {
+        await folder.chmod(probe, 0o640);
+      } catch {
+        return false;
+      }
+      return (await folder.stat(probe))?.mode === 0o640;
     } catch {
       return true;
     } finally {
-      await rm(probe, { force: true }).catch(() => {
-        return undefined;
-      });
+      try {
+        await folder.remove(probe, { force: true });
+      } catch {
+        // A probe that cannot be removed is left behind: it says nothing about the secret.
+      }
     }
   }
 
@@ -108,7 +110,7 @@ export class SecretFile {
    * @param contents - What it holds.
    */
   async write(contents: string): Promise<void> {
-    await new Folder(dirname(this.path)).replaceText(basename(this.path), contents, {
+    await new Folder(dirname(this.path)).writeText(basename(this.path), contents, {
       mode: SECRET_MODE,
     });
     await SecretFile.enforceMode(this.path, SECRET_MODE);

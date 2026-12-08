@@ -1,8 +1,9 @@
-import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { realpath, symlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { it } from "@tests/fixtures";
 
 import {
@@ -17,8 +18,8 @@ import {
 
 describe("readPackageJson", () => {
   it("reads and parses a valid package.json", async ({ dir }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({ name: "demo", dependencies: { next: "14.0.0" } }),
     );
     const pkg = await readPackageJson(dir);
@@ -31,7 +32,7 @@ describe("readPackageJson", () => {
   });
 
   it("rejects when package.json is malformed", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), "{not json");
+    await new Folder(dir).writeText("package.json", "{not json");
     await expect(readPackageJson(dir)).rejects.toThrow();
   });
 });
@@ -164,8 +165,8 @@ describe("a prerelease floor", () => {
 
 /** Installs a package under `root`'s `node_modules` with the given manifest. */
 async function install(root: string, name: string, manifest: string): Promise<void> {
-  await mkdir(join(root, "node_modules", name), { recursive: true });
-  await writeFile(join(root, "node_modules", name, "package.json"), manifest);
+  await Folder.create(root);
+  await new Folder(root).writeText(join("node_modules", name, "package.json"), manifest);
 }
 
 describe("installedVersion", () => {
@@ -177,7 +178,7 @@ describe("installedVersion", () => {
 
   it("finds a version hoisted to a parent's node_modules", async ({ dir }) => {
     const app = join(dir, "apps", "web");
-    await mkdir(app, { recursive: true });
+    await Folder.create(app);
     await install(dir, "next", JSON.stringify({ name: "next", version: "15.1.7" }));
 
     expect(await installedVersion(app, "next")).toBe("15.1.7");
@@ -186,7 +187,7 @@ describe("installedVersion", () => {
   it("walks the real parents of a symlinked app directory", async ({ dir }) => {
     const workspace = join(dir, "workspace");
     const app = join(workspace, "apps", "web");
-    await mkdir(app, { recursive: true });
+    await Folder.create(app);
     await install(workspace, "next", JSON.stringify({ name: "next", version: "15.2.2" }));
     const link = join(dir, "link");
     await symlink(app, link);
@@ -209,8 +210,8 @@ describe("installedVersion", () => {
   it("does not look above a pnpm workspace root", async ({ dir }) => {
     const root = join(dir, "repo");
     const app = join(root, "apps", "web");
-    await mkdir(app, { recursive: true });
-    await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    await Folder.create(app);
+    await new Folder(root).writeText("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
     await install(dir, "next", JSON.stringify({ name: "next", version: "15.0.0" }));
 
     expect(await installedVersion(app, "next")).toBeUndefined();
@@ -219,8 +220,8 @@ describe("installedVersion", () => {
   it("does not look above a package.json workspaces root", async ({ dir }) => {
     const root = join(dir, "repo");
     const app = join(root, "apps", "web");
-    await mkdir(app, { recursive: true });
-    await writeFile(join(root, "package.json"), JSON.stringify({ workspaces: ["apps/*"] }));
+    await Folder.create(app);
+    await new Folder(root).writeText("package.json", JSON.stringify({ workspaces: ["apps/*"] }));
     await install(dir, "next", JSON.stringify({ name: "next", version: "15.0.0" }));
 
     expect(await installedVersion(app, "next")).toBeUndefined();
@@ -229,8 +230,8 @@ describe("installedVersion", () => {
   it("still finds a version hoisted to the workspace root itself", async ({ dir }) => {
     const root = join(dir, "repo");
     const app = join(root, "apps", "web");
-    await mkdir(app, { recursive: true });
-    await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    await Folder.create(app);
+    await new Folder(root).writeText("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
     await install(root, "next", JSON.stringify({ name: "next", version: "15.1.7" }));
 
     expect(await installedVersion(app, "next")).toBe("15.1.7");

@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -20,6 +20,21 @@ describe("readRawBody", () => {
     const file = join(dir, "team.json");
     await writeFile(file, '{"name":"from-file"}');
     await expect(readRawBody({ file }, RETRY)).resolves.toEqual({ name: "from-file" });
+  });
+
+  it("reads --file through a link the person typed", async ({ dir }) => {
+    await writeFile(join(dir, "team.json"), '{"name":"from-file"}');
+    await symlink(join(dir, "team.json"), join(dir, "link.json"));
+
+    await expect(readRawBody({ file: join(dir, "link.json") }, RETRY)).resolves.toEqual({
+      name: "from-file",
+    });
+  });
+
+  it("says a --file that is not there does not exist", async ({ dir }) => {
+    await expect(readRawBody({ file: join(dir, "missing.json") }, RETRY)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("rejects a non-object body", async () => {

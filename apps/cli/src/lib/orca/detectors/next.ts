@@ -1,7 +1,5 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
-
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -38,9 +36,9 @@ export class NextDetector implements Detector {
 
     await enforceVersionFloor(this, pkg, cwd);
 
-    const appDir = (await dirExists(join(cwd, "app")))
+    const appDir = (await dirExists(cwd, "app"))
       ? "app"
-      : (await dirExists(join(cwd, "src/app")))
+      : (await dirExists(cwd, "src/app"))
         ? "src/app"
         : undefined;
     if (!appDir) {
@@ -63,18 +61,13 @@ export class NextDetector implements Detector {
   }
 }
 
-async function dirExists(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code?: string }).code === "ENOENT"
-    ) {
-      return false;
-    }
-    throw error;
-  }
+/**
+ * Whether `path` is a folder inside `cwd`.
+ *
+ * @param cwd - The project folder.
+ * @param path - A path relative to `cwd`.
+ * @returns Whether a folder is there.
+ */
+async function dirExists(cwd: string, path: string): Promise<boolean> {
+  return (await new Folder(cwd).stat(path))?.isDirectory === true;
 }

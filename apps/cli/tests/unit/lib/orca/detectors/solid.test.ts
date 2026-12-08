@@ -1,8 +1,6 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { SolidDetector } from "@/lib/orca/detectors/solid";
 import { it } from "@tests/fixtures";
 
@@ -14,7 +12,7 @@ import { it } from "@tests/fixtures";
  * @returns The project directory.
  */
 async function project(cwd: string, deps: Record<string, string>): Promise<string> {
-  await writeFile(join(cwd, "package.json"), JSON.stringify({ dependencies: deps }));
+  await new Folder(cwd).writeText("package.json", JSON.stringify({ dependencies: deps }));
   return cwd;
 }
 

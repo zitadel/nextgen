@@ -1,9 +1,7 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 import { TanStackStartDetector } from "@/lib/orca/detectors/tanstack-start";
 
 /**
@@ -14,7 +12,7 @@ import { TanStackStartDetector } from "@/lib/orca/detectors/tanstack-start";
  * @returns The directory.
  */
 async function project(cwd: string, deps: Record<string, string>): Promise<string> {
-  await writeFile(join(cwd, "package.json"), JSON.stringify({ dependencies: deps }));
+  await new Folder(cwd).writeText("package.json", JSON.stringify({ dependencies: deps }));
   return cwd;
 }
 

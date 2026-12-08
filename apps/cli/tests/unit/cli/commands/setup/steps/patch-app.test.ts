@@ -22,7 +22,7 @@ describe("PatchApp undo", () => {
         filesSkipped: [],
         depsAdded: [],
       },
-      envFilesBefore: new Map([[".env.local", Buffer.from("EXISTING=1\n")]]),
+      envFilesBefore: new Map([[".env.local", "EXISTING=1\n"]]),
       patching: undefined,
     });
 

@@ -1,6 +1,3 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import {
   describeWrittenFile,
   type Fact,
@@ -8,7 +5,7 @@ import {
   type SetupServices,
 } from "@/cli/commands/setup/shared";
 import { errorMessage } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
+import { Folder } from "@/lib/folder";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import { WizardStep } from "@/lib/wizard";
@@ -89,17 +86,11 @@ export class PatchApp extends WizardStep<
    */
   async run(needs: Needs): Promise<Fact<"patched" | "envFilesBefore" | "patching">> {
     const { framework, patchContext, patcher, project } = needs;
-    const envFilesBefore: ReadonlyMap<string, Buffer | undefined> = new Map(
+    const folder = new Folder(this.deps.cwd);
+    const envFilesBefore: ReadonlyMap<string, string | undefined> = new Map(
       await Promise.all(
-        CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, Buffer | undefined]> => {
-          try {
-            return [file, await readFile(join(this.deps.cwd, file))];
-          } catch (error) {
-            if (!isErrno(error, "ENOENT")) {
-              throw error;
-            }
-            return [file, undefined];
-          }
+        CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, string | undefined]> => {
+          return [file, await folder.readIfExists(file)];
         }),
       ),
     );
@@ -180,11 +171,12 @@ export class PatchApp extends WizardStep<
    * @param envFilesBefore - What each credential env file held before the patch.
    * @returns Once they are removed.
    */
-  private async rollBack(envFilesBefore: ReadonlyMap<string, Buffer | undefined>): Promise<void> {
+  private async rollBack(envFilesBefore: ReadonlyMap<string, string | undefined>): Promise<void> {
     if (!this.deps.dryRun) {
+      const folder = new Folder(this.deps.cwd);
       for (const marker of SETUP_MARKERS) {
         try {
-          await rm(join(this.deps.cwd, marker), { force: true });
+          await folder.remove(marker, { force: true });
         } catch (error) {
           warnings.report(
             `Could not remove ${marker} after the failed setup (${errorMessage(error)}); a rerun may refuse to start until it is removed.`,
@@ -194,9 +186,9 @@ export class PatchApp extends WizardStep<
       for (const [file, content] of envFilesBefore) {
         try {
           if (content === undefined) {
-            await rm(join(this.deps.cwd, file), { force: true });
+            await folder.remove(file, { force: true });
           } else {
-            await writeFile(join(this.deps.cwd, file), content);
+            await folder.writeText(file, content);
           }
         } catch (error) {
           warnings.report(

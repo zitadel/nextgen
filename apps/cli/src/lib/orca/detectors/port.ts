@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import type { PackageJson } from "./package-json";
 
@@ -29,16 +28,21 @@ export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<numb
   return DEFAULT_DEV_PORT;
 }
 
+/**
+ * The `PORT` a project sets in `.env.local`, or else in `.env`.
+ *
+ * @param cwd - The project folder.
+ * @returns The port, or `undefined` when neither file sets one.
+ * @throws A refusal when either file is a link, and any failure to read other than the file missing.
+ */
 async function portFromEnvFile(cwd: string): Promise<number | undefined> {
+  const folder = new Folder(cwd);
   for (const candidate of [".env.local", ".env"]) {
-    try {
-      const contents = await readFile(join(cwd, candidate), "utf8");
-      const match = contents.match(/^\s*PORT\s*=\s*(\d+)/m);
-      const rawPort = match?.[1];
-      if (rawPort) {
-        return Number.parseInt(rawPort, 10);
-      }
-    } catch {}
+    const contents = (await folder.readIfExists(candidate)) ?? "";
+    const rawPort = contents.match(/^\s*PORT\s*=\s*(\d+)/m)?.[1];
+    if (rawPort) {
+      return Number.parseInt(rawPort, 10);
+    }
   }
   return undefined;
 }

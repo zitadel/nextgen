@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PackageJson } from "type-fest";
 
-import { readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 
 /**
@@ -54,7 +53,13 @@ export class Manifest {
    */
   static async read(dir: string): Promise<Manifest> {
     const path = join(dir, "package.json");
-    return new Manifest(parseJsonObject(await readFile(path, "utf8"), path) as PackageJson);
+    const text = await new Folder(dir).readIfExists("package.json");
+    if (text === undefined) {
+      throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
+        code: "ENOENT",
+      });
+    }
+    return new Manifest(parseJsonObject(text, path) as PackageJson);
   }
 
   /**
@@ -76,7 +81,7 @@ export class Manifest {
    */
   static async readIfExists(dir: string): Promise<Manifest | undefined> {
     const path = join(dir, "package.json");
-    const text = await readIfExists(path);
+    const text = await new Folder(dir).readIfExists("package.json");
     return text === undefined
       ? undefined
       : new Manifest(parseJsonObject(text, path) as PackageJson);

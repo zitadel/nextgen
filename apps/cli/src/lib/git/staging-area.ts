@@ -1,8 +1,9 @@
-import { existsSync } from "node:fs";
-import { copyFile, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { copyFile, realpath, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
+import { Folder } from "@/lib/folder";
 import { Git } from "./git";
 import type { Check } from "./operation";
 import { CurrentCommit } from "./operations/current-commit";
@@ -35,15 +36,24 @@ export class StagingArea {
    * A failure to remove it is dropped: by then the work is done, and a commit
    * that landed must not be reported as failed because a temporary file was
    * briefly held open (as Windows Defender does).
+   *
+   * @param git - The git whose directory the staging area is for.
+   * @param work - What to do with the staging area.
+   * @returns What `work` returns.
+   * @throws Whatever `work` throws, and the failure to make the staging area.
    */
   static async temporary<T>(git: Git, work: (staging: StagingArea) => Promise<T>): Promise<T> {
-    const scratch = await mkdtemp(join(tmpdir(), "git-staging-"));
+    const temporaries = new Folder(await realpath(tmpdir()));
+    const scratch = `git-staging-${randomUUID()}`;
+    await temporaries.mkdir(scratch, { private: true });
     try {
-      return await work(new StagingArea(git, join(scratch, "index")));
+      return await work(new StagingArea(git, join(temporaries.rootDir, scratch, "index")));
     } finally {
-      await rm(scratch, { recursive: true, force: true }).catch(() => {
-        return undefined;
-      });
+      try {
+        await temporaries.remove(scratch, { recursive: true, force: true });
+      } catch {
+        // Dropped on purpose, as the method's doc says: the work is done by now.
+      }
     }
   }
 
@@ -78,13 +88,17 @@ export class StagingArea {
    * file older than the index, so a copy stamped now hid an edit made in the
    * same second as the developer's last `git add`. A fresh repository has no
    * index yet, and the copy then starts empty.
+   *
+   * @param developers - The git whose own staging area is copied.
+   * @returns Once the copy is made, or at once when the developer has none.
+   * @throws {RepositoryError} When git cannot say where its staging area is.
    */
   async startFromDevelopers(developers: Git): Promise<void> {
     const index = resolve(
       developers.dir,
       (await developers.run(["rev-parse", "--git-path", "index"])).text(),
     );
-    if (existsSync(index)) {
+    if ((await new Folder(dirname(index)).stat(basename(index))) !== undefined) {
       await copyFile(index, this.index);
       const { atime, mtime } = await stat(index);
       await utimes(this.index, atime, mtime);
@@ -146,11 +160,21 @@ export class StagingArea {
    * Each of `globs` ({@link Git.glob}) is passed only when it matches an
    * untracked file, for the same reason; the glob itself is passed rather than
    * the names it matches, so a name that is not valid UTF-8 still matches.
+   *
+   * @param paths - Files to mark, relative to the directory; one that is not there is skipped.
+   * @param globs - Patterns to mark, each passed only when it matches an untracked file.
+   * @returns Once the marks are made, or at once when there is nothing to mark.
+   * @throws {RepositoryError} When git refuses, or a path passes a link.
    */
   async markAsAdded(paths: readonly string[], globs: readonly string[] = []): Promise<void> {
-    const present = paths
-      .filter((path) => {
+    const found = await Promise.all(
+      paths.map((path) => {
         return this.git.exists(path);
+      }),
+    );
+    const present = paths
+      .filter((_, index) => {
+        return found[index];
       })
       .map(Git.literal);
     const matching: string[] = [];

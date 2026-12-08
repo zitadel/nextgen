@@ -1,12 +1,11 @@
-import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { symlink } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 
-import { FsSafeError } from "@openclaw/fs-safe";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
 
+import { Folder } from "@/lib/folder";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
 function workspaceIn(cwd: string, options: { dryRun?: boolean; force?: boolean } = {}) {
@@ -19,16 +18,16 @@ describe("Workspace", () => {
   });
 
   it("reads a file, and answers undefined for one that does not exist", async ({ dir }) => {
-    await writeFile(join(dir, "x"), "held");
+    await new Folder(dir).writeText("x", "held");
 
     expect(await workspaceIn(dir).read(join(dir, "x"))).toBe("held");
     expect(await workspaceIn(dir).read(join(dir, "missing"))).toBeUndefined();
   });
 
   it("tells a file from a directory and reports its permission bits", async ({ dir }) => {
-    await writeFile(join(dir, "f"), "x", { mode: 0o640 });
-    await chmod(join(dir, "f"), 0o640);
-    await mkdir(join(dir, "d"));
+    await new Folder(dir).writeText("f", "x", { mode: 0o640 });
+    await new Folder(dir).chmod("f", 0o640);
+    await new Folder(dir).mkdir("d");
 
     const workspace = workspaceIn(dir);
 
@@ -43,17 +42,15 @@ describe("Workspace", () => {
     });
   });
 
-  it("answers undefined only for a path that is not there", async ({ dir }) => {
-    await writeFile(join(dir, "f"), "x");
+  it("answers undefined for a path that is not there, or lies below a file", async ({ dir }) => {
+    await new Folder(dir).writeText("f", "x");
 
     expect(await workspaceIn(dir).inspect(join(dir, "missing"))).toBeUndefined();
-    expect(
-      await rejectionOf(() => workspaceIn(dir).inspect(join(dir, "f", "below"))),
-    ).toBeInstanceOf(FsSafeError);
+    expect(await workspaceIn(dir).inspect(join(dir, "f", "below"))).toBeUndefined();
   });
 
   it.skipIf(process.platform === "win32")("refuses to inspect a link", async ({ dir }) => {
-    await writeFile(join(dir, "secret.txt"), "x");
+    await new Folder(dir).writeText("secret.txt", "x");
     await symlink(join(dir, "secret.txt"), join(dir, "link"));
 
     await expect(workspaceIn(dir).inspect(join(dir, "link"))).rejects.toMatchObject({
@@ -65,8 +62,8 @@ describe("Workspace", () => {
     it(`keeps the mode of a file a plain edit rewrites (atomic: ${String(atomic)})`, async ({
       dir,
     }) => {
-      await writeFile(join(dir, "run.sh"), "old");
-      await chmod(join(dir, "run.sh"), 0o755);
+      await new Folder(dir).writeText("run.sh", "old");
+      await new Folder(dir).chmod("run.sh", 0o755);
 
       await workspaceIn(dir).commit({
         kind: "file",
@@ -76,13 +73,13 @@ describe("Workspace", () => {
         atomic,
       });
 
-      expect((await stat(join(dir, "run.sh"))).mode & 0o777).toBe(0o755);
+      expect((await new Folder(dir).stat("run.sh"))?.mode).toBe(0o755);
     });
   }
 
   it("locates the first candidate that exists, in order", async ({ dir }) => {
-    await writeFile(join(dir, "second"), "x");
-    await writeFile(join(dir, "third"), "x");
+    await new Folder(dir).writeText("second", "x");
+    await new Folder(dir).writeText("third", "x");
 
     const located = await workspaceIn(dir).locate([
       join(dir, "first"),
@@ -109,14 +106,14 @@ describe("Workspace", () => {
     });
 
     expect(outcome).toEqual({ path, kind: "file", action: "create", dependency: undefined });
-    expect(await readFile(path, "utf8")).toBe("n");
+    expect(await new Folder(dirname(path)).readIfExists(basename(path))).toBe("n");
   });
 
   it("skips a file that already holds what it should, and reports no dependency", async ({
     dir,
   }) => {
     const path = join(dir, "x");
-    await writeFile(path, "same");
+    await new Folder(dirname(path)).writeText(basename(path), "same");
 
     const outcome = await workspaceIn(dir).commit({
       kind: "file",
@@ -152,7 +149,7 @@ describe("Workspace", () => {
     });
 
     expect(outcome.action).toBe("create");
-    expect(await readdir(dir)).toEqual([]);
+    expect(await new Folder(dir).list(".")).toEqual([]);
   });
 
   it("writes atomically without leaving a temporary file behind", async ({ dir }) => {
@@ -166,7 +163,7 @@ describe("Workspace", () => {
       atomic: true,
     });
 
-    expect(await readdir(dir)).toEqual(["x"]);
+    expect(await new Folder(dir).list(".")).toEqual(["x"]);
   });
 
   it("sets the mode of what it writes", async ({ dir }) => {
@@ -180,13 +177,13 @@ describe("Workspace", () => {
       mode: 0o600,
     });
 
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect((await new Folder(dirname(path)).stat(basename(path)))?.mode).toBe(0o600);
   });
 
   it("brings an unchanged secret back to its mode only when asked to", async ({ dir }) => {
     const path = join(dir, "secret");
-    await writeFile(path, "same");
-    await chmod(path, 0o644);
+    await new Folder(dirname(path)).writeText(basename(path), "same");
+    await new Folder(dirname(path)).chmod(basename(path), 0o644);
 
     await workspaceIn(dir).commit({
       kind: "file",
@@ -195,7 +192,7 @@ describe("Workspace", () => {
       next: "same",
       mode: 0o600,
     });
-    expect((await stat(path)).mode & 0o777).toBe(0o644);
+    expect((await new Folder(dirname(path)).stat(basename(path)))?.mode).toBe(0o644);
 
     await workspaceIn(dir).commit({
       kind: "file",
@@ -205,7 +202,7 @@ describe("Workspace", () => {
       mode: 0o600,
       reassertMode: true,
     });
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect((await new Folder(dirname(path)).stat(basename(path)))?.mode).toBe(0o600);
   });
 
   it("makes a directory, repairs its mode, and skips one that is as it should be", async ({
@@ -237,7 +234,7 @@ describe("Workspace", () => {
     });
 
     expect([made.action, repaired.action, settled.action]).toEqual(["create", "update", "skip"]);
-    expect((await stat(path)).mode & 0o777).toBe(0o700);
+    expect((await new Folder(dirname(path)).stat(basename(path)))?.mode).toBe(0o700);
   });
 
   it("is frozen", ({ dir }) => {

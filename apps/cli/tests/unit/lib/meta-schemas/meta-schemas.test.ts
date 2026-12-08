@@ -187,7 +187,7 @@ describe("MetaSchemas.write", () => {
 
       const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
 
-      expect(result.unreadable).toEqual([{ path: BRANDING, reason: "EISDIR" }]);
+      expect(result.unreadable).toEqual([{ path: BRANDING, reason: "not-file" }]);
     });
 
     it("leaves it in place", async ({ dir }) => {

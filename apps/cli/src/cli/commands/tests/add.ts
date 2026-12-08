@@ -1,7 +1,7 @@
-import { join, relative, sep } from "node:path";
+import { relative, sep } from "node:path";
 import { Flags } from "@oclif/core";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 import { log } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -324,7 +324,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       });
     }
     for (const config of TestKit.CONFIG_NAMES) {
-      if (config !== TestKit.CONFIG && (await pathExists(join(this.cwd, config)))) {
+      if (config !== TestKit.CONFIG && (await new Folder(this.cwd).stat(config)) !== undefined) {
         throw refusalError(PLAYWRIGHT_CONFIG_REFUSAL, { config });
       }
     }

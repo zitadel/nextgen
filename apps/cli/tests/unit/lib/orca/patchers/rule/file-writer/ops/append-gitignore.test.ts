@@ -1,10 +1,10 @@
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { AppendGitignoreOp } from "@/lib/orca/patchers/rule/file-writer/ops/append-gitignore";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -29,7 +29,7 @@ describe("AppendGitignoreOp", () => {
   });
 
   it("adds only the entries for rules the file breaks", async ({ dir }) => {
-    await writeFile(join(dir, ".gitignore"), "node_modules\n");
+    await new Folder(dir).writeText(".gitignore", "node_modules\n");
 
     const change = await new AppendGitignoreOp({
       kind: "append-gitignore",
@@ -40,7 +40,7 @@ describe("AppendGitignoreOp", () => {
   });
 
   it("leaves the file as it is when another line already meets every rule", async ({ dir }) => {
-    await writeFile(join(dir, ".gitignore"), ".env*\r\n");
+    await new Folder(dir).writeText(".gitignore", ".env*\r\n");
 
     const change = await new AppendGitignoreOp({
       kind: "append-gitignore",

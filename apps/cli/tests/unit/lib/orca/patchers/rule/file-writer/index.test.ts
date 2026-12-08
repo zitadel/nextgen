@@ -1,10 +1,10 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { ZitadelError } from "@/lib/errors";
 import { FileWriter } from "@/lib/orca/patchers/rule/file-writer/index";
 import type { ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
@@ -19,15 +19,6 @@ function scaffold(
   options: { cwd: string; dryRun: boolean; force: boolean },
 ) {
   return new FileWriter(options).scaffold(scaffoldPlan);
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await readFile(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A rule whose entry is its path, so the text a test finds is the rule it gave. */
@@ -47,7 +38,7 @@ describe("scaffold - mkdir", () => {
     });
     expect(result.files).toEqual([{ path: join(dir, "a/b/c"), kind: "dir", action: "create" }]);
     expect(result.filesWritten).toEqual([]);
-    expect(await exists(join(dir, "a/b/c"))).toBe(false); // it's a dir, readFile fails
+    expect((await new Folder(dir).stat("a/b/c"))?.isDirectory).toBe(true);
   });
 
   it("does not touch disk on dry-run but still records the row", async ({ dir }) => {
@@ -107,7 +98,7 @@ describe("scaffold - mkdir", () => {
     });
     expect(healed.files).toEqual([{ path: join(dir, "vault"), kind: "dir", action: "update" }]);
     expect(healed.filesSkipped).toEqual([]);
-    expect((await stat(join(dir, "vault"))).mode & 0o777).toBe(0o700);
+    expect((await new Folder(dir).stat("vault"))?.mode).toBe(0o700);
 
     const settled = await scaffold(plan({ kind: "mkdir", path: "vault", mode: 0o700 }), {
       cwd: dir,
@@ -128,7 +119,7 @@ describe("scaffold - write", () => {
     );
     expect(result.filesWritten).toContain(target);
     expect(result.filesSkipped).toEqual([]);
-    expect(await readFile(target, "utf8")).toBe("hello world");
+    expect(await new Folder(dirname(target)).readIfExists(basename(target))).toBe("hello world");
   });
 
   it("is idempotent: a second run skips the unchanged file", async ({ dir }) => {
@@ -144,21 +135,21 @@ describe("scaffold - write", () => {
   });
 
   it("edits the first candidate that exists without reading the ones after it", async ({ dir }) => {
-    await writeFile(join(dir, "vite.config.ts"), "before");
-    await mkdir(join(dir, "vite.config.js"));
+    await new Folder(dir).writeText("vite.config.ts", "before");
+    await new Folder(dir).mkdir("vite.config.js");
 
     await scaffold(
       plan({ kind: "edit", path: ["vite.config.ts", "vite.config.js"], edit: (s) => `${s}!` }),
       { cwd: dir, dryRun: false, force: false },
     );
 
-    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toBe("before!");
+    expect(await new Folder(dir).readIfExists("vite.config.ts")).toBe("before!");
   });
 
   it("throws E_CONFLICT when overwriting a different existing file without force", async ({
     dir,
   }) => {
-    await writeFile(join(dir, "page.tsx"), "user-authored");
+    await new Folder(dir).writeText("page.tsx", "user-authored");
     const caught = await rejectionOf(() =>
       scaffold(plan({ kind: "write", path: "page.tsx", contents: "managed" }), {
         cwd: dir,
@@ -169,18 +160,18 @@ describe("scaffold - write", () => {
     expect(caught).toBeInstanceOf(ZitadelError);
     expect((caught as ZitadelError).code).toBe("E_CONFLICT");
     // file left untouched
-    expect(await readFile(join(dir, "page.tsx"), "utf8")).toBe("user-authored");
+    expect(await new Folder(dir).readIfExists("page.tsx")).toBe("user-authored");
   });
 
   it("overwrites an existing file when force is set", async ({ dir }) => {
-    await writeFile(join(dir, "page.tsx"), "old");
+    await new Folder(dir).writeText("page.tsx", "old");
     const result = await scaffold(plan({ kind: "write", path: "page.tsx", contents: "new" }), {
       cwd: dir,
       dryRun: false,
       force: true,
     });
     expect(result.filesWritten).toContain(join(dir, "page.tsx"));
-    expect(await readFile(join(dir, "page.tsx"), "utf8")).toBe("new");
+    expect(await new Folder(dir).readIfExists("page.tsx")).toBe("new");
   });
 
   it("does not write to disk on dry-run", async ({ dir }) => {
@@ -190,11 +181,11 @@ describe("scaffold - write", () => {
       force: false,
     });
     expect(result.filesWritten).toContain(join(dir, "page.tsx"));
-    expect(await exists(join(dir, "page.tsx"))).toBe(false);
+    expect(await new Folder(dir).stat("page.tsx")).toBeUndefined();
   });
 
   it("skips an identical file on dry-run rather than reporting a write", async ({ dir }) => {
-    await writeFile(join(dir, "page.tsx"), "same");
+    await new Folder(dir).writeText("page.tsx", "same");
     const result = await scaffold(plan({ kind: "write", path: "page.tsx", contents: "same" }), {
       cwd: dir,
       dryRun: true,
@@ -213,27 +204,27 @@ describe("scaffold - append", () => {
       force: false,
     });
     expect(result.filesWritten).toContain(join(dir, "notes.txt"));
-    expect(await readFile(join(dir, "notes.txt"), "utf8")).toBe("line-1");
+    expect(await new Folder(dir).readIfExists("notes.txt")).toBe("line-1");
   });
 
   it("appends to existing content with a separating newline", async ({ dir }) => {
-    await writeFile(join(dir, "notes.txt"), "first");
+    await new Folder(dir).writeText("notes.txt", "first");
     await scaffold(plan({ kind: "append", path: "notes.txt", contents: "second" }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    expect(await readFile(join(dir, "notes.txt"), "utf8")).toBe("first\nsecond");
+    expect(await new Folder(dir).readIfExists("notes.txt")).toBe("first\nsecond");
   });
 
   it("skips when ifMissing marker is already present", async ({ dir }) => {
-    await writeFile(join(dir, "notes.txt"), "already has MARKER here");
+    await new Folder(dir).writeText("notes.txt", "already has MARKER here");
     const result = await scaffold(
       plan({ kind: "append", path: "notes.txt", contents: "x", ifMissing: "MARKER" }),
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.filesSkipped).toEqual([join(dir, "notes.txt")]);
-    expect(await readFile(join(dir, "notes.txt"), "utf8")).toBe("already has MARKER here");
+    expect(await new Folder(dir).readIfExists("notes.txt")).toBe("already has MARKER here");
   });
 });
 
@@ -243,7 +234,7 @@ describe("scaffold - merge-env", () => {
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "1", BAR: "2" } }),
       { cwd: dir, dryRun: false, force: false },
     );
-    const text = await readFile(join(dir, ".env.local"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".env.local")) ?? "";
     expect(text).toContain("FOO=1");
     expect(text).toContain("BAR=2");
   });
@@ -253,28 +244,28 @@ describe("scaffold - merge-env", () => {
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "1" }, mode: 0o600 }),
       { cwd: dir, dryRun: false, force: false },
     );
-    expect((await stat(join(dir, ".env.local"))).mode & 0o777).toBe(0o600);
+    expect((await new Folder(dir).stat(".env.local"))?.mode).toBe(0o600);
   });
 
   it("only adds keys not already present", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "FOO=existing\n");
+    await new Folder(dir).writeText(".env.local", "FOO=existing\n");
     await scaffold(
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "new", BAZ: "3" } }),
       { cwd: dir, dryRun: false, force: false },
     );
-    const text = await readFile(join(dir, ".env.local"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".env.local")) ?? "";
     expect(text).toContain("FOO=existing");
     expect(text).not.toContain("FOO=new");
     expect(text).toContain("BAZ=3");
   });
 
   it("replaces an existing value in place when told to overwrite", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "# kept\nFOO=stale\nOTHER=1\n");
+    await new Folder(dir).writeText(".env.local", "# kept\nFOO=stale\nOTHER=1\n");
     await scaffold(
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "fresh" }, overwrite: true }),
       { cwd: dir, dryRun: false, force: false },
     );
-    expect(await readFile(join(dir, ".env.local"), "utf8")).toBe("# kept\nFOO=fresh\nOTHER=1\n");
+    expect(await new Folder(dir).readIfExists(".env.local")).toBe("# kept\nFOO=fresh\nOTHER=1\n");
   });
 
   it("quotes a value that would not read back bare", async ({ dir }) => {
@@ -283,16 +274,16 @@ describe("scaffold - merge-env", () => {
       dryRun: false,
       force: false,
     });
-    expect(await readFile(join(dir, ".env.local"), "utf8")).toContain("SECRET='a#b'");
+    expect(await new Folder(dir).readIfExists(".env.local")).toContain("SECRET='a#b'");
   });
 
   it("leaves the file alone under --dry-run even when told to overwrite", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "FOO=stale\n");
+    await new Folder(dir).writeText(".env.local", "FOO=stale\n");
     await scaffold(
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "fresh" }, overwrite: true }),
       { cwd: dir, dryRun: true, force: false },
     );
-    expect(await readFile(join(dir, ".env.local"), "utf8")).toBe("FOO=stale\n");
+    expect(await new Folder(dir).readIfExists(".env.local")).toBe("FOO=stale\n");
   });
 
   it("writes the comment above the entries once, and not again on a later merge", async ({
@@ -305,7 +296,7 @@ describe("scaffold - merge-env", () => {
       entries: { FOO: "1" },
     };
     await scaffold(plan(op), { cwd: dir, dryRun: false, force: false });
-    expect(await readFile(join(dir, ".env.local"), "utf8")).toBe(
+    expect(await new Folder(dir).readIfExists(".env.local")).toBe(
       "# Any NEXTGEN_* variable here configures the local server.\n# Second line.\nFOO=1\n",
     );
 
@@ -314,13 +305,13 @@ describe("scaffold - merge-env", () => {
       dryRun: false,
       force: false,
     });
-    const text = await readFile(join(dir, ".env.local"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".env.local")) ?? "";
     expect(text.match(/# Any NEXTGEN_/g)).toHaveLength(1);
     expect(text).toContain("BAR=2");
   });
 
   it("skips when every key is already present", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "FOO=1\n");
+    await new Folder(dir).writeText(".env.local", "FOO=1\n");
     const result = await scaffold(
       plan({ kind: "merge-env", path: ".env.local", entries: { FOO: "anything" } }),
       { cwd: dir, dryRun: false, force: false },
@@ -331,7 +322,7 @@ describe("scaffold - merge-env", () => {
   it("re-asserts the mode when rewriting an existing secret-bearing file at a loose mode", async ({
     dir,
   }) => {
-    await writeFile(join(dir, ".env.development.local"), "FOO=1\n", { mode: 0o644 });
+    await new Folder(dir).writeText(".env.development.local", "FOO=1\n", { mode: 0o644 });
     await scaffold(
       plan({
         kind: "merge-env",
@@ -341,11 +332,11 @@ describe("scaffold - merge-env", () => {
       }),
       { cwd: dir, dryRun: false, force: false },
     );
-    expect((await stat(join(dir, ".env.development.local"))).mode & 0o777).toBe(0o600);
+    expect((await new Folder(dir).stat(".env.development.local"))?.mode).toBe(0o600);
   });
 
   it("re-asserts the mode even when there is nothing to add", async ({ dir }) => {
-    await writeFile(join(dir, ".env.development.local"), "FOO=1\n", { mode: 0o644 });
+    await new Folder(dir).writeText(".env.development.local", "FOO=1\n", { mode: 0o644 });
     const result = await scaffold(
       plan({
         kind: "merge-env",
@@ -356,7 +347,7 @@ describe("scaffold - merge-env", () => {
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.filesSkipped).toEqual([join(dir, ".env.development.local")]);
-    expect((await stat(join(dir, ".env.development.local"))).mode & 0o777).toBe(0o600);
+    expect((await new Folder(dir).stat(".env.development.local"))?.mode).toBe(0o600);
   });
 });
 
@@ -370,15 +361,15 @@ describe("scaffold - merge-json", () => {
       }),
       { cwd: dir, dryRun: false, force: false },
     );
-    const parsed = JSON.parse(await readFile(join(dir, "tsconfig.json"), "utf8")) as {
+    const parsed = JSON.parse((await new Folder(dir).readIfExists("tsconfig.json")) ?? "") as {
       compilerOptions: { strict: boolean };
     };
     expect(parsed.compilerOptions.strict).toBe(true);
   });
 
   it("deep-merges into existing JSON, preserving untouched keys", async ({ dir }) => {
-    await writeFile(
-      join(dir, "tsconfig.json"),
+    await new Folder(dir).writeText(
+      "tsconfig.json",
       JSON.stringify({ compilerOptions: { target: "es2020" }, include: ["src"] }),
     );
     await scaffold(
@@ -389,7 +380,7 @@ describe("scaffold - merge-json", () => {
       }),
       { cwd: dir, dryRun: false, force: false },
     );
-    const parsed = JSON.parse(await readFile(join(dir, "tsconfig.json"), "utf8")) as {
+    const parsed = JSON.parse((await new Folder(dir).readIfExists("tsconfig.json")) ?? "") as {
       compilerOptions: { target: string; strict: boolean };
       include: string[];
     };
@@ -418,25 +409,25 @@ describe("scaffold - append-gitignore", () => {
       dryRun: false,
       force: false,
     });
-    const text = await readFile(join(dir, ".gitignore"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".gitignore")) ?? "";
     expect(text).toContain(".env.local");
     expect(text).toContain(".zitadel");
   });
 
   it("only appends entries not already listed", async ({ dir }) => {
-    await writeFile(join(dir, ".gitignore"), ".env.local\nnode_modules\n");
+    await new Folder(dir).writeText(".gitignore", ".env.local\nnode_modules\n");
     await scaffold(plan({ kind: "append-gitignore", rules: [ENV_LOCAL, ZITADEL_DIRECTORY] }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    const text = await readFile(join(dir, ".gitignore"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".gitignore")) ?? "";
     expect(text.match(/\.env\.local/g)).toHaveLength(1);
     expect(text).toContain(".zitadel");
   });
 
   it("skips when all entries are present", async ({ dir }) => {
-    await writeFile(join(dir, ".gitignore"), ".zitadel\n");
+    await new Folder(dir).writeText(".gitignore", ".zitadel\n");
     const result = await scaffold(plan({ kind: "append-gitignore", rules: [ZITADEL_DIRECTORY] }), {
       cwd: dir,
       dryRun: false,
@@ -447,7 +438,7 @@ describe("scaffold - append-gitignore", () => {
 });
 
 async function readPackageJson(dir: string): Promise<Record<string, Record<string, string>>> {
-  return JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as Record<
+  return JSON.parse((await new Folder(dir).readIfExists("package.json")) ?? "") as Record<
     string,
     Record<string, string>
   >;
@@ -455,26 +446,26 @@ async function readPackageJson(dir: string): Promise<Record<string, Record<strin
 
 describe("scaffold - add-dep", () => {
   it("adds a dependency to package.json and records it in depsAdded", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    await new Folder(dir).writeText("package.json", JSON.stringify({ name: "demo" }));
     const result = await scaffold(
       plan({ kind: "add-dep", name: "@zitadel/sdk-next", version: "1.2.3" }),
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.depsAdded).toEqual(["@zitadel/sdk-next"]);
-    const parsed = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+    const parsed = JSON.parse((await new Folder(dir).readIfExists("package.json")) ?? "") as {
       dependencies: Record<string, string>;
     };
     expect(parsed.dependencies["@zitadel/sdk-next"]).toBe("1.2.3");
   });
 
   it("adds to devDependencies when dev is set", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    await new Folder(dir).writeText("package.json", JSON.stringify({ name: "demo" }));
     await scaffold(plan({ kind: "add-dep", name: "typescript", version: "5.0.0", dev: true }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    const parsed = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+    const parsed = JSON.parse((await new Folder(dir).readIfExists("package.json")) ?? "") as {
       devDependencies: Record<string, string>;
     };
     expect(parsed.devDependencies.typescript).toBe("5.0.0");
@@ -485,8 +476,8 @@ describe("scaffold - add-dep", () => {
   it("moves a devDependencies entry into dependencies instead of duplicating it", async ({
     dir,
   }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({
         name: "demo",
         devDependencies: { "@zitadel/sdk-qwik": "^1.0.0", other: "1.0.0" },
@@ -507,8 +498,8 @@ describe("scaffold - add-dep", () => {
   });
 
   it("moves an entry already at the requested version out of devDependencies", async ({ dir }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({
         name: "demo",
         dependencies: { "@zitadel/sdk-qwik": "alpha" },
@@ -530,21 +521,21 @@ describe("scaffold - add-dep", () => {
       name: "demo",
       dependencies: { "@zitadel/sdk-qwik": "^1.0.0", other: "1.0.0" },
     });
-    await writeFile(join(dir, "package.json"), original);
+    await new Folder(dir).writeText("package.json", original);
 
     await scaffold(
       plan({ kind: "add-dep", name: "@zitadel/sdk-qwik", version: "alpha", dev: true }),
       { cwd: dir, dryRun: false, force: false },
     );
 
-    expect(await readFile(join(dir, "package.json"), "utf8")).toBe(original);
+    expect(await new Folder(dir).readIfExists("package.json")).toBe(original);
   });
 
   it.for(["peerDependencies", "optionalDependencies"] as const)(
     "leaves a %s entry alone when adding the dependency",
     async (section, { dir }) => {
-      await writeFile(
-        join(dir, "package.json"),
+      await new Folder(dir).writeText(
+        "package.json",
         JSON.stringify({ name: "demo", [section]: { "@zitadel/sdk-qwik": "^1.0.0" } }),
       );
 
@@ -563,8 +554,8 @@ describe("scaffold - add-dep", () => {
   );
 
   it("skips when the dependency is already at the requested version", async ({ dir }) => {
-    await writeFile(
-      join(dir, "package.json"),
+    await new Folder(dir).writeText(
+      "package.json",
       JSON.stringify({ name: "demo", dependencies: { foo: "1.0.0" } }),
     );
     const result = await scaffold(plan({ kind: "add-dep", name: "foo", version: "1.0.0" }), {
@@ -589,14 +580,14 @@ describe("scaffold - add-dep", () => {
   });
 
   it("records the dep but does not write on dry-run", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    await new Folder(dir).writeText("package.json", JSON.stringify({ name: "demo" }));
     const result = await scaffold(plan({ kind: "add-dep", name: "foo", version: "1.0.0" }), {
       cwd: dir,
       dryRun: true,
       force: false,
     });
     expect(result.depsAdded).toEqual(["foo"]);
-    const parsed = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+    const parsed = JSON.parse((await new Folder(dir).readIfExists("package.json")) ?? "") as {
       dependencies?: Record<string, string>;
     };
     expect(parsed.dependencies).toBeUndefined();
@@ -606,17 +597,19 @@ describe("scaffold - add-dep", () => {
 describe("scaffold - edit", () => {
   it("runs the transform on the file contents and writes the result", async ({ dir }) => {
     const target = join(dir, "vite.config.ts");
-    await writeFile(target, "export default {}");
+    await new Folder(dirname(target)).writeText(basename(target), "export default {}");
     const result = await scaffold(
       plan({ kind: "edit", path: "vite.config.ts", edit: (s) => `${s}\n// edited` }),
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.filesWritten).toEqual([target]);
-    expect(await readFile(target, "utf8")).toBe("export default {}\n// edited");
+    expect(await new Folder(dirname(target)).readIfExists(basename(target))).toBe(
+      "export default {}\n// edited",
+    );
   });
 
   it("edits the first existing candidate from a priority list", async ({ dir }) => {
-    await writeFile(join(dir, "vite.config.js"), "js");
+    await new Folder(dir).writeText("vite.config.js", "js");
     const result = await scaffold(
       plan({
         kind: "edit",
@@ -626,8 +619,8 @@ describe("scaffold - edit", () => {
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.filesWritten).toEqual([join(dir, "vite.config.js")]);
-    expect(await readFile(join(dir, "vite.config.js"), "utf8")).toBe("js!");
-    expect(await exists(join(dir, "vite.config.ts"))).toBe(false);
+    expect(await new Folder(dir).readIfExists("vite.config.js")).toBe("js!");
+    expect(await new Folder(dir).stat("vite.config.ts")).toBeUndefined();
   });
 
   it("passes undefined to the transform and writes the first candidate when none exist", async ({
@@ -642,12 +635,12 @@ describe("scaffold - edit", () => {
       { cwd: dir, dryRun: false, force: false },
     );
     expect(result.filesWritten).toEqual([join(dir, "vite.config.ts")]);
-    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toBe("created");
+    expect(await new Folder(dir).readIfExists("vite.config.ts")).toBe("created");
   });
 
   it("skips when the transform leaves the contents unchanged", async ({ dir }) => {
     const target = join(dir, "vite.config.ts");
-    await writeFile(target, "untouched");
+    await new Folder(dirname(target)).writeText(basename(target), "untouched");
     const result = await scaffold(
       plan({ kind: "edit", path: "vite.config.ts", edit: (s) => s ?? "" }),
       { cwd: dir, dryRun: false, force: false },
@@ -657,30 +650,30 @@ describe("scaffold - edit", () => {
   });
 
   it("does not write to disk on dry-run but reports the path", async ({ dir }) => {
-    await writeFile(join(dir, "vite.config.ts"), "before");
+    await new Folder(dir).writeText("vite.config.ts", "before");
     const result = await scaffold(
       plan({ kind: "edit", path: "vite.config.ts", edit: () => "after" }),
       { cwd: dir, dryRun: true, force: false },
     );
     expect(result.filesWritten).toEqual([join(dir, "vite.config.ts")]);
-    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toBe("before");
+    expect(await new Folder(dir).readIfExists("vite.config.ts")).toBe("before");
   });
 
   it("preserves the existing file's mode across the temp-file swap", async ({ dir }) => {
     const target = join(dir, "hook.cjs");
-    await writeFile(target, "old", { mode: 0o755 });
+    await new Folder(dirname(target)).writeText(basename(target), "old", { mode: 0o755 });
     await scaffold(plan({ kind: "edit", path: "hook.cjs", edit: () => "new" }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    expect((await stat(target)).mode & 0o777).toBe(0o755);
+    expect((await new Folder(dirname(target)).stat(basename(target)))?.mode).toBe(0o755);
   });
 });
 
 describe("scaffold - multi-op plans", () => {
   it("applies ops in order and aggregates the result", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    await new Folder(dir).writeText("package.json", JSON.stringify({ name: "demo" }));
     const result = await scaffold(
       plan(
         { kind: "mkdir", path: "app/login" },
@@ -699,11 +692,11 @@ describe("scaffold - multi-op plans", () => {
     expect(result.filesWritten).toContain(join(dir, "app/login/page.tsx"));
     expect(result.filesWritten).toContain(join(dir, ".gitignore"));
     expect(result.depsAdded).toEqual(["sdk"]);
-    expect(await readFile(join(dir, "app/login/page.tsx"), "utf8")).toBe("<page />");
+    expect(await new Folder(dir).readIfExists("app/login/page.tsx")).toBe("<page />");
   });
 
   it("is fully idempotent: re-running a complete plan writes nothing new", async ({ dir }) => {
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    await new Folder(dir).writeText("package.json", JSON.stringify({ name: "demo" }));
     const full = plan(
       { kind: "mkdir", path: "app" },
       { kind: "write", path: "app/page.tsx", contents: "<page />" },
@@ -738,7 +731,7 @@ describe("scaffold - reporting", () => {
       { path: join(dir, ".env.local"), kind: "file", action: "create" },
     ]);
     expect(result.filesWritten).toEqual([join(dir, ".env.local")]);
-    const text = await readFile(join(dir, ".env.local"), "utf8");
+    const text = (await new Folder(dir).readIfExists(".env.local")) ?? "";
     expect(text).toContain("FOO=1");
     expect(text).toContain("BAR=2");
   });
@@ -759,7 +752,7 @@ describe("scaffold - reporting", () => {
   });
 
   it("distinguishes created files from updated ones", async ({ dir }) => {
-    await writeFile(join(dir, ".gitignore"), "node_modules\n");
+    await new Folder(dir).writeText(".gitignore", "node_modules\n");
     const result = await scaffold(
       plan(
         { kind: "write", path: "app/page.tsx", contents: "<page />" },
@@ -793,13 +786,13 @@ describe("scaffold - add-dep formatting", () => {
   }
 }
 `;
-    await writeFile(join(dir, "package.json"), source);
+    await new Folder(dir).writeText("package.json", source);
     await scaffold(plan({ kind: "add-dep", name: "@zitadel/sdk-next", version: "1.2.3" }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    expect(await readFile(join(dir, "package.json"), "utf8")).toBe(`{
+    expect(await new Folder(dir).readIfExists("package.json")).toBe(`{
   "name": "demo",
   "engines": { "node": ">=20" },
 
@@ -825,13 +818,13 @@ describe("scaffold - add-dep formatting", () => {
     }
 }
 `;
-    await writeFile(join(dir, "package.json"), source);
+    await new Folder(dir).writeText("package.json", source);
     await scaffold(plan({ kind: "add-dep", name: "@zitadel/sdk-next", version: "1.2.3" }), {
       cwd: dir,
       dryRun: false,
       force: false,
     });
-    const text = await readFile(join(dir, "package.json"), "utf8");
+    const text = (await new Folder(dir).readIfExists("package.json")) ?? "";
     const parsed = JSON.parse(text) as { dependencies: Record<string, string> };
     // Top-level order untouched; only the dependency map is name-sorted.
     expect(Object.keys(JSON.parse(text) as Record<string, unknown>)).toEqual([

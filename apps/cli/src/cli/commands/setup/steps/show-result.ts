@@ -1,4 +1,4 @@
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 
 import semver from "semver";
 
@@ -12,7 +12,7 @@ import {
   type SetupServices,
 } from "@/cli/commands/setup/shared";
 import { Claim } from "@/lib/claim";
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { callbackUriFor, unpublished } from "@/lib/idp";
 import type { CommandResult } from "@/cli/core";
 import { asStepsShown } from "@/cli/core/next-steps";
@@ -337,19 +337,13 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
     }
     const projectFacts = this.deps.isJson
       ? undefined
-      : await Promise.all([
-          pathExists(join(this.deps.cwd, "tsconfig.json")),
-          PM.detect(this.deps.cwd),
-          PM.manifest(this.deps.cwd).catch(() => {
+      : {
+          typescript: (await new Folder(this.deps.cwd).stat("tsconfig.json")) !== undefined,
+          packageManager: await PM.detect(this.deps.cwd),
+          packageJson: await PM.manifest(this.deps.cwd).catch(() => {
             return undefined;
           }),
-        ]).then(([typescript, packageManager, packageJson]) => {
-          return {
-            typescript,
-            packageManager,
-            packageJson,
-          };
-        });
+        };
     const detector = detectors.find((candidate) => {
       return candidate.framework === app.framework;
     });

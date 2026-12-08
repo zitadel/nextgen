@@ -1,8 +1,6 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { it } from "@tests/fixtures";
 
 import {
@@ -74,23 +72,23 @@ describe("detectDevPort", () => {
   });
 
   it("reads the port from .env.local when the dev script has none", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "PORT=5500\n");
+    await new Folder(dir).writeText(".env.local", "PORT=5500\n");
     expect(await detectDevPort(dir, { scripts: { dev: "next dev" } })).toBe(5500);
   });
 
   it("reads the port from .env when .env.local is absent", async ({ dir }) => {
-    await writeFile(join(dir, ".env"), "PORT=5600\n");
+    await new Folder(dir).writeText(".env", "PORT=5600\n");
     expect(await detectDevPort(dir, {})).toBe(5600);
   });
 
   it("prefers the dev script over an env file PORT", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "PORT=8000\n");
+    await new Folder(dir).writeText(".env.local", "PORT=8000\n");
     expect(await detectDevPort(dir, { scripts: { dev: "next dev -p 7000" } })).toBe(7000);
   });
 
   it("prefers .env.local over .env", async ({ dir }) => {
-    await writeFile(join(dir, ".env.local"), "PORT=5700\n");
-    await writeFile(join(dir, ".env"), "PORT=5800\n");
+    await new Folder(dir).writeText(".env.local", "PORT=5700\n");
+    await new Folder(dir).writeText(".env", "PORT=5800\n");
     expect(await detectDevPort(dir, {})).toBe(5700);
   });
 });

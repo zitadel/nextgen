@@ -357,7 +357,7 @@ export type SetupFacts = Readonly<{
   /**
    * The credential files as they were before the patch merged into them.
    */
-  envFilesBefore: ReadonlyMap<string, Buffer | undefined>;
+  envFilesBefore: ReadonlyMap<string, string | undefined>;
 
   /**
    * The spinner patching the files, which the configuration's files are

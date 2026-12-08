@@ -1,6 +1,4 @@
-import { join } from "node:path";
-
-import { readIfReadable } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { FileWriter } from "@/lib/orca/patchers/rule/file-writer";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
@@ -140,7 +138,7 @@ export class AngularPatcher extends AbstractRulePatcher {
    */
   override async repair(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     // An app whose scripts run `ng` gets neither file (see `verify`).
-    return runsLauncher(await readIfReadable(join(opts.cwd, "package.json")))
+    return runsLauncher(await new Folder(opts.cwd).readIfExists("package.json"))
       ? super.repair(ctx, opts)
       : super.repair(ctx, {
           ...opts,
@@ -167,8 +165,8 @@ export class AngularPatcher extends AbstractRulePatcher {
   ): Promise<ReadonlyArray<ConfigWiringStatus>> {
     const statuses = await super.verify(ctx, opts);
     const missing =
-      (await readIfReadable(join(opts.cwd, ROOT.path))) === undefined &&
-      !runsLauncher(await readIfReadable(join(opts.cwd, "package.json")));
+      (await new Folder(opts.cwd).readIfExists(ROOT.path)) === undefined &&
+      !runsLauncher(await new Folder(opts.cwd).readIfExists("package.json"));
     return missing
       ? [
           ...statuses,

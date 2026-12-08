@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { execa } from "execa";
+
+import { Folder } from "@/lib/folder";
 
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
@@ -199,8 +200,20 @@ export class Git {
     return `:(exclude,literal)${path}`;
   }
 
-  /** Whether `path`, relative to the directory, names something that exists. */
-  exists(path: string): boolean {
-    return path !== "" && existsSync(resolve(this.dir, path));
+  /**
+   * Whether `path`, relative to the directory, names something that exists.
+   *
+   * @param path - A path relative to the directory, as git prints one, so it may climb out of it.
+   * @returns Whether something is there.
+   * @throws A refusal when the folder holding it, or the entry itself, is a link.
+   */
+  async exists(path: string): Promise<boolean> {
+    if (path === "") {
+      return false;
+    }
+    const absolute = resolve(this.dir, path);
+    const entry = await new Folder(dirname(absolute)).stat(basename(absolute));
+
+    return entry !== undefined;
   }
 }

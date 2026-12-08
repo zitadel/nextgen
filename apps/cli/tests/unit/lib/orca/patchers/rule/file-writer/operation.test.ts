@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -7,6 +6,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
+import { Folder } from "@/lib/folder";
 import { EditOp } from "@/lib/orca/patchers/rule/file-writer/ops/edit";
 import { MkdirOp } from "@/lib/orca/patchers/rule/file-writer/ops/mkdir";
 import { WriteOp } from "@/lib/orca/patchers/rule/file-writer/ops/write";
@@ -18,7 +18,7 @@ function workspaceIn(cwd: string) {
 
 describe("Operation", () => {
   it("acts on the first candidate that exists", async ({ dir }) => {
-    await writeFile(join(dir, "b.ts"), "held");
+    await new Folder(dir).writeText("b.ts", "held");
 
     const change = await new EditOp({
       kind: "edit",
@@ -53,7 +53,7 @@ describe("Operation", () => {
   });
 
   it("refuses a directory where a file is needed, before the op looks at it", async ({ dir }) => {
-    await mkdir(join(dir, "x"));
+    await new Folder(dir).mkdir("x");
     const seen: Array<string | undefined> = [];
 
     const error = await rejectionOf(() =>
@@ -75,7 +75,7 @@ describe("Operation", () => {
   });
 
   it("refuses a directory for every op that writes a file", async ({ dir }) => {
-    await mkdir(join(dir, "x"));
+    await new Folder(dir).mkdir("x");
 
     const error = await rejectionOf(() =>
       new WriteOp({ kind: "write", path: "x", contents: "c" }).plan(workspaceIn(dir)),
@@ -85,7 +85,7 @@ describe("Operation", () => {
   });
 
   it("lets a directory op act on a directory", async ({ dir }) => {
-    await mkdir(join(dir, "d"));
+    await new Folder(dir).mkdir("d");
 
     const change = await new MkdirOp({ kind: "mkdir", path: "d" }).plan(workspaceIn(dir));
 

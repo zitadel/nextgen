@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
+
+import { Folder } from "@/lib/folder";
 
 /**
  * One remembered answer, kept so a caller can tell how old it is and what it said
@@ -112,23 +112,12 @@ export class Cache {
    * @param entry - The answer.
    */
   async set(key: string, entry: CacheEntry): Promise<void> {
-    this.entries = this.load().then((entries) => {
-      const kept: Record<string, CacheEntry> = {};
-      for (const [name, held] of Object.entries(entries)) {
-        const age = Date.now() - held.checked_at;
-        if (age >= 0 && age < RETENTION_MS) {
-          kept[name] = held;
-        }
-      }
-      return { ...kept, [key]: entry };
-    });
+    this.entries = this.retain(key, entry);
     const { file } = this;
     if (file === undefined) {
       return;
     }
-    this.writing = this.writing.then(() => {
-      return this.persist(file);
-    });
+    this.writing = this.persistAfter(this.writing, file);
     await this.writing;
   }
 
@@ -138,15 +127,43 @@ export class Cache {
    * @param file - Where entries are kept.
    */
   private async persist(file: string): Promise<void> {
-    const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
     try {
       const entries = await this.load();
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(temporary, `${JSON.stringify(entries)}\n`);
-      await rename(temporary, file);
+      const folder = await Folder.create(dirname(file));
+      await folder.writeText(basename(file), `${JSON.stringify(entries)}\n`);
     } catch {
-      await rm(temporary, { force: true }).catch(() => undefined);
+      // The cache is only an optimisation: a file that cannot be written costs one more question.
     }
+  }
+
+  /**
+   * The remembered entries that are still fresh, with one more.
+   *
+   * @param key - What the answer is for.
+   * @param entry - The answer.
+   * @returns The entries by key.
+   */
+  private async retain(key: string, entry: CacheEntry): Promise<Record<string, CacheEntry>> {
+    const entries = await this.load();
+    const kept: Record<string, CacheEntry> = {};
+    for (const [name, held] of Object.entries(entries)) {
+      const age = Date.now() - held.checked_at;
+      if (age >= 0 && age < RETENTION_MS) {
+        kept[name] = held;
+      }
+    }
+    return { ...kept, [key]: entry };
+  }
+
+  /**
+   * Writes the remembered state once the write before it has finished.
+   *
+   * @param previous - The write in flight. It never rejects.
+   * @param file - Where entries are kept.
+   */
+  private async persistAfter(previous: Promise<void>, file: string): Promise<void> {
+    await previous;
+    await this.persist(file);
   }
 
   /**
@@ -171,7 +188,8 @@ export class Cache {
       return {};
     }
     try {
-      const parsed: unknown = JSON.parse(await readFile(this.file, "utf8"));
+      const text = await new Folder(dirname(this.file)).readIfExists(basename(this.file));
+      const parsed: unknown = JSON.parse(text ?? "");
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
         return {};
       }

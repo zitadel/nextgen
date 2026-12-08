@@ -812,7 +812,7 @@ describe("MetaSchemasCheck", () => {
           details: {
             missing: [],
             outdated: [],
-            unreadable: [{ path: META_BRANDING, reason: "EISDIR" }],
+            unreadable: [{ path: META_BRANDING, reason: "not-file" }],
           },
         }),
       );
@@ -838,7 +838,7 @@ describe("MetaSchemasCheck", () => {
       await new MetaSchemasCheck().fix(aCheckContext(dir));
 
       expect(await new MetaSchemasCheck().run(aCheckContext(dir))).toMatchObject({
-        details: { unreadable: [{ path: META_BRANDING, reason: "EISDIR" }] },
+        details: { unreadable: [{ path: META_BRANDING, reason: "not-file" }] },
       });
     });
   });
@@ -923,14 +923,22 @@ describe("MetaSchemasCheck", () => {
       expect(await readdir(other)).toEqual(before);
     });
 
-    it("passes when its target holds this CLI's schemas", async ({ dir, other }) => {
+    it("warns even when its target holds this CLI's schemas, since a link is never followed", async ({
+      dir,
+      other,
+    }) => {
       await aNextProject(dir);
       await writeTheMetaSchemas(other);
       await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
 
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-      expect(outcome.status).toBe("pass");
+      expect(outcome).toEqual(
+        expect.objectContaining({
+          status: "warn",
+          details: { missing: [], outdated: [], linked: [".zitadel/meta"] },
+        }),
+      );
     });
   });
 

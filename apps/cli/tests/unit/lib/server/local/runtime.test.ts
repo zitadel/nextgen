@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 
 import { join } from "node:path";
 
@@ -8,6 +8,7 @@ import { it, type Serve } from "@tests/fixtures";
 
 import {
   LOCAL_RUNTIME_FILE,
+  assertLocalStateWritable,
   checkLocalServerHealth,
   defaultLocalServerImageForCliVersion,
   findUpward,
@@ -123,6 +124,24 @@ describe("local server runtime metadata", () => {
     await expect(readFile(localRuntimePaths(cwd).containerGroupFile, "utf8")).resolves.toContain(
       "zitadel-local:x:20:",
     );
+  });
+
+  it("checks the closest folder that exists, and leaves nothing in it", async ({ dir: cwd }) => {
+    const probe = await assertLocalStateWritable(cwd);
+
+    expect(probe).toEqual({
+      targetPath: localRuntimePaths(cwd).dataDir,
+      checkedPath: cwd,
+    });
+    await expect(readdir(cwd)).resolves.toEqual([]);
+  });
+
+  it("refuses to check a folder that cannot be written", async ({ dir: cwd }) => {
+    await chmod(cwd, 0o500);
+
+    await expect(assertLocalStateWritable(cwd)).rejects.toThrow("permission denied");
+
+    await chmod(cwd, 0o700);
   });
 
   it("deletes only local data when reset removes the data directory", async ({ dir: cwd }) => {

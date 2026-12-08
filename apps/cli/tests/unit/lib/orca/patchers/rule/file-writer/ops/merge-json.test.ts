@@ -1,11 +1,9 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
+import { Folder } from "@/lib/folder";
 import { MergeJsonOp } from "@/lib/orca/patchers/rule/file-writer/ops/merge-json";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -25,8 +23,8 @@ describe("MergeJsonOp", () => {
   });
 
   it("merges objects found at the same key and replaces everything else", async ({ dir }) => {
-    await writeFile(
-      join(dir, "z.json"),
+    await new Folder(dir).writeText(
+      "z.json",
       JSON.stringify({ a: { b: 1, c: 2 }, list: [1, 2], keep: true }),
     );
 
@@ -44,7 +42,7 @@ describe("MergeJsonOp", () => {
   });
 
   it("refuses a file that is not a JSON object", async ({ dir }) => {
-    await writeFile(join(dir, "z.json"), "[1]");
+    await new Folder(dir).writeText("z.json", "[1]");
 
     const error = await rejectionOf(() =>
       new MergeJsonOp({ kind: "merge-json", path: "z.json", patch: {} }).plan(workspaceIn(dir)),

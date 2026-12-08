@@ -1,7 +1,8 @@
+import { basename, dirname } from "node:path";
 import { parseEnv } from "node:util";
 
 import { ZitadelError } from "@/lib/errors";
-import { readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 
 import { SecretFile } from "./secret-file";
 
@@ -125,7 +126,7 @@ export class EnvFile {
    */
   async append(key: string, value: string): Promise<void> {
     const line = EnvFile.line(key, value);
-    const existing = (await readIfExists(this.path)) ?? "";
+    const existing = (await new Folder(dirname(this.path)).readIfExists(basename(this.path))) ?? "";
     const next = `${existing}${existing && !existing.endsWith("\n") ? "\n" : ""}${line}\n`;
     await new SecretFile(this.path).write(next);
   }
@@ -144,7 +145,7 @@ export class EnvFile {
         return [key, EnvFile.line(key, value)] as const;
       }),
     );
-    const existing = (await readIfExists(this.path)) ?? "";
+    const existing = (await new Folder(dirname(this.path)).readIfExists(basename(this.path))) ?? "";
     const kept: string[] = [];
     const seen = new Set<string>();
     for (const raw of existing.split(/\r?\n/)) {

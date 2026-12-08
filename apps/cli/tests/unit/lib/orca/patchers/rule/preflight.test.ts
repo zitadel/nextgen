@@ -1,10 +1,9 @@
-import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 import { AngularPatcher } from "@/lib/orca/patchers/rule/angular";
 import { NextPatcher } from "@/lib/orca/patchers/rule/next";
 import { QwikPatcher } from "@/lib/orca/patchers/rule/qwik";
@@ -24,8 +23,7 @@ import { CliPackage } from "@/lib/upgrade";
 /** A project directory holding `files`, keyed by their path from the root. */
 async function project(cwd: string, files: Record<string, string>): Promise<string> {
   for (const [path, contents] of Object.entries(files)) {
-    await mkdir(dirname(join(cwd, path)), { recursive: true });
-    await writeFile(join(cwd, path), contents);
+    await new Folder(cwd).writeText(path, contents);
   }
   return cwd;
 }
@@ -241,8 +239,8 @@ describe("SPA patchers' root component", () => {
         code: "E_CONFLICT",
         details: { path: foreignRoot, writes: root },
       });
-      expect(existsSync(join(cwd, root))).toBe(false);
-      expect(existsSync(join(cwd, "zitadel.json"))).toBe(false);
+      expect(await new Folder(cwd).stat(root)).toBeUndefined();
+      expect(await new Folder(cwd).stat("zitadel.json")).toBeUndefined();
     },
   );
 
@@ -277,7 +275,7 @@ describe("NextPatcher's request boundary", () => {
       message: "Next.js 16 will not start with both middleware.ts and the proxy.ts setup writes",
       details: { path: "middleware.ts", writes: "proxy.ts" },
     });
-    expect(existsSync(join(cwd, "proxy.ts"))).toBe(false);
+    expect(await new Folder(cwd).stat("proxy.ts")).toBeUndefined();
   });
 
   // `next dev` reads the boundary from the project root and from src/ alike.

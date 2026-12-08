@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 
+import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 import { readState, updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldManifest, ScaffoldPosture } from "@/lib/sync/types";
@@ -110,14 +110,13 @@ export class ScaffoldManifestFile {
       .filter(({ key }) => {
         return touched.has(key);
       });
+    const folder = new Folder(cwd);
     const read = await Promise.all(
       marked.map(async ({ path, key }) => {
         return {
           path,
           key,
-          contents: await readFile(join(cwd, key), "utf8").catch(() => {
-            return undefined;
-          }),
+          contents: await folder.readIfExists(key),
         };
       }),
     );

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -7,6 +6,8 @@ import { defaultHumanUserSchemaUrl } from "@zitadel/config";
 import { bootstrapUserDocument } from "@zitadel/config/bootstrap-user";
 
 import { errorMessage } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
+import { isErrno } from "@/lib/errno";
 import { LocalServerError } from "./local-server-error";
 import { ancestors } from "@/lib/paths";
 import { isObject } from "@/lib/json";
@@ -74,11 +75,10 @@ export async function findLocalAdminFor(
 
 /** Reads the local admin credential, or `undefined` when `start` never wrote one. */
 export async function readLocalAdmin(cwd: string): Promise<LocalAdmin | undefined> {
-  const raw = await readFile(join(cwd, LOCAL_ADMIN_FILE), "utf8").catch((error: unknown) => {
+  const raw = await new Folder(cwd).readIfExists(LOCAL_ADMIN_FILE).catch((error: unknown) => {
     // Only a missing file means `start` never created the admin. A file that
     // exists but cannot be read is still the credential the server imported,
     // and minting a replacement would leave the two holding different passwords.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw new LocalServerError(
       "admin-unreadable",
       "E_VALIDATION",
@@ -86,11 +86,15 @@ export async function readLocalAdmin(cwd: string): Promise<LocalAdmin | undefine
       { path: join(cwd, LOCAL_ADMIN_FILE), cause: errorMessage(error) },
     );
   });
-  if (raw === undefined) return undefined;
+  if (raw === undefined) {
+    return undefined;
+  }
 
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (isLocalAdmin(parsed)) return parsed;
+    if (isLocalAdmin(parsed)) {
+      return parsed;
+    }
   } catch (error) {
     throw malformedAdminFile(cwd, error);
   }
@@ -149,30 +153,24 @@ export async function ensureLocalAdmin(
   cwd: string,
   builtinSchemaBase?: string,
 ): Promise<{ admin: LocalAdmin; userFile: string }> {
-  await mkdir(join(cwd, LOCAL_RUNTIME_DIR), { recursive: true, mode: 0o700 });
+  await new Folder(cwd).mkdir(LOCAL_RUNTIME_DIR, { private: true });
 
   const admin = (await readLocalAdmin(cwd)) ?? (await createLocalAdmin(cwd));
 
   // Readable beyond the owner, unlike admin.json: the docker runtime mounts
   // this document into a container running as the host user, and an unreadable
   // file fails the server's bootstrap import at startup. It carries a hash.
-  // Written beside it and renamed into place: a concurrent start may be
-  // launching a server that reads this document, and a rename is atomic where
+  // Written beside it and moved into place: a concurrent start may be
+  // launching a server that reads this document, and a move is atomic where
   // an in-place rewrite is not.
   const userFile = join(cwd, LOCAL_ADMIN_USER_FILE);
   const schemaUrl = defaultHumanUserSchemaUrl(builtinSchemaBase || undefined);
-  // Unique per write, not per process: two starts in one process (or a retry)
-  // must not rename each other's staging file away.
-  const staging = `${userFile}.${randomBytes(6).toString("hex")}.tmp`;
-  await writeFile(
-    staging,
+  await new Folder(cwd).writeText(
+    LOCAL_ADMIN_USER_FILE,
     `${JSON.stringify(bootstrapUserDocument({ ...admin, project_id: PLATFORM_PROJECT_ID, schema_url: schemaUrl }), null, 2)}\n`,
-    {
-      mode: 0o644,
-    },
+    { mode: 0o644 },
   );
-  await SecretFile.enforceMode(staging, 0o644);
-  await rename(staging, userFile);
+  await SecretFile.enforceMode(userFile, 0o644);
 
   return { admin, userFile };
 }
@@ -192,8 +190,7 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
     team_id: ADMIN_TEAM_ID,
   };
 
-  const path = join(cwd, LOCAL_ADMIN_FILE);
-  const won = await writePrivateIfAbsent(path, `${JSON.stringify(candidate, null, 2)}\n`);
+  const won = await writePrivateIfAbsent(cwd, `${JSON.stringify(candidate, null, 2)}\n`);
   if (won) {
     return candidate;
   } else {
@@ -201,14 +198,24 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
   }
 }
 
-/** Writes owner-only, reporting `false` when another run got there first. */
-async function writePrivateIfAbsent(path: string, content: string): Promise<boolean> {
+/**
+ * Writes the admin file owner-only, reporting `false` when another run got there first. The file
+ * is created exclusively, so only one run can create it and no one ever reads it half written.
+ *
+ * @param cwd - The directory the admin lives in.
+ * @param content - What the admin file holds.
+ * @returns Whether this run created the file.
+ * @throws When the file cannot be written for a reason other than being there already.
+ */
+async function writePrivateIfAbsent(cwd: string, content: string): Promise<boolean> {
   try {
-    await writeFile(path, content, { mode: 0o600, flag: "wx" });
+    await new Folder(cwd).writeText(LOCAL_ADMIN_FILE, content, { mode: 0o600, exclusive: true });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    if (isErrno(error, "already-exists")) {
+      return false;
+    }
     throw error;
   }
-  await SecretFile.enforceMode(path, 0o600);
+  await SecretFile.enforceMode(join(cwd, LOCAL_ADMIN_FILE), 0o600);
   return true;
 }

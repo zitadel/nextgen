@@ -1,9 +1,6 @@
-import { lstat } from "node:fs/promises";
-import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { isErrno } from "@/lib/errno";
-import { readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { parseJsonOrUndefined } from "@/lib/json";
 
 import type { MetaSchemaState, ProjectMetaSchema } from "./types";
@@ -76,12 +73,11 @@ export class SchemaState {
    * version in its command mentions masked, so a release that left the dialect
    * alone does not either. A file that does not parse is outdated.
    *
-   * Reading follows symlinks, so a linked file or folder that holds the current
-   * schema passes. Writing must not: a missing or outdated file is overwritten,
-   * and through a link at the file or at a directory on its way (`.zitadel`,
-   * `.zitadel/meta`) that write would land on whatever the link names, such as
-   * `.zitadel/secret` or a file outside the project. Such a file is `linked`,
-   * and {@link SchemaState.linkOnPath} names the link.
+   * A link at the file or at a directory on its way (`.zitadel`, `.zitadel/meta`)
+   * is never followed, to read or to write: a write through it would land on
+   * whatever the link names, such as `.zitadel/secret` or a file outside the
+   * project. Such a file is `linked`, and {@link SchemaState.linkOnPath} names
+   * the link.
    *
    * @param file - The meta-schema as this CLI writes it.
    * @returns How the project's copy compares.
@@ -89,15 +85,11 @@ export class SchemaState {
    *   no permission).
    */
   async of(file: ProjectMetaSchema): Promise<MetaSchemaState> {
-    const state = await this.content(file);
-    if (state === "current") {
-      return state;
-    }
     const link = await this.linkOnPath(file.path);
     if (link !== undefined) {
       return "linked";
     }
-    return state;
+    return this.content(file);
   }
 
   /**
@@ -110,22 +102,22 @@ export class SchemaState {
    *
    * @param path - The project-relative path.
    * @returns The linked segment, or `undefined` when none is a link.
-   * @throws Any `lstat` error other than a missing segment.
+   * @throws Any error other than a link or a missing segment.
    */
   async linkOnPath(path: string): Promise<string | undefined> {
     const segments = path.split("/");
     const prefixes = segments.map((_segment, index) => {
       return segments.slice(0, index + 1).join("/");
     });
+    const folder = new Folder(this.cwd);
     for (const prefix of prefixes) {
       try {
-        const stats = await lstat(join(this.cwd, prefix));
-        if (stats.isSymbolicLink()) {
-          return prefix;
+        if ((await folder.stat(prefix)) === undefined) {
+          return undefined;
         }
       } catch (error) {
-        if (isErrno(error, "ENOENT")) {
-          return undefined;
+        if (error instanceof Error && error.message === "symlink not allowed") {
+          return prefix;
         }
         throw error;
       }
@@ -141,7 +133,7 @@ export class SchemaState {
    * @throws Any read error other than a missing file.
    */
   private async content(file: ProjectMetaSchema): Promise<ContentState> {
-    const text = await readIfExists(join(this.cwd, file.path));
+    const text = await new Folder(this.cwd).readIfExists(file.path);
     if (text === undefined) {
       return "missing";
     }

@@ -1,8 +1,8 @@
-import { mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { execaSync } from "execa";
 
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
 
 import {
@@ -89,15 +89,15 @@ export abstract class AbstractCLIScaffolder implements Scaffolder {
         .replace(/[^a-z0-9]+/g, "-")
         .slice(0, 214)
         .replace(/^-+|-+$/g, "") || "app";
-    const subfolder = join(cwd, name);
-    await mkdir(subfolder);
-    await this.create(subfolder, framework);
-    const moving = join(cwd, `.${name}.moving`);
-    await rename(subfolder, moving);
-    for (const entry of await readdir(moving)) {
-      await rename(join(moving, entry), join(cwd, entry));
+    const folder = new Folder(cwd);
+    const moving = `.${name}.moving`;
+    await folder.mkdir(name);
+    await this.create(join(cwd, name), framework);
+    await folder.move(name, moving);
+    for (const entry of (await folder.list(moving)) ?? []) {
+      await folder.move(join(moving, entry), entry);
     }
-    await rmdir(moving);
+    await folder.remove(moving);
   }
 
   /**

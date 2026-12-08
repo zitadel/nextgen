@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 /**
  * Removes a scaffolder's auto-generated dependency install — `node_modules` and
@@ -9,12 +8,15 @@ import { join } from "node:path";
  * that lockfile and would then install the workspace packages from the wrong
  * registry. Removing the install leaves no lockfile, so setup falls back to npm
  * and installs from the registry it is pointed at.
+ *
+ * @param cwd - The scaffolded project's folder.
  */
 export async function removeInstall(cwd: string): Promise<void> {
+  const folder = new Folder(cwd);
   await Promise.all(
     ["node_modules", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"].map(
       (entry) => {
-        return rm(join(cwd, entry), { recursive: true, force: true });
+        return folder.remove(entry, { recursive: true, force: true });
       },
     ),
   );

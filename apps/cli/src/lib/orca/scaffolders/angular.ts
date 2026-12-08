@@ -1,5 +1,6 @@
-import { rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
+
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -68,8 +69,8 @@ export class AngularScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await rm(join(cwd, "src/app/app.ts"), { force: true });
-    await rm(join(cwd, "src/app/app.html"), { force: true });
-    await rm(join(cwd, "src/app/app.css"), { force: true });
+    await new Folder(cwd).remove("src/app/app.ts", { force: true });
+    await new Folder(cwd).remove("src/app/app.html", { force: true });
+    await new Folder(cwd).remove("src/app/app.css", { force: true });
   }
 }

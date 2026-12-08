@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { lstat, realpath, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { realpath } from "node:fs/promises";
 
+import { isErrno } from "@/lib/errno";
+import { Folder } from "@/lib/folder";
 import { GitDidNotStartError, RepositoryError } from "./errors";
 import { Git } from "./git";
 import type { Operation } from "./operation";
@@ -55,12 +55,21 @@ export class Repository {
    * `--git-path MERGE_HEAD` relative to where it really runs, so through a
    * symlink they would point somewhere else. git is asked in English here,
    * since "not a git repository" is recognised by its wording.
+   *
+   * @param dir - The directory to look in.
+   * @returns The repository, or `null` when there is none.
+   * @throws {RepositoryError} When git refuses for a reason other than there being no repository.
    */
   static async open(dir: string): Promise<Repository | null> {
-    if (!existsSync(dir)) {
+    const real = await realpath(dir).catch((error: unknown) => {
+      if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
+        return undefined;
+      }
+      throw error;
+    });
+    if (real === undefined) {
       return null;
     }
-    const real = await realpath(dir);
     const result = await new Git(real)
       .with({ LC_ALL: "C" })
       .run(["rev-parse", "--show-prefix"], [128])
@@ -119,26 +128,26 @@ export class Repository {
    * `dir` at the same time.
    *
    * A `.git` counts as there before even when it is a symlink to something
-   * missing, so a developer's link to an unmounted volume is never removed.
+   * missing, so a developer's link to an unmounted volume is never removed:
+   * it is found by listing `dir`, which names a link without following it.
+   *
+   * @param dir - The directory to make a repository in; it must exist.
+   * @returns The new repository.
+   * @throws {RepositoryError} When git cannot make one.
    */
   static async create(dir: string): Promise<Repository> {
     const real = await realpath(dir);
-    const gitDir = join(real, ".git");
-    const hadOne = await lstat(gitDir).then(
-      () => {
-        return true;
-      },
-      () => {
-        return false;
-      },
-    );
+    const folder = new Folder(real);
+    const hadOne = ((await folder.list(".")) ?? []).includes(".git");
     try {
       await new Git(real).run(["init", "--quiet"]);
     } catch (error) {
       if (!hadOne) {
-        await rm(gitDir, { recursive: true, force: true }).catch(() => {
-          return undefined;
-        });
+        try {
+          await folder.remove(".git", { recursive: true, force: true });
+        } catch {
+          // The removal failed too: git's own error names the real cause, so it is the one thrown.
+        }
       }
       throw error;
     }

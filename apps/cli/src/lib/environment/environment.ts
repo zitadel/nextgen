@@ -1,8 +1,8 @@
 import { SERVER } from "@/constants";
-import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { Project } from "@/lib/project";
 
 import { Dotenv } from "./dotenv";
@@ -190,11 +190,11 @@ export class Environment {
    *
    * @param cwd - The project's directory.
    * @returns The name, file and values of each, ordered by file.
-   * @throws When the directory cannot be read.
+   * @throws When the directory cannot be read. A missing directory has no environments.
    */
   static async bound(cwd: string): Promise<BoundEnvironment[]> {
     const bound: BoundEnvironment[] = [];
-    for (const file of (await readdir(cwd)).sort()) {
+    for (const file of ((await new Folder(cwd).list(".")) ?? []).sort()) {
       const name = /^\.env\.(.+)\.local$/.exec(file)?.[1];
       const values = name === undefined ? undefined : await Dotenv.at(join(cwd, file)).read();
       if (name !== undefined && values?.ZITADEL_PROJECT_ID) {

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
+import { ZitadelError } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
-import { entryExists } from "@/lib/fs";
 
 /**
  * Where a scaffold into a project that already holds files runs. The scaffolders
@@ -66,13 +66,22 @@ export class ScaffoldWorkspace {
    * collision keeps the scaffold's version, which is what `--force` is for.
    *
    * @param cwd - The project directory.
+   * @throws `E_NOT_FOUND` when the scaffold removed the folder it ran in.
    */
   async moveInto(cwd: string): Promise<void> {
     const project = basename(cwd);
+    const made = await this.parent.list(join(this.name, "work", project));
+    if (made === undefined) {
+      throw new ZitadelError(
+        "E_NOT_FOUND",
+        `The scaffold removed the folder it ran in: ${this.work}`,
+      );
+    }
     await this.parent.mkdir(join(this.name, "backup"), { private: true });
-    for (const name of await this.parent.list(join(this.name, "work", project))) {
+    const held = new Set((await this.parent.list(project)) ?? []);
+    for (const name of made) {
       const dest = join(project, name);
-      const replaces = await entryExists(join(cwd, name));
+      const replaces = held.has(name);
       if (replaces && name === ".git") {
         continue;
       }
@@ -91,8 +100,8 @@ export class ScaffoldWorkspace {
    *
    * @returns The backed-up entry names.
    */
-  replaced(): Promise<string[]> {
-    return this.parent.listIfExists(join(this.name, "backup"));
+  async replaced(): Promise<string[]> {
+    return (await this.parent.list(join(this.name, "backup"))) ?? [];
   }
 
   /**

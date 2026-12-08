@@ -1,6 +1,5 @@
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Flags } from "@oclif/core";
 import {
   BRANDING_DESIGNS,
@@ -14,8 +13,7 @@ import {
 import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
 
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
@@ -257,27 +255,32 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     });
     const { branding, template } = getDefaultBrandingConfig(design);
 
+    const folder = new Folder(this.cwd);
     const filesWritten: string[] = [];
+    /**
+     * Writes one file of the design, or notes that it would be written on a dry run.
+     *
+     * @param relPath - The file, relative to the project.
+     * @param content - What to write.
+     * @param overwrite - Whether a file already there is replaced.
+     * @returns Once the file is written, or noted.
+     * @throws {ZitadelError} E_CONFLICT when the file exists and may not be replaced.
+     */
     const write = async (relPath: string, content: string, overwrite: boolean): Promise<void> => {
-      const dest = join(this.cwd, relPath);
+      const present = (await folder.stat(relPath)) !== undefined;
       if (dryRun) {
-        if (overwrite || !(await pathExists(dest))) {
+        if (overwrite || !present) {
           filesWritten.push(relPath);
         }
         return;
       }
-      await mkdir(dirname(dest), { recursive: true });
-      try {
-        await writeFile(dest, content, overwrite ? undefined : { flag: "wx" });
-        filesWritten.push(relPath);
-      } catch (error) {
-        if (isErrno(error, "EEXIST")) {
-          throw new ZitadelError("E_CONFLICT", `${relPath} already exists`, {
-            hint: "Rerun with --force to replace it, or edit the existing file directly.",
-          });
-        }
-        throw error;
+      if (present && !overwrite) {
+        throw new ZitadelError("E_CONFLICT", `${relPath} already exists`, {
+          hint: "Rerun with --force to replace it, or edit the existing file directly.",
+        });
       }
+      await folder.writeText(relPath, content);
+      filesWritten.push(relPath);
     };
 
     const descriptor = Branding.create({

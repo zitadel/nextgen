@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { NuxtDetector } from "@/lib/orca/detectors/nuxt";
 import { it } from "@tests/fixtures";
 
@@ -18,9 +18,9 @@ async function project(
   opts: { nuxt?: boolean; dirs?: string[] } = {},
 ): Promise<string> {
   const dep = opts.nuxt === false ? { vue: "^3" } : { nuxt: "^4" };
-  await writeFile(join(cwd, "package.json"), JSON.stringify({ dependencies: dep }));
+  await new Folder(cwd).writeText("package.json", JSON.stringify({ dependencies: dep }));
   for (const dir of opts.dirs ?? []) {
-    await mkdir(join(cwd, dir));
+    await Folder.create(join(cwd, dir));
   }
   return cwd;
 }

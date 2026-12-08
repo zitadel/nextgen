@@ -1,8 +1,8 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { describe, expect, vi } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import type { NodeEngines } from "@/lib/orca/scaffolders/node-engines";
 import { it } from "@tests/fixtures";
@@ -24,9 +24,9 @@ class RecordingScaffolder extends AbstractCLIScaffolder {
 
   protected async create(cwd: string): Promise<void> {
     this.ranIn.push(cwd);
-    await mkdir(join(cwd, "app"));
-    await writeFile(join(cwd, "app", "page.tsx"), "page\n");
-    await writeFile(join(cwd, "package.json"), "{}\n");
+    await new Folder(cwd).mkdir("app");
+    await new Folder(cwd).writeText("app/page.tsx", "page\n");
+    await new Folder(cwd).writeText("package.json", "{}\n");
   }
 }
 
@@ -44,7 +44,7 @@ class AnyFolderScaffolder extends RecordingScaffolder {
  */
 async function folderNamed(parent: string, name: string): Promise<string> {
   const cwd = join(parent, name);
-  await mkdir(cwd);
+  await Folder.create(cwd);
   return cwd;
 }
 
@@ -57,7 +57,7 @@ describe("AbstractCLIScaffolder", () => {
       await scaffolder.scaffold(cwd, "recording");
 
       expect(scaffolder.ranIn).toEqual([cwd]);
-      expect((await readdir(cwd)).sort()).toEqual(["app", "package.json"]);
+      expect(((await new Folder(cwd).list(".")) ?? []).sort()).toEqual(["app", "package.json"]);
     });
   });
 
@@ -76,8 +76,8 @@ describe("AbstractCLIScaffolder", () => {
 
       await new RecordingScaffolder(SUPPORTED_NODE).scaffold(cwd, "recording");
 
-      expect((await readdir(cwd)).sort()).toEqual(["app", "package.json"]);
-      expect(await readFile(join(cwd, "app", "page.tsx"), "utf8")).toBe("page\n");
+      expect(((await new Folder(cwd).list(".")) ?? []).sort()).toEqual(["app", "package.json"]);
+      expect(await new Folder(cwd).readIfExists("app/page.tsx")).toBe("page\n");
     });
 
     it("cuts the subfolder's name to npm's 214 characters", async ({ dir }) => {
