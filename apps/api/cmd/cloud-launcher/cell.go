@@ -7,6 +7,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/zitadel/nextgen/internal/cell"
 )
 
 // buildCell names the project cell this launcher serves (internal/cell), stamped in by build-launcher.sh from NEXTGEN_CELL: on
@@ -76,6 +78,9 @@ func applyCell() error {
 	// Each cell's function knows the lead, whose function runs the
 	// control plane: the others send it what is the control plane's.
 	if regional() {
+		if err := checkLead(); err != nil {
+			return err
+		}
 		if err := os.Setenv(platformLeadVar, platformLead()); err != nil {
 			return err
 		}
@@ -139,6 +144,15 @@ func serveNotProvisioned(id string) error {
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = defaultPort
+	}
+	// One function per region: this region's callers still reach the
+	// control plane, through the lead's function.
+	if regional() && checkLead() == nil {
+		if err := os.Setenv(platformLeadVar, platformLead()); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "launcher: sending everything to the control plane in %s's function\n", platformLead())
+		return http.ListenAndServe(":"+port, cell.ForwardToPlatform())
 	}
 	body := fmt.Sprintf(`{"code":"cell.not_provisioned","message":"cell %s is not set up in this deployment"}`, id)
 	return http.ListenAndServe(":"+port, notProvisionedHandler(body))

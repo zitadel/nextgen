@@ -95,3 +95,45 @@ func (c Config) relayedTo(r *http.Request, self string, now time.Time) bool {
 	key := c.hopKey(self)
 	return len(key) > 0 && hmac.Equal([]byte(sig), []byte(sign(key, "relayed:"+self+"."+ts)))
 }
+
+// HostHeader carries, signed, the host a caller asked when a cell relays a
+// request for the control plane through the edge to the lead's function:
+// there the request has the lead's host, and the lead's cell gives the
+// control plane the caller's back (Origin checks, cookies and redirects
+// follow it).
+const HostHeader = "X-Zitadel-Cell-Host"
+
+// platformForwardedHeader marks a request a function sent toward the control
+// plane through the edge: one that comes back to a function that would send
+// it on again found no control plane at the lead, and stops.
+const platformForwardedHeader = "X-Zitadel-Platform-Forwarded"
+
+// signHost is the HostHeader value for host, for target.
+func (c Config) signHost(target, host string, now time.Time) string {
+	if len(c.Secret) == 0 || host == "" || strings.ContainsAny(host, " /\\") {
+		return ""
+	}
+	ts := strconv.FormatInt(now.Unix(), 10)
+	return host + " " + ts + " " + sign(c.hopKey(target), "host:"+target+"."+host+"."+ts)
+}
+
+// trustedHost is the host a request's HostHeader holds for target, when its
+// signature holds and it is fresh.
+func (c Config) trustedHost(r *http.Request, target string, now time.Time) (string, bool) {
+	parts := strings.Split(r.Header.Get(HostHeader), " ")
+	if len(parts) != 3 || parts[0] == "" {
+		return "", false
+	}
+	unix, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return "", false
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > clientIPTTL || d < -clientIPTTL {
+		return "", false
+	}
+	key := c.hopKey(target)
+	if len(key) == 0 || !hmac.Equal([]byte(parts[2]), []byte(sign(key, "host:"+target+"."+parts[0]+"."+parts[1]))) {
+		return "", false
+	}
+	return parts[0], true
+}

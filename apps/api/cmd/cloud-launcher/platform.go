@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // One function per region (vercel.json): each cell's function serves its
@@ -24,6 +27,10 @@ const (
 	// cell its build is stamped with: the process the lead's launcher starts.
 	launcherRoleVar = "NEXTGEN_LAUNCHER_ROLE"
 	platformRole    = "platform"
+	// platformAloneRole: the lead's function of a deployment that has not
+	// set the lead's cell up runs the control plane alone, as the server
+	// did before cells.
+	platformAloneRole = "platform-alone"
 	// platformLocalURLVar is where the lead's cell reaches the control plane
 	// beside it (cell.Config.LocalPlatform).
 	platformLocalURLVar = "NEXTGEN_PLATFORM_LOCAL_URL"
@@ -32,7 +39,48 @@ const (
 // isPlatformProcess reports whether this launcher is the control plane a
 // lead's launcher started.
 func isPlatformProcess() bool {
+	role := strings.TrimSpace(os.Getenv(launcherRoleVar))
+	return role == platformRole || role == platformAloneRole
+}
+
+// besideCell reports whether this launcher is the control plane a lead's
+// launcher started beside its cell, sharing its function.
+func besideCell() bool {
 	return strings.TrimSpace(os.Getenv(launcherRoleVar)) == platformRole
+}
+
+// validLead is a cell id the lead can name: it becomes a path segment.
+var validLead = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}$`)
+
+// checkLead refuses a lead that is no cell id.
+func checkLead() error {
+	if !validLead.MatchString(platformLead()) {
+		return fmt.Errorf("%s=%q is not a cell id", platformLeadVar, platformLead())
+	}
+	return nil
+}
+
+// settleCell is applyCell, except that the lead's function of a deployment
+// that has not set the lead's cell up becomes the control plane alone, as
+// the server was before cells (a deployment without cells).
+func settleCell() error {
+	err := applyCell()
+	if errors.Is(err, errCellNotProvisioned) && regional() && cellID() == platformLead() {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up and leads: running the control plane alone\n", cellID())
+		if err = runAlone(); err == nil {
+			err = applyCell()
+		}
+	}
+	return err
+}
+
+// runAlone makes this launcher the control plane alone, when it is the
+// lead's and the deployment has not set the lead's cell up.
+func runAlone() error {
+	if err := os.Setenv(platformLeadVar, platformLead()); err != nil {
+		return err
+	}
+	return os.Setenv(launcherRoleVar, platformAloneRole)
 }
 
 // platformLead is the deployment's lead cell.
@@ -60,7 +108,7 @@ func leadsPlatform() bool {
 // deployment's own, as the launcher found it (before applyCell pointed it
 // at the cell's databases), with the role and extra set.
 func platformEnv(base []string, extra ...string) []string {
-	drop := map[string]bool{launcherRoleVar: true, platformLocalURLVar: true}
+	drop := map[string]bool{launcherRoleVar: true, platformLocalURLVar: true, platformLeadVar: true}
 	for _, kv := range extra {
 		k, _, _ := strings.Cut(kv, "=")
 		drop[k] = true
@@ -83,7 +131,7 @@ var runPlatformStep = func(base []string, args []string) error {
 		return err
 	}
 	cmd := exec.Command(self, args...)
-	cmd.Env = platformEnv(base)
+	cmd.Env = platformEnv(base, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(base))
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("control plane %s: %w", strings.Join(args, " "), err)
@@ -92,9 +140,10 @@ var runPlatformStep = func(base []string, args []string) error {
 }
 
 // startPlatform starts the control plane beside the lead's cell, on a
-// loopback port, and tells the cell where it is. The function ends with it:
-// a control plane that stops takes its function down, which the platform
-// starts again.
+// loopback port, and tells the cell where it is. A control plane that stops
+// is started again on the same port, waiting longer each time it stops soon
+// after starting; the cell keeps serving its own traffic meanwhile and
+// answers the control plane's with 502 until it is back.
 var startPlatform = func(base []string) error {
 	port, err := freeLoopbackPort()
 	if err != nil {
@@ -104,20 +153,60 @@ var startPlatform = func(base []string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(self)
-	cmd.Env = platformEnv(base, "PORT="+port)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	endWithParent(cmd)
-	if err := cmd.Start(); err != nil {
+	env := platformEnv(base, "PORT="+port, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(base))
+	start := func() (*exec.Cmd, error) {
+		cmd := exec.Command(self)
+		cmd.Env = env
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		endWithParent(cmd)
+		return cmd, cmd.Start()
+	}
+	cmd, err := start()
+	if err != nil {
 		return fmt.Errorf("start the control plane: %w", err)
 	}
-	go func() {
-		err := cmd.Wait()
-		fmt.Fprintln(os.Stderr, "launcher: the control plane beside this cell stopped:", err)
-		os.Exit(1)
-	}()
+	go keepPlatform(cmd, start)
 	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it on 127.0.0.1:%s\n", cellID(), port)
 	return os.Setenv(platformLocalURLVar, "http://127.0.0.1:"+port)
+}
+
+// keepPlatform waits for the control plane and starts it again when it
+// stops: after 1 s, doubling up to 30 s while it keeps stopping within a
+// minute of its start.
+func keepPlatform(cmd *exec.Cmd, start func() (*exec.Cmd, error)) {
+	backoff := time.Second
+	for {
+		started := time.Now()
+		err := cmd.Wait()
+		if time.Since(started) > time.Minute {
+			backoff = time.Second
+		}
+		fmt.Fprintf(os.Stderr, "launcher: the control plane beside this cell stopped (%v); starting it again in %s\n", err, backoff)
+		time.Sleep(backoff)
+		backoff = min(backoff*2, 30*time.Second)
+		for {
+			next, err := start()
+			if err == nil {
+				cmd = next
+				break
+			}
+			fmt.Fprintf(os.Stderr, "launcher: start the control plane: %v; trying again in %s\n", err, backoff)
+			time.Sleep(backoff)
+			backoff = min(backoff*2, 30*time.Second)
+		}
+	}
+}
+
+// platformDataDir is the control plane's own data directory, beside the
+// cell's: each process writes its config there.
+func platformDataDir(base []string) string {
+	dir := defaultDataDir
+	for _, kv := range base {
+		if v, ok := strings.CutPrefix(kv, "NEXTGEN_SERVER_DATA_DIR="); ok && strings.TrimSpace(v) != "" {
+			dir = strings.TrimRight(strings.TrimSpace(v), "/")
+		}
+	}
+	return dir + "-platform"
 }
 
 // freeLoopbackPort is a loopback port nothing listens on now.

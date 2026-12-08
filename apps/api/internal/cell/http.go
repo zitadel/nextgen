@@ -62,7 +62,17 @@ var cpOnly = map[string]bool{
 
 // The hop only reaches this deployment's own origin (NEXTGEN_CELL_BASE or
 // VERCEL_URL), which the operator configures; no request picks it.
-var client = &http.Client{Timeout: 25 * time.Second} //egress:allow operator-configured cell origin, not user-injectable
+var client = &http.Client{Timeout: 25 * time.Second, CheckRedirect: keepRedirect} //egress:allow operator-configured cell origin, not user-injectable
+
+// platformClient reaches the control plane in the lead's function, through
+// the edge. Its bound is above the cron jobs' budgets (4m30s), which reach
+// the control plane this way.
+var platformClient = &http.Client{Timeout: 5 * time.Minute, CheckRedirect: keepRedirect} //egress:allow operator-configured lead cell origin, not user-injectable
+
+// keepRedirect hands a redirect back to the caller as it came: a relay
+// follows none (an OAuth redirect is the browser's, with its cookies, and a
+// fetched redirect target would be answered under the cloud's origin).
+func keepRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Wrap puts the cell behaviour in front of a server's handler: a cell strips
 // its prefix, a control plane forwards what belongs to a cell. Anything else
@@ -129,6 +139,14 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// direct base, NEXTGEN_CELL_BASES) it would otherwise look like
 			// one that entered here and go back to the control plane.
 			signed := false
+			// With the control plane in the lead's function, a create the
+			// edge sent here is the control plane's to place: it goes there
+			// as it came. A signed create is the control plane's answer.
+			if route == "edge" && !prefixed && cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
+				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
+				return
+			}
 			// Only the control plane places a project in a cell.
 			if isProjectCreate(r) {
 				var ok bool
@@ -154,6 +172,14 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 			}
 			other, secretProject, hasSecret := secretOf(r)
+			// The platform's own paths are the control plane's, whatever
+			// credential comes with them: a cell has no platform data to
+			// answer them from.
+			if hasSecret && route == "edge" && !prefixed && !signed && isPlatformPath(r.URL.Path) {
+				span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
+				return
+			}
 			if hasSecret && other == "" {
 				// A secret that names only its project: relayed here, it is
 				// this cell's to authenticate; entered here, its cell is the
@@ -267,10 +293,69 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 		if len(cfg.Secret) == 0 {
 			slog.Error("cell: no hop secret: the control plane can sign nothing a cell believes")
 		}
-		return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: region}
+		cp := &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: region}
+		if cfg.Lead != "" {
+			// Alone in the lead's function, whose cell is not set up.
+			return platformAlone(cfg, cp)
+		}
+		return cp
 	default:
+		if cfg.Lead != "" {
+			slog.Info("cell: serving as the control plane alone, in the lead's function", slog.String("lead", cfg.Lead))
+			return platformAlone(cfg, next)
+		}
 		return next
 	}
+}
+
+// platformAlone serves a deployment without cells, whose lead's function
+// runs the control plane alone (cmd/cloud-launcher): the other regions'
+// functions send it everything on the lead's path, "/<lead>/cp/...", with
+// the caller's host and address signed. It strips the path and believes
+// them, and serves the rest as the edge sent it.
+func platformAlone(cfg Config, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.Clone(r.Context())
+		p := r.URL.Path
+		if rest, ok := strings.CutPrefix(p, "/"+cfg.Lead); ok && (rest == "" || rest[0] == '/') {
+			p = rest
+		}
+		if rest, ok := strings.CutPrefix(p, "/"+ControlPlanePath); ok && (rest == "" || rest[0] == '/') {
+			p = rest
+		}
+		if p != r.URL.Path {
+			if p == "" {
+				p = "/"
+			}
+			if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+				writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
+				return
+			}
+			r.URL.Path = p
+			r.URL.RawPath = ""
+			r.RequestURI = r.URL.RequestURI()
+		}
+		now := time.Now()
+		if host, ok := cfg.trustedHost(r, ControlPlanePath, now); ok {
+			r.Host = host
+			r.Header.Set("X-Forwarded-Host", host)
+		}
+		r.Header.Del(HostHeader)
+		r.Header.Del(platformForwardedHeader)
+		next.ServeHTTP(w, cfg.trustClientIP(r, ControlPlanePath, now))
+	})
+}
+
+// ForwardToPlatform serves a cell's function in a deployment that has not
+// set the cell up: everything goes to the control plane in the lead's
+// function, as the edge would have sent it to the control plane before
+// cells (cmd/cloud-launcher).
+func ForwardToPlatform() http.Handler {
+	cfg := Load()
+	base := cfg.CellBase(ControlPlanePath)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		passOn(w, r, cfg, base, true)
+	})
 }
 
 // ForwardPersons is the control plane's forwarding alone, for requests that
@@ -708,6 +793,18 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the project's cell")
 		return
 	}
+	toPlatform := cellID == ControlPlanePath
+	local := toPlatform && cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == ""
+	if toPlatform {
+		// What the edge used to send the control plane itself: every header
+		// as it came (MCP's, idempotency, fetch metadata, CORS preflight,
+		// Vercel's request id), not a cell-to-cell relay's few. The markers
+		// below are this cell's own.
+		copyRequestHeaders(out.Header, r.Header)
+		for _, h := range []string{RelayedHeader, ClientIPHeader, HostHeader, bypassHeader, platformForwardedHeader} {
+			out.Header.Del(h)
+		}
+	}
 	pass := []string{"Content-Type", "Accept", "Accept-Language", "User-Agent"}
 	if asCame {
 		// The forwarded headers and the login path decide the issuer and
@@ -724,11 +821,24 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		out.Header.Set("Authorization", authorization)
 	}
 	relayClient := client
-	if cellID == ControlPlanePath && cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == "" {
-		// The control plane beside this cell answers for the deployment's
+	switch {
+	case local:
+		// The control plane beside this cell answers for the request's
 		// host, as it does when the edge sends it a request.
 		out.Host = r.Host
 		relayClient = localPlatformClient
+	case toPlatform:
+		// Through the edge to the lead, whose host the request then has:
+		// the lead's cell gives the control plane this one back.
+		if r.Header.Get(platformForwardedHeader) != "" {
+			writeError(w, http.StatusLoopDetected, "cell.platform_loop", "the control plane's lead does not run it")
+			return
+		}
+		out.Header.Set(platformForwardedHeader, "1")
+		if v := cfg.signHost(ControlPlanePath, r.Host, time.Now()); v != "" {
+			out.Header.Set(HostHeader, v)
+		}
+		relayClient = platformClient
 	}
 	out.Header.Set(RelayedHeader, cfg.signRelayed(cellID, time.Now()))
 	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {
@@ -788,13 +898,14 @@ func isControlPlanePath(path string) bool {
 // dialer waits out the control plane's start: both start together when the
 // function does, and the cell can be asked first.
 var localPlatformClient = &http.Client{ //egress:allow loopback control plane the launcher starts, not user-injectable
-	Timeout: 25 * time.Second,
+	// No bound of its own: the request's (the function's duration) bounds
+	// it, as it bounded the control plane when the edge called it.
 	Transport: &http.Transport{ //egress:allow dials only the loopback control plane (dialLocalPlatform)
 		DialContext:         dialLocalPlatform,
 		MaxIdleConnsPerHost: 64,
 		IdleConnTimeout:     90 * time.Second,
 	},
-	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	CheckRedirect: keepRedirect,
 }
 
 // localPlatformStartWait bounds how long a request waits for the control
@@ -836,23 +947,43 @@ func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, ove
 		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the control plane")
 		return
 	}
-	out.ContentLength = r.ContentLength
-	for k, v := range r.Header {
-		switch http.CanonicalHeaderKey(k) {
-		case "Connection", "Keep-Alive", "Proxy-Connection", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Host":
-			continue
-		}
-		out.Header[k] = v
+	if body != nil {
+		out.ContentLength = r.ContentLength
 	}
-	c := client
+	copyRequestHeaders(out.Header, r.Header)
+	out.Header.Del(HostHeader)
+	c := platformClient
 	if overEdge {
+		// One trip through the edge toward the control plane: a second
+		// means the lead names no function that runs it.
+		if r.Header.Get(platformForwardedHeader) != "" {
+			writeError(w, http.StatusLoopDetected, "cell.platform_loop", "the control plane's lead does not run it")
+			return
+		}
+		out.Header.Set(platformForwardedHeader, "1")
 		if cfg.Bypass != "" {
 			out.Header.Set(bypassHeader, cfg.Bypass)
 		}
+		now := time.Now()
+		if v := cfg.signHost(ControlPlanePath, r.Host, now); v != "" {
+			out.Header.Set(HostHeader, v)
+		}
+		// The caller's address, as this function read it or as a relay
+		// here signed it, signed again for the control plane: past the
+		// edge the request comes from this function.
+		out.Header.Del(ClientIPHeader)
+		if v := cfg.signClientIP(ControlPlanePath, requestClientIP(cfg.trustClientIP(r, ControlPlanePath, now)), now); v != "" {
+			out.Header.Set(ClientIPHeader, v)
+		}
 	} else {
-		// The control plane answers for the deployment's host, as it did
-		// when the edge sent it the request itself.
+		// The control plane answers for the host the caller asked, as it
+		// did when the edge sent it the request itself: the request's, or
+		// the one the cell that sent it here signed.
 		out.Host = r.Host
+		if host, ok := cfg.trustedHost(r, ControlPlanePath, time.Now()); ok {
+			out.Host = host
+			out.Header.Set("X-Forwarded-Host", host)
+		}
 		c = localPlatformClient
 	}
 	resp, err := c.Do(out)
@@ -871,6 +1002,18 @@ func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, ove
 	}
 	w.WriteHeader(resp.StatusCode)
 	flushCopy(w, resp.Body)
+}
+
+// copyRequestHeaders copies a request's headers to the next hop's, without
+// the hop-by-hop ones and Host (the next request's own).
+func copyRequestHeaders(dst, src http.Header) {
+	for k, v := range src {
+		switch http.CanonicalHeaderKey(k) {
+		case "Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Host", "Content-Length":
+			continue
+		}
+		dst[k] = v
+	}
 }
 
 // flushCopy copies an answer and flushes as it goes, so a stream (an MCP

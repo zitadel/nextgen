@@ -127,7 +127,8 @@ func main() {
 	// The deployment's environment as it came, before applyCell points it
 	// at the cell's databases: the control plane a lead starts runs on it.
 	startEnv := os.Environ()
-	if err := applyCell(); errors.Is(err, errCellNotProvisioned) {
+	err := settleCell()
+	if errors.Is(err, errCellNotProvisioned) {
 		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",
 			cellID(), strings.ToUpper(cellID()))
 		if len(os.Args) > 1 && slices.Contains([]string{"migrate", "seed", "drop-preview"}, os.Args[1]) {
@@ -138,7 +139,8 @@ func main() {
 			os.Exit(1)
 		}
 		return
-	} else if err != nil {
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
 	}
@@ -492,6 +494,11 @@ func vercelDefaults() error {
 		return nil
 	}
 	limit := total / 10 * 9
+	// The lead's function runs two servers, the cell's and the control
+	// plane's: each takes half of that.
+	if leadsPlatform() || besideCell() {
+		limit = total / 20 * 9
+	}
 	debug.SetMemoryLimit(int64(limit))
 	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
 }
@@ -733,6 +740,10 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
+	}
+	// The control plane beside a cell is the cell's to reach, on loopback.
+	if besideCell() {
+		forced["NEXTGEN_SERVER_ADDRESS"] = "127.0.0.1:" + port
 	}
 	if !onVercel() {
 		// Off Vercel (Cloud Run) no edge serves the console or replaces

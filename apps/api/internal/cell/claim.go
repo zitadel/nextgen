@@ -142,7 +142,11 @@ func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
 		req.Header.Set(bypassHeader, cfg.Bypass)
 	}
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	resp, err := client.Do(req)
+	c := client
+	if cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == "" {
+		c = localPlatformClient
+	}
+	resp, err := c.Do(req)
 	if err != nil {
 		span.RecordError(err)
 		return 0, nil, fmt.Errorf("cell: claim %s: %w", q.Op, err)

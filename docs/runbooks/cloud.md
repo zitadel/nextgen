@@ -12,8 +12,10 @@
 > and `preview`, both in AWS `eu-central-1`
 
 The hosted cloud is the current `main`, built by Vercel from the repository.
-The server runs in Frankfurt (`fra1`) against PlanetScale Postgres in the
-same AWS region; the docs' and website's functions run in the five regions
+The API runs as one Go function per region, `cell-eu` in Frankfurt (`fra1`)
+and `cell-us` in Washington (`iad1`); the lead's (`NEXTGEN_PLATFORM_LEAD`,
+`eu1` by default, see [One function per region](#one-function-per-region))
+runs the control plane against PlanetScale Postgres in AWS `eu-central-1`; the docs' and website's functions run in the five regions
 of `vercel.json`'s top-level `regions`, Pro's limit, and the static services
 from Vercel's CDN. **`main` is production:** every merge deploys. Every other branch
 gets a preview deployment with a database of its own, except the Changesets
@@ -27,7 +29,7 @@ One Vercel deployment, seven [services](https://vercel.com/docs/services):
 
 | Service | Built by | Serves |
 |---|---|---|
-| `server` | Go preset, rooted at the Go module `apps/api`; the build command enters the repo root and installs, because Vercel's Go builder runs no `installCommand`, and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. turbo goes by its path because, unlike the JS builders, the Go builder puts no `node_modules/.bin` on `PATH`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` hands the binary to the preset (`$VERCEL_OUTPUT_FILE`), none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); the OAuth authorization server's `/oauth/*` and its metadata, `/.well-known/oauth-authorization-server/*`, and the MCP endpoint's metadata, `/.well-known/oauth-protected-resource/*`; and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
+| `cell-eu`, `cell-us` | One function per region ([One function per region](#one-function-per-region)), `fra1` and `iad1`; the build stamps each with its cell (`NEXTGEN_CELL`). Go preset, rooted at the Go module `apps/api`; the build command enters the repo root and installs, because Vercel's Go builder runs no `installCommand`, and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. turbo goes by its path because, unlike the JS builders, the Go builder puts no `node_modules/.bin` on `PATH`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` hands the binary to the preset (`$VERCEL_OUTPUT_FILE`), none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); the OAuth authorization server's `/oauth/*` and its metadata, `/.well-known/oauth-authorization-server/*`, and the MCP endpoint's metadata, `/.well-known/oauth-protected-resource/*`; and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
 | `console` | Vite; `turbo run build` with `CONSOLE_BASE_PATH=/console/` and `CONSOLE_ADDON=../cloud-console`, which compiles in the cloud's add-on ([`apps/cloud-console`](../../apps/cloud-console/AGENTS.md)): it reports Vercel Web Analytics and Speed Insights, adds the unlisted sign-up page `/console/signup`, and adds Billing and Support to Settings, which until their systems are live say the cloud is free during the preview and point to GitHub issues, starts onboarding on each signed-in page and on the CLI's claim page, and reports `signup_completed` when the sign-in widget makes an account; in previews it also adds Email and sends the sign-in widget's calls through BotID's check in `cloud-functions`; the service serves the build where it lands, `apps/api/internal/staticui/console/dist` | `/console/*` (bare `/console` redirects to the slash form; `/ui/console` and `/ui/console/*` redirect here with a 307) |
 | `docs` | Next.js; `turbo run build --filter=@zitadel/docs`, after `@zitadel/components`, `@zitadel/api-mock` and the `@zitadel/api` client the mock calls, which the live examples render, and the docs' typecheck. The build's cache key holds the deployment's ID, which Skew Protection bakes into it, so it never comes from the cache | `/docs` and `/docs/*`: pages, assets (`/docs/_next/`), search, `llms.txt`, each page's `.md` and the MCP server |
 | `website` | Next.js; `turbo run build --filter=@zitadel/website`, after the atoms of `@zitadel/components` its showcase renders; keyed by the deployment's ID, as the docs' | `/`, the front page, `/changelog` (`/changelog/` redirects there) with its entries' pages and its feed under it, `/changelog/*`, and their assets at `/_next/*`; the host's `/llms.txt`; the host's favicons at `/favicon.ico` and `/favicons/*`, which the console, the login UI and the docs link; and every path no other service claims, which its 404 answers ([ADR 076](../adrs/076-error-pages-and-unmatched-routes.md)) |
@@ -210,7 +212,7 @@ account ([infra/README.md](../../infra/README.md)) instead of PlanetScale
 endpoints and `CLOUD_DATABASE_POOLER=none` says so.
 
 Per pull request it works as before, once per cluster: each service's build
-(`server`, `cell-eu`, `cell-us`) creates `preview_<branch>_<hash>` on its
+(`cell-eu` for the control plane and `eu1`, `cell-us` for `us1`) creates `preview_<branch>_<hash>` on its
 own cluster when it is missing, stamps it, migrates and seeds it. The
 control plane's branch database reaches the cells' regions through the
 global database under the same name, and a cell reads it there: the launcher
@@ -243,6 +245,36 @@ branch database needs no grant.
   cluster takes minutes to create and bills an instance per pull request;
   a database per branch on shared clusters costs nothing extra, starts in
   seconds and is what the launcher already does.
+
+### One function per region
+
+`vercel.json` has one Go function per region, `cell-eu` (`fra1`) and
+`cell-us` (`iad1`), each the launcher stamped with its cell. The edge sends
+a caller to the nearer one (North and South America to `cell-us`, everyone
+else to `cell-eu`). `NEXTGEN_PLATFORM_LEAD` (a cell id, `eu1` when unset)
+names the function that also runs the control plane:
+
+- **The lead's function** starts the control plane as a second process of
+  the launcher on a loopback port, beside its cell (each with half the
+  function's memory, its own data directory, restarted with backoff if it
+  stops). Its build migrates and seeds the control plane's database first,
+  then the cell's.
+- **The other functions** send what is the control plane's (platform
+  calls, project creates, `/cp/...`) through the edge to
+  `/<lead>/cp/...`, with the caller's host and address signed with the hop
+  secret. Redirects go back to the caller. A request that would cross the
+  edge toward the control plane twice gets 508 (`cell.platform_loop`), the
+  sign of a lead whose function runs no control plane.
+- **A deployment without cells** (no `CLOUD_<LEAD>_DATABASE_URL`, the lead
+  not in `NEXTGEN_CELLS`; production today): the lead's function runs the
+  control plane alone, as the single server did, and the other functions
+  send everything to it. Set `NEXTGEN_CELL_HOP_SECRET` there too, or the
+  control plane sees those callers' requests with the forwarding function's
+  host and address.
+
+To move the control plane to another region, move its database's writer
+there first, then set `NEXTGEN_PLATFORM_LEAD` and redeploy. While old and new
+deployments overlap, each sends the control plane's requests to its own lead.
 
 ## One-time setup
 
@@ -633,7 +665,7 @@ restart keeps its state; deleting the directory starts over.
 `--local-config`), so what it needs lives there, in fields a deployment does
 not use:
 
-- The `server` service is rooted at the Go module, `apps/api`, and its
+- The `cell-eu` and `cell-us` services are rooted at the Go module, `apps/api`, and their
   `entrypoint` names `cmd/cloud-launcher/main.go` there. In dev, Vercel's Go
   builder builds that package and starts it on `$PORT`; a
   deployment's build command compiles the same package through turbo, and
@@ -757,7 +789,7 @@ the root admin.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.
-- **Logs:** Vercel runtime logs of the `server` function (JSON). The
+- **Logs:** Vercel runtime logs of the `cell-eu` and `cell-us` functions (JSON; the control plane's lines come from the lead's). The
   launcher's first line names the database host and database it serves
   from. A line's `request_id` is `req_` and Vercel's Request ID for the
   request (the launcher sets `server.request_id_header` to `x-vercel-id`),
@@ -861,7 +893,7 @@ the root admin.
 
 - **Policy violations:** a browser's report of a Content-Security-Policy
   violation is a `WARN` line `content security policy violation` from the
-  `server` function, naming the page, the directive and what it blocked.
+  API's functions, naming the page, the directive and what it blocked.
   First-party code reports nothing. The docs' and the website's policies
   allow the script and the frame of Vercel's toolbar, which Vercel builds
   into their bundles.
@@ -996,10 +1028,10 @@ the root admin.
   cloud provider, asynchronous, with a host of their own.
 - The server has no read/write split yet; reads in another region need one
   before a replica helps.
-- The server's region is its service's `functions` entry, keyed by its
+- A function's region is its service's `functions` entry, keyed by its
   `entrypoint` path; Vercel ignores a key that does not match it
   ([zitadel/nextgen#1871](https://github.com/zitadel/nextgen/pull/1871)).
-  `TestVercelJSONKeepsTheServerInFrankfurt` holds the two together.
+  `TestVercelJSONRunsOneFunctionPerRegion` holds them together.
 - Writes stay in Frankfurt. Nothing in this setup has to change to add a
   read path later.
 

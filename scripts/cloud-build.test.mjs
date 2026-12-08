@@ -125,7 +125,8 @@ function run(root, overrides = {}) {
     });
   }
   const [goos, goarch] = target.trim().split("\n");
-  const command = JSON.parse(readFileSync(join(root, "vercel.json"))).services.server.buildCommand;
+  const command = JSON.parse(readFileSync(join(root, "vercel.json"))).services["cell-eu"]
+    .buildCommand;
   return execFileSync("sh", ["-c", command], {
     cwd: join(root, "apps/api"),
     encoding: "utf8",
