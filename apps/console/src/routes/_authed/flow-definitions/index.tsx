@@ -75,10 +75,8 @@ export interface FlowRow {
   id: string;
   definition: FlowDefinition;
   updatedAt: string;
-  /** `undefined` when the schema does not resolve for this caller. */
-  schemaName: string | undefined;
-  /** The revision behind {@link schemaName}, for the row's link to the schema. */
-  schemaId: string | undefined;
+  /** The schema's name and the revision the row links to; `undefined` when it does not resolve for this caller. */
+  schema: { id: string; name: string } | undefined;
 }
 
 // Mapped rather than spread so the wire's snake_case stops at the loader.
@@ -90,8 +88,12 @@ function toFlowRow(entry: FlowDefinitionEntry): FlowRow {
     id: entry.id,
     definition,
     updatedAt: entry.updated_at,
-    schemaName: embed ? schemaDisplayName(embed.schema, definition.user_schema) : undefined,
-    schemaId: embed?.id,
+    schema: embed
+      ? {
+          id: embed.id,
+          name: schemaDisplayName(embed.schema, definition.user_schema),
+        }
+      : undefined,
   };
 }
 
@@ -159,7 +161,7 @@ function LoginFlowsScreen() {
 }
 
 /** One row of the flows directory. The whole row opens the flow. */
-function FlowRowItem({ id, definition, updatedAt, schemaName, schemaId }: FlowRow) {
+function FlowRowItem({ id, definition, updatedAt, schema }: FlowRow) {
   const navigate = useNavigate();
   const name = flowDisplayName(definition);
   const purposes = flowPurposeSummary(definition);
@@ -192,14 +194,11 @@ function FlowRowItem({ id, definition, updatedAt, schemaName, schemaId }: FlowRo
         </div>
       </TableCell>
       <TableCell className={`${RESOURCE_CELL} truncate text-sm`}>
-        {schemaName &&
-          (schemaId ? (
-            <Link to="/schemas/$schemaId" params={{ schemaId }} className={SECONDARY_LINK}>
-              {schemaName}
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">{schemaName}</span>
-          ))}
+        {schema && (
+          <Link to="/schemas/$schemaId" params={{ schemaId: schema.id }} className={SECONDARY_LINK}>
+            {schema.name}
+          </Link>
+        )}
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(updatedAt)}</TableCell>
       <ResourceMenuCell>
