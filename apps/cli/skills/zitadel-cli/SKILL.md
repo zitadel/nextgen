@@ -270,11 +270,14 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `E_NOT_FOUND` before anything is asked.
   - An identifier that users of more than one schema share fails with
     `E_CONFLICT`: name the user by their id instead.
-  - An identifier of 256 characters or more fails with `E_VALIDATION`,
-    because the server searches only that many: name the user by their id.
+  - An identifier of 256 characters or more once case is folded (`ß` counts
+    as `ss`) fails with `E_VALIDATION`, because the server searches only that
+    many: name the user by their id.
   - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
     who is not active fails with `E_CONFLICT`: reactivate the user first.
-    Removing a member of a deactivated team works.
+    Deactivating a team removes its members, so `team member rm` on one
+    succeeds and changes nothing. A team that owns a project cannot be
+    deactivated.
   - Both are idempotent: adding a member again, or removing a user who is not a
     member, changes nothing.
   - Removing the last member of a team that owns a project fails with
