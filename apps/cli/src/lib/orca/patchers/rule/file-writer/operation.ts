@@ -29,6 +29,8 @@ export type Source = Readonly<{
 export type Extras = Readonly<{
   /** Permission bits to set on what is written. */
   mode?: number;
+  /** Write to a temporary file and rename it over the target, so a reader never sees half a file. */
+  atomic?: boolean;
   /** Set `mode` on an existing file that needs no change, so a secret does not stay at a looser mode. */
   reassertMode?: boolean;
   /** The dependency the change adds, reported when the change is made or, on a dry run, previewed. */

@@ -372,7 +372,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
   }
 
   static async readLog(logPath: string): Promise<string> {
-    return (await Folder.file(logPath).readIfExists()) ?? "";
+    return (await new Folder(dirname(logPath)).readIfExists(basename(logPath))) ?? "";
   }
 
   /** The last `tail` lines of a server's log file, or an empty string if it has none yet. */

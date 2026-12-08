@@ -419,6 +419,7 @@ export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadat
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
     mode: 0o600,
+    credential: true,
   });
 }
 

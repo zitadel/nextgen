@@ -178,7 +178,7 @@ export async function ensureLocalAdmin(
   await new Folder(cwd).writeText(
     LOCAL_ADMIN_USER_FILE,
     `${JSON.stringify(bootstrapUserDocument({ ...admin, project_id: PLATFORM_PROJECT_ID, schema_url: schemaUrl }), null, 2)}\n`,
-    { mode: 0o644 },
+    { mode: 0o644, atomic: true, credential: true },
   );
   await SecretFile.enforceMode(userFile, 0o644);
 
@@ -220,7 +220,11 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
  */
 async function writePrivateIfAbsent(cwd: string, content: string): Promise<boolean> {
   try {
-    await new Folder(cwd).writeText(LOCAL_ADMIN_FILE, content, { mode: 0o600, exclusive: true });
+    await new Folder(cwd).writeText(LOCAL_ADMIN_FILE, content, {
+      mode: 0o600,
+      exclusive: true,
+      credential: true,
+    });
   } catch (error) {
     if (isErrno(error, "EEXIST")) {
       return false;

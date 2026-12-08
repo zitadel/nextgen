@@ -28,6 +28,7 @@ describe("WriteOp", () => {
       before: undefined,
       next: "c",
       mode: 0o600,
+      atomic: true,
     });
   });
 

@@ -80,6 +80,7 @@ async function createOwned(file: string): Promise<void> {
   await Folder.file(file).writeText(String(process.pid), {
     mode: 0o600,
     exclusive: true,
+    credential: true,
   });
 }
 

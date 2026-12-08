@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import {
   access,
+  chmod,
   copyFile,
+  cp,
   link,
   lstat,
   mkdir,
   open,
   readdir,
+  readlink,
   realpath,
   rename,
   rm,
@@ -33,6 +36,10 @@ export type FolderEntry = Readonly<{
   /** The user id that owns the entry. */
   uid: number;
 }>;
+
+/** Opens a file to write it in place, creating it, without following a final link. */
+const WRITE_IN_PLACE =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0);
 
 /** Opens a file for reading without following a final link. */
 const READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
@@ -127,35 +134,53 @@ export class Folder {
   }
 
   /**
-   * Writes a UTF-8 text file, creating its folders. The file is written to a sibling
-   * temporary file and moved into place, so a reader never sees half of it.
+   * Writes a UTF-8 text file, creating its folders and the folder itself when they are missing.
    *
+   * @remarks The file is written in place unless `atomic` is set. With `atomic`, it is written to a
+   *   sibling temporary file and moved into place, so a reader never sees half of it. A `mode` is
+   *   given to a file this creates, less the umask, and never set on one that is already there:
+   *   a caller that needs an exact mode sets it with {@link Folder.chmod} afterwards.
    * @param path - A path relative to the folder.
    * @param text - What to write.
-   * @param options - The file's mode, and whether an existing file is refused. Without a mode, an existing file keeps its mode, and a new one gets the default for the umask.
-   *   A mode only its owner can read marks a credential, which is never written through a link,
-   *   not even one that stays inside the folder.
+   * @param options - The mode of a file this creates, whether an existing file is refused,
+   *   whether the file is replaced through a temporary file, and whether it is a credential,
+   *   which is never written through a link, not even one that stays inside the folder.
    * @throws `EEXIST` when `exclusive` is set and the file exists, `ELINK` for a credential on a
    *   link, and a refusal for a path that leaves the folder.
    */
   async writeText(
     path: string,
     text: string,
-    options: { mode?: number; exclusive?: boolean } = {},
+    options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
   ): Promise<void> {
-    if (options.mode !== undefined && Folder.isPrivate(options.mode)) {
+    await mkdir(this.rootDir, { recursive: true });
+    if (options.credential === true) {
       await this.refuseLinks(path);
     }
+    if (
+      options.exclusive === true &&
+      (await Folder.lstatIfExists(await this.resolved(path, false))) !== undefined
+    ) {
+      throw Object.assign(new Error(`${path} already exists`), { code: "EEXIST" });
+    }
     const target = await this.resolved(path, true);
-    const existing = await Folder.statIfExists(target);
-    const mode = options.mode ?? (existing?.mode ?? 0o666 & ~process.umask()) & 0o777;
     await mkdir(dirname(target), { recursive: true });
-    const temporary = `${target}.tmp-${randomUUID()}`;
-    try {
-      const handle = await open(temporary, "wx", mode);
+    const mode = options.mode ?? 0o666;
+    if (options.exclusive !== true && options.atomic !== true) {
+      const handle = await open(target, WRITE_IN_PLACE, mode);
       try {
         await handle.writeFile(text, "utf8");
-        await handle.chmod(mode);
+      } finally {
+        await handle.close();
+      }
+      return;
+    }
+    const existing = await Folder.statIfExists(target);
+    const temporary = `${target}.tmp-${randomUUID()}`;
+    try {
+      const handle = await open(temporary, "wx", options.mode ?? existing?.mode ?? mode);
+      try {
+        await handle.writeFile(text, "utf8");
       } finally {
         await handle.close();
       }
@@ -189,8 +214,9 @@ export class Folder {
 
   /**
    * Describes what is at a path. A link that points inside the folder is followed, and
-   * `isLink` says it was one. A link that points outside the folder, or nowhere, is
-   * described itself, so it is neither a file nor a folder.
+   * `isLink` says it was one. A link that points outside the folder is described itself, so
+   * it is neither a file nor a folder. A link that points nowhere, or round in a loop, is
+   * missing, as `fs.stat` says.
    *
    * @param path - A path relative to the folder.
    * @returns What the entry is, or `undefined` when nothing is there.
@@ -200,6 +226,9 @@ export class Folder {
     try {
       const own = await lstat(await this.resolved(path, false));
       const entry = own.isSymbolicLink() ? await this.linkTarget(path, own) : own;
+      if (entry === undefined) {
+        return undefined;
+      }
       return {
         isDirectory: entry.isDirectory(),
         isFile: entry.isFile(),
@@ -218,38 +247,27 @@ export class Folder {
   }
 
   /**
-   * Sets the permission bits of an entry. The entry is opened without following a final
-   * link, so a link swapped in after the check is refused rather than followed.
+   * Sets the permission bits of an entry. A link that stays inside the folder is followed.
+   * Setting a mode needs no permission to read the entry, only to own it.
    *
    * @param path - A path relative to the folder.
-   * @param mode - The permission bits to set. A mode only the owner can read is never set through a
-   *   link, as {@link Folder.writeText} does not write one.
-   * @throws When the entry is missing or leaves the folder, and `ELINK` for a private mode on a link.
+   * @param mode - The permission bits to set.
+   * @throws When the entry is missing or leaves the folder.
    */
   async chmod(path: string, mode: number): Promise<void> {
-    if (Folder.isPrivate(mode)) {
-      await this.refuseLinks(path);
-    }
-    const handle = await open(
-      await this.resolved(path, true),
-      READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0),
-    );
-    try {
-      await handle.chmod(mode);
-    } finally {
-      await handle.close();
-    }
+    await chmod(await this.resolved(path, true), mode);
   }
 
   /**
-   * Creates a folder, and any folder above it that is missing. A folder already there is
-   * left alone, with its mode unchanged.
+   * Creates a folder, and any folder above it that is missing, the folder itself included. A
+   * folder already there is left alone, with its mode unchanged.
    *
    * @param path - A path relative to the folder.
    * @param options - Whether a new folder is private to its owner.
    * @throws When a file is at the path, or the path leaves the folder.
    */
   async mkdir(path: string, options: { private?: boolean } = {}): Promise<void> {
+    await mkdir(this.rootDir, { recursive: true });
     const target = await this.resolved(path, true);
     const existing = await Folder.statIfExists(target);
     if (existing === undefined) {
@@ -282,7 +300,9 @@ export class Folder {
   }
 
   /**
-   * Moves a file or folder inside the folder. A link is moved itself, never followed.
+   * Moves a file or folder inside the folder. A link is moved itself, never followed. Across
+   * two file systems, such as into a folder that is a mount point, it is copied and the
+   * original removed.
    *
    * @param from - The current path, relative to the folder.
    * @param to - The new path, relative to the folder.
@@ -297,7 +317,15 @@ export class Folder {
     if (options.overwrite !== true && (await Folder.lstatIfExists(target)) !== undefined) {
       throw Object.assign(new Error(`${to} already exists`), { code: "EEXIST" });
     }
-    await rename(source, target);
+    try {
+      await rename(source, target);
+    } catch (error) {
+      if (!isErrno(error, "EXDEV")) {
+        throw error;
+      }
+      await cp(source, target, { recursive: true, force: true, verbatimSymlinks: true });
+      await rm(source, { recursive: true, force: true });
+    }
   }
 
   /**
@@ -340,20 +368,23 @@ export class Folder {
   }
 
   /**
-   * What a link at a path points to, or the link itself when it points outside the
-   * folder or nowhere.
+   * What a link at a path points to, or the link itself when it points outside the folder.
    *
    * @param path - A path relative to the folder, whose final segment is a link.
    * @param link - The link's own stats.
-   * @returns The stats of what the link points to, or `link` when it is not followed.
+   * @returns The stats of what the link points to, `link` when it points outside the folder,
+   *   or `undefined` when it points nowhere or round in a loop.
    * @throws When the target cannot be inspected for a reason other than these.
    */
-  private async linkTarget(path: string, link: Stats): Promise<Stats> {
+  private async linkTarget(path: string, link: Stats): Promise<Stats | undefined> {
     try {
       return await stat(await this.resolved(path, true));
     } catch (error) {
-      if (Folder.missing(error) || isErrno(error, "ELINK")) {
+      if (isErrno(error, "ELINK")) {
         return link;
+      }
+      if (Folder.missing(error) || isErrno(error, "ELOOP")) {
+        return undefined;
       }
       throw error;
     }
@@ -401,7 +432,6 @@ export class Folder {
       );
       try {
         await handle.writeFile(text, "utf8");
-        await handle.chmod(mode);
       } catch (writeError) {
         await handle.close();
         await rm(target, { force: true });
@@ -426,16 +456,6 @@ export class Folder {
       throw Object.assign(new Error(`${path} is outside the folder`), { code: "EOUTSIDE" });
     }
     return segments;
-  }
-
-  /**
-   * Whether a mode keeps an entry from everyone but its owner, as a credential's does.
-   *
-   * @param mode - The permission bits.
-   * @returns True when neither the group nor anyone else may read, write or enter it.
-   */
-  private static isPrivate(mode: number): boolean {
-    return (mode & 0o077) === 0;
   }
 
   /**
@@ -504,8 +524,8 @@ export class Folder {
         return join(top, ...reached, ...walked.slice(index), ...kept);
       }
       if (stats.isSymbolicLink()) {
-        const target = await realpath(candidate);
-        const fromTop = relative(top, target);
+        const destination = await Folder.linkDestination(candidate);
+        const fromTop = relative(top, destination.path);
         if (fromTop === ".." || fromTop.startsWith(`..${sep}`) || isAbsolute(fromTop)) {
           throw Object.assign(
             new Error(
@@ -513,6 +533,9 @@ export class Folder {
             ),
             { code: "ELINK" },
           );
+        }
+        if (destination.missing) {
+          return this.resolved(join(fromTop, ...walked.slice(index + 1), ...kept), followLast);
         }
         reached.splice(0, reached.length, ...fromTop.split(sep).filter(Boolean));
       } else if (stats.isFile() && index < segments.length - 1) {
@@ -522,6 +545,33 @@ export class Folder {
       }
     }
     return join(top, ...reached, ...kept);
+  }
+
+  /**
+   * Where a link points: its real path, or, when nothing is there, the path its text names,
+   * with the folders above it that exist resolved, so it can be checked and created.
+   *
+   * @param link - An absolute path whose final segment is a link.
+   * @returns Where the link points, and whether anything is there.
+   * @throws When the link cannot be read, or loops.
+   */
+  private static async linkDestination(link: string): Promise<{ path: string; missing: boolean }> {
+    try {
+      return { path: await realpath(link), missing: false };
+    } catch (error) {
+      if (!Folder.missing(error)) {
+        throw error;
+      }
+    }
+    const named = resolve(dirname(link), await readlink(link));
+    try {
+      return { path: join(await realpath(dirname(named)), basename(named)), missing: true };
+    } catch (error) {
+      if (!Folder.missing(error)) {
+        throw error;
+      }
+      return { path: named, missing: true };
+    }
   }
 
   /**
@@ -573,46 +623,51 @@ export class File {
   /** The file's name inside {@link File.folder}. */
   private readonly name: string;
 
+  /** The file's full path, as the caller named it. */
+  private readonly path: string;
+
   /**
    * @param path - The file's full path.
    */
   constructor(path: string) {
     this.folder = new Folder(dirname(path));
     this.name = basename(path);
+    this.path = path;
   }
 
   /**
-   * Reads the file as UTF-8 text.
+   * Reads the file as UTF-8 text. The path is the caller's own, so every link on it is
+   * followed, wherever it points, as the folder a {@link Folder} is made for is.
    *
    * @returns The text, or `undefined` when the file does not exist.
-   * @throws A refusal when the file is a link that points outside its directory.
+   * @throws `EISDIR` when it is a folder, and `ENOTFILE` when it is not a regular file.
    */
   async readIfExists(): Promise<string | undefined> {
-    return this.folder.readIfExists(this.name);
+    return new Folder(this.path).readIfExists(".");
   }
 
   /**
-   * Writes the file atomically, as {@link Folder.writeText} does.
+   * Writes the file, as {@link Folder.writeText} does in the file's own directory.
    *
    * @param text - What to write.
-   * @param options - The file's mode, and whether an existing file is refused.
+   * @param options - As {@link Folder.writeText} takes them.
    * @throws When `exclusive` is set and the file exists, or the file is a link that points outside its directory.
    */
   async writeText(
     text: string,
-    options: { mode?: number; exclusive?: boolean } = {},
+    options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
   ): Promise<void> {
     await this.folder.writeText(this.name, text, options);
   }
 
   /**
-   * Describes the file, as {@link Folder.stat} does: a link that stays in its directory is
-   * followed, and `isLink` says it was one.
+   * Describes what the path names. The path is the caller's own, so every link on it is
+   * followed, wherever it points, and `isLink` is false.
    *
    * @returns What the entry is, or `undefined` when nothing is there.
    */
   async stat(): Promise<FolderEntry | undefined> {
-    return this.folder.stat(this.name);
+    return new Folder(this.path).stat(".");
   }
 
   /**

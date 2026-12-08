@@ -118,6 +118,7 @@ export class SecretFile {
   async write(contents: string): Promise<void> {
     await new Folder(this.root).writeText(relative(this.root, this.path), contents, {
       mode: SECRET_MODE,
+      credential: true,
     });
     await SecretFile.enforceMode(this.path, SECRET_MODE);
   }

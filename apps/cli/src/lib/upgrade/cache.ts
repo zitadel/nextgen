@@ -130,7 +130,7 @@ export class Cache {
     try {
       const entries = await this.load();
       const folder = await Folder.create(dirname(file));
-      await folder.writeText(basename(file), `${JSON.stringify(entries)}\n`);
+      await folder.writeText(basename(file), `${JSON.stringify(entries)}\n`, { atomic: true });
     } catch {
       // The cache is only an optimisation: a file that cannot be written costs one more question.
     }

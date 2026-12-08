@@ -445,7 +445,7 @@ export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
   if (parent === path) {
     return true;
   }
-  const entry = await new Folder(parent).stat(basename(path));
+  const entry = await Folder.file(path).stat();
   return entry === undefined ? isDirectoryOrMissing(parent) : entry.isDirectory;
 }
 

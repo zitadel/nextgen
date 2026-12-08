@@ -1,5 +1,6 @@
 import {
   chmod,
+  link,
   lstat,
   mkdir,
   readdir,
@@ -243,7 +244,7 @@ describe("Folder", () => {
         await symlink("README.md", join(dir, ".env.local"));
 
         const error = await rejectionOf(() => {
-          return new Folder(dir).writeText(".env.local", "SECRET=s3cret\n", { mode: 0o600 });
+          return new Folder(dir).writeText(".env.local", "SECRET=s3cret\n", { credential: true });
         });
 
         expect(error).toBeInstanceOf(Error);
@@ -260,7 +261,7 @@ describe("Folder", () => {
         await symlink("public", join(dir, ".zitadel"));
 
         const error = await rejectionOf(() => {
-          return new Folder(dir).writeText(".zitadel/secret", "s3cret", { mode: 0o600 });
+          return new Folder(dir).writeText(".zitadel/secret", "s3cret", { credential: true });
         });
 
         expect(error).toBeInstanceOf(Error);
@@ -278,6 +279,109 @@ describe("Folder", () => {
         await new Folder(join(dir, "linked")).writeText("x.txt", "written");
 
         expect(await readFile(join(other, "x.txt"), "utf8")).toBe("written");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes a file in place, so another name for it sees the new text",
+      async ({ dir }) => {
+        await writeFile(join(dir, "a.txt"), "old");
+        await link(join(dir, "a.txt"), join(dir, "b.txt"));
+
+        await new Folder(dir).writeText("a.txt", "new");
+
+        expect(await readFile(join(dir, "b.txt"), "utf8")).toBe("new");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "replaces the file with a new one when atomic is set",
+      async ({ dir }) => {
+        await writeFile(join(dir, "a.txt"), "old");
+        await link(join(dir, "a.txt"), join(dir, "b.txt"));
+
+        await new Folder(dir).writeText("a.txt", "new", { atomic: true });
+
+        expect(await readFile(join(dir, "b.txt"), "utf8")).toBe("old");
+      },
+    );
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "writes a file it may change in a folder it may not",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await writeFile(join(dir, "locked", "a.txt"), "old");
+        await chmod(join(dir, "locked"), 0o555);
+
+        await new Folder(join(dir, "locked")).writeText("a.txt", "new");
+
+        expect(await readFile(join(dir, "locked", "a.txt"), "utf8")).toBe("new");
+      },
+    );
+
+    it("leaves the mode of a file already there when a mode is given", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "old");
+      await chmod(join(dir, "a.txt"), 0o644);
+
+      await new Folder(dir).writeText("a.txt", "new", { mode: 0o600 });
+
+      expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o644);
+    });
+
+    it("creates the folder itself when it is missing", async ({ dir }) => {
+      await new Folder(join(dir, "new-app")).writeText("a.txt", "x");
+
+      expect(await readFile(join(dir, "new-app", "a.txt"), "utf8")).toBe("x");
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "creates what a link inside the folder points to when nothing is there yet",
+      async ({ dir }) => {
+        await symlink("AGENTS.md", join(dir, "CLAUDE.md"));
+
+        await new Folder(dir).writeText("CLAUDE.md", "new");
+
+        expect(await readFile(join(dir, "AGENTS.md"), "utf8")).toBe("new");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a link that points nowhere outside the folder",
+      async ({ dir, other }) => {
+        await symlink(join(other, "missing.txt"), join(dir, "a.txt"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText("a.txt", "new");
+        });
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a link that points nowhere when exclusive is set",
+      async ({ dir }) => {
+        await symlink("AGENTS.md", join(dir, "CLAUDE.md"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText("CLAUDE.md", "new", { exclusive: true });
+        });
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: "EEXIST" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes a private file through a link that stays inside the folder when it is no credential",
+      async ({ dir }) => {
+        await writeFile(join(dir, "CLAUDE.md"), "old");
+        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
+
+        await new Folder(dir).writeText("AGENTS.md", "new", { mode: 0o600 });
+
+        expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("new");
       },
     );
 
@@ -399,13 +503,25 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "describes a link that points nowhere as the link itself",
+      "answers undefined for a link that points nowhere",
       async ({ dir }) => {
         await symlink(join(dir, "missing"), join(dir, "link"));
 
         const entry = await new Folder(dir).stat("link");
 
-        expect(kindOf(entry)).toEqual({ isLink: true, isFile: false, isDirectory: false });
+        expect(entry).toBeUndefined();
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "answers undefined for a link that points round in a loop",
+      async ({ dir }) => {
+        await symlink("b", join(dir, "a"));
+        await symlink("a", join(dir, "b"));
+
+        const entry = await new Folder(dir).stat("a");
+
+        expect(entry).toBeUndefined();
       },
     );
 
@@ -502,20 +618,27 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to make an entry private through a link that stays inside the folder",
+      "sets the mode through a link that stays inside the folder",
       async ({ dir }) => {
         await mkdir(join(dir, "public"));
         await chmod(join(dir, "public"), 0o755);
         await symlink("public", join(dir, ".zitadel"));
 
-        const error = await rejectionOf(() => {
-          return new Folder(dir).chmod(".zitadel", 0o700);
-        });
+        await new Folder(dir).chmod(".zitadel", 0o700);
 
-        expect(error).toBeInstanceOf(Error);
+        expect((await stat(join(dir, "public"))).mode & 0o777).toBe(0o700);
+      },
+    );
 
-        expect(error).toMatchObject({ code: "ELINK" });
-        expect((await new Folder(dir).stat("public"))?.mode).toBe(0o755);
+    it.skipIf(process.platform === "win32")(
+      "sets the mode of a file its owner cannot read",
+      async ({ dir }) => {
+        await writeFile(join(dir, "secret"), "x");
+        await chmod(join(dir, "secret"), 0o200);
+
+        await new Folder(dir).chmod("secret", 0o600);
+
+        expect((await stat(join(dir, "secret"))).mode & 0o777).toBe(0o600);
       },
     );
 
@@ -559,20 +682,23 @@ describe("Folder", () => {
     });
 
     it.skipIf(process.platform === "win32")(
-      "refuses to create a folder through a dangling link, and creates nothing",
+      "creates the target of a dangling link that stays in the folder",
       async ({ dir }) => {
         await symlink(join(dir, "missing"), join(dir, "dangling"));
 
-        const error = await rejectionOf(() => {
-          return new Folder(dir).mkdir("dangling");
-        });
+        await new Folder(dir).mkdir("dangling");
 
-        expect(error).toBeInstanceOf(Error);
-
-        expect(error).toMatchObject({ code: "ENOENT" });
-        expect(await readdir(dir)).toEqual(["dangling"]);
+        expect((await stat(join(dir, "missing"))).isDirectory()).toBe(true);
       },
     );
+  });
+
+  describe("mkdir when the folder itself is missing", () => {
+    it("creates the folder itself, and the folder in it", async ({ dir }) => {
+      await new Folder(join(dir, "new-app")).mkdir(".zitadel/local");
+
+      expect((await stat(join(dir, "new-app", ".zitadel", "local"))).isDirectory()).toBe(true);
+    });
   });
 
   describe("create", () => {
@@ -729,6 +855,36 @@ describe("Folder", () => {
         expect(await new Folder(project).readIfExists("skill/installed.txt")).toBe("installed");
       },
     );
+  });
+  describe("file", () => {
+    it.skipIf(process.platform === "win32")(
+      "reads a file through a link that points outside its own folder",
+      async ({ dir, other }) => {
+        await writeFile(join(other, ".env"), "A=1");
+        await symlink(join(other, ".env"), join(dir, ".env"));
+
+        const text = await Folder.file(join(dir, ".env")).readIfExists();
+
+        expect(text).toBe("A=1");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "describes a folder reached through a link that points outside its parent",
+      async ({ dir, other }) => {
+        await symlink(other, join(dir, "app"));
+
+        const entry = await Folder.file(join(dir, "app")).stat();
+
+        expect(kindOf(entry)).toEqual({ isLink: false, isFile: false, isDirectory: true });
+      },
+    );
+
+    it("answers undefined for a missing file", async ({ dir }) => {
+      const entry = await Folder.file(join(dir, "missing")).stat();
+
+      expect(entry).toBeUndefined();
+    });
   });
 });
 

@@ -25,6 +25,7 @@ export class EditOp extends Operation<"edit"> {
   protected change(source: Source): Change {
     return this.file(source, this.op.edit(source.before), {
       mode: source.entry?.mode,
+      atomic: true,
     });
   }
 }

@@ -181,6 +181,7 @@ export class SignInStore {
     }
     await folder.writeText(basename(this.path), `${JSON.stringify(file, null, 2)}\n`, {
       mode: 0o600,
+      atomic: true,
     });
   }
 }
@@ -228,7 +229,7 @@ async function clearStale(lock: string): Promise<void> {
  */
 async function createExclusive(path: string): Promise<boolean> {
   try {
-    await Folder.file(path).writeText("", { mode: 0o600, exclusive: true });
+    await Folder.file(path).writeText("", { mode: 0o600, exclusive: true, credential: true });
     return true;
   } catch (error) {
     if (isErrno(error, "EEXIST")) {

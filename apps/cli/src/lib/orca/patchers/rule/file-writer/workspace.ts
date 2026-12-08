@@ -1,8 +1,9 @@
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
+import { Project } from "@/lib/project";
 import { SecretFile } from "@/lib/project/secret-file";
 
 /**
@@ -193,8 +194,13 @@ export class Workspace {
    * Writes the file, and the directories above it that do not exist yet.
    */
   private async store(change: FileChange): Promise<void> {
-    const { path, next, mode } = change;
-    await this.files.writeText(relative(this.cwd, path), next, { mode });
+    const { path, next, mode, atomic } = change;
+    const within = relative(this.cwd, path);
+    await this.files.writeText(within, next, {
+      mode,
+      atomic,
+      credential: Project.isSecret(within.split(sep).join("/")),
+    });
     if (mode !== undefined) {
       await SecretFile.enforceMode(path, mode);
     }
