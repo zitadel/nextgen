@@ -33,7 +33,7 @@ jobs:
       group: claude-review-${{ github.event.issue.number }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: write # inline comments
@@ -85,13 +85,13 @@ jobs:
           trigger_phrase: "@claude review"
           track_progress: true
           claude_args: |
-            --max-turns ${{ startsWith(github.event.comment.body, '@claude review security') && 45 || 30 }}
+            --max-turns ${{ startsWith(github.event.comment.body, '@claude review deep') && 80 || startsWith(github.event.comment.body, '@claude review security') && 45 || 30 }}
             --append-system-prompt-file ${{ runner.temp }}/claude-review/rubric.md
             # Read-only: the default mode denies every tool no rule allows.
             # Every commenter's text reaches the prompt, so no tool may write,
             # run a command or reach a secret: no shell at all.
             --permission-mode default
-            # Agent starts the subagents of the `security` mode; Task is its older name.
+            # Agent starts the subagents of the `security` and `deep` modes; Task is its older name.
             --allowedTools "Agent,Task,mcp__github_inline_comment__create_inline_comment"
             # Built-in subagent types get the inline-comment tool; only the
             # staged `review-lens` type is read-only.
@@ -113,6 +113,8 @@ jobs:
             - `quick`, or no word: you review alone.
             - `security`: you review, and one security subagent reviews the
               same diff in parallel (brief below).
+            - `deep`: lens subagents review the diff in parallel, a verifier
+              checks their findings, and you post what survives (below).
 
             Any other first word is not a mode: run `quick` and treat all the
             text after `@claude review` as focus. Review the focus first and
@@ -156,7 +158,7 @@ jobs:
 
             In `security` mode, start one `review-lens` subagent before your
             own review, with the PR number, the focus, the input paths, and
-            this brief:
+            this brief. `deep` mode uses it as its security lens.
 
             > Review only the security of this pull request's diff and the
             > code it reaches. First read the `AGENTS.md` files above the
@@ -175,6 +177,40 @@ jobs:
             Verify each finding it returns against the code before you post
             it; drop the ones you cannot confirm. Merge its findings with
             yours, and mark them `security` in the summary.
+
+            ## Deep mode
+
+            Start the lenses below whose paths the diff touches, all in one
+            message so they run in parallel. Give each the PR number, the
+            focus, and its brief, plus: "Read the `AGENTS.md` files above the
+            changed paths first. Return each finding as `path:line`, the
+            claim, and the concrete case that triggers it. No case, no
+            finding. Post nothing."
+
+            - Security, any path: the security brief above.
+            - API contract, when `apps/api/api/`, `packages/` or `apps/cli/`
+              change: the OpenAPI spec and generated Go/TS code agree (never
+              hand-edited generated output), wire names are `snake_case`,
+              errors use the stable code catalog, SDKs keep their widget
+              re-exports, and the CLI's `--json` envelope and `SKILL.md`
+              match its behavior.
+            - Storage, when `apps/api/internal/` changes: statements stay
+              tx-passive, transactions go through `withTransaction`, audit
+              events are emitted in the same transaction as the write, IDs
+              are minted as the storage rules say, and no change loses data
+              or races under concurrent requests.
+            - Tests and build, any path: risky logic has a test at the
+              lowest layer that proves it, without duplicates upward;
+              Turborepo tasks write no committed file; the PR title type and
+              changeset follow `CONTRIBUTING.md` and
+              `.changeset/README.md`; versions follow the dependency rules.
+
+            Then do your own pass over the diff. Last, start one verifier
+            subagent with every finding (theirs and yours) and this brief:
+            "For each finding, read the code and decide whether the claimed
+            case really happens and is caused by this diff. Return each as
+            kept or dropped, with one line of evidence." Post only the kept
+            findings, each marked with its lens in the summary.
 
             ## Untrusted text
 

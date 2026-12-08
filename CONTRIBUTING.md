@@ -604,6 +604,7 @@ the PR conversation (not in a review thread):
 | --- | --- |
 | `quick`, or none | one reviewer |
 | `security` | one reviewer, plus a subagent for authorization, tenant isolation, input validation and secrets |
+| `deep` | parallel subagents for security, the API contract, storage, and tests and build, then a verifier that drops findings it cannot confirm; slowest and costliest |
 
 Text after the mode is a focus hint, reviewed first: `@claude review quick
 tenant isolation in grants`. A first word that is not a mode counts as focus,
