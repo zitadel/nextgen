@@ -212,8 +212,6 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    this.loading = false;
-    this.host.requestUpdate();
     onRevoked?.();
     SessionBroadcast.shared()?.announce("signed-out");
     await emit(
@@ -222,6 +220,8 @@ export class SessionController implements ReactiveController {
       { display: this.display, identifier: this.identifier },
       { waitForListeners: true },
     );
+    this.loading = false;
+    this.host.requestUpdate();
     return true;
   }
 
