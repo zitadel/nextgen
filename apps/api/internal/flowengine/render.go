@@ -153,8 +153,15 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	// A step that offers providers reaches users who have no password, and the
 	// text cannot depend on the user without revealing how the account signs in.
 	// It gets its own key; a client without that key falls back to the plain one.
+	// Passkey-only after enrollment filtering uses `.passkey` so the card does
+	// not ask for a password the field set no longer collects. Gated on
+	// filterByEnrollment so identifier (which also offers a passkey action)
+	// keeps its authored description.
 	descriptionKey := step.Name + ".description"
-	if len(providers) > 0 {
+	switch {
+	case filterByEnrollment && shouldAutoIssuePasskey(fields, actions, providers):
+		descriptionKey += ".passkey"
+	case len(providers) > 0:
 		descriptionKey += ".sso"
 	}
 	var errorKey *string

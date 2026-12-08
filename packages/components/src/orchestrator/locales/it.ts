@@ -147,6 +147,7 @@ export const it: Locale = {
   "password.title": "Accedi",
   "password.description": "Inserisci la tua password",
   "password.description.sso": "Inserisci la tua password o continua con il tuo provider di accesso",
+  "password.description.passkey": "Usa la tua passkey per continuare",
   "password.field.password": "Password",
   "password.action.signin": "Accedi",
   "password.action.passkey": "Accedi con passkey",

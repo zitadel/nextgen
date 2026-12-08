@@ -89,7 +89,7 @@ function collectMissingAtoms(
 
   if (step.actions && !hasPrimaryButton(fragment)) {
     const primary = step.actions.find((action) => action.primary);
-    if (primary) {
+    if (primary && !passkeyChallengeCoversPrimary(fragment, step, primary.name)) {
       additions.push(buildSubmit(primary.name, primary.text_key, locale));
     }
   }
@@ -163,6 +163,20 @@ function hasPrimaryButton(fragment: DocumentFragment): boolean {
   // CSS attribute selectors with quotes are fine for static values like
   // "primary"; no escaping risk here.
   return Boolean(fragment.querySelector('zl-button[hierarchy="primary"]'));
+}
+
+// Auto-issued passkey challenges mount `<zl-passkey>`, which starts the
+// ceremony on connect. Re-injecting the primary passkey submit would put a
+// second entry point under the pending UI.
+function passkeyChallengeCoversPrimary(
+  fragment: DocumentFragment,
+  step: CreateFlow201Step,
+  primaryName: string,
+): boolean {
+  if (primaryName !== "passkey") return false;
+  const method = step.challenge?.method;
+  if (method !== "passkey" && method !== "passkey_register") return false;
+  return Boolean(fragment.querySelector("zl-passkey"));
 }
 
 function hasFieldFor(fragment: DocumentFragment, name: string): boolean {

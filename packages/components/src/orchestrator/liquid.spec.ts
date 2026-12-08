@@ -762,6 +762,38 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain('hierarchy="secondary"');
   });
 
+  it("hides the primary passkey button while an auto-issued challenge is mounted", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
+    const a = toArray({
+      passkey: { text_key: "password.action.passkey", primary: true },
+      back: { text_key: "password.action.back", kind: "back" },
+    });
+    const context = {
+      step: {
+        name: "password",
+        texts: { title_key: "password.title", description_key: "password.description.passkey" },
+      },
+      fields: [],
+      actions: a,
+      branding: {},
+      loading: false,
+      errors: [],
+      gates: {},
+      sso_providers: [],
+      messages: [],
+      identity: null,
+      challenge: {
+        method: "passkey",
+        challenge_id: "ch-auto",
+        options: { challenge: "AAAA", rpId: "localhost" },
+      },
+    };
+    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    expect(result).toContain("<zl-passkey");
+    expect(result).toContain('challenge-id="ch-auto"');
+    expect(result).not.toContain('data-testid="zitadel-action-passkey"');
+  });
+
   it("renders sign-in wrong credentials: inline password error, no form alert", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({

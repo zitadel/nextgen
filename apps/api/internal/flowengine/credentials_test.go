@@ -142,6 +142,7 @@ func TestFlowStateMachine_Process_PasskeyOnlyHidesPasswordAndAutoIssuesChallenge
 	require.NotNil(t, issued.Step.Challenge)
 	assert.Equal(t, "ch-auto", issued.Step.Challenge.ChallengeID)
 	assert.Equal(t, flowengine.ChallengeMethodPasskey, issued.Step.Challenge.Method)
+	assert.Equal(t, "password.description.passkey", issued.Step.Texts.DescriptionKey)
 }
 
 func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testing.T) {
