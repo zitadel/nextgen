@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { execa } from "execa";
 
 import { errorMessage, ZitadelError } from "@/lib/errors";
@@ -216,7 +218,10 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     if (refresh === "issues") {
       commands.push(atTarget({ id: "doctor" }));
     }
-    if (result.installed && (await new Folder(this.cwd).stat(Skills.SHARED_DIR)) !== undefined) {
+    if (
+      result.installed &&
+      (await Folder.file(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
+    ) {
       commands.push(atTarget({ id: "skills:add" }));
     }
 

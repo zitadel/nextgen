@@ -2206,6 +2206,13 @@ export class ScaffoldedApp {
     return this.deleteProjectFile(".zitadel/secret");
   }
 
+  /** Links `.agents` to a folder of skills outside the app, as a developer sharing them would. */
+  async sharesItsSkillsFromOutside(): Promise<void> {
+    const outside = `${this.path}-agents`;
+    await mkdir(join(outside, "skills"), { recursive: true });
+    await symlink(outside, join(this.path, ".agents"));
+  }
+
   /** Moves `.zitadel` out of the app and links it back, as a developer sharing it would. */
   async keepsItsStateOutside(): Promise<void> {
     const outside = `${this.path}-zitadel`;
