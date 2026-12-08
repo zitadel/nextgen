@@ -10808,7 +10808,7 @@
                   }
                 }
               ],
-              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits, or a flow cookie that\nexpired or went missing while the step stood open), or no longer knows it:\nthe browser keeps one flow cookie, so a login page opened in another tab\nsince replaced this page's flow. Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
+              "description": "Start a fresh flow when the server says this one cannot continue (a\nparked identity whose connection no longer fits, or a flow cookie that\nexpired or went missing while the step stood open). Returns whether it did;\na second refusal before any step rendered is reported as an ordinary\nerror instead. A provider identity linked to a user of another schema\nalso starts a fresh flow, but its notice does not ask the visitor to start\nagain, since the same provider can never succeed here."
             },
             {
               "kind": "method",
