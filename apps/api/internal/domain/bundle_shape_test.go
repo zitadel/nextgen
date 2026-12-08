@@ -54,7 +54,7 @@ func TestValidateBundleShape(t *testing.T) {
 		assert.Equal(t, 1, failures[2].Index)
 	})
 
-	t.Run("two policies for one operation are both refused", func(t *testing.T) {
+	t.Run("two policies of one name are both refused", func(t *testing.T) {
 		t.Parallel()
 		input := domain.BundleShapeInput{
 			Policies: []domain.BundleShapePolicy{

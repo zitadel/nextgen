@@ -184,7 +184,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		published := passwordSetPolicy(t, publishPolicy(t, secret, owned.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 
 		listed, err := session.ListPolicies(t.Context(), api.ListPoliciesParams{
-			ProjectID: ownedID, Policy: api.NewOptPolicyName(passwordSetOperation),
+			ProjectID: ownedID, Policy: api.NewOptPolicyName(passwordPolicyName),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, listed, helpers.MustMarshal(t, listed))

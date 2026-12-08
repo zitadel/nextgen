@@ -69,7 +69,7 @@ same TX (shared `request_id`).
 | **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
 | **Branding** | `layout`, `logo_url`, `font_url`, `hero_url` | `liquid_template` |
 | **OAuth settings** | `enabled` | — |
-| **Policy** | `operation`, `revision_id`, `config` (the instance's settings) | — |
+| **Policy** | `policy`, `revision_id`, `config` (the instance's settings) | — |
 | **Schema** | `kind`, `object_type` | Schema document body |
 | **IdP connection** | `slug`, `protocol`, `template`, `display_name`, `revision_id` | Connection document body, `client_secret` |
 | **Application** | `slug`, `name`, `client_ids[]` (the clients the write created), `revision_id` | Application document body, client secrets and their hashes |
@@ -254,8 +254,8 @@ tracked below.
 | JSON schema create | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
-| PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
-| PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
+| PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
+| PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
 | A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |

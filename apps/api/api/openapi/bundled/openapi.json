@@ -13471,7 +13471,7 @@
       "post": {
         "operationId": "policyCreated",
         "summary": "policy.created",
-        "description": "A project published the first revision of its policy for an operation. A\npolicy guards an operation, such as setting a password.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project published the first revision of a policy. A policy guards an\noperation, such as setting a password.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -13558,7 +13558,7 @@
       "post": {
         "operationId": "policyUpdated",
         "summary": "policy.updated",
-        "description": "A project published a new revision of its policy for an operation. The\npayload holds the new revision and its settings.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project published a new revision of a policy. The payload holds the\nnew revision and its settings.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],

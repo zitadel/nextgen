@@ -333,7 +333,7 @@ The server evaluates every case, so the command needs a connection to it. By def
    *
    * @param test - The test file.
    * @param suite - Its position among the files.
-   * @param config - The rules of its operation's policy; `{}` when there is none.
+   * @param config - The rules of its policy; `{}` when there is none.
    * @returns One run per case, in the file's order.
    */
   private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
@@ -399,7 +399,7 @@ The server evaluates every case, so the command needs a connection to it. By def
   }
 
   /**
-   * Evaluate every case of every test file against its operation's policy, or
+   * Evaluate every case of every test file against its policy, or
    * `{}` when there is none.
    *
    * @remarks

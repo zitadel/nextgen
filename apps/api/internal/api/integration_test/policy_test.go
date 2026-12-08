@@ -24,7 +24,7 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-const passwordSetOperation = "password"
+const passwordPolicyName = "password"
 
 func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
 	t.Helper()
@@ -85,7 +85,7 @@ func TestPolicies(t *testing.T) {
 
 	rev2 := passwordSetPolicy(t, publishPolicy(t, client, project.ID,
 		api.PasswordSetConfig{MinLength: api.NewOptInt(15), HistoryDepth: api.NewOptInt(4)}))
-	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy per operation")
+	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy of each name")
 	assert.NotEqual(t, rev1.RevisionID, rev2.RevisionID)
 	assert.True(t, rev2.CreatedAt.Equal(rev1.CreatedAt))
 	assert.False(t, rev2.UpdatedAt.Before(rev1.UpdatedAt))
@@ -118,7 +118,7 @@ func TestPolicies(t *testing.T) {
 		}
 	})
 
-	t.Run("an unknown operation is malformed", func(t *testing.T) {
+	t.Run("an unknown policy is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
 			`{"policy": "passkey", "config": {}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
@@ -157,11 +157,11 @@ func TestPolicies(t *testing.T) {
 
 		resp, err = client.ListPolicies(t.Context(), api.ListPoliciesParams{
 			ProjectID: api.ProjectID(project.ID),
-			Policy:    api.NewOptPolicyName(api.PolicyName(passwordSetOperation)),
+			Policy:    api.NewOptPolicyName(api.PolicyName(passwordPolicyName)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, resp, helpers.MustMarshal(t, resp))
-		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the operation filter keeps the operation's policy")
+		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the policy filter keeps the policy of that name")
 	})
 
 	t.Run("a project without a policy lists none", func(t *testing.T) {

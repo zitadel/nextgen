@@ -52,7 +52,7 @@ describe("policy display", () => {
     expect(clientAdmitPolicySettings({})).toEqual([]);
   });
 
-  it("names an operation it does not know by the operation as written, with no rows", () => {
+  it("names a policy it does not know by the name as written, with no rows", () => {
     expect(policyDisplayName("auth.factor.passkey.set")).toBe("auth.factor.passkey.set");
     expect(policySettings({ ...revision, policy: "passkey" as never })).toEqual([]);
   });

@@ -96,7 +96,7 @@ func TestNewReleasePinsPolicyByName(t *testing.T) {
 		RevisionID: "polrev_1",
 	})
 
-	// One policy per operation: two revisions of it cannot be pinned together.
+	// One policy of each name: two revisions of it cannot be pinned together.
 	withPolicy.Policies = append(withPolicy.Policies, &domain.Policy{ID: "pol_1", RevisionID: "polrev_2", Name: "password"})
 	_, err = domain.NewRelease("proj_1", withPolicy, domain.ReleaseMetadata{})
 	assert.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))

@@ -20,7 +20,7 @@ const POLICY_PATH = `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_FILE}`;
 const TEST_PATH = `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_TEST_FILE}`;
 
 /**
- * An operation no policy file in these tests is for.
+ * A policy name no policy file in these tests has.
  */
 const UNKNOWN = "auth.unknown";
 
@@ -112,7 +112,7 @@ describe("Policies.selectPolicies", () => {
     ).toEqual([`${CONFIG_DIRECTORIES.policies}/B.json`, `${CONFIG_DIRECTORIES.policies}/a.json`]);
   });
 
-  it("reports a policy file not named after its operation", () => {
+  it("reports a policy file not named after its policy", () => {
     const config = aConfig({ policies: { "passwords.json": aPasswordPolicy({}) } });
 
     const { issues } = config.policies.selectPolicies();
@@ -122,7 +122,7 @@ describe("Policies.selectPolicies", () => {
     ]);
   });
 
-  it("never reads another operation's policy file when one is asked for", () => {
+  it("never reads another policy's file when one is asked for", () => {
     const config = aConfig({
       policies: {
         [PASSWORD_POLICY_FILE]: aPasswordPolicy(),
@@ -140,7 +140,7 @@ describe("Policies.selectPolicies", () => {
     ).toEqual([PASSWORD_POLICY]);
   });
 
-  it("holds nothing for an operation without a policy file", () => {
+  it("holds nothing for a policy without a file", () => {
     const config = aConfig();
 
     const policies = config.policies.selectPolicies([PASSWORD_POLICY]);
@@ -168,7 +168,7 @@ describe("Policies.selectTests", () => {
     ).toEqual([[TEST_PATH, PASSWORD_POLICY, [TOO_SHORT_CASE]]]);
   });
 
-  it("names an operation asked for that has no test file", () => {
+  it("names a policy asked for that has no test file", () => {
     const config = aConfig({ policies: { [PASSWORD_POLICY_TEST_FILE]: aPolicyTest() } });
 
     const { documents, issues } = config.policies.selectTests([UNKNOWN]);
@@ -177,7 +177,7 @@ describe("Policies.selectTests", () => {
     expect(issues).toEqual([`${CONFIG_DIRECTORIES.policies}/${UNKNOWN}.test.json does not exist`]);
   });
 
-  it("never reads another operation's test file when one is asked for", () => {
+  it("never reads another policy's test file when one is asked for", () => {
     const config = aConfig({
       policies: {
         [PASSWORD_POLICY_TEST_FILE]: aPolicyTest(),
@@ -195,7 +195,7 @@ describe("Policies.selectTests", () => {
     ).toEqual([PASSWORD_POLICY]);
   });
 
-  it("names a test file not named after its operation", () => {
+  it("names a test file not named after its policy", () => {
     const config = aConfig({ policies: { "passwords.test.json": aPolicyTest() } });
 
     const { documents, issues } = config.policies.selectTests();

@@ -57,11 +57,11 @@ const FAILED = {
  */
 class ReachablePolicyTest extends PolicyTestCommand {
   /**
-   * Evaluates every case of every test file against its operation's policy.
+   * Evaluates every case of every test file against its policy.
    *
    * @param service - Where each case is evaluated.
    * @param tests - The test files.
-   * @param policies - The policy each operation is evaluated against.
+   * @param policies - The policy each test file is evaluated against.
    * @returns Each test file's outcome, in file and case order.
    * @throws {@link ZitadelError} When the server cannot evaluate a case.
    */
@@ -179,7 +179,7 @@ const TWO_FILES = [
 const POLICY_FILE = { file: `.zitadel/policies/${PASSWORD_POLICY}.json` };
 
 /**
- * The password policy, requiring twelve characters, by its operation.
+ * The password policy, requiring twelve characters, by its name.
  */
 const POLICIES = new Map([[PASSWORD_POLICY, { config: { min_length: 12 }, source: POLICY_FILE }]]);
 
@@ -233,8 +233,8 @@ describe("PolicyTestCommand.runPolicyTests", () => {
     });
   });
 
-  describe("with a policy for the operation", () => {
-    it("evaluates each case against the operation's policy", async ({ server, client }) => {
+  describe("with a policy of the name", () => {
+    it("evaluates each case against the policy", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", { allowed: true });
       const service = new PolicyService(client, PROJECT_ID);
 
@@ -359,7 +359,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       expect(results[0]?.cases.map((result) => result.passed)).toEqual([true, true]);
     });
 
-    it("sends no list when the operation has no policy", async ({ server, client }) => {
+    it("sends no list when there is no policy of the name", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", { allowed: true });
       const service = new PolicyService(client, PROJECT_ID);
       const test = PolicyTest.of({
