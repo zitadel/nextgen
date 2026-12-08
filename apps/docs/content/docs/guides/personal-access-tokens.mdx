@@ -29,10 +29,10 @@ zitadel personal-access-token create --server "$ZITADEL_URL" --name "Deploy from
 
 ## Create a PAT through the API
 
-Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
+Call `createMyPersonalAccessToken` (`POST /platform/me/personal_access_tokens`) with a name, the scopes, and when it expires:
 
 ```sh
-curl -X POST "$ZITADEL_URL/api/v1/users/me/personal_access_tokens" \
+curl -X POST "$ZITADEL_URL/api/v1/platform/me/personal_access_tokens" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Deploy from CI","scopes":["project.read","deployment.read"],"expires_at":"2027-03-02T10:00:00Z"}'

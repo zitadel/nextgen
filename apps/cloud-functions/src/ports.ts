@@ -42,7 +42,7 @@ export interface Directory {
   /** The person behind the session cookie, or `undefined` when it carries none. */
   caller(cookie: string): Promise<Caller | undefined>;
   /**
-   * The teams the person is an active member of (`GET /users/me/teams`), all
+   * The teams the person is an active member of (`GET /projects/proj_platform/users/me/teams`), all
    * of which they may see and change the billing of until teams have roles
    * (§8).
    */

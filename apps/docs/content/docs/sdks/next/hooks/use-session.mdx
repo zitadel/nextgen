@@ -41,7 +41,7 @@ configureZitadel({
 });
 ```
 
-The hook reads the same-origin `{proxyPath}/api/v1/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover. If you narrow the `matcher` to a list of routes, keep `{proxyPath}/:path*` in it, because the proxy runs only inside the middleware. Without it the request returns a 404 and the hook reports `session.read_failed`.
+The hook reads the same-origin `{proxyPath}/api/v1/projects/{project_id}/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover. If you narrow the `matcher` to a list of routes, keep `{proxyPath}/:path*` in it, because the proxy runs only inside the middleware. Without it the request returns a 404 and the hook reports `session.read_failed`.
 
 ## Result
 

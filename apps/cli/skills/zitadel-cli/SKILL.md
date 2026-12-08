@@ -325,8 +325,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, as the command that covers it does. An update called
   through it is not asked about, even one whose `null` removes what it names.
   Name it by its `operationId` (`queryUsers`, as the API reference and
-  `@zitadel/api` spell it) or by its path as the spec has it (`/users/query`,
-  which the server serves at `/api/v1/users/query`; a path copied with the
+  `@zitadel/api` spell it) or by its path as the spec has it (`/projects/{project_id}/users/query`,
+  which the server serves at `/api/v1/projects/{project_id}/users/query`; a path copied with the
   prefix works too, and `-X` picks the method where a path has several). Path parameters follow as arguments, in
   path order; a `project_id` left out is the project's own. `-F name=value`
   (or `name:=json`) sets a query parameter when the operation declares one by

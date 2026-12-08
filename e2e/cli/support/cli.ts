@@ -15,14 +15,14 @@ export function onProductionDomain(): boolean {
 
 /**
  * The `--residency` a project on `server` must name: Zitadel Cloud requires
- * one and offers its list at `GET /api/v1/residencies`, a self-hosted server
+ * one and offers its list at `GET /api/v1/platform/residencies`, a self-hosted server
  * offers none (or predates the list) and gets no flag. The first offered is
  * as good as any for a test project. The suite's own process holds the bypass
  * secret the CLI never sees, so it reads the list itself.
  */
 export async function residencyFlags(server: string): Promise<string[]> {
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-  const answer = await fetch(new URL("/api/v1/residencies", server), {
+  const answer = await fetch(new URL("/api/v1/platform/residencies", server), {
     headers: secret ? { "x-vercel-protection-bypass": secret } : {},
   });
   if (!answer.ok) return [];

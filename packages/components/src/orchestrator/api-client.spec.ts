@@ -34,16 +34,16 @@ function recordSessionRequest(request: Request): SessionRequest {
   return {
     method: request.method,
     credentials: request.credentials,
-    projectId: new URL(request.url).searchParams.get("project_id"),
+    projectId: /\/projects\/([^/?]+)/.exec(new URL(request.url).pathname)?.[1] ?? null,
   };
 }
 
 const server = setupServer(
-  http.get(`${API_BASE}/api/v1/sessions/me/csrf`, ({ request }) => {
+  http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me/csrf`, ({ request }) => {
     sessionRequests.push(recordSessionRequest(request));
     return HttpResponse.json({ csrf_token: "csrf_test" });
   }),
-  http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
+  http.delete(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, ({ request }) => {
     sessionRequests.push(recordSessionRequest(request));
     return new HttpResponse(null, { status: 204 });
   }),

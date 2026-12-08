@@ -129,9 +129,8 @@ document for editors and people under the same path on this project:
 - **The routes:** the top-level rewrite sends `/schemas/v1/*` to the service,
   ahead of the server's rule for the API's root paths, which takes `/schemas`
   too; a name that is no built-in is the
-  service's 404. The API keeps `/api/v1/schemas` and `/api/v1/schemas/{schema_id}`,
-  and until 1.0.0 `/schemas` and `/schemas/{schema_id}`: a schema id never holds a
-  slash.
+  service's 404. The API keeps a project's schemas at `/api/v1/projects/{project_id}/schemas`
+  and `/api/v1/projects/{project_id}/schemas/{schema_id}`.
 - **zitadel.com** answers for the namespace itself by forwarding
   `/schemas/v1/:path*` to this project, or by running
   `node scripts/render-builtin-schemas.mjs` in its own build. Until it does,
@@ -545,7 +544,7 @@ API's prefix and the Mixpanel proxy, and that the signed-out console comes up, d
 which needs the server and its database behind it. The schemas' fetches every
 built-in from `/schemas/v1/` and compares it with the deployed commit's own
 rendering, checks the headers `vercel.json` gives them, and that
-`/api/v1/schemas`, and until 1.0.0 `/schemas`, reach the API; it needs no
+`/api/v1/projects/proj_platform/schemas` reaches the API; it needs no
 browser. The CLI's packs this commit's
 CLI, as `@zitadel/release#pack` does, and drives it with `--non-interactive --json`
 from an empty directory: `setup --server <deployment>` creates a project,

@@ -118,6 +118,16 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				route = "relay"
 			}
 			r = cfg.trustClientIP(r, cfg.Self, time.Now())
+			// A relay from another cell names the host the caller asked
+			// there, signed for this cell: Origin checks, cookies and
+			// redirects follow it, as they would have had the request come
+			// here directly.
+			if route == "relay" {
+				if host, ok := cfg.trustedHost(r, cfg.Self, time.Now()); ok {
+					r.Host = host
+				}
+			}
+			r.Header.Del(HostHeader)
 			// signed is a request the control plane addressed to this cell
 			// itself (a signed create, a hop): it is served here, whatever
 			// the path, and never routed again. Without the cell prefix (a
@@ -742,7 +752,11 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		// The forwarded headers and the login path decide the issuer and
 		// the redirects an OAuth answer names (the SDK proxy's origin and
 		// prefix), so the cell answers as it would have directly.
-		pass = append(pass, "Cookie", "Origin", "X-Zitadel-CSRF", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Prefix", oauthLoginPathHeader)
+		// The fetch metadata goes too: the receiving cell's CSRF check
+		// reads the browser's Sec-Fetch-Site before it falls back to
+		// comparing Origin with Host.
+		pass = append(pass, "Cookie", "Origin", "X-Zitadel-CSRF", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Prefix", oauthLoginPathHeader,
+			"Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest")
 	}
 	for _, h := range pass {
 		if v := r.Header.Values(h); len(v) > 0 {
@@ -770,6 +784,14 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 			out.Header.Set(HostHeader, v)
 		}
 		relayClient = platformClient
+	}
+	if !toPlatform {
+		// The caller's host, for the receiving cell to answer as it would
+		// have directly (its own base has another host on Vercel: the
+		// deployment's, not the branch's or the custom domain's).
+		if v := cfg.signHost(cellID, r.Host, time.Now()); v != "" {
+			out.Header.Set(HostHeader, v)
+		}
 	}
 	out.Header.Set(RelayedHeader, cfg.signRelayed(cellID, time.Now()))
 	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {

@@ -165,9 +165,14 @@ export async function smokeUpgrade({
     // ...and serves what the release wrote, to the secret the release issued.
     const current = await startServer({ binary, dataDir });
     try {
-      const read = await api(current.url, "GET", `/api/v1/users/${user.id}`, {
-        token: project.project_secret,
-      });
+      const read = await api(
+        current.url,
+        "GET",
+        `/api/v1/projects/${project.id}/users/${user.id}`,
+        {
+          token: project.project_secret,
+        },
+      );
       if (read.id !== user.id || read.attributes?.email !== email) {
         throw new Error(`read back ${JSON.stringify(read)}, not user ${user.id} <${email}>`);
       }

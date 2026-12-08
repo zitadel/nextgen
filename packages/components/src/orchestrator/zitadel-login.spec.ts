@@ -345,7 +345,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -377,7 +378,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // The property wins: the attribute's project id never reaches the wire.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -392,7 +394,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -403,13 +406,13 @@ describe("<zitadel-login> against the typed Flow API", () => {
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-    // Exact match: nothing but the three keys — the default (no flow-name)
+    // Exact match: nothing but the two keys — the default (no flow-name)
     // body shape is pinned by the startup tests above.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
+      projectId: "demo-project",
       body: {
         purpose: "login",
-        project_id: "demo-project",
         flow_definition_name: "kiosk-login",
       },
     });
@@ -934,7 +937,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const captured = mock.getCaptured();
     expect(captured[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
